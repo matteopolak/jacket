@@ -38,7 +38,7 @@ use clap::Parser;
 use cli::{Cli, Command, TOOL_COMMANDS};
 use jacket_config::Disk;
 use jacket_config::run_bin;
-use jacket_dep::{deb, dep, git, markup, net, parallel, prerequisite};
+use jacket_dep::{deb, dep, git, markup, net, parallel, prerequisite, staging};
 
 fn main() -> ExitCode {
     jaic_toolchain::stop_with_parent::install();

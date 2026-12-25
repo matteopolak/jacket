@@ -10,10 +10,10 @@ use jaic::target::Target;
 use toml::Table;
 
 use super::compile::import_library;
-use super::fetch::{Staging, publish};
 use super::format::{Extra, Prebuilt};
 use super::target;
 use super::{Cache, Pin, Recipe, Resolved, System};
+use crate::staging::{Staging, publish};
 
 /// The name recipes write the archive's files with.
 pub(super) const SOURCE: &str = "prebuilt";

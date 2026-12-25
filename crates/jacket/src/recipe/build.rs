@@ -15,7 +15,6 @@ use serde::Serialize;
 
 use super::cmake;
 use super::compile::{Compilers, import_library, version_of};
-use super::fetch::{Staging, publish, remove};
 use super::format::SourceKind;
 use super::notices;
 use super::packages;
@@ -23,6 +22,7 @@ use super::patch;
 use super::prebuilt;
 use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System, order};
+use crate::staging::{Staging, publish, remove};
 
 /// Raise when the files a build writes change for the same inputs.
 const FORMAT: u32 = 5;

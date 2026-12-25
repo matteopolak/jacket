@@ -14,6 +14,7 @@ pub mod parallel;
 pub mod prerequisite;
 pub mod recipe;
 pub mod sha256;
+pub mod staging;
 pub mod style;
 pub mod target_triples;
 mod unzip;

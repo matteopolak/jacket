@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use jaic::target::{Target, TargetAbi, TargetCpu};
 use jaic_toolchain::{Lookup, Missing, cache, pins};
 
+use crate::staging::{self, Staging};
+
 /// How one freestanding CPU is compiled.
 struct Flags {
     /// The LLVM target (`clang --print-targets`) that compiles for the CPU.
@@ -153,8 +155,11 @@ pub(super) fn add(
     }
 
     let out = cache::builtins_dir(lookup.host, target).ok_or("no cache folder: HOME is not set")?;
-    let work = out.with_file_name("builtins.partial");
-    let _ = std::fs::remove_dir_all(&work);
+    let entry = out
+        .parent()
+        .ok_or("the cache has no folder for this target")?;
+    let staged = Staging::new(entry, "builtins")?;
+    let work = staged.path();
 
     std::fs::create_dir_all(work.join("obj")).map_err(|e| format!("{}: {e}", work.display()))?;
     let started = Instant::now();
@@ -166,21 +171,11 @@ pub(super) fn add(
         &work.join("obj"),
         progress,
     );
-    let objects = match objects {
-        Ok(objects) => objects,
-        Err(error) => {
-            let _ = std::fs::remove_dir_all(&work);
-            return Err(error);
-        }
-    };
+    let objects = objects?;
     let archive = work.join(cache::BUILTINS_FILE);
-    let result = archive_objects(&ar, &archive, &objects);
-    let _ = std::fs::remove_dir_all(work.join("obj"));
 
-    if let Err(error) = result {
-        let _ = std::fs::remove_dir_all(&work);
-        return Err(error);
-    }
+    archive_objects(&ar, &archive, &objects)?;
+    let _ = std::fs::remove_dir_all(work.join("obj"));
 
     let source = format!("compiler-rt {}", pin.version);
     let mark = format!(
@@ -192,9 +187,7 @@ pub(super) fn add(
 
     std::fs::write(work.join(&mark), format!("{} {}\n", pin.url, pin.sha256))
         .map_err(|e| format!("{}: {e}", work.display()))?;
-    let _ = std::fs::remove_dir_all(&out);
-
-    std::fs::rename(&work, &out).map_err(|e| format!("{}: {e}", out.display()))?;
+    staging::replace(work, &out)?;
     Ok(Built {
         source,
         took: started.elapsed(),

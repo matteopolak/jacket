@@ -332,11 +332,8 @@ pub fn download(
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
 
-    // Appended, not swapped: `llvm-18.1` would otherwise download to `llvm-18.part`.
-    let mut partial = dest.as_os_str().to_os_string();
-
-    partial.push(".part");
-    let partial = PathBuf::from(partial);
+    // What is hashed and renamed is a file no other download writes.
+    let partial = crate::staging::own_name(dest);
 
     if let Err(error) = curl.output(&partial).run() {
         let _ = std::fs::remove_file(&partial);
@@ -520,5 +517,34 @@ mod tests {
             system_tar(Some("/win".into())).unwrap(),
             Path::new("/win").join("System32").join("tar.exe")
         );
+    }
+
+    /// Another process downloading the same file writes its own bytes; they are not this one's.
+    #[test]
+    fn a_download_leaves_another_ones_partial_file_alone() {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/f", listener.local_addr().unwrap());
+
+        std::thread::spawn(move || {
+            let mut stream = listener.accept().unwrap().0;
+            let mut request = [0; 4096];
+            let _ = stream.read(&mut request).unwrap();
+
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nmine"
+            )
+            .unwrap();
+        });
+        let dir = test_support::TempDir::new("download-partial");
+        let other = dir.write("f.part", "theirs");
+        let dest = dir.join("f");
+
+        download(&url, None, &dest, "jacket test").unwrap();
+
+        assert_eq!(std::fs::read_to_string(dest).unwrap(), "mine");
+        assert_eq!(std::fs::read_to_string(other).unwrap(), "theirs");
     }
 }

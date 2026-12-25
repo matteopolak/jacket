@@ -14,10 +14,10 @@ use jaic_toolchain::package::Need;
 
 use super::build::INLINE;
 use super::exports;
-use super::fetch::remove;
 use super::{Fetched, Needed, Resolved, System};
 use crate::parallel;
 use crate::prerequisite::{missing, spawn_error};
+use crate::staging::remove;
 
 /// The command errors name.
 const COMMAND: &str = "jacket dep sync";
