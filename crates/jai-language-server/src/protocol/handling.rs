@@ -986,7 +986,7 @@ impl JsonSession {
     /// `messages` that no request asked for. Over the output cap they are replaced by a log line:
     /// there is no request to fail, and the server keeps running.
     pub(super) fn encode_unprompted(
-        &self,
+        &mut self,
         messages: impl IntoIterator<Item = impl Into<Message>>,
     ) -> Result<Vec<String>, ProtocolError> {
         match self.encode(messages, None) {
@@ -997,17 +997,24 @@ impl JsonSession {
 
     /// The messages as JSON text, then `tail` (already text: the response to a large request).
     fn encode(
-        &self,
+        &mut self,
         messages: impl IntoIterator<Item = impl Into<Message>>,
         tail: Option<String>,
     ) -> Result<Vec<String>, ProtocolError> {
         let mut out = vec![];
         let mut bytes = 0usize;
+        // Whatever this message handled or this step did may have stored a snapshot.
+        let outdated = if self.session.outdated_reports() {
+            self.workspace_diagnostics_ready()
+        } else {
+            Vec::new()
+        };
         let texts = messages
             .into_iter()
-            .map(|message| {
+            .map(Into::into)
+            .chain(outdated)
+            .map(|message: Message| {
                 message
-                    .into()
                     .text()
                     .map_err(|e| ProtocolError::Serialization(e.to_string()))
             })

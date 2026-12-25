@@ -1,5 +1,6 @@
 //! Completed workspace diagnostic snapshots, independent of which files the editor opens.
 use std::collections::BTreeMap;
+use std::hash::{Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -48,6 +49,10 @@ struct Snapshot {
 
 #[derive(Default)]
 pub(super) struct WorkspaceDiagnostics {
+    /// A hash of the reports a client was last handed, none before the first.
+    handed: Option<u64>,
+    /// A snapshot was stored since, which may say something else.
+    replaced: bool,
     active: bool,
     roots: BTreeMap<PathBuf, Snapshot>,
     /// The project files no entry reaches: their syntax and the note that says so.
@@ -57,6 +62,18 @@ pub(super) struct WorkspaceDiagnostics {
     /// The index epoch it was worked out at: what a build records afterwards (an entry's
     /// graph was out of date when it ran) decides it again.
     unreached_epoch: Option<u64>,
+}
+
+/// What `reports` show a user: the files with something to say, and what each says.
+fn diagnostics_hash(reports: &[WorkspaceReport]) -> u64 {
+    let mut hasher = jaic::fxhash::FxHasher::default();
+
+    for (uri, _, items) in reports.iter().filter(|(.., items)| !items.is_empty()) {
+        uri.hash(&mut hasher);
+        items.hash(&mut hasher);
+    }
+
+    hasher.finish()
 }
 
 /// The note on a file that is part of no program, as an information on its first line.
@@ -383,6 +400,7 @@ impl Session {
         let mut state = self.workspace_diagnostics.borrow_mut();
 
         state.unreached = now;
+        state.replaced |= changed;
         state.unreached_fresh = true;
         state.unreached_epoch = Some(epoch);
         changed
@@ -709,6 +727,7 @@ impl Session {
             .is_some_and(|before| before.dependencies.same_reads(&snapshot.dependencies));
 
         state.roots.insert(root.to_path_buf(), snapshot);
+        state.replaced = true;
 
         // What the programs record decides what none of them reaches: a program that reads the
         // files and folders it read before reaches the same ones.
@@ -768,6 +787,7 @@ impl Session {
         }
 
         snapshot.linted = true;
+        state.replaced = true;
         drop(state);
         self.release_indexed(root);
         true
@@ -989,9 +1009,42 @@ impl Session {
         found
     }
 
-    /// Cached reports for all included workspace files, without starting foreground lint work.
+    /// Cached reports for all included workspace files, without starting foreground lint work,
+    /// to be handed to a client: what [`Session::outdated_reports`] compares with.
     pub(crate) fn workspace_reports(&self) -> Option<Vec<WorkspaceReport>> {
-        self.reports(None)
+        let reports = self.reports(None)?;
+
+        let mut state = self.workspace_diagnostics.borrow_mut();
+
+        state.handed = Some(diagnostics_hash(&reports));
+        state.replaced = false;
+        Some(reports)
+    }
+
+    /// Whether a snapshot stored since the client was last handed the workspace's reports makes
+    /// them say something else: the client is to be told. Asked wherever a snapshot may have
+    /// been stored; while indexing has more to store, the answer waits for its end.
+    pub(crate) fn outdated_reports(&self) -> bool {
+        {
+            let state = self.workspace_diagnostics.borrow();
+
+            if !state.replaced || state.handed.is_none() {
+                return false;
+            }
+        }
+
+        if self.workspace_diagnostics_pending() {
+            return false;
+        }
+
+        let Some(reports) = self.reports(None) else {
+            return false;
+        };
+        let now = diagnostics_hash(&reports);
+        let mut state = self.workspace_diagnostics.borrow_mut();
+
+        state.replaced = false;
+        state.handed.replace(now) != Some(now)
     }
 
     /// Cached reports for the files of the program `root`, each with what every program

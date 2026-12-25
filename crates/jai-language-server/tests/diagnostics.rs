@@ -468,3 +468,80 @@ fn a_pull_after_an_edit_is_answered_without_the_new_lints_and_the_lints_follow_a
     );
     assert_eq!(pull(&mut json, 4), 1);
 }
+
+/// A pull client asked for the workspace's reports before the build metaprogram of the open
+/// entry ran. The pull of a file the metaprogram adds runs it, and the report of the program
+/// is stored then: the client is told to fetch again.
+#[test]
+fn a_report_stored_while_a_document_is_pulled_asks_the_client_to_fetch_again() {
+    let dir = test_support::lsp::project(
+        "stored-on-pull",
+        &[
+            (
+                "build.jai",
+                "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nbuild :: () {\n    \
+                 set_build_options_dc(.{do_output = false});\n    \
+                 w := compiler_create_workspace(\"app\");\n    \
+                 options := get_build_options(w);\n    options.output_type = .NO_OUTPUT;\n    \
+                 set_build_options(options, w);\n    add_build_file(tprint(\"%.jai\", \"main\"), w);\n}\n",
+            ),
+            (
+                "main.jai",
+                "#load \"other.jai\";\nmain :: () { other(); }\n",
+            ),
+            ("other.jai", "other :: () { x: int = \"text\"; }\n"),
+            ("jacket.toml", "[project]\nentry = [\"build.jai\"]\n"),
+        ],
+    );
+    let root = test_support::lsp::uri_of(dir.path());
+    let main = test_support::lsp::uri_of(&dir.join("main.jai"));
+    let mut json = JsonSession::new(Limits::default(), environment());
+    let initialize = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"rootUri": root.as_str(), "capabilities": {
+            "textDocument": {"diagnostic": {}},
+            "workspace": {"diagnostics": {"refreshSupport": true}}}}});
+
+    json.defer_publications(true);
+    messages(&mut json, initialize);
+    messages(
+        &mut json,
+        serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    messages(
+        &mut json,
+        serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params":
+            {"textDocument": {"uri": main.as_str(), "languageId": "jai", "version": 1,
+                "text": std::fs::read_to_string(dir.join("main.jai")).unwrap()}}}),
+    );
+    let workspace = |json: &mut JsonSession, id: u32| {
+        messages(
+            json,
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "workspace/diagnostic",
+                "params": {"previousResultIds": []}}),
+        )
+    };
+    let before = serde_json::to_string(&workspace(&mut json, 2)).unwrap();
+
+    assert!(!before.contains("other.jai"), "{before}");
+    let mut told = messages(
+        &mut json,
+        serde_json::json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/diagnostic",
+            "params": {"textDocument": {"uri": main.as_str()}}}),
+    );
+
+    // One step of the editor's loop when input is quiet: it finds the program's report stored
+    // already and nothing else to change, and ends the indexing. The client is told there, not
+    // only if the lints of closed files that follow have something to tell it.
+    for text in json.background_work().unwrap() {
+        told.push(serde_json::from_str(&text).unwrap());
+    }
+
+    let after = serde_json::to_string(&workspace(&mut json, 4)).unwrap();
+
+    assert!(after.contains("other.jai"), "{after}");
+    assert!(
+        told.iter()
+            .any(|m| m["method"] == "workspace/diagnostic/refresh"),
+        "{told:?}"
+    );
+}
