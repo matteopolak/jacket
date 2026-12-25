@@ -388,6 +388,11 @@ copy_directory :: (source: string, dest: string) -> bool {
 
     defer array_free(ancestors);
 
+    if !F.make_directory_if_it_does_not_exist(dest, true) return false;
+
+    // A link in `source` can lead to a folder that holds `dest`, and the copy must not copy itself.
+    if push_directory(dest, *ancestors) != .ADDED return false;
+
     // Walk directories directly, preserving empty directories too.
     return copy_tree(source, dest, *ancestors);
 }
@@ -546,58 +551,57 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
 canonical_destination :: (path: string) -> string, bool {
     if path.count == 0 return "", false;
 
-    remaining := S.trim_right(path, "/\\");
-    if remaining.count == 0 remaining = "/";
-
-    suffix: [..] string;
-
-    defer array_free(suffix);
+    // The part that exists, with its links followed, then the names that are still missing. Only `/` separates here: a `\` belongs to a name.
+    existing := path;
 
     while true {
-        resolved, ok := F.get_absolute_path(remaining);
-        // A missing path also gets an answer, but only an existing one has had its links followed.
-        if ok && !file_exists(remaining) {
-            free(resolved);
-            ok = false;
+        while existing.count > 1 && existing[existing.count - 1] == 47 existing.count -= 1;
+
+        looked_at := ifx existing.count == 0 then "." else existing;
+
+        if file_exists(looked_at) {
+            resolved, ok := F.get_absolute_path(looked_at);
+            if !ok return "", false;
+
+            defer free(resolved);
+
+            return add_missing_names(resolved, S.slice(path, existing.count, path.count - existing.count)), true;
         }
 
-        if ok {
-            builder: String_Builder;
+        if existing.count == 0 || existing == "/" return "", false;
 
-            defer free_buffers(*builder);
-            append(*builder, resolved);
-            free(resolved);
-            i := suffix.count;
-            while i > 0 {
-                i -= 1;
-                append(*builder, cast(u8) 47);
-                append(*builder, suffix[i]);
-            }
-
-            assert(!builder.failed, "File_Utilities: out of memory");
-
-            combined := builder_to_string(*builder);
-
-            defer free(combined);
-            normalized := parse_path(combined);
-
-            defer array_free(normalized.words);
-
-            return path_to_string(normalized), true;
-        }
-
-        if remaining == "." || remaining == "/" return "", false;
-
-        leaf := S.path_filename(remaining);
-
-        array_add(*suffix, leaf);
-        parent := S.trim_right(S.path_strip_filename(remaining), "/\\");
-        if parent.count > 0 remaining = parent;
-        else if S.is_absolute_path(remaining) remaining = "/";
-        else remaining = ".";
+        while existing.count > 0 && existing[existing.count - 1] != 47 existing.count -= 1;
     }
 
     return "", false;
+}
+
+// `folder` with the names in `missing` put after it, where `..` takes one away.
+add_missing_names :: (folder: string, missing: string) -> string {
+    result: [..] u8;
+
+    if folder != "/" array_add(*result, ..cast([] u8) folder);
+
+    names := S.split(missing, cast(u8) 47);
+
+    defer array_free(names);
+
+    for names {
+        if it == "" || it == "." continue;
+
+        if it == ".." {
+            while result.count > 0 && result[result.count - 1] != 47 result.count -= 1;
+            if result.count > 0 result.count -= 1;
+            continue;
+        }
+
+        array_add(*result, 47);
+        array_add(*result, ..cast([] u8) it);
+    }
+
+    if result.count == 0 array_add(*result, 47);
+
+    return string.{ result.count, result.data };
 }
 
 stat_timestamp :: (stat: Posix_Api_Files.stat_t) -> Apollo_Time #no_aoc {
@@ -624,25 +628,34 @@ stat_timestamp :: (stat: Posix_Api_Files.stat_t) -> Apollo_Time #no_aoc {
     return Apollo_Time.{ next, high };
 }
 
-push_directory :: (path: string, ancestors: *[..] Directory_Identity) -> bool {
+Pushed :: enum {
+    FAILED;
+    ADDED;
+    ALREADY_THERE;
+}
+
+push_directory :: (path: string, ancestors: *[..] Directory_Identity) -> Pushed {
     name := to_c_string(path);
 
     defer free(name);
     stat: Posix_Api_Files.stat_t;
-    if Posix_Api_Files.stat(name, *stat) != 0 || !Posix_Api_Files.S_ISDIR(stat.st_mode) return false;
+    if Posix_Api_Files.stat(name, *stat) != 0 || !Posix_Api_Files.S_ISDIR(stat.st_mode) return .FAILED;
 
     device := cast(u64) stat.st_dev;
     inode := cast(u64) stat.st_ino;
 
-    for identity: ancestors.* if identity.device == device && identity.inode == inode return false;
+    for identity: ancestors.* if identity.device == device && identity.inode == inode return .ALREADY_THERE;
 
     array_add(ancestors, Directory_Identity.{ device, inode });
 
-    return true;
+    return .ADDED;
 }
 
 copy_tree :: (source: string, dest: string, ancestors: *[..] Directory_Identity) -> bool {
-    if !push_directory(source, ancestors) return false;
+    pushed := push_directory(source, ancestors);
+
+    // A link back up is left out, as `visit_files` leaves it out.
+    if pushed != .ADDED return pushed == .ALREADY_THERE;
 
     defer ancestors.count -= 1;
     if !F.make_directory_if_it_does_not_exist(dest, true) return false;

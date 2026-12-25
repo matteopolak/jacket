@@ -180,6 +180,14 @@ copy_directory :: (source: string, dest: string) -> bool {
 
     defer array_free(ancestors);
 
+    if !make_directory(destination) return false;
+
+    // A link in `source` can lead to a folder that holds `dest`, and the copy must not copy itself.
+    dest_id, made := directory_identity(destination);
+    if !made return false;
+
+    array_add(*ancestors, dest_id);
+
     return copy_tree(source, destination, *ancestors);
 }
 
@@ -443,7 +451,8 @@ Copy_State :: struct {
 copy_tree :: (source: string, dest: string, ancestors: *[..] Windows_Api.FILE_ID_INFO) -> bool {
     identity, valid := directory_identity(source);
     if !valid return false;
-    for ancestor: ancestors.* if same_identity(identity, ancestor) return false;
+    // A link back up is left out, as `visit_files` leaves it out.
+    for ancestor: ancestors.* if same_identity(identity, ancestor) return true;
 
     array_add(ancestors, identity);
     defer ancestors.count -= 1;

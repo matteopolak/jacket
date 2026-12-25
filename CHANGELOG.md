@@ -666,6 +666,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A reader or writer of a closed TCP stream stays closed on 32-bit targets.
 - `run_command` no longer aborts a program that ignores `SIGCHLD`.
 - On Unix `make_directory_if_it_does_not_exist` with `recursive` no longer splits a name at `\`.
+- `copy_directory` never copies into itself through a `\` or a link, and leaves out links back up.
 
 #### Bindings
 
