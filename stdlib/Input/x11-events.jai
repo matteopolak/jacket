@@ -34,7 +34,14 @@ update_window_events :: () {
             x11_handle_motion(display, window, *native);
         } else if native.type == ConfigureNotify {
             add_resize_record(window, native.xconfigure.width, native.xconfigure.height);
-            add_to_frame(*move_records, Window_Move_Record.{ window, native.xconfigure.x, native.xconfigure.y });
+
+            // The event counts from the parent, which is a window manager's frame more often than the screen.
+            x, y: s32;
+            child: Window;
+
+            if XTranslateCoordinates(display, window, XDefaultRootWindow(display), 0, 0, *x, *y, *child) != 0 {
+                add_to_frame(*move_records, Window_Move_Record.{ window, x, y });
+            }
         } else if native.type == FocusIn || native.type == FocusOut {
             x11_handle_focus(window, native.type == FocusIn);
         } else if native.type == ClientMessage {
