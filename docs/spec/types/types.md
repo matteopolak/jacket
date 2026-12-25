@@ -75,7 +75,7 @@ The `Any` type holds values whose type cannot be fixed beforehand, and it is han
 
 Internally an `Any` value is a two-member struct: its first member points to type information, and its second member is a void pointer to the value. Its type is reachable as `Any.type`, and the value's address as `Any.value`. Runtime type information is kept in one of these fields.[48][49][50]
 
-A value converted implicitly to `Any` yields two pointers: one to its type data and one to the value itself. Passing an argument of type `Any` does not make the procedure polymorphic. The compiler performs this implicit conversion for any value.[51][52]
+A value converted implicitly to `Any` yields two pointers: one to its type data and one to the value itself. Passing an argument of type `Any` does not make the procedure polymorphic. The compiler performs this implicit conversion for any value.[51][52] An `Any` made from a variable, a member, an array element or a dereferenced pointer points at it, so writing through the `Any` changes it, whatever the other arguments of the call do; any other value is pointed at in a temporary. A parameter of another type still takes the value the variable had before the calls in the arguments after it ran.
 
 ## Distinct types
 

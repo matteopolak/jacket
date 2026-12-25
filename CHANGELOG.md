@@ -321,6 +321,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Negating a typed constant wraps to its type, as negating a variable does.
 - Code that steps back from one past a local now reads the local, not garbage.
 - An `#asm` `Code` operand no longer reads a macro’s local of the same name.
+- An `Any` of a variable points at it when a later argument is a call, not a copy.
 
 #### Standard library
 

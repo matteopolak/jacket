@@ -243,7 +243,8 @@ impl Compiler {
 
     /// The value of `op` as of now, when it is a place (see `precheck_args_deferring`): a scalar
     /// is loaded, a string, struct or other aggregate is copied. Fixed-size arrays stay places,
-    /// since they convert to views of the original.
+    /// since they convert to views of the original. The variable is remembered: an `Any` made of
+    /// the value points at it (`box_any`).
     fn read_now(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {
         let Operand::Place {
             ty,
@@ -291,6 +292,8 @@ impl Compiler {
                 },
             );
         }
+
+        f.b.mark_read(val, addr);
 
         Ok(Operand::Value {
             ty,

@@ -41,6 +41,8 @@ pub struct Builder {
     /// Addresses the layout places below the alignment of what is stored there, and those derived
     /// from them: loads and stores through one copy its bytes.
     under_aligned: crate::fxhash::HashSet<Val>,
+    /// Values read early from a variable, with the variable's address (see [`Self::mark_read`]).
+    read_from: crate::fxhash::HashMap<Val, Val>,
     /// The target's pointer size, which such a copy needs. Set with the first such address.
     ptr_bytes: u64,
 }
@@ -177,6 +179,7 @@ impl Builder {
             last_store: None,
             forward_loads: true,
             under_aligned: crate::fxhash::HashSet::default(),
+            read_from: crate::fxhash::HashMap::default(),
             ptr_bytes: 0,
         }
     }
@@ -674,6 +677,17 @@ impl Builder {
             addr,
             value,
         });
+    }
+
+    /// Records that `value` is what the variable at `addr` held when it was read, so that
+    /// whatever asks for the variable itself (an `Any` of it) can still have it.
+    pub fn mark_read(&mut self, value: Val, addr: Val) {
+        self.read_from.insert(value, addr);
+    }
+
+    /// The variable [`Builder::mark_read`] says `value` was read from.
+    pub fn read_from(&self, value: Val) -> Option<Val> {
+        self.read_from.get(&value).copied()
     }
 
     /// Records that `addr` may not be aligned for what is stored there, on a target whose

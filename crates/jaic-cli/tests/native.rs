@@ -697,6 +697,7 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "hash-table-remove-while-iterating",
         "signed-bit-pattern-constants",
         "named-decimal-constants",
+        "any-of-a-variable-beside-a-call",
         "for-iterator-value-semantics",
         "case-constant-forms",
         "ifx-target-type",

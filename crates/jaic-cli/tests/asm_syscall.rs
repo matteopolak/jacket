@@ -307,7 +307,9 @@ main :: () {
     address := raw(9, 0, 4096, 3, 0x22, -1, 0);
     page := cast(*s64) address;
     page.* = 42;
-    print("% %\n", page.*, raw(11, address, 4096, 0, 0, 0, 0));
+    // An `Any` of `page.*` would point into the page the second call unmaps.
+    value := page.*;
+    print("% %\n", value, raw(11, address, 4096, 0, 0, 0, 0));
 }
 "#,
     )

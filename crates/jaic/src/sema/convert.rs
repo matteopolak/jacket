@@ -36,6 +36,24 @@ impl Compiler {
             return Ok(op);
         }
 
+        // A variable that was read early for the sake of the arguments after it is still the
+        // variable to an `Any`.
+        let op = match op {
+            Operand::Value {
+                ty,
+                val,
+            } => match f.b.read_from(val) {
+                Some(addr) => Operand::Place {
+                    ty,
+                    addr,
+                },
+                None => Operand::Value {
+                    ty,
+                    val,
+                },
+            },
+            op => op,
+        };
         let temporary = !matches!(&op, Operand::Place { addr, .. } if !f.b.is_under_aligned(*addr));
         let (ty, addr) = match op {
             Operand::Type(t) => {
