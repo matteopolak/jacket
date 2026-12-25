@@ -623,6 +623,7 @@ free :: (text: *Text_System) {
 set_scale :: (text: *Text_System, scale: float) {
     text.scale = max(scale, 0.25);
     clear_runs(text);
+    table_reset(*text.metrics);
 }
 
 // Ascent, descent and line height of a font at `size` points.

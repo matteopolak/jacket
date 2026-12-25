@@ -447,6 +447,25 @@
         expect(space.advance > 0);
     } @test @needs(.TEST_FONT)
 
+    // Twenty points at one scale and ten at twice it are the same pixels, but not the same points.
+    metrics_follow_the_scale :: (t: *Test) {
+        text: Text_System;
+
+        defer free(*text);
+
+        font, ok := load_font(*text, test_font_path());
+
+        expect(ok);
+
+        whole := font_metrics(*text, font, 20);
+
+        set_scale(*text, 2);
+
+        half := font_metrics(*text, font, 10);
+
+        expect_equal(half.line_height, whole.line_height / 2);
+    } @test @needs(.TEST_FONT)
+
     a_missing_glyph_draws_notdef :: (t: *Test) {
         text: Text_System;
 
