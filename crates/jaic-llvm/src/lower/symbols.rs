@@ -429,7 +429,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                     let end = (b as usize).min(g.init.len());
                     let start = (a as usize).min(end);
                     let data = &g.init[start..end];
-                    let ty = self.ctx.i8_type().array_type((b - a) as u32);
+                    let ty = crate::llvm_c::array_type(self.ctx.i8_type(), b - a);
 
                     if data.iter().all(|&x| x == 0) {
                         fields.push(ty.const_zero().into());

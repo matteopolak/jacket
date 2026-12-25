@@ -99,7 +99,7 @@ impl<'ctx> Backend<'ctx, '_> {
     }
 
     pub(super) fn bytes_ty(&self, size: u64) -> BasicTypeEnum<'ctx> {
-        self.ctx.i8_type().array_type(size as u32).into()
+        crate::llvm_c::array_type(self.ctx.i8_type(), size).into()
     }
 
     /// Function type and parameter mapping for an IR signature.

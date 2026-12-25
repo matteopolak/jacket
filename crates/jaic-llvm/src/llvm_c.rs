@@ -22,6 +22,7 @@ use inkwell::builder::{Builder, BuilderError};
 use inkwell::context::{AsContextRef, Context};
 use inkwell::module::Module;
 use inkwell::targets::TargetMachine;
+use inkwell::types::{ArrayType, AsTypeRef, IntType};
 use inkwell::values::{AsValueRef, FunctionValue, IntValue, PointerValue};
 
 pub(crate) use self::loaded_file::shared_library;
@@ -45,6 +46,18 @@ pub(crate) fn version() -> (u32, u32, u32) {
         inkwell::llvm_sys::core::LLVMGetVersion(&raw mut major, &raw mut minor, &raw mut patch);
     }
     (major, minor, patch)
+}
+
+/// An array of `count` elements of type `element`. inkwell's `array_type` takes a 32-bit count,
+/// and a program's types and variables can be larger.
+pub(crate) fn array_type(element: IntType<'_>, count: u64) -> ArrayType<'_> {
+    // SAFETY: the element type is live, and so is the array type LLVM makes in its context.
+    unsafe {
+        ArrayType::new(inkwell::llvm_sys::core::LLVMArrayType2(
+            element.as_type_ref(),
+            count,
+        ))
+    }
 }
 
 /// Whether code generation for 32-bit x86 may need the register allocator of a level above `None`
