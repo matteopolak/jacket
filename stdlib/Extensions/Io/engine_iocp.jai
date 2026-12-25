@@ -126,35 +126,42 @@ Iocp_State :: struct {
         return iocp_fail(op, error);
     }
 
-    // Makes the handle of `op` report to this scheduler's port and counts the operation. A handle tied to another
-    // `io_run` is moved; one that another `io_run` still has operations out on cannot be, and the operation fails.
+    // Counts the operation on the handle of `op` and makes the handle report to this scheduler's port. A handle tied
+    // to another `io_run` is moved; one that another `io_run` still has operations out on cannot be, and the
+    // operation fails. The count is taken first, so only one `io_run` at a time gets to move a handle.
     iocp_claim :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
         use := port_use(op.handle.fd);
-        tied := atomic_load(*use.run);
+        run := scheduler.run & 0xffff_ffff;
 
-        if !tied return true;
+        while true {
+            old := atomic_load(use);
+            tied := old >> 32;
 
-        run := cast,trunc(u32) scheduler.run;
+            if !tied return true;
 
-        if tied != run {
-            if atomic_load(*use.pending) != 0 {
+            pending := old & 0xffff_ffff;
+
+            if tied != run && pending {
                 iocp_fail(op, E_INVAL);
 
                 return false;
             }
 
+            if !compare_and_swap(use, old, port_use_of(run, pending + 1)) continue;
+
+            if tied == run return true;
+
             error := move_to_port(op.handle.fd, engine.iocp.port);
 
             if error {
+                atomic_store(use, old);
                 iocp_fail(op, error);
 
                 return false;
             }
 
-            atomic_store(*use.run, run);
+            return true;
         }
-
-        Atomics.atomic_add(*use.pending, 1);
 
         return true;
     }
@@ -163,7 +170,13 @@ Iocp_State :: struct {
     iocp_release :: (scheduler: *Scheduler, op: *Op) {
         use := port_use(op.handle.fd);
 
-        if atomic_load(*use.run) == cast,trunc(u32) scheduler.run && atomic_load(*use.pending) != 0 Atomics.atomic_add(*use.pending, cast(u32) 0xffff_ffff);
+        while true {
+            old := atomic_load(use);
+
+            if old >> 32 != scheduler.run & 0xffff_ffff || !(old & 0xffff_ffff) return;
+
+            if compare_and_swap(use, old, old - 1) return;
+        }
     }
 
     // Starts `op`. True: it finished now (the result is set). False: its packet will arrive.

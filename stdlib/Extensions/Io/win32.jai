@@ -124,14 +124,11 @@
     // A handle's completion packets go to one port, and each `io_run` has its own. So the handle is moved when
     // another `io_run` uses it: `NtSetInformationFile` with `FileReplaceCompletionInformation`.
 
-    Port_Use :: struct {
-        run: u32; // the `io_run` whose port the handle reports to, 0 when it is tied to none
-        pending: u32; // operations out on that port
-    }
+    // One word per handle, so it changes in one step: above, the `io_run` whose port the handle reports to (0 when
+    // it is tied to none); below, the operations out on that port.
+    port_use_pages: [4096] *u64;
 
-    port_use_pages: [4096] *Port_Use;
-
-    port_use :: (fd: s64) -> *Port_Use {
+    port_use :: (fd: s64) -> *u64 {
         index := cast(u64) fd >> 2; // Handle values are multiples of 4.
         page_number := index >> GENERATION_PAGE_BITS;
 
@@ -140,9 +137,9 @@
         page := atomic_load(*port_use_pages[page_number]);
 
         if !page {
-            fresh := cast(*Port_Use) alloc(GENERATIONS_PER_PAGE * size_of(Port_Use),, context.default_allocator);
+            fresh := cast(*u64) alloc(GENERATIONS_PER_PAGE * size_of(u64),, context.default_allocator);
 
-            memset(fresh, 0, GENERATIONS_PER_PAGE * size_of(Port_Use));
+            memset(fresh, 0, GENERATIONS_PER_PAGE * size_of(u64));
             this_allocation_is_not_a_leak(fresh); // Kept for the whole run.
 
             published, other := compare_and_swap(*port_use_pages[page_number], null, fresh);
@@ -158,12 +155,13 @@
         return page + (index & (GENERATIONS_PER_PAGE - 1));
     }
 
+    port_use_of :: (run: u64, pending: u64) -> u64 {
+        return (run & 0xffff_ffff) << 32 | pending;
+    }
+
     // Records that the handle `fd` reports to the running scheduler's port, or to none.
     port_use_set :: (fd: s64, tied: bool) {
-        use := port_use(fd);
-
-        use.pending = 0;
-        atomic_store(*use.run, ifx tied then cast,trunc(u32) current_scheduler().run else 0);
+        atomic_store(port_use(fd), ifx tied then port_use_of(current_scheduler().run, 0) else 0);
     }
 
     FILE_REPLACE_COMPLETION_INFORMATION :: 61;
