@@ -98,7 +98,7 @@ backend_realloc_texture :: (texture: *Texture, bitmap: *Bitmap) {
     flags := texture.flags & ~ .sRGB;
     if bitmap.flags & .IS_SRGB flags |= .sRGB;
 
-    description, known := describe_gl_format(bitmap.format, (flags & .sRGB) != 0);
+    description, known := texture_gl_format(bitmap.format, (flags & .sRGB) != 0);
 
     assert(known && is_supported(bitmap.format), "unsupported texture reallocation format");
     assert((flags & .Render_Target) == 0 || !description.compressed, "compressed render targets are unsupported");
@@ -146,7 +146,7 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
         return;
     }
 
-    description, known := describe_gl_format(bitmap.format, (texture.flags & .sRGB) != 0);
+    description, known := texture_gl_format(bitmap.format, (texture.flags & .sRGB) != 0);
 
     assert(known, "unknown texture subimage format");
     views, valid := texture_mip_views(bitmap);
@@ -215,7 +215,7 @@ texture_create_render_target :: (width: s32, height: s32, format: Texture_Format
 backend_create_render_target :: (texture: *Texture) {
     assert(texture.width > 0 && texture.height > 0 && texture.depth == 1 && texture.array_length == 1 && texture.mipmap_count == 1);
     assert((texture.flags & ~(.sRGB | .Render_Target | .No_Skip_Mipmaps)) == 0, "only ordinary 2D render-target texture storage is implemented");
-    description, known := describe_gl_format(texture.format, (texture.flags & .sRGB) != 0);
+    description, known := texture_gl_format(texture.format, (texture.flags & .sRGB) != 0);
 
     assert(known && !description.compressed, "compressed or unknown render-target format");
     assert(is_supported(texture.format), "texture format is unsupported by the current OpenGL context");
@@ -354,7 +354,7 @@ upload_bitmap :: (texture: *Texture, bitmap: *Bitmap) -> bool {
     if bitmap.flags & .IS_SRGB flags |= .sRGB;
     if (flags & ~(.sRGB | .No_Skip_Mipmaps | .Render_Target)) != 0 return false;
 
-    description, known := describe_gl_format(bitmap.format, (flags & .sRGB) != 0);
+    description, known := texture_gl_format(bitmap.format, (flags & .sRGB) != 0);
     if !known return false;
     if (flags & .Render_Target) != 0 && description.compressed return false;
 
@@ -503,4 +503,15 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
 
 report_render_target_failure :: (texture: *Texture, error: u32) {
     context.logger(Basic.tprint("could not make a % x % render target (OpenGL error %)\n", texture.width, texture.height, error), context.logger_data, Log_Info.{ common_flags = .ERROR });
+}
+
+// `describe_gl_format`, with sRGB grayscale too. Core OpenGL has no one- or two-channel sRGB format, so such pixels
+// go into an sRGB one of three channels, to red, or red and green, as they do when not sRGB.
+texture_gl_format :: (tf: Texture_Format, srgb: bool) -> GL_Image_Format, bool {
+    gray := srgb && (tf == .R8 || tf == .RG8);
+    description, known := describe_gl_format(tf, srgb && !gray);
+
+    if gray description.internal = GL.GL_SRGB8;
+
+    return description, known;
 }
