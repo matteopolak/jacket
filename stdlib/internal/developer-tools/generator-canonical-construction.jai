@@ -1399,7 +1399,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if cur.kind == .EnumConstantDecl {
             literal := Generator_Session.new_owned(session, Literal);
 
-            if declaration.parent && declaration.parent.type && (declaration.parent.type.number_flags & .SIGNED) != 0 {
+            // The type can be a typedef, as in `enum Level : int32_t`.
+            storage := ifx declaration.parent then gm_underlying(declaration.parent.type);
+
+            if storage && (storage.number_flags & .SIGNED) != 0 {
                 literal.literal_kind = .INTEGER;
                 literal.int_value = clang_getEnumConstantDeclValue(cur);
             } else {
