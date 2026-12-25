@@ -18,7 +18,9 @@
 #![allow(unsafe_code)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Exit status of a process stopped by the limit.
 pub const EXIT_CODE: u8 = 120;
@@ -404,16 +406,30 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
     }
 }
 
-/// The address of a counting replacement for the C allocator function `symbol`, used while the
-/// limit is armed so that a program's `malloc` (the default Jai allocator) is counted too. The
-/// replacements return real libc blocks, so C code may still free them, and libc blocks they
-/// did not hand out are freed normally.
+/// The address of a replacement for the C allocator function `symbol`. It records each block
+/// ([`heap_block`]), and while the limit is armed counts it, so that a program's `malloc` (the
+/// default Jai allocator) is counted too. The replacements return real libc blocks, so C code
+/// may still free them, and libc blocks they did not hand out are freed normally.
 pub fn foreign_override(symbol: &str) -> Option<u64> {
-    if ALL.limit() == 0 && PROGRAM.limit() == 0 {
-        return None;
-    }
-
     sys::foreign_override(symbol)
+}
+
+/// The blocks the replacements have handed out and not taken back, by address: the size asked
+/// for. A compile-time value's pointer into one keeps the block it points into (`sema::freeze`).
+static BLOCKS: Mutex<BTreeMap<usize, usize>> = Mutex::new(BTreeMap::new());
+
+fn blocks() -> MutexGuard<'static, BTreeMap<usize, usize>> {
+    BLOCKS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The start and requested size of the recorded block that holds `address`, one past its last
+/// byte included. A block that C code allocated by itself is not recorded.
+pub fn heap_block(address: u64) -> Option<(u64, u64)> {
+    let address = address as usize;
+    let blocks = blocks();
+    let (&start, &size) = blocks.range(..=address).next_back()?;
+
+    (address - start <= size).then_some((start as u64, size as u64))
 }
 
 /// The counting replacements for the C allocator functions every platform has. The platform
@@ -423,7 +439,7 @@ mod counted {
     use std::ffi::c_void;
     use std::sync::atomic::Ordering::Relaxed;
 
-    use super::sys::{block_size, calloc, free, malloc, realloc};
+    use super::sys::{block_size, calloc, free, realloc};
     use super::{ALL, PROGRAM, TRIPPED, exceeded};
 
     /// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
@@ -450,13 +466,35 @@ mod counted {
         }
     }
 
+    /// Whether a limit counts the blocks.
+    fn armed() -> bool {
+        ALL.limit() != 0 || PROGRAM.limit() != 0
+    }
+
+    pub(super) fn record(p: *mut c_void, size: usize) {
+        if !p.is_null() {
+            super::blocks().insert(p as usize, size);
+        }
+    }
+
+    fn forget(p: *mut c_void) -> Option<usize> {
+        if p.is_null() {
+            return None;
+        }
+
+        super::blocks().remove(&(p as usize))
+    }
+
     extern "C" fn counted_malloc(size: usize) -> *mut c_void {
         charge(size);
 
-        // SAFETY: `malloc` accepts any size.
-        let p = unsafe { malloc(size) };
+        // Zeroed, as the bytes past what is written are too where a whole block is copied into
+        // a program (`sema::freeze`): the output must not depend on what the heap held.
+        // SAFETY: `calloc` accepts any size.
+        let p = unsafe { calloc(1, size) };
 
         settle(size, p);
+        record(p, size);
         p
     }
 
@@ -471,11 +509,18 @@ mod counted {
         let p = unsafe { calloc(count, size) };
 
         settle(total, p);
+        record(p, total);
         p
     }
 
     extern "C" fn counted_realloc(ptr: *mut c_void, size: usize) -> *mut c_void {
-        let old = block_size(ptr);
+        let old = if armed() {
+            block_size(ptr)
+        } else {
+            0
+        };
+        // Forgotten before libc can hand the address to another thread.
+        let recorded = forget(ptr);
 
         charge(size);
 
@@ -484,16 +529,36 @@ mod counted {
 
         if p.is_null() {
             refund(size);
+
+            // A failed resize leaves the block; `realloc(p, 0)` freed it.
+            if let Some(recorded) = recorded
+                && size != 0
+            {
+                record(ptr, recorded);
+            }
         } else {
             settle(size, p);
             refund(old);
+
+            if let Some(recorded) = recorded
+                && size > recorded
+            {
+                // SAFETY: the block at `p` is `size` bytes, so the range past `recorded` is in it.
+                unsafe { p.cast::<u8>().add(recorded).write_bytes(0, size - recorded) };
+            }
+
+            record(p, size);
         }
 
         p
     }
 
     extern "C" fn counted_free(ptr: *mut c_void) {
-        refund(block_size(ptr));
+        if armed() {
+            refund(block_size(ptr));
+        }
+
+        forget(ptr);
 
         // SAFETY: the caller of this `free` replacement passes null or a live libc block.
         unsafe { free(ptr) }
@@ -502,6 +567,10 @@ mod counted {
     /// Replaces the requested size charged up front (checked before the block exists) by the
     /// size libc actually reserved, or refunds it when the allocation failed.
     pub(super) fn settle(requested: usize, p: *mut c_void) {
+        if !armed() {
+            return;
+        }
+
         if p.is_null() {
             refund(requested);
             return;
@@ -532,7 +601,7 @@ mod counted {
 mod sys {
     use std::ffi::c_void;
 
-    use super::counted::{charge, settle};
+    use super::counted::{charge, record, settle};
 
     unsafe extern "C" {
         pub(super) fn malloc(size: usize) -> *mut c_void;
@@ -648,15 +717,20 @@ mod sys {
         // SAFETY: the caller passes a writable `out`; `posix_memalign` validates `align`.
         let status = unsafe { posix_memalign(out, align, size) };
 
-        settle(
-            size,
-            if status == 0 {
-                // SAFETY: on success `posix_memalign` stored the block's address through `out`.
-                unsafe { *out }
-            } else {
-                std::ptr::null_mut()
-            },
-        );
+        let block = if status == 0 {
+            // SAFETY: on success `posix_memalign` stored the block's address through `out`.
+            unsafe { *out }
+        } else {
+            std::ptr::null_mut()
+        };
+
+        if !block.is_null() {
+            // SAFETY: the block is `size` bytes.
+            unsafe { block.cast::<u8>().write_bytes(0, size) };
+        }
+
+        settle(size, block);
+        record(block, size);
         status
     }
 

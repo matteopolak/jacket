@@ -136,6 +136,39 @@ typed :: (x: $T) -> Type {
     return type_of(x);
 }
 
+Entity :: struct {
+    kind: int;
+}
+
+Player :: struct {
+    using base: Entity;
+    hp: int;
+}
+
+Kept :: struct {
+    entity: *Entity;
+    text: *u8;
+    end: *int;
+}
+
+kept :: () -> Kept {
+    r: Kept;
+    player := New(Player);
+    player.kind = 1;
+    player.hp = 9;
+    r.entity = player;
+    r.text = to_c_string("a string that is longer than a cache line of sixty four bytes, to be aligned up");
+    numbers := NewArray(4, int);
+    for *numbers it.* = it_index + 1;
+
+    r.end = numbers.data + numbers.count;
+
+    return r;
+}
+
+KEPT :: #run kept();
+NAME :: #run to_c_string("hello");
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -212,6 +245,13 @@ main :: () {
     assert(both(1) == 30, "a macro's parameter in a list of targets");
 
     assert(typed(1, T = float64) == float64, "a number beside the type the call names");
+
+    kept_values := KEPT;
+
+    assert((cast(*Player) kept_values.entity).hp == 9, "a base pointer lost what its block holds");
+    assert(to_string(kept_values.text).count == 79, "a C string was cut: %", to_string(kept_values.text));
+    assert((kept_values.end - 1).* == 4 && (kept_values.end - 4).* == 1, "an end pointer lost its array");
+    assert(to_string(NAME) == "hello", "a C string kept %", to_string(NAME));
 
     print("ok\n");
 }

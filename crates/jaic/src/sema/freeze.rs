@@ -12,6 +12,8 @@ struct Run {
     elem: TypeId,
     bytes: u64,
     count: u64,
+    /// A `*T`, not the data of a string or view: nothing but the memory says how far it reaches.
+    single: bool,
 }
 
 /// Whether the union word `p`, which points into no global, is an address of memory only the
@@ -299,6 +301,7 @@ impl Compiler {
                         elem,
                         bytes: esize * count,
                         count,
+                        single: false,
                     },
                     span,
                 )?;
@@ -337,6 +340,7 @@ impl Compiler {
                         elem: TypeId::U8,
                         bytes: count,
                         count,
+                        single: false,
                     },
                     span,
                 )?;
@@ -357,6 +361,7 @@ impl Compiler {
                         elem: to,
                         bytes: size,
                         count: 1,
+                        single: true,
                     },
                     span,
                 )?;
@@ -433,6 +438,7 @@ impl Compiler {
                             elem: vt,
                             bytes: size,
                             count: 1,
+                            single: false,
                         },
                         span,
                     )?;
@@ -565,6 +571,77 @@ impl Compiler {
         Ok(())
     }
 
+    /// The start and size of the block compile-time code allocated that holds `p`: as `malloc`
+    /// was asked for it, or as the default allocator was, whose blocks have their size and the
+    /// start of the `malloc` block in the two words before their contents.
+    fn compile_time_block(&self, p: u64) -> Option<(u64, u64)> {
+        if self.options.layout().pointer_size != 8 {
+            return None;
+        }
+
+        let (region, asked) = crate::memory_limit::heap_block(p)?;
+        let word = |at: u64| {
+            let bytes = self.ct.interp.read(at, 8)?;
+
+            Some(self.options.layout().read_u64(&bytes))
+        };
+
+        // `Allocation_Header` is 32 bytes; contents of a cache line or more are pushed up to
+        // the next line, with 56 bytes asked for that purpose (`aligned-blocks.jai`).
+        for before in (32..=88).step_by(8).take_while(|&before| before <= asked) {
+            let contents = region + before;
+
+            if word(contents - 8) != Some(region) {
+                continue;
+            }
+
+            let size = word(contents - 16)?;
+
+            if (asked.checked_sub(size) == Some(32) || asked.checked_sub(size) == Some(88))
+                && size <= asked - before
+            {
+                return (contents..=contents + size)
+                    .contains(&p)
+                    .then_some((contents, size));
+            }
+        }
+
+        Some((region, asked))
+    }
+
+    /// The bytes of a copied block past what its type describes are copied as they are, so an
+    /// address of other compile-time memory there would be left in the program.
+    fn reject_untyped_pointers(
+        &self,
+        contents: &[u8],
+        start: u64,
+        typed: u64,
+        span: Span,
+    ) -> Result<()> {
+        let end = start + contents.len() as u64;
+        let pointer = contents
+            .chunks_exact(8)
+            .skip(typed.div_ceil(8) as usize)
+            .map(|word| self.options.layout().read_u64(word))
+            .any(|v| {
+                !(start..=end).contains(&v)
+                    && !self.ct.interp.is_integer_address(v)
+                    && crate::memory_limit::heap_block(v).is_some()
+            });
+
+        if pointer {
+            return err(
+                Code::CompileTimeValueUnreadable,
+                span,
+                "a compile-time value points at a block that holds more than the pointer's type \
+                 describes, with pointers in the rest that cannot be kept; point at it with the \
+                 larger type",
+            );
+        }
+
+        Ok(())
+    }
+
     /// Replace the pointer at `offset` with a relocation to (a frozen copy of) `count` elements at `p`.
     fn freeze_pointer(
         &mut self,
@@ -578,6 +655,7 @@ impl Compiler {
             elem,
             bytes,
             count,
+            single,
         } = run;
 
         self.clear_frozen_ptr(agg, offset);
@@ -624,6 +702,31 @@ impl Compiler {
             return Ok(());
         }
 
+        // `to_c_string`'s result, a `*Base` at the head of a larger thing, `data + count`: the
+        // pointee's size is not what the pointer reaches, the block it was allocated as is.
+        let block = single
+            .then(|| self.compile_time_block(p))
+            .flatten()
+            // Past the last element, a pointee does not fit (the block may be a few bytes longer
+            // than the array in it).
+            .filter(|&(start, len)| (p == start && bytes < len) || p + bytes > start + len);
+        let typed = block.map(|(start, len)| {
+            if p == start {
+                (1, bytes)
+            } else {
+                (len / bytes, len / bytes * bytes)
+            }
+        });
+        // Where in the copy the pointer points.
+        let mut into = 0;
+        let (p, bytes, count) = match (block, typed) {
+            (Some((start, len)), Some((elements, _))) => {
+                into = (p - start).cast_signed();
+                (start, len, elements)
+            }
+            _ => (p, bytes, count),
+        };
+
         // Nothing to copy where nothing can be read: an integer cast to a pointer that the
         // range above does not catch (`cast(*T) 80000000`). It stays a number, like those.
         let Some(contents) = self.ct.interp.read(p, bytes as usize) else {
@@ -635,7 +738,7 @@ impl Compiler {
             agg.relocs.push(ir::Reloc {
                 offset,
                 target: ir::RelocTarget::Global(g),
-                addend: 0,
+                addend: into,
             });
             return Ok(());
         }
@@ -645,6 +748,17 @@ impl Compiler {
         } else {
             self.align_of(elem, span)?
         };
+        // A whole block may hold more than the type says, with `malloc`'s alignment.
+        let align = if block.is_some() {
+            align.max(16)
+        } else {
+            align
+        };
+
+        if let Some((_, typed)) = typed {
+            self.reject_untyped_pointers(&contents, p, typed, span)?;
+        }
+
         // Registered before its contents are frozen, so a pointer back to it ends the walk.
         let g = self.out.program.add_global(ir::Global {
             name: "frozen".into(),
@@ -681,7 +795,7 @@ impl Compiler {
         agg.relocs.push(ir::Reloc {
             offset,
             target: ir::RelocTarget::Global(g),
-            addend: 0,
+            addend: into,
         });
         Ok(())
     }

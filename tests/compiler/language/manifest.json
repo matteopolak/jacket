@@ -353,5 +353,12 @@
     "mode": "check_error",
     "expected_stderr_contains": "takes one argument by position",
     "expected_error_reason": "A builtin takes no extra or named argument."
+  },
+  {
+    "name": "base-pointer-pointers",
+    "main": "cases/base-pointer-pointers/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "holds more than the pointer's type describes",
+    "expected_error_reason": "Pointers past a base type cannot be kept."
   }
 ]
