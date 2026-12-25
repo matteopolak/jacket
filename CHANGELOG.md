@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `read_archive` no longer reads a TAR whose first name starts with `PK` as ZIP.
 - `Archive.extract` checks deep paths quickly, and refuses names over 65535 bytes or 2048 deep.
 - `from_toml` rejects a number too large for `float32` instead of storing infinity.
 - `Extensions/Time` keeps all-year POSIX summer time through the new year east of Greenwich.

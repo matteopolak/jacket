@@ -359,3 +359,63 @@ gzip_past_the_limits_is_a_limit_error :: (t: *Test) {
         free(*a);
     }
 } @test
+
+// `.AUTO` reads ZIP only from a whole ZIP signature: a TAR starts with its first entry's name.
+format_needs_a_whole_zip_signature :: (t: *Test) {
+    reads_as :: (bytes: [] u8, format: Archive_Format, entries: int, label: string) {
+        a, error := read_archive(bytes);
+
+        expect(error.kind == .NONE, tprint("%: % %", label, error.kind, error.message));
+        expect(a.format == format && a.entries.count == entries, tprint("%: % with % entries", label, a.format, a.entries.count));
+        free(*a);
+    }
+
+    for name: string.["PKGBUILD", "PK", "PK00.txt", "PK\x03.txt"] {
+        tar, error := encode_archive(.[Archive_Item.{ name = name }], .TAR);
+
+        require(error.kind == .NONE);
+        reads_as(tar, .TAR, 1, name);
+        free(tar.data);
+    }
+
+    zip, error := encode_archive(.[Archive_Item.{ name = "a", data = cast([] u8) "a" }], .ZIP);
+
+    require(error.kind == .NONE);
+    defer free(zip.data);
+    reads_as(zip, .ZIP, 1, "a ZIP");
+
+    // What a split archive that fits in one piece starts with.
+    for marker: string.["PK\x07\x08", "PK00"] {
+        marked: [..] u8;
+
+        defer array_free(marked);
+        array_add(*marked, ..cast([] u8) marker);
+        array_add(*marked, ..zip);
+        reads_as(marked, .ZIP, 1, marker);
+    }
+
+    empty, failure := encode_archive(.[], .ZIP);
+
+    require(failure.kind == .NONE);
+    defer free(empty.data);
+    reads_as(empty, .ZIP, 0, "an empty ZIP");
+
+    // An empty ZIP with ZIP64 records: the record, its locator and the end record.
+    wide: [..] u8;
+
+    defer array_free(wide);
+    put_le(*wide, 0x06064b50, 4);
+    put_le(*wide, 44, 8);
+    put_le(*wide, 45, 2);
+    put_le(*wide, 45, 2);
+
+    for 1..2 put_le(*wide, 0, 4);
+    for 1..4 put_le(*wide, 0, 8);
+
+    put_le(*wide, 0x07064b50, 4);
+    put_le(*wide, 0, 4);
+    put_le(*wide, 0, 8);
+    put_le(*wide, 1, 4);
+    array_add(*wide, ..empty);
+    reads_as(wide, .ZIP, 0, "an empty ZIP64");
+} @test

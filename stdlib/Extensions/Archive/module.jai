@@ -638,12 +638,25 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
     return a, .{};
 }
 
-// ZIP starts with `PK`, gzip with 0x1f 0x8b; anything else is read as TAR.
+// gzip starts with 0x1f 0x8b and a ZIP with one of its signatures; anything else is read as TAR. A TAR starts with its
+// first entry's name, so `PK` alone says nothing.
 sniff_format :: (head: [] u8) -> Archive_Format {
-    if head.count >= 2 && head[0] == #char "P" && head[1] == #char "K" return .ZIP;
+    if is_zip_start(head) return .ZIP;
     if head.count >= 2 && head[0] == 0x1f && head[1] == 0x8b return .TAR_GZIP;
 
     return .TAR;
+}
+
+// A local record, or in an empty ZIP the end record or the ZIP64 one before it. A split archive that fits in one piece
+// has a marker, `PK\x07\x08` or `PK00`, before its first local record.
+is_zip_start :: (head: [] u8) -> bool {
+    begins :: (head: [] u8, at: s64, signature: string) -> bool {
+        return head.count >= at + signature.count && cast(string) slice(head, at, signature.count) == signature;
+    }
+
+    if begins(head, 0, "PK\x03\x04") || begins(head, 0, "PK\x05\x06") || begins(head, 0, "PK\x06\x06") return true;
+
+    return (begins(head, 0, "PK\x07\x08") || begins(head, 0, "PK00")) && begins(head, 4, "PK\x03\x04");
 }
 
 fits :: (size: s64, offset: s64, count: s64) -> bool {
