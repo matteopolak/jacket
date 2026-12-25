@@ -56,7 +56,25 @@ trash_reports_a_missing_path_and_an_empty_one :: () {
     assert(F.trash("", "x").error == .INVALID);
 }
 
+trash_that_fails_leaves_no_record :: () {
+    folder := F.make_temp_dir("jai-trash-fails-");
+
+    defer F.remove_temp_dir(*folder);
+
+    dir := F.join(folder.path, "d");
+    bin := F.join(dir, "bin");
+
+    // A folder cannot be moved into itself.
+    check(F.make_dir(dir));
+    assert(F.failed(F.trash(dir, bin)) && F.exists(dir));
+
+    #if OS == .LINUX {
+        assert(!F.exists(F.join(bin, "info/d.trashinfo")), "a record of a file that is not in the trash");
+    }
+}
+
 main :: () {
+    trash_that_fails_leaves_no_record();
     trash_moves_a_file_and_a_folder_and_numbers_repeats();
     trash_reports_a_missing_path_and_an_empty_one();
     print("ok\n");

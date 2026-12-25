@@ -692,6 +692,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Io`: after a write in `.APPEND` mode, `position` is the end of the file.
 - HTTP/2: `h2_connection_window` limits what a client sends ahead of the handlers, not only each stream's window.
 - `Mail`: long recipient lists, subjects and names are folded, so servers do not refuse the line.
+- `Extensions/File`: `trash` leaves no `.trashinfo` file when the move fails.
 
 #### Bindings
 

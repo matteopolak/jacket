@@ -726,12 +726,20 @@ trash :: (path: string, trash_folder := "") -> Fs_Failure {
 
         now := to_calendar(current_time_consensus(), .LOCAL);
         record := tprint("[Trash Info]\nPath=%\nDeletionDate=%-%-%T%:%:%\n", whole, now.year, pad2(now.month_starting_at_0 + 1), pad2(now.day_of_month_starting_at_0 + 1), pad2(now.hour), pad2(now.minute), pad2(now.second));
-        written := write_text(join(info, tprint("%.trashinfo", file_name(target))), record);
+        record_path := join(info, tprint("%.trashinfo", file_name(target)));
+        written := write_text(record_path, record);
 
         if failed(written) return written;
     }
 
-    return move(path, target);
+    moved := move(path, target);
+
+    #if OS == .LINUX {
+        // Nothing arrived, so there is nothing to record.
+        if failed(moved) && !exists(target) sys_remove_file(record_path);
+    }
+
+    return moved;
 }
 
 #scope_module
