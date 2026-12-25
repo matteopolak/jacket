@@ -79,6 +79,18 @@ deferred_name :: (early: bool) {
     named = "written";
 }
 
+Cell :: struct {
+    x: int;
+}
+
+cells: [2] Cell;
+
+operator + :: (a: Cell, b: Cell) -> Cell {
+    cells[0].x = 99;
+    cells[1].x = 99;
+    return .{ a.x + b.x };
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -115,6 +127,17 @@ main :: () {
 
     deferred_name(false);
     assert(seen == "global", "a defer read a name declared below it: %", seen);
+
+    cells = .[.{ 1 }, .{ 2 }];
+    sum: Cell;
+    read := 0;
+
+    for cells {
+        sum = it + it;
+        read = read * 1000 + it.x;
+    }
+
+    assert(read == 1099, "an operator's writes showed through it: %", read);
 
     print("ok\n");
 }

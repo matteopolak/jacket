@@ -1,5 +1,4 @@
 //! `while`, `for`, `break`/`continue`/`remove` and for-expansion.
-use super::loop_bodies;
 use crate::ast::ExprKind as E;
 use crate::diagnostics::{BoolRole, Code, Data};
 use crate::ir::{CmpOp, Ty};
@@ -666,8 +665,7 @@ impl Compiler {
         (op, cty, stand_in_elem): (Operand, TypeId, Option<TypeId>),
     ) -> Result<()> {
         let condition_span = c.span;
-        let it_name = lp.for_.it.map_or_else(|| Sym::intern("it"), |i| i.name);
-        let in_place = loop_bodies::names_element_in_place(&lp.for_.body, c, it_name);
+        let collection = c;
         let ForLoop {
             for_,
             span,
@@ -774,6 +772,9 @@ impl Compiler {
             iterated,
             Some((elem_addr, elem, i)),
         );
+        let in_place = !for_.by_pointer
+            && self.is_memory_type(elem)
+            && self.names_element_in_place(scope, &for_.body, collection, (it_name, elem))?;
         let (it_ty, it_addr) = self.collection_iteration_value(
             f,
             elem,
