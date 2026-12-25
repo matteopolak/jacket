@@ -1,6 +1,31 @@
 #import "Basic";
 #import "Extensions/Testing";
 
+frac_and_fmod_cycling_stay_below_their_end :: () {
+    // The exact answer is closer to the end than any other number: the one just below it is the nearest that is in range.
+    expect(M.frac(cast(float32) -1.0e-20) == 0h3f7fffff);
+    expect(M.frac(cast(float64) -1.0e-20) == 0h3fefffff_ffffffff);
+    expect(M.frac(cast(float32) -0.25) == 0.75);
+
+    for divisor: float64.[3, 0.1, 1.0e-3, 7.3, -3, -0.1, -7.3] {
+        for scale: float64.[-1.0e-30, 1.0e-30, -1.0e-17, 1.0e-17, 1, -1, 3, -3, 1234567, -1234567] {
+            for step: float64.[0, 1.0e-16, -1.0e-16] {
+                x := scale * (1 + step) * divisor;
+                wide := M.fmod_cycling(x, divisor);
+                narrow := M.fmod_cycling(cast(float) x, cast(float) divisor);
+
+                expect(ifx divisor > 0 then wide >= 0 && wide < divisor else wide <= 0 && wide > divisor, tprint("fmod_cycling(%, %) gave %", x, divisor, wide));
+                expect(ifx divisor > 0 then narrow >= 0 && narrow < cast(float) divisor else narrow <= 0 && narrow > cast(float) divisor, tprint("fmod_cycling(%, %) gave %", cast(float) x, cast(float) divisor, narrow));
+            }
+        }
+    }
+
+    expect(M.fmod_cycling(cast(float) -1.0e-10, 3.0) > 2.9999);
+    expect(M.fmod_cycling(cast(float64) -1.0e-20, 3.0) > 2.9999);
+    expect(M.fmod_cycling(cast(float64) -1, 3.0) == 2);
+    expect(M.fmod_cycling(cast(float64) 1, -3.0) == -2);
+} @test
+
 frexp_and_ldexp_are_inverses_across_the_range :: () {
     values := float64.[1, -1, 0.1, 3.5, 1.0e300, -1.0e-300, 4.9e-324, 2.2250738585072014e-308, 1.7976931348623157e308];
 

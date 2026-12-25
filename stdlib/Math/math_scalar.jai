@@ -328,7 +328,12 @@ is_finite :: (x: float) -> bool {
 frac :: inline (x: $T) -> T #modify {
     return T == float32 || T == float64;
 } {
-    return x - floor(x);
+    part := x - floor(x);
+
+    // A tiny negative `x` rounds to 1: the nearest number in range is the one below.
+    if part >= 1 return toward_zero(cast(T) 1);
+
+    return part;
 }
 
 // Remainder of `x / y` that takes the sign of `y`, so the result cycles through `0..y`. A zero
@@ -351,7 +356,13 @@ fmod_cycling :: inline (x: float64, y: float64) -> float64 {
         return FLOAT64_INFINITY;
     }
 
-    return x - floor(x / y) * y;
+    result := x - floor(x / y) * y;
+
+    // Rounding can put the quotient on the next whole number, or the result on `y` itself.
+    if (y > 0 && result < 0) || (y < 0 && result > 0) result += y;
+    if (y > 0 && result >= y) || (y < 0 && result <= y) result = toward_zero(y);
+
+    return result;
 }
 
 // Remainder of `x / divisor` that takes the sign of `divisor`, so the result cycles through
@@ -369,7 +380,12 @@ fmod_cycling :: inline (x: float64, y: float64) -> float64 {
 // ```
 // Sources: [@thegag96/raspberry-jai, src/main.jai:130], [@baileysostek/jaispritesheet, JaiSpritesheet/example/src/game.jai:123], [@ali5937/bunny_mark_simp, main.jai:127]
 fmod_cycling :: inline (x: float, divisor: float) -> float {
-    return cast(float) fmod_cycling(cast(float64) x, cast(float64) divisor);
+    result := cast(float) fmod_cycling(cast(float64) x, cast(float64) divisor);
+
+    // Narrowed, a result just inside the end rounds to it.
+    if (divisor > 0 && result >= divisor) || (divisor < 0 && result <= divisor) return toward_zero(divisor);
+
+    return result;
 }
 
 // Limits `f` to `0..1`.
@@ -991,4 +1007,17 @@ Bits32 :: union {
 Bits64 :: union {
     f: float64;
     u: u64;
+}
+
+// The number next to `x`, which is not zero, on the side of zero.
+toward_zero :: inline (x: $T) -> T {
+    #if T == float64 Bits :: u64;
+    else Bits :: u32;
+
+    result := x;
+    bits := cast(*Bits) *result;
+
+    bits.* -= 1;
+
+    return result;
 }
