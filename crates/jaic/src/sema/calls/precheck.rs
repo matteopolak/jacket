@@ -404,6 +404,12 @@ pub(super) fn may_have_effects(expr: &ast::Expr) -> bool {
         E::Cast {
             value, ..
         } => may_have_effects(value),
+        E::StructLit {
+            fields, ..
+        } => fields.iter().any(|field| may_have_effects(&field.value)),
+        E::ArrayLit {
+            elems, ..
+        } => elems.iter().any(may_have_effects),
         _ => true,
     }
 }

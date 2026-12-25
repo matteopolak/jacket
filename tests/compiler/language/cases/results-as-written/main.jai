@@ -178,6 +178,10 @@ unwritten :: () -> *u8 {
 
 UNWRITTEN :: #run unwritten();
 
+placed :: ($T: Type, p: Point, mark: int, q: Point) -> int {
+    return p.x * 100 + mark * 10 + q.x;
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -263,6 +267,9 @@ main :: () {
     assert(to_string(NAME) == "hello", "a C string kept %", to_string(NAME));
 
     for 0..255 assert(UNWRITTEN[it] == 0, "a #run result kept what the heap held before");
+
+    calls = 0;
+    assert(placed(int, .{ tick() }, tick(), .{ tick() }) == 123, "a $T before a literal shifted the arguments");
 
     print("ok\n");
 }

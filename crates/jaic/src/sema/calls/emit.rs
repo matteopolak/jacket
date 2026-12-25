@@ -188,7 +188,7 @@ impl Compiler {
 
         let sig = self.signature(c.proc, span)?;
 
-        Ok(sig.params.iter().zip(&c.slots).find_map(|(param, slot)| {
+        Ok(self.runtime_slots(c, &sig).find_map(|(param, slot)| {
             let indices: &[usize] = match slot {
                 Slot::Arg(i) | Slot::Spread(i) => std::slice::from_ref(i),
                 Slot::Variadic(list) => list,

@@ -3,6 +3,7 @@
 //! it are typed for the choice and evaluated after it.
 use super::{CallArg, Candidate, ProcTypeParams, Slot, is_deferred, precheck::may_have_effects};
 use crate::sema::lower::FnCtx;
+use crate::sema::procs::{ParamInfo, Signature};
 use crate::sema::{Compiler, ProcId, Result, ScopeId, Span, TypeId, ast};
 use crate::types::TypeKind;
 
@@ -65,6 +66,21 @@ impl Compiler {
         Ok(())
     }
 
+    /// Each runtime parameter of the candidate with what fills it. A `$T` or constant
+    /// parameter has a slot but no place in the signature.
+    pub(super) fn runtime_slots<'a>(
+        &self,
+        c: &'a Candidate,
+        sig: &'a Signature,
+    ) -> impl Iterator<Item = (&'a ParamInfo, &'a Slot)> + use<'a> {
+        let header = self.proc(c.proc).lit.header.clone();
+
+        (0..header.params.len())
+            .filter(move |&i| !header.params[i].baked)
+            .zip(&sig.params)
+            .map(|(i, param)| (param, &c.slots[i]))
+    }
+
     /// The type each argument of the chosen candidate is converted to.
     pub(super) fn argument_types(
         &mut self,
@@ -75,7 +91,7 @@ impl Compiler {
         let sig = self.signature(c.proc, span)?;
         let mut types = vec![None; args];
 
-        for (param, slot) in sig.params.iter().zip(&c.slots) {
+        for (param, slot) in self.runtime_slots(c, &sig) {
             if param.discard || param.ty == TypeId::CODE {
                 continue;
             }
