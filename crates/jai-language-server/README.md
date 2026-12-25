@@ -29,7 +29,7 @@ The [main README](../../README.md#usage) lists the other ways to install.
 - **Hover and signature help:** a value's type, doc comments, every overload of a procedure, a struct's size and field offsets, and the value a `#run` produced.
 - **Completion:** names in scope, members by type, enum members from context (`color: Color = .`), directives and `#import` paths. It also completes names from modules you haven't imported yet and adds the `#import` for you.
 - **Navigation:** go to definition, declaration, type definition and implementation, find references, call and type hierarchies, document and workspace symbols, and links on `#import` and `#load` paths.
-- **Editing help:** rename, linked editing of a local name, inlay hints for inferred types and argument names, semantic highlighting, highlights of a name's other uses, folding and selection ranges.
+- **Editing help:** rename (refused when the new name would capture another, or a use is in an `#insert`ed string), linked editing of a local name, inlay hints for inferred types and argument names, semantic highlighting, highlights of a name's other uses, folding and selection ranges.
 - **Code actions:** add a missing `#import`, add missing `case`s or struct fields, extract a variable or procedure, inline a variable, replace a `#run` with its value, and apply every safe lint fix.
 - **Formatting:** a whole file, a range, or as you type `}` and `;`, through [`jaifmt`](../../docs/tools/jaifmt.md) with the project's `[format]` settings.
 - **Code lenses and commands:** run or debug a test or `main`, and show what an `#insert`, `#run` or macro produced, a polymorph's instances, or compile-time costs.

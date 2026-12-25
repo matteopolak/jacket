@@ -23,7 +23,7 @@ Language support for Jai from [Jacket](https://github.com/matteopolak/jacket), t
 
   ![Completing an AVX2 instruction in an #asm block](https://raw.githubusercontent.com/matteopolak/jacket/main/editors/vscode/images/asm-completion.png)
 
-- **Refactorings** in the lightbulb menu: extract the selected expression into a variable, extract statements into a procedure (parameters and results worked out; declined when it cannot be done safely), inline a variable, add the missing cases of an `if x == {` on an enum, add the missing fields of a `Type.{...}` literal, and convert between `ifx` and `if`/`else`. **Call hierarchy** (incoming and outgoing calls) and **expand selection** work too.
+- **Refactorings** in the lightbulb menu: extract the selected expression into a variable, extract statements into a procedure (parameters and results worked out; declined when it cannot be done safely), inline a variable, add the missing cases of an `if x == {` on an enum, add the missing fields of a `Type.{...}` literal, and convert between `ifx` and `if`/`else`. None is offered where it would drop a comment. Rename is refused when the new name would change what some use refers to, or when the name is also written in an `#insert` string. **Call hierarchy** (incoming and outgoing calls) and **expand selection** work too.
 - **Lints** from `jailint` with quick fixes; `source.fixAll.jailint` applies every safe fix, on demand or on save. Unsaved edits to `jacket.toml` apply at once.
 
   ![A jailint warning and its documentation link](https://raw.githubusercontent.com/matteopolak/jacket/main/editors/vscode/images/lint.png)

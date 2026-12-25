@@ -27,11 +27,11 @@ use jaic::intern::Sym;
 
 use self::snippet::Snippet;
 use self::text::indent_unit;
-pub(crate) use self::text::{stmt_extent, trim};
+pub(crate) use self::text::{keeps_comments, stmt_extent, trim};
 use self::tree::proc_bodies;
 use crate::analysis::Span;
 use crate::session::Session;
-use crate::{CodeAction, DocumentUri, SnippetEdit, TextEdit};
+use crate::{CodeAction, DocumentUri, Range, SnippetEdit, TextEdit};
 
 // The refactoring kinds.
 
@@ -236,13 +236,35 @@ impl<'a> Cx<'a> {
         edits: Vec<Option<TextEdit>>,
     ) -> Option<CodeAction> {
         let edits: Option<Vec<TextEdit>> = edits.into_iter().collect();
+        let edits = edits?;
+
+        if !self.keeps_comments(edits.iter().map(|e| (e.range, e.new_text.as_str()))) {
+            return None;
+        }
 
         Some(CodeAction {
             title,
             kind: Some(kind),
-            edit: Some((self.uri.as_str().into(), edits?)),
+            edit: Some((self.uri.as_str().into(), edits)),
             ..CodeAction::default()
         })
+    }
+
+    /// [`keeps_comments`] of the edits of an action.
+    fn keeps_comments<'e>(&self, edits: impl Iterator<Item = (Range, &'e str)>) -> bool {
+        let Ok(doc) = self.session.document(self.uri) else {
+            return false;
+        };
+        let (removed, written): (Vec<_>, Vec<_>) = edits
+            .map(|(range, new_text)| {
+                let start = doc.index.byte(self.text, range.start);
+                let end = doc.index.byte(self.text, range.end);
+
+                ((start, end), new_text)
+            })
+            .unzip();
+
+        keeps_comments(self.text, &doc.syntax().lexed.comments, &removed, &written)
     }
 
     /// Whether the client takes edits with tab stops.
@@ -260,6 +282,10 @@ impl<'a> Cx<'a> {
         snippet: &Snippet,
     ) -> Option<CodeAction> {
         let range = self.session.range_of(self.uri, Span::new(start, end))?;
+
+        if !self.keeps_comments([(range, snippet.plain().as_str())].into_iter()) {
+            return None;
+        }
 
         if !self.session.snippet_edits {
             return self.action(

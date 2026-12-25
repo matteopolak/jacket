@@ -213,9 +213,12 @@ impl Session {
             )));
         }
 
+        let found = self.references(uri, position, true)?;
+
+        self.check_rename(uri, position, &old, new_name, &found)?;
         let mut edits: Vec<(String, Vec<TextEdit>)> = Vec::new();
 
-        for location in self.references(uri, position, true)? {
+        for location in found {
             // In an open document, edit only spans that spell the old name.
             if let Ok(target) = DocumentUri::parse(&location.uri)
                 && let Some(open) = self.documents.get(&target)

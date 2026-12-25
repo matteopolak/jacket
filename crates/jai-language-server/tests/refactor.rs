@@ -1057,3 +1057,111 @@ fn a_procedure_is_not_extracted_from_under_a_using() {
 
     declined(text, select(text, "a += 1;"), "Extract into procedure");
 }
+
+#[test]
+fn declines_to_inline_into_a_defer_that_runs_after_a_write() {
+    for text in [
+        "show :: (v: int) {}\nmain :: () {\n    a := 1;\n    x := a;\n    defer show(x);\n    a = 5;\n}\n",
+        "show :: (v: int) {}\nmain :: () {\n    a := 1;\n    x := a;\n    {\n        defer {\n            show(x);\n        }\n        a += 1;\n    }\n}\n",
+    ] {
+        declined(text, cursor(text, "x :=", 0), "Inline variable");
+    }
+
+    // Nothing is written after it: the value is the same when the block ends.
+    let text =
+        "show :: (v: int) {}\nmain :: () {\n    a := 1;\n    x := a;\n    defer show(x);\n}\n";
+    let out = run(text, cursor(text, "x :=", 0), "Inline variable");
+
+    assert!(out.contains("    defer show(a);\n"), "{out}");
+}
+
+#[test]
+fn declines_to_inline_under_a_loop_that_names_what_the_value_reads() {
+    for text in [
+        "main :: () {\n    i := 10;\n    x := i + 1;\n    for i: 0..3 {\n        b := x;\n    }\n}\n",
+        "main :: () {\n    xs: [2] int;\n    n := 10;\n    x := n + 1;\n    for value, n: xs {\n        b := x;\n    }\n}\n",
+    ] {
+        declined(text, cursor(text, "x :=", 0), "Inline variable");
+    }
+}
+
+#[test]
+fn declines_to_extract_what_a_loop_by_pointer_writes_into() {
+    let text = "main :: () {
+    xs: [3] int;
+    for *xs {
+        it.* = 1;
+    }
+}
+";
+
+    declined(
+        text,
+        select_after(text, "for *", "xs"),
+        "Extract into variable",
+    );
+    let text = "S :: struct { items: [3] int; }
+main :: () {
+    s: S;
+    for *s.items {
+        it.* = 1;
+    }
+}
+";
+
+    declined(
+        text,
+        select_after(text, "for *", "s.items"),
+        "Extract into variable",
+    );
+    declined(
+        text,
+        select_after(text, "for *", "s"),
+        "Extract into variable",
+    );
+}
+
+/// The range of `marker` where it follows `before`.
+fn select_after(text: &str, before: &str, marker: &str) -> Range {
+    let at = text.find(&format!("{before}{marker}")).unwrap() + before.len();
+
+    Range {
+        start: position(text, at),
+        end: position(text, at + marker.len()),
+    }
+}
+
+#[test]
+fn declines_to_rewrite_over_a_comment_it_would_drop() {
+    let ifx = "main :: () {\n    n := 4;\n    big: bool;\n    big = ifx n > 3 /* why */ then true else false;\n}\n";
+
+    declined(ifx, cursor(ifx, "big = ifx", 0), "Convert ifx to if/else");
+    let branches = "main :: () {\n    n := 4;\n    a: int;\n    if n > 3 {\n        // the big ones\n        a = 1;\n    } else {\n        a = 2;\n    }\n}\n";
+
+    declined(
+        branches,
+        cursor(branches, "if n", 0),
+        "Convert if/else to ifx",
+    );
+    let inline = "main :: () {\n    n := 4;\n    doubled := /* twice */ n * 2;\n    total := doubled + 1;\n}\n";
+
+    declined(inline, cursor(inline, "doubled :=", 0), "Inline variable");
+    let fill = "P :: struct { x: int; y: int; }\nmain :: () {\n    p := P.{ /* later */ };\n}\n";
+
+    declined(fill, cursor(fill, "P.{ ", 2), "Add missing fields");
+    let parens = "main :: () {\n    n := 4;\n    total := 2 * (/* sum */ n + 1);\n}\n";
+
+    declined(
+        parens,
+        select(parens, "(/* sum */ n + 1)"),
+        "Extract into variable",
+    );
+}
+
+#[test]
+fn rewrites_keep_the_comments_that_travel_with_their_code() {
+    let text = "main :: () {\n    n := 4;\n    doubled := n * /* twice */ 2;\n    total := doubled + 1;\n}\n";
+    let out = run(text, cursor(text, "doubled :=", 0), "Inline variable");
+
+    assert!(out.contains("(n * /* twice */ 2) + 1;"), "{out}");
+}

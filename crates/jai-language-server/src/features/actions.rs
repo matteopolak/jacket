@@ -4,6 +4,7 @@ use jaic::ide::meta::IdeExpansionKind;
 use super::{
     HINT_CHARS, ambiguous_params, clip, inferred_name_ends, inline_insert, literal, span_of,
 };
+use crate::refactor::keeps_comments;
 use crate::session::{Session, contains};
 use crate::{CodeAction, Command, DocumentUri, Error, InlayHint, InlayHintKind, Range, TextEdit};
 
@@ -140,6 +141,12 @@ impl Session {
         };
 
         if let Some((title, span, new_text)) = edit
+            && keeps_comments(
+                text,
+                &doc.syntax().lexed.comments,
+                &[(span.start, span.end)],
+                &[&new_text],
+            )
             && let Some(range) = self.range_of(uri, span)
         {
             actions.push(CodeAction {

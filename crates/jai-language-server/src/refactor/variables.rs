@@ -1,6 +1,8 @@
 //! Extract and inline variable.
 use jaic::ast::walk::{Node, walk, walk_node};
-use jaic::ast::{BinOp, DeclKind, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S, UnOp};
+use jaic::ast::{
+    BinOp, DeclKind, Expr, ExprKind as E, ForOver, ProcHeader, Stmt, StmtKind as S, UnOp,
+};
 use jaic::intern::Sym;
 use jaic::source::{line_end, line_start};
 
@@ -139,6 +141,14 @@ impl Cx<'_> {
                 return;
             }
             S::For(f) if f.pointer_if.is_some() || f.reverse_if.is_some() => return,
+            // `for *x` writes into the collection itself: a variable would hold a copy.
+            S::For(f)
+                if f.by_pointer
+                    && let ForOver::Collection(c) = &f.over
+                    && self.place_bases(c).any(|p| self.ex(p) == extent) =>
+            {
+                return;
+            }
             _ => {}
         }
 
@@ -161,6 +171,14 @@ impl Cx<'_> {
         ];
 
         out.extend(self.action("Extract into variable".into(), EXTRACT, edits));
+    }
+
+    /// `place` and what it is a part of: `a.b[i]`, then `a.b`, then `a`.
+    fn place_bases<'e>(&self, place: &'e Expr) -> impl Iterator<Item = &'e Expr> {
+        std::iter::successors(Some(place), |p| match &p.kind {
+            E::Member(base, _) | E::Index(base, _) | E::Unary(UnOp::Deref, base) => Some(base),
+            _ => None,
+        })
     }
 
     /// The type the new variable's declaration has to write: `Some(None)` when `:=` gives
@@ -635,13 +653,18 @@ impl Cx<'_> {
         let mut to = uses.iter().map(|u| u.1).max().unwrap_or(from);
 
         walk(body, &mut |n, _| {
-            if let Node::Stmt(s) = n
-                && matches!(s.kind, S::For(_) | S::While(_))
-            {
+            if let Node::Stmt(s) = n {
                 let (a, b) = stmt_extent(self.text, s);
 
                 if a >= from && uses.iter().any(|&u| contains_range((a, b), u)) {
-                    to = to.max(b);
+                    match s.kind {
+                        S::For(_) | S::While(_) => to = to.max(b),
+                        // It runs when its scope ends, after whatever follows it.
+                        S::Defer {
+                            ..
+                        } => to = usize::MAX,
+                        _ => {}
+                    }
                 }
             }
 
@@ -669,11 +692,18 @@ impl Cx<'_> {
                                         || (shared && !matches!(l.kind, E::Ident(_)))
                                 });
                         }
-                        // A loop declares its own `it` and `it_index`.
-                        S::For(_) => {
-                            differs |= reads
-                                .iter()
-                                .any(|n| matches!(n.as_str(), "it" | "it_index"));
+                        // A loop declares its iterator and index, `it` and `it_index`
+                        // unless it names them.
+                        S::For(f) => {
+                            differs |= [(f.it, "it"), (f.index, "it_index")]
+                                .into_iter()
+                                .map(|(written, name)| {
+                                    written.map_or_else(|| Sym::intern(name), |w| w.name)
+                                })
+                                .any(|n| reads.contains(&n));
+                        }
+                        S::While(w) if w.bind_label => {
+                            differs |= w.label.is_some_and(|l| reads.contains(&l.name));
                         }
                         _ => {}
                     }
