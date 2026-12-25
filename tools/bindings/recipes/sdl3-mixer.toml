@@ -23,6 +23,23 @@ root = "opusfile-{version}"
 sha256 = "118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b"
 license = ["COPYING"]
 
+# WavPack files, without the encoder.
+[sources.wavpack]
+version = "5.9.0"
+url = "https://github.com/dbry/WavPack/releases/download/{version}/wavpack-{version}.tar.xz"
+root = "wavpack-{version}"
+sha256 = "b5291bc4e6d69ebbd3da3800c5bf4a70f19bb92679b23e09b3b612c1e648d1ff"
+license = ["COPYING"]
+
+# MOD, S3M, XM and IT tracker modules: the project's lite release, which plays those formats only.
+[sources.libxmp]
+version = "4.7.4"
+url = "https://github.com/libxmp/libxmp/releases/download/libxmp-{version}/libxmp-lite-{version}.tar.gz"
+root = "libxmp-lite-{version}"
+sha256 = "d4b6108b6e8c7ecc106403bc4bab28fb46686867a7b5247567371ad557634c12"
+license = ["README"]
+notices = ["src/filter.c"]
+
 [dependencies]
 sdl3 = ">=3.4"
 ogg = "^1.3"
@@ -37,8 +54,8 @@ library = "SDL3_mixer"
 # The decoders in the source: WAV, AIFF, VOC, AU, FLAC (dr_flac), MP3 (dr_mp3) and MIDI (TiMidity, which plays with
 # instrument files that are not part of the library). Ogg Vorbis is read with the `vorbis` recipe's libvorbisfile,
 # since a second stb_vorbis in a program would not link with the first. Opus is read with libopusfile and the
-# `opus` recipe's library. Tracker modules, game console formats and WavPack need other libraries, so loading them
-# fails.
+# `opus` recipe's library, WavPack with libwavpack and MOD, S3M, XM and IT modules with libxmp. Game console formats
+# need libgme, which is under the LGPL, so loading them fails.
 [build]
 include = [
     "include",
@@ -48,6 +65,9 @@ include = [
     "@ogg/include",
     "@opus/include",
     "@opusfile/include",
+    "@wavpack/include",
+    "@libxmp/include/libxmp-lite",
+    "@libxmp/src",
 ]
 units = [
     "src/SDL_mixer.c",
@@ -84,11 +104,58 @@ units = [
     "@opusfile/src/internal.c",
     "@opusfile/src/opusfile.c",
     "@opusfile/src/stream.c",
+    "@wavpack/src/common_utils.c",
+    "@wavpack/src/decorr_utils.c",
+    "@wavpack/src/entropy_utils.c",
+    "@wavpack/src/open_filename.c",
+    "@wavpack/src/open_legacy.c",
+    "@wavpack/src/open_raw.c",
+    "@wavpack/src/open_utils.c",
+    "@wavpack/src/read_words.c",
+    "@wavpack/src/tag_utils.c",
+    "@wavpack/src/tags.c",
+    "@wavpack/src/unpack.c",
+    "@wavpack/src/unpack_dsd.c",
+    "@wavpack/src/unpack_floats.c",
+    "@wavpack/src/unpack_seek.c",
+    "@wavpack/src/unpack_utils.c",
+    "@libxmp/src/control.c",
+    "@libxmp/src/dataio.c",
+    "@libxmp/src/effects.c",
+    "@libxmp/src/filetype.c",
+    "@libxmp/src/filter.c",
+    "@libxmp/src/flow.c",
+    "@libxmp/src/format.c",
+    "@libxmp/src/hio.c",
+    "@libxmp/src/lfo.c",
+    "@libxmp/src/load.c",
+    "@libxmp/src/load_helpers.c",
+    "@libxmp/src/loaders/common.c",
+    "@libxmp/src/loaders/it_load.c",
+    "@libxmp/src/loaders/itsex.c",
+    "@libxmp/src/loaders/mod_load.c",
+    "@libxmp/src/loaders/s3m_load.c",
+    "@libxmp/src/loaders/sample.c",
+    "@libxmp/src/loaders/xm_load.c",
+    "@libxmp/src/md5.c",
+    "@libxmp/src/memio.c",
+    "@libxmp/src/misc.c",
+    "@libxmp/src/mix_all.c",
+    "@libxmp/src/mixer.c",
+    "@libxmp/src/period.c",
+    "@libxmp/src/player.c",
+    "@libxmp/src/read_event.c",
+    "@libxmp/src/rng.c",
+    "@libxmp/src/scan.c",
+    "@libxmp/src/smix.c",
+    "@libxmp/src/virtual.c",
+    "@libxmp/src/win32.c",
 ]
 defines = [
     "BUILD_SDL",
+    "LIBXMP_CORE_PLAYER", "LIBXMP_STATIC",
     "DECODER_AIFF", "DECODER_AU", "DECODER_FLAC_DRFLAC", "DECODER_MIDI_TIMIDITY", "DECODER_MP3_DRMP3",
-    "DECODER_OGGVORBIS_VORBISFILE", "DECODER_OPUS", "DECODER_VOC", "DECODER_WAV",
+    "DECODER_OGGVORBIS_VORBISFILE", "DECODER_OPUS", "DECODER_WAVPACK", "HAVE_WAVPACK_H", "DECODER_MOD_XMP", "DECODER_VOC", "DECODER_WAV",
 ]
 exports = ["MIX_"]
 

@@ -63,7 +63,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `sdl2` | libsdl-org/SDL, release 2 | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0) and Mesa (MIT) parts |
 | `sdl3` | libsdl-org/SDL | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0), Mesa (MIT) and OpenVR (BSD 3-Clause) parts |
 | `sdl3-image` | libsdl-org/SDL_image, with stb_image, nanosvg, qoi, tiny_jpeg and webmproject/libwebp | zlib, with MIT, zlib and public-domain parts, and BSD 3-Clause |
-| `sdl3-mixer` | libsdl-org/SDL_mixer, with dr_libs, TiMidity and xiph/opusfile | zlib, with MIT or public-domain parts, TiMidity (Artistic License) and BSD 3-Clause |
+| `sdl3-mixer` | libsdl-org/SDL_mixer, with dr_libs, TiMidity, xiph/opusfile, dbry/WavPack and libxmp/libxmp (lite) | zlib, with MIT or public-domain parts, TiMidity (Artistic License), BSD 3-Clause, and MIT for libxmp |
 | `sdl3-ttf` | libsdl-org/SDL_ttf, and sammycage/plutosvg and plutovg (with parts of FreeType and stb) | zlib, and MIT and the FreeType License for plutovg |
 | `sokol` | floooh/sokol | zlib |
 | `spirv-cross` | KhronosGroup/SPIRV-Cross | Apache-2.0 or MIT, with MIT Khronos headers |
