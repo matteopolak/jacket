@@ -53,8 +53,8 @@ Config :: struct {
     // Start TLS at once, with ALPN `postgresql`, instead of asking first (PostgreSQL 17 and
     // later): saves a round trip. Needs `ssl_mode` REQUIRE or stricter.
     ssl_direct := false;
-    // The roots to trust, as PEM. With `ssl_mode` VERIFY_CA or VERIFY_FULL, empty means the system's
-    // roots. With REQUIRE or PREFER, roots given are checked all the same (the chain, not the
+    // The roots to trust, as PEM. With `ssl_mode` VERIFY_FULL, empty means the system's
+    // roots; VERIFY_CA does not connect without them, since it checks no name. With REQUIRE or PREFER, roots given are checked all the same (the chain, not the
     // name, as libpq does with a root.crt), and empty means no check. The chain must end in a
     // self-signed certificate from this list.
     ssl_root_cert_pem: string;

@@ -108,6 +108,11 @@ connect :: (config: Config) -> *Connection, Pg_Error {
         array_add(*hosts, .{ config.host, config.hostaddr, config.port });
     }
 
+    // The name is not checked in this mode, so the system's roots would vouch for any server with any certificate.
+    if config.ssl_mode == .VERIFY_CA && !config.ssl_root_cert_pem {
+        return null, make_error(.CONFIG, "sslmode=verify-ca needs a root certificate: give sslrootcert, or use verify-full");
+    }
+
     if config.ssl_mode == .VERIFY_FULL {
         for hosts {
             // Checked before `connect_host` fills in localhost, which would be the wrong name.

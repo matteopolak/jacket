@@ -391,6 +391,13 @@ test_refused_options :: () {
         db, error := Pg.connect(by_hand);
 
         assert(!db && error.kind == .CONFIG && contains(Pg.error_text(error), "host name must be specified"), Pg.error_text(error));
+
+        // `verify-ca` checks the chain and not the name, so any certificate the system trusts would pass: it needs
+        // roots of its own.
+        by_hand.host = "db.invalid";
+        by_hand.ssl_mode = .VERIFY_CA;
+        db, error = Pg.connect(by_hand);
+        assert(!db && error.kind == .CONFIG && contains(Pg.error_text(error), "verify-ca needs a root certificate"), Pg.error_text(error));
     });
 }
 
