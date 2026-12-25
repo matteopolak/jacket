@@ -229,15 +229,21 @@ pub(crate) fn parse(argv: impl IntoIterator<Item = OsString>) -> Result<Option<A
     }
 
     if own.list {
+        // The rules `jaic` owns take the same levels and are reported here too.
+        let compiler = jaic::lints::lints()
+            .iter()
+            .filter(|lint| RULES.iter().all(|rule| rule.name != lint.name));
         let list: String = RULES
             .iter()
-            .map(|r| {
+            .map(jailint::RuleInfo::lint)
+            .chain(compiler)
+            .map(|lint| {
                 format!(
                     "{:<26} {:<11} {:<5}  {}\n",
-                    r.name,
-                    r.category().as_str(),
-                    r.default().as_str(),
-                    r.summary()
+                    lint.name,
+                    lint.category.as_str(),
+                    lint.default.as_str(),
+                    lint.summary
                 )
             })
             .collect();

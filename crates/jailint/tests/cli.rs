@@ -699,6 +699,26 @@ fn a_later_unit_test_file_can_be_linted_alone() {
     assert!(text.contains("unused variable `never_read`"), "{text}");
 }
 
+#[test]
+fn the_list_holds_every_rule_that_takes_a_level() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .arg("--list")
+        .output()
+        .unwrap();
+    let list = String::from_utf8(output.stdout).unwrap();
+    let mut listed: Vec<_> = list
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .collect();
+    let mut rules: Vec<_> = jaic::lints::lints().iter().map(|lint| lint.name).collect();
+
+    listed.sort_unstable();
+    rules.sort_unstable();
+
+    assert_eq!(listed, rules);
+    assert!(listed.contains(&"unused_result"), "{list}");
+}
+
 /// A listing piped into a reader that leaves early (`| head`) is not a crash; a write that fails
 /// for any other reason, such as a full disk, is an error.
 #[cfg(unix)]
