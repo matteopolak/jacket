@@ -236,6 +236,9 @@ impl Compiler {
 
                 if info.is_union {
                     let size = self.size_of(ty, span)?;
+
+                    self.reject_union_heap_view(agg, offset, &info, span)?;
+
                     return self.freeze_union_words(agg, offset, size);
                 }
 
@@ -476,6 +479,56 @@ impl Compiler {
         }
 
         hold(info.size, info.size);
+    }
+
+    /// A string or view member of a union that points into memory only the interpreter holds
+    /// cannot be kept: which member is live is not recorded, so its elements are not copied, and
+    /// a null pointer with the count beside it is not the value.
+    fn reject_union_heap_view(
+        &self,
+        agg: &Aggregate,
+        offset: u64,
+        info: &StructInfo,
+        span: Span,
+    ) -> Result<()> {
+        let layout = self.options.layout();
+        let data_at = self.ty.types.builtins().view.data;
+
+        for field in info.fields.iter() {
+            let view = matches!(
+                self.ty.types.kind(self.ty.types.repr_struct(field.ty)),
+                TypeKind::String
+                    | TypeKind::Array {
+                        kind: ArrayKind::View,
+                        ..
+                    }
+            );
+            let at = (offset + field.offset) as usize;
+            let data = at + data_at as usize;
+            let (Some(count), Some(data)) = (
+                agg.bytes.get(at..at + 8),
+                agg.bytes.get(data..data + layout.pointer_size as usize),
+            ) else {
+                continue;
+            };
+            let (count, p) = (layout.read_u64(count), layout.read_ptr(data));
+
+            if view
+                && count.cast_signed() > 0
+                && !self.ct.interp.is_integer_address(p)
+                && self.ct.interp.global_at(p).is_none()
+                && holds_host_address(p, usize::BITS, |p| self.ct.interp.read(p, 1).is_some())
+            {
+                return err(
+                    Code::CompileTimeValueUnreadable,
+                    span,
+                    "a union in a compile-time value holds a string or view of memory allocated \
+                     while compiling; keep it outside the union",
+                );
+            }
+        }
+
+        Ok(())
     }
 
     /// A union has no single type for its bytes, so each aligned word that is an address into
