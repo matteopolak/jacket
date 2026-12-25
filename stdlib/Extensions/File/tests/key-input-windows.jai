@@ -60,9 +60,11 @@ ends_restored :: (how: string) {
 
     defer close_child(*child);
 
-    said := wait_for_exit(*child);
+    // The pseudoconsole can deliver the last line after the watcher has ended, so wait for the line itself.
+    said := read_until(*child, "verdict.");
 
-    assert(contains(said, "restored"), "%: %", how, said);
+    wait_for_exit(*child);
+    assert(contains(said, "restored verdict."), "%: %", how, said);
 }
 
 child :: (how: string) {
@@ -74,8 +76,8 @@ child :: (how: string) {
         P.run_command(S.get_path_of_running_executable(), "-c", slice(how, 6, how.count - 6));
         assert(Kernel.GetConsoleMode(console, *after) != 0);
 
-        if before == after print("restored\n");
-        else print("mode % became %\n", before, after);
+        if before == after print("restored verdict.\n");
+        else print("mode % became % verdict.\n", before, after);
 
         return;
     }
