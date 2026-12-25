@@ -1,5 +1,6 @@
-// Ours: trying the cases of nested untagged variants does work that grows with the square of the
-// depth, not by a power of it, and the message of a refused document stays short. The decodes of
+// Ours: a case of an untagged variant that the object's keys and kinds of value rule out is not
+// decoded, so nested variants read each value once; trying cases never multiplies with the depth,
+// and the message of a refused document stays short. The decodes of
 // one field are counted, so nothing here depends on time.
 //
 //     jaic stdlib/Extensions/Json/tests/variant-backtracking.jai -interp
@@ -79,12 +80,108 @@ check_depth :: (value: Node) {
     assert(depth == DEPTH, "%", depth);
 }
 
+// The cases have the same keys, and differ in the kind of a value that comes after `next`.
+Chain :: struct {
+    v: Variant(Numbered, Named); @json(untagged)
+}
+
+Numbered :: struct {
+    next: *Chain;
+    x: int;
+}
+
+Named :: struct {
+    next: *Chain;
+    x: string; @json(with=seen)
+
+    seen_encode :: (w: *Json_Writer, value: *string) {
+        json_write_string(w, value.*);
+    }
+
+    seen_decode :: (r: *Json_Reader, out: *string) -> bool {
+        decodes += 1;
+
+        text, ok := json_read_string(r);
+
+        out.* = text;
+
+        return ok;
+    }
+}
+
+// `with=` reads what it likes, so only the other case's `int` tells the two apart.
+check_by_kind :: () {
+    builder: String_Builder;
+
+    for 1..DEPTH append(*builder, "{\"v\":{\"next\":");
+
+    append(*builder, "null");
+
+    for 1..DEPTH append(*builder, ",\"x\":\"s\"}}");
+
+    decodes = 0;
+    value, error := from_json(Chain, builder_to_string(*builder,, temp));
+
+    assert(error.kind == .NONE, error.message);
+    assert(decodes == DEPTH, "% decodes", decodes);
+    free_json(*value);
+}
+
+Level :: enum {
+    low;
+    high;
+}
+
+Inner :: struct {
+    deep: int;
+}
+
+// Every way a member can be read: looking at keys and kinds first must not turn any of them away.
+Wide :: struct {
+    level: Level;
+    numbered: Level; @json(as_number)
+    ratio: float64; @json(alias=r)
+    flag: bool;
+    list: [] int;
+    extra: Inner; @json(flatten)
+    maybe: *int;
+}
+
+Other :: struct {
+    other: int;
+}
+
+Choice :: struct {
+    v: Variant(Wide, Other); @json(untagged)
+}
+
+check_accepted :: () {
+    full := "{\"v\": {\"level\": \"high\", \"numbered\": 1, \"r\": -2, \"flag\": false, \"list\": [], \"deep\": 3, \"maybe\": null, \"unused\": {}}}";
+    partial := "{\"v\": {\"flag\": true}}";
+    twice := "{\"v\": {\"level\": \"low\", \"level\": \"high\", \"numbered\": 0, \"ratio\": 1, \"flag\": true, \"list\": [1], \"deep\": 0, \"maybe\": 4}}";
+
+    value, error := from_json(Choice, full);
+
+    assert(error.kind == .NONE && get_pointer(*value.v, Wide), error.message);
+    free_json(*value);
+
+    value, error = from_json(Choice, partial, .{ missing_fields_default = true });
+    assert(error.kind == .NONE && get_pointer(*value.v, Wide), error.message);
+    free_json(*value);
+
+    value, error = from_json(Choice, twice, .{ duplicate_keys = .LAST });
+    assert(error.kind == .NONE && get_pointer(*value.v, Wide), error.message);
+    free_json(*value);
+}
+
 main :: () {
+    check_accepted();
+
     text := nested(DEPTH, "null");
     value, error := from_json(Node, text);
 
     assert(error.kind == .NONE, error.message);
-    assert(decodes <= DEPTH * DEPTH, "% decodes", decodes);
+    assert(decodes == DEPTH, "% decodes", decodes);
     check_depth(value);
     free_json(*value);
 
@@ -94,17 +191,19 @@ main :: () {
     decodes = 0;
     value, error = from_json(Node, *tree);
     assert(error.kind == .NONE, error.message);
-    assert(decodes <= DEPTH * DEPTH, "% decodes", decodes);
+    assert(decodes == DEPTH, "% decodes", decodes);
     check_depth(value);
     free_json(*value);
     free_json(*tree);
+
+    check_by_kind();
 
     // The innermost value matches neither case, so every level above it fails too.
     decodes = 0;
     _, error = from_json(Node, nested(DEPTH, "7"));
 
     assert(error.kind == .TYPE, "%", error.kind);
-    assert(decodes <= DEPTH * DEPTH, "% decodes", decodes);
+    assert(decodes <= DEPTH, "% decodes", decodes);
     assert(begins_with(error.message, "no variant of `Variant(L, R)` matched: `L`: "), error.message);
     assert(contains(error.message, "; `R`: "), error.message);
     assert(error.message.count < 1000, "% bytes", error.message.count);
@@ -115,7 +214,7 @@ main :: () {
         decodes = 0;
         _, error = from_json(Node, nested(DEPTH, it));
         assert(error.kind == .SYNTAX, "% % %", it, error.kind, error.message);
-        assert(decodes <= DEPTH * DEPTH, "% decodes", decodes);
+        assert(decodes <= DEPTH, "% decodes", decodes);
 
         _, plain := from_json(Node, tprint("{\"v\": %}", it));
 
