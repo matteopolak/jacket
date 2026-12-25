@@ -1,4 +1,4 @@
-//! `large_stack_array`: a local fixed array bigger than `[lint] max_stack_array_bytes`.
+//! `large_stack_array`: a local fixed array bigger than `[lint] max-stack-array-bytes`.
 //!
 //! ```jai
 //! work :: () {

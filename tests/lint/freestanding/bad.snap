@@ -79,7 +79,7 @@ warning[freestanding]: `buffer_work` keeps 4 KiB of locals on the stack, past th
 40 | buffer_work :: () {
    | ^^^^^^^^^^^
    |
-   = help: keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max_frame_bytes`
+   = help: keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max-frame-bytes`
    = note: see https://jacket.matteopolak.com/lint-rules/freestanding
 
 warning[freestanding]: `print` writes to the console, in an interrupt handler

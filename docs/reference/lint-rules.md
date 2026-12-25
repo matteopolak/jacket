@@ -2337,7 +2337,7 @@ main :: () {
 
 Reports an operation that changes nothing. Inside a larger expression, `0 + x`, operations in indexes and array literals and shifts by `0` are left alone, since they line up with their neighbours.
 
-A statement that stores the unchanged value back (`x = x + 0;`, `x *= 1;`, `x <<= 0;`, `x &= ~0;`) is reported as a whole, and the fix removes it along with its line. The target has to be free of calls, so `a[next()] += 0;` is left alone. `x = x;` belongs to `self_assignment`, which removes it the same way.
+A statement that stores the unchanged value back (`x = x + 0;`, `x *= 1;`, `x <<= 0;`, `x &= ~0;`) is reported as a whole, and the fix removes it along with its line. The target has to be free of calls, so `a[next()] += 0;` is left alone. `x = x;` belongs to `self_assignment`, which has no fix.
 
 ### index_only_loop
 

@@ -25,7 +25,7 @@
 //!   it calls: allocation (even with an allocator pushed), `print`, `write_string`, `log`,
 //!   locks and calls that may block (`sleep_milliseconds`, `wait`, `wait_for`).
 //! - **Unbounded stack.** A procedure that is part of a call cycle, and a procedure whose
-//!   locals add up to more than `[lint.freestanding] max_frame_bytes` (1024 by default).
+//!   locals add up to more than `[lint.freestanding] max-frame-bytes` (1024 by default).
 //! - **Work the CPU cannot do.** `float64` arithmetic, or `s64` and `u64` division in a loop,
 //!   when the linted target is freestanding and its CPU has no double-precision float unit or
 //!   no 64-bit divide: the Cortex-M and AVR targets. `AArch64` has both.
@@ -748,7 +748,7 @@ fn frames(cx: &Cx, report: &mut Report) {
                 large_stack_array::size(bytes),
                 large_stack_array::size(cx.max_frame_bytes as u64)
             ),
-            "keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max_frame_bytes`",
+            "keep the large locals in globals or a fixed pool, or raise `[lint.freestanding] max-frame-bytes`",
         );
     }
 }

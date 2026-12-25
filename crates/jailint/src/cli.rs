@@ -125,8 +125,8 @@ struct Own {
     #[arg(name = "--compile-time-budget", value = "steps", needs = "a number of steps", parse = read_budget)]
     compile_time_budget: Option<u64>,
     /// Seconds each program may take to check before its check stops with partial results;
-    /// every program gets the whole limit, and the run as a whole has none (default: 10; 0: no
-    /// limit)
+    /// every program gets the whole limit, and the run as a whole has none (default: no limit; 0:
+    /// no limit)
     #[arg(name = "--check-time-limit", value = "seconds", needs = "a number of seconds", parse = read_seconds)]
     check_time_limit: Option<f64>,
     /// Write JSON source-check coverage and actual target contexts

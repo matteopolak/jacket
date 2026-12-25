@@ -71,7 +71,7 @@ jacket lint -os windows --manifest target/windows-lint.json -D warnings path/to/
 
 ## Configuring lints
 
-Settings live in the `[lint]` table of `jacket.toml`, which `jailint` finds by walking up from the first path unless you give `--config`. Files under other listed roots use their own nearest one, and `-A`, `-W` and `-D` override the file. An unknown setting is warned about, while an unknown rule or level is an error, so a typo can't leave a rule on.
+Settings live in the `[lint]` table of `jacket.toml`, which `jailint` finds by walking up from the first path unless you give `--config`. Files under other listed roots use their own nearest one, and `-A`, `-W` and `-D` override the file. An unknown setting, rule or level is an error, so a typo can't leave a rule on.
 
 ```toml
 [lint]
@@ -414,7 +414,7 @@ Reports the same expression, with no calls in it, on both sides of a comparison,
 ### identity_op
 Reports an operation that changes nothing. Inside a larger expression, `0 + x`, operations in indexes and array literals and shifts by `0` are left alone, since they line up with their neighbours.
 
-A statement that stores the unchanged value back (`x = x + 0;`, `x *= 1;`, `x <<= 0;`, `x &= ~0;`) is reported as a whole, and the fix removes it along with its line. The target has to be free of calls, so `a[next()] += 0;` is left alone. `x = x;` belongs to `self_assignment`, which removes it the same way.
+A statement that stores the unchanged value back (`x = x + 0;`, `x *= 1;`, `x <<= 0;`, `x &= ~0;`) is reported as a whole, and the fix removes it along with its line. The target has to be free of calls, so `a[next()] += 0;` is left alone. `x = x;` belongs to `self_assignment`, which has no fix.
 
 ### if_not_else
 Reports a negated condition with an `else`. Off by default, since putting the exceptional or shorter branch first is often right.
