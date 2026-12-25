@@ -1,12 +1,20 @@
 //! The site as a whole: every module, where each page lives, and the links between them.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::categories::Category;
 use super::highlight;
 use super::model::{Item, Kind, Module, Overload, Param, TypeRef};
 use crate::markup::escape;
+
+/// The git checkout a site's Source links lead into.
+pub(super) struct Checkout {
+    /// The folder of the checkout.
+    pub top: PathBuf,
+    /// The standard library's folder, below which files are recorded by their path in it.
+    pub stdlib: PathBuf,
+}
 
 pub(super) struct Site {
     pub modules: Vec<Module>,
@@ -26,15 +34,13 @@ pub(super) struct Site {
     pub source_ref: String,
     /// The commit the library was built from, when it is a clean checkout of this repository.
     pub commit: Option<String>,
-    /// Files of the library with uncommitted changes, whose line numbers the commit does not match.
+    /// Files with uncommitted changes, whose line numbers the commit does not match, by their path
+    /// in the repository.
     pub dirty: std::collections::BTreeSet<String>,
     /// The repository's web address; empty for none, and then pages have no Source links.
     pub repo: String,
-    /// Where the library's folder is in the repository, with a trailing slash (`stdlib/`).
-    pub source_prefix: String,
-    /// The library's folder, and the standard library the modules' files are relative to (a file
-    /// elsewhere is absolute). Both empty when the files are relative to the library.
-    pub source_folders: (PathBuf, PathBuf),
+    /// Where the library is checked out; None outside a checkout.
+    pub checkout: Option<Checkout>,
     /// The address of a playground elsewhere (`[doc] playground`); empty to use the site's own.
     pub playground: String,
     /// The logo's file below `assets/`, if the site has one.
@@ -176,8 +182,7 @@ impl Site {
             commit: None,
             dirty: std::collections::BTreeSet::new(),
             repo: String::new(),
-            source_prefix: String::new(),
-            source_folders: (PathBuf::new(), PathBuf::new()),
+            checkout: None,
             playground,
             logo: None,
             icon: None,
@@ -318,6 +323,22 @@ impl Site {
         self.href(&format!("api/{module}/{}", self.folder(module, name)))
     }
 
+    /// The path in the repository of `file`, as a module or an item records it. None for a file
+    /// that is not in it.
+    pub(super) fn in_repository(&self, file: &str) -> Option<String> {
+        let Some(checkout) = &self.checkout else {
+            return (!Path::new(file).is_absolute()).then(|| file.to_owned());
+        };
+
+        // Joining an absolute path gives that path.
+        checkout
+            .stdlib
+            .join(file)
+            .strip_prefix(&checkout.top)
+            .ok()
+            .map(jacket_config::slashed)
+    }
+
     /// A link to `line` of a library file: at the commit the site was built from when that file is
     /// unchanged there, else at the source ref. None without a repository or anything to point at.
     pub(super) fn source_url(&self, file: &str, line: usize) -> Option<String> {
@@ -327,7 +348,7 @@ impl Site {
 
         // Generated text has no file; its link leads to the `#insert` that made it.
         let (file, line) = super::model::source_place(file, line);
-        let file = self.repo_file(file)?;
+        let file = self.in_repository(file)?;
         let at = match &self.commit {
             Some(commit) if !self.dirty.contains(&file) => commit,
             _ if !self.source_ref.is_empty() => &self.source_ref,
@@ -335,26 +356,6 @@ impl Site {
         };
 
         Some(format!("{}/blob/{at}/{file}#L{line}", self.repo))
-    }
-
-    /// A module's `file` as its path in the repository; `None` for a file outside it.
-    pub(super) fn repo_file(&self, file: &str) -> Option<String> {
-        let (library, stdlib) = &self.source_folders;
-
-        if library.as_os_str().is_empty() {
-            return Some(format!("{}{file}", self.source_prefix));
-        }
-
-        let depth = self
-            .source_prefix
-            .split('/')
-            .filter(|p| !p.is_empty())
-            .count();
-        let top = library.ancestors().nth(depth)?;
-        let path = stdlib.join(file);
-        let inside = path.strip_prefix(top).ok()?;
-
-        Some(inside.to_string_lossy().replace('\\', "/"))
     }
 
     /// The category of `m` that has a badge, as its index.
@@ -937,8 +938,10 @@ mod tests {
         site.repo = "https://example.invalid/r".into();
 
         // A library outside the standard library: the compiler's paths are absolute.
-        site.source_prefix = "lib/".into();
-        site.source_folders = ("/w/app/lib".into(), "/s/stdlib".into());
+        site.checkout = Some(Checkout {
+            top: "/w/app".into(),
+            stdlib: "/s/stdlib".into(),
+        });
         assert_eq!(
             site.source_url("/w/app/lib/Foo/module.jai", 3).as_deref(),
             Some("https://example.invalid/r/blob/main/lib/Foo/module.jai#L3")
@@ -948,8 +951,10 @@ mod tests {
 
         // A folder of the standard library: paths are relative to the whole of it, and a
         // changed file is linked at the ref instead of the commit.
-        site.source_prefix = "stdlib/Extensions/".into();
-        site.source_folders = ("/r/stdlib/Extensions".into(), "/r/stdlib".into());
+        site.checkout = Some(Checkout {
+            top: "/r".into(),
+            stdlib: "/r/stdlib".into(),
+        });
         site.commit = Some("abc".into());
         site.dirty = ["stdlib/Extensions/Json/module.jai".to_owned()].into();
         assert_eq!(

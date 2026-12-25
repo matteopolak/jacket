@@ -258,8 +258,8 @@ fn undocumented_generated(modules: &[Module]) -> Vec<String> {
 }
 
 /// Where `dir` is in its git checkout, with a trailing slash (`stdlib/`), the checkout's commit,
-/// and the files below `dir` that differ from it. `Ok(None)` when `dir` is not in a checkout;
-/// an error when `git` cannot run or fails inside one.
+/// and the files that differ from it, by their path in the checkout. `Ok(None)` when `dir` is not
+/// in a checkout; an error when `git` cannot run or fails inside one.
 struct GitState {
     prefix: String,
     commit: String,
@@ -300,22 +300,13 @@ fn git_state_with(program: &str, dir: &Path) -> Result<Option<GitState>, String>
 
     let prefix = String::from_utf8_lossy(&first.stdout).trim().to_owned();
     let commit = ask(&["rev-parse", "HEAD"])?.trim().to_owned();
-    let status = ask(&[
-        "status",
-        "--porcelain",
-        "-z",
-        "--untracked-files=all",
-        "--",
-        ".",
-    ])?;
+    let status = ask(&["status", "--porcelain", "-z", "--untracked-files=all"])?;
     let mut dirty = std::collections::BTreeSet::new();
     let mut entries = status.split('\0').filter(|e| e.len() > 3);
 
     while let Some(entry) = entries.next() {
         // Paths are relative to the checkout's top, whatever folder it ran in.
-        let path = &entry[3..];
-
-        dirty.insert(path.to_owned());
+        dirty.insert(entry[3..].to_owned());
 
         // A rename lists the old name next.
         if entry.starts_with('R') || entry.as_bytes().get(1) == Some(&b'R') {
@@ -368,10 +359,10 @@ fn guide_prefix(doc: &Doc, config_dir: &Path) -> String {
     .map_or_default(|g| g.prefix)
 }
 
-/// Gives `site` what its source links need from the checkout of `root`: the path in it and,
+/// Gives `site` what its source links need from the checkout of `root`: where it is and,
 /// unless `--source-ref` names one, the commit and the files that differ from it. Only a site
 /// with a repository has source links.
-fn link_sources(site: &mut Site, root: &Path, use_commit: bool) {
+fn link_sources(site: &mut Site, root: &Path, stdlib: &Path, use_commit: bool) {
     if site.repo.is_empty() {
         return;
     }
@@ -381,7 +372,16 @@ fn link_sources(site: &mut Site, root: &Path, use_commit: bool) {
         return;
     };
 
-    site.source_prefix = state.prefix;
+    let mut top = model::canonical(root);
+
+    for _ in Path::new(&state.prefix).components() {
+        top.pop();
+    }
+
+    site.checkout = Some(site::Checkout {
+        top,
+        stdlib: model::canonical(stdlib),
+    });
 
     // A given ref wins; else the checkout's commit, for the files it matches.
     if use_commit {
@@ -726,8 +726,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             accounted += timing(args, "names", started);
         }
 
-        link_sources(&mut site, &root, args.source_ref.is_none());
-        site.source_folders = (root.clone(), stdlib.clone());
+        link_sources(&mut site, &root, &stdlib, args.source_ref.is_none());
 
         let overrides = args
             .theme

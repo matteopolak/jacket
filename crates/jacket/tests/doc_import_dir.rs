@@ -133,3 +133,76 @@ fn an_exported_library_constant_has_no_type_named_for_its_modifier() {
         "the modifier `system` links to the procedure of that name in {pages}"
     );
 }
+
+/// Runs git in `dir`, as somebody with no settings of their own.
+fn git(dir: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{args:?}: {output:?}");
+}
+
+#[test]
+fn source_links_name_files_by_their_place_in_the_repository() {
+    let Some(jacket) = tools() else {
+        return;
+    };
+    let temp = TempDir::new("doc-source-links");
+
+    temp.write("lib/Shapes/module.jai", SHAPES);
+    temp.write(
+        "lib/Passed/module.jai",
+        "using Bindings :: #import \"Extensions/Bindings/Made\";\n",
+    );
+    temp.write(
+        "built/Extensions/Bindings/Made/module.jai",
+        "// A made one.\nMADE :: 1;\n",
+    );
+    temp.write(
+        "built/Extensions/Bindings/Elsewhere/module.jai",
+        "OTHER :: 1;\n",
+    );
+    git(&temp, &["init", "-q"]);
+    git(&temp, &["add", "lib", "built"]);
+    git(&temp, &["commit", "-q", "-m", "a"]);
+    // A file that differs from the commit has no lines to link to there.
+    temp.write("lib/Shapes/more.jai", "\n");
+    temp.write(
+        "lib/Edited/module.jai",
+        "/// Not in the commit.\nEDITED :: 1;\n",
+    );
+    let pages = pages(
+        &jacket,
+        &temp,
+        &[
+            "--repo",
+            "https://example.com/r",
+            "--",
+            "-import_dir",
+            "built",
+        ],
+    );
+    let links: std::collections::BTreeSet<&str> = pages
+        .split("https://example.com/r/blob/")
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap().split_once('/').unwrap().1)
+        .collect();
+
+    assert!(links.contains("lib/Shapes/module.jai#L2"), "{links:?}");
+    assert!(
+        links.contains("built/Extensions/Bindings/Made/module.jai#L2"),
+        "{links:?}"
+    );
+    assert!(
+        links
+            .iter()
+            .all(|l| l.starts_with("lib/") || l.starts_with("built/")),
+        "{links:?}"
+    );
+    assert!(!links.iter().any(|l| l.contains("Edited")), "{links:?}");
+}

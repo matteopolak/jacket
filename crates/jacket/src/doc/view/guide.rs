@@ -1196,14 +1196,12 @@ impl Guides {
 
                     // A module's folder or its `module.jai` opens its API page.
                     let module = site.modules.iter().find(|m| {
-                        let Some(file) = site.repo_file(&m.file) else {
-                            return false;
-                        };
-
-                        file == target
-                            || file
-                                .rsplit_once('/')
-                                .is_some_and(|(dir, _)| dir == target.trim_end_matches('/'))
+                        site.in_repository(&m.file).is_some_and(|file| {
+                            file == target
+                                || file
+                                    .rsplit_once('/')
+                                    .is_some_and(|(dir, _)| dir == target.trim_end_matches('/'))
+                        })
                     });
 
                     if let Some(m) = module {

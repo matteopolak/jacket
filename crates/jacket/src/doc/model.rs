@@ -401,11 +401,15 @@ pub(super) fn source_place(file: &str, line: usize) -> (&str, usize) {
 /// An item and whether the module exports it.
 type Flagged = (bool, Item);
 
+/// `path` as the compiler names it, or as it is when it can't be read.
+pub(super) fn canonical(path: &Path) -> PathBuf {
+    jaic::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// The compiler's name for the module folder `root/id` in links, and the path that imports it.
 /// Inside `stdlib` both are the path below it; elsewhere a link names the folder alone, and an
 /// import is `id`, found through `-import_dir root`.
 fn identity(id: &str, root: &Path, stdlib: &Path) -> (String, String) {
-    let canonical = |p: &Path| jaic::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = canonical(&root.join(id));
 
     match dir.strip_prefix(canonical(stdlib)) {
