@@ -43,7 +43,13 @@ discover_font_features :: (font: *Dynamic_Font) -> bool {
     }
 
     data.count = cast(int) length;
-    assert(gsub_u16(data, 0) == 1, "unsupported GSUB major version");
+
+    // A later version of the table is laid out in some other way: the font is used without its features.
+    if gsub_u16(data, 0) != 1 {
+        Basic.free(data.data);
+        return true;
+    }
+
     feature_list := cast(int) gsub_u16(data, 6);
     count := gsub_u16(data, feature_list);
 
