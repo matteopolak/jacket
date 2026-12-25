@@ -44,7 +44,7 @@ Each platform job:
 
 The browser compiler `jacket doc` puts in every site is built once, before the platform jobs, by `playground-asset.yml` (`tools/browser/build_scripting_wasm.py`, then `tools/browser/stage_playground.py`) and uploaded as the `playground` artifact. Each platform job downloads it and `tools/ci/package_release.sh` copies it into the archive as `playground/`, beside `stdlib/`. The smoke test builds a site with the packaged `jacket`. `jacket doc` finds the folder beside the real executable ([jacket doc](../../tools/jacket-doc.md#the-browser-compiler)), so an installer must keep it: the Homebrew formula installs it into `libexec`, Scoop and `install.sh` take the whole archive folder, and `jacket upgrade` swaps the whole tree. A Nix build from source has none and `jacket doc` there says so; it needs `--no-playground`. To try the folder before a release, run `gh workflow run playground-asset.yml --ref <branch>`. A dry run of `release.yml` (dispatched with no tag) builds every archive as an artifact, each with `playground/`.
 
-`publish` downloads an allowlist of platform archives, the VSIX and compressed docs bundle. It excludes the Pages `artifact.tar` and `pgo-training-*` diagnostic artifacts, writes `toolchain-manifest.json` and `SHA256SUMS`, and creates or updates the release; the store (Marketplace and Open VSX), Neovim mirror, Homebrew, Scoop and Zulip announcement ([community chat](../../tools/community-chat.md)) jobs follow. `release-meta` computes the version, tag, dry-run and publishing gates once, and every job's `if:` reads those outputs (a new publishing rule belongs there).
+`publish` downloads an allowlist of platform archives, the VSIX and compressed docs bundle. It excludes the Pages `artifact.tar` and `pgo-training-*` diagnostic artifacts, writes `toolchain-manifest.json` and `SHA256SUMS`, and creates the release. It fails when the tag already has a published release, because Homebrew, Scoop and the editor plugins pin its hashes; a draft left by a failed run is completed and published. The store (Marketplace and Open VSX), Neovim mirror, Homebrew, Scoop and Zulip announcement ([community chat](../../tools/community-chat.md)) jobs follow. `release-meta` computes the version, tag, dry-run and publishing gates once, and every job's `if:` reads those outputs (a new publishing rule belongs there).
 
 A packaged binary finds its stdlib through `jaic::default_stdlib_dir`: `JAIC_STDLIB`, else `stdlib/` beside the executable (also behind symlinks). `build_pgo.py` builds with `JACKET_PACKAGED_BUILD=1`, which removes the source-tree location a plain `cargo build` has, so nothing of the build machine is built in (the smoke test runs a lone copy of `jaic` and checks that its error names no checkout path); without either, `jaic`, `jailint` and `jailsp` stop with the missing-stdlib error (prelude selection).
 
@@ -94,7 +94,7 @@ When it expires, make a new one and set the secret again. The other jobs use the
 2. Alternatively, prepare notes under `## Unreleased` or `## [Unreleased]` (trailing whitespace is allowed; suffixes are not). Run `just bump-version X.Y.Z`; either heading becomes `## [X.Y.Z] - YYYY-MM-DD`. A prewritten section for that exact version is kept, including its date and notes. It edits the workspace version in `Cargo.toml`, the lock files and `CHANGELOG.md`, and regenerates `jaifmt/version.jai` and `editors/nvim/lua/jai/version.lua`. Leave `editors/vscode/package.json` alone: the workflow stamps it.
 3. Commit, then `git tag -s vX.Y.Z -m 'Jacket X.Y.Z'` and `git push origin vX.Y.Z`.
 
-A tag push publishes everything: the GitHub release, both extension stores, the Homebrew tap, the Scoop bucket and the Neovim mirror. A manual run publishes to the stores only with `publish_integrations`. The editor can be released alone with `editor_version`; stores keep versions immutable, so a checksum repin needs a new editor version.
+A tag push publishes everything: the GitHub release, both extension stores, the Homebrew tap, the Scoop bucket and the Neovim mirror. A manual run publishes to the stores only with `publish_integrations`. Publishing runs once per tag, so `editor_version` names the version of the VSIX and the plugins of that run; it cannot release the editor alone for a published tag.
 
 A forced tag update validates the release metadata but skips builds and publishing. To publish an unpublished tag after one, resume it from its own workflow revision, then confirm the build and publish jobs succeeded (a metadata-only run is not publication):
 
@@ -123,7 +123,7 @@ Gotchas:
 | `meta` | derives the job outputs from the tag, event and inputs |
 | `notes TAG` | prints the `CHANGELOG.md` section of the tag |
 | `published [--formula]` | whether a release exists that installers can install |
-| `publish` | creates the GitHub release, or edits a mutable one |
+| `publish` | creates the GitHub release, or completes a draft; fails on a published one |
 | `marketplace`, `open-vsx` | publish the VSIX |
 | `homebrew` | pushes the rendered formula to the tap |
 | `scoop` | pushes the rendered manifest to the bucket |

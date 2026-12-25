@@ -261,7 +261,9 @@ def step_published(args, shell):
 def step_publish(args, shell):
     """Publish archives, VSIX, manifest and checksums from dist/; never deployment/diagnostic artifacts.
 
-    Writes `created=true` to $GITHUB_OUTPUT when this run created the release, so it is announced once.
+    A published release is left as it is and the step fails; a draft, which a run that failed while uploading
+    leaves, is completed. Writes `created=true` to $GITHUB_OUTPUT when this run published the release, so it is
+    announced once.
     """
     tag, repo = args.tag, args.repo
     title = f"Jacket {tag.removeprefix('v')}"
@@ -272,26 +274,27 @@ def step_publish(args, shell):
         if not shell.dry_run:
             raise SystemExit(f"no release distributions in {args.dist}")
         files = [str(args.dist / "*")]
-    view = ["gh", "release", "view", tag, "--repo", repo, "--json", "isImmutable"]
+    view = ["gh", "release", "view", tag, "--repo", repo, "--json", "isDraft"]
     upload = ["gh", "release", "upload", tag, *files, "--repo", repo, "--clobber"]
-    edit = ["gh", "release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(args.notes)]
+    edit = ["gh", "release", "edit", tag, "--repo", repo, "--title", title, "--notes-file", str(args.notes), "--draft=false"]
     create = ["gh", "release", "create", tag, *files, "--repo", repo, "--title", title, "--notes-file", str(args.notes),
               "--latest" if current else "--latest=false", "--verify-tag"]
     if shell.dry_run:
         shell.show(view)
-        shell.note("if the release exists and is immutable: fail; if it exists: upload (below), then edit; if not found: create")
+        shell.note("if the release is published: fail; if it is a draft: upload (below), then publish it; if not found: create")
         shell.show(upload)
         shell.show(edit + (["--latest"] if current else []))
         shell.show(create)
         return
     result = subprocess.run(view, capture_output=True, text=True, encoding="utf-8")
     if result.returncode == 0:
-        if json.loads(result.stdout)["isImmutable"] is True:
-            print(f"GitHub release {tag} is immutable; its archives and checksums cannot be replaced safely.", file=sys.stderr)
+        # Homebrew, Scoop and the editor plugins pin the hashes of the archives published first.
+        if json.loads(result.stdout)["isDraft"] is not True:
+            print(f"GitHub release {tag} is published; its archives and checksums are never replaced. Release a new version.", file=sys.stderr)
             raise SystemExit(1)
         subprocess.run(upload, check=True)
         subprocess.run(edit + (["--latest"] if current else []), check=True)
-        write_outputs(["created=false"])
+        write_outputs(["created=true"])
     elif "release not found" in result.stderr.lower():
         subprocess.run(create, check=True)
         write_outputs(["created=true"])

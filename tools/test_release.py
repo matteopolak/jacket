@@ -221,17 +221,26 @@ class Publish(unittest.TestCase):
         self.assertIn("--latest=false", self.calls[1])
         self.assertNotIn("--latest", self.calls[1])
 
-    def test_an_existing_mutable_release_is_uploaded_and_edited(self):
-        self.publish(done(0, '{"isImmutable": false}'))
+    def test_a_draft_left_by_a_failed_run_is_completed_and_published(self):
+        self.publish(done(0, '{"isDraft": true, "isImmutable": false}'))
         self.assertEqual(self.verbs(), ["release view", "release upload", "release edit"])
         self.assertIn("--clobber", self.calls[1])
+        self.assertIn("--draft=false", self.calls[2])
         self.assertEqual(self.calls[2][-1], "--latest")
-        self.publish(done(0, '{"isImmutable": false}'), tag="v1.0.0")
+        self.publish(done(0, '{"isDraft": true, "isImmutable": false}'), tag="v1.0.0")
         self.assertNotIn("--latest", self.calls[-1])
+
+    def test_a_published_release_is_never_replaced(self):
+        # Homebrew, Scoop and the editor plugins pin the hashes of the archives published first.
+        for immutable in ("true", "false"):
+            self.calls.clear()
+            with self.assertRaises(SystemExit):
+                self.publish(done(0, f'{{"isDraft": false, "isImmutable": {immutable}}}'))
+            self.assertEqual(self.verbs(), ["release view"])
 
     def test_publish_reports_whether_it_created_the_release(self):
         self.assertEqual(self.publish(done(1, "", "release not found"))[1], "created=true\n")
-        self.assertEqual(self.publish(done(0, '{"isImmutable": false}'))[1], "created=false\n")
+        self.assertEqual(self.publish(done(0, '{"isDraft": true, "isImmutable": false}'))[1], "created=true\n")
 
     def test_deployment_only_artifact_is_not_a_distribution(self):
         (self.dist / "artifact.tar").write_text("pages only", encoding="utf-8")
@@ -263,7 +272,7 @@ class Publish(unittest.TestCase):
 
     def test_an_immutable_release_fails_before_changing_anything(self):
         with self.assertRaises(SystemExit) as raised:
-            self.publish(done(0, '{"isImmutable": true}'))
+            self.publish(done(0, '{"isDraft": false, "isImmutable": true}'))
         self.assertEqual(raised.exception.code, 1)
         self.assertEqual(self.verbs(), ["release view"])
 
