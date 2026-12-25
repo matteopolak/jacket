@@ -311,6 +311,8 @@ details_asked_of_an_earlier_list_are_dropped :: (t: *Test) {
     ed: Editor;
 
     defer {
+        ed.language.running = false;
+        destroy(*ed.language.mutex);
         free(*ui);
         close_editor(*ed);
     }
@@ -327,6 +329,7 @@ details_asked_of_an_earlier_list_are_dropped :: (t: *Test) {
     frame(*ui);
     frame(*ui);
     ed.completion.can_resolve = true;
+    init(*ed.language.mutex);
     ed.language.running = true;
     completion_select(*ed, 0);
 
