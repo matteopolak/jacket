@@ -675,7 +675,8 @@ pub(super) fn golden(
     };
     let want_code = expected.exit().unwrap_or(0);
 
-    if accept && expected.exit().is_some() {
+    // A program a signal ended has no status to accept.
+    if accept && expected.exit().is_some() && code.is_some() {
         if let Some(code) = code
             && code != want_code
             && rewrite(source, |found| found.set_exit(code))

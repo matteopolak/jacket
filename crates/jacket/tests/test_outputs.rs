@@ -77,3 +77,31 @@ fn a_run_that_measured_nothing_keeps_the_saved_baseline() {
     assert_eq!(failed.status.code(), Some(1), "{failed:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), baseline);
 }
+
+#[test]
+fn should_fail_does_not_pass_a_program_that_never_started() {
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let root = TempDir::new("jacket-should-fail-not-started");
+
+    root.write("jacket.toml", "");
+    root.write("tests/a.jai", "one :: () {} @test @should_fail\n");
+    let run = test(&root, &["--runner", "/no/such/runner"]);
+
+    assert!(!run.status.success(), "{run:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn accept_does_not_pass_a_golden_that_crashed() {
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let root = TempDir::new("jacket-accept-crash");
+
+    root.write("jacket.toml", "");
+    root.write(
+        "tests/a.jai",
+        "#import \"POSIX\";\nmain :: () { raise(SIGKILL); }\n\n//= exit 1\n",
+    );
+    let run = test(&root, &["--accept"]);
+
+    assert!(!run.status.success(), "{run:?}");
+}

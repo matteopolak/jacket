@@ -588,6 +588,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket watch --help` prints the help and ends instead of watching.
 - `jacket dep add` names an invalid member `jacket.toml` instead of saying the module is missing.
 - `jacket doc` reads a module's `// test:` header from the documented library.
+- `jacket test --accept` no longer passes a golden whose program a signal ended.
 
 #### Examples
 
