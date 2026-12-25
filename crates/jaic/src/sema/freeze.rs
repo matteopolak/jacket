@@ -1,7 +1,7 @@
 //! Reading a `#run` result out of interpreter memory: pointers inside it become relocations and
 //! the memory they reach is copied into program globals.
 use super::value::Aggregate;
-use super::{Arc, Compiler, Result, Span, TypeId, Value, err, ir};
+use super::{Arc, Compiler, HashMap, Result, Span, TypeId, Value, err, ir};
 use crate::diagnostics::Code;
 use crate::types::{ArrayKind, Field, StructInfo, TypeKind};
 
@@ -48,9 +48,125 @@ impl Compiler {
         self.ct.frozen.clear();
         let result = self.freeze(&mut agg, 0, addr, ty, span);
 
+        if result.is_ok() {
+            self.join_shared_runs(&mut agg);
+        }
+
         self.ct.frozen.clear();
         result?;
         Ok(Value::Bytes(Arc::new(agg)))
+    }
+
+    /// Pointers into one block of compile-time memory were each copied from where they point.
+    /// Make one global of every set of copies whose memory overlaps or touches (`&a[0]` and
+    /// `&a[2]`, a view and `data + count`), so they stay the same memory in the program.
+    fn join_shared_runs(&mut self, agg: &mut Aggregate) {
+        let mut runs: Vec<(u64, u64, ir::GlobalId)> = self
+            .ct
+            .frozen
+            .iter()
+            .map(|(&(p, bytes), &g)| (p, bytes, g))
+            .collect();
+
+        runs.sort_unstable_by_key(|&(p, bytes, g)| (p, bytes, g.0));
+        let mut moved: HashMap<ir::GlobalId, (ir::GlobalId, i64)> = HashMap::default();
+        let mut first = 0;
+
+        while first < runs.len() {
+            let start = runs[first].0;
+            let mut end = start + runs[first].1;
+            let mut last = first + 1;
+
+            while last < runs.len() && runs[last].0 <= end {
+                end = end.max(runs[last].0 + runs[last].1);
+                last += 1;
+            }
+
+            if last - first > 1 {
+                self.join_runs(&runs[first..last], end, &mut moved);
+            }
+
+            first = last;
+        }
+
+        if moved.is_empty() {
+            return;
+        }
+
+        let redirect = |relocs: &mut Vec<ir::Reloc>| {
+            for reloc in relocs {
+                if let ir::RelocTarget::Global(g) = reloc.target
+                    && let Some(&(to, by)) = moved.get(&g)
+                {
+                    reloc.target = ir::RelocTarget::Global(to);
+                    reloc.addend += by;
+                }
+            }
+        };
+
+        redirect(&mut agg.relocs);
+
+        for &(_, _, g) in &runs {
+            redirect(&mut self.out.program.globals[g.0 as usize].relocs);
+        }
+    }
+
+    /// Move the copies `runs`, in address order and ending at `end`, into the first one's global,
+    /// and leave the others empty. `moved` says where a pointer to each now goes.
+    fn join_runs(
+        &mut self,
+        runs: &[(u64, u64, ir::GlobalId)],
+        end: u64,
+        moved: &mut HashMap<ir::GlobalId, (ir::GlobalId, i64)>,
+    ) {
+        let (start, _, into) = runs[0];
+        let align = runs
+            .iter()
+            .map(|r| self.out.program.globals[r.2.0 as usize].align)
+            .max()
+            .unwrap_or(1)
+            .max(1);
+        // Each address keeps its alignment.
+        let lead = start % align;
+        // One more byte: the NUL after a frozen string.
+        let size = lead + (end - start) + 1;
+        let mut init = vec![0u8; size as usize];
+        let mut relocs: Vec<ir::Reloc> = Vec::new();
+
+        for &(p, _, g) in runs {
+            let at = lead + (p - start);
+            let global = &mut self.out.program.globals[g.0 as usize];
+            let part = std::mem::take(&mut global.init);
+
+            init[at as usize..at as usize + part.len() - 1]
+                .copy_from_slice(&part[..part.len() - 1]);
+
+            for mut reloc in std::mem::take(&mut global.relocs) {
+                reloc.offset += at;
+                relocs.push(reloc);
+            }
+
+            global.size = 0;
+            moved.insert(g, (into, at as i64));
+        }
+
+        relocs.sort_by_key(|r| r.offset);
+        relocs.dedup_by_key(|r| r.offset);
+        let pointer = self.options.layout().pointer_size as usize;
+
+        // A copy made through a type without the pointer still held the interpreter's address.
+        for reloc in &relocs {
+            let at = reloc.offset as usize;
+
+            init[at..at + pointer].fill(0);
+        }
+
+        let global = &mut self.out.program.globals[into.0 as usize];
+
+        global.size = size;
+        global.align = align;
+        global.init = init;
+        global.relocs = relocs;
     }
 
     /// The `s64` a frozen value holds at `offset`, which `agg` copied from `addr` a moment ago.

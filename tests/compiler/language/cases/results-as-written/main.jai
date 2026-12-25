@@ -91,6 +91,33 @@ operator + :: (a: Cell, b: Cell) -> Cell {
     return .{ a.x + b.x };
 }
 
+Shared :: struct {
+    third: *int;
+    view: [] int;
+    first: *int;
+    end: *int;
+    slice: string;
+    whole: string;
+}
+
+shared :: () -> Shared {
+    data := NewArray(4, int);
+    for *data it.* = it_index + 1;
+
+    text := copy_string("hello world");
+    r: Shared;
+    r.third = *data[2];
+    r.view = data;
+    r.first = data.data;
+    r.end = data.data + data.count;
+    r.whole = text;
+    r.slice = .{ 5, text.data + 6 };
+
+    return r;
+}
+
+SHARED :: #run shared();
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -138,6 +165,14 @@ main :: () {
     }
 
     assert(read == 1099, "an operator's writes showed through it: %", read);
+
+    s := SHARED;
+    s.third.* = 30;
+    s.first.* = 10;
+    assert(s.view[2] == 30 && s.view[0] == 10, "pointers into one compile-time block came apart: %", s.view);
+    assert(s.end == s.view.data + 4, "the end pointer left its array");
+    s.whole[6] = #char "W";
+    assert(s.slice == "World", "a slice no longer shares its string: %", s.slice);
 
     print("ok\n");
 }
