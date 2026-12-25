@@ -791,6 +791,14 @@ impl Compiler {
             _ => Vec::new(),
         };
 
+        if let Some(&a) = ellipsis.iter().find(|&&a| args[a].spread) {
+            return err(
+                Code::CallMismatch,
+                args[a].span,
+                "a runtime spread cannot determine a C variadic ABI",
+            );
+        }
+
         for arg in ellipsis.iter().map(|&a| &args[a]) {
             let op = self.arg_operand(f, arg, None)?;
             let op = self.settle_untyped(op, None);

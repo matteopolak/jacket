@@ -304,5 +304,12 @@
     "mode": "check_error",
     "expected_stderr_contains": "expected `[] s64`, found `s64`",
     "expected_error_reason": "A baked variadic parameter takes an array of its elements."
+  },
+  {
+    "name": "c-varargs-spread",
+    "main": "cases/c-varargs-spread/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "a runtime spread cannot determine a C variadic ABI",
+    "expected_error_reason": "A spread cannot fill a C ellipsis, through a procedure value either."
   }
 ]
