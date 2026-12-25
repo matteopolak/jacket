@@ -494,6 +494,7 @@ deinit_generator :: (generator: *Generator) {
 
 #scope_module
 #load "../internal/developer-tools/generator-lifecycle.jai";
+#load "../internal/developer-tools/generator-exact-arithmetic.jai";
 #load "../internal/developer-tools/generator-macro-evaluation.jai";
 #load "../internal/developer-tools/generator-array-construction.jai";
 #load "../internal/developer-tools/generator-construction-state.jai";

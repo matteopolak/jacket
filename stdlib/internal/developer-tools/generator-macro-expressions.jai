@@ -464,6 +464,11 @@ gme_float32_literal :: (text: string) -> bool {
 // The index of the last token of the operand of a cast whose operand starts at `first`: a parenthesized group or one
 // name or literal. Returns -1 when the operand is anything else, such as a call or a prefix operator.
 gme_cast_operand_end :: (tokens: [] GME_Token, first: int, limit: int) -> int {
+    first := first;
+
+    // `(uint64_t)-1 >> 1` casts the -1.
+    while first < limit && (tokens[first].text == "-" || tokens[first].text == "+" || tokens[first].text == "~" || tokens[first].text == "!") first += 1;
+
     if first >= limit return -1;
 
     if tokens[first].text == "(" {
@@ -672,6 +677,14 @@ gme_check_macro :: (declaration: *Declaration) {
         return;
     }
 
+    // C's types give the operators another value than the untyped constants of Jai do: `(-1U / 2)` is 2147483647. A name stands
+    // for a constant that is right by itself.
+    if evaluated.literal_kind != .STRING && evaluated.literal_kind != .NULL && !gm_macro_probe_is_exact && !gme_is_name(literal.macro_value) {
+        gme_keep_value(declaration, evaluated, native_type);
+
+        return;
+    }
+
     text, converted, conversion_reason := gme_macro_text(literal.macro_value, null, declaration.name, false);
 
     defer free(text);
@@ -704,6 +717,23 @@ gme_pointer_cast_macro :: (value: Macro_Value, name: string, pointer_typed: bool
 
     defer free(text);
     return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*") || (pointer_typed && (begins_with(text, "cast(") || begins_with(text, "cast,trunc("))));
+}
+
+// Whether the macro is one name, which parentheses can enclose.
+gme_is_name :: (value: Macro_Value) -> bool {
+    tokens, ok := gme_token_copy(value);
+
+    defer gme_free_tokens(*tokens);
+    if !ok return false;
+
+    names := 0;
+
+    for token: tokens {
+        if token.kind == .Identifier names += 1;
+        else if token.text != "(" && token.text != ")" && token.kind != .Comment return false;
+    }
+
+    return names == 1;
 }
 
 // Whether the macro takes the complement of an integer whose C type has a width an untyped constant lacks: the

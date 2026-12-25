@@ -41,6 +41,8 @@ gm_macro_probe_input_valid :: (input: *Generator_Session.Parse_Input) -> bool {
 // Whether the last macro evaluated has a pointer type, even when its value cannot be read, as a cast of a small
 // integer to a procedure type such as `SIG_IGN` does.
 gm_macro_probe_is_pointer: bool;
+// Whether the operators of the last macro evaluated give its value in Jai as well.
+gm_macro_probe_is_exact: bool;
 
 gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Literal, type: *CType, available: bool, supported: bool {
     gm_macro_probe_is_pointer = false;
@@ -91,12 +93,24 @@ gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Litera
         if !converted return null, null, true, false;
 
         value.location = declaration.location;
+        gm_macro_probe_is_exact = gm_initializer_is_exact(cursor);
 
         return value, converted, true, true;
     } else {
         log_error("Bindings_Generator: macro evaluation requires the tooling-owned native evaluation probe\n");
         return null, null, false, false;
     }
+}
+
+// Whether the expression that initializes the variable `cursor` means in Jai what it means in C, its casts written too.
+gm_initializer_is_exact :: (cursor: CXCursor) -> bool {
+    children := native_children(cursor);
+
+    defer array_free(children);
+    // The variable's `__typeof__` names the macro as well; its value comes last.
+    for < children if clang_isExpression(it.kind) != 0 return gm_arithmetic_is_exact(it, true);
+
+    return true;
 }
 
 // A record-valued macro such as `#define POINT_INIT ((Point) { 1, 2 })` sets the members of its record: each initializer
