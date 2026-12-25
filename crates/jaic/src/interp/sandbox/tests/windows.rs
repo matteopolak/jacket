@@ -97,6 +97,78 @@ fn windows_file_round_trip() {
     assert_eq!(call(&mut h, "GetLastError", &[]), 2);
 }
 
+/// The rights and offsets of `tests/fixtures/target-runs/windows-files.jai`, on the in-memory files.
+#[test]
+fn windows_files_append_and_use_the_offset_of_an_overlapped() {
+    let mut h = host();
+    let name = wide("offsets.txt");
+    let open = |h: &mut SandboxHost, access: u64, creation: u64| {
+        call(
+            h,
+            "CreateFileW",
+            &[name.as_ptr() as u64, access, 0, 0, creation, 0x80, 0],
+        )
+    };
+    let transfer = |h: &mut SandboxHost, symbol: &str, file: u64, bytes: u64, len: u64, at: u64| {
+        let mut done = 0u32;
+        let ok = call(h, symbol, &[file, bytes, len, &raw mut done as u64, at]);
+
+        (ok, done)
+    };
+
+    // CREATE_ALWAYS, with the right to read alone.
+    let file = open(&mut h, 0x8000_0000, 2);
+
+    assert_ne!(file, u64::MAX);
+    call(&mut h, "CloseHandle", &[file]);
+    assert_eq!(h.fs.files["/tmp/offsets.txt"], b"");
+
+    // FILE_APPEND_DATA.
+    for text in [b"01234", b"56789"] {
+        let file = open(&mut h, 4, 3);
+
+        assert_eq!(
+            transfer(&mut h, "WriteFile", file, text.as_ptr() as u64, 5, 0),
+            (1, 5)
+        );
+        call(&mut h, "CloseHandle", &[file]);
+    }
+
+    assert_eq!(h.fs.files["/tmp/offsets.txt"], b"0123456789");
+
+    let file = open(&mut h, 0xC000_0000, 3);
+    // Internal, InternalHigh, the offset and the event.
+    let mut at = [0u64, 0, 7, 0];
+    let mut read = [0u8; 8];
+
+    assert_eq!(
+        transfer(
+            &mut h,
+            "ReadFile",
+            file,
+            read.as_mut_ptr() as u64,
+            8,
+            at.as_mut_ptr() as u64
+        ),
+        (1, 3)
+    );
+    assert_eq!((&read[..3], at[1]), (&b"789"[..], 3));
+
+    at[2] = 10;
+    assert_eq!(
+        transfer(
+            &mut h,
+            "ReadFile",
+            file,
+            read.as_mut_ptr() as u64,
+            8,
+            at.as_mut_ptr() as u64
+        ),
+        (0, 0)
+    );
+    assert_eq!(call(&mut h, "GetLastError", &[]), 38);
+}
+
 #[test]
 fn windows_set_end_of_file_cuts_and_extends_at_the_position() {
     let mut h = host();

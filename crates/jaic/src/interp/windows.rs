@@ -77,16 +77,28 @@ const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
 const GENERIC_READ: u64 = 0x8000_0000;
 const GENERIC_WRITE: u64 = 0x4000_0000;
+const GENERIC_ALL: u64 = 0x1000_0000;
+const FILE_READ_DATA: u64 = 1;
+const FILE_WRITE_DATA: u64 = 2;
+const FILE_APPEND_DATA: u64 = 4;
 const ERROR_ENVVAR_NOT_FOUND: u64 = 203;
 const ERROR_FILE_NOT_FOUND: u64 = 2;
 const ERROR_PATH_NOT_FOUND: u64 = 3;
 const ERROR_ACCESS_DENIED: u64 = 5;
 const ERROR_INVALID_HANDLE: u64 = 6;
 const ERROR_NO_MORE_FILES: u64 = 18;
+const ERROR_HANDLE_EOF: u64 = 38;
 const ERROR_FILE_EXISTS: u64 = 80;
 const ERROR_INVALID_PARAMETER: u64 = 87;
+const ERROR_INSUFFICIENT_BUFFER: u64 = 122;
 const ERROR_DIR_NOT_EMPTY: u64 = 145;
 const ERROR_ALREADY_EXISTS: u64 = 183;
+
+/// Where `OVERLAPPED` holds the 64-bit offset, after `Internal` (the operation's status) and
+/// `InternalHigh` (the bytes it moved).
+const OVERLAPPED_OFFSET: u64 = 16;
+/// The status of a read that starts at the end of the file.
+const STATUS_END_OF_FILE: u64 = 0xC000_0011;
 
 /// `WIN32_FIND_DATAW`: attributes, three times, size, two reserved words, then the name.
 const FIND_DATA_SIZE: usize = 592;
@@ -131,18 +143,48 @@ fn counted(ptr: u64, count: i64, size: usize) -> Vec<u8> {
 }
 
 /// Write `units` to `out` (room for `room` of them) the Windows way: a room of 0 asks for
-/// the count only, and too little room writes nothing and returns 0.
-fn put_counted<T: crate::program_memory::Unit>(units: &[T], out: u64, room: i64) -> u64 {
+/// the count only, and too little room writes nothing and is an error.
+fn put_counted<T: crate::program_memory::Unit>(
+    units: &[T],
+    out: u64,
+    room: i64,
+) -> Result<u64, u64> {
     if room == 0 {
-        return units.len() as u64;
+        return Ok(units.len() as u64);
     }
 
-    if out == 0 || (room as usize) < units.len() {
-        return 0;
+    if out == 0 || room < 0 {
+        return Err(ERROR_INVALID_PARAMETER);
+    }
+
+    if (room as usize) < units.len() {
+        return Err(ERROR_INSUFFICIENT_BUFFER);
     }
 
     write_units(out, units);
-    units.len() as u64
+    Ok(units.len() as u64)
+}
+
+/// Moves `fd` to the offset an `OVERLAPPED` at `overlapped` (0: none) names: where a file that is
+/// not open for overlapped use reads or writes, and the position it goes on from. All ones is
+/// the end of the file. What has no position (a pipe, the console) ignores the offset.
+fn seek_overlapped(backend: &mut impl WindowsBackend, fd: i64, overlapped: u64) -> Result<(), u64> {
+    if overlapped == 0 || backend.seek(fd, 0, 1).is_none() {
+        return Ok(());
+    }
+
+    let offset = super::sandbox::guest::read_u64(overlapped + OVERLAPPED_OFFSET);
+    let (offset, whence) = if offset == u64::MAX {
+        (0, 2)
+    } else {
+        (offset as i64, 0)
+    };
+
+    if offset < 0 || backend.seek(fd, offset, whence).is_none() {
+        return Err(ERROR_INVALID_PARAMETER);
+    }
+
+    Ok(())
 }
 
 /// The UTF-16 text at `ptr` up to its terminator.
@@ -174,7 +216,7 @@ fn put_wide_path(text: &str, out: u64, room: u64) -> u64 {
     let n = wide.len() as u64;
 
     wide.push(0);
-    put_counted(&wide, out, room as i64);
+    write_units(out, &wide);
     n
 }
 
@@ -260,7 +302,7 @@ impl WindowsCalls {
         let mut wide: Vec<u16> = name.encode_utf16().take(259).collect();
 
         wide.push(0);
-        put_counted(&wide, out + FIND_DATA_NAME, 260);
+        write_units(out + FIND_DATA_NAME, &wide);
     }
 
     /// The Windows calls; `None` for any other symbol.
@@ -336,6 +378,7 @@ impl WindowsCalls {
                 let wide: Vec<u16> = String::from_utf8_lossy(&text).encode_utf16().collect();
 
                 put_counted(&wide, arg(4), arg(5) as i32 as i64)
+                    .unwrap_or_else(|error| self.fail(error))
             }
             WinFn::WideCharToMultiByte => {
                 let wide = counted(arg(2), arg(3) as i32 as i64, 2);
@@ -348,6 +391,7 @@ impl WindowsCalls {
                 let text = String::from_utf16_lossy(&units).into_bytes();
 
                 put_counted(&text, arg(4), arg(5) as i32 as i64)
+                    .unwrap_or_else(|error| self.fail(error))
             }
             WinFn::GetSystemTimeAsFileTime | WinFn::GetSystemTimePreciseAsFileTime => {
                 // FILETIME: 100 ns ticks since 1601.
@@ -576,7 +620,11 @@ impl WindowsCalls {
             }
             WinFn::CreateFileW => {
                 let path = self.wide_path(backend, arg(0));
-                let access = arg(1) & (GENERIC_READ | GENERIC_WRITE);
+                let access = arg(1);
+                let write = access & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA) != 0;
+                // The right to append alone writes at the end, wherever the position is.
+                let append = !write && access & FILE_APPEND_DATA != 0;
+                let read = access & (GENERIC_READ | GENERIC_ALL | FILE_READ_DATA) != 0;
                 let (create, exclusive, truncate) = match arg(4) {
                     1 => (true, true, false),   // CREATE_NEW
                     2 => (true, false, true),   // CREATE_ALWAYS
@@ -584,12 +632,21 @@ impl WindowsCalls {
                     5 => (false, false, true),  // TRUNCATE_EXISTING
                     _ => (false, false, false), // OPEN_EXISTING
                 };
+
+                // Windows cuts an existing file only for a handle that may write to it.
+                if truncate && !create && !write {
+                    self.last_error = ERROR_INVALID_PARAMETER;
+                    return Some(INVALID_HANDLE_VALUE);
+                }
+
                 let open = Open {
-                    read: access != GENERIC_WRITE,
-                    write: access & GENERIC_WRITE != 0,
+                    // A handle with neither right asks about the file.
+                    read: read || !(write || append),
+                    write: write || append,
                     create,
                     exclusive,
                     truncate,
+                    append,
                     ..Open::default()
                 };
 
@@ -626,10 +683,16 @@ impl WindowsCalls {
                 }
             }
             WinFn::ReadFile => {
-                let Some(n) = self
-                    .handle_fd(backend, arg(0))
-                    .and_then(|fd| backend.read_fd(fd, arg(1), arg(2) as u32 as usize))
-                else {
+                let (count, overlapped) = (arg(2) as u32 as usize, arg(4));
+                let Some(fd) = self.handle_fd(backend, arg(0)) else {
+                    return Some(self.fail(ERROR_INVALID_HANDLE));
+                };
+
+                if let Err(error) = seek_overlapped(backend, fd, overlapped) {
+                    return Some(self.fail(error));
+                }
+
+                let Some(n) = backend.read_fd(fd, arg(1), count) else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
 
@@ -637,17 +700,34 @@ impl WindowsCalls {
                     write_u32(arg(3), n as u32);
                 }
 
+                if overlapped != 0 {
+                    // Only a read at an offset takes the end of the file for an error.
+                    if n == 0 && count != 0 {
+                        write_units(overlapped, &[STATUS_END_OF_FILE, 0]);
+                        return Some(self.fail(ERROR_HANDLE_EOF));
+                    }
+
+                    write_units(overlapped, &[0, n as u64]);
+                }
+
                 1
             }
             WinFn::WriteFile => {
                 let len = arg(2) as u32 as usize;
                 let bytes = counted(arg(1), len as i64, 1);
+                let overlapped = arg(4);
                 let written = match self.handle_fd(backend, arg(0)) {
                     Some(fd @ (1 | 2)) => {
                         backend.write(&bytes, fd == 2);
                         Some(len)
                     }
-                    Some(fd) => backend.write_fd(fd, &bytes),
+                    Some(fd) => {
+                        if let Err(error) = seek_overlapped(backend, fd, overlapped) {
+                            return Some(self.fail(error));
+                        }
+
+                        backend.write_fd(fd, &bytes)
+                    }
                     None => None,
                 };
                 let Some(n) = written else {
@@ -656,6 +736,10 @@ impl WindowsCalls {
 
                 if arg(3) != 0 {
                     write_u32(arg(3), n as u32);
+                }
+
+                if overlapped != 0 {
+                    write_units(overlapped, &[0, n as u64]);
                 }
 
                 1

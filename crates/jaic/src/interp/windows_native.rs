@@ -226,14 +226,38 @@ impl WindowsBackend for NativeFiles {
     }
 
     fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64> {
+        // Making or cutting a file takes no right to write to it on Windows, but the host asks for
+        // one: that is done through a handle of its own.
+        let made = open.create && !open.write;
+
+        if made {
+            match OpenOptions::new().write(true).create_new(true).open(&path) {
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists && !open.exclusive => {
+                    if open.truncate {
+                        OpenOptions::new()
+                            .write(true)
+                            .truncate(true)
+                            .open(&path)
+                            .map_err(errno)?;
+                    }
+                }
+                other => drop(other.map_err(errno)?),
+            }
+        }
+
         let file = OpenOptions::new()
             .read(open.read)
-            .write(open.write)
-            .create(open.create)
-            .create_new(open.create && open.exclusive)
-            .truncate(open.truncate)
+            .write(open.write && !open.append)
+            .append(open.append)
+            .create(open.create && !made)
+            .create_new(open.create && open.exclusive && !made)
+            .truncate(open.truncate && !made && !open.append)
             .open(&path)
             .map_err(errno)?;
+
+        if open.truncate && open.append {
+            file.set_len(0).map_err(errno)?;
+        }
 
         self.next_fd = self.next_fd.max(2) + 1;
         self.paths.insert(self.next_fd, path);

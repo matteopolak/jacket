@@ -675,7 +675,7 @@ impl SandboxHost {
 
             self.fs.load(&path);
 
-            if open.truncate && writable {
+            if open.truncate {
                 self.fs.files.insert(path.clone(), Vec::new());
                 self.fs.changed(&path);
             }

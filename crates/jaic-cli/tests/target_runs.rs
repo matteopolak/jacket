@@ -83,3 +83,8 @@ mod posix {
 fn windows_system_calls() {
     run_for("windows.jai", &["windows"]);
 }
+
+#[test]
+fn windows_file_and_text_calls() {
+    run_for("windows-files.jai", &["windows"]);
+}

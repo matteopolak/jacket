@@ -108,7 +108,11 @@ impl SandboxHost {
             LibcFn::Open | LibcFn::Open64 => {
                 let path = self.path(arg(0));
                 // Flags the sandbox has no use for (`O_CLOEXEC`, `O_NONBLOCK`) change nothing.
-                let (open, _) = self.abi().decode_open(arg(1) as u32 as u64);
+                let (mut open, _) = self.abi().decode_open(arg(1) as u32 as u64);
+
+                // Truncation needs write access here; Windows truncates by creation disposition.
+                open.truncate &= open.write;
+
                 let result = self.open_file(path, open).map(|fd| fd as u64);
 
                 self.libc_result(result)
