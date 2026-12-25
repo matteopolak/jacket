@@ -24,10 +24,15 @@ encode_archive :: (items: [] Archive_Item, format: Archive_Format, limits := Arc
 // Writes `items` as an archive to `writer`, in order and without seeking back.
 //
 // Every item is checked before anything is written: an invalid name (bad UTF-8, a NUL, or a
-// trailing `/` on anything but a folder), a payload on a non-file, a link in a ZIP or a special
-// entry fails with `.INVALID` or `.UNSUPPORTED`, and sizes past `limits` with `.LIMIT`. A `.DEFLATE` item is compressed in memory
-// first; `.TAR_GZIP` builds the whole TAR in memory. A ZIP entry over 4 GiB is written as ZIP64; `limits.zip64_from` lowers that cut-off. A
-// writer that returns `false` stops the call with `.IO`, after part of the archive was written.
+// trailing `/` on anything but a folder), a payload on a non-file, a link in a ZIP, a special
+// entry, and what the format cannot hold (a TAR link target over 100 bytes or a time outside
+// ustar's, a ZIP name over 65535 bytes or a time after 2107) fail with `.INVALID` or
+// `.UNSUPPORTED`, and the item limits of `limits` and a too long ZIP name with `.LIMIT`. Only the
+// output can fail part way: past `limits.max_archive` with `.LIMIT`, and a writer that returns
+// `false` with `.IO`, after part of the archive was written.
+//
+// A `.DEFLATE` item is compressed in memory first; `.TAR_GZIP` builds the whole TAR in memory. A
+// ZIP entry over 4 GiB is written as ZIP64; `limits.zip64_from` lowers that cut-off.
 //
 // ```jai
 // collect :: (data: *void, bytes: [] u8) -> bool {
@@ -70,6 +75,17 @@ write_archive :: (writer: Archive_Writer, items: [] Archive_Item, format: Archiv
         if it.kind == .OTHER return problem(.UNSUPPORTED, "special archive entry", 0, it.name);
         if format == .ZIP && (it.kind == .SYMLINK || it.kind == .HARDLINK) return problem(.UNSUPPORTED, "writing ZIP links", 0, it.name);
         if it.method != .STORED && it.method != .DEFLATE return problem(.UNSUPPORTED, "compression method", 0, it.name);
+
+        // What the headers of the format cannot hold.
+        if format == .ZIP {
+            if it.name.count > 65535 return problem(.LIMIT, "ZIP name too long", 0, it.name);
+
+            _, _, held := dos_date_time(it.mtime);
+            if !held return problem(.UNSUPPORTED, "writing out-of-range ZIP mtime", 0, it.name);
+        } else {
+            if it.link.count > 100 return problem(.UNSUPPORTED, "writing long TAR linkpath", 0, it.name);
+            if it.mtime < 0 || it.mtime > 0x1ffffffff return problem(.UNSUPPORTED, "writing out-of-range TAR mtime", 0, it.name);
+        }
     }
 
     if format == .TAR_GZIP {
@@ -144,8 +160,6 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
     c := Archive_Output.{ writer = .{ data = *central, write_proc = buffer_write }, limit = w.limit };
 
     for items {
-        if it.name.count > 65535 return problem(.LIMIT, "ZIP name too long", w.at, it.name);
-
         packed: [] u8 = it.data;
         if it.method == .DEFLATE packed = Deflate.deflate(it.data, .RAW);
 
@@ -159,11 +173,9 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         wide := size >= from || compressed >= from;
         wide_offset := offset >= from;
         crc := Deflate.crc32(it.data);
-        date, time, dated := dos_date_time(it.mtime);
+        date, time, _ := dos_date_time(it.mtime);
         // The extended timestamp holds whole seconds in 32 bits; 0 means the item has no time.
         stamped := it.mtime != 0 && it.mtime >= -0x8000_0000 && it.mtime <= 0x7fff_ffff;
-
-        if !dated && !stamped return problem(.UNSUPPORTED, "writing out-of-range ZIP mtime", w.at, it.name);
 
         stamp: [9] u8;
 
@@ -414,9 +426,7 @@ tar_write :: (w: *Archive_Output, items: [] Archive_Item) -> Archive_Error {
 
         defer free_buffers(*pax);
         if it.name.count > 100 pax_record(*pax, "path", it.name);
-        if it.link.count > 100 return problem(.UNSUPPORTED, "writing long TAR linkpath", w.at, it.name);
         if it.data.count > 0x1ffffffff pax_record(*pax, "size", tprint("%", it.data.count));
-        if it.mtime < 0 || it.mtime > 0x1ffffffff return problem(.UNSUPPORTED, "writing out-of-range TAR mtime", w.at, it.name);
 
         if builder_string_length(*pax) {
             text := builder_to_string(*pax);

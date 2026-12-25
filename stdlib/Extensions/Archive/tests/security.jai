@@ -419,3 +419,40 @@ format_needs_a_whole_zip_signature :: (t: *Test) {
     array_add(*wide, ..empty);
     reads_as(wide, .ZIP, 0, "an empty ZIP64");
 } @test
+
+// What a format cannot hold is refused before the first byte, also when an earlier item is fine.
+nothing_is_written_for_an_item_the_format_cannot_hold :: (t: *Test) {
+    target := NewArray(101, u8,, temp);
+    name := NewArray(65536, u8,, temp);
+
+    memset(target.data, #char "x", target.count);
+    memset(name.data, #char "x", name.count);
+
+    Case :: struct {
+        format: Archive_Format;
+        item: Archive_Item;
+        kind: Archive_Error_Kind;
+        message: string;
+    }
+
+    long_link := Archive_Item.{ name = "l", kind = .SYMLINK, link = cast(string) target };
+    tar_time := "writing out-of-range TAR mtime";
+    cases := Case.[
+        .{ .TAR, long_link, .UNSUPPORTED, "writing long TAR linkpath" },
+        .{ .TAR_GZIP, long_link, .UNSUPPORTED, "writing long TAR linkpath" },
+        .{ .TAR, .{ name = "t", mtime = -1 }, .UNSUPPORTED, tar_time },
+        .{ .TAR, .{ name = "t", mtime = 0x2_0000_0000 }, .UNSUPPORTED, tar_time },
+        .{ .ZIP, .{ name = cast(string) name }, .LIMIT, "ZIP name too long" },
+        // 2108-01-01, the first time no DOS date holds.
+        .{ .ZIP, .{ name = "t", mtime = 4354819200 }, .UNSUPPORTED, "writing out-of-range ZIP mtime" },
+    ];
+
+    for cases {
+        written: s64;
+        items := Archive_Item.[.{ name = "a", data = cast([] u8) "hi" }, it.item];
+        error := write_archive(.{ data = *written, write_proc = sink_write }, items, it.format);
+
+        expect(error.kind == it.kind && error.message == it.message && error.entry == it.item.name, tprint("case %: % %", it_index, error.kind, error.message));
+        expect(written == 0, tprint("case % wrote % bytes", it_index, written));
+    }
+} @test
