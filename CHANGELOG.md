@@ -374,6 +374,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Closing an HTTP client response while it is evicted no longer uses it after it is freed.
 - WebSocket connections no longer grow their buffers in a reader's or writer's temporary or arena memory.
 - TLS streams no longer keep read-ahead bytes in the reading fiber's temporary or arena memory.
+- Closing a Postgres listener from a canceled fiber waits for it instead of freeing it in use.
 - Postgres connections, pools and listeners no longer keep state in the calling fiber's temporary or arena memory.
 - `Extensions/Io` no longer keeps timers, resolver jobs or threads in a fiber's temporary or arena memory.
 - `Extensions/Io` on epoll and kqueue no longer hangs on a number reused after a close on another thread.

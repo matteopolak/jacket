@@ -93,6 +93,7 @@ main :: () {
         step("test_multiple_hosts");
         test_multiple_hosts();
         test_kept_state_outlives_the_caller();
+        test_listener_closed_by_a_canceled_fiber();
     });
     print("ok\n");
 }
@@ -1845,6 +1846,43 @@ use_session :: (c: *Pg.Connection, name: string) {
     }
 
     assert_ok(Pg.end_pipeline(pipe), "end");
+}
+
+// A listener closed by a fiber that was canceled has still ended, and its connection is back, when `close` returns.
+test_listener_closed_by_a_canceled_fiber :: () {
+    pool, error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(error, "pool");
+
+    defer Pg.close(pool);
+
+    Closing :: struct {
+        listener: *Pg.Listener;
+        pool: *Pg.Pool;
+        done: bool;
+    }
+
+    listener, listen_error := Pg.listen(pool, "pg_canceled_close");
+
+    assert_ok(listen_error, "listen");
+
+    state := Closing.{ listener, pool, false };
+    closer := Io.spawn((state: *Closing) {
+        Io.sleep(100_000);
+        Pg.close(state.listener);
+        assert(state.pool.idle.count == 1, "close returned before the listener had ended");
+        state.done = true;
+    }, *state);
+
+    Io.sleep(20);
+    Io.cancel(closer);
+
+    for 1..500 {
+        if state.done break;
+        Io.sleep(10);
+    }
+
+    assert(state.done, "the listener was not closed");
 }
 
 test_notifications :: () {

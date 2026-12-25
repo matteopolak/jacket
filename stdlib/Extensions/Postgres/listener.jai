@@ -104,10 +104,13 @@ close :: (listener: *Listener) {
     listener.closing = true;
     Io.cancel(listener.fiber);
 
-    // The reader fiber ends by itself once canceled, after handing the connection back.
-    while !listener.finished {
-        if Io.wait(*listener.ended) != .NONE break;
-    }
+    // The reader fiber ends by itself once canceled, after handing the connection back. It reads the listener until
+    // then, so this waits even in a canceled fiber.
+    Io.with_grace(Io.NO_DEADLINE, #code {
+        while !listener.finished {
+            if Io.wait(*listener.ended) != .NONE break;
+        }
+    });
 
     push_allocator(listener.allocator);
 
