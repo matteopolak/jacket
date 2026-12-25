@@ -36,6 +36,9 @@ visualization_logs: [..] Visualization_Log;
 visualization_lock: u32;
 visualization_explicit_frames: u32;
 visualization_handshake: bool;
+visualization_exit_registered: bool;
+// Set once the program is exiting: nothing connects after that.
+visualization_closed: bool;
 visualization_failure_logged: bool;
 visualization_has_attempt: bool;
 visualization_last_attempt: u64;
@@ -46,6 +49,7 @@ visualization_last_update: u64;
     Visualization_Channel :: #import "Shared_Memory_Channel";
 
     #if OS != .WINDOWS {
+        Visualization_POSIX_Stdlib :: #import "internal/bindings/posix/stdlib";
         Visualization_POSIX_Time :: #import "internal/bindings/posix/time";
         Visualization_POSIX_Types :: #import "internal/bindings/posix/types";
     }
@@ -149,6 +153,7 @@ visualization_connect_locked :: (now: u64) -> bool {
         }
 
         if atomic_load(*visualization_connected) == 0 {
+            if visualization_closed return false;
             if visualization_has_attempt && now - visualization_last_attempt < RETRY_INTERVAL return false;
 
             visualization_has_attempt = true;
@@ -196,6 +201,14 @@ visualization_connect_locked :: (now: u64) -> bool {
 
             atomic_store(*visualization_connected, cast(u32) 1);
             debug_unlock();
+
+            // The channel takes one writer, so a program that leaves without saying so keeps the next one out.
+            #if OS != .WINDOWS if !visualization_exit_registered {
+                visualization_exit_registered = true;
+
+                if Visualization_POSIX_Stdlib.atexit(visualization_disconnect_at_exit) != 0 visualization_queue_log("Memory visualization cannot disconnect at exit", .{ common_flags = .ERROR });
+            }
+
             visualization_free_events(old_events);
             visualization_handshake = false;
             for *entry: visualization_strings entry.sent = false;
@@ -217,6 +230,24 @@ visualization_connect_locked :: (now: u64) -> bool {
 
         return true;
     } else return false;
+}
+
+#if VISUALIZATION_NATIVE && OS != .WINDOWS {
+    visualization_disconnect_at_exit :: () #c_call {
+        push_context {
+            // Not waiting: the thread that is exiting may be the one that holds the lock.
+            if !visualization_try_lock() return;
+
+            defer visualization_finish();
+            visualization_closed = true;
+
+            if atomic_load(*visualization_connected) == 0 || !visualization_channel.header return;
+
+            atomic_store(*visualization_connected, cast(u32) 0);
+
+            if !Visualization_Channel.writer_disconnect(*visualization_channel) visualization_queue_log("Memory visualization disconnect failed", .{ common_flags = .ERROR });
+        }
+    }
 }
 
 visualization_send_packet_locked :: (prefix: *void, prefix_size: s64, payload: *void = null, payload_size: s64 = 0) -> bool {
