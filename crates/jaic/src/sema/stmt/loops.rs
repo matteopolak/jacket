@@ -712,6 +712,7 @@ impl Compiler {
         };
         let esize = self.size_of(elem, span)?;
         let idx = f.b.alloca(8, 8);
+        let removed = f.b.alloca(1, 1);
         let load_count = |f: &mut FnCtx| match fixed {
             Some(n) => f.b.iconst(Ty::I64, n),
             None => f.b.load(Ty::I64, caddr),
@@ -752,6 +753,9 @@ impl Compiler {
         f.lifetime_branch(c, condition_span, body_block, exit);
         f.b.branch(c, body_block, exit);
         f.b.switch_to(body_block);
+        let not_removed = f.b.iconst(Ty::I8, 0);
+
+        f.b.store(Ty::I8, removed, not_removed);
         let data = if fixed.is_some() {
             caddr
         } else {
@@ -826,7 +830,7 @@ impl Compiler {
             [Some(it_ty), Some(TypeId::S64)],
         );
         let remove = if fixed.is_none() {
-            LoopRemove::Array(caddr, idx, elem, for_.reverse, array_kind)
+            LoopRemove::Array(caddr, idx, elem, for_.reverse, array_kind, removed)
         } else {
             let elem_name = self.ty.types.name(elem);
 

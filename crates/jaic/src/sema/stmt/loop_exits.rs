@@ -72,14 +72,26 @@ impl Compiler {
                 ),
             };
         };
-        let (addr, index_slot, elem, reverse, kind) = match frame.remove {
-            LoopRemove::Array(addr, index_slot, elem, reverse, kind) => {
-                (addr, index_slot, elem, reverse, kind)
+        let (addr, index_slot, elem, reverse, kind, removed) = match frame.remove {
+            LoopRemove::Array(addr, index_slot, elem, reverse, kind, removed) => {
+                (addr, index_slot, elem, reverse, kind, removed)
             }
             LoopRemove::Unsupported(message) => return err(Code::RemoveUnsupported, span, message),
         };
         // array[it_index] = array[count-1]; count -= 1; it_index -= 1 (going forward: the
-        // moved element is visited next; a reverse loop has already seen it).
+        // moved element is visited next; a reverse loop has already seen it). Once per
+        // iteration: `it` is gone after the first, so a second `remove it` has nothing to do.
+        let done = f.b.load(Ty::I8, removed);
+        let zero = f.b.iconst(Ty::I8, 0);
+        let first = f.b.cmp(ir::CmpOp::Eq, Ty::I8, done, zero);
+        let remove_block = f.b.new_block();
+        let after = f.b.new_block();
+
+        f.b.branch(first, remove_block, after);
+        f.b.switch_to(remove_block);
+        let one8 = f.b.iconst(Ty::I8, 1);
+
+        f.b.store(Ty::I8, removed, one8);
         let count = f.b.load(Ty::I64, addr);
         let dp = self.array_data_at(f, addr, kind);
         let data = f.b.load(Ty::Ptr, dp);
@@ -102,6 +114,8 @@ impl Compiler {
             f.b.store(Ty::I64, index_slot, idx2);
         }
 
+        f.b.jump(after);
+        f.b.switch_to(after);
         Ok(())
     }
 }

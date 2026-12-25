@@ -24,5 +24,15 @@ main :: () {
 
     assert(total34() == 207, "a baked variadic summed to %", total34());
 
+    backing := int.[1, 2, 3, 4, 5, 6, 7, 8];
+    view := array_view(backing, 2, 2);
+
+    for view {
+        remove it;
+        remove it;
+    }
+
+    assert(view.count == 0 && backing[1] == 2 && backing[4] == 5, "a second remove left % %", view.count, backing);
+
     print("ok\n");
 }

@@ -18,9 +18,9 @@ pub struct LoopFrame {
 #[derive(Clone)]
 pub enum LoopRemove {
     /// A `for` over a resizable array or an array view: the address of the container, the index
-    /// slot, the element type, whether the loop runs in reverse and how the array holds its
-    /// length.
-    Array(Val, Val, TypeId, bool, ArrayKind),
+    /// slot, the element type, whether the loop runs in reverse, how the array holds its
+    /// length, and the slot that says this iteration has removed its element.
+    Array(Val, Val, TypeId, bool, ArrayKind, Val),
     /// `remove` is an error in this loop; the message says why.
     Unsupported(String),
 }
