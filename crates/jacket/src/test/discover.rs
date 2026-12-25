@@ -383,17 +383,23 @@ impl Root {
                 })
             };
 
-            match modules.iter_mut().find(|m| m.name == name) {
+            let import_dir = if library == dir || in_stdlib.is_some() {
+                None
+            } else {
+                library.parent().map(Path::to_path_buf)
+            };
+
+            // Libraries with one folder name in different places are each their own.
+            match modules
+                .iter_mut()
+                .find(|m| m.name == name && m.import_dir == import_dir)
+            {
                 Some(found) => {
                     found.bench |= has_bench;
                     found.files.push(file);
                 }
                 None => modules.push(Module {
-                    import_dir: if library == dir || in_stdlib.is_some() {
-                        None
-                    } else {
-                        library.parent().map(Path::to_path_buf)
-                    },
+                    import_dir,
                     name,
                     bench: has_bench,
                     files: vec![file],

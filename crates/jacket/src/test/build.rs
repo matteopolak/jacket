@@ -596,17 +596,40 @@ fn root_text(files: &[PathBuf], modules: &[Module]) -> String {
     }
 
     for module in modules {
-        text.push_str(&format!("#import {};\n", literal(Path::new(&module.name))));
+        match own_folder(modules, module) {
+            Some(folder) => text.push_str(&format!("#import,dir {};\n", literal(&folder))),
+            None => text.push_str(&format!("#import {};\n", literal(Path::new(&module.name)))),
+        }
     }
 
     text
+}
+
+/// The folder to import `module` from when its name is also another library's: an import by
+/// name finds only one of them.
+fn own_folder(modules: &[Module], module: &Module) -> Option<PathBuf> {
+    let shared = modules.iter().filter(|m| m.name == module.name).count() > 1;
+
+    module
+        .import_dir
+        .as_ref()
+        .filter(|_| shared)
+        .map(|folder| folder.join(&module.name))
 }
 
 /// The Discovery options that name the libraries with tests of their own.
 fn module_options(modules: &[Module]) -> Vec<String> {
     modules
         .iter()
-        .map(|module| format!("module={}", module.name))
+        .map(|module| {
+            let name = own_folder(modules, module).map_or_else(
+                || module.name.clone(),
+                // Spelled as the import spells it, or nothing matches on Windows.
+                |folder| jacket_config::slashed(&folder),
+            );
+
+            format!("module={name}")
+        })
         .collect()
 }
 

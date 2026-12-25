@@ -191,3 +191,25 @@ fn a_path_that_does_not_exist_is_an_error_beside_one_that_does() {
     assert_eq!(out.status.code(), Some(2), "{errors}");
     assert!(errors.contains("utli does not exist"), "{errors}");
 }
+
+#[test]
+fn two_libraries_with_one_folder_name_both_run_their_tests() {
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let project = TempDir::new("jacket-same-folder-name");
+
+    project.write("jacket.toml", "");
+
+    for (folder, name) in [("a/util", "one_works"), ("b/util", "two_works")] {
+        project.write(&format!("{folder}/module.jai"), "#load \"t.jai\";\n");
+        project.write(
+            &format!("{folder}/t.jai"),
+            format!("{name} :: () {{ }} @test\n"),
+        );
+    }
+
+    let (ok, text) = jacket(&project, &["test", "--interp", "--no-doc"]);
+
+    assert!(ok, "{text}");
+    assert_eq!(runs_of(&text, "one_works"), 1, "{text}");
+    assert_eq!(runs_of(&text, "two_works"), 1, "{text}");
+}
