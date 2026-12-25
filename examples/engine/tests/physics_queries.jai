@@ -289,3 +289,28 @@ physics_shape_cast_and_overlap :: (t: *Test) {
     expect_equal(found.count, 0);
     expect(raycast(world, .{ origin = .{ 3, 30, 0 }, direction = .{ 0, -1, 0 } }, 100, .{}).body == comp);
 } @test
+
+physics_ray_normals_of_turned_compound_children :: (t: *Test) {
+    world := query_world();
+
+    defer close(world);
+    box := create_shape_box(world, .{ 1, 1, 1 });
+    child := from_axis_angle(Quat, Vec3.{ 0, 0, 1 }, PI / 6);
+    body := from_axis_angle(Quat, Vec3.{ 1, 0, 0 }, PI / 5);
+    whole := create_shape_compound(world, Compound_Desc.[.{ shape = box, rotation = child }]);
+
+    for turn: Quat.[Quat.IDENTITY, body] {
+        // The same box as a part of a compound and as a body of its own.
+        part := add_body(world, .{ shape = whole, kind = .STATIC, rotation = turn });
+        a := shoot(world, .{ 0, 10, 0 }, .{ 0, -1, 0 });
+
+        remove_body(world, part);
+        alone := add_body(world, .{ shape = box, kind = .STATIC, rotation = turn * child });
+        b := shoot(world, .{ 0, 10, 0 }, .{ 0, -1, 0 });
+
+        remove_body(world, alone);
+        assert(a.hit && b.hit);
+        expect_near(a.distance, b.distance, 0.0001);
+        expect(approx_equal(a.normal, b.normal, 0.0001), tprint("normal % as a part, % alone", a.normal, b.normal));
+    }
+} @test
