@@ -56,6 +56,7 @@ class Default(NamedTuple):
 LIBRARIES = {
     "curl": Default(None),
     "x11": Default(None),
+    "vulkan": Default(None),
     "gl": Default(None),
     "mimalloc": Default("mimalloc"),
     "stb_image_resize": Default("stb_image_resize", ("windows",)),

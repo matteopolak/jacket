@@ -128,7 +128,6 @@ MODULES = {
     'GL_Stdio_windows': ['mingw_w64'],
     'WASI_Libc': ['wasi_sysroot'],
     'WASI_Socket_Libc': ['wasi_sysroot'],
-    'Vulkan': ['vulkan_headers', 'debian_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
     'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers', 'debian_sysroot'],
     'ImGui': ['imgui', 'debian_sysroot'],
@@ -205,7 +204,7 @@ CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|
 # Modules read for Windows, for each Linux CPU and for the host, written as one file: what every reading declares alike
 # once, and each difference in an `#if` block. The files that start with the name here are the Windows reading of the
 # file named without it, and `declarations/linux-<cpu>` is a Linux CPU's.
-OS_MERGED = {name: 'declarations/windows' for name in ('Vulkan', 'ImGui', 'nvidia_aftermath')}
+OS_MERGED = {name: 'declarations/windows' for name in ('ImGui', 'nvidia_aftermath')}
 OS_ORDER = ['windows', *(f'linux-{cpu}' for cpu in CPU_ORDER), 'other']
 OS_CONDITIONS = {'windows': 'OS == .WINDOWS', 'other': '(OS != .WINDOWS && OS != .LINUX)',
                  **{f'linux-{cpu}': f'(OS == .LINUX && {condition})' for cpu, condition in CPU_CONDITIONS.items()}}
@@ -318,7 +317,7 @@ def os_reading(windows_prefix):
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'freetype', 'Vulkan', 'nvidia_aftermath', 'ImGui'}
+WINDOWS = {'freetype', 'nvidia_aftermath', 'ImGui'}
 
 # C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
 MSVC_CXX = {'ImGui'}
@@ -360,9 +359,9 @@ LINUX_CPUS = {
 }
 
 # Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `freetype` has
-# no other file; `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'freetype', 'Vulkan', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'freetype': 'freetype', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
+# no other file; `freetype`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
+HOST_AND_LINUX = {'freetype', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'freetype': 'freetype', 'ImGui': 'ImGui',
                  'nvidia_aftermath': 'nvidia_aftermath', **{name: name for name in LAYOUT_MODULES}}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.

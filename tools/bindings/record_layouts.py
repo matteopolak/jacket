@@ -52,7 +52,8 @@ def records(root: Path, module: str, system: str) -> list[str]:
 
 def layouts(root: Path, jaic: Path, module: str, names: list[str], target: str, work: Path) -> dict[str, str]:
     """The layout of each of `names` in the module of the checkout `root`, as `target` has it."""
-    shows = "".join(f'    show("{name}", type_info({name}));\n' for name in names)
+    # A name comes from every `#if` branch of the module's text, so a record this target lacks is left out.
+    shows = "".join(f'    #if #exists({name}) show("{name}", type_info({name}));\n' for name in names)
     program = work / "layouts.jai"
     program.write_text(f'#import "Basic";\n#import "{module}";\n{SHOW}\n#run {{\n{shows}}}\n\nmain :: () {{}}\n',
                        encoding="utf-8")

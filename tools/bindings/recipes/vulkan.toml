@@ -31,7 +31,7 @@ without = "No_Prototypes"
 functions = true
 
 [bindings.windows]
-imports = ["Windows"]
+imports = ["internal/bindings/windows-api/types"]
 defines = ["VK_USE_PLATFORM_WIN32_KHR"]
 
 [bindings.system-headers]

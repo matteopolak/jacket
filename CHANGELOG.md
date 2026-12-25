@@ -161,7 +161,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
-- **Breaking:** the enums of `Curl`, `stb_image_resize` and `xxHash` are `s32` on Windows, as Microsoft's C compiler has them.
+- **Breaking:** the enums of `Curl`, `Vulkan`, `stb_image_resize` and `xxHash` are `s32` on Windows, as Microsoft's C compiler has them.
 - **Breaking:** `xxHash` lengths on x86 and ARM are `u32`, the library's `size_t`.
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
@@ -177,6 +177,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add gl@<version>` also changes the version the `GL` module gives.
 - `jacket dep add curl@<version>` also changes the version the `Curl` module gives.
 - **Breaking:** `Curl` on Linux has an opaque `FILE` and no glibc `_IO_` records.
+- `jacket dep add vulkan@<version>` also changes the version the `Vulkan` module gives.
 - `jacket dep add x11@<version>` also changes the version the `X11` module gives.
 - **Breaking:** on ARM, `X11`'s wide character pointers are `*s32`, as on x64.
 - **Breaking:** `GL_Procedures` of `GL` no longer has `gl_version_major` or `gl_version_minor`.

@@ -1132,17 +1132,6 @@ MODULES :: Module.[
         preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
     },
     .{
-        name = "Vulkan",
-        folder = "vulkan_headers/include",
-        includes = .["vulkan_headers/include"],
-        headers = .["vulkan/vulkan.h"],
-        windows_defines = .["VK_USE_PLATFORM_WIN32_KHR"],
-        // `Vulkan(VK_NO_PROTOTYPES)` leaves the procedures out, as defining that macro does in C.
-        groups = .[.{ name = "prototypes", functions = true }],
-        library = "vulkan",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\nvulkan :: #library,system \"vulkan\"; @native(external)",
-    },
-    .{
         name = "WebGPU",
         folder = "webgpu_headers",
         headers = .["webgpu.h"],

@@ -14,7 +14,9 @@
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "Vulkan requires its documented native platform";
 
-// One file for every system, with each difference between Windows, the Linux CPUs and the rest in an `#if` block.
-#load "declarations.jai";
-
-#if !VK_NO_PROTOTYPES #load "declarations-prototypes.jai";
+// The declarations are the recipe's; `jacket dep add vulkan@<version>` changes their version.
+#if VK_NO_PROTOTYPES {
+    using Declarations :: #import "Extensions/Bindings/Vulkan/No_Prototypes";
+} else {
+    using Declarations :: #import "Extensions/Bindings/Vulkan";
+}
