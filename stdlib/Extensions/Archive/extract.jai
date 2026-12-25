@@ -12,9 +12,9 @@
 //
 // A folder entry that names `dest_dir` itself (`./`, as `tar -C folder .` writes) is skipped.
 //
-// `strip_components` drops that many leading folders from every name and link target, as `tar --strip-components` does; an
-// entry with no name left is skipped. Files get the permission bits of their entry (no more than `0o777`: never a set-user-id
-// bit), or `0o644` when it has none.
+// `strip_components` drops that many leading folders from every name and hard link target, as `tar --strip-components`
+// does; a symbolic link's target is created as written. An entry with no name left is skipped. Files get the permission bits
+// of their entry (no more than `0o777`: never a set-user-id bit), or `0o644` when it has none.
 //
 // Folders are opened without following symlinks and files are created new, so an existing file is never overwritten (`.IO`),
 // and a link already in `dest_dir` is never followed. On Windows the checks are made with the standard calls, one step before

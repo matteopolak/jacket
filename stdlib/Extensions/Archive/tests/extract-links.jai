@@ -382,6 +382,32 @@
         }
     } @test
 
+    // As `tar --strip-components` does: a hard link's target names an entry and is stripped, a symlink's is text in the
+    // link and is not.
+    strip_components_keeps_symlink_targets_as_written :: (t: *Test) {
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "top/top/a", data = cast([] u8) "kept" },
+            .{ name = "top/a", data = cast([] u8) "stripped" },
+            .{ name = "top/soft", kind = .SYMLINK, link = "top/a" },
+            .{ name = "top/hard", kind = .HARDLINK, link = "top/a" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        require(extract(*archive, dest, strip_components = 1).kind == .NONE);
+
+        for expected: ([] string).[.["soft", "kept"], .["hard", "stripped"]] {
+            text, failure := Links_Fs.read_text(Links_Fs.join(dest, expected[0]));
+
+            defer free(text);
+
+            expect(!Links_Fs.failed(failure) && text == expected[1], tprint("%: %", expected[0], text));
+        }
+    } @test
+
     links_in_a_stripped_package :: (t: *Test) {
         if !links_can_be_made(t) skip(t, "this user may not create symlinks");
 
