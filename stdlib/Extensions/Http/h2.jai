@@ -46,6 +46,7 @@ H2_Stream :: struct {
     received_mark: s64;
     recv_window: s64; // what the peer may still send
     unacked: s64; // bytes the user took that the peer has not been told about
+    held: s64; // bytes received that still take room in the connection's window
 
     recv: [..] u8; // DATA received and not yet taken
     received: s64; // DATA bytes received in all, for the `content-length` check
@@ -219,7 +220,10 @@ h2_stream_free :: (stream: *H2_Stream) {
 h2_stream_release :: (stream: *H2_Stream) {
     stream.refs -= 1;
 
-    if stream.refs == 0 h2_stream_free(stream);
+    if stream.refs == 0 {
+        h2_drop_received(stream);
+        h2_stream_free(stream);
+    }
 }
 
 // Queues the connection's first frames and starts its writer. The client also sends the preface.
@@ -483,7 +487,7 @@ h2_reset_stream :: (conn: *H2_Conn, stream: *H2_Stream, code: H2_Error) {
         Io.notify_one(*conn.wake_writer);
     }
 
-    array_reset(*stream.recv);
+    h2_drop_received(stream);
 
     Io.notify_all(*stream.changed);
     h2_check_closed(stream);
@@ -596,6 +600,38 @@ h2_stream_new :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
 
 // The user took `count` bytes of a stream's data: the peer may send that much more.
 h2_consumed :: (stream: *H2_Stream, count: int) {
+    // A reset already gave the connection's part back.
+    held := min(count, stream.held);
+
+    stream.held -= held;
+    h2_connection_credit(stream.conn, held);
+    h2_stream_credit(stream, count);
+}
+
+// Forgets the bytes of `stream` that nobody will take.
+h2_drop_received :: (stream: *H2_Stream) {
+    array_reset(*stream.recv);
+    h2_connection_credit(stream.conn, stream.held);
+
+    stream.held = 0;
+}
+
+// `count` bytes received on the connection take no room any more: the peer may send that much more.
+h2_connection_credit :: (conn: *H2_Conn, count: s64) {
+    conn.recv_unacked += count;
+
+    if conn.recv_unacked < H2_UPDATE_BATCH || conn.dead return;
+
+    h2_put_window_update(*conn.out, 0, cast(u32) conn.recv_unacked);
+
+    conn.recv_window += conn.recv_unacked;
+    conn.recv_unacked = 0;
+
+    Io.notify_one(*conn.wake_writer);
+}
+
+// The same for one stream.
+h2_stream_credit :: (stream: *H2_Stream, count: s64) {
     conn := stream.conn;
 
     stream.unacked += count;
@@ -713,16 +749,10 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
 
     if conn.recv_window < 0 return .FLOW_CONTROL_ERROR;
 
-    conn.recv_unacked += payload.count;
+    // What no stream keeps is done with at once.
+    kept := 0;
 
-    if conn.recv_unacked >= H2_UPDATE_BATCH {
-        h2_put_window_update(*conn.out, 0, cast(u32) conn.recv_unacked);
-
-        conn.recv_window += conn.recv_unacked;
-        conn.recv_unacked = 0;
-
-        Io.notify_one(*conn.wake_writer);
-    }
+    defer h2_connection_credit(conn, payload.count - kept);
 
     data, error := h2_data_payload(header.flags, payload);
 
@@ -776,9 +806,12 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
     }
 
     // Padding is discarded here, so it has already been consumed by the receiver.
-    h2_consumed(stream, payload.count - data.count);
+    h2_stream_credit(stream, payload.count - data.count);
 
     append_bytes(*stream.recv, data.data, data.count);
+
+    kept = data.count;
+    stream.held += data.count;
 
     stream.received += data.count;
     conn.data_received += data.count;
@@ -900,7 +933,7 @@ h2_on_reset :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_E
     // A refused stream was not processed at all.
     stream.refused = stream.reset_code == cast(u32) H2_Error.REFUSED_STREAM;
 
-    array_reset(*stream.recv);
+    h2_drop_received(stream);
 
     Io.notify_all(*stream.changed);
     h2_check_closed(stream);
