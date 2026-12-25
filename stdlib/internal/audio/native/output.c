@@ -800,6 +800,8 @@ JAI_AUDIO_API int64_t audio_output_buffered(AudioOutput *output) {
     if (output->pulse) return pulse_buffered(output->pulse);
     snd_pcm_sframes_t frames = 0;
     int result = snd_pcm_delay(output->pcm, &frames);
+    /* A device that ran dry or was suspended has nothing left to play, and the next submit starts it again. */
+    if (result == -EPIPE || result == -ESTRPIPE) return 0;
     if (result < 0) return result;
     return frames > 0 ? frames * output->channels * 2 : 0;
 #endif

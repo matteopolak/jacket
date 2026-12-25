@@ -1,7 +1,10 @@
-/* Inject an error at a public SDK close boundary while owning a real device.
+/* Inject an error at a public SDK close boundary, and on ALSA an underrun, while owning a real device.
    This tests wrapper ownership; it does not claim an OS-generated failure. */
 #define _POSIX_C_SOURCE 200809L
 static int armed, close_calls;
+#if !defined(_WIN32) && !defined(__APPLE__)
+static int delay_error;
+#endif
 #if defined(_WIN32)
 /* WASAPI's close only releases interfaces, which cannot fail: there is no boundary to inject at. */
 #elif defined(__APPLE__)
@@ -12,6 +15,8 @@ static OSStatus controlled_dispose(AudioQueueRef queue, Boolean immediate);
 #include <alsa/asoundlib.h>
 static int controlled_close(snd_pcm_t *pcm);
 #define snd_pcm_close controlled_close
+static int controlled_delay(snd_pcm_t *pcm, snd_pcm_sframes_t *frames);
+#define snd_pcm_delay controlled_delay
 #endif
 #include "../../../internal/audio/native/output.c"
 #if defined(_WIN32)
@@ -24,6 +29,10 @@ static OSStatus controlled_dispose(AudioQueueRef queue, Boolean immediate) {
 }
 #else
 #undef snd_pcm_close
+#undef snd_pcm_delay
+static int controlled_delay(snd_pcm_t *pcm, snd_pcm_sframes_t *frames) {
+    return delay_error ? delay_error : snd_pcm_delay(pcm, frames);
+}
 static int controlled_close(snd_pcm_t *pcm) {
     ++close_calls;
     int result = snd_pcm_close(pcm);
@@ -50,6 +59,17 @@ int main(void) {
     (void)close_calls;
     puts("ok");
     return 0;
+#endif
+#if !defined(__APPLE__)
+    /* A device that ran dry has nothing buffered and takes the next write; any other error is a lost device. */
+    delay_error = -EPIPE;
+    CHECK(audio_output_buffered(output) == 0);
+    CHECK(audio_output_submit(output, silence, sizeof(silence)) == 0);
+    delay_error = -ESTRPIPE;
+    CHECK(audio_output_buffered(output) == 0);
+    delay_error = -ENODEV;
+    CHECK(audio_output_buffered(output) == -ENODEV);
+    delay_error = 0;
 #endif
     armed = 1;
     CHECK(audio_output_close(output) != 0);

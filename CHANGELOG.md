@@ -708,6 +708,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A window created while `context.allocator` is temporary storage no longer leads to overwritten memory
 - `Simp.pixel_read_is_done` cannot stay false for ever on drivers that wait for a flush
 - `Gamepad` uses the next controller when one cannot be opened, instead of ending the program
+- On Linux with ALSA, sound that runs dry for a moment goes on at once, without an error
 
 #### Bindings
 
