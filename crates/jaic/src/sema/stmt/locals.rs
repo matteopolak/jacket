@@ -97,15 +97,18 @@ impl Compiler {
                     self.reject_constant_target(f, scope, e)?;
                     self.check_expr(f, scope, e, None)?
                 } else {
+                    let expr = ast::Expr {
+                        kind: ast::ExprKind::Ident(name.name),
+                        span: name.span,
+                        parens: None,
+                    };
+
+                    // `n=, m := f();` writes `n` as `n = 1;` does.
+                    self.reject_constant_target(f, scope, &expr)?;
+
                     let place = self.check_ident(f, scope, name.name, name.span)?;
 
                     if self.ed.is_live() {
-                        let expr = ast::Expr {
-                            kind: ast::ExprKind::Ident(name.name),
-                            span: name.span,
-                            parens: None,
-                        };
-
                         self.ide_note_expr(&expr, &place, false);
                     }
 

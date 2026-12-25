@@ -240,5 +240,13 @@
     "expected_stderr_contains": "cannot cast [4] u32 to [] u8",
     "expected_error_reason": "a fixed array casts to a view of its own elements only",
     "covers": "a fixed array is not a view of another element type"
+  },
+  {
+    "name": "assigned-argument",
+    "main": "cases/assigned-argument.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "Can't assign to an immutable argument.",
+    "expected_error_reason": "an argument may only be read",
+    "covers": "`name=` in a multiple declaration cannot write an argument"
   }
 ]
