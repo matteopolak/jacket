@@ -50,7 +50,8 @@ latest_version() {
         url="$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")"
     else
         # shellcheck disable=SC2046
-        url="$(wget -q -S $(wget_tls) --max-redirect=0 -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)"
+        url="$(wget -S $(wget_tls) -O /dev/null "https://github.com/$REPO/releases/latest" 2>&1 |
+            sed -n 's/^ *[Ll]ocation: *\([^ ]*\/tag\/v[^ ]*\).*/\1/p' | head -n 1)"
     fi
     url="$(printf '%s' "$url" | tr -d '\r')"
     case "$url" in
@@ -67,6 +68,21 @@ sha256() {
     else
         fail "neither sha256sum nor shasum is installed, so the download cannot be verified"
     fi
+}
+
+# The oldest system each Linux build runs on (tools/ci/check_glibc_floor.py).
+requirement() { # platform
+    case "$1" in
+        linux-x64) say "The x86-64 build needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13); musl systems such as Alpine cannot run it." ;;
+        linux-arm64) say "The arm64 build needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12); musl systems such as Alpine cannot run it." ;;
+    esac
+}
+
+absolute() { # folder
+    case "$1" in
+        /*) printf '%s\n' "$1" ;;
+        *) printf '%s\n' "$PWD/$1" ;;
+    esac
 }
 
 platform() {
@@ -112,8 +128,9 @@ main() {
     case "$version" in
         *[!0-9A-Za-z.-]* | "") fail "JAI_VERSION '$version' is not a version like 0.4.0" ;;
     esac
-    install_dir="${JAI_INSTALL_DIR:-$HOME/.local/share/jai}"
-    bin_dir="${JAI_BIN_DIR:-$HOME/.local/bin}"
+    # Absolute, since a link's target is read from the link's own folder.
+    install_dir="$(absolute "${JAI_INSTALL_DIR:-$HOME/.local/share/jai}")"
+    bin_dir="$(absolute "${JAI_BIN_DIR:-$HOME/.local/bin}")"
     root="jacket-$plat" # the archive's top folder
     archive="$root.tar.gz"
     base="${base_url%/}/v$version"
@@ -150,6 +167,13 @@ Install a later version, or build from source: https://github.com/$REPO/blob/mai
     done
     rm -rf "$target.new"
     mv "$tmp/unpack/$root" "$target.new"
+    # Run it before anything points at it or is removed: a system with an older C library cannot.
+    if ! output="$("$target.new/jaic" -version 2>&1)"; then
+        rm -rf "$target.new"
+        fail "the downloaded jaic does not run on this system, so nothing was changed:
+$output
+$(requirement "$plat")"
+    fi
     rm -rf "$target"
     mv "$target.new" "$target"
     linked=""

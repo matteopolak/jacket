@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 
+import check_glibc_floor
 from toolkit.repo import ROOT
 from toolkit.hashing import sha256_bytes
 
@@ -42,13 +43,14 @@ class InstallSh(unittest.TestCase):
         self.build("9.0.1")
         self.build("9.0.2")
 
-    def build(self, version):
+    def build(self, version, jaic=None):
         stage = self.tmp / f"stage-{version}" / f"jacket-{PLATFORM}"
         (stage / "stdlib" / "prelude").mkdir(parents=True)
         (stage / "stdlib" / "prelude" / "module.jai").touch()
         for tool in TOOLS:
             script = stage / tool
-            script.write_text(f'#!/bin/sh\necho "{tool} {version}"\n', encoding="utf-8")
+            text = f'#!/bin/sh\necho "{tool} {version}"\n'
+            script.write_text(jaic if jaic and tool == "jaic" else text, encoding="utf-8")
             script.chmod(0o755)
         # The code generation library jaic opens from beside its real file.
         (stage / BACKEND).write_text("library\n", encoding="utf-8")
@@ -60,19 +62,19 @@ class InstallSh(unittest.TestCase):
         digest = sha256_bytes(archive.read_bytes())
         (directory / "SHA256SUMS").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
 
-    def install(self, version=None, bin_dir=None, expect_ok=True):
+    def install(self, version=None, bin_dir=None, expect_ok=True, share=None, cwd=None):
         env = {
             k: v for k, v in os.environ.items() if not k.startswith(("JAI_", "JAIC_"))
         }
         env.update(
             JAI_BASE_URL=f"file://{self.release}",
-            JAI_INSTALL_DIR=str(self.share),
+            JAI_INSTALL_DIR=str(share or self.share),
             JAI_BIN_DIR=str(bin_dir or self.bin),
         )
         if version:
             env["JAI_VERSION"] = version
         result = subprocess.run(
-            ["sh", str(ROOT / "install.sh")], env=env, capture_output=True, text=True, encoding="utf-8"
+            ["sh", str(ROOT / "install.sh")], env=env, cwd=cwd, capture_output=True, text=True, encoding="utf-8"
         )
         if expect_ok:
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -101,6 +103,28 @@ class InstallSh(unittest.TestCase):
         # `bin/jaic` is a symlink; jaic looks for the library beside the file it resolves to.
         real = (self.bin / "jaic").resolve()
         self.assertTrue((real.parent / BACKEND).is_file())
+
+    def test_a_toolchain_that_does_not_run_leaves_the_working_one(self):
+        self.install("9.0.1")
+        refusal = "jaic: version `GLIBC_2.39' not found (required by jaic)"
+        self.build("9.0.3", jaic=f'#!/bin/sh\necho "{refusal.replace(chr(96), chr(92) + chr(96))}" >&2\nexit 1\n')
+        result = self.install("9.0.3", expect_ok=False)
+        self.assertIn(refusal, result.stderr)
+        self.assertIn("nothing was changed", result.stderr)
+        self.assertEqual(self.run_tool("jaic"), "jaic 9.0.1")
+        self.assertEqual(sorted(p.name for p in self.share.iterdir()), ["9.0.1"])
+        if platform.system() == "Linux":
+            machine = {"linux-x64": "x86_64", "linux-arm64": "aarch64"}[PLATFORM]
+            floor = "{}.{}".format(*check_glibc_floor.FLOORS[machine])
+            self.assertIn(f"glibc {floor} or newer", result.stderr)
+
+    def test_relative_folders_give_links_that_work_from_anywhere(self):
+        result = self.install("9.0.1", share="rel/share", bin_dir="rel/bin", cwd=self.tmp)
+        self.assertIn(str(self.tmp / "rel/share/9.0.1"), result.stdout)
+        linked = subprocess.run(
+            [str(self.tmp / "rel/bin/jaic")], capture_output=True, text=True, encoding="utf-8", cwd="/"
+        )
+        self.assertEqual(linked.stdout.strip(), "jaic 9.0.1")
 
     def test_a_damaged_download_is_refused(self):
         archive = self.release / "v9.0.2" / f"jacket-{PLATFORM}.tar.gz"
@@ -205,6 +229,31 @@ class SharedVectors(unittest.TestCase):
                 subprocess.run(
                     ["rm", "-rf", str(self.tmp / "share"), str(self.tmp / "bin")]
                 )
+
+
+class LatestWithWget(unittest.TestCase):
+    """The latest release, asked with a BusyBox `wget`, which knows no `--max-redirect`."""
+
+    def test_the_version_comes_from_the_redirect(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            fake = Path(scratch) / "wget"
+            fake.write_text(
+                "#!/bin/sh\n"
+                'for a in "$@"; do case "$a" in --max-redirect*) echo "wget: unrecognized option: $a" >&2; exit 1;; --help) exit 0;; esac; done\n'
+                "echo '  Location: https://github.com/matteopolak/jacket/releases/tag/v9.9.9' >&2\n",
+                encoding="utf-8",
+            )
+            fake.chmod(0o755)
+            # `command -v curl` finds nothing, so the script takes its wget path.
+            script = (
+                'command() { [ "$2" != curl ]; }\nREPO=matteopolak/jacket\n'
+                "fail() { echo \"$*\" >&2; exit 1; }\n"
+                'for f in wget_tls latest_version; do eval "$(sed -n "/^$f()/,/^}/p" install.sh)"; done\n'
+                "latest_version"
+            )
+            env = {**os.environ, "PATH": f"{scratch}{os.pathsep}{os.environ['PATH']}"}
+            result = subprocess.run(["sh", "-c", script], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual((result.returncode, result.stdout.strip()), (0, "9.9.9"), result.stderr)
 
 
 class WgetOptions(unittest.TestCase):

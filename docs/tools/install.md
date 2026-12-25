@@ -1,6 +1,6 @@
 # Installing Jacket
 
-A release is `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with the standard library, built for macOS (arm64 and Intel), Linux (x86-64 with glibc 2.39 or newer, arm64 with glibc 2.35 or newer) and Windows (x86-64 and arm64). Every way of installing below except Nix, which builds from source, installs those same archives, so pick whichever suits how you manage your machine.
+A release is `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with the standard library, built for macOS (arm64 and Intel), Linux (x86-64 with glibc 2.39 or newer, arm64 with glibc 2.35 or newer; no musl, so not Alpine) and Windows (x86-64 and arm64). Every way of installing below except Nix, which builds from source, installs those same archives, so pick whichever suits how you manage your machine.
 
 | Channel | Platforms | How |
 | --- | --- | --- |
