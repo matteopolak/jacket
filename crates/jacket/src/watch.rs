@@ -13,6 +13,7 @@ use std::process::{Child, ChildStdin, Command, ExitCode, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use jaic_cli_args::arguments::Compiler;
 use serde_json::{Value, json};
 
 use crate::compile::{self, Context};
@@ -46,8 +47,13 @@ pub(crate) fn run(args: &[OsString], ctx: &Context) -> ExitCode {
     let mut proxy = Proxy::new(tx, rx, debug);
     let mut watching = false;
 
+    // Set by a command line that only asks about the compiler, which builds nothing to watch.
+    let mut answered = false;
+
     loop {
         let code = crate::build_with(false, args, ctx, &mut |jaic, argv, env, _| {
+            answered = Compiler::read(argv).asks_about_compiler();
+
             // Before the build reads them, so an edit while it runs is seen.
             if !watching {
                 watching = true;
@@ -56,6 +62,10 @@ pub(crate) fn run(args: &[OsString], ctx: &Context) -> ExitCode {
 
             proxy.build(jaic, argv, env)
         });
+
+        if answered {
+            return code;
+        }
 
         // A build that never started the compiler still has the project to watch.
         if !watching {

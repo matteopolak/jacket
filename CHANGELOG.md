@@ -585,6 +585,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `unknown_allow` reports a `/* jailint: ... */` block comment, which is not read.
 - `jailint` and `jailsp` report a path that is not UTF-8 instead of panicking.
 - `jailint`'s lifetime rules do far less work on very long procedures.
+- `jacket watch --help` prints the help and ends instead of watching.
 
 #### Examples
 
