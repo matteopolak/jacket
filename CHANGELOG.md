@@ -684,6 +684,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `frac` and `fmod_cycling` no longer return the end of their range for tiny negative values.
 - `Extensions/File` `relative_to` and `is_within` are right for `.`.
 - `Extensions/Io_Uring` `wait_cqe_timeout` keeps its limit when signals interrupt it.
+- `Extensions/Vt` with `c1` no longer ends a title at a byte inside a UTF-8 character.
 
 #### Bindings
 
