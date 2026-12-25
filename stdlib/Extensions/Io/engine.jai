@@ -241,6 +241,9 @@ Fd_State :: struct {
     // The peer has shut down or the socket has an error: receives always try, since the end of the
     // stream is not an edge that comes again.
     hup: bool;
+    // The `Handle.generation` all of the above is about: a close on another thread leaves it behind, and the number
+    // comes back as a different descriptor.
+    generation: u32;
 }
 
 // Starting and stopping

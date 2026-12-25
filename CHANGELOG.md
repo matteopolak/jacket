@@ -345,6 +345,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - HTTP/2 servers survive late trailers on a reset upload, and reset an overlong body before the handler reads it.
+- `Extensions/Io` on epoll and kqueue no longer hangs on a number reused after a close on another thread.
 - `Extensions/Web` `compact_js` no longer deletes lines after a regex that follows `=>`.
 - `Extensions/Web` `check_links` reads only tag attributes, decodes entities and no longer misses links.
 - `Io.close(x, now = true)` outside `io_run` closes instead of crashing.

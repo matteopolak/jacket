@@ -64,6 +64,12 @@ poll_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
 
     state := *engine.fds[fd];
 
+    if op.handle.generation && op.handle.generation != state.generation {
+        // The descriptor this remembers was closed elsewhere, which also ended what the kernel knew of it.
+        poll_fail(scheduler, engine, fd, -E_CANCELED, true, true);
+        state.* = .{ generation = op.handle.generation };
+    }
+
     if engine.backend == .EPOLL && state.registered && op.handle.kind != .FILE && op.kind != .CONNECT {
         // Nothing has changed since the last try found nothing: wait without another system call.
         if ifx poll_wants_write(op) then state.write_blocked else state.read_blocked {

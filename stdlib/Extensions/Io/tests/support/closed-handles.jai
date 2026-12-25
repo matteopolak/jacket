@@ -308,7 +308,71 @@ closed_elsewhere :: () {
     Io.close(pair.listener);
 }
 
+// The number of a socket closed on another thread comes back as a new socket, and this scheduler waits on that one
+// as on any new socket, whatever it remembers of the old.
+reused_after_closed_elsewhere :: () {
+    listener, listen_error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(listen_error == .NONE);
+
+    address, _ := Io.local_address(listener);
+
+    for 1..3 {
+        client, server: Io.Tcp_Stream;
+        connected, accepted: Io.Io_Error;
+
+        Io.with_deadline(5000, #code {
+            client, connected = Io.connect(address);
+            server, accepted = Io.accept(listener);
+        });
+
+        assert(connected == .NONE && accepted == .NONE, "round %: % %", it, connected, accepted);
+
+        // A read that has to wait puts the socket in the scheduler's books.
+        Io.spawn((client: *Io.Tcp_Stream) {
+            Io.sleep(5);
+            Io.write(client.*, "a");
+        }, *client);
+
+        buffer: [8] u8;
+        count: s64;
+        error: Io.Io_Error;
+
+        Io.with_deadline(5000, #code {
+            count, error = Io.read(server, buffer);
+        });
+
+        assert(error == .NONE && count == 1, "round %: % %", it, count, error);
+
+        both := Pair_Of_Streams.{ client, server };
+        thread: Thread;
+
+        thread_init(*thread, (thread: *Thread) -> s64 {
+            Io.io_run((both: *Pair_Of_Streams) {
+                Io.close(both.client);
+                Io.close(both.server);
+            }, cast(*Pair_Of_Streams) thread.data);
+
+            return 0;
+        });
+
+        thread.data = *both;
+
+        thread_start(*thread);
+        assert(thread_is_done(*thread, -1));
+        thread_deinit(*thread);
+    }
+
+    Io.close(listener);
+}
+
+Pair_Of_Streams :: struct {
+    client: Io.Tcp_Stream;
+    server: Io.Tcp_Stream;
+}
+
 test_closed_handles :: () {
+    reused_after_closed_elsewhere();
     closed_listeners();
     closed_streams();
     closed_while_waiting();
