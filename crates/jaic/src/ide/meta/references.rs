@@ -249,7 +249,7 @@ impl Compiler {
                     members: info
                         .members
                         .iter()
-                        .map(|(n, _)| (n.to_string(), String::new()))
+                        .map(|(n, v)| (n.to_string(), v.to_string()))
                         .collect(),
                 })
             }

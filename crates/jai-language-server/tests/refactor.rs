@@ -325,6 +325,27 @@ describe :: (k: Kind) -> int {
 ";
 
 #[test]
+fn missing_cases_name_each_value_once() {
+    let text = "E :: enum { A :: 0; B :: 1; ALIAS :: A; C :: 2; OTHER :: C; }
+f :: (e: E) {
+    if e == {
+        case .B;
+    }
+}
+";
+    let out = run(text, cursor(text, "if e ==", 1), "Add missing cases");
+
+    assert!(
+        out.contains("case .A;") && out.contains("case .C;"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("ALIAS;\n") && !out.contains("OTHER;\n"),
+        "{out}"
+    );
+}
+
+#[test]
 fn fills_in_the_missing_cases_of_an_enum_switch() {
     let out = run(KINDS, cursor(KINDS, "if k ==", 1), "Add missing cases");
 

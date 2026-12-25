@@ -55,11 +55,18 @@ impl Cx<'_> {
             }
         }
 
+        // Two names for one value are one case.
+        let mut handled: HashSet<&str> = members
+            .members
+            .iter()
+            .filter(|(n, _)| named.contains(n.as_str()))
+            .map(|(_, v)| v.as_str())
+            .collect();
         let missing: Vec<&str> = members
             .members
             .iter()
+            .filter(|(_, v)| handled.insert(v))
             .map(|(n, _)| n.as_str())
-            .filter(|n| !named.contains(n))
             .collect();
 
         if missing.is_empty() {

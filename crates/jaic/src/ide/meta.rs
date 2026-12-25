@@ -479,6 +479,6 @@ impl Compiler {
 pub struct IdeMembers {
     pub name: String,
     pub is_enum: bool,
-    /// Member names; for a struct with the value to write for the field.
+    /// Member names, with an enum member's value or the value to write for a struct's field.
     pub members: Vec<(String, String)>,
 }
