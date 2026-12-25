@@ -14,6 +14,8 @@ main :: () {
     test_project_settings();
     test_lock();
 
+    #if OS != .WINDOWS test_socket_is_private();
+
     if environment_variable("JAI_PG_TEST_MANAGED") == "1" {
         Io.io_run(() {
             test_real();
@@ -194,3 +196,72 @@ check_server :: (server: Pg.Managed_Server) {
 //= stdout
 //| ok
 //= stderr
+
+#if OS != .WINDOWS {
+    // Trust authentication lets whoever reaches the socket in as superuser, so the socket and the folder managed mode
+    // picks for it are this user's alone. Stand-ins for the server's programs keep this offline.
+    test_socket_is_private :: () {
+        temporary, made := Files.make_temp_dir("jacket-managed-socket-");
+
+        assert(!Files.failed(made));
+
+        root := temporary.path;
+
+        defer Files.remove_tree(root);
+
+        bin := tprint("%/cache/%-%/bin", root, Pg.MANAGED_VERSION, Pg.managed_triple());
+
+        assert(!Files.failed(Files.make_dir(bin, parents = true)));
+
+        script := "#!/bin/sh\ncase \"$(basename \"$0\") $1\" in\n  \"pg_ctl status\") exit 3;;\n  initdb*) mkdir -p \"$2\"; echo 16 > \"$2/PG_VERSION\"; : > \"$2/postgresql.conf\";;\nesac\nexit 0\n";
+
+        for string.["initdb", "pg_ctl", "postgres"] {
+            path := tprint("%/%", bin, it);
+
+            assert(!Files.failed(Files.write_text(path, script)));
+            assert(!Files.failed(Files.set_permissions(path, 0x1ED)));
+        }
+
+        settings: Pg.Managed_Settings;
+
+        settings.cache_dir = tprint("%/cache", root);
+        // Too long a path for the socket to go inside it, so it goes under /tmp.
+        settings.data_dir = tprint("%/a-project-folder-with-a-name-long-enough-that-its-socket-goes-elsewhere/data", root);
+
+        server, error := Pg.start_managed(settings);
+
+        assert(!error, "%", error);
+        assert(begins_with(server.socket_dir, "/tmp/jacket-pg-"), "%", server.socket_dir);
+
+        defer Files.remove_tree(server.socket_dir);
+
+        check_private(server.socket_dir);
+
+        conf, _ := Files.read_text(tprint("%/jacket.conf", settings.data_dir));
+
+        assert(contains(conf, "unix_socket_permissions = 0700"), "%", conf);
+
+        // A folder left open to others is closed again.
+        assert(!Files.failed(Files.set_permissions(server.socket_dir, 0x1FF)));
+
+        _, error = Pg.start_managed(settings);
+
+        assert(!error, "%", error);
+        check_private(server.socket_dir);
+
+        // A link in its place is somebody else's doing.
+        assert(!Files.failed(Files.remove_tree(server.socket_dir)));
+        assert(!Files.failed(Files.make_link(server.socket_dir, root)));
+
+        _, error = Pg.start_managed(settings);
+
+        assert(contains(error, "socket folder"), "a link was accepted: '%'", error);
+        Files.erase(server.socket_dir);
+    }
+
+    check_private :: (folder: string) {
+        info, failure := Files.stat(folder, follow_links = false);
+
+        assert(!Files.failed(failure) && info.permissions == 0x1C0, "% has mode %", folder, formatInt(info.permissions, base = 8));
+    }
+}

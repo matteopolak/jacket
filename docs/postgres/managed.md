@@ -60,7 +60,7 @@ show_version :: (config: Pg.Config) {
 
 `Managed_Settings` picks the release (`version`), the folders (`cache_dir`, `data_dir` and `socket_dir`), the `port`, how long to wait for the server (`timeout_seconds`) and extra lines for its configuration (`extra_conf`). The server runs with `fsync` and `synchronous_commit` off, which is fast and loses data in a crash, so keep nothing in it that you want back.
 
-It listens on a Unix socket, or on `127.0.0.1` on Windows, and accepts the user `postgres` without a password. PostgreSQL's `initdb` refuses to run as root, so in a container, use an ordinary user.
+It listens on a Unix socket, or on `127.0.0.1` on Windows, and accepts the user `postgres` without a password. The socket, and the folder Jacket picks for it, are open to your own user only; a `socket_dir` you name is yours to protect. On Windows any user of the machine can connect to the port. PostgreSQL's `initdb` refuses to run as root, so in a container, use an ordinary user.
 
 ## Versions and folders
 

@@ -423,6 +423,12 @@ start_managed_locked :: (settings: Managed_Settings) -> Managed_Server, error: s
 
         made := Files.make_dir(socket_dir, parents = true);
         if Files.failed(made) return .{}, sprint("cannot create %: %", socket_dir, Files.describe(made));
+
+        // A folder the settings name is the caller's to protect; the one chosen here is this user's alone.
+        if !settings.socket_dir {
+            private_error := managed_private_folder(socket_dir);
+            if private_error return .{}, private_error;
+        }
     }
 
     written := Files.write_text(sprint("%/jacket.conf", data), managed_conf(port, socket_dir, settings.extra_conf));
@@ -638,7 +644,29 @@ managed_default_socket_dir :: (data: string) -> string {
     inside := sprint("%/sock", data);
     if inside.count + 16 <= 100 return inside;
 
+    free(inside);
+
     return sprint("/tmp/jacket-pg-%", slice(Digest.to_hex(Digest.digest(.SHA256, data)), 0, 16));
+}
+
+// Makes `folder` this user's alone, or says why it cannot be trusted: under /tmp another user can have made it first,
+// and whoever owns it can put their own server where clients connect.
+#if OS != .WINDOWS {
+    managed_private_folder :: (folder: string) -> error: string {
+        info, failure := Files.stat(folder, follow_links = false);
+        if Files.failed(failure) return sprint("cannot inspect the socket folder %: %", folder, Files.describe(failure));
+
+        status: POSIX_Files.stat_t;
+
+        if info.kind != .DIRECTORY || POSIX_Files.stat(temp_c_string(folder), *status) != 0 || status.st_uid != POSIX_Files.geteuid() {
+            return sprint("the socket folder % is not a folder of this user's; remove it or set Managed_Settings.socket_dir", folder);
+        }
+
+        closed := Files.set_permissions(folder, 0x1C0); // 0700
+        if Files.failed(closed) return sprint("cannot make the socket folder % private: %", folder, Files.describe(closed));
+
+        return "";
+    }
 }
 
 managed_conf :: (port: u16, socket_dir: string, extra: string) -> string {
@@ -648,7 +676,7 @@ managed_conf :: (port: u16, socket_dir: string, extra: string) -> string {
     print_to_builder(*builder, "port = %\n", port);
 
     if socket_dir {
-        print_to_builder(*builder, "listen_addresses = ''\nunix_socket_directories = '%'\n", socket_dir);
+        print_to_builder(*builder, "listen_addresses = ''\nunix_socket_directories = '%'\nunix_socket_permissions = 0700\n", socket_dir);
     } else {
         print_to_builder(*builder, "listen_addresses = '127.0.0.1'\n");
     }
