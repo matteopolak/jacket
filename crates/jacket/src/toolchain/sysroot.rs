@@ -102,35 +102,6 @@ fn put(entry: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> Result<P
     Ok(sysroot)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::put;
-
-    /// Two `jacket toolchain add` of one target: the second starts and ends while the first is
-    /// still unpacking.
-    #[test]
-    fn a_second_add_leaves_the_first_ones_files_alone() {
-        let dir = test_support::TempDir::new("sysroot-two-adds");
-        let entry = dir.join("entry");
-        let write = |work: &std::path::Path, name: &str| {
-            std::fs::write(work.join(name), name).map_err(|e| e.to_string())
-        };
-
-        let sysroot = put(&entry, |first| {
-            write(first, "a")?;
-            put(&entry, |second| {
-                write(second, "a")?;
-                write(second, "b")
-            })?;
-            write(first, "b")
-        })
-        .unwrap();
-
-        assert!(sysroot.join("a").is_file());
-        assert!(sysroot.join("b").is_file());
-    }
-}
-
 fn unpack_all(
     packages: &pins::DebianPins,
     downloads: &Path,
@@ -164,4 +135,33 @@ fn unpack_all(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::put;
+
+    /// Two `jacket toolchain add` of one target: the second starts and ends while the first is
+    /// still unpacking.
+    #[test]
+    fn a_second_add_leaves_the_first_ones_files_alone() {
+        let dir = test_support::TempDir::new("sysroot-two-adds");
+        let entry = dir.join("entry");
+        let write = |work: &std::path::Path, name: &str| {
+            std::fs::write(work.join(name), name).map_err(|e| e.to_string())
+        };
+
+        let sysroot = put(&entry, |first| {
+            write(first, "a")?;
+            put(&entry, |second| {
+                write(second, "a")?;
+                write(second, "b")
+            })?;
+            write(first, "b")
+        })
+        .unwrap();
+
+        assert!(sysroot.join("a").is_file());
+        assert!(sysroot.join("b").is_file());
+    }
 }
