@@ -146,10 +146,16 @@ impl<'ctx> Backend<'ctx, '_> {
             }
             Intrinsic::Memcmp => {
                 // C's `memcmp`: the count is a `size_t`, as wide as a pointer. Where calls are
-                // checked against the definition (wasm32), any other width fails to link.
+                // checked against the definition (wasm32), any other width fails to link. The result
+                // is a C `int`, which has 16 bits where pointers do.
                 let word = self.word_ty();
                 let count = b.build_int_cast_sign_flag(size_arg(2)?, word, false, "")?;
-                let ty = self.ctx.i32_type().fn_type(
+                let int = if self.layout.pointer_size == 2 {
+                    self.ctx.i16_type()
+                } else {
+                    self.ctx.i32_type()
+                };
+                let ty = int.fn_type(
                     &[self.ptr_ty().into(), self.ptr_ty().into(), word.into()],
                     false,
                 );
@@ -162,7 +168,7 @@ impl<'ctx> Backend<'ctx, '_> {
                 .into_int_value();
                 // Normalize to -1/0/1 as I16, like the interpreter.
                 let i16t = self.ctx.i16_type();
-                let zero = self.ctx.i32_type().const_zero();
+                let zero = int.const_zero();
                 let lt = b.build_int_compare(IntPredicate::SLT, r, zero, "")?;
                 let gt = b.build_int_compare(IntPredicate::SGT, r, zero, "")?;
                 let pos = b.build_int_z_extend(gt, i16t, "")?;

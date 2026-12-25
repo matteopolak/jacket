@@ -140,6 +140,43 @@ fn the_32_bit_multiply_routine_wraps_on_an_uno() {
     run_program("avr-multiply.jai", ".........\n");
 }
 
+/// `memcmp` and string `==` read the 16-bit C `int` the C library returns.
+#[test]
+fn comparisons_run_on_an_uno() {
+    run_program("avr-compare.jai", "......\n");
+}
+
+/// The same without an emulator: every call of `memcmp` takes a 16-bit result. A wider one reads
+/// two registers the callee never set.
+#[test]
+fn memcmp_returns_a_16_bit_int() {
+    if !test_support::llvm_has_backend!("avr-none-elf") {
+        return;
+    }
+
+    let dir = TempDir::new("avr-memcmp");
+    let built = test_support::jaic!()
+        .args(["-emit_ir", "prog.ll", "-exe", "prog.elf"])
+        .arg(fixture("avr-compare.jai"))
+        .arg(BOARD)
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&built.stderr);
+    let ir = std::fs::read_to_string(dir.join("prog.ll")).unwrap_or_else(|_| panic!("{stderr}"));
+    let uses: Vec<&str> = ir
+        .lines()
+        .filter(|line| line.contains("call ") && line.contains("@memcmp("))
+        .collect();
+
+    assert!(!uses.is_empty(), "{ir}");
+    assert!(
+        uses.iter()
+            .all(|line| line.contains("call addrspace(1) i16 ")),
+        "{uses:#?}"
+    );
+}
+
 /// The image fits the part: 32 KiB of flash, and `.data` and `.bss` leave room for a stack in
 /// 2 KiB of RAM.
 #[test]
