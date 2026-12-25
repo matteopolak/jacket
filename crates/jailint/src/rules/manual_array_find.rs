@@ -132,6 +132,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
         match &source.kind {
             E::Bool(_) => {}
             E::Ident(n) if *n == index => sets_index = true,
+            E::Ident(n) if *n == value => {}
             _ => return None,
         }
     }

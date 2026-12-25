@@ -573,6 +573,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep remove` no longer reports success while leaving the entry in `jacket.toml`.
 - `jailint`'s strict lifetime mode no longer reports `for items free(it);` as a double free.
 - `use_after_free` reports a dynamic array's `data` read after its storage was freed.
+- `manual_array_find` finds a loop that records the value found, as in `s = it`.
 
 #### Examples
 

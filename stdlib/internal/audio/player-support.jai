@@ -123,15 +123,11 @@ output_list_endpoints :: () -> [] Audio_Endpoint {
         if status == 0 break;
 
         label := to_string(name);
-        kept := "";
+        found, at := array_find(device_names, label);
+        kept := ifx found then device_names[at] else "";
 
         // Names are kept once, so repeated queries hand out the same strings.
-        for known: device_names if known == label {
-            kept = known;
-            break;
-        }
-
-        if kept.count == 0 {
+        if !found {
             kept = copy_string(label);
             array_add(*device_names, kept);
         }
