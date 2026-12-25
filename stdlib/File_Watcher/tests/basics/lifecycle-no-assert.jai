@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "File_Watcher has no wasm backend")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "File_Watcher has no Android, iOS or wasm backend")
 // Reviewed lifecycle API; essential lock release must survive optional assertions.
 #import "Basic";
 F :: #import "File_Watcher";

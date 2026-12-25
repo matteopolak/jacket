@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 // A drag-resize with `.SNAP_EW` or `.SNAP_NS` chosen lands on `info.snap_to_size` when it ends within the snap margin, unless
 // Shift is held.
 #import "Basic";

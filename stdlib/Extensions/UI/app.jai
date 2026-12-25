@@ -3,7 +3,7 @@
 
 // Options for `run_app`.
 //
-// ```jai,no_run,skip_on(android)
+// ```jai,no_run,skip_on(android, ios)
 // options := App_Options.{ title = "Notes", width = 900, height = 600 };
 // ```
 App_Options :: struct {
@@ -29,7 +29,7 @@ App_Options :: struct {
 // - custom_ui: a UI the caller owns, to set the theme or hooks first or to inspect it after. It is
 //   not freed on return. When null, `run_app` makes one and releases it.
 //
-// ```jai,no_run,skip_on(android)
+// ```jai,no_run,skip_on(android, ios)
 // #import "Basic";
 // #import "Extensions/UI";
 //
@@ -57,7 +57,7 @@ App_Options :: struct {
 //
 // With a UI of your own:
 //
-// ```jai,no_run,skip_on(android)
+// ```jai,no_run,skip_on(android, ios)
 // main :: () {
 //     ui := headless();
 //     app: int;
@@ -298,7 +298,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 // Queues a native menu selection through the same input path as its shortcut. Items without
 // a key produce COMMAND events. Unknown IDs are ignored. Useful for headless menu tests too.
 //
-// ```jai,skip_on(android)
+// ```jai,skip_on(android, ios)
 // ui := headless();
 // defer free(*ui);
 // #import "Extensions/Desktop";

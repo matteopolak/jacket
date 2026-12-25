@@ -16,7 +16,7 @@
 // }
 // ```
 
-// test: skip_on(.WASM, .ANDROID, reason = "Window_Creation makes no windows on wasm, nor on Android")
+// test: skip_on(.WASM, .ANDROID, .IOS, reason = "Window_Creation makes no windows on wasm, Android or iOS")
 
 #module_parameters(
     // The sample count of new windows.
@@ -26,7 +26,7 @@
 WT :: #import "Window_Type";
 
 // The native window handle. Its type depends on the target: an `X11.Window` (an integer) on Linux,
-// an `HWND` on Windows, and a pointer on macOS (`*NSWindow`) and Android. So "no window" is `0`
+// an `HWND` on Windows, and a pointer on macOS (`*NSWindow`), Android and iOS. So "no window" is `0`
 // in one place and `null` in another, and `window == null` does not compile on Linux.
 //
 // To stay portable, never write the literal. A variable of the type starts as "no window" on every
@@ -84,7 +84,7 @@ Window_Type :: WT.Window_Type;
     Saved_Window_Info :: struct {}
 
     #load "wasm-queries.jai";
-} else #if OS == .ANDROID {
+} else #if OS == .ANDROID || OS == .IOS {
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
     // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {}

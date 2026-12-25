@@ -458,7 +458,7 @@ webgpu_pop_error_scope :: (instance: WGPUInstance, device: WGPUDevice) -> WGPUEr
 // and `window` is ignored. Natively it returns null, and logs why, without a window: wgpu-native
 // aborts the process on most calls given a null surface, so check before using it.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(ios)
 // #import "Window_Creation";
 //
 // instance := wgpuCreateInstance(null);
@@ -493,6 +493,9 @@ webgpu_create_surface :: (instance: WGPUInstance, window: Window_Type) -> WGPUSu
 
         source.window = cast(u64) window;
         desc.nextInChain = *source.chain;
+    } else #if OS != .WASM {
+        log_error("WebGPU: no surfaces on Android or iOS yet");
+        return null;
     }
 
     return wgpuInstanceCreateSurface(instance, *desc);
@@ -595,10 +598,10 @@ webgpu_format_is_srgb :: (format: WGPUTextureFormat) -> bool {
         jai_canvas_size(*w, *h);
         return cast(s32) w, cast(s32) h;
     }
-} else {
-    // Native only: the size in pixels of the surface `window` shows.
+} else #if OS != .IOS {
+    // Native only, not on iOS: the size in pixels of the surface `window` shows.
     //
-    // ```jai,no_run,skip_on(wasm)
+    // ```jai,no_run,skip_on(wasm, ios)
     // #import "Window_Creation";
     //
     // window: Window_Type;

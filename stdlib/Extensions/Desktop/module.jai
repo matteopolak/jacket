@@ -1,7 +1,7 @@
 // Native menus, file dialogs and opt-in text services for desktop windows.
 // @experimental
 
-// test: skip_on(.WASM, .ANDROID, reason = "Extensions/Desktop drives native windows, nor an Android one")
+// test: skip_on(.WASM, .ANDROID, .IOS, reason = "Extensions/Desktop drives native windows on macOS, Windows and Linux only")
 
 #assert OS == .MACOS || OS == .WINDOWS || OS == .LINUX "Extensions/Desktop drives native windows on macOS, Windows and Linux";
 

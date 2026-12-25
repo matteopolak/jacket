@@ -3,7 +3,7 @@
 S :: #import "Socket";
 
 main :: () {
-    #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+    #if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
         bytes: [8] u64;
         header := cast(*S.cmsghdr) bytes.data;
         length := size_of(S.cmsghdr);
@@ -11,7 +11,7 @@ main :: () {
         assert(S.CMSG_DATA(header) == cast(*u8) header + length);
         assert(S.CMSG_LEN(0) == length);
         assert(S.CMSG_LEN(0xffffffff - length) == 0xffffffff);
-        #if OS == .MACOS boundary := 4;
+        #if OS == .MACOS || OS == .IOS boundary := 4;
         else boundary := size_of(*void);
         maximum := 0x7fffffffffffffff - (boundary - 1);
 

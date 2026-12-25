@@ -15,7 +15,7 @@
 // }
 // ```
 
-// test: skip_on(.WASM, .ANDROID, reason = "needs the native SDL library, which has no wasm build, nor an Android one")
+// test: skip_on(.WASM, .ANDROID, .IOS, reason = "needs the native SDL library, which has no binding for wasm, Android or iOS")
 
 // The buttons of a controller. Index `Gamepad.buttons` with it. `A`, `B`, `X` and `Y` are the face
 // buttons by their Xbox names; sticks and triggers also appear here as buttons, once they pass their

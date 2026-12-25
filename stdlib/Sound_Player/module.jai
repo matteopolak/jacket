@@ -22,7 +22,7 @@
 // }
 // ```
 
-// test: skip_on(.ANDROID, reason = "Sound_Player has no Android audio backend; use Android/AAudio")
+// test: skip_on(.ANDROID, .IOS, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 
 #module_parameters (
     // How many categories streams can be sorted into.

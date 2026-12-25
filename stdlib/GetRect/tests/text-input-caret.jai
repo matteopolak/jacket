@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 // Ours: an active text input draws its cursor and selection, and scrolls text that does not fit to keep the cursor in view
 #import "Basic";
 #import "Math";

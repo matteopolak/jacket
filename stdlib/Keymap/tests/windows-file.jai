@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs the native SDL library, which has no wasm build")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs the native SDL library, which has no binding for Android, iOS or wasm")
 K :: #import "Keymap";
 
 main :: () {

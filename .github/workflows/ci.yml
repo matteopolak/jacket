@@ -591,14 +591,14 @@ jobs:
         id: doc-targets
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') && runner.os == 'Linux' }}
         # Every test and doc example of the standard library, type-checked (not built or run) for
-        # linux, macos, windows and wasm, so a mistake that only shows on another OS fails here and
+        # linux, macos, windows, wasm, android and ios, so a mistake that only shows on another OS fails here and
         # not after the merge (docs/tools/jacket-test.md). This leg's share of each OS's tests, for the
         # host's CPU: x64 and arm64 Linux cover both.
         env:
           JACKET_PART: ${{ matrix.shard }}
         run: |
           cargo build -q -p jaic-cli -p jacket --locked
-          for os in linux macos windows wasm; do
+          for os in linux macos windows wasm android ios; do
             target/debug/jacket test -q --check-only --os "$os" --partition "count:$JACKET_PART"
           done
       - name: Prepare hash-pinned SDL Python test inputs

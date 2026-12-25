@@ -103,7 +103,7 @@ Rendered_Image :: struct {
 //   renderer owns and releases. A shared one must outlive the renderer.
 // - vsync: wait for the display before showing each frame (see `set_vsync`).
 //
-// ```jai,no_run,skip_on(android)
+// ```jai,no_run,skip_on(android, ios)
 // #import "Window_Creation";
 //
 // window := create_window(800, 600, "ui");
@@ -281,7 +281,7 @@ set_vsync :: (r: *Renderer, on: bool) {
 // - ui: the UI whose display list to draw.
 // - clear: the colour the window is cleared to first.
 //
-// ```jai,no_run,skip_on(android)
+// ```jai,no_run,skip_on(android, ios)
 // #import "Window_Creation";
 //
 // ui := headless();

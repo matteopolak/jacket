@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs the native SDL library, which has no wasm build")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs the native SDL library, which has no binding for Android, iOS or wasm")
 // Ours: a held binding lasts until its key or a modifier it needs is released, whatever else is pressed meanwhile
 #import "Basic";
 Env_Output :: #import "Extensions/System";

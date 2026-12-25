@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs the native SDL library, which has no wasm build") skip_on(.WINDOWS, reason = "reads the POSIX signal handlers")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs the native SDL library, which has no binding for Android, iOS or wasm") skip_on(.WINDOWS, reason = "reads the POSIX signal handlers")
 // Reading a controller leaves Ctrl+C and a polite kill (how a launcher closes a game) working: SDL
 // would otherwise catch them and wait for an event queue this module never reads.
 #import "Basic";

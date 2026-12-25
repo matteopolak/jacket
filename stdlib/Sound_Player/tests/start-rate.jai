@@ -1,5 +1,5 @@
 // A stream starts at the rate set on it before `start_playing`, without gliding there from 1.
-// test: skip_on(.ANDROID, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 #import "Basic";
 #import "Sound_Player";
 

@@ -31,7 +31,7 @@
 // }
 // ```
 
-// test: skip_on(.WASM, .ANDROID, reason = "needs OpenGL, which has no wasm target, nor an Android one")
+// test: skip_on(.WASM, .ANDROID, .IOS, reason = "needs OpenGL, which has no binding for wasm, Android or iOS")
 
 #module_parameters (
     // The graphics API to draw with. `.NONE` draws nothing.

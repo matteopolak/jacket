@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Window_Creation makes no windows on Android, iOS or wasm") serial
 // Ours: a texture loaded before any render target is set fails, and the log says what to call
 #import "Basic";
 #import "Window_Creation";

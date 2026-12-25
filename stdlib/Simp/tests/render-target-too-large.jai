@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm") serial
 // Ours: a render target larger than the graphics card takes has no OpenGL name, and the failure is logged
 #import "Basic";
 #import "Window_Creation";

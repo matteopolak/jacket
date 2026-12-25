@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs the native SDL library, which has no wasm build") skip_on(.WINDOWS, cpu = .ARM64)
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs the native SDL library, which has no binding for Android, iOS or wasm") skip_on(.WINDOWS, cpu = .ARM64)
 // The flags and enums of SDL2 are types whose members read under the short names (`.RESIZABLE`) and the C names
 // (`SDL_WINDOW_RESIZABLE`), and every C name is also an untyped constant, so code written for C compiles: flags or'd
 // together, `0` and a variable of the flags type all pass as the `flags` of SDL_CreateWindow and SDL_Init. The calls

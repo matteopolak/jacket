@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Window_Creation makes no windows on Android, iOS or wasm")
 // SOURCE ONLY: reviewed public window creation/fullscreen bind to canonical AppKit enums.
 // Native GUI execution is serialized by integration, not part of this source gate.
 W :: #import "Window_Creation";

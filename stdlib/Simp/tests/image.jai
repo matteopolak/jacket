@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 // Calls into each prebuilt third-party library a release archive ships (stb_image,
 // stb_image_write, stb_image_resize, stb_vorbis) through Simp and the bindings, without a window.
 // Exits with 0 when every call worked; release.yml runs it from the unpacked archive with

@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 // Simp.bitmap_save and bitmap_load on a path longer than the 260 characters Windows allows without
 // the `\\?\` prefix, with a name outside ASCII.
 

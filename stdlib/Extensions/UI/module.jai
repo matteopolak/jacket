@@ -11,7 +11,7 @@
 // redone alone when it changes. A frame with nothing changed does nothing. Containers are `for`
 // blocks.
 //
-// ```jai,no_run,skip_on(android)
+// ```jai,no_run,skip_on(android, ios)
 // #import "Basic";
 // #import "Extensions/UI";
 //

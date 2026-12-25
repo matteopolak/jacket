@@ -25,6 +25,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.
 - `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.
 - `POSIX`, `Thread`, `File` and `Time` compile for iOS.
+- `Extensions/UI`, `Extensions/Terminal` and `Extensions/WebGPU` compile for iOS, without windows or surfaces.
 - `Extensions/UI` compiles for Android, without `run_app`, native menus and the clipboard; `Android/GLES` has the OpenGL ES 2 entry points.
 - `-backend direct` builds for arm64 Android.
 - A guide to building games for the Steam Deck, checked in a stand-in for the device.

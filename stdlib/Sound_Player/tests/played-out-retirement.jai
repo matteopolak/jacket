@@ -1,5 +1,5 @@
 // A stream that has played past either end of its sound leaves the player.
-// test: skip_on(.ANDROID, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 #import "Basic";
 #import "Sound_Player";
 
