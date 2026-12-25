@@ -246,6 +246,35 @@ fn an_assertion_builds_its_message_only_where_it_fails() {
     }
 }
 
+/// A program that allocates a type holds no description of it, nor of the types its members lead
+/// to: the check on what the allocator returned leaves it out of its message.
+#[test]
+fn a_program_that_only_allocates_a_type_does_not_describe_it() {
+    let ir = emit_ir_of(
+        "#import \"Basic\";\n\
+         Leaf :: struct { value: int; }\n\
+         Made :: struct { leaf: *Leaf; next: *Made; }\n\
+         main :: () {\n    \
+             made := New(Made);\n    \
+             all: [..] Made;\n    \
+             array_add(*all, made.*);\n    \
+             more := NewArray(2, Made);\n    \
+             assert(all.count == 1 && more.count == 2);\n\
+         }\n",
+        "-O2",
+    );
+    let described: Vec<&str> = ir
+        .lines()
+        .filter(|line| {
+            ["@type_info.Made", "@type_info.Leaf"]
+                .iter()
+                .any(|name| line.starts_with(name))
+        })
+        .collect();
+
+    assert!(described.is_empty(), "{described:#?}");
+}
+
 /// How many null checks each function of `SOURCE` keeps, and why: a pointer an earlier access
 /// went through is not checked again in a block that follows it, wherever the paths between the
 /// two meet or loop, unless some path changed the variable that holds it or the earlier access
