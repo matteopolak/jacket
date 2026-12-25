@@ -93,6 +93,7 @@ main :: () {
         step("test_multiple_hosts");
         test_multiple_hosts();
         test_kept_state_outlives_the_caller();
+        test_borrower_prepared_statements();
         test_listener_closed_by_a_canceled_fiber();
     });
     print("ok\n");
@@ -1883,6 +1884,47 @@ test_listener_closed_by_a_canceled_fiber :: () {
     }
 
     assert(state.done, "the listener was not closed");
+}
+
+// Statements a borrower prepared under its own names are gone for the next one; the library's own stay usable.
+test_borrower_prepared_statements :: () {
+    pool, error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(error, "pool");
+
+    defer Pg.close(pool);
+
+    for round: 1..3 {
+        c := acquire_ok(pool);
+
+        defer Pg.release(pool, c);
+
+        assert(scalar(c, "select 40 + 2", s64) == 42);
+
+        result, prepare_error := Pg.query_dynamic(c, tprint("prepare by_sql as select %", round));
+
+        Pg.free(*result);
+        assert_ok(prepare_error, "prepare");
+        assert(scalar(c, "execute by_sql", s64) == round);
+        assert(scalar(c, "select 40 + 2", s64) == 42);
+
+        pipe, pipe_error := Pg.begin_pipeline(c);
+
+        assert_ok(pipe_error, "pipeline");
+        assert_ok(Pg.prepare(pipe, "by_protocol", tprint("select %", round)), "queue prepare");
+        assert_ok(Pg.execute_prepared(pipe, "by_protocol"), "queue execute");
+        assert_ok(Pg.sync(pipe), "sync");
+
+        while Pg.unread(pipe) {
+            queued, queued_error := Pg.next_result(pipe);
+
+            assert_ok(queued_error, "read");
+            assert(queued.kind != .ERROR, "%", Pg.error_text(queued.error));
+            Pg.free(*queued.result);
+        }
+
+        assert_ok(Pg.end_pipeline(pipe), "end");
+    }
 }
 
 test_notifications :: () {

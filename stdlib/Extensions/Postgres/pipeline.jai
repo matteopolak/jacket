@@ -209,6 +209,8 @@ prepare :: (p: *Pipeline, name: string, sql: string, types: [] u32 = .[]) -> Pg_
     put_parse(p.connection, name, sql, types);
     add_step(p, .PREPARE);
 
+    if name.count p.connection.own_statements = true;
+
     return .{};
 }
 

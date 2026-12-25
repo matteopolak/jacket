@@ -80,6 +80,15 @@ statements_enabled :: (c: *Connection) -> bool {
     return c.statements.mode == .ON && c.statements.capacity > 0;
 }
 
+// The server has dropped them all.
+forget_all_statements :: (cache: *Statement_Cache) {
+    push_allocator(cache.entries.allocator);
+
+    for cache.entries free_cached_statement(it);
+
+    cache.entries.count = 0;
+}
+
 forget_statement :: (cache: *Statement_Cache, entry: *Cached_Statement) {
     push_allocator(cache.entries.allocator);
 

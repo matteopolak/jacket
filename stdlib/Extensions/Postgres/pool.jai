@@ -101,8 +101,9 @@ acquire :: (pool: *Pool) -> *Connection, Pg_Error {
 // one past `max_lifetime`, is closed instead.
 //
 // The next borrower gets a session as it was after login: settings, the role, `listen`s, advisory
-// locks, temporary tables and cursors of this one are undone, by statements sent along with that
-// borrower's first request. Statements the library prepared and cached are kept.
+// locks, temporary tables, cursors and statements prepared under names of its own (`PREPARE`, `prepare`) are undone,
+// by statements sent along with that borrower's first request. Statements the library prepared and cached are kept,
+// except after a borrower that prepared its own.
 //
 // - pool: the pool.
 // - c: a connection from `acquire` on this pool.
@@ -161,8 +162,18 @@ queue_session_reset :: (c: *Connection) {
     if c.reset_queued return;
 
     c.reset_queued = true;
+
+    reset := SESSION_RESET;
+
+    if c.own_statements {
+        // Only all of them can be named from here, so the library's own go too and are prepared again.
+        c.own_statements = false;
+        reset = tprint("%; deallocate all", SESSION_RESET);
+        forget_all_statements(*c.statements);
+    }
+
     begin_message(c, #char "Q");
-    put_cstring(*c.out, SESSION_RESET);
+    put_cstring(*c.out, reset);
     end_message(c);
 }
 

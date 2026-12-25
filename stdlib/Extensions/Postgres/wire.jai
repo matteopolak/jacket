@@ -298,6 +298,9 @@ read_one_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
 
     body := [] u8.{ length - 4, c.input.data + c.input_start + HEADER_BYTES };
 
+    // CommandComplete of a `PREPARE` statement, however it was sent.
+    if type == #char "C" && begins_with(cast(string) body, "PREPARE\0") c.own_statements = true;
+
     c.input_start += 1 + length;
 
     if type == #char "Z" c.batch_open = false; // ReadyForQuery: the server's batch has ended

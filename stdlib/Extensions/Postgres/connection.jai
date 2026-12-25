@@ -72,6 +72,7 @@ Connection :: struct {
     used: bool; // something ran since it was borrowed
     reset_due: bool; // the next request carries the reset
     reset_queued: bool; // it is at the front of `out`
+    own_statements: bool; // a borrower prepared statements under its own names, which the reset has to drop
     reset_unread: bool; // its answer comes before the request's
     message_start: s64;
     message_type: u8; // of the message being written; 0 for the startup messages
