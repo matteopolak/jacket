@@ -70,7 +70,9 @@ create_text_input_view :: (base: Objc_Api.Class = null) -> *void {
         add_text_method(cls, "firstRectForCharacterRange:actualRange:", cast(Objc_Api.IMP) text_first_rect, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{_NSRange=QQ}^{_NSRange=QQ}");
         protocol := get_text_protocol("NSTextInputClient");
 
-        Basic.assert(protocol != null && add_text_protocol(cls, protocol) != 0);
+        added := protocol != null && add_text_protocol(cls, protocol) != 0;
+
+        Basic.assert(added);
         Objc_Api.objc_registerClassPair(cls);
         text_view_class = cls;
     }
@@ -112,7 +114,8 @@ install_text_view :: (window: *void) {
 }
 
 add_text_method :: (cls: Objc_Api.Class, name: string, method: Objc_Api.IMP, encoding: string) {
-    Basic.assert(Objc_Api.class_addMethod(cls, Objc_Api.selector(name), method, Basic.temp_c_string(encoding)) != 0);
+    added := Objc_Api.class_addMethod(cls, Objc_Api.selector(name), method, Basic.temp_c_string(encoding));
+    Basic.assert(added != 0);
 }
 
 text_accepts :: (view: *void, selector: *void) -> s8 #c_call {

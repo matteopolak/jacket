@@ -40,8 +40,12 @@ CLOSE_REQUESTED :: "JacketWindowCloseRequestedNotification";
         cls := Objc_Api.objc_allocateClassPair(Objc_Api.objc_getClass("NSObject"), "JacketCloseRequestDelegate", 0);
 
         Basic.assert(cls != null, "close request delegate class allocation failed");
-        Basic.assert(Objc_Api.class_addMethod(cls, Objc_Api.selector("windowShouldClose:"), cast(Objc_Api.IMP) window_should_close, "c@:@") != 0, "close request delegate registration failed");
-        Basic.assert(Objc_Api.class_addMethod(cls, Objc_Api.selector("applicationShouldTerminate:"), cast(Objc_Api.IMP) application_should_terminate, "Q@:@") != 0, "quit request delegate registration failed");
+        closes := Objc_Api.class_addMethod(cls, Objc_Api.selector("windowShouldClose:"), cast(Objc_Api.IMP) window_should_close, "c@:@");
+
+        Basic.assert(closes != 0, "close request delegate registration failed");
+        quits := Objc_Api.class_addMethod(cls, Objc_Api.selector("applicationShouldTerminate:"), cast(Objc_Api.IMP) application_should_terminate, "Q@:@");
+
+        Basic.assert(quits != 0, "quit request delegate registration failed");
         Objc_Api.objc_registerClassPair(cls);
         made := Cocoa.result_message(cls, "new", *void);
 

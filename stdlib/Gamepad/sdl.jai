@@ -19,7 +19,10 @@ init_gamepad :: () {
         // avoid accumulating duplicate raw SDK events that this module never drains.
         SDL.SDL_GameControllerEventState(0);
         SDL.SDL_JoystickEventState(0);
-        Basic.assert(SDL.SDL_GameControllerEventState(-1) == 0 && SDL.SDL_JoystickEventState(-1) == 0, "SDL2 polling event configuration failed");
+        controller_events := SDL.SDL_GameControllerEventState(-1);
+        joystick_events := SDL.SDL_JoystickEventState(-1);
+
+        Basic.assert(controller_events == 0 && joystick_events == 0, "SDL2 polling event configuration failed");
     }
 
     gamepad.buttons = .{ Input.GAMEPAD_BUTTON_COUNT, button_storage.data };

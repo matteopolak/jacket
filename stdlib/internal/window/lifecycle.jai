@@ -29,7 +29,9 @@ listeners: [..] Closed_Proc;
         cls := Objc_Api.objc_allocateClassPair(Objc_Api.objc_getClass("NSObject"), "CleanroomWindowLifecycleObserver", 0);
 
         Basic.assert(cls != null, "window lifecycle observer class allocation failed");
-        Basic.assert(Objc_Api.class_addMethod(cls, Objc_Api.selector("windowClosed:"), cast(Objc_Api.IMP) window_closed, "v@:@") != 0, "window lifecycle observer registration failed");
+        added := Objc_Api.class_addMethod(cls, Objc_Api.selector("windowClosed:"), cast(Objc_Api.IMP) window_closed, "v@:@");
+
+        Basic.assert(added != 0, "window lifecycle observer registration failed");
         Objc_Api.objc_registerClassPair(cls);
         observer = Cocoa.result_message(cls, "new", *void);
         Basic.assert(observer != null, "window lifecycle observer allocation failed");

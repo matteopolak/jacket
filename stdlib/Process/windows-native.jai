@@ -437,7 +437,8 @@ valid_handle :: (handle: Windows_Api.HANDLE) -> bool {
 }
 
 checked_close :: (handle: Windows_Api.HANDLE) {
-    assert(Windows_Api.CloseHandle(handle) != 0, "Windows process handle cleanup failed");
+    closed := Windows_Api.CloseHandle(handle);
+    assert(closed != 0, "Windows process handle cleanup failed");
 }
 
 wait_handles :: (count: u32, handles: *Windows_Api.HANDLE, milliseconds: s64) -> u32 {
@@ -462,9 +463,14 @@ wait_handles :: (count: u32, handles: *Windows_Api.HANDLE, milliseconds: s64) ->
 }
 
 terminate_and_wait :: (process: Windows_Api.HANDLE) {
-    if Windows_Api.TerminateProcess(process, 1) == 0
-        assert(Windows_Api.WaitForSingleObject(process, 0) == 0, "failed to terminate partially initialized process");
-    assert(Windows_Api.WaitForSingleObject(process, 0xffffffff) == 0, "failed to collect partially initialized process");
+    if Windows_Api.TerminateProcess(process, 1) == 0 {
+        stopped := Windows_Api.WaitForSingleObject(process, 0);
+        assert(stopped == 0, "failed to terminate partially initialized process");
+    }
+
+    collected := Windows_Api.WaitForSingleObject(process, 0xffffffff);
+
+    assert(collected == 0, "failed to collect partially initialized process");
 }
 
 pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE {
@@ -540,7 +546,9 @@ reset_operation :: (stream: *Process.Pipe) {
 
     stream.overlapped.* = .{};
     stream.overlapped.hEvent = event;
-    assert(Windows_Api.ResetEvent(event) != 0, "pipe event reset failed");
+    reset := Windows_Api.ResetEvent(event);
+
+    assert(reset != 0, "pipe event reset failed");
 }
 
 close_stream :: (stream: *Process.Pipe) {

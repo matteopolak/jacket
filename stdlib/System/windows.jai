@@ -178,7 +178,8 @@ read_cpu_counter :: inline () -> u64 {
     #if CPU == .X64 return rdtsc();
     else {
         value: s64;
-        assert(Windows_Api.QueryPerformanceCounter(*value) != 0, "performance counter query failed");
+        counted := Windows_Api.QueryPerformanceCounter(*value);
+        assert(counted != 0, "performance counter query failed");
         return cast(u64) value;
     }
 }
@@ -285,11 +286,13 @@ temporary_text :: (text: *u16, count: s64) -> string, bool {
 }
 
 close_native_handle :: (handle: Windows_Api.HANDLE) {
-    assert(Windows_Api.CloseHandle(handle) != 0, "native handle cleanup failed");
+    closed := Windows_Api.CloseHandle(handle);
+    assert(closed != 0, "native handle cleanup failed");
 }
 
 release_local_memory :: (memory: *void) {
-    assert(Windows_Api.LocalFree(memory) == null, "native memory cleanup failed");
+    left := Windows_Api.LocalFree(memory);
+    assert(left == null, "native memory cleanup failed");
 }
 
 account_profile :: (username: string) -> string, bool {
@@ -330,7 +333,11 @@ account_profile :: (username: string) -> string, bool {
     key: Windows_Api.HKEY;
     if Windows_Api.RegOpenKeyExW(Windows_Api.HKEY_LOCAL_MACHINE, key_name, 0, Windows_Api.KEY_READ, *key) != 0 return "", false;
 
-    defer assert(Windows_Api.RegCloseKey(key) == 0, "profile registry cleanup failed");
+    defer {
+        closed := Windows_Api.RegCloseKey(key);
+        assert(closed == 0, "profile registry cleanup failed");
+    }
+
     value_name := Text.utf16_path("ProfileImagePath");
 
     defer free(value_name);

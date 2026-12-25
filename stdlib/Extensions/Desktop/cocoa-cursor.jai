@@ -62,8 +62,12 @@ install_cursor_view :: (view: *void) {
         made = Objc_Api.objc_allocateClassPair(current, Basic.temp_c_string(name), 0);
 
         Basic.assert(made != null);
-        Basic.assert(Objc_Api.class_addMethod(made, Objc_Api.selector("resetCursorRects"), cast(Objc_Api.IMP) cursor_reset_rects, "v@:") != 0);
-        Basic.assert(Objc_Api.class_addMethod(made, Objc_Api.selector("mouseDown:"), cast(Objc_Api.IMP) title_mouse_down, "v@:@") != 0);
+        resets := Objc_Api.class_addMethod(made, Objc_Api.selector("resetCursorRects"), cast(Objc_Api.IMP) cursor_reset_rects, "v@:");
+
+        Basic.assert(resets != 0);
+        presses := Objc_Api.class_addMethod(made, Objc_Api.selector("mouseDown:"), cast(Objc_Api.IMP) title_mouse_down, "v@:@");
+
+        Basic.assert(presses != 0);
         Objc_Api.objc_registerClassPair(made);
 
         if !cursor_classes.allocator.proc cursor_classes.allocator = context.default_allocator;

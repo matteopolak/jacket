@@ -50,7 +50,8 @@ open :: (window: Windows_Api.HWND) -> bool {
     filter.dbcc_classguid = Windows_Api.XBOX_GUID;
     registration.xbox = Windows_Api.RegisterDeviceNotificationW(window, *filter, Windows_Api.DEVICE_NOTIFY_WINDOW_HANDLE);
     if !registration.xbox {
-        Basic.assert(Windows_Api.UnregisterDeviceNotification(registration.hid) != 0, "native HID registration rollback failed");
+        removed := Windows_Api.UnregisterDeviceNotification(registration.hid);
+        Basic.assert(removed != 0, "native HID registration rollback failed");
         return false;
     }
 
@@ -63,9 +64,14 @@ open :: (window: Windows_Api.HWND) -> bool {
 
 close :: (window: Windows_Api.HWND) {
     for entry, index: registrations if entry.window == window {
-        Basic.assert(Windows_Api.UnregisterDeviceNotification(entry.hid) != 0, "native HID notification unregistration failed");
-        Basic.assert(Windows_Api.UnregisterDeviceNotification(entry.xbox) != 0, "native Xbox notification unregistration failed");
+        removed_hid := Windows_Api.UnregisterDeviceNotification(entry.hid);
+
+        Basic.assert(removed_hid != 0, "native HID notification unregistration failed");
+        removed_xbox := Windows_Api.UnregisterDeviceNotification(entry.xbox);
+
+        Basic.assert(removed_xbox != 0, "native Xbox notification unregistration failed");
         Basic.array_unordered_remove_by_index(*registrations, index);
+
         return;
     }
 }

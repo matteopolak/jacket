@@ -53,8 +53,12 @@ make_class :: (name: string, protocol: string, message: string, types: *u8, impl
     class := Objc_Api.objc_allocateClassPair(cast(Objc_Api.Class) class_named("UIResponder"), name, 0);
 
     assert(class != null, "UIKit is not loaded, or the class exists already");
-    assert(Objc_Api.class_addMethod(class, Objc_Api.selector(message), implementation, types) != 0, "the class could not take its method");
-    assert(Objc_Api.class_addProtocol(class, Objc_Api.objc_getProtocol(protocol)) != 0, "the class could not take its protocol");
+    added := Objc_Api.class_addMethod(class, Objc_Api.selector(message), implementation, types);
+
+    assert(added != 0, "the class could not take its method");
+    adopted := Objc_Api.class_addProtocol(class, Objc_Api.objc_getProtocol(protocol));
+
+    assert(adopted != 0, "the class could not take its protocol");
     Objc_Api.objc_finalize_class(class);
 }
 

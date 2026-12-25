@@ -53,7 +53,9 @@ create_window :: (width: int, height: int, window_name: string, window_x := -1, 
         if Windows.RegisterClassExW(*wc) == 0 {
             error := Windows.GetLastError();
 
-            Basic.assert(Windows.DeleteObject(brush) != 0, "window brush cleanup failed");
+            deleted := Windows.DeleteObject(brush);
+
+            Basic.assert(deleted != 0, "window brush cleanup failed");
             // Module parameter instances share the process-wide native class.
             if error != ERROR_CLASS_ALREADY_EXISTS return null;
 

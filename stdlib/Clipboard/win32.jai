@@ -72,8 +72,12 @@ os_clipboard_set_text :: (text: string) {
     unlock_memory(handle);
     open_clipboard();
     defer close_clipboard();
-    assert(EmptyClipboard() != 0, "native clipboard clear failed");
-    assert(SetClipboardData(CF_UNICODETEXT, handle) != null, "native clipboard text write failed");
+    emptied := EmptyClipboard();
+
+    assert(emptied != 0, "native clipboard clear failed");
+    placed := SetClipboardData(CF_UNICODETEXT, handle);
+
+    assert(placed != null, "native clipboard text write failed");
     transferred = true;
 }
 
@@ -129,8 +133,12 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
     unlock_memory(handle);
     open_clipboard();
     defer close_clipboard();
-    assert(EmptyClipboard() != 0, "native clipboard clear failed");
-    assert(SetClipboardData(CF_DIBV5, handle) != null, "native clipboard bitmap write failed");
+    emptied := EmptyClipboard();
+
+    assert(emptied != 0, "native clipboard clear failed");
+    placed := SetClipboardData(CF_DIBV5, handle);
+
+    assert(placed != null, "native clipboard bitmap write failed");
     transferred = true;
 }
 
@@ -161,7 +169,8 @@ open_clipboard :: () {
 }
 
 close_clipboard :: () {
-    assert(CloseClipboard() != 0, "native clipboard close failed");
+    closed := CloseClipboard();
+    assert(closed != 0, "native clipboard close failed");
 }
 
 unlock_memory :: (handle: HGLOBAL) {
@@ -171,5 +180,6 @@ unlock_memory :: (handle: HGLOBAL) {
 }
 
 release_memory :: (handle: HGLOBAL) {
-    assert(GlobalFree(handle) == null, "native clipboard memory release failed");
+    freed := GlobalFree(handle);
+    assert(freed == null, "native clipboard memory release failed");
 }

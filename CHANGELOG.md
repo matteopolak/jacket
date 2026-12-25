@@ -597,6 +597,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Gamepad mappings with extra buttons and qualifiers are accepted.
 - `Pg` tools read `managed-version` from `jacket.toml`.
 - An Android program can import both `Socket` and `POSIX`.
+- Windows and macOS calls no longer vanish with `ENABLE_ASSERT = false`; `run_command` returns again.
 
 #### Bindings
 
