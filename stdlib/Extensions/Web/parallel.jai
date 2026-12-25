@@ -51,8 +51,10 @@ render_parallel :: (jobs: [] $T, render: (out: *Out, job: *T, data: *$D), data: 
     Threads.start(*group);
     for *jobs Threads.add_work(*group, it);
 
-    assert(Waiting.wait_until_idle(*group));
-    assert(Threads.shutdown(*group));
+    idle := Waiting.wait_until_idle(*group);
+    stopped := Threads.shutdown(*group);
+
+    assert(idle && stopped, "Web: the render threads did not finish");
 }
 
 #scope_module
