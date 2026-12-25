@@ -32,7 +32,7 @@ Pair_Kind :: enum u8 {
     UNKNOWN; // no field has this key: ignored
     UNKNOWN_DENIED; // no field has this key, and the struct has `deny_unknown_fields`
     TEXT; // a JSON string: strings and enums by name
-    NUMBER; // numbers, and enums with `as_number`
+    NUMBER; // numbers, enum_flags, and enums with `as_number`
     BOOL;
     TEXT_LIST; // repeated keys make an array
     NUMBER_LIST;
@@ -220,7 +220,10 @@ scalar_kind :: (g: *Gen, info: *Type_Info, style: Enum_Style) -> Pair_Kind {
         case .FLOAT; return .NUMBER;
         case .BOOL; return .BOOL;
         case .STRING; return .TEXT;
-        case .ENUM; return ifx style.as_number then Pair_Kind.NUMBER else Pair_Kind.TEXT;
+        case .ENUM;
+            flags := ((cast(*Type_Info_Enum) info).enum_type_flags & .FLAGS) != 0;
+
+            return ifx style.as_number || flags then Pair_Kind.NUMBER else Pair_Kind.TEXT;
         case; // Other members deliberately do nothing.
     }
 
