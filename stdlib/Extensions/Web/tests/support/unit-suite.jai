@@ -260,6 +260,10 @@ compact_assets :: () {
     expect_equal(compact_css("a/**/b {}"), "a b {}\n");
     expect_equal(compact_js("  // drop\n\n  let u = 'https://x//y'; // keep\n  let r = /a\\/\\/b/;\n"), "let u = 'https://x//y'; // keep\nlet r = /a\\/\\/b/;\n");
     expect_equal(compact_js("let s = `a\n  // keep\n  b`;\n"), "let s = `a\n  // keep\n  b`;\n");
+    // A regex after an arrow holds its backtick, and the template literal after it keeps its lines.
+    arrow := "f(x => /`/.test(x));\nlet t = `a\n  // keep me\n  b`;\n";
+
+    expect_equal(compact_js(arrow), arrow);
 } @test
 
 branch_states_and_tokenizer :: () {
