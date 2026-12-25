@@ -318,5 +318,19 @@
     "mode": "check_error",
     "expected_stderr_contains": "memory allocated while compiling",
     "expected_error_reason": "A union's string into compile-time memory cannot be kept."
+  },
+  {
+    "name": "static-case-type",
+    "main": "cases/static-case-type/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `s64`, found `string`",
+    "expected_error_reason": "A case of another type than the #if value."
+  },
+  {
+    "name": "static-case-twice",
+    "main": "cases/static-case-twice/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "Duplicate case",
+    "expected_error_reason": "Two equal cases of a #if switch."
   }
 ]

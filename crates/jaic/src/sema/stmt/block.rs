@@ -5,7 +5,8 @@ use crate::ide::Recorder;
 use crate::ide::StmtRecovery;
 use crate::ir::Ty;
 use crate::sema::block_names::DeclaredBy;
-use crate::sema::lower::{DeferAction, DeferEntry, FnCtx};
+use crate::sema::convert::Facts;
+use crate::sema::lower::{DeferAction, DeferEntry, FnCtx, Operand};
 use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::{Arc, Compiler, Diagnostic, Result, ScopeId, Span, ast, err, err_help, scope};
 
@@ -1036,19 +1037,51 @@ impl Compiler {
         let mut default = None;
         let mut matched = None;
 
-        'cases: for (i, case) in cases.iter().enumerate() {
+        let mut seen: Vec<(Operand, Span)> = Vec::new();
+
+        for (i, case) in cases.iter().enumerate() {
             if case.values.is_empty() {
                 default.get_or_insert(i);
                 continue;
             }
 
             for cv in &case.values {
-                let c = self.eval_const(scope, cv, Some(v.ty()))?;
+                let c = match self.eval_const(scope, cv, Some(v.ty())) {
+                    Ok(c) => c,
+                    // A case below the one taken may name what this target does not declare.
+                    Err(_) if matched.is_some() => continue,
+                    Err(e) => return Err(e),
+                };
+                let number = |t| self.ty.types.is_integer(t) || self.ty.types.is_float(t);
 
-                if self.const_equal(&v, &c) {
-                    matched = Some(i);
-                    break 'cases;
+                if c.ty() != v.ty()
+                    && !(number(c.ty()) && number(v.ty()))
+                    && self
+                        .classify(c.ty(), Facts::value(!c.has_own_type()), v.ty())
+                        .is_none()
+                {
+                    let found = self.ty.types.name(c.ty());
+                    let expected = self.ty.types.name(v.ty());
+
+                    return err(
+                        Code::TypeMismatch,
+                        cv.span,
+                        format!("type mismatch: expected `{expected}`, found `{found}`"),
+                    );
                 }
+
+                if let Some((_, earlier)) = seen.iter().find(|(p, _)| self.const_equal(p, &c)) {
+                    return Err(Box::new(
+                        Diagnostic::new(Code::DuplicateCase, cv.span, "Duplicate case.")
+                            .with_note(*earlier, "The earlier case is here."),
+                    ));
+                }
+
+                if matched.is_none() && self.const_equal(&v, &c) {
+                    matched = Some(i);
+                }
+
+                seen.push((c, cv.span));
             }
         }
 
