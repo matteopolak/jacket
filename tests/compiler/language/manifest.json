@@ -327,6 +327,13 @@
     "expected_error_reason": "An enum needs a cast to become an integer, 128-bit ones too."
   },
   {
+    "name": "insert-unbalanced-expression",
+    "main": "cases/insert-unbalanced-expression/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "found `)`",
+    "expected_error_reason": "Inserted text is one whole expression."
+  },
+  {
     "name": "union-heap-string",
     "main": "cases/union-heap-string/main.jai",
     "mode": "check_error",

@@ -268,11 +268,23 @@ impl Compiler {
                 let source = String::from_utf8_lossy(&s);
                 let source = source.trim_end().trim_end_matches(';');
                 let text = format!("__jaic_insert :: ({source});");
+                let (open, close) = (text.len() - source.len() - 3, text.len() - 1);
                 let ast = self.parse_inserted(value.span, text.into())?;
 
                 match ast.stmts.first().map(|s| &s.kind) {
                     Some(ast::StmtKind::Decl(d)) if d.value.is_some() => {
-                        Ok(d.value.get().cloned().unwrap())
+                        let expr = d.value.get().cloned().unwrap();
+                        let outer = expr.outer_span();
+
+                        // The parentheses may not be the pair added here: `1) + (2` reads as a
+                        // sum only because of them, so read the text without them too.
+                        if (outer.start as usize, outer.end as usize) != (open, close) {
+                            let bare = format!("__jaic_insert :: {source};");
+
+                            self.parse_inserted(value.span, bare.into())?;
+                        }
+
+                        Ok(expr)
                     }
                     _ => err(
                         Code::InternalError,
