@@ -147,12 +147,7 @@ pub(super) fn add(
     let sources = root.join("compiler-rt").join(pin.version);
     let builtins = sources.join(format!("compiler-rt-{}.src/lib/builtins", pin.version));
 
-    if !builtins.join("CMakeLists.txt").is_file() {
-        let _ = std::fs::remove_dir_all(&sources);
-
-        std::fs::create_dir_all(&sources).map_err(|e| format!("{}: {e}", sources.display()))?;
-        super::fetch::untar(&tarball, &sources)?;
-    }
+    unpacked(&sources, |into| super::fetch::untar(&tarball, into))?;
 
     let out = cache::builtins_dir(lookup.host, target).ok_or("no cache folder: HOME is not set")?;
     let entry = out
@@ -192,6 +187,30 @@ pub(super) fn add(
         source,
         took: started.elapsed(),
     })
+}
+
+/// The file in an unpacked source folder that says all of it is there.
+const UNPACKED: &str = ".unpacked";
+
+/// Leaves in `sources` what `unpack` puts in the folder it is given: there whole or not at all.
+fn unpacked(
+    sources: &Path,
+    unpack: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    if sources.join(UNPACKED).is_file() {
+        return Ok(());
+    }
+
+    let (Some(parent), Some(name)) = (sources.parent(), sources.file_name()) else {
+        return Err(format!("{} has no folder", sources.display()));
+    };
+    let work = Staging::new(parent, &name.to_string_lossy())?;
+
+    unpack(work.path())?;
+    let mark = work.path().join(UNPACKED);
+
+    std::fs::write(&mark, "").map_err(|e| format!("{}: {e}", mark.display()))?;
+    staging::replace(work.path(), sources)
 }
 
 /// Compiles each source, in parallel, to its own object in `obj`, in the order listed.
@@ -298,6 +317,34 @@ pub(super) fn finished(built: &Built) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An unpack that was interrupted after its first files is done again.
+    #[test]
+    fn an_interrupted_unpack_is_done_again() {
+        let dir = test_support::TempDir::new("compiler-rt-unpack");
+        let sources = dir.join("compiler-rt/1.0.0");
+        let builtins = sources.join("lib");
+        let unpack = |into: &Path, files: &[&str]| {
+            std::fs::create_dir_all(into.join("lib")).unwrap();
+
+            for file in files {
+                std::fs::write(into.join("lib").join(file), "x").unwrap();
+            }
+        };
+
+        unpacked(&sources, |into| {
+            unpack(into, &["CMakeLists.txt"]);
+            Err("interrupted".into())
+        })
+        .unwrap_err();
+        unpacked(&sources, |into| {
+            unpack(into, &["CMakeLists.txt", "int_util.c"]);
+            Ok(())
+        })
+        .unwrap();
+
+        assert!(builtins.join("int_util.c").is_file());
+    }
 
     #[test]
     fn cortex_m_is_built_soft_float_as_compiler_rts_own_architecture() {
