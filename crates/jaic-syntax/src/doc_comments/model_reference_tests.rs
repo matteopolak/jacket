@@ -117,3 +117,39 @@ fn links_in_the_docs_a_re_export_inherits_may_name_what_its_target_declares() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_module_documents_the_library_declarations_it_passes_on() {
+    let dir = library(
+        "passed-on-declarations",
+        &[
+            (
+                "std/Hash/module.jai",
+                "// Hashes.\n\nusing,except(LEFT_OUT) Bindings :: #import \"Extensions/Bindings/XHash\";\n\n// Ours.\nstart :: () {}\n\n#scope_module\n\nusing Other :: #import \"Extensions/Bindings/Other\";\n",
+            ),
+            (
+                "any/Extensions/Bindings/XHash/module.jai",
+                "// xhash 1.0.\n\n#load \"declarations.jai\";\n",
+            ),
+            (
+                "any/Extensions/Bindings/XHash/declarations.jai",
+                "// The version.\nVERSION :: 7;\nLEFT_OUT :: 1;\nstart :: () #foreign lib;\nstop :: () #foreign lib;\n\n#scope_file\n\nlib :: #library \"xhash\";\n",
+            ),
+            ("any/Extensions/Bindings/Other/module.jai", "HIDDEN :: 1;\n"),
+        ],
+    );
+    let stdlib = dir.join("std");
+    let model = module_expanding(
+        &stdlib.join("Hash"),
+        &stdlib,
+        &[dir.join("any")],
+        &mut |_, _| Err(String::new()),
+    );
+    let names: Vec<&str> = model.items.iter().map(|i| i.name.as_str()).collect();
+
+    assert_eq!(names, ["start", "VERSION", "stop"]);
+    assert_eq!(model.docs, "Hashes.");
+    assert_eq!(model.items[0].overloads.len(), 1);
+    assert_eq!(model.items[1].docs, "The version.");
+    let _ = std::fs::remove_dir_all(&dir);
+}

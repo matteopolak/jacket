@@ -15,6 +15,8 @@ mod links;
 mod output;
 #[path = "model_overloads.rs"]
 mod overloads;
+#[path = "model_reexports.rs"]
+mod reexports;
 #[path = "model_resolution.rs"]
 mod resolution;
 use std::collections::BTreeSet;
@@ -24,6 +26,7 @@ use std::sync::Arc;
 
 pub(super) use output::to_json;
 pub(in crate::doc_comments) use output::{json, path};
+use reexports::Reexports;
 
 use super::refs::{TypeRef, refs_json, refs_named};
 use crate::ast::{
@@ -904,6 +907,38 @@ pub fn generated_origin(path: &str) -> Option<(&str, usize)> {
     Some((file, line.parse().ok()?))
 }
 
+impl Reader<'_> {
+    /// The module parameters `stmt` lists in `file`, whose text is `text`.
+    fn parameters(
+        &mut self,
+        file: &Path,
+        text: &str,
+        stmt: &crate::ast::ModuleParametersStmt,
+    ) -> Vec<Parameter> {
+        let mut found = Vec::new();
+
+        for p in stmt.params.iter().chain(&stmt.runtime_params) {
+            let Some(name) = &p.name else {
+                continue;
+            };
+            let written = |e: &crate::ast::Expr| slice(text, e.span.start, e.span.end);
+            let ty = p.ty.as_ref().map_or_default(written);
+            let default = p.default.as_ref().map_or_default(written);
+            let refs = self.type_refs(file, &format!("{ty} {default}"));
+
+            found.push(Parameter {
+                name: name.name.as_str().to_owned(),
+                ty,
+                default,
+                doc: docs::declaration(text, name.span.start as usize).unwrap_or_default(),
+                refs,
+            });
+        }
+
+        found
+    }
+}
+
 /// [`module_expanding`] for a reader that cannot run code: every public top-level `#insert`
 /// is unexpanded.
 #[cfg(test)]
@@ -948,11 +983,12 @@ pub(super) fn module_expanding(
         ..Module::default()
     };
     let mut names: Vec<String> = Vec::new();
+    let mut reexports = Reexports::default();
     let mut binding_files: HashMap<PathBuf, bool> = HashMap::default();
     let internal = super::canonical(&stdlib.join("internal"));
 
     // (item index, alias comment) to resolve links once every name is known.
-    while let Some(file) = queue.pop() {
+    while let Some(file) = queue.pop().or_else(|| reexports.next(&names)) {
         let file = super::canonical(&file);
 
         if !seen.insert(file.clone()) {
@@ -975,6 +1011,9 @@ pub(super) fn module_expanding(
 
             match item.kind {
                 TopLevelKind::Load(path, _) => loads.push(base.join(path)),
+                TopLevelKind::Import(import) => {
+                    reexports.note(&reader.files, &base, import, item.visibility);
+                }
                 TopLevelKind::Assert(assert) if file == module_file => {
                     for t in asserted_systems(assert) {
                         if !out.platforms.contains(&t) {
@@ -983,24 +1022,7 @@ pub(super) fn module_expanding(
                     }
                 }
                 TopLevelKind::ModuleParameters(stmt) => {
-                    for p in stmt.params.iter().chain(&stmt.runtime_params) {
-                        let Some(name) = &p.name else {
-                            continue;
-                        };
-                        let written = |e: &crate::ast::Expr| slice(&text, e.span.start, e.span.end);
-                        let ty = p.ty.as_ref().map_or_default(written);
-                        let default = p.default.as_ref().map_or_default(written);
-                        let refs = reader.type_refs(&file, &format!("{ty} {default}"));
-
-                        out.parameters.push(Parameter {
-                            name: name.name.as_str().to_owned(),
-                            ty,
-                            default,
-                            doc: docs::declaration(&text, name.span.start as usize)
-                                .unwrap_or_default(),
-                            refs,
-                        });
-                    }
+                    out.parameters.extend(reader.parameters(&file, &text, stmt));
                 }
                 TopLevelKind::Decl(decl) if decl.kind == DeclKind::Const => {
                     if item.visibility != Visibility::Export {
@@ -1010,6 +1032,11 @@ pub(super) fn module_expanding(
                     let Some(name) = decl.names.first() else {
                         continue;
                     };
+
+                    if !reexports.shows(&file, name.name.as_str()) {
+                        continue;
+                    }
+
                     let at = name.span.start as usize;
                     let own_docs = docs::above(&text, at).or_else(|| docs::trailing(&text, at));
                     let (tfile, tat) = reader.target(&file, at);
@@ -1187,6 +1214,7 @@ pub(super) fn module_expanding(
             }
         }
 
+        reexports.loads(&file, &loads);
         queue.extend(loads.into_iter().rev());
 
         if file == module_file {
