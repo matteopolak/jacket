@@ -306,6 +306,7 @@ negotiate_tls :: (c: *Connection, config: Config) -> Pg_Error {
 
         if tls_error.kind != .NONE {
             c.broken = true;
+            c.tls_failed = tls_error.io != .TIMED_OUT && tls_error.io != .CANCELED;
             if tls_error.kind == .IO return io_failure(tls_error.io, Tls.error_text(tls_error));
             return make_error(.TLS, tls_failure_text(tls_error));
         }

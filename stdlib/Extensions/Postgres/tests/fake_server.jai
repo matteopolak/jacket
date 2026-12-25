@@ -99,6 +99,7 @@ main :: () {
         Io.close(listener);
         test_scram_exchange_order();
         test_message_length_is_not_trusted();
+        test_prefer_goes_on_without_tls();
         test_cancel_has_a_deadline();
         test_pool_closed_under_a_waiter();
         test_timed_out_health_check_wakes_a_waiter();
@@ -374,6 +375,78 @@ test_message_length_is_not_trusted :: () {
 
     Pg.free(*config);
     Io.close(listener);
+}
+
+// sslmode=prefer: "first try an SSL connection; if that fails, try a non-SSL connection". The server
+// offers TLS and then ends the connection, or answers the handshake with something else.
+test_prefer_goes_on_without_tls :: () {
+    serve_broken_tls :: (server: *Broken_Tls) {
+        while true {
+            stream, error := Io.accept(server.listener);
+            if error != .NONE return;
+
+            defer Io.close(stream);
+
+            header: [8] u8;
+            if !read_exactly(stream, header) continue;
+
+            if read32(array_view(header, 4, 4)) == 80877103 { // SSLRequest
+                server.requests += 1;
+                write_all(stream, .[#char "S"]);
+
+                hello: [4096] u8;
+
+                Io.read(stream, hello);
+                write_all(stream, cast([] u8) server.answer);
+                continue;
+            }
+
+            rest := NewArray(read32(header) - 8, u8,, temp);
+            if !read_exactly(stream, rest) continue;
+
+            server.plain += 1;
+            write_all(stream, .[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "Z", 0, 0, 0, 5, #char "I"]);
+            Io.read(stream, header);
+        }
+    }
+
+    for string.["", "this is not a TLS record"] {
+        server: Broken_Tls;
+        server.answer = it;
+        error: Io.Io_Error;
+        server.listener, error = Io.tcp_listen("127.0.0.1:0");
+
+        assert(error == .NONE, "listen");
+        Io.spawn(serve_broken_tls, *server);
+
+        for mode: string.["prefer", "require"] {
+            config, config_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=%&connect_timeout=5", Io.local_address(server.listener).port, mode));
+
+            assert(config_error.kind == .NONE, Pg.error_text(config_error));
+            db, connect_error := Pg.connect(config);
+
+            if mode == "prefer" {
+                assert(connect_error.kind == .NONE, "prefer did not go on without TLS: %", Pg.error_text(connect_error));
+                assert(server.requests == 1 && server.plain == 1, "% TLS and % plain attempts", server.requests, server.plain);
+                Pg.close(db);
+            } else {
+                assert(!db && connect_error.kind != .NONE, "require connected without TLS");
+                assert(server.requests == 2 && server.plain == 1, "% TLS and % plain attempts", server.requests, server.plain);
+            }
+
+            Pg.free(*config);
+        }
+
+        Io.close(server.listener);
+        Io.sleep(10); // the server's fiber leaves before its state does
+    }
+}
+
+Broken_Tls :: struct {
+    listener: Io.Tcp_Listener;
+    answer: string;
+    requests: int;
+    plain: int;
 }
 
 // Logs in to the login server, which must fail, with `sent` messages from the client after the startup.

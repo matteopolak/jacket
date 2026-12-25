@@ -37,6 +37,7 @@ Connection :: struct {
     protocol_requested: u32; // the minor version the startup message asked for
     protocol_required: u32; // the lowest minor version `min_protocol_version` accepts
     tls_used: bool;
+    tls_failed: bool; // the handshake failed, other than by running out of time
     // Authentication used SCRAM-SHA-256-PLUS: the password exchange is bound to this TLS session.
     channel_binding_used: bool;
 
@@ -213,7 +214,8 @@ shuffle_hosts :: (hosts: [] Host_Port) {
 }
 
 // One host, with the retries sslmode asks for: `allow` tries a plain connection and then TLS, and
-// `prefer` falls back to a plain connection when the server refused the login over TLS.
+// `prefer` falls back to a plain connection when the handshake failed or the server refused the
+// login over TLS.
 connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) -> *Connection, Pg_Error {
     attempt := config;
     attempt.host = ifx host.host then host.host else "localhost";
@@ -237,9 +239,9 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
         return c, error;
     }
 
-    c, error, tls_used := connect_once(attempt, wanted);
+    c, error, tls_refused := connect_once(attempt, wanted);
 
-    if config.ssl_mode == .PREFER && error.kind == .SERVER && tls_used && !unix_socket {
+    if config.ssl_mode == .PREFER && tls_refused && !unix_socket {
         attempt.ssl_mode = .DISABLE;
 
         c, error, _ = connect_once(attempt, wanted);
@@ -248,8 +250,9 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
     return c, error;
 }
 
-// One connection attempt to `config.host`. `tls_used` says whether it got as far as using TLS.
-connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, Pg_Error, tls_used: bool {
+// One connection attempt to `config.host`. `tls_refused` says whether TLS is what may have failed it:
+// the handshake did, or the server refused the login over it.
+connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, Pg_Error, tls_refused: bool {
     c := New(Connection);
     c.allocator = context.allocator;
     c.parameters.allocator = c.allocator;
@@ -282,13 +285,13 @@ connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, P
     }
 
     if error.kind != .NONE {
-        tls_used := c.tls_used;
+        tls_refused := c.tls_failed || (c.tls_used && error.kind == .SERVER);
         close(c, now = true);
 
-        return null, error, tls_used;
+        return null, error, tls_refused;
     }
 
-    return c, .{}, c.tls_used;
+    return c, .{}, false;
 }
 
 // Why the server is not the kind `target_session_attrs` asked for, or "" when it is.

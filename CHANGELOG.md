@@ -679,6 +679,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A test that frees a block after a failed `realloc` no longer fails as a bad free.
 - `Extensions/Tls` `write_some` no longer sends bytes twice when a write that timed out is repeated.
 - `Extensions/Postgres` takes no memory for a message length that a server only claims.
+- `Extensions/Postgres` with `sslmode=prefer` connects without TLS when the handshake fails, as libpq does.
 
 #### Bindings
 
