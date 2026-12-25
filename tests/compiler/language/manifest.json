@@ -269,5 +269,12 @@
     "mode": "native",
     "expected_stdout": "",
     "covers": "a `#run` result holds in the built program, where compile-time memory is gone"
+  },
+  {
+    "name": "constant-types",
+    "main": "cases/constant-types/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "the type of computed and literal constants does not depend on their order"
   }
 ]

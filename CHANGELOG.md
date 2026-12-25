@@ -185,6 +185,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- Array literals with a `#run` value no longer reject numbers that fit in another order.
 - A `#run` result pointing one past a global array now keeps that address.
 - Compile-time `memcpy` and `memcmp` now check every byte they read, not the first.
 - `#run` results of distinct string types now keep their text in the executable.

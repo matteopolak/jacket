@@ -509,6 +509,16 @@ impl Compiler {
             ops.push((op, e.span));
         }
 
+        // The joined type holds every one of them, whichever came first (`.[1, 300, N]` with a
+        // `u8` `N` that `#run` computed).
+        for &(i, _) in &pending {
+            if let Some(Value::Int(value)) = ops[i].0.const_value()
+                && let Some(ty) = elem_ty
+            {
+                elem_ty = Some(self.ty.wide_enough(ty, value));
+            }
+        }
+
         for (i, e) in pending {
             ops[i].0 = self.convert(f, ops[i].0.clone(), elem_ty.unwrap(), e)?;
         }

@@ -158,8 +158,18 @@ impl Compiler {
                 }
 
                 if joined.has_own_type() {
-                    st.bindings
-                        .push((*name, Value::Type(joined.ty()), TypeId::TYPE));
+                    let mut ty = joined.ty();
+
+                    // The joined type holds every constant, whichever came first.
+                    for &a in args {
+                        if let Some(Value::Int(value)) =
+                            st.args[a].op.as_ref().and_then(Operand::const_value)
+                        {
+                            ty = self.ty.wide_enough(ty, value);
+                        }
+                    }
+
+                    st.bindings.push((*name, Value::Type(ty), TypeId::TYPE));
                     st.prebound.push(*name);
                 }
 
