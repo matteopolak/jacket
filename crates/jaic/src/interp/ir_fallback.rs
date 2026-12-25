@@ -211,7 +211,7 @@ impl Interp {
                         let addr = vals[target.0 as usize];
 
                         match self.func_of(addr) {
-                            Some(id) => self.exec(program, id, argv)?,
+                            Some(id) => self.exec_through(program, id, argv, sig)?,
                             None => self.call_address(program, addr, argv, sig)?,
                         }
                     }

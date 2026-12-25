@@ -1,5 +1,6 @@
 //! Entering, running and leaving procedures, trace hooks and runtime hooks.
 
+use super::arith::mask;
 #[cfg(not(target_arch = "wasm32"))]
 use super::frames::ExecState;
 use super::frames::Frame;
@@ -11,6 +12,14 @@ use super::trap::{Trap, TrapKind};
 use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child};
 use crate::ir::{self, FuncId, Program};
 use crate::program_memory::Registers;
+
+/// Whether a call of `id` through `through` passes values unchanged. A procedure with no body to
+/// compare with is left to the call, which reports it.
+fn same_widths(program: &Program, id: FuncId, through: &ir::Sig) -> bool {
+    let func = program.funcs.get(id.0 as usize).and_then(Option::as_ref);
+
+    func.is_none_or(|f| f.sig.params == through.params && f.sig.returns == through.returns)
+}
 
 /// Where the stacks go back to when a fault ends a run (`Interp::guarded`).
 pub(super) struct Floor {
@@ -429,10 +438,6 @@ impl Interp {
         nargs: usize,
         nrets: usize,
     ) -> Res<()> {
-        if let Some(id) = self.func_of(address) {
-            return self.call_by_name(program, regs, pool, id.0, nargs, nrets);
-        }
-
         let [block, inst] = [pool[nargs + nrets], pool[nargs + nrets + 1]];
         let ir::Inst::Call(call) = &func.blocks[block as usize].insts[inst as usize] else {
             unreachable!("`code::build` names the call")
@@ -440,14 +445,59 @@ impl Interp {
         let ir::Callee::Indirect(_, sig) = &call.callee else {
             unreachable!("`code::build` names an indirect call")
         };
+        let id = self.func_of(address);
+
+        if let Some(id) = id
+            && same_widths(program, id, sig)
+        {
+            return self.call_by_name(program, regs, pool, id.0, nargs, nrets);
+        }
+
         let argv: Vec<u64> = pool[..nargs].iter().map(|&a| regs.get(a)).collect();
-        let out = self.call_address(program, address, &argv, sig)?;
+        let out = match id {
+            Some(id) => self.exec_through(program, id, &argv, sig)?,
+            None => self.call_address(program, address, &argv, sig)?,
+        };
 
         for (&r, &v) in pool[nargs..nargs + nrets].iter().zip(out.iter()) {
             regs.set(r, v);
         }
 
         Ok(())
+    }
+
+    /// Call procedure `id` through the procedure type `sig`. A cast procedure type may name
+    /// other widths than the procedure's own, and each side sees only its own width, as across a
+    /// C call.
+    pub(super) fn exec_through(
+        &mut self,
+        program: &Program,
+        id: FuncId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        let Some(Some(func)) = program.funcs.get(id.0 as usize) else {
+            return self.exec(program, id, args);
+        };
+
+        if same_widths(program, id, sig) {
+            return self.exec(program, id, args);
+        }
+
+        let own = &func.sig;
+
+        let narrow = |types: &[ir::Ty], values: &[u64]| -> Vec<u64> {
+            let types = types.iter().map(Some).chain(std::iter::repeat(None));
+
+            values
+                .iter()
+                .zip(types)
+                .map(|(&v, ty)| ty.map_or(v, |&ty| mask(ty, v)))
+                .collect()
+        };
+        let out = self.exec(program, id, &narrow(&own.params, args))?;
+
+        Ok(narrow(&sig.returns, &out.into_vec()).into())
     }
 
     /// Call the address `address`, which names no interpreted procedure: a foreign one, or
