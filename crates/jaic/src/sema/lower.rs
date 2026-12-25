@@ -242,6 +242,9 @@ pub struct FnCtx {
     /// `inline` or `no_inline` written before the call being lowered, until its instruction
     /// takes it.
     pub(in crate::sema) call_hint: ir::InlineHint,
+    /// The arguments of the call being resolved that are evaluated once it is chosen
+    /// (`calls/order.rs`).
+    pub(in crate::sema) postponed_args: Vec<usize>,
     pub(crate) lifetimes: Option<Box<crate::ide::lifetimes::LifetimeRecording>>,
     pub(crate) lifetime_nonuses: [Option<Span>; 2],
     pub(crate) lifetime_comparing: bool,
@@ -587,6 +590,7 @@ impl FnCtx {
             last_called: None,
             reused: None,
             call_hint: ir::InlineHint::Default,
+            postponed_args: Vec::new(),
             type_only: false,
             backtick_scope: None,
             hoisted_consts: HashSet::default(),

@@ -245,7 +245,7 @@ impl Compiler {
     /// is loaded, a string, struct or other aggregate is copied. Fixed-size arrays stay places,
     /// since they convert to views of the original. The variable is remembered: an `Any` made of
     /// the value points at it (`box_any`).
-    fn read_now(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {
+    pub(super) fn read_now(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {
         let Operand::Place {
             ty,
             addr,
@@ -386,7 +386,7 @@ impl Compiler {
 /// Whether evaluating `expr` can change a variable another argument reads: it calls something,
 /// runs a block or assigns. Reads and operators on reads cannot (an overloaded operator that
 /// changes its operands is the one case this does not see).
-fn may_have_effects(expr: &ast::Expr) -> bool {
+pub(super) fn may_have_effects(expr: &ast::Expr) -> bool {
     use ast::ExprKind as E;
 
     match &expr.kind {

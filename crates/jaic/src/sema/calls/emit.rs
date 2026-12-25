@@ -595,7 +595,7 @@ impl Compiler {
     /// ```text
     /// g := (a: int, rest: ..int) {};   g(1, 2, 3)  ->  [Arg(0), Variadic([1, 2])]
     /// ```
-    fn indirect_slots(
+    pub(super) fn indirect_slots(
         pt: &crate::types::ProcType,
         info: Option<&ProcTypeParams>,
         args: &[CallArg],

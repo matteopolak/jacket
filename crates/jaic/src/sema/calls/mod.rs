@@ -43,6 +43,7 @@ mod macro_expand;
 mod matching;
 mod near_miss;
 mod operators;
+mod order;
 mod overload_sets;
 mod poly_hints;
 mod precheck;
@@ -358,13 +359,26 @@ impl Compiler {
                 let set = self.overload_set(&procs);
                 let set = set.as_deref();
                 let as_code = self.macro_code_args(set, &procs, args);
-                let discarded = self.discarded_args(set, &procs, args);
+                let mut discarded = self.discarded_args(set, &procs, args);
+                let postponed = self.postponed_args(&procs, args);
+                // Typed without being evaluated, like a `#discard` argument.
+                let postponed: Vec<usize> = postponed
+                    .into_iter()
+                    .filter(|&i| !discarded.get(i).copied().unwrap_or(false))
+                    .collect();
+
+                for &i in &postponed {
+                    discarded.resize(args.len(), false);
+                    discarded[i] = true;
+                }
+
                 let hints = self.float_param_hints(set, &procs, args);
                 let call_args =
                     self.precheck_args_deferring(f, scope, args, &as_code, &discarded, &hints)?;
                 let wants_code = self.wants_caller_code(set, &procs);
 
                 f.call_hint = hint;
+                f.postponed_args = postponed;
 
                 if !wants_code {
                     f.last_called = None;
@@ -439,7 +453,8 @@ impl Compiler {
             other => {
                 let parameters = self.callable_operand_parameters(&other)?;
                 let (ty, v) = self.rvalue(f, other, span)?;
-                let call_args = self.precheck_args(f, scope, args)?;
+                let call_args =
+                    self.indirect_args(f, scope, ty, parameters.as_deref(), args, span)?;
 
                 self.call_indirect(f, ty, v, parameters, call_args, span)
             }
@@ -1009,6 +1024,8 @@ impl Compiler {
         span: Span,
         operator: bool,
     ) -> Result<Operand> {
+        let postponed = std::mem::take(&mut f.postponed_args);
+
         // A multi-value call result passes its first value.
         if args.len() == 1
             && let Some(Operand::Multi(values)) = &args[0].op
@@ -1127,6 +1144,13 @@ impl Compiler {
         }
 
         let called = chosen.proc;
+
+        if !postponed.is_empty() {
+            let types = self.argument_types(&chosen, args.len(), span)?;
+
+            self.evaluate_in_order(f, &mut args, &postponed, &types)?;
+        }
+
         let result = self.emit_call(f, scope, chosen, args, span);
 
         f.last_called = Some(called);

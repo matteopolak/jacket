@@ -19,6 +19,25 @@ total :: (xs: ..int) -> int {
 
 total34 :: #bake_arguments total(xs = .[3, 4]);
 
+calls := 0;
+
+tick :: () -> int {
+    calls += 1;
+    return calls;
+}
+
+Point :: struct {
+    x: int;
+}
+
+order :: (p: Point, b: int) -> int {
+    return p.x * 10 + b;
+}
+
+spread :: (p: Point, rest: ..int) -> int {
+    return p.x * 100 + rest[0] * 10 + rest[1];
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -33,6 +52,13 @@ main :: () {
     }
 
     assert(view.count == 0 && backing[1] == 2 && backing[4] == 5, "a second remove left % %", view.count, backing);
+
+    assert(order(.{ tick() }, tick()) == 12, "a literal ran after the call beside it");
+    indirect := order;
+
+    assert(indirect(.{ tick() }, tick()) == 34, "the same through a procedure value");
+    assert(order(b = tick(), p = .{ tick() }) == 65, "named arguments ran out of written order");
+    assert(spread(.{ tick() }, tick(), tick()) == 789, "variadic arguments ran before the literal");
 
     print("ok\n");
 }
