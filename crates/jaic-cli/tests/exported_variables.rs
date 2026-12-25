@@ -281,6 +281,16 @@ fn what_has_no_storage_of_its_own_cannot_be_exported() {
         let stderr = String::from_utf8_lossy(&output.stderr);
 
         assert!(!output.status.success(), "{source}");
-        assert!(stderr.contains(message), "{source}{stderr}");
+
+        let code = if message.ends_with("exported twice") {
+            "duplicate-program-export"
+        } else {
+            "misplaced-program-export"
+        };
+
+        assert!(
+            stderr.contains(&format!("error[{code}]: {message}")),
+            "{source}{stderr}"
+        );
     }
 }
