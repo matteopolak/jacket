@@ -295,11 +295,10 @@ describe_entries :: () {
         }
     }
 
-    if have_used for used if !array_contains(present, it) {
-        problem(tprint("the query % was compiled but has no entry: run `prepare`", it));
-    } else if !have_used && check_only {
+    if have_used {
+        for used if !array_contains(present, it) problem(tprint("the query % was compiled but has no entry: run `prepare`", it));
+    } else if check_only {
         print("note: no db/queries/used.txt, so unused and missing entries were not checked (use --build)\n");
-        break;
     }
 
     print("% entr% %\n", present.count, ifx present.count == 1 then "y" else "ies", ifx check_only then tprint("checked, % differ", changed) else tprint("described, % rewritten", changed));

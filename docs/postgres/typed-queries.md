@@ -201,7 +201,7 @@ jaic "$tool" -interp -- prepare --build "jacket check" --prune
 jaic "$tool" -interp -- check --build "jacket check"
 ```
 
-`--build` runs your build first, with `JACKET_PG_CHECK` set so that it records which queries it compiled, in `db/queries/used.txt` (there's no need to commit that file). With that list, `check` also fails on entries no query uses and queries that have no entry, and `--prune` lets `prepare` delete the unused ones. The same tool generates the schema file and runs migrations ([schema generation](schema.md)).
+`--build` runs your build first, with `JACKET_PG_CHECK` set so that it records which queries it compiled, in `db/queries/used.txt` (there's no need to commit that file). With that list, `check` also fails on entries no query uses and queries that have no entry (without it, it says that it didn't look), and `--prune` lets `prepare` delete the unused ones. The same tool generates the schema file and runs migrations ([schema generation](schema.md)).
 
 ## Settings
 
