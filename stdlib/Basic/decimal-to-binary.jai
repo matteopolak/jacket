@@ -126,7 +126,7 @@ small_decimal_bits :: (significand: u64, power: s64, $T: Type) -> bits: u64, ok:
 }
 
 // The float nearest to significand * 10^power, from a 128-bit approximation of the power of five
-// (the Eisel-Lemire method). The table entries round down, so the product falls short of the exact
+// (the Eisel-Lemire method). `five_power` rounds down, so the product falls short of the exact
 // value by less than two units in its second word; `ok` is false when that shortfall could carry
 // into the kept bits, or could hide that the exact value lies on a rounding boundary.
 nearest_binary_bits :: (significand: u64, power: s64, $T: Type) -> bits: u64, ok: bool {
@@ -145,10 +145,10 @@ nearest_binary_bits :: (significand: u64, power: s64, $T: Type) -> bits: u64, ok
 
     normalize := leading_zero_bits(significand);
     scaled := significand << normalize;
-    index := 2 * (power - FIVE_POWER_LOWEST);
+    five_high, five_low := five_power(power);
 
-    upper, middle := multiply_64bits_with_overflow(scaled, FIVE_POWER_WORDS[index]);
-    carry, lowest := multiply_64bits_with_overflow(scaled, FIVE_POWER_WORDS[index + 1]);
+    upper, middle := multiply_64bits_with_overflow(scaled, five_high);
+    carry, lowest := multiply_64bits_with_overflow(scaled, five_low);
 
     middle += carry;
     if middle < carry upper += 1;
@@ -203,6 +203,30 @@ nearest_binary_bits :: (significand: u64, power: s64, $T: Type) -> bits: u64, ok
 }
 
 #scope_module
+// 5^power times the power of two that puts it in [2^127, 2^128), rounded down, for FIVE_POWER_LOWEST to 5^324.
+five_power :: (power: s64) -> high: u64, low: u64 {
+    at := power - FIVE_POWER_FIRST;
+    step := at / FIVE_POWER_STEP;
+    scale := FIVE_POWER_SCALES[at - step * FIVE_POWER_STEP];
+
+    high, middle := multiply_64bits_with_overflow(FIVE_POWER_BASES[2 * step], scale);
+    carry, lowest := multiply_64bits_with_overflow(FIVE_POWER_BASES[2 * step + 1], scale);
+
+    middle += carry;
+    if middle < carry high += 1;
+
+    // Both factors have their top bit set, so the product's is bit 63 or 62 of `high`.
+    if high >> 63 == 0 {
+        high = (high << 1) | (middle >> 63);
+        middle = (middle << 1) | (lowest >> 63);
+    }
+
+    low := middle + ((FIVE_POWER_MISSES[at >> 5] >> (2 * (at & 31))) & 3);
+    if low < middle high += 1;
+
+    return high, low;
+}
+
 leading_zero_bits :: (value: u64) -> s64 {
     count: s64;
     rest := value;

@@ -396,9 +396,10 @@ shortest_decimal :: (significand: u64, binary: s64, closer_below: bool) -> digit
     // floor(log10(2^binary)), of three quarters of it for the narrower interval.
     power := (binary * 1262611 - (ifx closer_below then 524031 else 0)) >> 22;
     // 10^-power as floor(10^-power * 2^k) + 1 in 128 bits, and the shift that lines it up with the value.
-    index := 2 * (-power - FIVE_POWER_LOWEST);
-    scale_low := FIVE_POWER_WORDS[index + 1] + 1;
-    scale_high := FIVE_POWER_WORDS[index] + ifx scale_low == 0 then cast(u64) 1 else 0;
+    scale_high, scale_low := five_power(-power);
+    scale_low += 1;
+    if scale_low == 0 scale_high += 1;
+
     shift := binary + ((-power * 1741647) >> 19) + 1;
 
     // An even significand reads back from the ends of the interval too.
