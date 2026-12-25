@@ -94,13 +94,14 @@ pub enum Rule {
     WideInt,
     LlvmIntrinsic,
     OverAlignedArgument,
+    FrameSize,
     WasmStacks,
     WasmCycleCounter,
 }
 
 impl Rule {
     /// Every rule, in the order of the documented table.
-    pub const ALL: [Rule; 16] = [
+    pub const ALL: [Rule; 17] = [
         Rule::OptimizedBuild,
         Rule::Sanitizers,
         Rule::EmitIr,
@@ -115,6 +116,7 @@ impl Rule {
         Rule::WideInt,
         Rule::LlvmIntrinsic,
         Rule::OverAlignedArgument,
+        Rule::FrameSize,
         Rule::WasmStacks,
         Rule::WasmCycleCounter,
     ];
@@ -136,6 +138,7 @@ impl Rule {
             Rule::WideInt => "wide-int",
             Rule::LlvmIntrinsic => "llvm-intrinsic",
             Rule::OverAlignedArgument => "argument-alignment",
+            Rule::FrameSize => "frame-size",
             Rule::WasmStacks => "wasm-fibers",
             Rule::WasmCycleCounter => "wasm-cycle-counter",
         }

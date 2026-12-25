@@ -25,7 +25,7 @@ use jaic_object::{Epilogue, FrameDesc, SymId};
 
 use super::refusals::{refuses_definition, refuses_sig};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
-use crate::check::Refusal;
+use crate::check::{Refusal, Rule};
 use crate::func::calls::CallTarget;
 use crate::func::cx::{Addr, AddrBase, Fits, FuncCx, Moves, Src};
 use crate::func::frame::FrameLayout;
@@ -695,6 +695,15 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
     fn refuses_func(func: &Func, target: Target) -> Option<Refusal> {
         if target.cpu != TargetCpu::Arm64 {
             return Some(Refusal::fault("this target's calling convention"));
+        }
+
+        // The prologue's two `sub`s reach 16 MiB; the rest of that is left for spills and
+        // outgoing arguments.
+        if func.slots.iter().map(|s| s.size).sum::<u64>() >= 15 << 20 {
+            return Some(Refusal::new(
+                Rule::FrameSize,
+                "a stack frame of 15 MiB or more on arm64",
+            ));
         }
 
         refuses_definition(&func.sig, target).map(Refusal::fault)

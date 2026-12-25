@@ -130,6 +130,12 @@ fn build(rule: Rule) -> (Program, &'static str, Options) {
             });
             on(X64, p)
         }
+        Rule::FrameSize => on(
+            "aarch64-linux-gnu",
+            program(|b| {
+                b.slot(16 << 20, 16);
+            }),
+        ),
         Rule::WasmStacks => on(WASM, intrinsic(Intrinsic::FiberFree, 1)),
         Rule::WasmCycleCounter => on(WASM, intrinsic(Intrinsic::CycleCounter, 0)),
     }
