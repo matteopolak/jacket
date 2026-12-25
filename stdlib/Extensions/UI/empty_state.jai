@@ -56,8 +56,12 @@ Empty_State_Options :: struct {
 empty_state :: (title: string, actions: [] Empty_Action, options: Empty_State_Options = .{}) -> *Node {
     t := theme();
 
-    outer := begin_container(.VERTICAL, .GROUP, .{ grow = 1, align = .CENTER, justify = .CENTER });
+    outer := begin_container(.VERTICAL, .GROUP, .{ grow = 1, align = .STRETCH, justify = .CENTER });
 
+    defer end_container(context.ui);
+
+    // Centred along a row, so that in a narrow pane the content starts at its left edge.
+    begin_container(.HORIZONTAL, .GROUP, .{ justify = .CENTER });
     defer end_container(context.ui);
 
     begin_container(.VERTICAL, .GROUP, .{ gap = t.gap * 3, align = .START });

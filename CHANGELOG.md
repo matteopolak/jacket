@@ -710,6 +710,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Gamepad` uses the next controller when one cannot be opened, instead of ending the program
 - On Linux with ALSA, sound that runs dry for a moment goes on at once, without an error
 - `Extensions/Audio` with SDL3 keeps the error of a device that opens but does not start
+- `Extensions/UI`'s `empty_state` shows the start of its rows in a pane that is too narrow
 
 #### Bindings
 

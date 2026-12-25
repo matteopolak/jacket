@@ -43,6 +43,30 @@
         frame(ui);
     }
 
+    a_narrow_pane_shows_the_start_of_every_row :: () {
+        ui := headless(.{ width = 200, height = 160 });
+        probe: Empty_Probe;
+
+        defer free(*ui);
+        defer array_free(probe.ran);
+
+        start_empty(*ui, *probe);
+
+        for string.["No file open", "New File", "Open Folder…", "Open Terminal"] {
+            expect(find_label(*ui, it).rect.x >= 0);
+        }
+
+        // With room to spare the content is in the middle.
+        wide := headless(.{ width = 1000, height = 400 });
+
+        defer free(*wide);
+        start_empty(*wide, *probe);
+
+        row := find_label(*wide, "New File").rect;
+
+        expect(row.x + row.w / 2 > 499 && row.x + row.w / 2 < 501);
+    } @test
+
     the_state_builds_a_title_and_a_row_for_each_action :: () {
         ui := headless(.{ width = 500, height = 400 });
         probe: Empty_Probe;
