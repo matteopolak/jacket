@@ -397,6 +397,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Postgres `sslmode=verify-ca` without a root certificate is an error, not a connection that accepts any host.
 - Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
+- On Windows, `set_window_rect` sizes windows with a custom title bar correctly.
 - Audio output on Windows no longer shuts down COM on the thread that closes it.
 - `Extensions/Audio` keeps playing with large chunk sizes and with short queue buffers.
 - Freeing a shared `Text_Edit` leaves no view attached to its old text.

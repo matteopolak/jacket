@@ -42,12 +42,31 @@ collect_monitor :: (handle: W.HMONITOR, device: W.HDC, clip: W.LPRECT, data: W.L
     return 1;
 }
 
-// `SetWindowPos` places the whole window, frame included, so the drawing area's rectangle is grown by the frame first.
+// `SetWindowPos` places the whole window, frame included. The frame is measured on the window itself: it depends on the
+// monitor's scale, and a window with an integrated title bar has none.
 os_set_window_rect :: (window: WT.Window_Type, x: int, y: int, width: int, height: int) {
-    frame := W.RECT.{ cast(s32) x, cast(s32) y, cast(s32) (x + width), cast(s32) (y + height) };
-    style := cast(u32) W.GetWindowLongW(window, W.GWL_STYLE);
-    extended := cast(u32) W.GetWindowLongW(window, W.GWL_EXSTYLE);
+    // Twice at most: the frame changes when the move takes the window to a monitor of another scale.
+    for 1..2 {
+        outer, client: W.RECT;
+        origin: W.POINT;
+        frame: W.RECT;
 
-    W.AdjustWindowRectEx(*frame, style, 0, extended);
-    W.SetWindowPos(window, null, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, W.SWP_NOZORDER | W.SWP_NOACTIVATE);
+        // A minimized window has no drawing area to measure: the style says what it gets back.
+        if W.IsIconic(window) || W.GetWindowRect(window, *outer) == 0 || W.GetClientRect(window, *client) == 0 || W.ClientToScreen(window, *origin) == 0 {
+            style := cast(u32) W.GetWindowLongW(window, W.GWL_STYLE);
+            extended := cast(u32) W.GetWindowLongW(window, W.GWL_EXSTYLE);
+
+            W.AdjustWindowRectExForDpi(*frame, style, 0, extended, W.GetDpiForWindow(window));
+        } else {
+            frame.left = outer.left - origin.x;
+            frame.top = outer.top - origin.y;
+            frame.right = outer.right - origin.x - client.right;
+            frame.bottom = outer.bottom - origin.y - client.bottom;
+        }
+
+        W.SetWindowPos(window, null, cast(s32) x + frame.left, cast(s32) y + frame.top, cast(s32) width + frame.right - frame.left, cast(s32) height + frame.bottom - frame.top, W.SWP_NOZORDER | W.SWP_NOACTIVATE);
+
+        got_x, got_y, got_width, got_height, ok := Window_Queries.get_dimensions(window, false);
+        if !ok || (got_x == x && got_y == y && got_width == width && got_height == height) break;
+    }
 }
