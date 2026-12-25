@@ -707,6 +707,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `decode_ico` no longer decodes the same broken picture again for each entry that names it
 - A window created while `context.allocator` is temporary storage no longer leads to overwritten memory
 - `Simp.pixel_read_is_done` cannot stay false for ever on drivers that wait for a flush
+- `Gamepad` uses the next controller when one cannot be opened, instead of ending the program
 
 #### Bindings
 

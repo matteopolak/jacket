@@ -50,9 +50,10 @@ update_gamepad :: () {
 
         for index: 0..count - 1 {
             if SDL.SDL_IsGameController(cast(s32) index) == SDL.SDL_FALSE continue;
+
+            // One that is listed may not open, as when the user has no right to read its device file.
             controller = SDL.SDL_GameControllerOpen(cast(s32) index);
-            Basic.assert(controller != null, "SDL2 game-controller open failed");
-            break;
+            if controller break;
         }
     }
 
@@ -128,5 +129,7 @@ update_button :: (index: int, down: bool) {
     event.type = .KEYBOARD;
     event.key_code = code;
     event.key_pressed = cast(u32) down;
+    if !Input.events_this_frame.allocator.proc Input.events_this_frame.allocator = context.default_allocator;
+
     Basic.array_add(*Input.events_this_frame, event);
 }
