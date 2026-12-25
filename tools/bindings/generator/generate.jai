@@ -310,23 +310,6 @@ MODULES :: Module.[
         preamble = "libmbedtls :: #library,system \"mbedtls\";\n#if OS == .WINDOWS {\n    link_bcrypt :: #library,system,link_always \"bcrypt\"; @native(external)\n    link_ws2_32 :: #library,system,link_always \"ws2_32\"; @native(external)\n}",
     },
     .{
-        name = "freetype",
-        headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
-        includes = .["freetype/include"],
-        library = "libfreetype",
-        // The face is the one parameter of the `FT_HAS_*` macros, which only read a member of it.
-        function_macros = true,
-        function_macro_types = .[
-            .{ name = "FT_HAS_KERNING", parameters = .["FT_Face"], result = "bool" },
-            .{ name = "FT_HAS_COLOR", parameters = .["FT_Face"], result = "bool" },
-        ],
-        // On Linux `ptrdiff_t` and the other system types the declarations name are the ones of the CPU's headers.
-        linux_bind_referenced_types = true,
-        linux_preamble = "#import \"Math\";\nlibfreetype :: #library,system \"freetype\";",
-        pointer_difference = true,
-        preamble = "#import \"Math\";\nlibfreetype :: #library,system \"freetype\";",
-    },
-    .{
         name = "harfbuzz",
         headers = .["harfbuzz/src/hb.h"],
         library = "libharfbuzz",

@@ -177,7 +177,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add gl@<version>` also changes the version the `GL` module gives.
 - `jacket dep add curl@<version>` also changes the version the `Curl` module gives.
 - **Breaking:** `Curl` on Linux has an opaque `FILE` and no glibc `_IO_` records.
-- `jacket dep add` also changes the version of the `lz4`, `meshoptimizer`, `MojoShader`, `pl_mpeg`, `stb_image` and `stb_vorbis` modules.
+- `jacket dep add` also changes the version of the `freetype`, `lz4`, `meshoptimizer`, `MojoShader`, `pl_mpeg`, `stb_image` and `stb_vorbis` modules.
 - `jacket dep add sdl2@<version>` also changes the version the `SDL` module gives; it links the system's SDL2.
 - **Breaking:** `SDL` drops five sdl2-compat `SDL_HINT_` constants and the C headers' build settings.
 - `jacket dep add vulkan@<version>` also changes the version the `Vulkan` module gives.

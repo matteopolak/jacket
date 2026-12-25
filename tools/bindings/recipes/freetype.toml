@@ -52,6 +52,11 @@ function-macro-types = [
     { name = "FT_HAS_COLOR", parameters = ["FT_Face"], result = "bool" },
 ]
 
+# The headers as Windows reads them, on a machine that has no Windows SDK.
+[bindings.system-headers]
+file = "system.h"
+names = ["limits.h", "setjmp.h", "stdarg.h", "stddef.h", "stdio.h", "stdlib.h", "string.h"]
+
 [build]
 exports = ["FT_", "TT_"]
 include = ["include"]

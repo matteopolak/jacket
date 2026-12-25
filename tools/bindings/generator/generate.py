@@ -76,7 +76,6 @@ def ios_target(cpu='arm64', simulator=False):
 MODULES = {
     'rpmalloc': ['rpmalloc'],
     'mbedtls': ['mbedtls'],
-    'freetype': ['freetype', 'debian_sysroot'],
     'harfbuzz': ['harfbuzz'],
     'DirectSound': ['mingw_w64'],
     'dxgi': ['mingw_w64'],
@@ -179,7 +178,7 @@ SYSTEM_PARTS = {
 # Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
 # for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
 # targets have layouts of their own.
-CPU_MERGED = {'Windows', 'freetype', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS}
+CPU_MERGED = {'Windows', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -299,7 +298,7 @@ def os_reading(windows_prefix):
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'freetype', 'nvidia_aftermath', 'ImGui'}
+WINDOWS = {'nvidia_aftermath', 'ImGui'}
 
 # C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
 MSVC_CXX = {'ImGui'}
@@ -340,16 +339,15 @@ LINUX_CPUS = {
     's390x': ('s390x-unknown-linux-gnu', 's390x-linux-gnu', []),
 }
 
-# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `freetype` has
-# no other file; `freetype`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'freetype', 'ImGui', 'nvidia_aftermath'}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'freetype': 'freetype', 'ImGui': 'ImGui',
+# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
+HOST_AND_LINUX = {'ImGui', 'nvidia_aftermath'}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'ImGui': 'ImGui',
                  'nvidia_aftermath': 'nvidia_aftermath'}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
 # Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
 # against the C library header of tools/native_libs/wasm, with the defines of the library's `wasm` section.
-WASM_MODULES = {'freetype': 'freetype', 'harfbuzz': 'harfbuzz'}
+WASM_MODULES = {'harfbuzz': 'harfbuzz'}
 WASM_SUPPORT = ROOT / 'tools' / 'native_libs' / 'wasm'
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the

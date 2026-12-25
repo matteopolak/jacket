@@ -64,7 +64,10 @@ pub(super) const SHIPPED: &[Shipped] = &[
     (
         "freetype",
         include_str!("../../../../tools/bindings/recipes/freetype.toml"),
-        &[],
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/freetype/system.h"),
+        )],
     ),
     (
         "gl",
