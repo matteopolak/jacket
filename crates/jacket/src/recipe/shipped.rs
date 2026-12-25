@@ -382,7 +382,10 @@ pub(super) const SHIPPED: &[Shipped] = &[
     (
         "stb_vorbis",
         include_str!("../../../../tools/bindings/recipes/stb_vorbis.toml"),
-        &[],
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/stb_vorbis/system.h"),
+        )],
     ),
     (
         "tracy",

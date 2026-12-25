@@ -62,6 +62,7 @@ LIBRARIES = {
     "lz4": Default("lz4", wasm=True),
     "pl_mpeg": Default("pl_mpeg", wasm=True),
     "stb_image": Default("stb_image", ("windows",), True),
+    "stb_vorbis": Default("stb_vorbis", ("windows",), True),
     "stb_image_resize": Default("stb_image_resize", ("windows",)),
     "stb_image_write": Default("stb_image_write"),
     "xxhash": Default("xxhash070", ("windows",)),

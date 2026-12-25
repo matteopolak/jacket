@@ -32,3 +32,7 @@ defines = ["STB_VORBIS_NO_STDIO"]
 
 [build.wasm]
 defines = ["STB_VORBIS_NO_STDIO"]
+
+[bindings.system-headers]
+file = "system.h"
+names = ["stdint.h", "stdio.h", "stdlib.h"]

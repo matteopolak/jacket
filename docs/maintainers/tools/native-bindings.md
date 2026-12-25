@@ -1,10 +1,10 @@
 # C library bindings
 
-The stdlib modules that bind a C library (lz4, the stb libraries, meshoptimizer, MojoShader) have a `declarations.jai` that `stdlib/Bindings_Generator` writes from the library's public headers. The headers come from pinned, hash-checked sources:
+The stdlib modules that bind a C library (meshoptimizer, MojoShader) have a `declarations.jai` that `stdlib/Bindings_Generator` writes from the library's public headers. The headers come from pinned, hash-checked sources:
 
 - Every source is pinned in `tools/bindings/sources.json` ([header sources](#header-sources)). A library the release builds uses the pin its build uses, so its bindings describe the same version that ships (native libraries).
 
-`stb_image_resize`, `stb_image_write` and `xxHash` are small hand-written modules around `Extensions/Bindings/<Name>`, whose default declarations are in `bindings/any`. The [recipe](../../tools/recipes.md) of each writes them: `python3 tools/bindings/default_declarations.py xxhash`. `Extensions/Allocators` imports `Extensions/Bindings/Mimalloc` the same way.
+`lz4`, `pl_mpeg`, `stb_image`, `stb_image_resize`, `stb_image_write`, `stb_vorbis` and `xxHash` are small hand-written modules around `Extensions/Bindings/<Name>`, whose default declarations are in `bindings/any`. The [recipe](../../tools/recipes.md) of each writes them: `python3 tools/bindings/default_declarations.py xxhash`. A recipe whose header needs types from the C library has a stand-in for it (`[bindings.system-headers]`), so any machine writes its Windows file. `Extensions/Allocators` imports `Extensions/Bindings/Mimalloc` the same way.
 
 Each generated file starts with the pins it came from. Edit the generator, never the file.
 
