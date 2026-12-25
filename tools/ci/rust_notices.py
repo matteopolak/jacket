@@ -4,7 +4,8 @@
 Starting from the packages of the tools an archive ships (`jacket`, `jaic-cli` for `jaic`, `jailint`,
 `jai-language-server` and `jaic-backend`), it follows normal dependencies in `cargo metadata`, reads the license files that
 each crate carries, and writes one text with each distinct license text once, followed by the crates
-it covers. A crate that carries no license file is listed with its declared license expression.
+it covers. A crate that carries no license file and offers Apache-2.0 gets the toolchain's copy of that
+text; any other such crate fails the run, since the release would ship it without its terms.
 
     python3 tools/ci/rust_notices.py --output jacket-linux-x64/THIRD_PARTY_RUST.txt
 
@@ -81,6 +82,21 @@ def license_files(package):
     )
 
 
+def offers_apache(package):
+    """Whether Apache-2.0 alone satisfies the declared license.
+
+    >>> offers_apache({"license": "MIT OR Apache-2.0"}), offers_apache({"license": "Apache-2.0 AND MIT"})
+    (True, False)
+    """
+    declared = package.get("license") or ""
+    return "Apache-2.0" in declared and " AND " not in declared
+
+
+def textless(packages):
+    """The packages that carry no license file and whose text the toolchain cannot supply."""
+    return [p for p in packages if not license_files(p) and not offers_apache(p)]
+
+
 def standard_library(sysroot, version):
     """The entry of the standard library, which every binary links: its texts come from the toolchain's `rustc`
     component. It and the crates built into it offer Apache-2.0; `core` also holds Unicode's data."""
@@ -107,6 +123,8 @@ def render(packages, subject="the jacket tools", standard=None):
         texts = [
             f.read_text(encoding="utf-8", errors="replace") for f in license_files(package)
         ]
+        if not texts and standard and offers_apache(package):
+            texts = standard[2][:1]
         declared = package.get("license") or package.get("license_file")
         entries.append((package["name"], package["version"], texts, declared))
     return render_texts(entries, subject)
@@ -198,6 +216,9 @@ def main():
             file=sys.stderr,
         )
         sys.exit(1)
+    lacking = textless(packages)
+    if lacking:
+        sys.exit("no license text for " + ", ".join(f"{p['name']} {p['version']} ({p['license']})" for p in lacking))
     if not args.check:
         if not args.output:
             parser.error("--output is required without --check")

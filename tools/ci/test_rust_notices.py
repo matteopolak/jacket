@@ -72,12 +72,20 @@ class NoticeTests(unittest.TestCase):
         self.assertIn("Used by: a 1.0.0, b 1.0.0", text)
         self.assertIn("Used by: c 1.0.0", text)
 
-    def test_a_crate_without_a_license_file_is_listed_with_its_declared_license(self):
+    def test_a_crate_without_a_license_file_gets_the_apache_text_it_offers(self):
+        standard = ("Rust standard library", "1.2.3", ["Apache License\nthe whole text", "Unicode"], None)
         with tempfile.TemporaryDirectory() as folder:
-            packages = [crate(folder, "bare", {"README.md": "x"}, "Apache-2.0")]
-            text = notices.render(packages)
-            self.assertIn("bare 1.0.0: Apache-2.0", text)
-            self.assertEqual(notices.undeclared(packages), [])
+            packages = [crate(folder, "bare", {"README.md": "x"}, "MIT OR Apache-2.0")]
+            text = notices.render(packages, standard=standard)
+            self.assertIn("Used by: Rust standard library 1.2.3, bare 1.0.0", text)
+            self.assertNotIn("carry no license file", text)
+            self.assertEqual(notices.textless(packages), [])
+
+    def test_a_crate_whose_license_text_cannot_be_supplied_is_reported(self):
+        with tempfile.TemporaryDirectory() as folder:
+            packages = [crate(folder, name, {"README.md": "x"}, declared)
+                        for name, declared in (("mit", "MIT"), ("both", "Apache-2.0 AND MIT"), ("fine", "Apache-2.0"))]
+            self.assertEqual([p["name"] for p in notices.textless(packages)], ["mit", "both"])
 
     def test_a_crate_with_no_license_at_all_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:
