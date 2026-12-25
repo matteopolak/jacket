@@ -171,22 +171,16 @@ impl Compiler {
                 _ => None,
             };
 
-            // Any other declared type rejects an argument of a type it does not accept, so
-            // overloads `($c: A)` and `($c: B)` of distinct types tell their arguments apart.
-            if scalar_declared.is_none()
+            // Any other argument is rejected by a declared type that does not accept it, as a
+            // normal parameter does: a type is no `u64`, and overloads `($c: A)` and `($c: B)` of
+            // distinct types tell their arguments apart.
+            let converted = scalar_declared.is_some() && matches!(&op, Operand::Const { .. });
+
+            if !converted
                 && arg.op.is_some()
-                && matches!(
-                    &op,
-                    Operand::Const {
-                        value: Value::Bytes(_) | Value::Int(_) | Value::Float(..),
-                        ..
-                    }
-                )
                 && let Some(t) = &param.ty
                 && !procs::has_poly(t)
                 && let Ok(dt) = self.eval_type(type_scope, t)
-                && dt != TypeId::TYPE
-                && dt != TypeId::CODE
             {
                 st.cost += self.arg_cost(arg, dt, false)?;
             }

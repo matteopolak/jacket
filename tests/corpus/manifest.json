@@ -4383,6 +4383,48 @@
       }
     },
     {
+      "id": "baked-number-parameter-given-type",
+      "source": "negative/baked-number-parameter-given-type.jai",
+      "sha256": "5fffffb7e9a6817e596230f58813c9e685287bb4d7a3d6d528aaac1df014144f",
+      "suite": "negative",
+      "feature": "a type is no value of a constant number parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "does not match parameter type",
+        "code": "call-mismatch"
+      }
+    },
+    {
+      "id": "baked-type-parameter-given-number",
+      "source": "negative/baked-type-parameter-given-number.jai",
+      "sha256": "23041efd62bb91e96ae887bec426055bb68ef98417d83e8d74df71706b11f2a2",
+      "suite": "negative",
+      "feature": "a number is no value of a `$T: Type` parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "does not match parameter type",
+        "code": "call-mismatch"
+      }
+    },
+    {
+      "id": "baked-string-parameter-given-procedure",
+      "source": "negative/baked-string-parameter-given-procedure.jai",
+      "sha256": "b974a54760b8f42f29b93bab72aa9a9519922cb6691e83db2377ff59e16d6ec5",
+      "suite": "negative",
+      "feature": "a procedure is no value of a constant string parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "does not match parameter type",
+        "code": "call-mismatch"
+      }
+    },
+    {
       "id": "library-not-at-top-level",
       "source": "negative/library-not-at-top-level.jai",
       "sha256": "84891d31460b6581b858b77fabb461d5bc387f476abd30d94fd81753b9505639",
