@@ -709,6 +709,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Linux with ALSA, sound that runs dry for a moment goes on without an error.
 - Programs that print or allocate are smaller, and `print` and hash tables are faster.
 - `pow` with a negative whole exponent rounds once, so `pow(10.0, -22.0)` is `1.0e-22`.
+- `Extensions/Terminal` supports insert mode, tab stops a program sets, and turning line wrapping off.
 
 #### Bindings
 

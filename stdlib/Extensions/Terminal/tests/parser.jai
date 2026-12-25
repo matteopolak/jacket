@@ -455,3 +455,66 @@ line_drawing_characters_are_drawn :: () {
     feed(*g, "\x1bcq\x0eq");
     expect_row(*g, 0, "qq      ");
 } @test
+
+// Ours: HTS, TBC and CHT (ECMA-48 ESC H, CSI g and CSI I) set, clear and use tab stops.
+tab_stops_can_be_set_and_cleared :: () {
+    g := make_grid(20, 1);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b[1;4H\x1bH\r\t");
+    expect_equal(g.x, 3);
+    feed(*g, "\t");
+    expect_equal(g.x, 8);
+    feed(*g, "\r\x1b[3I");
+    expect_equal(g.x, 16);
+    feed(*g, "\x1b[2Z");
+    expect_equal(g.x, 3);
+
+    // The stop under the cursor, then all of them. A wider screen has the usual ones in its new columns.
+    feed(*g, "\x1b[g\r\t");
+    expect_equal(g.x, 8);
+    feed(*g, "\x1b[3g\r\t");
+    expect_equal(g.x, 19);
+    resize_grid(*g, 30, 1);
+    feed(*g, "\r\t");
+    expect_equal(g.x, 24);
+    feed(*g, "\x1bc\t");
+    expect_equal(g.x, 8);
+} @test
+
+// Ours: IRM (ECMA-48 CSI 4 h) makes a character move the rest of its line right, wide characters whole.
+insert_mode_moves_the_line :: () {
+    g := make_grid(6, 1);
+
+    defer free_grid(*g);
+    feed(*g, "abcd\r\x1b[4hXY");
+    expect_row(*g, 0, "XYabcd");
+    feed(*g, "\x1b[4lZ");
+    expect_row(*g, 0, "XYZbcd");
+    feed(*g, "\x1b[1;1H\x1b[4h世");
+    expect_row(*g, 0, "世XYZb");
+} @test
+
+// Ours: DECAWM (CSI ? 7 l) keeps writing in the last column.
+without_autowrap_the_last_column_is_overwritten :: () {
+    g := make_grid(4, 2);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b[?7labcdef");
+    expect_row(*g, 0, "abcf");
+    expect_row(*g, 1, "    ");
+    feed(*g, "世");
+    expect_row(*g, 0, "ab世");
+    feed(*g, "\x1b[?7h\rabcdef");
+    expect_row(*g, 1, "ef  ");
+} @test
+
+// Ours: DECSC (ESC 7) keeps the colours and styles with the cursor.
+a_saved_cursor_keeps_its_style :: () {
+    g := make_grid(4, 1);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b[1;31m\x1b7\x1b[0m\x1b8a\x1b[0mb");
+    expect(g.cells[0].attr.bold && !g.cells[1].attr.bold);
+    expect(g.cells[0].attr.fg != g.cells[1].attr.fg);
+} @test

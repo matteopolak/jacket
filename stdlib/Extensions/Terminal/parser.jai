@@ -55,7 +55,7 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
 
     if action.kind == .EXECUTE {
         if byte == 8 g.x = max(0, g.x - 1);
-        if byte == 9 g.x = min(g.cols - 1, (g.x / 8 + 1) * 8);
+        if byte == 9 g.x = tab_stop_after(g, 1);
         if byte == 10 || byte == 11 || byte == 12 linefeed(g);
         if byte == 13 g.x = 0;
         if byte == 14 g.charsets |= SHIFTED_OUT;
@@ -114,6 +114,8 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
         } else if byte == #char "E" {
             g.x = 0;
             linefeed(g);
+        } else if byte == #char "H" {
+            g.tab_stops[g.x] = true;
         } else if byte == #char "M" {
             g.wrap_pending = false;
             if g.y == g.top scroll_down(g);
@@ -129,6 +131,7 @@ save_cursor :: (g: *Grid) {
     g.save_y = g.y;
     g.save_wrap = g.wrap_pending;
     g.save_charsets = g.charsets;
+    g.save_attr = g.attr;
 }
 
 restore_cursor :: (g: *Grid) {
@@ -136,6 +139,7 @@ restore_cursor :: (g: *Grid) {
     g.y = min(g.save_y, g.rows - 1);
     g.wrap_pending = g.save_wrap;
     g.charsets = g.save_charsets;
+    g.attr = g.save_attr;
 }
 
 // RIS: both screens blank, and everything a program can set back to how a new grid has it. The scrollback,
@@ -153,6 +157,9 @@ reset_screen :: (g: *Grid) {
     g.x = 0;
     g.y = 0;
     g.wrap_pending = false;
+    g.autowrap = true;
+    g.insert_mode = false;
+    set_default_tab_stops(g, 0);
     g.charsets = 0;
     g.top = 0;
     g.bottom = g.rows - 1;
@@ -164,6 +171,43 @@ reset_screen :: (g: *Grid) {
 
     for *g.saved it.* = .{};
     for y: 0..g.rows - 1 clear_row(g, y);
+}
+
+// The column of the `count`-th tab stop after the cursor, or the last column.
+tab_stop_after :: (g: *Grid, count: int) -> int {
+    left := count;
+
+    for x: g.x + 1..g.cols - 1 {
+        if !g.tab_stops[x] continue;
+        left -= 1;
+        if left == 0 return x;
+    }
+
+    return g.cols - 1;
+}
+
+// The column of the `count`-th tab stop before the cursor, or the first column.
+tab_stop_before :: (g: *Grid, count: int) -> int {
+    left := count;
+
+    for < x: 0..g.x - 1 {
+        if !g.tab_stops[x] continue;
+        left -= 1;
+        if left == 0 return x;
+    }
+
+    return 0;
+}
+
+// Moves the cells from the cursor on `n` columns to the right; those pushed past the end of the line are lost.
+insert_blanks :: (g: *Grid, n: int) {
+    base := g.y * g.cols;
+    count := min(n, g.cols - g.x);
+
+    for < x: g.x + count..g.cols - 1 g.cells[base + x] = g.cells[base + x - count];
+    for x: g.x..g.x + count - 1 g.cells[base + x] = .{ attr = g.attr };
+
+    repair_row(g, g.y);
 }
 
 // Relative moves stop at a scroll region's margin unless the cursor is already past it.
@@ -220,9 +264,19 @@ csi :: (g: *Grid, final: u8, repeated: u32) {
         case #char "F";
             g.y = up(g, n);
             g.x = 0;
-        case #char "Z";
-            // Back to the n-th tab stop before the cursor; stops are every eight columns.
-            g.x = max(0, ((g.x + 7) / 8 - n) * 8);
+        case #char "I"; g.x = tab_stop_after(g, n);
+        case #char "Z"; g.x = tab_stop_before(g, n);
+        case #char "g";
+            if g.params[0] == 0 g.tab_stops[g.x] = false;
+
+            if g.params[0] == 3 {
+                for *g.tab_stops it.* = false;
+            }
+        case #char "h"; #through;
+        case #char "l";
+            for 0..g.param_count - 1 {
+                if g.params[it] == 4 g.insert_mode = final == #char "h";
+            }
         case #char "G"; g.x = min(g.cols - 1, n - 1);
         case #char "d"; g.y = min(g.rows - 1, n - 1);
         case #char "H"; #through;
@@ -254,18 +308,13 @@ csi :: (g: *Grid, final: u8, repeated: u32) {
             for x: start..end erase_cell(g, x, g.y);
         case #char "X";
             for x: g.x..min(g.cols - 1, g.x + n - 1) erase_cell(g, x, g.y);
-        case #char "@"; #through;
+        case #char "@"; insert_blanks(g, n);
         case #char "P";
             n = min(n, g.cols - g.x);
             base := g.y * g.cols;
 
-            if final == #char "@" {
-                for < x: g.x + n..g.cols - 1 g.cells[base + x] = g.cells[base + x - n];
-                for x: g.x..g.x + n - 1 g.cells[base + x] = .{ attr = g.attr };
-            } else {
-                for x: g.x..g.cols - n - 1 g.cells[base + x] = g.cells[base + x + n];
-                for x: g.cols - n..g.cols - 1 g.cells[base + x] = .{ attr = g.attr };
-            }
+            for x: g.x..g.cols - n - 1 g.cells[base + x] = g.cells[base + x + n];
+            for x: g.cols - n..g.cols - 1 g.cells[base + x] = .{ attr = g.attr };
 
             repair_row(g, g.y);
         case #char "L"; #through;
@@ -306,6 +355,7 @@ set_private_modes :: (g: *Grid, enabled: bool) {
     for i: 0..g.param_count - 1 {
         p := g.params[i];
         if p == 1 g.application_cursor = enabled;
+        if p == 7 g.autowrap = enabled;
         if p == 2004 g.bracketed = enabled;
         if p == 25 g.cursor_visible = enabled;
         if p == 12 g.cursor_blink = enabled;

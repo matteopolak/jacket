@@ -86,6 +86,7 @@ Grid :: struct {
     save_x: int;
     save_y: int;
     save_wrap: bool; // `wrap_pending` as saved with the cursor
+    save_attr: Attr;
     primary_x: int;
     primary_y: int;
     primary_wrap: bool;
@@ -100,6 +101,9 @@ Grid :: struct {
     cursor_shape: Cursor_Shape;
     cursor_blink: bool = true;
     wrap_pending: bool;
+    autowrap: bool = true; // whether a character past the last column goes to the next line
+    insert_mode: bool; // whether a character moves the rest of its line right
+    tab_stops: [] bool; // one for each column
     charsets: u8; // `G0_LINES`, `G1_LINES` and `SHIFTED_OUT`
     save_charsets: u8;
     primary_charsets: u8;

@@ -17,6 +17,8 @@ make_grid :: (cols: int, rows: int) -> Grid {
     g.parser.options.max_param_value = 1000000;
     g.cells = NewArray(cols * rows, Cell);
     g.saved = NewArray(cols * rows, Cell);
+    g.tab_stops = NewArray(cols, bool);
+    set_default_tab_stops(*g, 0);
 
     return g;
 }
@@ -37,6 +39,7 @@ make_grid :: (cols: int, rows: int) -> Grid {
 free_grid :: (g: *Grid) {
     array_free(g.cells);
     array_free(g.saved);
+    array_free(g.tab_stops);
     array_free(g.history);
     array_free(g.replies);
     free(g.title);
@@ -44,6 +47,11 @@ free_grid :: (g: *Grid) {
 }
 
 #scope_module
+
+// A tab stop every eight columns, from column `first` on.
+set_default_tab_stops :: (g: *Grid, first: int) {
+    for x: first..g.tab_stops.count - 1 g.tab_stops[x] = x % 8 == 0;
+}
 
 // What erasing leaves behind: a space in the current colours, with no text style.
 blank_cell :: (g: *Grid) -> Cell {
@@ -136,9 +144,15 @@ put_code :: (g: *Grid, code: u32) {
     if width == 0 return;
 
     if g.wrap_pending || g.x + width > g.cols {
-        g.x = 0;
-        linefeed(g);
+        if g.autowrap {
+            g.x = 0;
+            linefeed(g);
+        } else {
+            g.x = g.cols - width;
+        }
     }
+
+    if g.insert_mode insert_blanks(g, width);
 
     erase_cell(g, g.x, g.y);
     if width == 2 erase_cell(g, g.x + 1, g.y);
@@ -150,7 +164,7 @@ put_code :: (g: *Grid, code: u32) {
     g.x += width;
     if g.x >= g.cols {
         g.x = g.cols - 1;
-        g.wrap_pending = true;
+        g.wrap_pending = g.autowrap;
     }
 }
 
@@ -200,6 +214,16 @@ resize_grid :: (g: *Grid, cols: int, rows: int) {
         g.history = type_of(g.history).{};
         g.history_head = 0;
     }
+
+    tab_stops := NewArray(cols, bool);
+    kept := min(cols, g.tab_stops.count);
+
+    memcpy(tab_stops.data, g.tab_stops.data, kept * size_of(bool));
+
+    array_free(g.tab_stops);
+
+    g.tab_stops = tab_stops;
+    set_default_tab_stops(g, kept);
 
     g.cells = cells;
     g.saved = saved;
