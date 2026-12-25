@@ -1,0 +1,95 @@
+// test: only(.LINUX, .MACOS, mode = .NATIVE) args("$TEMP")
+// The jaifmt command as a shell runs it: which files it writes and how, and which settings it reads. The program is
+// the test and, with JAIFMT_TEST_CHILD set, jaifmt itself.
+#import "Basic";
+#import "String";
+#import "File";
+POSIX :: #import "POSIX";
+P :: #import "Process";
+S :: #import "System";
+Environment :: #import "Extensions/System";
+Jaifmt :: #import,file "../main.jai";
+
+MESSY :: "f::(){x:=1;}\n";
+TIDY :: "f :: () {\n    x := 1;\n}\n";
+
+main :: () {
+    if Environment.environment_variable("JAIFMT_TEST_CHILD").count {
+        Jaifmt.main();
+        return;
+    }
+
+    POSIX.setenv("JAIFMT_TEST_CHILD", "1", 1);
+    POSIX.setenv("JAIFMT", to_c_string(S.get_path_of_running_executable()), 1);
+
+    arguments := get_command_line_arguments();
+
+    defer free(arguments.data);
+
+    root := trim_right(arguments[1], "/");
+
+    replaces_the_file_whole(tprint("%/whole", root));
+    print("ok\n");
+}
+
+// Runs `script` with `sh` in `directory`, where `$JAIFMT` is the command.
+run :: (directory: string, script: string) -> status: s32, output: string, errors: string {
+    result, output, errors, timed_out := P.run_command("/bin/sh", "-c", script, working_directory = directory, capture_and_return_output = true);
+
+    assert(result.type == .EXITED && !timed_out, "`%` did not end by itself: %", script, result);
+
+    return result.exit_code, output, errors;
+}
+
+expect :: (directory: string, script: string, status: s32, output := "") {
+    got, text, errors := run(directory, script);
+
+    assert(got == status && text == output, "`%` exits with % and prints \"%\"\n%", script, got, text, errors);
+}
+
+put :: (directory: string, name: string, text: string) {
+    path := tprint("%/%", directory, name);
+
+    assert(make_directory_if_it_does_not_exist(path_strip_filename(path), recursive = true), "%", path);
+    assert(write_entire_file(path, text), "%", path);
+}
+
+expect_file :: (directory: string, name: string, text: string) {
+    found, ok := read_entire_file(tprint("%/%", directory, name));
+
+    assert(ok && found == text, "% holds \"%\"", name, found);
+}
+
+// A write that cannot finish leaves the old text. One that does keeps the permissions and a symbolic link, and is a new
+// file: another hard link to the old one still has the old text.
+replaces_the_file_whole :: (directory: string) {
+    builder: String_Builder;
+
+    for 1..400 print_to_builder(*builder, "value_%::%;\n", it, it);
+
+    big := builder_to_string(*builder);
+
+    put(directory, "full/big.jai", big);
+    // The file size limit stops the write part way, as a full disk does.
+    expect(directory, "trap '' XFSZ; ulimit -f 1; \"$JAIFMT\" full/big.jai", 2);
+    expect_file(directory, "full/big.jai", big);
+    expect(directory, "ls -A full", 0, "big.jai\n");
+
+    put(directory, "real/a.jai", MESSY);
+    expect(directory, "chmod 640 real/a.jai && ln real/a.jai old.jai && ln -s real/a.jai link.jai", 0);
+    expect(directory, "\"$JAIFMT\" link.jai", 0);
+    expect_file(directory, "real/a.jai", TIDY);
+    expect_file(directory, "old.jai", MESSY);
+    expect(directory, "test -L link.jai && ls -l real/a.jai | cut -c1-10", 0, "-rw-r-----\n");
+
+    // A read-only file is not written, though its folder would allow the replacement. The superuser may write any file.
+    put(directory, "locked.jai", MESSY);
+
+    if run(directory, "chmod 444 locked.jai; test -w locked.jai") != 0 {
+        expect(directory, "\"$JAIFMT\" locked.jai", 2);
+        expect_file(directory, "locked.jai", MESSY);
+    }
+}
+
+//= stdout
+//| ok

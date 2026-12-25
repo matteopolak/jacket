@@ -36,6 +36,8 @@ Exit status:
 
 `--check` lists `path:line` on standard output. When anything would change, it also prints a hint with the rules page (`RULES_URL` in `jaifmt/main.jai`) on standard error. `-v` links the `max-width` page next to long lines. Colour follows `NO_COLOR`, `FORCE_COLOR` and `CLICOLOR_FORCE`.
 
+A file is replaced only once its new text is on disk in full, so an interrupted run or a full disk leaves the old one. Its permissions stay, and a symbolic link still leads to the same file.
+
 Files are formatted in parallel, one worker per logical core. `-j N` sets the worker count, and `-j 1` stays on one thread. Output, totals and exit status are the same for any `-j`, because the main thread reports results in sorted path order.
 
 ## Lists
