@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "d2ec8ef27dfc84ec96bba2f91183f857c00e537f59132e19c7f0ddd345dc3635",
   "sql": "select \"id\", \"book_id\", \"member_id\", \"due\", \"returned\" from \"public\".\"loans\" where ((select \"name\" from \"public\".\"members\" as orm_r0 where orm_r0.\"id\" = \"public\".\"loans\".\"member_id\") = $1 )",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

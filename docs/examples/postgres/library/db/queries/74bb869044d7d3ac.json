@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "74bb869044d7d3ac5814ff7bf8f7d04c354462a938d7721afa165b3aa747ce53",
   "sql": "insert into loans (book_id, member_id, due) values ($1, $2, $3) returning id",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "16ffd18bb5385f4c3217b7acc7eaafa018fceafc5287be82b74a23311bb0ab98",
   "sql": "delete from \"public\".\"members\" where (\"name\" = 'Nobody')",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

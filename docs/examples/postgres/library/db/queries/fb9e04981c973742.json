@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "fb9e04981c9737421573f73c8617d7cd456389ff4ee5fe3c9a1d63e27acdefc8",
   "sql": "select \"id\", \"name\" from \"public\".\"members\" order by \"id\"",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "ca0d167e25138c600a4c02ab22fbc198c2a6d8da437a3f7bef02c44f223e6f9a",
   "sql": "select count(*) as n from books",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

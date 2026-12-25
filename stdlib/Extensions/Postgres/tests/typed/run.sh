@@ -49,9 +49,9 @@ JACKET_PG_OFFLINE=1 DATABASE_URL='' "$jaic" "$project/queries.jai" -exe "$work/q
 expect_ok "$work/queries" "offline queries"
 
 # 2b. An entry written by another format is a miss: an error offline, described again online.
-grep -q '"format": 1' "$project"/db/queries/*.json || fail "entries do not record their format"
+grep -q '"format": 2' "$project"/db/queries/*.json || fail "entries do not record their format"
 for entry in "$project"/db/queries/*.json; do
-    sed 's/"format": 1/"format": 0/' "$entry" > "$entry.tmp" && mv "$entry.tmp" "$entry"
+    sed 's/"format": 2/"format": 0/' "$entry" > "$entry.tmp" && mv "$entry.tmp" "$entry"
 done
 if JACKET_PG_OFFLINE=1 DATABASE_URL='' "$jaic" "$project/queries.jai" -exe "$work/old_format" > "$work/out" 2>&1; then fail "entries of another format were used"; fi
 grep -q "JACKET_PG_OFFLINE" "$work/out" || fail "the old format error does not name the setting"

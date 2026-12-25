@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "5022a4278d96bc9f049fa29d3c27ca15d2f1e376834c2f605506e640fa4dc2c2",
   "sql": "select title, subtitle from books where author like $1",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

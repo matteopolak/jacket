@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "528b98ce816dd89c18ec37ff0bdfec20f0f59a2788a9b000582b0364ef5de2f9",
   "sql": "select * from books where id = $1",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "74bd9186b0ebf831bea5d56151f96c9a863297ab968f03eb8b60df4139fe1fc3",
   "sql": "select title from books",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

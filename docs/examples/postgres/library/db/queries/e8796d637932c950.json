@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "e8796d637932c9504c9dd9d3de44e68f409f52fa8aa769c2a050d366f7c004a8",
   "sql": "update \"public\".\"loans\" set \"due\" = (\"due\" + 14) where (\"id\" = $1 ::int8 )",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

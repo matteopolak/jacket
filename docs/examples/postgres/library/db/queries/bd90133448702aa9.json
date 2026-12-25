@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "bd90133448702aa919137579df457ba3280463bc9c8136d9939d854e7d0300da",
   "sql": "select \"id\", \"book_id\", \"member_id\", \"due\", \"returned\" from \"public\".\"loans\" where ($1 ::bool  or (\"member_id\" = $2 ::int8 )) order by \"id\"",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

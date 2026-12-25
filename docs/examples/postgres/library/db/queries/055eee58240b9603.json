@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "055eee58240b9603fda51648c8f9a6eaea552b7c5dfb3df95431161d8b466204",
   "sql": "insert into \"public\".\"loans\" (\"book_id\", \"member_id\", \"due\", \"returned\") values ($1::int8, $2::int8, $3::date, $4::date) returning \"id\", \"book_id\", \"member_id\", \"due\", \"returned\"",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

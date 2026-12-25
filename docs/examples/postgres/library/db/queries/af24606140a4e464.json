@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "af24606140a4e46488585a3da4d297b1e73344dd7f8f247273f55c2110c719ab",
   "sql": "        select b.title, m.name as borrower, l.due\n          from books b\n          left join loans l on l.book_id = b.id and l.returned is null\n          left join members m on m.id = l.member_id\n         order by b.id\n",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

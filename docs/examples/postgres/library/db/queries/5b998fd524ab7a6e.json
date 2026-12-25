@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "5b998fd524ab7a6e4064aedc4a6b2e64edccd3a4bc80ce1a4a82cacfacb1168d",
   "sql": "select \"id\", \"title\", \"author\", \"format\", \"subtitle\", \"details\" from \"public\".\"books\" where ((\"title\" ilike $1 ) or (\"format\" = $2 )) order by \"title\"",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

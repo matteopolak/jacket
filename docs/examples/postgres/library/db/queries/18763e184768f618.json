@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "18763e184768f61860c56191fd0145435e57d5d69a9834d579bb7cf9aff2df55",
   "sql": "update members set name = upper(name)",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

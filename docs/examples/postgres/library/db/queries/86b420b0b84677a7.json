@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "86b420b0b84677a708db22221f669fc8b4b41be3b28f2302e085ff6566455062",
   "sql": "select \"id\", \"due\", (select \"name\" from \"public\".\"members\" as orm_r0 where orm_r0.\"id\" = \"public\".\"loans\".\"member_id\") as \"orm__member__name\", (select \"title\" from \"public\".\"books\" as orm_r1 where orm_r1.\"id\" = \"public\".\"loans\".\"book_id\") as \"orm__book__title\" from \"public\".\"loans\" order by \"id\"",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

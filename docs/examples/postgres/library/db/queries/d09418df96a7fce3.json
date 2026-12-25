@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "d09418df96a7fce350e9eae7b1773ac736904394e402b7a027c5d5ad0da1ce12",
   "sql": "select \"title\", \"author\" from \"public\".\"books\" where (((\"details\"->>'pages')::int8 > $1 ::int8 ) and (\"details\" ? 'tags'))",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

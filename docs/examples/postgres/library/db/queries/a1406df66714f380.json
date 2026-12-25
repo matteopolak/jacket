@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "a1406df66714f3808df290c680bc01ac660a67c4bdf38e5f184b0deb1287c592",
   "sql": "select orm_row.\"id\", orm_row.\"book_id\", orm_row.\"member_id\", orm_row.\"due\", orm_row.\"returned\", orm_key.orm__key from \"public\".\"loans\" as orm_row join unnest($1 ::int8[]) with ordinality as orm_key(k0, orm__key) on orm_row.\"member_id\" = orm_key.k0",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

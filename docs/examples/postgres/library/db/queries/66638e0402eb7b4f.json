@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "66638e0402eb7b4f5c763ab4f4cb69e8a0596ab1df109834cff3c7c71a1d32f9",
   "sql": "update loans set due = due + 7 where returned is null",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",

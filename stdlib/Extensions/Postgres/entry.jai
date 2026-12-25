@@ -3,7 +3,7 @@
 //
 // ```
 // {
-//   "format": 1,                     ENTRY_FORMAT; an entry of another format is not read
+//   "format": 2,                     ENTRY_FORMAT; an entry of another format is not read
 //   "id": "9f2c...",                 full SHA-256 of "sql"; the file name is its first 16 digits
 //   "sql": "select ... where u.id = $1",
 //   "schema_hash": "...",            of the migrations that produced the description
@@ -43,7 +43,7 @@ as_bool :: Json_Module.as_bool;
 // description changes shape, or when the placeholder rewrite, the alias syntax or anything else
 // that decides what a statement means does: every entry written before is then a miss, described
 // again when a database is there (or by the pg tool's prepare), and an error offline.
-ENTRY_FORMAT :: 1;
+ENTRY_FORMAT :: 2;
 
 // The JSON document of a cache entry.
 //
