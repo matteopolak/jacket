@@ -300,7 +300,11 @@ draw_dropdown_popup :: (_state: *void) {
 
     r := state.base_rect;
 
-    occluder_start(*state.widget, .{ r.x, r.y, r.w, r.h * cast(float) (state.choices.count + 1) });
+    // The base and its entries, which lie below it, or toward higher y when that is down.
+    covered := Rect.{ r.x, r.y, r.w, r.h * cast(float) (state.choices.count + 1) };
+
+    #if !LEFT_HANDED covered.y -= r.h * cast(float) state.choices.count;
+    occluder_start(*state.widget, covered);
 
     for text, i: state.choices {
         #if LEFT_HANDED r.y += r.h;
@@ -339,26 +343,13 @@ dropdown_deactivate :: (widget: *Active_Widget) {
     state.open = false;
 }
 
-// Draws every popup requested this frame, dropdown lists first and then subwindows, and clears the requests.
+// Draws every popup requested this frame, subwindows first and then dropdown lists, and clears the requests.
 //
 // Call once at the end of the frame, after all other widgets, so that popups appear on top.
 // Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:27:44], [@konnortimmons1297/code_searcher, code_search.jai:812], [@katajisto/trueno, src/editor/editor.jai:88]
 draw_popups :: () {
-    // Lists with a higher `z` are drawn later, so over the others; equal ones stay in the order they were opened.
-    for i: 1..dropdown_popups.count - 1 {
-        j := i;
-
-        while j > 0 && dropdown_popups[j].z < dropdown_popups[j - 1].z {
-            swap(*dropdown_popups[j], *dropdown_popups[j - 1]);
-            j -= 1;
-        }
-    }
-
-    for p: dropdown_popups if p.open draw_dropdown_popup(p);
-
-    dropdown_popups.count = 0;
-
-    // Subwindows are ordered the same way, by `z` and then by when they were added or raised.
+    // Subwindows with a higher `z` are drawn later, so over the others; equal ones stay in the order they were
+    // added or raised.
     for i: 1..subwindow_popups.count - 1 {
         j := i;
 
@@ -371,6 +362,21 @@ draw_popups :: () {
     for w: subwindow_popups if w.wants_draw draw_subwindow(w);
 
     subwindow_popups.count = 0;
+
+    // Lists come last, so that one opened inside a subwindow lies over it. They are ordered the same way, by `z`
+    // and then by when they were opened.
+    for i: 1..dropdown_popups.count - 1 {
+        j := i;
+
+        while j > 0 && dropdown_popups[j].z < dropdown_popups[j - 1].z {
+            swap(*dropdown_popups[j], *dropdown_popups[j - 1]);
+            j -= 1;
+        }
+    }
+
+    for p: dropdown_popups if p.open draw_dropdown_popup(p);
+
+    dropdown_popups.count = 0;
 }
 
 // Starts a region that clips and scrolls its content, and returns its state and the area to lay content in.

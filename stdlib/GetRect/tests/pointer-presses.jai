@@ -17,6 +17,8 @@ main :: () {
     start();
     button_in_subwindow();
     start();
+    dropdown_in_subwindow();
+    start();
     close_button();
     start();
     click_within_a_frame();
@@ -73,6 +75,41 @@ button_in_subwindow :: () {
     }
 
     assert(clicks == 1, "% clicks reached the button inside the subwindow", clicks);
+}
+
+choices := string.["first", "second"];
+selected: s32;
+
+// The open list lies over the subwindow it was opened in.
+dropdown_in_subwindow :: () {
+    info: G.Subwindow_Info;
+    info.rect = .{ 100, 100, 300, 300 };
+    info.draw = (state: *G.Subwindow_State, content: G.Rect, user_data: *void) {
+        G.dropdown(.{ 120, 300, 100, 20 }, choices, *selected);
+    };
+
+    step :: (info: *G.Subwindow_Info) {
+        frame();
+        G.add_subwindow(info);
+        G.draw_popups();
+    }
+
+    position = .{ 170, 310 };
+    step(*info);
+    mouse_button(true);
+    step(*info);
+    mouse_button(false);
+    step(*info);
+    step(*info);
+
+    // The second choice, below the closed control.
+    position = .{ 170, 270 };
+    step(*info);
+    mouse_button(true);
+    step(*info);
+    mouse_button(false);
+    step(*info);
+    assert(selected == 1, "picked %, not the choice under the pointer", selected);
 }
 
 close_button :: () {
