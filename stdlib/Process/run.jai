@@ -30,6 +30,9 @@
 // result, out, err, timed_out = run_command("/jai-doc-no-such-program");
 // assert(result.type == .FAILED_TO_LAUNCH);
 // ```
+// Where the system cannot say how the program ended, as on Unix in a program that ignores `SIGCHLD`, an error is logged
+// and the result is empty (`UNSTARTED`); the output is still returned.
+//
 // Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him-xjpdfu7zjyy, 1:40:21], [@corruptmemory/jai-wayland, first.jai:355], [@gabrielmfern/forbear, build.jai:480]
 run_command :: (args: ..string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED) -> (process_result: Process_Result, output_string := "", error_string := "", timeout_reached := false) {
     process: Process;
@@ -61,17 +64,21 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
     result: Process_Result;
     // Reads left once the program has ended and the time is up: 1 MiB from each pipe, the most one holds by default.
     last_reads := 64;
+    // The system could not say how the program ended: its number may be another program's now, so it is left alone.
+    lost := false;
 
     while true {
-        success, current := get_process_result(*process, 0);
-        if !success {
-            context.logger("process result read failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-            cancel_or_report(*process);
-            break;
+        if !lost {
+            success, current := get_process_result(*process, 0);
+
+            if success result = current;
+            else {
+                lost = true;
+                context.logger("process result read failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+            }
         }
 
-        result = current;
-        finished := result.type == .EXITED || result.type == .SIGNALED;
+        finished := lost || result.type == .EXITED || result.type == .SIGNALED;
         if finished && (!capture_and_return_output || (process.output.eof && process.error.eof)) break;
 
         wait_time: s64 = 20;
@@ -130,20 +137,19 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
 
             if time_up && out_count == 0 && error_count == 0 break;
         } else {
-            success, current = get_process_result(*process, wait_time);
-            if !success {
-                cancel_or_report(*process);
+            success, current := get_process_result(*process, wait_time);
+            if success result = current;
+            else {
+                context.logger("process result read failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+                lost = true;
                 break;
             }
-
-            result = current;
         }
     }
 
     success, terminal := get_process_result(*process, -1);
 
-    assert(success, "process final status unavailable");
-    result = terminal;
+    result = ifx success then terminal else Process_Result.{};
     if capture_and_return_output return result, builder_to_string(*output), builder_to_string(*errors), timed_out;
 
     return result, "", "", timed_out;
