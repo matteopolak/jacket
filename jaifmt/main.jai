@@ -391,9 +391,14 @@ check_ignored :: (file: string, explicit_config: *Format_Config) -> int {
 }
 
 format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
-    source := read_all_stdin();
+    source, read_ok := read_all_stdin();
 
     defer free(source);
+
+    if !read_ok {
+        report_error("could not read standard input", "nothing was formatted");
+        return 2;
+    }
 
     from, to: s64;
 
@@ -436,35 +441,25 @@ format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
     return 0;
 }
 
-// Pipes have no length, so read in chunks until end of input.
-read_all_stdin :: () -> string {
+// Pipes have no length, so read in chunks until end of input. Not ok when a read fails: the text so far is not all of it.
+read_all_stdin :: () -> string, ok: bool {
+    input, failure := Files.standard_input();
+
+    if Files.failed(failure) return "", false;
+
     builder: String_Builder;
     buffer: [65536] u8;
 
     while true {
-        n := read_stdin_chunk(buffer.data, buffer.count);
-        if n <= 0 break;
-        append(*builder, buffer.data, n);
+        count, read_failure := Files.read(*input, buffer);
+
+        if Files.failed(read_failure) return "", false;
+        if !count break;
+
+        append(*builder, buffer.data, count);
     }
 
-    return builder_to_string(*builder);
-}
-
-#if OS == .WINDOWS {
-    Windows :: #import "Windows";
-
-    // A pipe at end of input reports ERROR_BROKEN_PIPE, which ends the loop like a 0 read.
-    read_stdin_chunk :: (buffer: *u8, size: int) -> int {
-        got: u32;
-        if !Windows.ReadFile(Windows.GetStdHandle(Windows.STD_INPUT_HANDLE), buffer, cast(u32) size, *got, null) return -1;
-        return got;
-    }
-} else {
-    POSIX :: #import "POSIX";
-
-    read_stdin_chunk :: (buffer: *u8, size: int) -> int {
-        return POSIX.read(POSIX.STDIN_FILENO, buffer, cast(u64) size);
-    }
+    return builder_to_string(*builder), true;
 }
 
 // The config for files in `directory`: the nearest jacket.toml's `[format]` in it or a parent,

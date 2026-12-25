@@ -31,6 +31,7 @@ main :: () {
     replaces_the_file_whole(tprint("%/whole", root));
     formats_a_file_once(tprint("%/once", root));
     resolves_dots_before_settings(tprint("%/dots", root));
+    reports_unreadable_input(tprint("%/input", root));
     print("ok\n");
 }
 
@@ -115,6 +116,17 @@ resolves_dots_before_settings :: (directory: string) {
     // `..` after a link to a folder is the parent of the folder the link leads to, as for every program.
     expect(directory, "cd a && ln -s ../other/deep link && \"$JAIFMT\" link/../y.jai", 0);
     expect_file(directory, "other/y.jai", "f :: () {\n   x := 1;\n}\n");
+}
+
+// Input that stops on an error is not the whole text, so nothing is printed. Reading a folder is such an error.
+reports_unreadable_input :: (directory: string) {
+    put(directory, "a.jai", MESSY);
+    expect(directory, "\"$JAIFMT\" --stdin < a.jai", 0, TIDY);
+
+    status, output, errors := run(directory, "\"$JAIFMT\" --stdin < .");
+
+    assert(status == 2 && !output.count, "exits with % and prints \"%\"", status, output);
+    assert(begins_with(errors, "error: could not read standard input"), errors);
 }
 
 //= stdout
