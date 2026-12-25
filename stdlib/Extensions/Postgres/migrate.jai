@@ -40,8 +40,8 @@ Migration_Failure :: struct {
 MIGRATIONS_TABLE :: "jacket_migrations";
 
 // The migrations in `folder`, sorted by version, for embedding: `#run load_migrations(...)`.
-// A relative folder starts at the calling file's folder. A badly named file or a repeated version
-// stops the compile.
+// A relative folder starts at the calling file's folder. A badly named file or a repeated version,
+// or a folder that is not there, stops the compile.
 //
 // - folder: the migrations folder.
 // - location: the call site, which a relative `folder` starts from. Leave the default.
@@ -68,6 +68,12 @@ read_migrations :: (folder: string, relative_to := "") -> [] Migration, problem:
     }
 
     migrations: [..] Migration;
+
+    // A folder that is not there would pass for one with no migrations, and `migrate` would succeed having done nothing.
+    directory, found := File_Utilities.is_directory(path);
+
+    if !found || !directory return .[], tprint("there is no migrations folder %", path);
+
     files := File_Utilities.file_list(path);
 
     for file: files {

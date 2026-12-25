@@ -42,6 +42,7 @@ main :: () {
     test_saslprep();
     test_scram();
     test_passfile();
+    test_missing_migrations_folder();
     test_ssl_options();
     test_sqlstates();
     test_uuids();
@@ -691,6 +692,13 @@ test_numerics :: () {
     assert(ok && f < 0 && f * 0 != f * 0);
     assert(Pg.or_else(Pg.Nullable(s64).{ null = true }, 7) == 7);
     assert(Pg.or_else(Pg.some(3), 7) == 3);
+}
+
+// A mistyped migrations folder is a problem, not a project with no migrations.
+test_missing_migrations_folder :: () {
+    migrations, problem := Pg.read_migrations("/no/such/migrations");
+
+    assert(!migrations.count && contains(problem, "no migrations folder"), "'%'", problem);
 }
 
 //= stdout

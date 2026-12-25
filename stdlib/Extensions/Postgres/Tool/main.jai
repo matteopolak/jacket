@@ -407,9 +407,21 @@ migrations_folder :: () -> string {
     return Pg.migrations_path(options.root);
 }
 
+// The project's migrations; a project that has not made its folder yet has none.
+read_project_migrations :: () -> [] Pg.Migration, problem: string {
+    folder := migrations_folder();
+    _, found := Typed_Files.is_directory(folder);
+
+    if !found && !Typed_Files.file_exists(folder) return .[], "";
+
+    migrations, why := Pg.read_migrations(folder);
+
+    return migrations, why;
+}
+
 // The project's migrations, or a problem reported.
 project_migrations :: () -> [] Pg.Migration, bool {
-    migrations, why := Pg.read_migrations(migrations_folder());
+    migrations, why := read_project_migrations();
 
     if why {
         problem(why);
@@ -546,7 +558,7 @@ next_migration_path :: (label: string) -> string, bool {
     }
 
     folder := migrations_folder();
-    migrations, why := Pg.read_migrations(folder);
+    migrations, why := read_project_migrations();
 
     if why {
         problem(why);
