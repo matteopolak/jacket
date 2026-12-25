@@ -166,6 +166,14 @@ main :: () {
 
     assert(unknown.kind == .CONFIG && error_text(unknown) == unknown.message);
     assert(parent_directory("/a/b/c") == "/a/b" && parent_directory("/a") == "/" && parent_directory("a") == "");
+
+    // A range up to a float that starts with its point keeps the space between them.
+    for text: string.["x :: 1.. .5;\n", "x :: a.. .B;\n", "x :: .1.. .5;\n"] {
+        range_text, range_failure := format_source(text);
+
+        assert(range_failure.kind == .NONE && range_text == text, "% -> % %", text, range_text, range_failure.message);
+    }
+
     print("ok\n");
 }
 

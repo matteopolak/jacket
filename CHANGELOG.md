@@ -216,6 +216,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Windows, `SDL` has Windows' own `long`, `wchar_t`, `SDL_RWops` and `SDL_AudioCVT` layouts.
 #### Language and compiler
 
+- `jaifmt` formats a range whose end starts with a point, such as `1.. .5`.
 - A polymorphic procedure can again be passed to a `$f` procedure parameter.
 - A typed integer constant compared with a float literal no longer rounds to `float32`.
 - Array literals with a `#run` value no longer reject numbers that fit in another order.
