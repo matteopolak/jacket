@@ -51,6 +51,24 @@ renaming :: (names: [] string) {
     for *names if it.* == "a" it.* = "renamed";
 }
 
+Meters :: struct {
+    x: int;
+}
+
+Height :: #type,isa Meters;
+
+flatten :: (h: Height) -> Meters {
+    return .{ h.x };
+}
+
+kind :: (m: Meters) -> string {
+    return "base";
+}
+
+kind :: (h: Height) -> string {
+    return "variant";
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -80,6 +98,10 @@ main :: () {
         using,map(renaming) holder;
         assert(renamed == 7 && other == 2, "a mapped using lost a member behind a pointer");
     }
+
+    height: Height;
+
+    assert(kind(flatten(height)) == "base", "a result of the base type became the variant");
 
     print("ok\n");
 }

@@ -26,19 +26,12 @@ impl Compiler {
         let header = self.proc(proc).lit.header.clone();
         let must: Vec<bool> = header.returns.iter().map(|r| r.must).collect();
         let name = self.proc(proc).name;
-        // `pa + pb` on `#type,isa` variants of a base type calls the base's operator; a result
-        // of exactly the base type is cast back up to the variant.
-        let variant = args.iter().find_map(|a| {
-            let ty = a.op.as_ref()?.ty();
-
-            match self.ty.types.kind(ty) {
-                TypeKind::Distinct(d) if self.ty.types.distincts[d.0 as usize].isa => {
-                    Some((ty, self.ty.types.distincts[d.0 as usize].base))
-                }
-                _ => None,
-            }
-        });
         let is_macro = self.proc(proc).is_macro;
+        let variant = if is_macro || header.returns.len() != 1 {
+            None
+        } else {
+            self.isa_variant_passed_as_base(&c, &args, span)?
+        };
         let lifetime_call = !f.type_only && f.lifetimes.is_some();
 
         if lifetime_call && let Some(record) = &mut f.lifetimes {
@@ -154,7 +147,7 @@ impl Compiler {
                     val,
                 }),
                 Some((variant, base)),
-            ) if ty == base && !is_macro && header.returns.len() == 1 => Ok(Operand::Value {
+            ) if ty == base => Ok(Operand::Value {
                 ty: variant,
                 val,
             }),
@@ -163,6 +156,49 @@ impl Compiler {
 
         self.pr.last_call_must = must.iter().any(|&m| m).then_some((span, name, must));
         result
+    }
+
+    /// `pa + pb` on `#type,isa` variants of a base type calls the base's operator, and a result
+    /// of exactly the base type is cast back up: the variant and base of such a call, one of whose
+    /// parameters of the base type takes a variant. A procedure written for the variant says
+    /// what it returns itself.
+    fn isa_variant_passed_as_base(
+        &mut self,
+        c: &Candidate,
+        args: &[CallArg],
+        span: Span,
+    ) -> Result<Option<(TypeId, TypeId)>> {
+        let passed: Vec<Option<(TypeId, TypeId)>> = args
+            .iter()
+            .map(|a| {
+                let ty = a.op.as_ref()?.ty();
+
+                match self.ty.types.kind(ty) {
+                    TypeKind::Distinct(d) if self.ty.types.distincts[d.0 as usize].isa => {
+                        Some((ty, self.ty.types.distincts[d.0 as usize].base))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+
+        if passed.iter().all(Option::is_none) {
+            return Ok(None);
+        }
+
+        let sig = self.signature(c.proc, span)?;
+
+        Ok(sig.params.iter().zip(&c.slots).find_map(|(param, slot)| {
+            let indices: &[usize] = match slot {
+                Slot::Arg(i) | Slot::Spread(i) => std::slice::from_ref(i),
+                Slot::Variadic(list) => list,
+                Slot::Default => &[],
+            };
+
+            indices
+                .iter()
+                .find_map(|&i| passed[i].filter(|&(_, base)| base == param.ty))
+        }))
     }
 
     /// Whether an argument may be changed through a pointer, and the type of the first.
