@@ -529,6 +529,8 @@ class Run:
             if button is None:
                 return False
             self.note("the program asks about unsaved changes: discarding them")
+            # The window may have been resized since the last action's report.
+            self.desktop.content_sizes(report.size)
             self.desktop.move(*self.screen_point(button))
             time.sleep(0.03)
             if not self.tap("left"):

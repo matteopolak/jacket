@@ -190,10 +190,15 @@ class CrashReportTests(unittest.TestCase):
 class CloseTests(unittest.TestCase):
     """A program with unsaved changes may ask before it closes; the harness answers as a user would."""
 
-    def run_asked(self, labels, sends=True):
+    def run_asked(self, labels, sends=True, resized=False):
         clicks = []
         desktop = FakeDesktop([[5]], [5])
         desktop.client_rect = lambda window: (100, 200, 800, 600)
+        if resized:
+            # As the macOS driver: the content ends at the window's bottom, 800 down the screen.
+            sizes = {5: (800, 1100)}
+            desktop.content_sizes = sizes.update
+            desktop.client_rect = lambda window: (100, 800 - sizes[window][1], 800, sizes[window][1])
         desktop.focus = lambda window: None
         desktop.move = lambda x, y: clicks.append((x, y))
         desktop.button = lambda name, down: clicks.append((name, down)) or sends
@@ -204,13 +209,20 @@ class CloseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             run.report_path = Path(folder) / "report.json"
             run.report_path.write_text(json.dumps({"version": widgets.REPORT_VERSION, "events": 1, "windows": [
-                {"handle": 5, "width": 800, "height": 600, "focus": "", "widgets": buttons}]}), encoding="utf-8")
+                {"handle": 5, "width": 800, "height": 300 if resized else 600, "focus": "", "widgets": buttons}]}), encoding="utf-8")
             return run.discard_unsaved(), clicks
 
     def test_the_button_that_discards_is_clicked(self):
         answered, clicks = self.run_asked(["Save all", "Discard changes", "Cancel"])
         self.assertTrue(answered)
         self.assertEqual(clicks, [(140, 240), ("left", True), ("left", False)])
+
+    def test_the_click_goes_by_the_window_size_of_the_report_it_reads(self):
+        # The window was resized after the last report of an action: macOS counts a button's place down from the
+        # top of the content, which it finds from the reported height.
+        answered, clicks = self.run_asked(["Discard changes"], resized=True)
+        self.assertTrue(answered)
+        self.assertEqual(clicks[0], (140, 510))
 
     def test_a_press_the_driver_keeps_back_does_not_count_as_an_answer(self):
         answered, _ = self.run_asked(["Discard changes"], sends=False)
