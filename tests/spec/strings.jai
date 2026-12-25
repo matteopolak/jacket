@@ -37,7 +37,16 @@ DONE
 // Build string: a null target puts the code in the main program's module scope.
 #run add_build_string("FROM_BUILD_STRING :: 5;", -1, #code,null);
 
+// Each line ending in a quoted string that spans lines is `\n`.
+quoted_lines :: () {
+    text := "one
+two";
+
+    assert(text == "one\ntwo");
+}
+
 main :: () {
+    quoted_lines();
     // Representation: a count and a data pointer, named `string`.
     assert(size_of(string) == 16, "two words");
     probe := "probe";

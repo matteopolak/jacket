@@ -31,7 +31,19 @@ bound :: (n: int) -> int {
     return n;
 }
 
+// A bound without a type of its own takes the type of the other.
+bound_types :: () {
+    for cast(u16) 3..5 {
+        #assert type_of(it) == u16;
+    }
+
+    for 3..cast(u16) 5 {
+        #assert type_of(it) == u16;
+    }
+}
+
 main :: () {
+    bound_types();
     // Loop form: no parentheses, braces optional, and the body is a scope of its own.
     count := 0;
     for 1..3 count += 1;

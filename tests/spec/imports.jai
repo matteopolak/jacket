@@ -20,6 +20,9 @@ Inline :: #import,string "inline_value :: 77; inline_twice :: (x: int) -> int { 
 Paren :: #import("Spec_Imports_Single");
 #load("support/imports_loaded.jai");
 
+// Two loaded files may import one module under the same name.
+Shared_Text :: #import "String";
+
 // Named and selective imports: `using,only` brings just the listed names of a named import.
 using,only(trim) Str :: #import "String";
 

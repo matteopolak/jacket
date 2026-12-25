@@ -43,7 +43,23 @@ compute_seed :: () -> s16 {
     return 21;
 }
 
+// A constant computed from a high-bit `s64` is what its type says, and what was written where an
+// unsigned type takes it.
+high_bit_constants :: () {
+    MAX :: 0xFFFF_FFFF_FFFF_FFFF;
+    TENTH :: MAX / 10;
+
+    named: u64 = TENTH;
+    place: u64 = MAX / 10;
+    signed: s64 = TENTH;
+
+    assert(named == 1844674407370955161 && place == named);
+    assert(signed == 0);
+    #assert (MAX > 0) == false;
+}
+
 main :: () {
+    high_bit_constants();
     float_defaults();
     // Variables and constants.
     foo := 5;
