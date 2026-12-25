@@ -201,3 +201,13 @@ read_failed :: () -> bool {
 
     return true;
 }
+
+// Past `error.count > 0` with an exit, `error` holds nothing.
+no_error_left :: (reader: *Reader, stop: bool) -> string {
+    error := read_from(reader);
+
+    if error.count > 0 return error;
+    if stop return "stopped";
+
+    return copy_string("done");
+}

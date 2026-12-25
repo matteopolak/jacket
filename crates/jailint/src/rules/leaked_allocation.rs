@@ -505,11 +505,16 @@ fn failure_check(cx: &Cx, next: &Stmt, call: &Expr) -> Option<Span> {
     args.iter().any(|a| given(&a.value)).then_some(cond.span)
 }
 
-/// `x`, `x.count`, `x.data` or `x != null`: true only when `x` holds something.
+/// `x`, `x.count`, `x.data`, `x.count > 0` or `x != null`: true only when `x` holds something,
+/// and false only when it holds nothing.
 fn holds(cond: &Expr, name: Sym) -> bool {
     let is_name = |e: &Expr| matches!(e.kind, E::Ident(sym) if sym == name);
+    let is_count = |e: &Expr| matches!(&e.kind, E::Member(base, field) if is_name(base) && field.name.as_str() == "count");
+    let is_zero = |e: &Expr| matches!(e.kind, E::Int(n, ..) if n.get() == 0);
 
     match &cond.kind {
+        E::Binary(BinOp::Gt | BinOp::Ne, a, b) if is_count(a) && is_zero(b) => true,
+        E::Binary(BinOp::Lt | BinOp::Ne, a, b) if is_zero(a) && is_count(b) => true,
         E::Member(base, field) => is_name(base) && matches!(field.name.as_str(), "count" | "data"),
         E::Binary(BinOp::Ne, a, b) => is_name(a) && matches!(b.kind, E::Null),
         _ => is_name(cond),
