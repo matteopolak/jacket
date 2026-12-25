@@ -310,18 +310,24 @@ wait_cqe_timeout :: (ring: *Ring, cqe: **io_uring_cqe, nanoseconds: s64) -> s32 
     if !(ring.features & IORING_FEAT_EXT_ARG) return -ERR_OPNOTSUPP;
 
     timeout: __kernel_timespec;
-    timeout.tv_sec = nanoseconds / 1000000000;
-    timeout.tv_nsec = nanoseconds % 1000000000;
-
     argument: io_uring_getevents_arg;
     argument.ts = cast(u64) cast(*void) *timeout;
 
+    left := nanoseconds;
+    end := monotonic_nanoseconds() + nanoseconds;
+
     while true {
+        timeout.tv_sec = left / 1000000000;
+        timeout.tv_nsec = left % 1000000000;
         result = io_uring_enter(ring.fd, 0, 1, IORING_ENTER_GETEVENTS | IORING_ENTER_EXT_ARG, *argument, size_of(io_uring_getevents_arg));
         if result < 0 && result != -ERR_INTR return result;
 
         result = peek_cqe(ring, cqe);
         if result != -ERR_AGAIN return result;
+
+        // A signal ended the wait: only what is left of the limit is waited for again.
+        left = end - monotonic_nanoseconds();
+        if left < 0 left = 0;
     }
 
     return -ERR_AGAIN;
@@ -407,6 +413,7 @@ supports :: (probe: *Probe, opcode: io_uring_op) -> bool {
 
 Posix_Files :: #import "internal/bindings/posix/files";
 Posix_Memory :: #import "internal/bindings/posix/memory";
+Posix_Time :: #import "internal/bindings/posix/time";
 Posix_Types :: #import "internal/bindings/posix/types";
 
 // The system's `mmap` and `munmap`, whose `size_t` and `off_t` the headers give for each target.
@@ -430,6 +437,14 @@ else MAP_POPULATE: s32 : 0;
 
 errno_value :: () -> s32 {
     return c_errno_address().*;
+}
+
+monotonic_nanoseconds :: () -> s64 {
+    now: Posix_Time.timespec;
+
+    Posix_Time.clock_gettime(cast(Posix_Time.clockid_t) Posix_Time.CLOCK_MONOTONIC, *now);
+
+    return cast(s64) now.tv_sec * 1000000000 + cast(s64) now.tv_nsec;
 }
 
 byte_offset :: (base: *void, bytes: $T) -> *void {

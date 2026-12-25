@@ -683,6 +683,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `create_process` and `run_command` refuse text with a zero byte instead of cutting it short.
 - `frac` and `fmod_cycling` no longer return the end of their range for tiny negative values.
 - `Extensions/File` `relative_to` and `is_within` are right for `.`.
+- `Extensions/Io_Uring` `wait_cqe_timeout` keeps its limit when signals interrupt it.
 
 #### Bindings
 
