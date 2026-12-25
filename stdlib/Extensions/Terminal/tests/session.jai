@@ -153,6 +153,22 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         expect(most > 0 && most <= 8192, tprint("% bytes waiting", most));
     } @test
 
+    // Ours: only the user's input returns a scrolled view to the live screen, not the terminal's replies.
+    a_query_reply_leaves_the_view_scrolled_back :: () {
+        session: Session;
+
+        require(start_session(*session, "/bin/sh", "stty -echo; seq 50; printf ready; sleep 0.5; printf '\\033[6n asked'; sleep 1", 20, 5));
+        defer close_session(*session);
+        require(wait_for(*session, "ready"));
+        require(scroll_view(*session, 10));
+        require(wait_for(*session, "asked"));
+
+        // The reply is queued by the pump that read the query and written by the next.
+        pump(*session);
+        pump(*session);
+        expect_equal(session.view_back, 10);
+    } @test
+
     rejects_bad_sizes_without_starting_a_child :: () {
         session: Session;
 

@@ -59,7 +59,7 @@ close_session :: (session: *Session) {
 
 // Queue `text` for the child. Typing returns the view to the live screen.
 send_input :: (session: *Session, text: string) {
-    for text array_add(*session.pending, it);
+    queue_input(session, text);
     session.view_back = 0;
 }
 
@@ -138,7 +138,7 @@ pump :: (session: *Session) -> changed: bool {
     // Replies wait in the grid's bounded queue until the child has taken what was sent before, so one
     // that asks and never reads cannot grow `pending` without bound.
     if session.grid.replies.count && !session.pending.count {
-        send_input(session, .{ session.grid.replies.count, session.grid.replies.data });
+        queue_input(session, .{ session.grid.replies.count, session.grid.replies.data });
         session.grid.replies.count = 0;
         changed = true;
     }
@@ -297,6 +297,10 @@ selected_text :: (session: *Session) -> string {
 }
 
 #scope_module
+
+queue_input :: (session: *Session, text: string) {
+    for text array_add(*session.pending, it);
+}
 
 special_key :: (key: Key_Code) -> string {
     if key == {
