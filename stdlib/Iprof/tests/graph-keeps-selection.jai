@@ -9,8 +9,11 @@ main :: () {
     for 0..1 I.zones[it].initted = true;
 
     for 1..8 {
+        // Both zones take time a coarse clock measures, so the report puts `outer` first.
         I.zone_begin(0);
+        sleep_milliseconds(1);
         I.zone_begin(1);
+        sleep_milliseconds(1);
         I.zone_end();
         I.zone_end();
         I.update(true);
