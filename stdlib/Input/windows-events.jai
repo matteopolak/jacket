@@ -156,24 +156,40 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
 
     if message == WM_LBUTTONDOWN || message == WM_LBUTTONUP {
         emit_windows_button(hwnd, .MOUSE_BUTTON_LEFT, message == WM_LBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_LBUTTONDOWN, wParam);
         return 0;
     }
 
     if message == WM_RBUTTONDOWN || message == WM_RBUTTONUP {
         emit_windows_button(hwnd, .MOUSE_BUTTON_RIGHT, message == WM_RBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_RBUTTONDOWN, wParam);
         return 0;
     }
 
     if message == WM_MBUTTONDOWN || message == WM_MBUTTONUP {
         emit_windows_button(hwnd, .MOUSE_BUTTON_MIDDLE, message == WM_MBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_MBUTTONDOWN, wParam);
         return 0;
     }
 
     if message == WM_XBUTTONDOWN || message == WM_XBUTTONUP {
         code := Key_Code.MOUSE_BUTTON_EXTRA_1;
         if ((wParam >> 16) & 0xffff) == 2 code = .MOUSE_BUTTON_EXTRA_2;
+
         emit_windows_button(hwnd, code, message == WM_XBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_XBUTTONDOWN, wParam);
+
         return 1;
+    }
+
+    // Another window took the mouse, so the releases will go there.
+    // `SetCapture` on the window that has it may name that window itself, which took nothing.
+    if message == WM_CAPTURECHANGED && cast(HWND) lParam != hwnd {
+        for code: Key_Code.[.MOUSE_BUTTON_LEFT, .MOUSE_BUTTON_RIGHT, .MOUSE_BUTTON_MIDDLE, .MOUSE_BUTTON_EXTRA_1, .MOUSE_BUTTON_EXTRA_2] {
+            if input_button_states[cast(int) code] & .DOWN emit_windows_button(hwnd, code, false, false);
+        }
+
+        return 0;
     }
 
     return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -186,6 +202,15 @@ Window_Lifecycle :: #import "internal/window/lifecycle";
 Devices :: #import "internal/input/windows-devices";
 
 custom_cursor := false;
+
+// A window keeps the mouse while a button pressed in it is held, so that a release outside it, which ends a drag,
+// still arrives. The low bits of a mouse message's `wParam` name the buttons held after it.
+capture_while_held :: (hwnd: HWND, down: bool, wParam: WPARAM) {
+    MK_BUTTONS :: 0x1 | 0x2 | 0x10 | 0x20 | 0x40;
+
+    if down SetCapture(hwnd);
+    else if !(wParam & MK_BUTTONS) ReleaseCapture();
+}
 
 Pointer_Record :: struct {
     window: HWND;
