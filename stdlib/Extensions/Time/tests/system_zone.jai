@@ -95,6 +95,23 @@
             System_Time.time_zone_free(*named);
         }
 
+        // A path from the root names the zone file itself, as `TZ=:/etc/localtime` does.
+        file := tprint("%/Example/Zone", zones);
+
+        for string.[tprint(":%", file), file] {
+            set_variable("TZ", it);
+            at_path, pe := System_Time.time_zone_system();
+
+            expect_equal(pe.kind, System_Time.Time_Error_Kind.NONE, it);
+            expect_equal(system_offset(at_path, winter), 7200, it);
+            System_Time.time_zone_free(*at_path);
+        }
+
+        set_variable("TZ", tprint(":%.missing", file));
+        _, no_file := System_Time.time_zone_system();
+
+        expect_equal(no_file.kind, System_Time.Time_Error_Kind.NOT_FOUND);
+
         // A variable that is set but empty means UTC, not the machine zone.
         set_variable("TZ", "");
         utc, ue := System_Time.time_zone_system();
