@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // Real Jai-to-C++ calls, with native header ABI checks before constructors.
 G :: #import "ImGui";
 
