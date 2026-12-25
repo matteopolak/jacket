@@ -999,23 +999,6 @@ MODULES :: Module.[
         preamble = "gp_native :: #library \"../../developer-tools/generator_platform\"; @native(packaged)",
     },
     .{
-        name = "ImGui",
-        cplusplus = true,
-        paired_enums = true,
-        flatten = .["ImGui"],
-        strip_prefix = .["ImGui"],
-        folder = "imgui",
-        includes = .["imgui"],
-        headers = .["imgui.h"],
-        library = "imgui",
-        // ImGui's vectors have Math's layout, and programs pass Math's vectors to it.
-        record_aliases = .[.["ImVec2", "Vector2"], .["ImVec4", "Vector4"]],
-        printf_wrappers = true,
-        // `AddText(position, color, "text")`, where the header takes `text_begin` and `text_end`.
-        string_pair_overloads = true,
-        preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
-    },
-    .{
         name = "WebGPU",
         folder = "webgpu_headers",
         headers = .["webgpu.h"],

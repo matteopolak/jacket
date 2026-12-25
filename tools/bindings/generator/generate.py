@@ -119,7 +119,6 @@ MODULES = {
     'WASI_Socket_Libc': ['wasi_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
     'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers', 'debian_sysroot'],
-    'ImGui': ['imgui', 'debian_sysroot'],
     'rpmalloc2': ['rpmalloc2'],
     'WebGPU': ['webgpu_headers'],
     # Our own C libraries: the header beside the source (a library of sources.json, not a source).
@@ -184,7 +183,7 @@ CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|
 # Modules read for Windows, for each Linux CPU and for the host, written as one file: what every reading declares alike
 # once, and each difference in an `#if` block. The files that start with the name here are the Windows reading of the
 # file named without it, and `declarations/linux-<cpu>` is a Linux CPU's.
-OS_MERGED = {name: 'declarations/windows' for name in ('ImGui', 'nvidia_aftermath')}
+OS_MERGED = {name: 'declarations/windows' for name in ('nvidia_aftermath',)}
 OS_ORDER = ['windows', *(f'linux-{cpu}' for cpu in CPU_ORDER), 'other']
 OS_CONDITIONS = {'windows': 'OS == .WINDOWS', 'other': '(OS != .WINDOWS && OS != .LINUX)',
                  **{f'linux-{cpu}': f'(OS == .LINUX && {condition})' for cpu, condition in CPU_CONDITIONS.items()}}
@@ -297,10 +296,8 @@ def os_reading(windows_prefix):
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'nvidia_aftermath', 'ImGui'}
+WINDOWS = {'nvidia_aftermath'}
 
-# C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
-MSVC_CXX = {'ImGui'}
 
 # COM interfaces whose methods return structs. MinGW-w64 declares them with a trailing result pointer, a workaround
 # for its own ABI; Microsoft's takes the pointer after `this` for a method declared as returning the struct, so these
@@ -338,10 +335,9 @@ LINUX_CPUS = {
     's390x': ('s390x-unknown-linux-gnu', 's390x-linux-gnu', []),
 }
 
-# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'ImGui', 'nvidia_aftermath'}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'ImGui': 'ImGui',
-                 'nvidia_aftermath': 'nvidia_aftermath'}
+# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `nvidia_aftermath` keeps `declarations.jai` for the Mac, which only a Mac writes.
+HOST_AND_LINUX = {'nvidia_aftermath'}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'nvidia_aftermath': 'nvidia_aftermath'}
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
 # lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
@@ -604,13 +600,6 @@ def windows_arguments(target='x86_64-w64-mingw32'):
     # GCC's own folders hold its compiler headers; clang brings its own.
     folders = [folder for folder in folders if '/lib/gcc/' not in folder or folder.endswith('-mingw32/include')]
     return [f'--target={target}', '-nostdlibinc', *(f'-isystem{folder}' for folder in folders)]
-
-
-def msvc_arguments(arguments):
-    """`arguments` retargeted to the MSVC ABI, which decorates C++ names as the Windows libraries do. The
-    MinGW-w64 headers still serve; they spell their attributes the GCC way, so the compiler says it is GCC."""
-    return ['--target=x86_64-pc-windows-msvc' if a.startswith('--target=') else a for a in arguments] + [
-        '-D__GNUC__=11', '-D__GNUC_MINOR__=1']
 
 
 def by_value_returns(arguments):
@@ -1100,7 +1089,7 @@ def main():
                 sysroots['declarations.jai'] = root
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
-                                msvc_arguments(windows) if module in MSVC_CXX else windows))
+                                windows))
             def emit(files):
                 for file, content in files.items():
                     # A file imports the parts of the Windows declarations that declare what it names, not all of them.

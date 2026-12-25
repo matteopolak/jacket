@@ -99,7 +99,10 @@ pub(super) const SHIPPED: &[Shipped] = &[
     (
         "imgui",
         include_str!("../../../../tools/bindings/recipes/imgui.toml"),
-        &[],
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/imgui/system.h"),
+        )],
     ),
     (
         "ktx",

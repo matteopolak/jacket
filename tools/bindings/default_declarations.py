@@ -64,6 +64,7 @@ LIBRARIES = {
     "sdl2": Default("SDL2", ("windows", "macos"), linked=True),
     "mimalloc": Default("mimalloc"),
     "harfbuzz": Default("harfbuzz", wasm=True),
+    "imgui": Default("imgui", ("windows",), linked=True),
     "freetype": Default("freetype", ("windows",), True),
     "meshoptimizer": Default("meshoptimizer", wasm=True),
     "mojoshader": Default("mojoshader", wasm=True),

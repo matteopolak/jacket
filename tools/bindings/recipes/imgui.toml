@@ -42,6 +42,17 @@ record-aliases = [["ImVec2", "Vector2"], ["ImVec4", "Vector4"]]
 printf-wrappers = true
 # `AddText(position, color, "text")`, where the header takes `text_begin` and `text_end`.
 string-pair-overloads = true
+# The C++ runtime that a static copy of the library needs. Android, iOS and Windows link theirs unasked.
+preamble = """#if OS == .MACOS {
+    link_cpp :: #library,system,link_always "c++"; @native(external)
+} else #if OS == .LINUX {
+    link_stdcxx :: #library,system,link_always "stdc++"; @native(external)
+}"""
+
+# The header takes so little of the C library that one stand-in reads it for every system.
+[bindings.system-headers]
+file = "system.h"
+names = ["assert.h", "float.h", "stdarg.h", "stddef.h", "string.h"]
 
 [build]
 include = ["."]
