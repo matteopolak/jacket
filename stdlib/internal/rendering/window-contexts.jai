@@ -249,6 +249,10 @@ share_owner_selection :: () -> Selection {
         Basic.assert(shared_root != null);
         value.native = shared_root;
         value.display_or_dc = shared_dc;
+    } else #if OS == .LINUX {
+        // Only names the share group: nothing that needs a drawable is selected from this.
+        Basic.assert(shared_root != null);
+        value.native = shared_root;
     } else {
         Basic.assert(false, "this backend has no detached share-owner context");
     }
