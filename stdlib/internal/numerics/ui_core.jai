@@ -472,6 +472,9 @@ find_or_create_state :: ($T: Type, hash: u64, start_using := true) -> (*T, creat
         state.cosmetic_dt = cast(float) max(current_time - state.last_update_time, 0.0);
         state.last_update_time = current_time;
         state.window = current_window;
+
+        // What is drawn inside a subwindow or a list is not hidden by it.
+        if cast(*void) state != cast(*void) occluder_in_progress state.exists_on_occluder = occluder_in_progress;
     }
 
     return state, created;

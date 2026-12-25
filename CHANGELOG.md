@@ -362,6 +362,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
+- Buttons inside a `GetRect` subwindow, and its close button, can be clicked.
 - `font_metrics` follows `set_scale`.
 - `resize` with `.BOX` averages evenly at large downscaling ratios.
 - `decode_ico` returns an error for a truncated DIB header instead of failing a bounds check.

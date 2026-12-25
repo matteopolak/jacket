@@ -291,8 +291,14 @@ draw_subwindow :: (state: *Subwindow_State) {
     state.content_rect = content;
     rounded_rectangle(full, theme.region_background.shape, theme.region_background.color, theme.region_background.frame_color);
 
+    close_box: Rect;
+    bar := title;
+
+    // The close button has its own end of the title bar, so that the bar under it does not take its click.
+    if (theme.subwindow_flags & .CLOSE_BUTTON) != 0 close_box, bar = cut_right(title, title.h * theme.close_button_width);
+
     if title.h > 0 {
-        pressed := button(title, state.info.title_text, *theme.title_bar, cast,no_check(s64) state.hash);
+        pressed := button(bar, state.info.title_text, *theme.title_bar, cast,no_check(s64) state.hash);
         if pressed {
             state.dragging = cast(type_of(state.dragging)) 1;
             state.dragging_last = mouse_position;
@@ -301,8 +307,7 @@ draw_subwindow :: (state: *Subwindow_State) {
     }
 
     if (theme.subwindow_flags & .CLOSE_BUTTON) != 0 {
-        close := cut_right(title, title.h * theme.close_button_width);
-        pressed := button(close, "×", *theme.close_button, cast,no_check(s64) state.hash + 1);
+        pressed := button(close_box, "×", *theme.close_button, cast,no_check(s64) state.hash + 1);
 
         if pressed {
             state.info.open = false;

@@ -1,0 +1,92 @@
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
+// Ours: what a click does in places the other tests do not reach, as in a subwindow or a list, or when press and
+// release arrive in one frame.
+#import "Basic";
+#import "Math";
+G :: #import "GetRect";
+
+position: Vector2;
+drawn: [..] string;
+now: float64;
+
+#load "support/test-theme.jai";
+
+window: type_of(G.Button_State.widget.window);
+
+main :: () {
+    start();
+    button_in_subwindow();
+    start();
+    close_button();
+    print("pointer presses ok\n");
+}
+
+start :: () {
+    procs: G.Draw_Procs;
+    procs.get_mouse_pointer_position = (w: type_of(window), right_handed: bool) -> (x: int, y: int, success: bool) {
+        return cast(int) position.x, cast(int) position.y, true;
+    };
+
+    procs.immediate_quad = (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, color := Vector4.{ 1, 1, 1, 1 }, uv0 := Vector2.{ 0, 0 }, uv1 := Vector2.{ 1, 0 }, uv2 := Vector2.{ 1, 1 }, uv3 := Vector2.{ 0, 1 }) {};
+    procs.prepare_text = (font: type_of(G.Label_Theme.font), text: string, effects: type_of(G.Label_Theme.effects) = 0) -> s64 {
+        return text.count * 8;
+    };
+
+    procs.draw_prepared_text = (font: type_of(G.Label_Theme.font), x: s64, y: s64, color: Vector4, effects: type_of(G.Label_Theme.effects) = 0) {};
+    G.ui_init(procs = *procs);
+    install_test_baselines();
+}
+
+frame :: () {
+    now += 1;
+    G.ui_per_frame_update(window, 800, 600, now);
+}
+
+mouse_button :: (down: bool) {
+    G.getrect_handle_event(.{ type = .KEYBOARD, window = window, key_code = .MOUSE_BUTTON_LEFT, key_pressed = ifx down then cast(u32) 1 else cast(u32) 0 });
+}
+
+clicks: int;
+
+button_in_subwindow :: () {
+    info: G.Subwindow_Info;
+    info.rect = .{ 100, 100, 200, 200 };
+    info.draw = (state: *G.Subwindow_State, content: G.Rect, user_data: *void) {
+        if G.button(.{ 120, 150, 60, 20 }, "inside") clicks += 1;
+    };
+
+    position = .{ 140, 160 };
+
+    for 0..4 {
+        frame();
+        if it == 2 mouse_button(true);
+        if it == 3 mouse_button(false);
+
+        G.add_subwindow(*info);
+        G.draw_popups();
+    }
+
+    assert(clicks == 1, "% clicks reached the button inside the subwindow", clicks);
+}
+
+close_button :: () {
+    info: G.Subwindow_Info;
+    info.rect = .{ 100, 100, 200, 200 };
+    info.title_text = "window";
+
+    // The right end of the title bar, which is at the top of the window.
+    position = .{ 292, 292 };
+
+    for 0..2 {
+        frame();
+        if it == 1 mouse_button(true);
+        G.add_subwindow(*info);
+        G.draw_popups();
+    }
+
+    mouse_button(false);
+    assert(!info.open, "a click on the close button left the window open");
+}
+
+//= stdout
+//| pointer presses ok
