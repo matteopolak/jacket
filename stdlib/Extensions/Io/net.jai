@@ -1472,6 +1472,14 @@ close_without_waiting :: (handle: Handle) -> Io_Error {
     drop_held_accepts(handle);
 
     scheduler := context.io_scheduler;
+
+    // Outside `io_run` no operation is left on the handle: the system's close is all there is.
+    if !scheduler {
+        sys_close_handle(handle);
+
+        return .NONE;
+    }
+
     engine := scheduler.engine;
 
     // What is queued on the number must be over, or bound to its file, before another file can take it.
