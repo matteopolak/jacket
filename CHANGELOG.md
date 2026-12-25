@@ -552,6 +552,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Args`: the missing help text warning points at your struct, not into the library.
 - Temporary storage and pools align to 16 bytes, so optimized `float128` code no longer crashes.
 - `read_entire_file` reads `/proc` files instead of returning an empty string.
+- On Windows, a broken directory link no longer fails a recursive walk.
 
 #### Bindings
 

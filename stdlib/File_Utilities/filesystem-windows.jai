@@ -247,6 +247,24 @@ directory_identity :: (path: string) -> Windows_Api.FILE_ID_INFO, bool {
     return identity, success;
 }
 
+// Whether the link at `path` names a folder that is not there. There is nothing below such a link to visit.
+leads_nowhere :: (path: string) -> bool {
+    name := Text.utf16_path(path);
+    if !name return false;
+
+    defer free(name);
+
+    handle := Windows_Api.CreateFileW(name, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null);
+    error := Windows_Api.GetLastError();
+
+    if handle != Windows_Api.INVALID_HANDLE_VALUE {
+        Windows_Api.CloseHandle(handle);
+        return false;
+    }
+
+    return error == Windows_Api_Errors.ERROR_FILE_NOT_FOUND || error == Windows_Api_Errors.ERROR_PATH_NOT_FOUND;
+}
+
 #scope_module
 
 // Whether `path` is itself a symbolic link or a junction. It asks the path, so it holds however the name is
@@ -316,7 +334,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
                 info.is_directory = (entry.dwFileAttributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0;
                 // Reparse points also include non-link facilities; recognize link/junction tags.
                 info.is_symlink = entry.dwReserved0 == 0xa000000c || entry.dwReserved0 == 0xa0000003;
-                can_descend := recursive && info.is_directory && (!info.is_symlink || options.follow);
+                can_descend := recursive && info.is_directory && (!info.is_symlink || options.follow && !leads_nowhere(full));
 
                 info.descend_into_directory = can_descend;
                 selected := ifx info.is_symlink then options.symlinks else ifx info.is_directory then options.directories else options.files;
