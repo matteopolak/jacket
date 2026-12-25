@@ -69,6 +69,8 @@ START_INDEX :: inline (side: int, anchored: bool) -> int {
 }
 
 DEFAULT_STATE_LIMIT :: 10_000;
+// A state of a large program lists many instructions, so the states together have a limit too.
+LIST_LIMIT :: 1 << 21;
 
 // An unanchored start state usually goes back to itself on most bytes: the search is waiting
 // for the first byte of a match. A vector search jumps to the next place a match could start.
@@ -909,7 +911,7 @@ state_for :: (d: *Dfa, side: int) -> u32 {
         return s;
     }
 
-    if d.list_start.count >= d.state_limit {
+    if d.list_start.count >= d.state_limit || d.lists.count + d.next.count > LIST_LIMIT {
         free(key);
         d.gave_up = true;
         return DEAD;

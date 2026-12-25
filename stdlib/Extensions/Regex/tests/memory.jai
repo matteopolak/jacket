@@ -1,6 +1,6 @@
 // A compiled regex keeps its program and little else: what building the program needed on the way
 // goes back before `compile` returns. Nor does a search leave its analysis of the program in
-// temporary storage.
+// temporary storage, or let the states it builds grow with the size of the program times their number.
 #import "Basic";
 Regex :: #import "Extensions/Regex";
 
@@ -71,6 +71,30 @@ main :: () {
         assert(held.bytes < 3 * programs, "compile holds % bytes for programs of % bytes", held.bytes, programs);
 
         Regex.free(*re);
+        assert(held.bytes == 0, "% bytes are held after free", held.bytes);
+
+        // Each state of this pattern lists thousands of instructions, and a text of `a` and `b`
+        // keeps reaching new ones.
+        large, large_error := Regex.compile("[ab]*a(?:[ab]{1000}){4}c");
+
+        assert(large_error.kind == .NONE);
+
+        text := alloc_string(20_000);
+        seed: u64 = 7;
+
+        for *text {
+            seed = seed * 6364136223846793005 + 1442695040888963407;
+            it.* = ifx (seed >> 40) & 1 then #char "a" else #char "b";
+        }
+
+        programs = program_bytes(large.engine.program) + program_bytes(large.engine.reverse);
+        compiled := held.bytes;
+
+        Regex.is_match(*large, text);
+        assert(held.bytes - compiled < 40_000_000, "a search holds % bytes for programs of % bytes", held.bytes - compiled, programs);
+
+        free(text);
+        Regex.free(*large);
         assert(held.bytes == 0, "% bytes are held after free", held.bytes);
     }
 }
