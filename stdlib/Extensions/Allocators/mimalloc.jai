@@ -57,8 +57,8 @@
     // ```
     allocate_aligned :: (size: s64, alignment: s64, heap := mimalloc_allocator) -> *void {
         assert(size >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0, "invalid mimalloc aligned request");
-        if heap.data return mi_heap_malloc_aligned(cast(*mi_heap_t) heap.data, cast(u64) size, cast(u64) alignment);
-        return mi_malloc_aligned(cast(u64) size, cast(u64) alignment);
+        if heap.data return mi_heap_malloc_aligned(cast(*mi_heap_t) heap.data, xx size, xx alignment);
+        return mi_malloc_aligned(xx size, xx alignment);
     }
 
     // Returns unused memory to the operating system now instead of when mimalloc decides to.
@@ -80,13 +80,13 @@
     // ```
     mimalloc_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
         if mode == .ALLOCATE {
-            if allocator_data return mi_heap_malloc(cast(*mi_heap_t) allocator_data, cast(u64) requested_size);
-            return mi_malloc(cast(u64) requested_size);
+            if allocator_data return mi_heap_malloc(cast(*mi_heap_t) allocator_data, xx requested_size);
+            return mi_malloc(xx requested_size);
         }
 
         if mode == .RESIZE {
-            if allocator_data return mi_heap_realloc(cast(*mi_heap_t) allocator_data, old_memory, cast(u64) requested_size);
-            return mi_realloc(old_memory, cast(u64) requested_size);
+            if allocator_data return mi_heap_realloc(cast(*mi_heap_t) allocator_data, old_memory, xx requested_size);
+            return mi_realloc(old_memory, xx requested_size);
         }
 
         if mode == .FREE {

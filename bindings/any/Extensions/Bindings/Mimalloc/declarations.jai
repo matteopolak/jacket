@@ -11,24 +11,251 @@ libmimalloc :: #library,system "mimalloc";
 MI_MALLOC_VERSION :: 224; // major + 2 digits minor
 // Extended functionality
 MI_SMALL_WSIZE_MAX :: 128;
-MI_SMALL_SIZE_MAX :: 1024;
-// Standard malloc interface
-mi_malloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_calloc :: (count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_realloc :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_expand :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    MI_SMALL_SIZE_MAX :: 512;
+    // Standard malloc interface
+    mi_malloc :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_calloc :: (count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_realloc :: (p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_expand :: (p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_strndup :: (s: *u8, n: u32) -> *u8 #c_call #foreign libmimalloc;
+    mi_malloc_small :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc_small :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_mallocn :: (count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_reallocn :: (p: *void, count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_reallocf :: (p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_usable_size :: (p: *void) -> u32 #c_call #foreign libmimalloc;
+    mi_good_size :: (size: u32) -> u32 #c_call #foreign libmimalloc;
+    mi_process_info :: (elapsed_msecs: *u32, user_msecs: *u32, system_msecs: *u32, current_rss: *u32, peak_rss: *u32, current_commit: *u32, peak_commit: *u32, page_faults: *u32) -> void #c_call #foreign libmimalloc;
+    // Aligned allocation Note that `alignment` always follows `size` for consistency with unaligned
+    // allocation, but unfortunately this differs from `posix_memalign` and `aligned_alloc`.
+    mi_malloc_aligned :: (size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_malloc_aligned_at :: (size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc_aligned :: (size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc_aligned_at :: (size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_calloc_aligned :: (count: u32, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_calloc_aligned_at :: (count: u32, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_realloc_aligned :: (p: *void, newsize: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_realloc_aligned_at :: (p: *void, newsize: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_malloc :: (heap: *mi_heap_t, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_zalloc :: (heap: *mi_heap_t, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_calloc :: (heap: *mi_heap_t, count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_mallocn :: (heap: *mi_heap_t, count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_malloc_small :: (heap: *mi_heap_t, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_realloc :: (heap: *mi_heap_t, p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_reallocn :: (heap: *mi_heap_t, p: *void, count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_reallocf :: (heap: *mi_heap_t, p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_strndup :: (heap: *mi_heap_t, s: *u8, n: u32) -> *u8 #c_call #foreign libmimalloc;
+    mi_heap_malloc_aligned :: (heap: *mi_heap_t, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_malloc_aligned_at :: (heap: *mi_heap_t, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_zalloc_aligned :: (heap: *mi_heap_t, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_zalloc_aligned_at :: (heap: *mi_heap_t, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_calloc_aligned :: (heap: *mi_heap_t, count: u32, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_calloc_aligned_at :: (heap: *mi_heap_t, count: u32, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_realloc_aligned :: (heap: *mi_heap_t, p: *void, newsize: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_realloc_aligned_at :: (heap: *mi_heap_t, p: *void, newsize: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    // Zero initialized re-allocation. Only valid on memory that was originally allocated with zero
+    // initialization too. e.g. `mi_calloc`, `mi_zalloc`, `mi_zalloc_aligned` etc. see
+    // <https://github.com/microsoft/mimalloc/issues/63#issuecomment-508272992>
+    mi_rezalloc :: (p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_recalloc :: (p: *void, newcount: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_rezalloc_aligned :: (p: *void, newsize: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_rezalloc_aligned_at :: (p: *void, newsize: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_recalloc_aligned :: (p: *void, newcount: u32, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_recalloc_aligned_at :: (p: *void, newcount: u32, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_rezalloc :: (heap: *mi_heap_t, p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_recalloc :: (heap: *mi_heap_t, p: *void, newcount: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_rezalloc_aligned :: (heap: *mi_heap_t, p: *void, newsize: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_rezalloc_aligned_at :: (heap: *mi_heap_t, p: *void, newsize: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_recalloc_aligned :: (heap: *mi_heap_t, p: *void, newcount: u32, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_recalloc_aligned_at :: (heap: *mi_heap_t, p: *void, newcount: u32, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    // An area of heap space contains blocks of a single size.
+    mi_heap_area_s :: struct {
+     blocks: *void #align 4; // start of the area containing heap blocks
+     reserved: u32; // bytes reserved for this area (virtual)
+     committed: u32; // current available bytes for this area
+     used: u32; // number of allocated blocks
+     block_size: u32; // size in bytes of each block
+     full_block_size: u32; // size in bytes of a full block including padding and metadata.
+     heap_tag: s32; // heap tag associated with this area
+    }
+    mi_block_visit_fun :: #type (heap: *mi_heap_t, area: *mi_heap_area_t, block: *void, block_size: u32, arg: *void) -> bool #c_call;
+    mi_reserve_huge_os_pages_interleave :: (pages: u32, numa_nodes: u32, timeout_msecs: u32) -> s32 #c_call #foreign libmimalloc;
+    mi_reserve_huge_os_pages_at :: (pages: u32, numa_node: s32, timeout_msecs: u32) -> s32 #c_call #foreign libmimalloc;
+    mi_reserve_os_memory :: (size: u32, commit: bool, allow_large: bool) -> s32 #c_call #foreign libmimalloc;
+    mi_manage_os_memory :: (start: *void, size: u32, is_committed: bool, is_large: bool, is_zero: bool, numa_node: s32) -> bool #c_call #foreign libmimalloc;
+    mi_arena_area :: (arena_id: mi_arena_id_t, size: *u32) -> *void #c_call #foreign libmimalloc;
+    mi_reserve_huge_os_pages_at_ex :: (pages: u32, numa_node: s32, timeout_msecs: u32, exclusive: bool, arena_id: *mi_arena_id_t) -> s32 #c_call #foreign libmimalloc;
+    mi_reserve_os_memory_ex :: (size: u32, commit: bool, allow_large: bool, exclusive: bool, arena_id: *mi_arena_id_t) -> s32 #c_call #foreign libmimalloc;
+    mi_manage_os_memory_ex :: (start: *void, size: u32, is_committed: bool, is_large: bool, is_zero: bool, numa_node: s32, exclusive: bool, arena_id: *mi_arena_id_t) -> bool #c_call #foreign libmimalloc;
+    // Experimental: objects followed by a guard page. A sample rate of 0 disables guarded objects,
+    // while 1 uses a guard page for every object. A seed of 0 uses a random start point. Only objects
+    // within the size bound are eligable for guard pages.
+    mi_heap_guarded_set_sample_rate :: (heap: *mi_heap_t, sample_rate: u32, seed: u32) -> void #c_call #foreign libmimalloc;
+    mi_heap_guarded_set_size_bound :: (heap: *mi_heap_t, min: u32, max: u32) -> void #c_call #foreign libmimalloc;
+    // deprecated
+    mi_reserve_huge_os_pages :: (pages: u32, max_secs: float64, pages_reserved: *u32) -> s32 #c_call #foreign libmimalloc;
+    mi_collect_reduce :: (target_thread_owned: u32) -> void #c_call #foreign libmimalloc;
+    mi_option_get :: (option: mi_option_t) -> s32 #c_call #foreign libmimalloc;
+    mi_option_get_clamp :: (option: mi_option_t, min: s32, max: s32) -> s32 #c_call #foreign libmimalloc;
+    mi_option_get_size :: (option: mi_option_t) -> u32 #c_call #foreign libmimalloc;
+    mi_option_set :: (option: mi_option_t, value: s32) -> void #c_call #foreign libmimalloc;
+    mi_option_set_default :: (option: mi_option_t, value: s32) -> void #c_call #foreign libmimalloc;
+    mi__expand :: (p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_malloc_size :: (p: *void) -> u32 #c_call #foreign libmimalloc;
+    mi_malloc_good_size :: (size: u32) -> u32 #c_call #foreign libmimalloc;
+    mi_malloc_usable_size :: (p: *void) -> u32 #c_call #foreign libmimalloc;
+    mi_posix_memalign :: (p: **void, alignment: u32, size: u32) -> s32 #c_call #foreign libmimalloc;
+    mi_memalign :: (alignment: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_valloc :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_pvalloc :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_aligned_alloc :: (alignment: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_reallocarray :: (p: *void, count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_reallocarr :: (p: *void, count: u32, size: u32) -> s32 #c_call #foreign libmimalloc;
+    mi_aligned_recalloc :: (p: *void, newcount: u32, size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_aligned_offset_recalloc :: (p: *void, newcount: u32, size: u32, alignment: u32, offset: u32) -> *void #c_call #foreign libmimalloc;
+    mi_dupenv_s :: (buf: **u8, size: *u32, name: *u8) -> s32 #c_call #foreign libmimalloc;
+    mi_wdupenv_s :: (buf: **u16, size: *u32, name: *u16) -> s32 #c_call #foreign libmimalloc;
+    mi_free_size :: (p: *void, size: u32) -> void #c_call #foreign libmimalloc;
+    mi_free_size_aligned :: (p: *void, size: u32, alignment: u32) -> void #c_call #foreign libmimalloc;
+    mi_free_aligned :: (p: *void, alignment: u32) -> void #c_call #foreign libmimalloc;
+    // The `mi_new` wrappers implement C++ semantics on out-of-memory instead of directly returning
+    // `NULL`. (and call `std::get_new_handler` and potentially raise a `std::bad_alloc` exception).
+    mi_new :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_new_aligned :: (size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_new_nothrow :: (size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_new_aligned_nothrow :: (size: u32, alignment: u32) -> *void #c_call #foreign libmimalloc;
+    mi_new_n :: (count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_new_realloc :: (p: *void, newsize: u32) -> *void #c_call #foreign libmimalloc;
+    mi_new_reallocn :: (p: *void, newcount: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_alloc_new :: (heap: *mi_heap_t, size: u32) -> *void #c_call #foreign libmimalloc;
+    mi_heap_alloc_new_n :: (heap: *mi_heap_t, count: u32, size: u32) -> *void #c_call #foreign libmimalloc;
+} else {
+    MI_SMALL_SIZE_MAX :: 1024;
+    // Standard malloc interface
+    mi_malloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_calloc :: (count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_realloc :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_expand :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_strndup :: (s: *u8, n: u64) -> *u8 #c_call #foreign libmimalloc;
+    mi_malloc_small :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc_small :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_mallocn :: (count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_reallocn :: (p: *void, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_reallocf :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_usable_size :: (p: *void) -> u64 #c_call #foreign libmimalloc;
+    mi_good_size :: (size: u64) -> u64 #c_call #foreign libmimalloc;
+    mi_process_info :: (elapsed_msecs: *u64, user_msecs: *u64, system_msecs: *u64, current_rss: *u64, peak_rss: *u64, current_commit: *u64, peak_commit: *u64, page_faults: *u64) -> void #c_call #foreign libmimalloc;
+    // Aligned allocation Note that `alignment` always follows `size` for consistency with unaligned
+    // allocation, but unfortunately this differs from `posix_memalign` and `aligned_alloc`.
+    mi_malloc_aligned :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_malloc_aligned_at :: (size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc_aligned :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_zalloc_aligned_at :: (size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_calloc_aligned :: (count: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_calloc_aligned_at :: (count: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_realloc_aligned :: (p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_realloc_aligned_at :: (p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_malloc :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_zalloc :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_calloc :: (heap: *mi_heap_t, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_mallocn :: (heap: *mi_heap_t, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_malloc_small :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_realloc :: (heap: *mi_heap_t, p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_reallocn :: (heap: *mi_heap_t, p: *void, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_reallocf :: (heap: *mi_heap_t, p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_strndup :: (heap: *mi_heap_t, s: *u8, n: u64) -> *u8 #c_call #foreign libmimalloc;
+    mi_heap_malloc_aligned :: (heap: *mi_heap_t, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_malloc_aligned_at :: (heap: *mi_heap_t, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_zalloc_aligned :: (heap: *mi_heap_t, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_zalloc_aligned_at :: (heap: *mi_heap_t, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_calloc_aligned :: (heap: *mi_heap_t, count: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_calloc_aligned_at :: (heap: *mi_heap_t, count: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_realloc_aligned :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_realloc_aligned_at :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    // Zero initialized re-allocation. Only valid on memory that was originally allocated with zero
+    // initialization too. e.g. `mi_calloc`, `mi_zalloc`, `mi_zalloc_aligned` etc. see
+    // <https://github.com/microsoft/mimalloc/issues/63#issuecomment-508272992>
+    mi_rezalloc :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_recalloc :: (p: *void, newcount: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_rezalloc_aligned :: (p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_rezalloc_aligned_at :: (p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_recalloc_aligned :: (p: *void, newcount: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_recalloc_aligned_at :: (p: *void, newcount: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_rezalloc :: (heap: *mi_heap_t, p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_recalloc :: (heap: *mi_heap_t, p: *void, newcount: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_rezalloc_aligned :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_rezalloc_aligned_at :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_recalloc_aligned :: (heap: *mi_heap_t, p: *void, newcount: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_recalloc_aligned_at :: (heap: *mi_heap_t, p: *void, newcount: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    // An area of heap space contains blocks of a single size.
+    mi_heap_area_s :: struct {
+     blocks: *void #align 8; // start of the area containing heap blocks
+     reserved: u64; // bytes reserved for this area (virtual)
+     committed: u64; // current available bytes for this area
+     used: u64; // number of allocated blocks
+     block_size: u64; // size in bytes of each block
+     full_block_size: u64; // size in bytes of a full block including padding and metadata.
+     heap_tag: s32; // heap tag associated with this area
+    }
+    mi_block_visit_fun :: #type (heap: *mi_heap_t, area: *mi_heap_area_t, block: *void, block_size: u64, arg: *void) -> bool #c_call;
+    mi_reserve_huge_os_pages_interleave :: (pages: u64, numa_nodes: u64, timeout_msecs: u64) -> s32 #c_call #foreign libmimalloc;
+    mi_reserve_huge_os_pages_at :: (pages: u64, numa_node: s32, timeout_msecs: u64) -> s32 #c_call #foreign libmimalloc;
+    mi_reserve_os_memory :: (size: u64, commit: bool, allow_large: bool) -> s32 #c_call #foreign libmimalloc;
+    mi_manage_os_memory :: (start: *void, size: u64, is_committed: bool, is_large: bool, is_zero: bool, numa_node: s32) -> bool #c_call #foreign libmimalloc;
+    mi_arena_area :: (arena_id: mi_arena_id_t, size: *u64) -> *void #c_call #foreign libmimalloc;
+    mi_reserve_huge_os_pages_at_ex :: (pages: u64, numa_node: s32, timeout_msecs: u64, exclusive: bool, arena_id: *mi_arena_id_t) -> s32 #c_call #foreign libmimalloc;
+    mi_reserve_os_memory_ex :: (size: u64, commit: bool, allow_large: bool, exclusive: bool, arena_id: *mi_arena_id_t) -> s32 #c_call #foreign libmimalloc;
+    mi_manage_os_memory_ex :: (start: *void, size: u64, is_committed: bool, is_large: bool, is_zero: bool, numa_node: s32, exclusive: bool, arena_id: *mi_arena_id_t) -> bool #c_call #foreign libmimalloc;
+    // Experimental: objects followed by a guard page. A sample rate of 0 disables guarded objects,
+    // while 1 uses a guard page for every object. A seed of 0 uses a random start point. Only objects
+    // within the size bound are eligable for guard pages.
+    mi_heap_guarded_set_sample_rate :: (heap: *mi_heap_t, sample_rate: u64, seed: u64) -> void #c_call #foreign libmimalloc;
+    mi_heap_guarded_set_size_bound :: (heap: *mi_heap_t, min: u64, max: u64) -> void #c_call #foreign libmimalloc;
+    // deprecated
+    mi_reserve_huge_os_pages :: (pages: u64, max_secs: float64, pages_reserved: *u64) -> s32 #c_call #foreign libmimalloc;
+    mi_collect_reduce :: (target_thread_owned: u64) -> void #c_call #foreign libmimalloc;
+    mi_option_get :: (option: mi_option_t) -> s64 #c_call #foreign libmimalloc;
+    mi_option_get_clamp :: (option: mi_option_t, min: s64, max: s64) -> s64 #c_call #foreign libmimalloc;
+    mi_option_get_size :: (option: mi_option_t) -> u64 #c_call #foreign libmimalloc;
+    mi_option_set :: (option: mi_option_t, value: s64) -> void #c_call #foreign libmimalloc;
+    mi_option_set_default :: (option: mi_option_t, value: s64) -> void #c_call #foreign libmimalloc;
+    mi__expand :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_malloc_size :: (p: *void) -> u64 #c_call #foreign libmimalloc;
+    mi_malloc_good_size :: (size: u64) -> u64 #c_call #foreign libmimalloc;
+    mi_malloc_usable_size :: (p: *void) -> u64 #c_call #foreign libmimalloc;
+    mi_posix_memalign :: (p: **void, alignment: u64, size: u64) -> s32 #c_call #foreign libmimalloc;
+    mi_memalign :: (alignment: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_valloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_pvalloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_aligned_alloc :: (alignment: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_reallocarray :: (p: *void, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_reallocarr :: (p: *void, count: u64, size: u64) -> s32 #c_call #foreign libmimalloc;
+    mi_aligned_recalloc :: (p: *void, newcount: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_aligned_offset_recalloc :: (p: *void, newcount: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
+    mi_dupenv_s :: (buf: **u8, size: *u64, name: *u8) -> s32 #c_call #foreign libmimalloc;
+    mi_wdupenv_s :: (buf: **u16, size: *u64, name: *u16) -> s32 #c_call #foreign libmimalloc;
+    mi_free_size :: (p: *void, size: u64) -> void #c_call #foreign libmimalloc;
+    mi_free_size_aligned :: (p: *void, size: u64, alignment: u64) -> void #c_call #foreign libmimalloc;
+    mi_free_aligned :: (p: *void, alignment: u64) -> void #c_call #foreign libmimalloc;
+    // The `mi_new` wrappers implement C++ semantics on out-of-memory instead of directly returning
+    // `NULL`. (and call `std::get_new_handler` and potentially raise a `std::bad_alloc` exception).
+    mi_new :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_new_aligned :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_new_nothrow :: (size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_new_aligned_nothrow :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
+    mi_new_n :: (count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_new_realloc :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
+    mi_new_reallocn :: (p: *void, newcount: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_alloc_new :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
+    mi_heap_alloc_new_n :: (heap: *mi_heap_t, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
+}
+
 mi_free :: (p: *void) -> void #c_call #foreign libmimalloc;
 mi_strdup :: (s: *u8) -> *u8 #c_call #foreign libmimalloc;
-mi_strndup :: (s: *u8, n: u64) -> *u8 #c_call #foreign libmimalloc;
 mi_realpath :: (fname: *u8, resolved_name: *u8) -> *u8 #c_call #foreign libmimalloc;
-mi_malloc_small :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_zalloc_small :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_zalloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_mallocn :: (count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_reallocn :: (p: *void, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_reallocf :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_usable_size :: (p: *void) -> u64 #c_call #foreign libmimalloc;
-mi_good_size :: (size: u64) -> u64 #c_call #foreign libmimalloc;
 // Internals
 mi_deferred_free_fun :: #type (force: bool, heartbeat: u64, arg: *void) -> void #c_call;
 mi_register_deferred_free :: (deferred_free: mi_deferred_free_fun, arg: *void) -> void #c_call #foreign libmimalloc;
@@ -44,22 +271,11 @@ mi_stats_print :: (out: *void) -> void #c_call #foreign libmimalloc;
 mi_stats_print_out :: (out: mi_output_fun, arg: *void) -> void #c_call #foreign libmimalloc;
 mi_thread_stats_print_out :: (out: mi_output_fun, arg: *void) -> void #c_call #foreign libmimalloc;
 mi_options_print :: () -> void #c_call #foreign libmimalloc;
-mi_process_info :: (elapsed_msecs: *u64, user_msecs: *u64, system_msecs: *u64, current_rss: *u64, peak_rss: *u64, current_commit: *u64, peak_commit: *u64, page_faults: *u64) -> void #c_call #foreign libmimalloc;
 // Generally do not use the following as these are usually called automatically
 mi_process_init :: () -> void #c_call #foreign libmimalloc;
 mi_process_done :: () -> void #c_call #foreign libmimalloc;
 mi_thread_init :: () -> void #c_call #foreign libmimalloc;
 mi_thread_done :: () -> void #c_call #foreign libmimalloc;
-// Aligned allocation Note that `alignment` always follows `size` for consistency with unaligned
-// allocation, but unfortunately this differs from `posix_memalign` and `aligned_alloc`.
-mi_malloc_aligned :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_malloc_aligned_at :: (size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_zalloc_aligned :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_zalloc_aligned_at :: (size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_calloc_aligned :: (count: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_calloc_aligned_at :: (count: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_realloc_aligned :: (p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_realloc_aligned_at :: (p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
 // Heaps: first-class, but can only allocate from the same thread that created it.
 mi_heap_s :: struct {} // Native incomplete type; pointers only.
 mi_heap_t :: mi_heap_s;
@@ -70,73 +286,22 @@ mi_heap_set_default :: (heap: *mi_heap_t) -> *mi_heap_t #c_call #foreign libmima
 mi_heap_get_default :: () -> *mi_heap_t #c_call #foreign libmimalloc;
 mi_heap_get_backing :: () -> *mi_heap_t #c_call #foreign libmimalloc;
 mi_heap_collect :: (heap: *mi_heap_t, force: bool) -> void #c_call #foreign libmimalloc;
-mi_heap_malloc :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_zalloc :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_calloc :: (heap: *mi_heap_t, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_mallocn :: (heap: *mi_heap_t, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_malloc_small :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_realloc :: (heap: *mi_heap_t, p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_reallocn :: (heap: *mi_heap_t, p: *void, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_reallocf :: (heap: *mi_heap_t, p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
 mi_heap_strdup :: (heap: *mi_heap_t, s: *u8) -> *u8 #c_call #foreign libmimalloc;
-mi_heap_strndup :: (heap: *mi_heap_t, s: *u8, n: u64) -> *u8 #c_call #foreign libmimalloc;
 mi_heap_realpath :: (heap: *mi_heap_t, fname: *u8, resolved_name: *u8) -> *u8 #c_call #foreign libmimalloc;
-mi_heap_malloc_aligned :: (heap: *mi_heap_t, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_malloc_aligned_at :: (heap: *mi_heap_t, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_zalloc_aligned :: (heap: *mi_heap_t, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_zalloc_aligned_at :: (heap: *mi_heap_t, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_calloc_aligned :: (heap: *mi_heap_t, count: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_calloc_aligned_at :: (heap: *mi_heap_t, count: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_realloc_aligned :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_realloc_aligned_at :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-// Zero initialized re-allocation. Only valid on memory that was originally allocated with zero
-// initialization too. e.g. `mi_calloc`, `mi_zalloc`, `mi_zalloc_aligned` etc. see
-// <https://github.com/microsoft/mimalloc/issues/63#issuecomment-508272992>
-mi_rezalloc :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_recalloc :: (p: *void, newcount: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_rezalloc_aligned :: (p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_rezalloc_aligned_at :: (p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_recalloc_aligned :: (p: *void, newcount: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_recalloc_aligned_at :: (p: *void, newcount: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_rezalloc :: (heap: *mi_heap_t, p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_recalloc :: (heap: *mi_heap_t, p: *void, newcount: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_rezalloc_aligned :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_rezalloc_aligned_at :: (heap: *mi_heap_t, p: *void, newsize: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_recalloc_aligned :: (heap: *mi_heap_t, p: *void, newcount: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_recalloc_aligned_at :: (heap: *mi_heap_t, p: *void, newcount: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
 // Analysis
 mi_heap_contains_block :: (heap: *mi_heap_t, p: *void) -> bool #c_call #foreign libmimalloc;
 mi_heap_check_owned :: (heap: *mi_heap_t, p: *void) -> bool #c_call #foreign libmimalloc;
 mi_check_owned :: (p: *void) -> bool #c_call #foreign libmimalloc;
 // An area of heap space contains blocks of a single size.
-mi_heap_area_s :: struct {
- blocks: *void #align 8; // start of the area containing heap blocks
- reserved: u64; // bytes reserved for this area (virtual)
- committed: u64; // current available bytes for this area
- used: u64; // number of allocated blocks
- block_size: u64; // size in bytes of each block
- full_block_size: u64; // size in bytes of a full block including padding and metadata.
- heap_tag: s32; // heap tag associated with this area
-}
-// An area of heap space contains blocks of a single size.
 mi_heap_area_t :: mi_heap_area_s;
-mi_block_visit_fun :: #type (heap: *mi_heap_t, area: *mi_heap_area_t, block: *void, block_size: u64, arg: *void) -> bool #c_call;
 mi_heap_visit_blocks :: (heap: *mi_heap_t, visit_blocks: bool, visitor: mi_block_visit_fun, arg: *void) -> bool #c_call #foreign libmimalloc;
 // Experimental
 mi_is_in_heap_region :: (p: *void) -> bool #c_call #foreign libmimalloc;
 mi_is_redirected :: () -> bool #c_call #foreign libmimalloc;
-mi_reserve_huge_os_pages_interleave :: (pages: u64, numa_nodes: u64, timeout_msecs: u64) -> s32 #c_call #foreign libmimalloc;
-mi_reserve_huge_os_pages_at :: (pages: u64, numa_node: s32, timeout_msecs: u64) -> s32 #c_call #foreign libmimalloc;
-mi_reserve_os_memory :: (size: u64, commit: bool, allow_large: bool) -> s32 #c_call #foreign libmimalloc;
-mi_manage_os_memory :: (start: *void, size: u64, is_committed: bool, is_large: bool, is_zero: bool, numa_node: s32) -> bool #c_call #foreign libmimalloc;
 mi_debug_show_arenas :: () -> void #c_call #foreign libmimalloc;
 mi_arenas_print :: () -> void #c_call #foreign libmimalloc;
 // Experimental: heaps associated with specific memory arena's
 mi_arena_id_t :: s32;
-mi_arena_area :: (arena_id: mi_arena_id_t, size: *u64) -> *void #c_call #foreign libmimalloc;
-mi_reserve_huge_os_pages_at_ex :: (pages: u64, numa_node: s32, timeout_msecs: u64, exclusive: bool, arena_id: *mi_arena_id_t) -> s32 #c_call #foreign libmimalloc;
-mi_reserve_os_memory_ex :: (size: u64, commit: bool, allow_large: bool, exclusive: bool, arena_id: *mi_arena_id_t) -> s32 #c_call #foreign libmimalloc;
-mi_manage_os_memory_ex :: (start: *void, size: u64, is_committed: bool, is_large: bool, is_zero: bool, numa_node: s32, exclusive: bool, arena_id: *mi_arena_id_t) -> bool #c_call #foreign libmimalloc;
 // Create a heap that only allocates in the specified arena
 mi_heap_new_in_arena :: (arena_id: mi_arena_id_t) -> *mi_heap_t #c_call #foreign libmimalloc;
 // Experimental: allow sub-processes whose memory areas stay separated (and no reclamation between
@@ -148,20 +313,12 @@ mi_subproc_delete :: (subproc: mi_subproc_id_t) -> void #c_call #foreign libmima
 mi_subproc_add_current_thread :: (subproc: mi_subproc_id_t) -> void #c_call #foreign libmimalloc;
 // Experimental: visit abandoned heap areas (that are not owned by a specific heap)
 mi_abandoned_visit_blocks :: (subproc_id: mi_subproc_id_t, heap_tag: s32, visit_blocks: bool, visitor: mi_block_visit_fun, arg: *void) -> bool #c_call #foreign libmimalloc;
-// Experimental: objects followed by a guard page. A sample rate of 0 disables guarded objects,
-// while 1 uses a guard page for every object. A seed of 0 uses a random start point. Only objects
-// within the size bound are eligable for guard pages.
-mi_heap_guarded_set_sample_rate :: (heap: *mi_heap_t, sample_rate: u64, seed: u64) -> void #c_call #foreign libmimalloc;
-mi_heap_guarded_set_size_bound :: (heap: *mi_heap_t, min: u64, max: u64) -> void #c_call #foreign libmimalloc;
 // Experimental: communicate that the thread is part of a threadpool
 mi_thread_set_in_threadpool :: () -> void #c_call #foreign libmimalloc;
 // Experimental: create a new heap with a specified heap tag. Set `allow_destroy` to false to allow
 // the thread to reclaim abandoned memory (with a compatible `heap_tag` and `arena_id`) but in that
 // case `mi_heap_destroy` will fall back to `mi_heap_delete`.
 mi_heap_new_ex :: (heap_tag: s32, allow_destroy: bool, arena_id: mi_arena_id_t) -> *mi_heap_t #c_call #foreign libmimalloc;
-// deprecated
-mi_reserve_huge_os_pages :: (pages: u64, max_secs: float64, pages_reserved: *u64) -> s32 #c_call #foreign libmimalloc;
-mi_collect_reduce :: (target_thread_owned: u64) -> void #c_call #foreign libmimalloc;
 // Options
 mi_option_e :: enum u32 {
  mi_option_show_errors :: cast(u32) (0); // print error messages
@@ -221,11 +378,6 @@ mi_option_enable :: (option: mi_option_t) -> void #c_call #foreign libmimalloc;
 mi_option_disable :: (option: mi_option_t) -> void #c_call #foreign libmimalloc;
 mi_option_set_enabled :: (option: mi_option_t, enable: bool) -> void #c_call #foreign libmimalloc;
 mi_option_set_enabled_default :: (option: mi_option_t, enable: bool) -> void #c_call #foreign libmimalloc;
-mi_option_get :: (option: mi_option_t) -> s64 #c_call #foreign libmimalloc;
-mi_option_get_clamp :: (option: mi_option_t, min: s64, max: s64) -> s64 #c_call #foreign libmimalloc;
-mi_option_get_size :: (option: mi_option_t) -> u64 #c_call #foreign libmimalloc;
-mi_option_set :: (option: mi_option_t, value: s64) -> void #c_call #foreign libmimalloc;
-mi_option_set_default :: (option: mi_option_t, value: s64) -> void #c_call #foreign libmimalloc;
 // "mi" prefixed implementations of various posix, Unix, Windows, and C++ allocation functions.
 // (This can be convenient when providing overrides of these functions as done in
 // `mimalloc-override.h`.)
@@ -233,45 +385,27 @@ mi_option_set_default :: (option: mi_option_t, value: s64) -> void #c_call #fore
 // **Note:** we use `mi_cfree` as "checked free" and it checks if the pointer is in our heap before
 // free-ing.
 mi_cfree :: (p: *void) -> void #c_call #foreign libmimalloc;
-mi__expand :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_malloc_size :: (p: *void) -> u64 #c_call #foreign libmimalloc;
-mi_malloc_good_size :: (size: u64) -> u64 #c_call #foreign libmimalloc;
-mi_malloc_usable_size :: (p: *void) -> u64 #c_call #foreign libmimalloc;
-mi_posix_memalign :: (p: **void, alignment: u64, size: u64) -> s32 #c_call #foreign libmimalloc;
-mi_memalign :: (alignment: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_valloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_pvalloc :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_aligned_alloc :: (alignment: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_reallocarray :: (p: *void, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_reallocarr :: (p: *void, count: u64, size: u64) -> s32 #c_call #foreign libmimalloc;
-mi_aligned_recalloc :: (p: *void, newcount: u64, size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_aligned_offset_recalloc :: (p: *void, newcount: u64, size: u64, alignment: u64, offset: u64) -> *void #c_call #foreign libmimalloc;
 mi_wcsdup :: (s: *u16) -> *u16 #c_call #foreign libmimalloc;
 mi_mbsdup :: (s: *u8) -> *u8 #c_call #foreign libmimalloc;
-mi_dupenv_s :: (buf: **u8, size: *u64, name: *u8) -> s32 #c_call #foreign libmimalloc;
-mi_wdupenv_s :: (buf: **u16, size: *u64, name: *u16) -> s32 #c_call #foreign libmimalloc;
-mi_free_size :: (p: *void, size: u64) -> void #c_call #foreign libmimalloc;
-mi_free_size_aligned :: (p: *void, size: u64, alignment: u64) -> void #c_call #foreign libmimalloc;
-mi_free_aligned :: (p: *void, alignment: u64) -> void #c_call #foreign libmimalloc;
-// The `mi_new` wrappers implement C++ semantics on out-of-memory instead of directly returning
-// `NULL`. (and call `std::get_new_handler` and potentially raise a `std::bad_alloc` exception).
-mi_new :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_new_aligned :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_new_nothrow :: (size: u64) -> *void #c_call #foreign libmimalloc;
-mi_new_aligned_nothrow :: (size: u64, alignment: u64) -> *void #c_call #foreign libmimalloc;
-mi_new_n :: (count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_new_realloc :: (p: *void, newsize: u64) -> *void #c_call #foreign libmimalloc;
-mi_new_reallocn :: (p: *void, newcount: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_alloc_new :: (heap: *mi_heap_t, size: u64) -> *void #c_call #foreign libmimalloc;
-mi_heap_alloc_new_n :: (heap: *mi_heap_t, count: u64, size: u64) -> *void #c_call #foreign libmimalloc;
-
 #scope_file
-#assert(size_of(mi_heap_area_s) == 56);
-#assert(align_of(mi_heap_area_s) == 8);
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(size_of(mi_heap_area_s) == 28);
+    #assert(align_of(mi_heap_area_s) == 4);
+    #assert(offset_of(mi_heap_area_s, "reserved") == 4);
+    #assert(offset_of(mi_heap_area_s, "committed") == 8);
+    #assert(offset_of(mi_heap_area_s, "used") == 12);
+    #assert(offset_of(mi_heap_area_s, "block_size") == 16);
+    #assert(offset_of(mi_heap_area_s, "full_block_size") == 20);
+    #assert(offset_of(mi_heap_area_s, "heap_tag") == 24);
+} else {
+    #assert(size_of(mi_heap_area_s) == 56);
+    #assert(align_of(mi_heap_area_s) == 8);
+    #assert(offset_of(mi_heap_area_s, "reserved") == 8);
+    #assert(offset_of(mi_heap_area_s, "committed") == 16);
+    #assert(offset_of(mi_heap_area_s, "used") == 24);
+    #assert(offset_of(mi_heap_area_s, "block_size") == 32);
+    #assert(offset_of(mi_heap_area_s, "full_block_size") == 40);
+    #assert(offset_of(mi_heap_area_s, "heap_tag") == 48);
+}
+
 #assert(offset_of(mi_heap_area_s, "blocks") == 0);
-#assert(offset_of(mi_heap_area_s, "reserved") == 8);
-#assert(offset_of(mi_heap_area_s, "committed") == 16);
-#assert(offset_of(mi_heap_area_s, "used") == 24);
-#assert(offset_of(mi_heap_area_s, "block_size") == 32);
-#assert(offset_of(mi_heap_area_s, "full_block_size") == 40);
-#assert(offset_of(mi_heap_area_s, "heap_tag") == 48);
