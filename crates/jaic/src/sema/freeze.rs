@@ -417,7 +417,15 @@ impl Compiler {
             return Ok(());
         }
 
-        if let Some((g, off)) = self.ct.interp.global_at(p)
+        // One past a global's last byte (`table.data + table.count`) is still that global's. No
+        // block of the heap starts there: each has its bookkeeping first.
+        let in_global = self.ct.interp.global_at(p).or_else(|| {
+            let (g, last) = self.ct.interp.global_at(p - 1)?;
+
+            Some((g, last + 1))
+        });
+
+        if let Some((g, off)) = in_global
             && !self.ct.temporary.holds(g)
         {
             agg.relocs.push(ir::Reloc {

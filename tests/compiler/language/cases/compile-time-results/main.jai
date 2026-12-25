@@ -24,7 +24,23 @@ bare_name :: () -> Name {
     return xx copy_string("bare");
 }
 
+Bounds :: struct {
+    first: *int;
+    end: *int;
+}
+
+table := int.[1, 2, 3, 4];
+
+bounds :: () -> Bounds {
+    return .{ table.data, table.data + table.count };
+}
+
 main :: () {
+    of_table :: #run bounds();
+    ends := of_table;
+
+    assert(ends.end - ends.first == 4);
+
     held :: #run named();
     bare :: #run bare_name();
 
