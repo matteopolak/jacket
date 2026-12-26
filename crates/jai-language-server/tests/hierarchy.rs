@@ -318,6 +318,84 @@ fn outgoing_calls_omit_changed_calls_before_the_next_check() {
 }
 
 #[test]
+fn a_check_after_an_edit_adds_and_removes_calls() {
+    let mut s = open(PROGRAM);
+
+    s.diagnostics(&uri()).unwrap();
+
+    // One body changed, then a declaration added.
+    let body = PROGRAM.replace("    y := middle(x);", "    y := leaf(x);");
+    let declared = body.clone() + "late :: () { leaf(3); }\n";
+
+    for (version, text, expected) in [
+        (2, &body, vec!["middle", "other", "main"]),
+        (3, &declared, vec!["middle", "other", "main", "late"]),
+    ] {
+        s.change(
+            &uri(),
+            version,
+            &[TextChange {
+                range: None,
+                range_length: None,
+                text: text.clone(),
+            }],
+        )
+        .unwrap();
+        s.diagnostics(&uri()).unwrap();
+
+        let leaf = s
+            .prepare_call_hierarchy(&uri(), at_offset(text, "leaf ::", 1))
+            .unwrap();
+        let callers: Vec<String> = s
+            .incoming_calls(&leaf[0])
+            .unwrap()
+            .into_iter()
+            .map(|c| c.item.name)
+            .collect();
+
+        assert_eq!(callers, expected);
+
+        let middle = s
+            .prepare_call_hierarchy(&uri(), at_offset(text, "middle ::", 1))
+            .unwrap();
+
+        assert_eq!(s.incoming_calls(&middle[0]).unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn a_check_after_an_edit_finds_a_new_caller_in_another_open_file() {
+    let main = "#load \"callee.jai\";\nmain :: () { }\n";
+    let callee = "leaf :: (n: int) -> int { return n; }\n";
+    let mut s = open(main);
+    let target =
+        DocumentUri::from_path(&PathBuf::from(uri().path()).with_file_name("callee.jai")).unwrap();
+
+    s.open(target.clone(), 1, callee.into()).unwrap();
+    s.diagnostics(&uri()).unwrap();
+    s.diagnostics(&target).unwrap();
+    s.change(
+        &uri(),
+        2,
+        &[TextChange {
+            range: None,
+            range_length: None,
+            text: main.replace("{ }", "{ leaf(1); }"),
+        }],
+    )
+    .unwrap();
+    s.diagnostics(&uri()).unwrap();
+
+    let leaf = s
+        .prepare_call_hierarchy(&target, at_offset(callee, "leaf ::", 1))
+        .unwrap();
+    let callers = s.incoming_calls(&leaf[0]).unwrap();
+
+    assert_eq!(callers.len(), 1);
+    assert_eq!(callers[0].item.name, "main");
+}
+
+#[test]
 fn calls_of_nested_procedures_belong_to_them() {
     let text = "leaf :: () {}
 outer :: () {

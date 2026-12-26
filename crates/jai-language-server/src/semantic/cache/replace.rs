@@ -390,6 +390,7 @@ fn settle_answering(analysis: &mut Analysis) -> bool {
     analysis.enriched = None;
     analysis.declarations_edited = false;
     analysis.lints.clear();
+    analysis.calls.clear();
 
     // Only the summaries the replaced bodies and moved spans touch are solved again.
     for edits in &edited {

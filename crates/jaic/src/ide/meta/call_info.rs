@@ -108,12 +108,12 @@ impl Compiler {
             .collect()
     }
 
-    /// Calls recorded in `file`, each as its span and the span of the procedure it chose:
-    /// what `ide_calls` resolves, without describing the candidates.
-    pub fn ide_call_targets(&self, file: FileId) -> Vec<(Span, Span)> {
+    /// The recorded calls whose span `within` takes, each as that span and the span of the
+    /// procedure it chose: what `ide_calls` resolves, without describing the candidates.
+    pub fn ide_call_targets(&self, within: impl Fn(Span) -> bool) -> Vec<(Span, Span)> {
         self.ed.facts().map_or_default(|ide| {
             ide.calls()
-                .filter(|c| c.span.file == file)
+                .filter(|c| within(c.span))
                 .map(|c| (c.span, self.proc(c.chosen).span))
                 .collect()
         })

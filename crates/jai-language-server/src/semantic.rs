@@ -10,6 +10,7 @@ mod digest;
 mod doc_map;
 mod edited;
 mod jobs;
+mod made_calls;
 mod overlay;
 mod parses;
 mod queries;

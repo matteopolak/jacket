@@ -60,27 +60,62 @@ impl FileCalls {
 /// The calls of `file` in `compiler`. Callee source is reduced to declarations and a content
 /// key, so they retain no compiler or library text.
 pub(crate) fn file_calls(compiler: &jaic::sema::Compiler, file: FileId) -> Option<FileCalls> {
+    let calls = compiler.ide_call_targets(|span| span.file == file);
+
+    calls_of(compiler, file, calls, |_| None)
+}
+
+/// [`file_calls`] of an analysis whose bodies or declarations were replaced since its compile, in
+/// the text of its files now.
+pub(crate) fn edited_calls(
+    analysis: &crate::semantic::Analysis,
+    file: FileId,
+) -> Option<FileCalls> {
+    let calls = analysis
+        .compiler
+        .ide_call_targets(|span| analysis.doc_span(span).is_some_and(|s| s.file == file))
+        .into_iter()
+        .filter_map(|(call, chosen)| Some((analysis.doc_span(call)?, analysis.doc_span(chosen)?)))
+        .collect();
+
+    calls_of(&analysis.compiler, file, calls, |f| analysis.edited_text(f))
+}
+
+/// The `calls` of `file`, each with where the procedure it chose is declared. `edited` gives the
+/// text now of a file that `compiler` read an older text of.
+fn calls_of(
+    compiler: &jaic::sema::Compiler,
+    file: FileId,
+    found: Vec<(jaic::source::Span, jaic::source::Span)>,
+    edited: impl Fn(FileId) -> Option<Arc<str>>,
+) -> Option<FileCalls> {
     type Declared = Option<(String, SourceKey, Vec<Site>)>;
-    let text = compiler.src.sources.try_get(file)?.text.clone();
+    let text = match edited(file) {
+        Some(text) => text,
+        None => compiler.src.sources.try_get(file)?.text.clone(),
+    };
     let mut declared_in: HashMap<FileId, Declared> = HashMap::default();
     let mut targets: HashMap<(FileId, usize), Arc<CallTarget>> = HashMap::default();
     let mut calls = Vec::new();
 
-    for (call, signature) in compiler.ide_call_targets(file) {
+    for (call, signature) in found {
         let at = (signature.file, signature.start as usize);
         let target = if let Some(target) = targets.get(&at) {
             target.clone()
         } else {
             let declared = declared_in.entry(signature.file).or_insert_with(|| {
                 let source = compiler.src.sources.try_get(signature.file)?;
-                let known = match compiler.ide_tree(signature.file) {
-                    Some(tree) => sites(&source.text, tree),
-                    None => sites_of(&source.text),
+                let now = edited(signature.file);
+                let tree = compiler.ide_tree(signature.file).filter(|_| now.is_none());
+                let text = now.as_deref().unwrap_or(&source.text);
+                let known = match tree {
+                    Some(tree) => sites(text, tree),
+                    None => sites_of(text),
                 };
 
                 Some((
                     source.path.to_string(),
-                    crate::semantic::text_key(&source.text),
+                    crate::semantic::text_key(text),
                     known,
                 ))
             });
@@ -368,24 +403,25 @@ impl Session {
         Ok(items)
     }
 
-    /// Keep the calls a check of `checked`'s program resolved in its open documents.
+    /// Keep the calls a check of `checked`'s program resolved in its open documents, those that
+    /// `calls` has.
     pub(crate) fn remember_call_graphs(
         &self,
         checked: &DocumentUri,
-        analysis: &crate::semantic::Analysis,
+        calls: impl Fn(&Path) -> Option<Arc<FileCalls>>,
     ) {
         let root = self.root(checked);
         let generation = self.semantic_revision();
         let mut graphs = self.call_graphs.borrow_mut();
 
         for uri in self.documents_under(&root) {
-            let Some(file) = analysis.calls(Path::new(uri.path())) else {
+            let Some(file) = calls(Path::new(uri.path())) else {
                 continue;
             };
 
             if graphs
                 .get(uri)
-                .is_some_and(|old| old.generation == generation && Arc::ptr_eq(&old.file, file))
+                .is_some_and(|old| old.generation == generation && Arc::ptr_eq(&old.file, &file))
             {
                 continue;
             }
@@ -394,7 +430,7 @@ impl Session {
                 uri.clone(),
                 Rc::new(CallGraph {
                     generation,
-                    file: file.clone(),
+                    file,
                 }),
             );
         }
@@ -411,7 +447,7 @@ impl Session {
         }
 
         self.with_semantic(uri, &doc.text, |analysis, _| {
-            self.remember_call_graphs(uri, analysis);
+            self.remember_call_graphs(uri, |path| analysis.calls(path));
             Some(())
         });
         self.call_graphs.borrow().get(uri).cloned().or(old)

@@ -551,9 +551,7 @@ impl Session {
         let found = match self.run_semantic(uri, &doc.text, |analysis, path| {
             let findings = analysis.check_findings(path);
 
-            if !analysis.is_edited() {
-                self.remember_call_graphs(uri, analysis);
-            }
+            self.remember_call_graphs(uri, |path| analysis.made_calls(path));
 
             analysis.focus(path);
             Some(findings)
