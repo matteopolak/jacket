@@ -273,3 +273,23 @@ closed_child_takes_nothing :: (child: *Child) {
         expect(contains(logged, "longer than 258 characters"), "the log says why: %", logged);
     } @test
 }
+
+#if OS == .MACOS || OS == .LINUX {
+    // Ours: a shell that is hung up on gets to save its history and run its traps before it is killed.
+    closing_lets_the_child_handle_the_hangup :: () {
+        path := "hangup-trap.txt";
+
+        defer file_delete(path);
+
+        child, ok := open_child("/bin/sh", tprint("trap 'echo bye > %; exit' HUP; echo ready; while :; do sleep 0.01; done", path));
+
+        require(ok);
+        expect(says(*child, "ready"));
+        close_child(*child);
+
+        written, found := read_entire_file(path, log_errors = false);
+
+        defer free(written);
+        expect(found && written == "bye\n");
+    } @test
+}

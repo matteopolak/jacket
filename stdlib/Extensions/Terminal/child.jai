@@ -275,7 +275,8 @@ poll_exit :: (child: *Child) -> bool {
     return child.exited;
 }
 
-// Closes the terminal, ends a child still running and reaps it, leaving `child` empty. Safe on an empty child, so
+// Closes the terminal, ends a child still running and reaps it, leaving `child` empty. The child is hung up on and
+// has half a second to end before it is killed. Safe on an empty child, so
 // closing twice does nothing.
 //
 // ```jai,only(linux, macos)
@@ -291,8 +292,18 @@ close_child :: (child: *Child) {
 
         if child.pid > 0 && !child.exited {
             P_Signals.kill(-child.pid, P_Signals.SIGHUP);
-            P_Signals.kill(child.pid, P_Signals.SIGKILL);
-            P_Process.waitpid(child.pid, *child.status, 0);
+
+            // A shell saves its history and runs its traps on the hangup: give it a moment before it is killed.
+            for 1..HANGUP_GRACE_MILLISECONDS / 5 {
+                if poll_exit(child) break;
+
+                Basic.sleep_milliseconds(5);
+            }
+
+            if !child.exited {
+                P_Signals.kill(child.pid, P_Signals.SIGKILL);
+                P_Process.waitpid(child.pid, *child.status, 0);
+            }
         }
     } else #if OS == .WINDOWS {
         close_windows_session(child);
@@ -310,6 +321,8 @@ child_is_open :: (child: *Child) -> bool {
 }
 
 #scope_file
+HANGUP_GRACE_MILLISECONDS :: 500;
+
 #if OS == .WINDOWS {
     #load "child-windows.jai";
 }

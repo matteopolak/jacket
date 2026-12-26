@@ -714,6 +714,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Image` reads a JPEG with a stray byte between its segments.
 - A scrolled-back `Extensions/Terminal` view stays on its text while output arrives.
 - `Extensions/Terminal` sends F1 to F12 and Shift+Tab.
+- Closing an `Extensions/Terminal` session lets a shell save its history before it is ended.
 
 #### Bindings
 
