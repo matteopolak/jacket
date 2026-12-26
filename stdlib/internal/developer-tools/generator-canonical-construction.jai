@@ -979,7 +979,7 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
             argument.output_name = Generator_Session.copy_text(session, argument.name);
             // No proven parameter view: source-dependent bounds must diagnose,
             // never accidentally borrow an enclosing field's dimension zero.
-            argument.type = gm_build_type(clang_getArgType(native, cast(u32) i), clang_getNullCursor(), false, depth + 1, fallback_children, true);
+            argument.type = gm_parameter_type(gm_build_type(clang_getArgType(native, cast(u32) i), clang_getNullCursor(), false, depth + 1, fallback_children, true));
         }
 
         if !argument || !argument.type return null;
@@ -1036,6 +1036,26 @@ gm_build_expected :: (cur: CXCursor, kind: C_Kind, type_only := false) -> *Decla
     return gm_build_declaration(cur, clang_getCursorSemanticParent(cur), false, type_only);
 }
 
+// The type C passes for a parameter written with `type`: for an array, a pointer. `int pair[2]` and a `typedef float Mat4[16]`
+// keep their length as a pointer to the array; with no length it points to the element.
+gm_parameter_type :: (type: *CType) -> *CType {
+    array := ifx type then gm_underlying(type);
+    if !array || !array.array_element_type || is_va_list(type) return type;
+
+    sized := array.array_element_count >= 0 && !array.array_element_count_expression;
+    // A typedef of an array with no length is written as the pointer it is here.
+    if !sized && array != type return type;
+
+    pointer := Generator_Session.new_owned(gm_current_session(), CType);
+    pointer.pointer_to = ifx sized then type else array.array_element_type;
+    if sized pointer.flags |= .INSERTED;
+
+    pointer.size = gm_pointer_size();
+    pointer.alignment = pointer.size;
+
+    return pointer;
+}
+
 gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, function: *Function) -> *Declaration, Declaration_Flags {
     if gm_cursor_kind(cur) != .DECLARATION {
         gm_construction_error("variable construction needs a field, parameter or variable cursor");
@@ -1057,17 +1077,7 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
             if passed declaration.type = passed;
         }
 
-        if declaration.type.array_element_type {
-            // `int pair[2]` keeps its length as a pointer to the array; with no length it points to its element.
-            sized := declaration.type.array_element_count >= 0 && !declaration.type.array_element_count_expression;
-            pointer := Generator_Session.new_owned(gm_current_session(), CType);
-            pointer.pointer_to = ifx sized then declaration.type else declaration.type.array_element_type;
-            if sized pointer.flags |= .INSERTED;
-
-            pointer.size = gm_pointer_size();
-            pointer.alignment = pointer.size;
-            declaration.type = pointer;
-        }
+        declaration.type = gm_parameter_type(declaration.type);
 
         type := declaration.type;
         if (type.flags & .REFERENCE) != 0 && type.pointer_to && (type.pointer_to.flags & .CONST) != 0 && (!function || (function.flags & .VIRTUAL) == 0) flags |= .NEEDS_ARGUMENT_WRAPPER;

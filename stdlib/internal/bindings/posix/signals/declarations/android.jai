@@ -1000,25 +1000,25 @@ psignal :: (__signal: s32, __msg: *u8) -> void #c_call #foreign libc;
 pthread_kill :: (__pthread: pthread_t, __signal: s32) -> s32 #c_call #foreign libc;
 pthread_sigmask :: (__how: s32, __new_set: *sigset_t, __old_set: *sigset_t) -> s32 #c_call #foreign libc;
 // Equivalent to [sigsetjmp] with the second argument 0, so that the signal mask is not saved.
-_setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
+_setjmp :: (__env: *jmp_buf) -> s32 #c_call #foreign libc;
 // Equivalent to [siglongjmp].
-_longjmp :: (__env: jmp_buf, __value: s32) -> void #c_call #foreign libc;
+_longjmp :: (__env: *jmp_buf, __value: s32) -> void #c_call #foreign libc;
 // Equivalent to [sigsetjmp] with the second argument 1, so that the signal mask is saved.
-setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
+setjmp :: (__env: *jmp_buf) -> s32 #c_call #foreign libc;
 // Equivalent to [siglongjmp].
-longjmp :: (__env: jmp_buf, __value: s32) -> void #c_call #foreign libc;
+longjmp :: (__env: *jmp_buf, __value: s32) -> void #c_call #foreign libc;
 // [sigsetjmp(3)](http://man7.org/linux/man-pages/man3/sigsetjmp.3.html) sets the target of a future
 // [siglongjmp] call, saving or not saving the current signal mask based on the second argument.
 //
 // Returns 0 when first called, and returns the value passed to [siglongjmp] when returning here as
 // a result of a [siglongjmp] call.
-sigsetjmp :: (__env: sigjmp_buf, __save_signal_mask: s32) -> s32 #c_call #foreign libc;
+sigsetjmp :: (__env: *sigjmp_buf, __save_signal_mask: s32) -> s32 #c_call #foreign libc;
 // [siglongjmp(3)](http://man7.org/linux/man-pages/man3/siglongjmp.3.html) transfers control back to
 // the site of the [sigsetjmp] call that initialized the given jump buffer, returning the given
 // value.
 //
 // Does not return.
-siglongjmp :: (__env: sigjmp_buf, __value: s32) -> void #c_call #foreign libc;
+siglongjmp :: (__env: *sigjmp_buf, __value: s32) -> void #c_call #foreign libc;
 
 signalfd_siginfo :: struct {
     ssi_signo: u32 #align 8;

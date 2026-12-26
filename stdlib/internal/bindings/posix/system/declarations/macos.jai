@@ -3057,7 +3057,7 @@ MM_NOCON :: 2;
 MM_NOTOK :: 3;
 printf :: (unknown0: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 ctermid :: (unknown0: *u8) -> *u8 #c_call #foreign libc;
-gethostuuid :: (unknown0: uuid_t, unknown1: *timespec) -> s32 #c_call #foreign libc;
+gethostuuid :: (unknown0: *uuid_t, unknown1: *timespec) -> s32 #c_call #foreign libc;
 reboot :: (unknown0: s32) -> s32 #c_call #foreign libc;
 
 ctlname :: struct {
@@ -4718,7 +4718,7 @@ listxattr :: (path: *u8, namebuff: *u8, size: u64, options: s32) -> s64 #c_call 
 flistxattr :: (fd: s32, namebuff: *u8, size: u64, options: s32) -> s64 #c_call #foreign libc;
 usrctl :: (flags: u32) -> s32 #c_call #foreign libc;
 reboot_np :: (howto: s32, message: *u8) -> s32 #c_call #foreign libc;
-panic_with_data :: (uuid: uuid_t, addr: *void, len: u32, flags: u32, msg: *u8) -> s32 #c_call #foreign libc;
+panic_with_data :: (uuid: *uuid_t, addr: *void, len: u32, flags: u32, msg: *u8) -> s32 #c_call #foreign libc;
 uchar_t :: u8;
 ushort_t :: u16;
 uint_t :: u32;

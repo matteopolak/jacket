@@ -3862,7 +3862,7 @@ mach_core_fileheader_v2 :: struct {
 }
 
 kobject_description_t :: [512] u8;
-host_get_boot_info :: (host_priv: host_priv_t, boot_info: kernel_boot_info_t) -> kern_return_t #c_call #foreign libc;
+host_get_boot_info :: (host_priv: host_priv_t, boot_info: *kernel_boot_info_t) -> kern_return_t #c_call #foreign libc;
 host_reboot :: (host_priv: host_priv_t, options: s32) -> kern_return_t #c_call #foreign libc;
 host_priv_statistics :: (host_priv: host_priv_t, flavor: host_flavor_t, host_info_out: host_info_t, host_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_default_memory_manager :: (host_priv: host_priv_t, default_manager: *memory_object_default_t, cluster_size: memory_object_cluster_size_t) -> kern_return_t #c_call #foreign libc;
@@ -5999,7 +5999,7 @@ vm_allocate :: (target_task: vm_map_t, address: *vm_address_t, size: vm_size_t, 
 vm_deallocate :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t) -> kern_return_t #c_call #foreign libc;
 vm_inherit :: (target_task: vm_map_t, address: vm_address_t, size: vm_size_t, new_inheritance: vm_inherit_t) -> kern_return_t #c_call #foreign libc;
 vm_read :: (target_task: vm_map_read_t, address: vm_address_t, size: vm_size_t, data: *vm_offset_t, dataCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-vm_read_list :: (target_task: vm_map_read_t, data_list: vm_read_entry_t, count: u32) -> kern_return_t #c_call #foreign libc;
+vm_read_list :: (target_task: vm_map_read_t, data_list: *vm_read_entry_t, count: u32) -> kern_return_t #c_call #foreign libc;
 vm_write :: (target_task: vm_map_t, address: vm_address_t, data: vm_offset_t, dataCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 vm_copy :: (target_task: vm_map_t, source_address: vm_address_t, size: vm_size_t, dest_address: vm_address_t) -> kern_return_t #c_call #foreign libc;
 vm_read_overwrite :: (target_task: vm_map_read_t, address: vm_address_t, size: vm_size_t, data: vm_address_t, outsize: *vm_size_t) -> kern_return_t #c_call #foreign libc;
@@ -6515,7 +6515,7 @@ mach_port_unguard :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_por
 mach_port_space_basic_info :: (task: ipc_space_inspect_t, basic_info: *ipc_info_space_basic_t) -> kern_return_t #c_call #foreign libc;
 mach_port_guard_with_flags :: (task: ipc_space_t, name: mach_port_name_t, guard: mach_port_context_t, flags: u64) -> kern_return_t #c_call #foreign libc;
 mach_port_swap_guard :: (task: ipc_space_t, name: mach_port_name_t, old_guard: mach_port_context_t, new_guard: mach_port_context_t) -> kern_return_t #c_call #foreign libc;
-mach_port_kobject_description :: (task: ipc_space_read_t, name: mach_port_name_t, object_type: *u32, object_addr: *mach_vm_address_t, description: kobject_description_t) -> kern_return_t #c_call #foreign libc;
+mach_port_kobject_description :: (task: ipc_space_read_t, name: mach_port_name_t, object_type: *u32, object_addr: *mach_vm_address_t, description: *kobject_description_t) -> kern_return_t #c_call #foreign libc;
 mach_port_is_connection_for_service :: (task: ipc_space_t, connection_port: mach_port_name_t, service_port: mach_port_name_t, filter_policy_id: *u64) -> kern_return_t #c_call #foreign libc;
 mach_port_get_service_port_info :: (task: ipc_space_read_t, name: mach_port_name_t, sp_info_out: *mach_service_port_info_data_t) -> kern_return_t #c_call #foreign libc;
 mach_port_assert_attributes :: (task: ipc_space_t, name: mach_port_name_t, flavor: mach_port_flavor_t, info: mach_port_info_t, infoCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
@@ -7189,7 +7189,7 @@ __ReplyUnion__mach_port_subsystem :: union {
 }
 
 host_info :: (host: host_t, flavor: host_flavor_t, host_info_out: host_info_t, host_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-host_kernel_version :: (host: host_t, kernel_version: kernel_version_t) -> kern_return_t #c_call #foreign libc;
+host_kernel_version :: (host: host_t, kernel_version: *kernel_version_t) -> kern_return_t #c_call #foreign libc;
 _host_page_size :: (host: host_t, out_page_size: *vm_size_t) -> kern_return_t #c_call #foreign libc;
 host_processor_info :: (host: host_t, flavor: processor_flavor_t, out_processor_count: *u32, out_processor_info: *processor_info_array_t, out_processor_infoCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_get_io_main :: (host: host_t, io_main: *io_main_t) -> kern_return_t #c_call #foreign libc;

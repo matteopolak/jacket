@@ -305,12 +305,12 @@ sigblock :: (unknown0: s32) -> s32 #c_call #foreign libc;
 sigsetmask :: (unknown0: s32) -> s32 #c_call #foreign libc;
 sigvec_ :: (unknown0: s32, unknown1: *sigvec, unknown2: *sigvec) -> s32 #c_call #foreign libc "sigvec";
 __sigbits :: (__signo: s32) -> s32 #c_call #foreign libc;
-setjmp :: (unknown0: jmp_buf) -> s32 #c_call #foreign libc;
-longjmp :: (unknown0: jmp_buf, unknown1: s32) -> void #c_call #foreign libc;
-_setjmp :: (unknown0: jmp_buf) -> s32 #c_call #foreign libc;
-_longjmp :: (unknown0: jmp_buf, unknown1: s32) -> void #c_call #foreign libc;
-sigsetjmp :: (unknown0: sigjmp_buf, unknown1: s32) -> s32 #c_call #foreign libc;
-siglongjmp :: (unknown0: sigjmp_buf, unknown1: s32) -> void #c_call #foreign libc;
+setjmp :: (unknown0: *jmp_buf) -> s32 #c_call #foreign libc;
+longjmp :: (unknown0: *jmp_buf, unknown1: s32) -> void #c_call #foreign libc;
+_setjmp :: (unknown0: *jmp_buf) -> s32 #c_call #foreign libc;
+_longjmp :: (unknown0: *jmp_buf, unknown1: s32) -> void #c_call #foreign libc;
+sigsetjmp :: (unknown0: *sigjmp_buf, unknown1: s32) -> s32 #c_call #foreign libc;
+siglongjmp :: (unknown0: *sigjmp_buf, unknown1: s32) -> void #c_call #foreign libc;
 longjmperror :: () -> void #c_call #foreign libc;
 
 #scope_file

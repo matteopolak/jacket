@@ -11973,11 +11973,11 @@ AImageReader_setBufferRemovedListener :: (reader: *AImageReader, listener: *AIma
 AMediaCrypto :: struct {} // Native incomplete type; pointers only.
 AMediaUUID :: [16] u8;
 // Available since API level 21.
-AMediaCrypto_isCryptoSchemeSupported :: (uuid: AMediaUUID) -> bool #c_call #foreign libmediandk;
+AMediaCrypto_isCryptoSchemeSupported :: (uuid: *AMediaUUID) -> bool #c_call #foreign libmediandk;
 // Available since API level 21.
 AMediaCrypto_requiresSecureDecoderComponent :: (mime: *u8) -> bool #c_call #foreign libmediandk;
 // Available since API level 21.
-AMediaCrypto_new :: (uuid: AMediaUUID, initData: *void, initDataSize: u64) -> *AMediaCrypto #c_call #foreign libmediandk;
+AMediaCrypto_new :: (uuid: *AMediaUUID, initData: *void, initDataSize: u64) -> *AMediaCrypto #c_call #foreign libmediandk;
 // Available since API level 21.
 AMediaCrypto_delete :: (crypto: *AMediaCrypto) -> void #c_call #foreign libmediandk;
 AMediaFormat :: struct {} // Native incomplete type; pointers only.

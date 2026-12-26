@@ -724,6 +724,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Bindings_Generator` binds a wide `long double` in records and pointers instead of stopping.
 - `ImGui` destructors link on Windows; generated C++ destructors named a symbol no library has.
 - `Bindings_Generator` keeps C's values for grouped macros, constant arrays, record constants and negative casts.
+- Bindings pass a parameter whose type is a typedef of an array, such as `jmp_buf`, as a pointer.
 
 #### Tools and editors
 

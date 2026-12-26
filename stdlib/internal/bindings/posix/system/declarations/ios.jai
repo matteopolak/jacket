@@ -1369,7 +1369,7 @@ MM_NOCON :: 2;
 MM_NOTOK :: 3;
 printf :: (unknown0: *u8, varargs_0: ..Any) -> s32 #c_call #foreign libc;
 ctermid :: (unknown0: *u8) -> *u8 #c_call #foreign libc;
-gethostuuid :: (unknown0: uuid_t, unknown1: *timespec) -> s32 #c_call #foreign libc;
+gethostuuid :: (unknown0: *uuid_t, unknown1: *timespec) -> s32 #c_call #foreign libc;
 
 ctlname :: struct {
     ctl_name: *u8 #align 8;

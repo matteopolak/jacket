@@ -1749,7 +1749,7 @@ tgkill :: (__tgid: s32, __tid: s32, __signal: s32) -> s32 #c_call #foreign libc;
 __sigsetjmp :: (__env: *[1] __jmp_buf_tag, __savemask: s32) -> s32 #c_call #foreign libc;
 jmp_buf :: [1] __jmp_buf_tag;
 // Store the calling environment in ENV, also saving the signal mask. Return 0.
-setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
+setjmp :: (__env: *jmp_buf) -> s32 #c_call #foreign libc;
 // Store the calling environment in ENV, not saving the signal mask. Return 0.
 _setjmp :: (__env: *[1] __jmp_buf_tag) -> s32 #c_call #foreign libc;
 // Jump to the environment saved in ENV, making the `setjmp` call there return VAL, or 1 if VAL is
@@ -1764,7 +1764,7 @@ _longjmp :: (__env: *[1] __jmp_buf_tag, __val: s32) -> void #c_call #foreign lib
 sigjmp_buf :: [1] __jmp_buf_tag;
 // Jump to the environment saved in ENV, making the sigsetjmp call there return VAL, or 1 if VAL is
 // 0. Restore the signal mask if that sigsetjmp call saved it. This is just an alias `longjmp`.
-siglongjmp :: (__env: sigjmp_buf, __val: s32) -> void #c_call #foreign libc;
+siglongjmp :: (__env: *sigjmp_buf, __val: s32) -> void #c_call #foreign libc;
 
 SFD :: enum u32 {
     CLOEXEC :: cast(u32) (524288);
