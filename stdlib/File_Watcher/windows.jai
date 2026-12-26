@@ -178,7 +178,8 @@ directory_is_deleted :: (info: *Directory_Info) -> bool {
     standard: Windows_Api.FILE_STANDARD_INFO;
     if !Windows_Api.GetFileInformationByHandleEx(info.handle, .FileStandardInfo, *standard, size_of(Windows_Api.FILE_STANDARD_INFO)) return true;
 
-    return standard.DeletePending != 0;
+    // Windows deletes a folder by name at once where it can, leaving it without a link instead of pending.
+    return standard.DeletePending != 0 || standard.NumberOfLinks == 0;
 }
 
 classify_windows :: (action: u32) -> File_Change_Event {
@@ -204,15 +205,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
             return false;
         }
 
-        transferred: u32;
-        result := Windows_Api.GetOverlappedResult(info.handle, *info.operation, *transferred, 0);
-        error := ifx result then cast(u32) 0 else cast(u32) Windows_Api.GetLastError();
-
-        if !result && error == ERROR_IO_INCOMPLETE continue;
-
-        info.pending = false;
-
-        // A deleted folder is reported and let go; the other folders are still watched.
+        // A deleted folder is reported and let go; the other folders are still watched. Its read may never complete.
         if directory_is_deleted(info) {
             if !queue_event(state, info.path, .REMOVED) return false;
 
@@ -223,6 +216,14 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
 
             continue;
         }
+
+        transferred: u32;
+        result := Windows_Api.GetOverlappedResult(info.handle, *info.operation, *transferred, 0);
+        error := ifx result then cast(u32) 0 else cast(u32) Windows_Api.GetLastError();
+
+        if !result && error == ERROR_IO_INCOMPLETE continue;
+
+        info.pending = false;
 
         if !result && error != ERROR_NOTIFY_ENUM_DIR {
             report_windows("GetOverlappedResult", error);
