@@ -43,9 +43,9 @@ initialize_application :: () -> bool {
 }
 
 create_content_window :: (width: s32, height: s32, title: string, x: s32, y: s32) -> *void {
+    if width <= 0 || height <= 0 return null;
     if !initialize_application() return null;
 
-    Basic.assert(width > 0 && height > 0, "native window dimensions must be positive");
     pool := autorelease_pool();
 
     defer release(pool);
