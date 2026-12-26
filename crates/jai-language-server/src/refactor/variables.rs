@@ -387,6 +387,22 @@ impl Cx<'_> {
             return;
         }
 
+        // Only a variable of a body here is inlined. The references of any other name (a
+        // procedure's, say) are looked for in every program, so they are not asked for.
+        let written = &self.text[from..to];
+        let local = self.find(false, |n, _| {
+            let S::Decl(d) = &n.stmt()?.kind else {
+                return None;
+            };
+            let span = d.names.first()?.span;
+
+            (self.text.get(span.start as usize..span.end as usize) == Some(written)).then_some(())
+        });
+
+        if local.is_none() {
+            return;
+        }
+
         let Ok(doc) = self.session.document(self.uri) else {
             return;
         };
