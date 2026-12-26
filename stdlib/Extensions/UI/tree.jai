@@ -927,7 +927,10 @@ remove_value :: (array: *[..] *Node, item: *Node) {
 
 // Keep a copy of `text` in `target`, a string of `node`'s, made from the pool the node came from.
 replace_string :: (node: *Node, target: *string, text: string) {
-    pool_free(target.data);
+    old := target.data;
+
+    // The old block goes back after the copy: `text` may be a part of it.
+    defer pool_free(old);
 
     if !text.count {
         target.* = .{};

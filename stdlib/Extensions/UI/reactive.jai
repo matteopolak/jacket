@@ -773,8 +773,10 @@ owner_of :: (r: *Reactive) -> *Cell {
 
 assign :: (target: *$T, value: T) {
     #if T == string {
-        free(target.data);
-        target.* = copy_string(value);
+        old := target.data;
+
+        target.* = copy_string(value); // before the free: `value` may be a part of the old string
+        free(old);
     } else {
         target.* = value;
     }
