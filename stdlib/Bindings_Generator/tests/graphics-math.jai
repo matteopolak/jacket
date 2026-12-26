@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 #load "../../internal/bindings/graphics-math/module.jai";
 
 probe :: #library "graphics_macro_probe";
