@@ -6,6 +6,8 @@
 mod alias_navigation;
 #[path = "alternate_targets_memory.rs"]
 mod alternate_targets_memory;
+#[path = "aside_after_change.rs"]
+mod aside_after_change;
 #[path = "auto_import.rs"]
 mod auto_import;
 #[path = "auto_import_cold_index.rs"]

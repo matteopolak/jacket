@@ -554,7 +554,7 @@ impl Cache {
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
         // A file that appeared or went away matters to the compiles that asked about it or
         // listed a folder above it.
-        self.retire(|_, a| {
+        let concerned = |a: &Analysis| {
             let reads = a.reads.borrow();
 
             if topology {
@@ -562,7 +562,11 @@ impl Cache {
             } else {
                 reads.reads_content(path)
             }
-        });
+        };
+
+        self.retire(|_, a| concerned(a));
+        // Nor does its caller take one made aside of the old contents: it asks for a new one.
+        self.retire_aside(concerned);
 
         if let Some(workers) = &mut self.workers {
             workers.changed(path, topology);
@@ -591,12 +595,17 @@ impl Cache {
     pub(crate) fn release_idle(&mut self, root: &Path) {
         self.retire(|_, a| a.root == root && a.idle && !a.pinned);
 
-        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.aside)
+        self.retire_aside(|a| a.root == root);
+    }
+
+    /// `retire` for the compiles made aside.
+    fn retire_aside(&mut self, gone: impl Fn(&Analysis) -> bool) {
+        let (out, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.aside)
             .into_iter()
-            .partition(|(.., a)| a.root == root);
+            .partition(|(.., a)| gone(a));
 
         self.aside = kept;
-        self.retired.extend(gone.into_iter().map(|(.., a)| a));
+        self.retired.extend(out.into_iter().map(|(.., a)| a));
     }
 
     /// Drop the compiles of the program `root`, kept or under way.
