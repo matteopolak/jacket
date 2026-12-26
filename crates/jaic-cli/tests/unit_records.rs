@@ -260,3 +260,21 @@ fn a_stored_units_structs_are_laid_out_only_when_named() {
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_pointer_to_a_polymorphic_struct_of_another_unit_is_recorded_by_name() {
+    let fixture = root().join("tests/fixtures/unit-cache/poly-struct");
+    let output = test_support::jaic!()
+        .args(["-dev_unit_records", "-import_dir"])
+        .arg(&fixture)
+        .arg(fixture.join("Holds_Box/module.jai"))
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("PolyStruct"));
+}

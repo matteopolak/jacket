@@ -91,19 +91,43 @@ impl Compiler {
             }
             TypeKind::PolyStruct {
                 id, ..
-            } => match w.poly_structs.get(&id) {
-                Some((path, ordinal)) => TypeRef::PolyStruct {
-                    entity: w.entity(path.clone(), *ordinal),
-                },
-                None => {
-                    return Err(ExportError::Unsupported(
-                        "a polymorphic struct of another unit".into(),
-                    ));
-                }
+            } => TypeRef::PolyStruct {
+                entity: self.poly_struct_entity(w, id)?,
             },
             TypeKind::Struct(_) | TypeKind::Enum(_) | TypeKind::Distinct(_) => {
                 self.nominal_ref(w, t)?
             }
+        })
+    }
+
+    /// The entity that declares the polymorphic struct `id`, in this unit or another.
+    fn poly_struct_entity(
+        &mut self,
+        w: &mut Writer,
+        id: PolyStructId,
+    ) -> Result<EntityRef, ExportError> {
+        if let Some((path, ordinal)) = w.poly_structs.get(&id) {
+            return Ok(w.entity(path.clone(), *ordinal));
+        }
+
+        let mut declared = self.decl_index(w).polys.get(&id).copied();
+
+        // As for the types below: the index may be older than the declaration.
+        if declared.is_none() {
+            w.index = None;
+            declared = self.decl_index(w).polys.get(&id).copied();
+        }
+
+        let unnamed = || {
+            ExportError::Unsupported(format!(
+                "the polymorphic struct `{}`",
+                self.ty.poly_structs[id.0 as usize].name.as_str()
+            ))
+        };
+        let declared = declared.ok_or_else(unnamed)?;
+
+        self.entity_ref_of(w, declared).ok_or_else(|| {
+            ExportError::Unsupported("a polymorphic struct of a unit with parameters".into())
         })
     }
 
@@ -131,30 +155,7 @@ impl Compiler {
             let info = self.ty.types.struct_info(sid).clone();
 
             if let Some(parent) = self.poly_parent_of(t) {
-                let entity = if let Some((path, ordinal)) = w.poly_structs.get(&parent) {
-                    w.entity(path.clone(), *ordinal)
-                } else {
-                    let mut declared = self.decl_index(w).polys.get(&parent).copied();
-
-                    // As for the types below: the index may be older than the declaration.
-                    if declared.is_none() {
-                        w.index = None;
-                        declared = self.decl_index(w).polys.get(&parent).copied();
-                    }
-
-                    let id = declared.ok_or_else(|| {
-                        ExportError::Unsupported(format!(
-                            "the polymorphic struct of `{}`",
-                            self.ty.types.name(t)
-                        ))
-                    })?;
-
-                    self.entity_ref_of(w, id).ok_or_else(|| {
-                        ExportError::Unsupported(
-                            "a polymorphic struct of a unit with parameters".into(),
-                        )
-                    })?
-                };
+                let entity = self.poly_struct_entity(w, parent)?;
                 let mut args = Vec::new();
 
                 for value in info.poly_args.iter() {
