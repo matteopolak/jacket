@@ -5,7 +5,6 @@ Extensions/Io_Uring (importing it): does not compile alone: #assert failed: Exte
 Extensions/Storage (importing it): does not compile alone: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/iOS_App (importing it): does not compile alone: #assert failed: Extensions/iOS_App builds only for iOS
 Linux (importing it): does not compile alone: #assert failed: Linux requires its documented native platform
-Metal/module.jai: an import from outside the library
 Windows (importing it): does not compile alone: #assert failed: Windows requires its documented native platform
 X11 (importing it): does not compile alone: #assert failed: X11 requires its documented native platform
 d3d11 (importing it): does not compile alone: #assert failed: d3d11 requires its documented native platform
@@ -16,7 +15,6 @@ d3d_common (importing it): does not compile alone: #assert failed: d3d_common re
 d3d_compiler (importing it): does not compile alone: #assert failed: d3d_compiler requires its documented native platform
 dxc_compiler (importing it): does not compile alone: #assert failed: dxc_compiler requires its documented native platform
 dxgi (importing it): does not compile alone: #assert failed: dxgi requires its documented native platform
-internal/bindings/objc-api/module.jai: rerun host-call (objc_getClass)
 internal/debug-info-model/module.jai: rerun cycle ()
 linux_build (importing it): does not compile alone: #assert failed: `WINDOWS_HOST` is false
 nvidia_aftermath (importing it): does not compile alone: #assert failed: nvidia_aftermath requires its documented native platform
