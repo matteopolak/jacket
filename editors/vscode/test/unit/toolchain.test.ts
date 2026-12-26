@@ -65,7 +65,9 @@ describe("platform to release archive", () => {
     const built = [...matrix.matchAll(/- name: ([a-z0-9-]+)/g)].map((m) => m[1]);
     assert.ok(built.length >= 4, `found ${built.join(", ")}`);
     const packaging = readFileSync(path.join(repository, "tools", "ci", "package_release.sh"), "utf8");
-    assert.match(workflow, /NAME: \$\{\{ matrix\.name \}\}/, "release.yml passes the platform name to the packaging script");
+    const leg = readFileSync(path.join(repository, ".github", "workflows", "release-leg.yml"), "utf8");
+    assert.match(workflow, /^ +name: \$\{\{ matrix\.name \}\}\n +runner:/m, "release.yml passes the platform name to release-leg.yml");
+    assert.match(leg, /NAME: \$\{\{ inputs\.name \}\}/, "release-leg.yml passes the platform name to the packaging script");
     assert.match(packaging, /dir="jacket-\$NAME"/, "package_release.sh packages jacket-<platform>");
     for (const name of built) {
       const asset = `jacket-${name}.${name.startsWith("windows") ? "zip" : "tar.gz"}`;
