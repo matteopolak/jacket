@@ -5,6 +5,9 @@ use super::{Arc, Compiler, HashMap, Result, Span, TypeId, Value, err, ir};
 use crate::diagnostics::Code;
 use crate::types::{ArrayKind, Field, StructInfo, TypeKind};
 
+/// `TAG` of `stdlib/Default_Allocator/default-c.jai`.
+const C_BLOCK_TAG: u64 = 0x4a41_434b_4554_4231;
+
 /// The `count` elements of `elem` (`bytes` in all) that a pointer freezes to, read at `p` in the
 /// interpreter's memory.
 struct Run {
@@ -595,7 +598,12 @@ impl Compiler {
                 continue;
             }
 
-            let size = word(contents - 16)?;
+            // The allocator that `malloc` backs (`default-c.jai`) tags that word and keeps the
+            // size in the one before.
+            let size = match word(contents - 16)? {
+                tag if tag == C_BLOCK_TAG ^ contents => word(contents - 24)?,
+                size => size,
+            };
 
             if (asked.checked_sub(size) == Some(32) || asked.checked_sub(size) == Some(88))
                 && size <= asked - before
