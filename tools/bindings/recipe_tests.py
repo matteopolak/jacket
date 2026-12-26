@@ -278,9 +278,13 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
     def jacket_run(*arguments: str) -> str:
         return run([jacket, *arguments], cwd=project, env=environment)
 
+    # The standard library's import of a module with declarations in `bindings/any/` needs no entry: with none there is
+    # nothing to fetch, so `sync` names no library.
+    unlisted = program.stem.endswith("-stdlib") and shipped_for_any_target(recipe)
+
     def sync(*arguments: str) -> None:
         said = jacket_run("dep", "sync", *arguments)
-        if synced not in said:
+        if synced not in said and not (unlisted and "no dependencies" in said):
             raise Failed(f"{program.name}: `jacket dep sync` did not say `{synced}`:\n{said}")
 
     shutil.copy2(program, project / "main.jai")
