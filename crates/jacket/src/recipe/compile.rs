@@ -5,6 +5,7 @@
 //! the static `lib<name>.lib`, `lib<name>.dll` for compile-time runs, and the DLL's import
 //! library under `import/`, where it does not stand for the static one. A build for another
 //! target holds the static library only.
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -81,6 +82,31 @@ fn relative(from: &Path, to: &Path) -> String {
         .map(|part| part.as_os_str().to_string_lossy().into_owned());
 
     up.chain(down).collect::<Vec<_>>().join("/")
+}
+
+/// Where a shared library in `folder` looks for the libraries at `needed`, each as what follows the
+/// loader's name for that folder: where they were built, their module folders beside its own (as a
+/// release holds them), and `folder` itself. Each once, since macOS refuses a library that lists a
+/// folder twice.
+fn search_paths(folder: &Path, needed: &[PathBuf]) -> Vec<String> {
+    let mut paths = Vec::new();
+
+    for to in needed.iter().filter_map(|library| library.parent()) {
+        paths.push(format!("/{}", relative(folder, to)));
+
+        if let Some(module) = to.file_name() {
+            paths.push(format!("/../{}", module.to_string_lossy()));
+        }
+    }
+
+    if !needed.is_empty() {
+        paths.push(String::new());
+    }
+
+    let mut seen = BTreeSet::new();
+
+    paths.retain(|path| seen.insert(path.clone()));
+    paths
 }
 
 impl Compilers {
@@ -324,23 +350,17 @@ impl Compilers {
                 command.args(needs.iter().map(|need| need.shared(extension)));
 
                 // A module that does not load what the library was linked to, such as `HarfBuzz/Core`,
-                // leaves the loader to find it: beside the library, or in its module's folder.
+                // leaves the loader to find it.
                 let origin = if system == System::Macos {
                     "@loader_path"
                 } else {
                     "$ORIGIN"
                 };
+                let needed: Vec<PathBuf> =
+                    needs.iter().map(|need| need.shared(extension)).collect();
 
-                for path in needs.iter().filter_map(|need| {
-                    need.shared(extension)
-                        .parent()
-                        .map(|to| relative(folder, to))
-                }) {
-                    command.arg(format!("-Wl,-rpath,{origin}/{path}"));
-                }
-
-                if !needs.is_empty() {
-                    command.arg(format!("-Wl,-rpath,{origin}"));
+                for path in search_paths(folder, &needed) {
+                    command.arg(format!("-Wl,-rpath,{origin}{path}"));
                 }
 
                 command.arg("-lm");
@@ -817,6 +837,23 @@ mod tests {
         assert_eq!(
             relative(from, to),
             "../../../../../../freetype/2/b/Extensions/Bindings/FreeType"
+        );
+    }
+
+    #[test]
+    fn a_library_of_a_release_reaches_its_dependency_in_the_module_folder_beside_its_own() {
+        let folder = Path::new("/cache/a/Extensions/Bindings/HarfBuzz");
+        let needed = [PathBuf::from(
+            "/cache/b/Extensions/Bindings/FreeType/libfreetype.so",
+        )];
+
+        assert_eq!(
+            search_paths(folder, &needed),
+            [
+                "/../../../../b/Extensions/Bindings/FreeType",
+                "/../FreeType",
+                ""
+            ]
         );
     }
 }
