@@ -56,6 +56,8 @@ Io_File :: struct {
     position: s64;
     // Opened with `.APPEND`: every write goes to the end, whatever the offset.
     append: bool;
+    // A POSIX named pipe read as a stream.
+    named_pipe: bool;
     // `open_stream_file` restores these POSIX status flags before closing a duplicated stream.
     restore_status_flags: s32 = -1;
 }
@@ -222,9 +224,11 @@ read_at :: (file: *Io_File, buffer: [] u8, offset: s64) -> s64, Io_Error {
         op.buffer = buffer.data;
         op.length = buffer.count;
         op.offset = offset;
+        op.named_pipe = file.named_pipe;
 
         error := await_op(op);
         count := op.result;
+        had_writer := op.had_writer;
 
         end_op(op);
 
@@ -232,7 +236,7 @@ read_at :: (file: *Io_File, buffer: [] u8, offset: s64) -> s64, Io_Error {
 
         #if OS != .WINDOWS {
             // A named pipe reads as ended until somebody opens it for writing.
-            if count == 0 && offset == 0 && sys_is_fifo(file.handle.fd) {
+            if count == 0 && offset == 0 && !had_writer && sys_is_fifo(file.handle.fd) {
                 events := sys_events(file.handle.fd);
 
                 if events == 0 {
@@ -509,7 +513,7 @@ write_file :: (path: string, text: string) -> Io_Error {
             return .{}, .OTHER;
         }
 
-        return .{ handle = handle_of(fd, .STREAM), restore_status_flags = flags }, .NONE;
+        return .{ handle = handle_of(fd, .STREAM), named_pipe = sys_is_fifo(fd), restore_status_flags = flags }, .NONE;
     }
 }
 

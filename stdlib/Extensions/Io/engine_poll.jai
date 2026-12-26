@@ -109,6 +109,8 @@ poll_wait :: (scheduler: *Scheduler, engine: *Engine, fd: s64, op: *Op) -> bool 
         return true;
     }
 
+    if engine.backend == .KQUEUE && op.named_pipe array_add_if_unique(*engine.named_pipes, fd);
+
     return false;
 }
 
@@ -211,7 +213,11 @@ poll_attempt :: (op: *Op, ready := false) -> bool {
             result = ifx op.handle.kind == .FILE && pool_close(fd) then 0 else sys_close(fd);
     }
 
-    if result == -E_AGAIN return false;
+    if result == -E_AGAIN {
+        if op.kind == .READ op.had_writer = true;
+
+        return false;
+    }
 
     op.result = result;
 
@@ -411,9 +417,13 @@ KQ_WRITE :: -2;
         limit: Timespec;
         limit_pointer: *Timespec;
 
-        if timeout >= 0 {
-            limit.seconds = timeout / 1_000_000_000;
-            limit.nanoseconds = timeout % 1_000_000_000;
+        NAMED_PIPE_LOOK_NS :: 5_000_000;
+        wait := timeout;
+        if engine.named_pipes.count && (wait < 0 || wait > NAMED_PIPE_LOOK_NS) wait = NAMED_PIPE_LOOK_NS;
+
+        if wait >= 0 {
+            limit.seconds = wait / 1_000_000_000;
+            limit.nanoseconds = wait % 1_000_000_000;
             limit_pointer = *limit;
         }
 
@@ -454,6 +464,16 @@ KQ_WRITE :: -2;
             } else if event.filter == KQ_WRITE {
                 engine.fds[fd].write_armed = false;
                 poll_ready(scheduler, engine, fd, false, true);
+            }
+        }
+
+        for < engine.named_pipes {
+            state := *engine.fds[it];
+
+            if !state.read_head || !state.read_head.named_pipe {
+                remove it;
+            } else {
+                poll_ready(scheduler, engine, it, true, false);
             }
         }
     }

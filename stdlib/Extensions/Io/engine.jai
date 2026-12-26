@@ -164,6 +164,11 @@ Op :: struct {
     phase: u8;
     // Which readiness this operation waits for.
     wants_write: bool;
+    // A read of a named pipe. kqueue does not report that the last writer of one has gone, so while it waits the
+    // descriptor is also looked at every few milliseconds.
+    named_pipe: bool;
+    // The read found nothing to take yet: somebody holds the pipe open for writing.
+    had_writer: bool;
     fiber: *Fiber;
     // Not a fiber's: reported to `internal_completion`.
     internal: bool;
@@ -218,6 +223,8 @@ Engine :: struct {
     poll_fd: s32 = -1;
     fds: [..] Fd_State;
     changes: [..] Kevent;
+    // kqueue: the descriptors of waiting named-pipe reads.
+    named_pipes: [..] s64;
 
     uring: *Uring_State;
     iocp: *Iocp_State;
@@ -263,6 +270,7 @@ engine_start :: (scheduler: *Scheduler) {
     // What grows later does so under whatever fiber needs it first, whose allocator may not last.
     engine.fds.allocator = engine.allocator;
     engine.changes.allocator = engine.allocator;
+    engine.named_pipes.allocator = engine.allocator;
 
     scheduler.engine = engine;
 
@@ -315,6 +323,7 @@ engine_stop :: (scheduler: *Scheduler) {
 
     array_reset(*engine.fds);
     array_reset(*engine.changes);
+    array_reset(*engine.named_pipes);
 
     op := engine.free_ops;
     while op {
