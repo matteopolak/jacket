@@ -159,8 +159,11 @@ close_popup :: (popup: Popup) {
 // close_all_popups(*ui);
 // ```
 close_all_popups :: (ui: *UI_State) {
-    for ui.overlays {
-        if it.kind == .POPUP || it.kind == .MENU close_overlay(it);
+    // Only those open now: an `on_close` may open another.
+    for 0..ui.overlays.count - 1 {
+        overlay := ui.overlays[it];
+
+        if overlay.kind == .POPUP || overlay.kind == .MENU close_overlay(overlay);
     }
 }
 
@@ -333,12 +336,15 @@ overlay_mouse_down :: (ui: *UI_State, button: Mouse_Button) -> bool {
     closed := false;
     through := true;
 
-    for ui.overlays {
-        if !it.closing && (it.kind == .POPUP || it.kind == .MENU) && it.options.dismiss_outside {
-            closed = true;
-            if !it.options.click_through through = false;
+    // The press is for those open when it arrived, not for one an `on_close` opens.
+    for 0..ui.overlays.count - 1 {
+        overlay := ui.overlays[it];
 
-            close_overlay(it);
+        if !overlay.closing && (overlay.kind == .POPUP || overlay.kind == .MENU) && overlay.options.dismiss_outside {
+            closed = true;
+            if !overlay.options.click_through through = false;
+
+            close_overlay(overlay);
         }
     }
 

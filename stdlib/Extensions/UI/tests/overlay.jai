@@ -190,6 +190,35 @@
         expect(popup_node(probe.popup) == null);
     } @test
 
+    // Ours: a popup that another's `on_close` opens is new: what closed the old one does not reach it.
+    a_popup_opened_on_close_stays_open :: () {
+        probe: Overlay_Probe;
+
+        overlay_start(*probe);
+        defer free(*probe.ui);
+
+        reopen := handler(*probe, (p: *Overlay_Probe) {
+            p.closes += 1;
+            if p.closes == 1 p.popup = popup(*p.ui, .{ 20, 30, 40, 10 }, p, (p: *Overlay_Probe) {
+                label("Again");
+            });
+        });
+
+        open_hello(*probe, .{ 20, 30, 40, 10 }, .{ on_close = reopen });
+        click_at(*probe.ui, 280, 190);
+        frame(*probe.ui);
+        expect_equal(probe.closes, 1);
+        expect_equal(open_popup_count(*probe.ui), 1);
+
+        close_all_popups(*probe.ui);
+        frame(*probe.ui);
+        probe.closes = 0;
+        open_hello(*probe, .{ 20, 30, 40, 10 }, .{ on_close = reopen });
+        close_all_popups(*probe.ui);
+        frame(*probe.ui);
+        expect_equal(open_popup_count(*probe.ui), 1);
+    } @test
+
     a_popup_left_open_is_freed_with_the_ui :: () {
         probe: Overlay_Probe;
         overlay_start(*probe);
