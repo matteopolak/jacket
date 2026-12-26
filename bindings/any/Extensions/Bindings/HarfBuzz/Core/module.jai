@@ -2,6 +2,8 @@
 
 #if OS == .WASM {
     #load "../declarations/wasm.jai";
+} else #if OS == .WINDOWS {
+    #load "../declarations/windows.jai";
 } else {
     #load "../declarations.jai";
 }
