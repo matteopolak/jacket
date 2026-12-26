@@ -5054,60 +5054,60 @@ fsconfig_command :: enum u32 {
 }
 
 // These are the fs-independent mount-flags: up to 16 flags are supported
-MS :: enum s32 {
-    RDONLY :: cast(s32) (1); // Mount read-only.
+MS :: enum_flags u32 {
+    RDONLY :: cast(u32) (1); // Mount read-only.
     MS_RDONLY :: RDONLY;
-    NOSUID :: cast(s32) (2); // Ignore suid and sgid bits.
+    NOSUID :: cast(u32) (2); // Ignore suid and sgid bits.
     MS_NOSUID :: NOSUID;
-    NODEV :: cast(s32) (4); // Disallow access to device special files.
+    NODEV :: cast(u32) (4); // Disallow access to device special files.
     MS_NODEV :: NODEV;
-    NOEXEC :: cast(s32) (8); // Disallow program execution.
+    NOEXEC :: cast(u32) (8); // Disallow program execution.
     MS_NOEXEC :: NOEXEC;
-    SYNCHRONOUS :: cast(s32) (16); // Writes are synced at once.
+    SYNCHRONOUS :: cast(u32) (16); // Writes are synced at once.
     MS_SYNCHRONOUS :: SYNCHRONOUS;
-    REMOUNT :: cast(s32) (32); // Alter flags of a mounted FS.
+    REMOUNT :: cast(u32) (32); // Alter flags of a mounted FS.
     MS_REMOUNT :: REMOUNT;
-    MANDLOCK :: cast(s32) (64); // Allow mandatory locks on an FS.
+    MANDLOCK :: cast(u32) (64); // Allow mandatory locks on an FS.
     MS_MANDLOCK :: MANDLOCK;
-    DIRSYNC :: cast(s32) (128); // Directory modifications are synchronous.
+    DIRSYNC :: cast(u32) (128); // Directory modifications are synchronous.
     MS_DIRSYNC :: DIRSYNC;
-    NOSYMFOLLOW :: cast(s32) (256); // Do not follow symlinks.
+    NOSYMFOLLOW :: cast(u32) (256); // Do not follow symlinks.
     MS_NOSYMFOLLOW :: NOSYMFOLLOW;
-    NOATIME :: cast(s32) (1024); // Do not update access times.
+    NOATIME :: cast(u32) (1024); // Do not update access times.
     MS_NOATIME :: NOATIME;
-    NODIRATIME :: cast(s32) (2048); // Do not update directory access times.
+    NODIRATIME :: cast(u32) (2048); // Do not update directory access times.
     MS_NODIRATIME :: NODIRATIME;
-    BIND :: cast(s32) (4096); // Bind directory at different place.
+    BIND :: cast(u32) (4096); // Bind directory at different place.
     MS_BIND :: BIND;
-    MOVE :: cast(s32) (8192);
+    MOVE :: cast(u32) (8192);
     MS_MOVE :: MOVE;
-    REC :: cast(s32) (16384);
+    REC :: cast(u32) (16384);
     MS_REC :: REC;
-    SILENT :: cast(s32) (32768);
+    SILENT :: cast(u32) (32768);
     MS_SILENT :: SILENT;
-    POSIXACL :: cast(s32) (65536); // VFS does not apply the umask.
+    POSIXACL :: cast(u32) (65536); // VFS does not apply the umask.
     MS_POSIXACL :: POSIXACL;
-    UNBINDABLE :: cast(s32) (131072); // Change to unbindable.
+    UNBINDABLE :: cast(u32) (131072); // Change to unbindable.
     MS_UNBINDABLE :: UNBINDABLE;
-    PRIVATE :: cast(s32) (262144); // Change to private.
+    PRIVATE :: cast(u32) (262144); // Change to private.
     MS_PRIVATE :: PRIVATE;
-    SLAVE :: cast(s32) (524288); // Change to slave.
+    SLAVE :: cast(u32) (524288); // Change to slave.
     MS_SLAVE :: SLAVE;
-    SHARED :: cast(s32) (1048576); // Change to shared.
+    SHARED :: cast(u32) (1048576); // Change to shared.
     MS_SHARED :: SHARED;
-    RELATIME :: cast(s32) (2097152); // Update atime relative to mtime/ctime.
+    RELATIME :: cast(u32) (2097152); // Update atime relative to mtime/ctime.
     MS_RELATIME :: RELATIME;
-    KERNMOUNT :: cast(s32) (4194304); // This is a `kern_mount` call.
+    KERNMOUNT :: cast(u32) (4194304); // This is a `kern_mount` call.
     MS_KERNMOUNT :: KERNMOUNT;
-    I_VERSION :: cast(s32) (8388608); // Update inode `I_version` field.
+    I_VERSION :: cast(u32) (8388608); // Update inode `I_version` field.
     MS_I_VERSION :: I_VERSION;
-    STRICTATIME :: cast(s32) (16777216); // Always perform atime updates.
+    STRICTATIME :: cast(u32) (16777216); // Always perform atime updates.
     MS_STRICTATIME :: STRICTATIME;
-    LAZYTIME :: cast(s32) (33554432); // Update the on-disk `acm`times lazily.
+    LAZYTIME :: cast(u32) (33554432); // Update the on-disk `acm`times lazily.
     MS_LAZYTIME :: LAZYTIME;
-    ACTIVE :: cast(s32) (1073741824);
+    ACTIVE :: cast(u32) (1073741824);
     MS_ACTIVE :: ACTIVE;
-    NOUSER :: cast(s32) (-2147483648);
+    NOUSER :: cast(u32) (0x80000000);
     MS_NOUSER :: NOUSER;
 }
 

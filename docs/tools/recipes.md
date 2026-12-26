@@ -481,7 +481,7 @@ python3 tools/bindings/default_declarations.py
 python3 tools/bindings/default_declarations.py --check
 ```
 
-A library whose types differ on a system, such as an enum that is `s32` with Microsoft's compiler, has `declarations/<os>.jai` for it beside the `declarations.jai` of the others. The command writes and checks the files of the system it runs on. When the check fails, the workflow run holds the new text as an artifact.
+A library whose types differ on a system, such as an enum that is `s32` with Microsoft's compiler, has `declarations/<os>.jai` for it beside the `declarations.jai` of the others. An enum of flags does not differ that way: `enum_flags` always has an unsigned type of the size the compiler gave the enum. The command writes and checks the files of the system it runs on. When the check fails, the workflow run holds the new text as an artifact.
 
 A checkout fills the rest of its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:
 

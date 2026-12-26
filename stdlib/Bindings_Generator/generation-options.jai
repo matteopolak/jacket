@@ -133,7 +133,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     // a prefix that several typedefs stand for, and a run of macros after a typedef whose name does not mention them.
     log_unplaced_enums := true;
     // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
-    // that is not a combination of them.
+    // that is not a combination of them. Every `enum_flags` has an unsigned type of the size the compiler gave the enum,
+    // so flags are one type on every system, whether its compiler makes C enums signed or not.
     bit_enums_are_flags := false;
     move_struct_functions_to_global_scope := false;
     omit_global_declarations := false;

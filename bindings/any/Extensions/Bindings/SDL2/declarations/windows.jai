@@ -6935,57 +6935,57 @@ SDL_Window :: struct {} // Native incomplete type; pointers only.
 // The flags on a window
 //
 // See also: [SDL_GetWindowFlags]
-SDL_WindowFlags :: enum_flags s32 {
- FULLSCREEN :: cast(s32) (1); // fullscreen window
+SDL_WindowFlags :: enum_flags u32 {
+ FULLSCREEN :: cast(u32) (1); // fullscreen window
  SDL_WINDOW_FULLSCREEN :: FULLSCREEN;
- OPENGL :: cast(s32) (2); // window usable with OpenGL context
+ OPENGL :: cast(u32) (2); // window usable with OpenGL context
  SDL_WINDOW_OPENGL :: OPENGL;
- SHOWN :: cast(s32) (4); // window is visible
+ SHOWN :: cast(u32) (4); // window is visible
  SDL_WINDOW_SHOWN :: SHOWN;
- HIDDEN :: cast(s32) (8); // window is not visible
+ HIDDEN :: cast(u32) (8); // window is not visible
  SDL_WINDOW_HIDDEN :: HIDDEN;
- BORDERLESS :: cast(s32) (16); // no window decoration
+ BORDERLESS :: cast(u32) (16); // no window decoration
  SDL_WINDOW_BORDERLESS :: BORDERLESS;
- RESIZABLE :: cast(s32) (32); // window can be resized
+ RESIZABLE :: cast(u32) (32); // window can be resized
  SDL_WINDOW_RESIZABLE :: RESIZABLE;
- MINIMIZED :: cast(s32) (64); // window is minimized
+ MINIMIZED :: cast(u32) (64); // window is minimized
  SDL_WINDOW_MINIMIZED :: MINIMIZED;
- MAXIMIZED :: cast(s32) (128); // window is maximized
+ MAXIMIZED :: cast(u32) (128); // window is maximized
  SDL_WINDOW_MAXIMIZED :: MAXIMIZED;
- MOUSE_GRABBED :: cast(s32) (256); // window has grabbed mouse input
+ MOUSE_GRABBED :: cast(u32) (256); // window has grabbed mouse input
  SDL_WINDOW_MOUSE_GRABBED :: MOUSE_GRABBED;
- INPUT_FOCUS :: cast(s32) (512); // window has input focus
+ INPUT_FOCUS :: cast(u32) (512); // window has input focus
  SDL_WINDOW_INPUT_FOCUS :: INPUT_FOCUS;
- MOUSE_FOCUS :: cast(s32) (1024); // window has mouse focus
+ MOUSE_FOCUS :: cast(u32) (1024); // window has mouse focus
  SDL_WINDOW_MOUSE_FOCUS :: MOUSE_FOCUS;
- FULLSCREEN_DESKTOP :: cast(s32) (4097);
+ FULLSCREEN_DESKTOP :: cast(u32) (4097);
  SDL_WINDOW_FULLSCREEN_DESKTOP :: FULLSCREEN_DESKTOP;
- FOREIGN :: cast(s32) (2048); // window not created by SDL
+ FOREIGN :: cast(u32) (2048); // window not created by SDL
  SDL_WINDOW_FOREIGN :: FOREIGN;
 // window should be created in high-DPI mode if supported. On macOS NSHighResolutionCapable must be
 // set true in the application's Info.plist for this to have any effect.
- ALLOW_HIGHDPI :: cast(s32) (8192);
+ ALLOW_HIGHDPI :: cast(u32) (8192);
  SDL_WINDOW_ALLOW_HIGHDPI :: ALLOW_HIGHDPI;
- MOUSE_CAPTURE :: cast(s32) (16384); // window has mouse captured (unrelated to `MOUSE_GRABBED`)
+ MOUSE_CAPTURE :: cast(u32) (16384); // window has mouse captured (unrelated to `MOUSE_GRABBED`)
  SDL_WINDOW_MOUSE_CAPTURE :: MOUSE_CAPTURE;
- ALWAYS_ON_TOP :: cast(s32) (32768); // window should always be above others
+ ALWAYS_ON_TOP :: cast(u32) (32768); // window should always be above others
  SDL_WINDOW_ALWAYS_ON_TOP :: ALWAYS_ON_TOP;
- SKIP_TASKBAR :: cast(s32) (65536); // window should not be added to the taskbar
+ SKIP_TASKBAR :: cast(u32) (65536); // window should not be added to the taskbar
  SDL_WINDOW_SKIP_TASKBAR :: SKIP_TASKBAR;
- UTILITY :: cast(s32) (131072); // window should be treated as a utility window
+ UTILITY :: cast(u32) (131072); // window should be treated as a utility window
  SDL_WINDOW_UTILITY :: UTILITY;
- TOOLTIP :: cast(s32) (262144); // window should be treated as a tooltip
+ TOOLTIP :: cast(u32) (262144); // window should be treated as a tooltip
  SDL_WINDOW_TOOLTIP :: TOOLTIP;
- POPUP_MENU :: cast(s32) (524288); // window should be treated as a popup menu
+ POPUP_MENU :: cast(u32) (524288); // window should be treated as a popup menu
  SDL_WINDOW_POPUP_MENU :: POPUP_MENU;
- KEYBOARD_GRABBED :: cast(s32) (1048576); // window has grabbed keyboard input
+ KEYBOARD_GRABBED :: cast(u32) (1048576); // window has grabbed keyboard input
  SDL_WINDOW_KEYBOARD_GRABBED :: KEYBOARD_GRABBED;
- VULKAN :: cast(s32) (268435456); // window usable for Vulkan surface
+ VULKAN :: cast(u32) (268435456); // window usable for Vulkan surface
  SDL_WINDOW_VULKAN :: VULKAN;
- METAL :: cast(s32) (536870912); // window usable for Metal view
+ METAL :: cast(u32) (536870912); // window usable for Metal view
  SDL_WINDOW_METAL :: METAL;
 
- INPUT_GRABBED :: cast(s32) (256); // equivalent to `SDL_WINDOW_MOUSE_GRABBED` for compatibility
+ INPUT_GRABBED :: cast(u32) (256); // equivalent to `SDL_WINDOW_MOUSE_GRABBED` for compatibility
  SDL_WINDOW_INPUT_GRABBED :: INPUT_GRABBED;
 }
 SDL_WINDOW_FULLSCREEN :: SDL_WindowFlags.FULLSCREEN;
@@ -7012,10 +7012,10 @@ SDL_WINDOW_KEYBOARD_GRABBED :: SDL_WindowFlags.KEYBOARD_GRABBED;
 SDL_WINDOW_VULKAN :: SDL_WindowFlags.VULKAN;
 SDL_WINDOW_METAL :: SDL_WindowFlags.METAL;
 SDL_WINDOW_INPUT_GRABBED :: SDL_WindowFlags.INPUT_GRABBED;
-operator & :: inline (a: s32, b: SDL_WindowFlags) -> s32 { return a & cast(s32) b; }
-operator | :: inline (a: s32, b: SDL_WindowFlags) -> s32 { return a | cast(s32) b; }
-operator == :: inline (a: s32, b: SDL_WindowFlags) -> bool { return a == cast(s32) b; }
-operator != :: inline (a: s32, b: SDL_WindowFlags) -> bool { return a != cast(s32) b; }
+operator & :: inline (a: u32, b: SDL_WindowFlags) -> u32 { return a & cast(u32) b; }
+operator | :: inline (a: u32, b: SDL_WindowFlags) -> u32 { return a | cast(u32) b; }
+operator == :: inline (a: u32, b: SDL_WindowFlags) -> bool { return a == cast(u32) b; }
+operator != :: inline (a: u32, b: SDL_WindowFlags) -> bool { return a != cast(u32) b; }
 // Event subtype for window events
 SDL_WindowEventID :: enum s32 {
  NONE :: cast(s32) (0); // Never used
@@ -7244,25 +7244,25 @@ SDL_GL_CONTEXT_RELEASE_BEHAVIOR :: 24;
 SDL_GL_CONTEXT_RESET_NOTIFICATION :: 25;
 SDL_GL_CONTEXT_NO_ERROR :: 26;
 SDL_GL_FLOATBUFFERS :: 27;
-SDL_GLprofile :: enum_flags s32 {
- CORE :: cast(s32) (1);
+SDL_GLprofile :: enum_flags u32 {
+ CORE :: cast(u32) (1);
  SDL_GL_CONTEXT_PROFILE_CORE :: CORE;
- COMPATIBILITY :: cast(s32) (2);
+ COMPATIBILITY :: cast(u32) (2);
  SDL_GL_CONTEXT_PROFILE_COMPATIBILITY :: COMPATIBILITY;
- ES :: cast(s32) (4); // `GLX_CONTEXT_ES2_PROFILE_BIT_EXT`
+ ES :: cast(u32) (4); // `GLX_CONTEXT_ES2_PROFILE_BIT_EXT`
  SDL_GL_CONTEXT_PROFILE_ES :: ES;
 }
 SDL_GL_CONTEXT_PROFILE_CORE :: 1;
 SDL_GL_CONTEXT_PROFILE_COMPATIBILITY :: 2;
 SDL_GL_CONTEXT_PROFILE_ES :: 4;
-SDL_GLcontextFlag :: enum_flags s32 {
- DEBUG_FLAG :: cast(s32) (1);
+SDL_GLcontextFlag :: enum_flags u32 {
+ DEBUG_FLAG :: cast(u32) (1);
  SDL_GL_CONTEXT_DEBUG_FLAG :: DEBUG_FLAG;
- FORWARD_COMPATIBLE_FLAG :: cast(s32) (2);
+ FORWARD_COMPATIBLE_FLAG :: cast(u32) (2);
  SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG :: FORWARD_COMPATIBLE_FLAG;
- ROBUST_ACCESS_FLAG :: cast(s32) (4);
+ ROBUST_ACCESS_FLAG :: cast(u32) (4);
  SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG :: ROBUST_ACCESS_FLAG;
- RESET_ISOLATION_FLAG :: cast(s32) (8);
+ RESET_ISOLATION_FLAG :: cast(u32) (8);
  SDL_GL_CONTEXT_RESET_ISOLATION_FLAG :: RESET_ISOLATION_FLAG;
 }
 SDL_GL_CONTEXT_DEBUG_FLAG :: 1;
@@ -15512,16 +15512,16 @@ SDL_LogSetOutputFunction :: (callback: SDL_LogOutputFunction, userdata: *void) -
 // `SDL_MessageBox` flags.
 //
 // If supported will display warning icon, etc.
-SDL_MessageBoxFlags :: enum_flags s32 {
- ERROR :: cast(s32) (16); // error dialog
+SDL_MessageBoxFlags :: enum_flags u32 {
+ ERROR :: cast(u32) (16); // error dialog
  SDL_MESSAGEBOX_ERROR :: ERROR;
- WARNING :: cast(s32) (32); // warning dialog
+ WARNING :: cast(u32) (32); // warning dialog
  SDL_MESSAGEBOX_WARNING :: WARNING;
- INFORMATION :: cast(s32) (64); // informational dialog
+ INFORMATION :: cast(u32) (64); // informational dialog
  SDL_MESSAGEBOX_INFORMATION :: INFORMATION;
- BUTTONS_LEFT_TO_RIGHT :: cast(s32) (128); // buttons placed left to right
+ BUTTONS_LEFT_TO_RIGHT :: cast(u32) (128); // buttons placed left to right
  SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT :: BUTTONS_LEFT_TO_RIGHT;
- BUTTONS_RIGHT_TO_LEFT :: cast(s32) (256); // buttons placed right to left
+ BUTTONS_RIGHT_TO_LEFT :: cast(u32) (256); // buttons placed right to left
  SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT :: BUTTONS_RIGHT_TO_LEFT;
 }
 SDL_MESSAGEBOX_ERROR :: 16;
@@ -15731,27 +15731,27 @@ SDL_POWERSTATE_CHARGED :: 4;
 // **Since:** This function is available since SDL 2.0.0.
 SDL_GetPowerInfo :: (seconds: *s32, percent: *s32) -> SDL_PowerState #c_call #foreign SDL2;
 // Flags used when creating a rendering context
-SDL_RendererFlags :: enum_flags s32 {
- SOFTWARE :: cast(s32) (1); // The renderer is a software fallback
+SDL_RendererFlags :: enum_flags u32 {
+ SOFTWARE :: cast(u32) (1); // The renderer is a software fallback
  SDL_RENDERER_SOFTWARE :: SOFTWARE;
 // The renderer uses hardware acceleration
- ACCELERATED :: cast(s32) (2);
+ ACCELERATED :: cast(u32) (2);
  SDL_RENDERER_ACCELERATED :: ACCELERATED;
 // Present is synchronized with the refresh rate
- PRESENTVSYNC :: cast(s32) (4);
+ PRESENTVSYNC :: cast(u32) (4);
  SDL_RENDERER_PRESENTVSYNC :: PRESENTVSYNC;
 // The renderer supports rendering to texture
- TARGETTEXTURE :: cast(s32) (8);
+ TARGETTEXTURE :: cast(u32) (8);
  SDL_RENDERER_TARGETTEXTURE :: TARGETTEXTURE;
 }
 SDL_RENDERER_SOFTWARE :: SDL_RendererFlags.SOFTWARE;
 SDL_RENDERER_ACCELERATED :: SDL_RendererFlags.ACCELERATED;
 SDL_RENDERER_PRESENTVSYNC :: SDL_RendererFlags.PRESENTVSYNC;
 SDL_RENDERER_TARGETTEXTURE :: SDL_RendererFlags.TARGETTEXTURE;
-operator & :: inline (a: s32, b: SDL_RendererFlags) -> s32 { return a & cast(s32) b; }
-operator | :: inline (a: s32, b: SDL_RendererFlags) -> s32 { return a | cast(s32) b; }
-operator == :: inline (a: s32, b: SDL_RendererFlags) -> bool { return a == cast(s32) b; }
-operator != :: inline (a: s32, b: SDL_RendererFlags) -> bool { return a != cast(s32) b; }
+operator & :: inline (a: u32, b: SDL_RendererFlags) -> u32 { return a & cast(u32) b; }
+operator | :: inline (a: u32, b: SDL_RendererFlags) -> u32 { return a | cast(u32) b; }
+operator == :: inline (a: u32, b: SDL_RendererFlags) -> bool { return a == cast(u32) b; }
+operator != :: inline (a: u32, b: SDL_RendererFlags) -> bool { return a != cast(u32) b; }
 // Information on the capabilities of a render driver or context.
 SDL_RendererInfo :: struct {
  name: *u8 #align 8; // The name of the renderer

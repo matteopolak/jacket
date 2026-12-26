@@ -3117,63 +3117,63 @@ GetWindowContentRegionMin :: () -> ImVec2 #c_call #cpp_return_type_is_non_pod #f
 GetWindowContentRegionMax :: () -> ImVec2 #c_call #cpp_return_type_is_non_pod #foreign libimgui "?GetWindowContentRegionMax@ImGui@@YA?AUImVec2@@XZ";
 // Flags for ImGui::`Begin()` (Those are per-window flags. There are shared flags in [IO]:
 // io.ConfigWindowsResizeFromEdges and io.ConfigWindowsMoveFromTitleBarOnly)
-WindowFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+WindowFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiWindowFlags_None :: None;
- NoTitleBar :: cast(s32) (1); // Disable title-bar
+ NoTitleBar :: cast(u32) (1); // Disable title-bar
  ImGuiWindowFlags_NoTitleBar :: NoTitleBar;
- NoResize :: cast(s32) (2); // Disable user resizing with the lower-right grip
+ NoResize :: cast(u32) (2); // Disable user resizing with the lower-right grip
  ImGuiWindowFlags_NoResize :: NoResize;
- NoMove :: cast(s32) (4); // Disable user moving the window
+ NoMove :: cast(u32) (4); // Disable user moving the window
  ImGuiWindowFlags_NoMove :: NoMove;
- NoScrollbar :: cast(s32) (8); // Disable scrollbars (window can still scroll with mouse or programmatically)
+ NoScrollbar :: cast(u32) (8); // Disable scrollbars (window can still scroll with mouse or programmatically)
  ImGuiWindowFlags_NoScrollbar :: NoScrollbar;
- NoScrollWithMouse :: cast(s32) (16); // Disable user vertically scrolling with mouse wheel. On child window, mouse wheel will be forwarded to the parent unless NoScrollbar is also set.
+ NoScrollWithMouse :: cast(u32) (16); // Disable user vertically scrolling with mouse wheel. On child window, mouse wheel will be forwarded to the parent unless NoScrollbar is also set.
  ImGuiWindowFlags_NoScrollWithMouse :: NoScrollWithMouse;
- NoCollapse :: cast(s32) (32); // Disable user collapsing window by double-clicking on it. Also referred to as Window Menu Button (e.g. within a docking node).
+ NoCollapse :: cast(u32) (32); // Disable user collapsing window by double-clicking on it. Also referred to as Window Menu Button (e.g. within a docking node).
  ImGuiWindowFlags_NoCollapse :: NoCollapse;
- AlwaysAutoResize :: cast(s32) (64); // Resize every window to its content every frame
+ AlwaysAutoResize :: cast(u32) (64); // Resize every window to its content every frame
  ImGuiWindowFlags_AlwaysAutoResize :: AlwaysAutoResize;
- NoBackground :: cast(s32) (128); // Disable drawing background color (WindowBg, etc.) and outside border. Similar as using SetNextWindowBgAlpha(0.0f).
+ NoBackground :: cast(u32) (128); // Disable drawing background color (WindowBg, etc.) and outside border. Similar as using SetNextWindowBgAlpha(0.0f).
  ImGuiWindowFlags_NoBackground :: NoBackground;
- NoSavedSettings :: cast(s32) (256); // Never load/save settings in .ini file
+ NoSavedSettings :: cast(u32) (256); // Never load/save settings in .ini file
  ImGuiWindowFlags_NoSavedSettings :: NoSavedSettings;
- NoMouseInputs :: cast(s32) (512); // Disable catching mouse, hovering test with pass through.
+ NoMouseInputs :: cast(u32) (512); // Disable catching mouse, hovering test with pass through.
  ImGuiWindowFlags_NoMouseInputs :: NoMouseInputs;
- MenuBar :: cast(s32) (1024); // Has a menu-bar
+ MenuBar :: cast(u32) (1024); // Has a menu-bar
  ImGuiWindowFlags_MenuBar :: MenuBar;
- HorizontalScrollbar :: cast(s32) (2048); // Allow horizontal scrollbar to appear (off by default). You may use SetNextWindowContentSize(ImVec2(width,0.0f)); prior to calling `Begin()` to specify width. Read code in `imgui_demo` in the "Horizontal Scrolling" section.
+ HorizontalScrollbar :: cast(u32) (2048); // Allow horizontal scrollbar to appear (off by default). You may use SetNextWindowContentSize(ImVec2(width,0.0f)); prior to calling `Begin()` to specify width. Read code in `imgui_demo` in the "Horizontal Scrolling" section.
  ImGuiWindowFlags_HorizontalScrollbar :: HorizontalScrollbar;
- NoFocusOnAppearing :: cast(s32) (4096); // Disable taking focus when transitioning from hidden to visible state
+ NoFocusOnAppearing :: cast(u32) (4096); // Disable taking focus when transitioning from hidden to visible state
  ImGuiWindowFlags_NoFocusOnAppearing :: NoFocusOnAppearing;
- NoBringToFrontOnFocus :: cast(s32) (8192); // Disable bringing window to front when taking focus (e.g. clicking on it or programmatically giving it focus)
+ NoBringToFrontOnFocus :: cast(u32) (8192); // Disable bringing window to front when taking focus (e.g. clicking on it or programmatically giving it focus)
  ImGuiWindowFlags_NoBringToFrontOnFocus :: NoBringToFrontOnFocus;
- AlwaysVerticalScrollbar :: cast(s32) (16384); // Always show vertical scrollbar (even if ContentSize.y < Size.y)
+ AlwaysVerticalScrollbar :: cast(u32) (16384); // Always show vertical scrollbar (even if ContentSize.y < Size.y)
  ImGuiWindowFlags_AlwaysVerticalScrollbar :: AlwaysVerticalScrollbar;
- AlwaysHorizontalScrollbar :: cast(s32) (32768); // Always show horizontal scrollbar (even if ContentSize.x < Size.x)
+ AlwaysHorizontalScrollbar :: cast(u32) (32768); // Always show horizontal scrollbar (even if ContentSize.x < Size.x)
  ImGuiWindowFlags_AlwaysHorizontalScrollbar :: AlwaysHorizontalScrollbar;
- NoNavInputs :: cast(s32) (65536); // No keyboard/gamepad navigation within the window
+ NoNavInputs :: cast(u32) (65536); // No keyboard/gamepad navigation within the window
  ImGuiWindowFlags_NoNavInputs :: NoNavInputs;
- NoNavFocus :: cast(s32) (131072); // No focusing toward this window with keyboard/gamepad navigation (e.g. skipped by Ctrl+Tab)
+ NoNavFocus :: cast(u32) (131072); // No focusing toward this window with keyboard/gamepad navigation (e.g. skipped by Ctrl+Tab)
  ImGuiWindowFlags_NoNavFocus :: NoNavFocus;
- UnsavedDocument :: cast(s32) (262144); // Display a dot next to the title. When used in a tab/docking context, tab is selected when clicking the X + closure is not assumed (will wait for user to stop submitting the tab). Otherwise closure is assumed when pressing the X, so if you keep submitting the tab may reappear at end of tab bar.
+ UnsavedDocument :: cast(u32) (262144); // Display a dot next to the title. When used in a tab/docking context, tab is selected when clicking the X + closure is not assumed (will wait for user to stop submitting the tab). Otherwise closure is assumed when pressing the X, so if you keep submitting the tab may reappear at end of tab bar.
  ImGuiWindowFlags_UnsavedDocument :: UnsavedDocument;
- NoNav :: cast(s32) (196608);
+ NoNav :: cast(u32) (196608);
  ImGuiWindowFlags_NoNav :: NoNav;
- NoDecoration :: cast(s32) (43);
+ NoDecoration :: cast(u32) (43);
  ImGuiWindowFlags_NoDecoration :: NoDecoration;
- NoInputs :: cast(s32) (197120);
+ NoInputs :: cast(u32) (197120);
  ImGuiWindowFlags_NoInputs :: NoInputs;
 
- ChildWindow :: cast(s32) (16777216); // Don't use! For internal use by `BeginChild()`
+ ChildWindow :: cast(u32) (16777216); // Don't use! For internal use by `BeginChild()`
  ImGuiWindowFlags_ChildWindow :: ChildWindow;
- Tooltip :: cast(s32) (33554432); // Don't use! For internal use by `BeginTooltip()`
+ Tooltip :: cast(u32) (33554432); // Don't use! For internal use by `BeginTooltip()`
  ImGuiWindowFlags_Tooltip :: Tooltip;
- Popup :: cast(s32) (67108864); // Don't use! For internal use by `BeginPopup()`
+ Popup :: cast(u32) (67108864); // Don't use! For internal use by `BeginPopup()`
  ImGuiWindowFlags_Popup :: Popup;
- Modal :: cast(s32) (134217728); // Don't use! For internal use by `BeginPopupModal()`
+ Modal :: cast(u32) (134217728); // Don't use! For internal use by `BeginPopupModal()`
  ImGuiWindowFlags_Modal :: Modal;
- ChildMenu :: cast(s32) (268435456); // Don't use! For internal use by `BeginMenu()`
+ ChildMenu :: cast(u32) (268435456); // Don't use! For internal use by `BeginMenu()`
  ImGuiWindowFlags_ChildMenu :: ChildMenu;
 }
 // Flags for ImGui::`BeginChild()` (Legacy: bit 0 must always correspond to
@@ -3191,168 +3191,168 @@ WindowFlags :: enum_flags s32 {
 //   - You may also use `ImGuiChildFlags_AlwaysAutoResize` to force an update even when child window
 //     is not in view. HOWEVER PLEASE UNDERSTAND THAT DOING SO WILL PREVENT `BeginChild()` FROM EVER
 //     RETURNING FALSE, disabling benefits of coarse clipping.
-ChildFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ChildFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiChildFlags_None :: None;
- Borders :: cast(s32) (1); // Show an outer border and enable WindowPadding. (IMPORTANT: this is always == 1 == true for legacy reason)
+ Borders :: cast(u32) (1); // Show an outer border and enable WindowPadding. (IMPORTANT: this is always == 1 == true for legacy reason)
  ImGuiChildFlags_Borders :: Borders;
- AlwaysUseWindowPadding :: cast(s32) (2); // Pad with style.WindowPadding even if no border are drawn (no padding by default for non-bordered child windows because it makes more sense)
+ AlwaysUseWindowPadding :: cast(u32) (2); // Pad with style.WindowPadding even if no border are drawn (no padding by default for non-bordered child windows because it makes more sense)
  ImGuiChildFlags_AlwaysUseWindowPadding :: AlwaysUseWindowPadding;
- ResizeX :: cast(s32) (4); // Allow resize from right border (layout direction). Enable .ini saving (unless `ImGuiWindowFlags_NoSavedSettings` passed to window flags)
+ ResizeX :: cast(u32) (4); // Allow resize from right border (layout direction). Enable .ini saving (unless `ImGuiWindowFlags_NoSavedSettings` passed to window flags)
  ImGuiChildFlags_ResizeX :: ResizeX;
- ResizeY :: cast(s32) (8); // Allow resize from bottom border (layout direction). "
+ ResizeY :: cast(u32) (8); // Allow resize from bottom border (layout direction). "
  ImGuiChildFlags_ResizeY :: ResizeY;
- AutoResizeX :: cast(s32) (16); // Enable auto-resizing width. Read "IMPORTANT: Size measurement" details above.
+ AutoResizeX :: cast(u32) (16); // Enable auto-resizing width. Read "IMPORTANT: Size measurement" details above.
  ImGuiChildFlags_AutoResizeX :: AutoResizeX;
- AutoResizeY :: cast(s32) (32); // Enable auto-resizing height. Read "IMPORTANT: Size measurement" details above.
+ AutoResizeY :: cast(u32) (32); // Enable auto-resizing height. Read "IMPORTANT: Size measurement" details above.
  ImGuiChildFlags_AutoResizeY :: AutoResizeY;
- AlwaysAutoResize :: cast(s32) (64); // Combined with AutoResizeX/AutoResizeY. Always measure size even when child is hidden, always return true, always disable clipping optimization! NOT RECOMMENDED.
+ AlwaysAutoResize :: cast(u32) (64); // Combined with AutoResizeX/AutoResizeY. Always measure size even when child is hidden, always return true, always disable clipping optimization! NOT RECOMMENDED.
  ImGuiChildFlags_AlwaysAutoResize :: AlwaysAutoResize;
- FrameStyle :: cast(s32) (128); // Style the child window like a framed item: use FrameBg, FrameRounding, FrameBorderSize, FramePadding instead of ChildBg, ChildRounding, ChildBorderSize, WindowPadding.
+ FrameStyle :: cast(u32) (128); // Style the child window like a framed item: use FrameBg, FrameRounding, FrameBorderSize, FramePadding instead of ChildBg, ChildRounding, ChildBorderSize, WindowPadding.
  ImGuiChildFlags_FrameStyle :: FrameStyle;
- NavFlattened :: cast(s32) (256); // `[BETA]` Share focus scope, allow keyboard/gamepad navigation to cross over parent border to this child or between sibling child windows.
+ NavFlattened :: cast(u32) (256); // `[BETA]` Share focus scope, allow keyboard/gamepad navigation to cross over parent border to this child or between sibling child windows.
  ImGuiChildFlags_NavFlattened :: NavFlattened;
 }
 // Flags for ImGui::`PushItemFlag()` (Those are shared by all submitted items)
-ItemFlags :: enum_flags s32 {
- None :: cast(s32) (0); // Default:
+ItemFlags :: enum_flags u32 {
+ None :: cast(u32) (0); // Default:
  ImGuiItemFlags_None :: None;
- NoTabStop :: cast(s32) (1); // false // Disable keyboard tabbing. This is a "lighter" version of `ImGuiItemFlags_NoNav`.
+ NoTabStop :: cast(u32) (1); // false // Disable keyboard tabbing. This is a "lighter" version of `ImGuiItemFlags_NoNav`.
  ImGuiItemFlags_NoTabStop :: NoTabStop;
- NoNav :: cast(s32) (2); // false // Disable any form of focusing: keyboard/gamepad directional navigation and `SetKeyboardFocusHere()` calls.
+ NoNav :: cast(u32) (2); // false // Disable any form of focusing: keyboard/gamepad directional navigation and `SetKeyboardFocusHere()` calls.
  ImGuiItemFlags_NoNav :: NoNav;
- NoNavDefaultFocus :: cast(s32) (4); // false // Disable item being a candidate for default focus (e.g. used by title bar items).
+ NoNavDefaultFocus :: cast(u32) (4); // false // Disable item being a candidate for default focus (e.g. used by title bar items).
  ImGuiItemFlags_NoNavDefaultFocus :: NoNavDefaultFocus;
- ButtonRepeat :: cast(s32) (8); // false // Any button-like behavior will have repeat mode enabled (based on io.KeyRepeatDelay and io.KeyRepeatRate values). Note that you can also call `IsItemActive()` after any button to tell if it is being held.
+ ButtonRepeat :: cast(u32) (8); // false // Any button-like behavior will have repeat mode enabled (based on io.KeyRepeatDelay and io.KeyRepeatRate values). Note that you can also call `IsItemActive()` after any button to tell if it is being held.
  ImGuiItemFlags_ButtonRepeat :: ButtonRepeat;
- AutoClosePopups :: cast(s32) (16); // true // MenuItem()/Selectable() automatically close their parent popup window.
+ AutoClosePopups :: cast(u32) (16); // true // MenuItem()/Selectable() automatically close their parent popup window.
  ImGuiItemFlags_AutoClosePopups :: AutoClosePopups;
- AllowDuplicateId :: cast(s32) (32); // false // Allow submitting an item with the same identifier as an item already submitted this frame without triggering a warning tooltip if io.ConfigDebugHighlightIdConflicts is set.
+ AllowDuplicateId :: cast(u32) (32); // false // Allow submitting an item with the same identifier as an item already submitted this frame without triggering a warning tooltip if io.ConfigDebugHighlightIdConflicts is set.
  ImGuiItemFlags_AllowDuplicateId :: AllowDuplicateId;
- Disabled :: cast(s32) (64); // false // `[Internal]` Disable interactions. DOES NOT affect visuals. This is used by BeginDisabled()/EndDisabled() and only provided here so you can read back via `GetItemFlags()`.
+ Disabled :: cast(u32) (64); // false // `[Internal]` Disable interactions. DOES NOT affect visuals. This is used by BeginDisabled()/EndDisabled() and only provided here so you can read back via `GetItemFlags()`.
  ImGuiItemFlags_Disabled :: Disabled;
 
- LiveEditOnInputText :: cast(s32) (128); // true // InputText: apply keyboard edits to backing value while typing. Otherwise, edits are applied when validating, tabbing out or losing focus.
+ LiveEditOnInputText :: cast(u32) (128); // true // InputText: apply keyboard edits to backing value while typing. Otherwise, edits are applied when validating, tabbing out or losing focus.
  ImGuiItemFlags_LiveEditOnInputText :: LiveEditOnInputText;
- LiveEditOnInputScalar :: cast(s32) (256); // false // DragXXX, SliderXXX, InputScalar: apply keyboard edits to backing value while typing. Otherwise, edits are applied when validating, tabbing out or losing focus.
+ LiveEditOnInputScalar :: cast(u32) (256); // false // DragXXX, SliderXXX, InputScalar: apply keyboard edits to backing value while typing. Otherwise, edits are applied when validating, tabbing out or losing focus.
  ImGuiItemFlags_LiveEditOnInputScalar :: LiveEditOnInputScalar;
- LiveEditOnInput :: cast(s32) (384);
+ LiveEditOnInput :: cast(u32) (384);
  ImGuiItemFlags_LiveEditOnInput :: LiveEditOnInput;
 
- MixedValue :: cast(s32) (512); // false // `[BETA]` Represent a mixed/indeterminate value. Replace value label with "-" and apply edits on validation.
+ MixedValue :: cast(u32) (512); // false // `[BETA]` Represent a mixed/indeterminate value. Replace value label with "-" and apply edits on validation.
  ImGuiItemFlags_MixedValue :: MixedValue;
 }
 // Flags for ImGui::`InputText()` (Those are per-item flags. There are shared flags in [IO]:
 // io.ConfigInputTextCursorBlink and io.ConfigInputTextEnterKeepActive)
-InputTextFlags :: enum_flags s32 {
+InputTextFlags :: enum_flags u32 {
 // Basic filters (also see `ImGuiInputTextFlags_CallbackCharFilter`)
- None :: cast(s32) (0);
+ None :: cast(u32) (0);
  ImGuiInputTextFlags_None :: None;
- CharsDecimal :: cast(s32) (1); // Allow 0123456789.+-
+ CharsDecimal :: cast(u32) (1); // Allow 0123456789.+-
  ImGuiInputTextFlags_CharsDecimal :: CharsDecimal;
- CharsHexadecimal :: cast(s32) (2); // Allow 0123456789ABCDEFabcdef
+ CharsHexadecimal :: cast(u32) (2); // Allow 0123456789ABCDEFabcdef
  ImGuiInputTextFlags_CharsHexadecimal :: CharsHexadecimal;
- CharsScientific :: cast(s32) (4); // Allow 0123456789.+-*/eE (Scientific notation input)
+ CharsScientific :: cast(u32) (4); // Allow 0123456789.+-*/eE (Scientific notation input)
  ImGuiInputTextFlags_CharsScientific :: CharsScientific;
- CharsUppercase :: cast(s32) (8); // Turn a..z into A..Z
+ CharsUppercase :: cast(u32) (8); // Turn a..z into A..Z
  ImGuiInputTextFlags_CharsUppercase :: CharsUppercase;
- CharsNoBlank :: cast(s32) (16); // Filter out spaces, tabs
+ CharsNoBlank :: cast(u32) (16); // Filter out spaces, tabs
  ImGuiInputTextFlags_CharsNoBlank :: CharsNoBlank;
 
- AllowTabInput :: cast(s32) (32); // Pressing TAB input a '\t' character into the text field
+ AllowTabInput :: cast(u32) (32); // Pressing TAB input a '\t' character into the text field
  ImGuiInputTextFlags_AllowTabInput :: AllowTabInput;
- EnterReturnsTrue :: cast(s32) (64); // Return 'true' when Enter is pressed (as opposed to every time the value was modified). Consider disabling LiveEdit! or using `IsItemDeactivatedAfterEdit()` instead!
+ EnterReturnsTrue :: cast(u32) (64); // Return 'true' when Enter is pressed (as opposed to every time the value was modified). Consider disabling LiveEdit! or using `IsItemDeactivatedAfterEdit()` instead!
  ImGuiInputTextFlags_EnterReturnsTrue :: EnterReturnsTrue;
- EscapeClearsAll :: cast(s32) (128); // Escape key clears content if not empty, and deactivate otherwise (contrast to default behavior of Escape to revert)
+ EscapeClearsAll :: cast(u32) (128); // Escape key clears content if not empty, and deactivate otherwise (contrast to default behavior of Escape to revert)
  ImGuiInputTextFlags_EscapeClearsAll :: EscapeClearsAll;
- CtrlEnterForNewLine :: cast(s32) (256); // In multi-line mode: validate with Enter, add new line with Ctrl+Enter (default is opposite: validate with Ctrl+Enter, add line with Enter). Note that Shift+Enter always enter a new line either way.
+ CtrlEnterForNewLine :: cast(u32) (256); // In multi-line mode: validate with Enter, add new line with Ctrl+Enter (default is opposite: validate with Ctrl+Enter, add line with Enter). Note that Shift+Enter always enter a new line either way.
  ImGuiInputTextFlags_CtrlEnterForNewLine :: CtrlEnterForNewLine;
 
- ReadOnly :: cast(s32) (512); // Read-only mode
+ ReadOnly :: cast(u32) (512); // Read-only mode
  ImGuiInputTextFlags_ReadOnly :: ReadOnly;
- Password :: cast(s32) (1024); // Password mode, display all characters as '*', disable copy
+ Password :: cast(u32) (1024); // Password mode, display all characters as '*', disable copy
  ImGuiInputTextFlags_Password :: Password;
- AlwaysOverwrite :: cast(s32) (2048); // Overwrite mode
+ AlwaysOverwrite :: cast(u32) (2048); // Overwrite mode
  ImGuiInputTextFlags_AlwaysOverwrite :: AlwaysOverwrite;
- AutoSelectAll :: cast(s32) (4096); // Select entire text when first taking mouse focus
+ AutoSelectAll :: cast(u32) (4096); // Select entire text when first taking mouse focus
  ImGuiInputTextFlags_AutoSelectAll :: AutoSelectAll;
- ParseEmptyRefVal :: cast(s32) (8192); // `InputFloat()`, `InputInt()`, `InputScalar()` etc. only: parse empty string as zero value.
+ ParseEmptyRefVal :: cast(u32) (8192); // `InputFloat()`, `InputInt()`, `InputScalar()` etc. only: parse empty string as zero value.
  ImGuiInputTextFlags_ParseEmptyRefVal :: ParseEmptyRefVal;
- DisplayEmptyRefVal :: cast(s32) (16384); // `InputFloat()`, `InputInt()`, `InputScalar()` etc. only: when value is zero, do not display it. Generally used with `ImGuiInputTextFlags_ParseEmptyRefVal`.
+ DisplayEmptyRefVal :: cast(u32) (16384); // `InputFloat()`, `InputInt()`, `InputScalar()` etc. only: when value is zero, do not display it. Generally used with `ImGuiInputTextFlags_ParseEmptyRefVal`.
  ImGuiInputTextFlags_DisplayEmptyRefVal :: DisplayEmptyRefVal;
- NoHorizontalScroll :: cast(s32) (32768); // Disable following the cursor horizontally
+ NoHorizontalScroll :: cast(u32) (32768); // Disable following the cursor horizontally
  ImGuiInputTextFlags_NoHorizontalScroll :: NoHorizontalScroll;
- NoUndoRedo :: cast(s32) (65536); // Disable undo/redo. Note that input text owns the text data while active, if you want to provide your own undo/redo stack you need e.g. to call `ClearActiveID()`.
+ NoUndoRedo :: cast(u32) (65536); // Disable undo/redo. Note that input text owns the text data while active, if you want to provide your own undo/redo stack you need e.g. to call `ClearActiveID()`.
  ImGuiInputTextFlags_NoUndoRedo :: NoUndoRedo;
 
- ElideLeft :: cast(s32) (131072); // When text doesn't fit, elide left side to ensure right side stays visible. Useful for path/filenames. Single-line only!
+ ElideLeft :: cast(u32) (131072); // When text doesn't fit, elide left side to ensure right side stays visible. Useful for path/filenames. Single-line only!
  ImGuiInputTextFlags_ElideLeft :: ElideLeft;
 
- CallbackCompletion :: cast(s32) (262144); // Callback on pressing TAB (for completion handling)
+ CallbackCompletion :: cast(u32) (262144); // Callback on pressing TAB (for completion handling)
  ImGuiInputTextFlags_CallbackCompletion :: CallbackCompletion;
- CallbackHistory :: cast(s32) (524288); // Callback on pressing Up/Down arrows (for history handling)
+ CallbackHistory :: cast(u32) (524288); // Callback on pressing Up/Down arrows (for history handling)
  ImGuiInputTextFlags_CallbackHistory :: CallbackHistory;
- CallbackAlways :: cast(s32) (1048576); // Callback on each iteration. User code may query cursor position, modify text buffer.
+ CallbackAlways :: cast(u32) (1048576); // Callback on each iteration. User code may query cursor position, modify text buffer.
  ImGuiInputTextFlags_CallbackAlways :: CallbackAlways;
- CallbackCharFilter :: cast(s32) (2097152); // Callback on character inputs to replace or discard them. Modify 'EventChar' to replace or discard, or return 1 in callback to discard.
+ CallbackCharFilter :: cast(u32) (2097152); // Callback on character inputs to replace or discard them. Modify 'EventChar' to replace or discard, or return 1 in callback to discard.
  ImGuiInputTextFlags_CallbackCharFilter :: CallbackCharFilter;
- CallbackResize :: cast(s32) (4194304); // Callback on buffer capacity changes request (beyond '`buf_size`' parameter value), allowing the string to grow. Notify when the string wants to be resized (for string types which hold a cache of their Size). You will be provided a new BufSize in the callback and NEED to honor it. (see misc/cpp/imgui_stdlib.h for an example of using this)
+ CallbackResize :: cast(u32) (4194304); // Callback on buffer capacity changes request (beyond '`buf_size`' parameter value), allowing the string to grow. Notify when the string wants to be resized (for string types which hold a cache of their Size). You will be provided a new BufSize in the callback and NEED to honor it. (see misc/cpp/imgui_stdlib.h for an example of using this)
  ImGuiInputTextFlags_CallbackResize :: CallbackResize;
- CallbackEdit :: cast(s32) (8388608); // Callback on any edit. Note that `InputText()` already returns true on edit + you can always use `IsItemEdited()`. The callback is useful to manipulate the underlying buffer while focus is active.
+ CallbackEdit :: cast(u32) (8388608); // Callback on any edit. Note that `InputText()` already returns true on edit + you can always use `IsItemEdited()`. The callback is useful to manipulate the underlying buffer while focus is active.
  ImGuiInputTextFlags_CallbackEdit :: CallbackEdit;
 
- WordWrap :: cast(s32) (16777216); // `InputTextMultiline()`: word-wrap lines that are too long.
+ WordWrap :: cast(u32) (16777216); // `InputTextMultiline()`: word-wrap lines that are too long.
  ImGuiInputTextFlags_WordWrap :: WordWrap;
 }
 // Flags for ImGui::`TreeNodeEx()`, ImGui::CollapsingHeader*()
-TreeNodeFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+TreeNodeFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiTreeNodeFlags_None :: None;
- Selected :: cast(s32) (1); // Draw as selected
+ Selected :: cast(u32) (1); // Draw as selected
  ImGuiTreeNodeFlags_Selected :: Selected;
- Framed :: cast(s32) (2); // Draw frame with background (e.g. for CollapsingHeader)
+ Framed :: cast(u32) (2); // Draw frame with background (e.g. for CollapsingHeader)
  ImGuiTreeNodeFlags_Framed :: Framed;
- AllowOverlap :: cast(s32) (4); // Hit testing will allow subsequent widgets to overlap this one. Require previous frame HoveredId to match before being usable. Shortcut to calling `SetNextItemAllowOverlap()`.
+ AllowOverlap :: cast(u32) (4); // Hit testing will allow subsequent widgets to overlap this one. Require previous frame HoveredId to match before being usable. Shortcut to calling `SetNextItemAllowOverlap()`.
  ImGuiTreeNodeFlags_AllowOverlap :: AllowOverlap;
- NoTreePushOnOpen :: cast(s32) (8); // Don't do a `TreePush()` when open (e.g. for CollapsingHeader) = no extra indent nor pushing on ID stack
+ NoTreePushOnOpen :: cast(u32) (8); // Don't do a `TreePush()` when open (e.g. for CollapsingHeader) = no extra indent nor pushing on ID stack
  ImGuiTreeNodeFlags_NoTreePushOnOpen :: NoTreePushOnOpen;
- NoAutoOpenOnLog :: cast(s32) (16); // Don't automatically and temporarily open node when Logging is active (by default logging will automatically open tree nodes)
+ NoAutoOpenOnLog :: cast(u32) (16); // Don't automatically and temporarily open node when Logging is active (by default logging will automatically open tree nodes)
  ImGuiTreeNodeFlags_NoAutoOpenOnLog :: NoAutoOpenOnLog;
- DefaultOpen :: cast(s32) (32); // Default node to be open
+ DefaultOpen :: cast(u32) (32); // Default node to be open
  ImGuiTreeNodeFlags_DefaultOpen :: DefaultOpen;
- OpenOnDoubleClick :: cast(s32) (64); // Open on double-click instead of simple click (default for multi-select unless any _OpenOnXXX behavior is set explicitly). Both behaviors may be combined.
+ OpenOnDoubleClick :: cast(u32) (64); // Open on double-click instead of simple click (default for multi-select unless any _OpenOnXXX behavior is set explicitly). Both behaviors may be combined.
  ImGuiTreeNodeFlags_OpenOnDoubleClick :: OpenOnDoubleClick;
- OpenOnArrow :: cast(s32) (128); // Open when clicking on the arrow part (default for multi-select unless any _OpenOnXXX behavior is set explicitly). Both behaviors may be combined.
+ OpenOnArrow :: cast(u32) (128); // Open when clicking on the arrow part (default for multi-select unless any _OpenOnXXX behavior is set explicitly). Both behaviors may be combined.
  ImGuiTreeNodeFlags_OpenOnArrow :: OpenOnArrow;
- Leaf :: cast(s32) (256); // No collapsing, no arrow (use as a convenience for leaf nodes). Note: will always open a tree/id scope and return true. If you never use that scope, add `ImGuiTreeNodeFlags_NoTreePushOnOpen`.
+ Leaf :: cast(u32) (256); // No collapsing, no arrow (use as a convenience for leaf nodes). Note: will always open a tree/id scope and return true. If you never use that scope, add `ImGuiTreeNodeFlags_NoTreePushOnOpen`.
  ImGuiTreeNodeFlags_Leaf :: Leaf;
- Bullet :: cast(s32) (512); // Display a bullet instead of arrow. IMPORTANT: node can still be marked open/close if you don't set the _Leaf flag!
+ Bullet :: cast(u32) (512); // Display a bullet instead of arrow. IMPORTANT: node can still be marked open/close if you don't set the _Leaf flag!
  ImGuiTreeNodeFlags_Bullet :: Bullet;
- FramePadding :: cast(s32) (1024); // Use FramePadding (even for an unframed text node) to vertically align text baseline to regular widget height. Equivalent to calling `AlignTextToFramePadding()` before the node.
+ FramePadding :: cast(u32) (1024); // Use FramePadding (even for an unframed text node) to vertically align text baseline to regular widget height. Equivalent to calling `AlignTextToFramePadding()` before the node.
  ImGuiTreeNodeFlags_FramePadding :: FramePadding;
- SpanAvailWidth :: cast(s32) (2048); // Extend hit box to the right-most edge, even if not framed. This is not the default in order to allow adding other items on the same line without using AllowOverlap mode.
+ SpanAvailWidth :: cast(u32) (2048); // Extend hit box to the right-most edge, even if not framed. This is not the default in order to allow adding other items on the same line without using AllowOverlap mode.
  ImGuiTreeNodeFlags_SpanAvailWidth :: SpanAvailWidth;
- SpanFullWidth :: cast(s32) (4096); // Extend hit box to the left-most and right-most edges (cover the indent area).
+ SpanFullWidth :: cast(u32) (4096); // Extend hit box to the left-most and right-most edges (cover the indent area).
  ImGuiTreeNodeFlags_SpanFullWidth :: SpanFullWidth;
- SpanLabelWidth :: cast(s32) (8192); // Narrow hit box + narrow hovering highlight, will only cover the label text.
+ SpanLabelWidth :: cast(u32) (8192); // Narrow hit box + narrow hovering highlight, will only cover the label text.
  ImGuiTreeNodeFlags_SpanLabelWidth :: SpanLabelWidth;
- SpanAllColumns :: cast(s32) (16384); // Frame will span all columns of its container table (label will still fit in current column)
+ SpanAllColumns :: cast(u32) (16384); // Frame will span all columns of its container table (label will still fit in current column)
  ImGuiTreeNodeFlags_SpanAllColumns :: SpanAllColumns;
- LabelSpanAllColumns :: cast(s32) (32768); // Label will span all columns of its container table
+ LabelSpanAllColumns :: cast(u32) (32768); // Label will span all columns of its container table
  ImGuiTreeNodeFlags_LabelSpanAllColumns :: LabelSpanAllColumns;
- NavLeftJumpsToParent :: cast(s32) (131072); // Nav: left arrow moves back to parent. This is processed in `TreePop()` when there's an unfulfilled Left nav request remaining.
+ NavLeftJumpsToParent :: cast(u32) (131072); // Nav: left arrow moves back to parent. This is processed in `TreePop()` when there's an unfulfilled Left nav request remaining.
  ImGuiTreeNodeFlags_NavLeftJumpsToParent :: NavLeftJumpsToParent;
- CollapsingHeader :: cast(s32) (26);
+ CollapsingHeader :: cast(u32) (26);
  ImGuiTreeNodeFlags_CollapsingHeader :: CollapsingHeader;
 
- DrawLinesNone :: cast(s32) (262144); // No lines drawn
+ DrawLinesNone :: cast(u32) (262144); // No lines drawn
  ImGuiTreeNodeFlags_DrawLinesNone :: DrawLinesNone;
- DrawLinesFull :: cast(s32) (524288); // Horizontal lines to child nodes. Vertical line drawn down to `TreePop()` position: cover full contents. Faster (for large trees).
+ DrawLinesFull :: cast(u32) (524288); // Horizontal lines to child nodes. Vertical line drawn down to `TreePop()` position: cover full contents. Faster (for large trees).
  ImGuiTreeNodeFlags_DrawLinesFull :: DrawLinesFull;
- DrawLinesToNodes :: cast(s32) (1048576); // Horizontal lines to child nodes. Vertical line drawn down to bottom-most child node. Slower (for large trees).
+ DrawLinesToNodes :: cast(u32) (1048576); // Horizontal lines to child nodes. Vertical line drawn down to bottom-most child node. Slower (for large trees).
  ImGuiTreeNodeFlags_DrawLinesToNodes :: DrawLinesToNodes;
 
- NavLeftJumpsBackHere :: cast(s32) (131072); // Renamed in 1.92.0
+ NavLeftJumpsBackHere :: cast(u32) (131072); // Renamed in 1.92.0
  ImGuiTreeNodeFlags_NavLeftJumpsBackHere :: NavLeftJumpsBackHere;
 }
 // Flags for OpenPopup*(), BeginPopupContext*(), `IsPopupOpen()` functions.
@@ -3362,147 +3362,147 @@ TreeNodeFlags :: enum_flags s32 {
 //   #9157.
 // - Multiple buttons currently cannot be combined/or-ed in those functions (we could allow it
 //   later).
-PopupFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+PopupFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiPopupFlags_None :: None;
- MouseButtonLeft :: cast(s32) (4); // For BeginPopupContext*(): open on Left Mouse release. Only one button allowed!
+ MouseButtonLeft :: cast(u32) (4); // For BeginPopupContext*(): open on Left Mouse release. Only one button allowed!
  ImGuiPopupFlags_MouseButtonLeft :: MouseButtonLeft;
- MouseButtonRight :: cast(s32) (8); // For BeginPopupContext*(): open on Right Mouse release. Only one button allowed! (default)
+ MouseButtonRight :: cast(u32) (8); // For BeginPopupContext*(): open on Right Mouse release. Only one button allowed! (default)
  ImGuiPopupFlags_MouseButtonRight :: MouseButtonRight;
- MouseButtonMiddle :: cast(s32) (12); // For BeginPopupContext*(): open on Middle Mouse release. Only one button allowed!
+ MouseButtonMiddle :: cast(u32) (12); // For BeginPopupContext*(): open on Middle Mouse release. Only one button allowed!
  ImGuiPopupFlags_MouseButtonMiddle :: MouseButtonMiddle;
- NoReopen :: cast(s32) (32); // For OpenPopup*(), BeginPopupContext*(): don't reopen same popup if already open (won't reposition, won't reinitialize navigation)
+ NoReopen :: cast(u32) (32); // For OpenPopup*(), BeginPopupContext*(): don't reopen same popup if already open (won't reposition, won't reinitialize navigation)
  ImGuiPopupFlags_NoReopen :: NoReopen;
- NoOpenOverExistingPopup :: cast(s32) (128); // For OpenPopup*(), BeginPopupContext*(): don't open if there's already a popup at the same level of the popup stack
+ NoOpenOverExistingPopup :: cast(u32) (128); // For OpenPopup*(), BeginPopupContext*(): don't open if there's already a popup at the same level of the popup stack
  ImGuiPopupFlags_NoOpenOverExistingPopup :: NoOpenOverExistingPopup;
- NoOpenOverItems :: cast(s32) (256); // For `BeginPopupContextWindow()`: don't return true when hovering items, only when hovering empty space
+ NoOpenOverItems :: cast(u32) (256); // For `BeginPopupContextWindow()`: don't return true when hovering items, only when hovering empty space
  ImGuiPopupFlags_NoOpenOverItems :: NoOpenOverItems;
- AnyPopupId :: cast(s32) (1024); // For `IsPopupOpen()`: ignore the [ID] parameter and test for any popup.
+ AnyPopupId :: cast(u32) (1024); // For `IsPopupOpen()`: ignore the [ID] parameter and test for any popup.
  ImGuiPopupFlags_AnyPopupId :: AnyPopupId;
- AnyPopupLevel :: cast(s32) (2048); // For `IsPopupOpen()`: search/test at any level of the popup stack (default test in the current level)
+ AnyPopupLevel :: cast(u32) (2048); // For `IsPopupOpen()`: search/test at any level of the popup stack (default test in the current level)
  ImGuiPopupFlags_AnyPopupLevel :: AnyPopupLevel;
- AnyPopup :: cast(s32) (3072);
+ AnyPopup :: cast(u32) (3072);
  ImGuiPopupFlags_AnyPopup :: AnyPopup;
- MouseButtonShift_ :: cast(s32) (2); // `[Internal]`
+ MouseButtonShift_ :: cast(u32) (2); // `[Internal]`
  ImGuiPopupFlags_MouseButtonShift_ :: MouseButtonShift_;
- MouseButtonMask_ :: cast(s32) (12); // `[Internal]`
+ MouseButtonMask_ :: cast(u32) (12); // `[Internal]`
  ImGuiPopupFlags_MouseButtonMask_ :: MouseButtonMask_;
- InvalidMask_ :: cast(s32) (3); // `[Internal]` Reserve legacy bits 0-1 to detect incorrectly passing 1 or 2 to the function.
+ InvalidMask_ :: cast(u32) (3); // `[Internal]` Reserve legacy bits 0-1 to detect incorrectly passing 1 or 2 to the function.
  ImGuiPopupFlags_InvalidMask_ :: InvalidMask_;
 }
 // Flags for ImGui::`Selectable()`
-SelectableFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+SelectableFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiSelectableFlags_None :: None;
- NoAutoClosePopups :: cast(s32) (1); // Clicking this doesn't close parent popup window (overrides `ImGuiItemFlags_AutoClosePopups`)
+ NoAutoClosePopups :: cast(u32) (1); // Clicking this doesn't close parent popup window (overrides `ImGuiItemFlags_AutoClosePopups`)
  ImGuiSelectableFlags_NoAutoClosePopups :: NoAutoClosePopups;
- SpanAllColumns :: cast(s32) (2); // Frame will span all columns of its container table (text will still fit in current column)
+ SpanAllColumns :: cast(u32) (2); // Frame will span all columns of its container table (text will still fit in current column)
  ImGuiSelectableFlags_SpanAllColumns :: SpanAllColumns;
- AllowDoubleClick :: cast(s32) (4); // Generate press events on double clicks too
+ AllowDoubleClick :: cast(u32) (4); // Generate press events on double clicks too
  ImGuiSelectableFlags_AllowDoubleClick :: AllowDoubleClick;
- Disabled :: cast(s32) (8); // Cannot be selected, display grayed out text
+ Disabled :: cast(u32) (8); // Cannot be selected, display grayed out text
  ImGuiSelectableFlags_Disabled :: Disabled;
- AllowOverlap :: cast(s32) (16); // Hit testing will allow subsequent widgets to overlap this one. Require previous frame HoveredId to match before being usable. Shortcut to calling `SetNextItemAllowOverlap()`.
+ AllowOverlap :: cast(u32) (16); // Hit testing will allow subsequent widgets to overlap this one. Require previous frame HoveredId to match before being usable. Shortcut to calling `SetNextItemAllowOverlap()`.
  ImGuiSelectableFlags_AllowOverlap :: AllowOverlap;
- Highlight :: cast(s32) (32); // Make the item be displayed as if it is hovered
+ Highlight :: cast(u32) (32); // Make the item be displayed as if it is hovered
  ImGuiSelectableFlags_Highlight :: Highlight;
- SelectOnNav :: cast(s32) (64); // Auto-select when moved into, unless Ctrl is held. Automatic when in a `BeginMultiSelect()` block.
+ SelectOnNav :: cast(u32) (64); // Auto-select when moved into, unless Ctrl is held. Automatic when in a `BeginMultiSelect()` block.
  ImGuiSelectableFlags_SelectOnNav :: SelectOnNav;
 }
 // Flags for ImGui::`BeginCombo()`
-ComboFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ComboFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiComboFlags_None :: None;
- PopupAlignLeft :: cast(s32) (1); // Align the popup toward the left by default
+ PopupAlignLeft :: cast(u32) (1); // Align the popup toward the left by default
  ImGuiComboFlags_PopupAlignLeft :: PopupAlignLeft;
- HeightSmall :: cast(s32) (2); // Max ~4 items visible. Tip: If you want your combo popup to be a specific size you can use `SetNextWindowSizeConstraints()` prior to calling `BeginCombo()`
+ HeightSmall :: cast(u32) (2); // Max ~4 items visible. Tip: If you want your combo popup to be a specific size you can use `SetNextWindowSizeConstraints()` prior to calling `BeginCombo()`
  ImGuiComboFlags_HeightSmall :: HeightSmall;
- HeightRegular :: cast(s32) (4); // Max ~8 items visible (default)
+ HeightRegular :: cast(u32) (4); // Max ~8 items visible (default)
  ImGuiComboFlags_HeightRegular :: HeightRegular;
- HeightLarge :: cast(s32) (8); // Max ~20 items visible
+ HeightLarge :: cast(u32) (8); // Max ~20 items visible
  ImGuiComboFlags_HeightLarge :: HeightLarge;
- HeightLargest :: cast(s32) (16); // As many fitting items as possible
+ HeightLargest :: cast(u32) (16); // As many fitting items as possible
  ImGuiComboFlags_HeightLargest :: HeightLargest;
- NoArrowButton :: cast(s32) (32); // Display on the preview box without the square arrow button
+ NoArrowButton :: cast(u32) (32); // Display on the preview box without the square arrow button
  ImGuiComboFlags_NoArrowButton :: NoArrowButton;
- NoPreview :: cast(s32) (64); // Display only a square arrow button
+ NoPreview :: cast(u32) (64); // Display only a square arrow button
  ImGuiComboFlags_NoPreview :: NoPreview;
- WidthFitPreview :: cast(s32) (128); // Width dynamically calculated from preview contents
+ WidthFitPreview :: cast(u32) (128); // Width dynamically calculated from preview contents
  ImGuiComboFlags_WidthFitPreview :: WidthFitPreview;
- HeightMask_ :: cast(s32) (30);
+ HeightMask_ :: cast(u32) (30);
  ImGuiComboFlags_HeightMask_ :: HeightMask_;
 }
 // Flags for ImGui::`BeginTabBar()`
-TabBarFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+TabBarFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiTabBarFlags_None :: None;
- Reorderable :: cast(s32) (1); // Allow manually dragging tabs to re-order them + New tabs are appended at the end of list
+ Reorderable :: cast(u32) (1); // Allow manually dragging tabs to re-order them + New tabs are appended at the end of list
  ImGuiTabBarFlags_Reorderable :: Reorderable;
- AutoSelectNewTabs :: cast(s32) (2); // Automatically select new tabs when they appear
+ AutoSelectNewTabs :: cast(u32) (2); // Automatically select new tabs when they appear
  ImGuiTabBarFlags_AutoSelectNewTabs :: AutoSelectNewTabs;
- TabListPopupButton :: cast(s32) (4); // Disable buttons to open the tab list popup
+ TabListPopupButton :: cast(u32) (4); // Disable buttons to open the tab list popup
  ImGuiTabBarFlags_TabListPopupButton :: TabListPopupButton;
- NoCloseWithMiddleMouseButton :: cast(s32) (8); // Disable behavior of closing tabs (that are submitted with `p_open` != NULL) with middle mouse button. You may handle this behavior manually on user's side with if (`IsItemHovered()` && IsMouseClicked(2)) *`p_open` = false.
+ NoCloseWithMiddleMouseButton :: cast(u32) (8); // Disable behavior of closing tabs (that are submitted with `p_open` != NULL) with middle mouse button. You may handle this behavior manually on user's side with if (`IsItemHovered()` && IsMouseClicked(2)) *`p_open` = false.
  ImGuiTabBarFlags_NoCloseWithMiddleMouseButton :: NoCloseWithMiddleMouseButton;
- NoTabListScrollingButtons :: cast(s32) (16); // Disable scrolling buttons (apply when fitting policy is `ImGuiTabBarFlags_FittingPolicyScroll`)
+ NoTabListScrollingButtons :: cast(u32) (16); // Disable scrolling buttons (apply when fitting policy is `ImGuiTabBarFlags_FittingPolicyScroll`)
  ImGuiTabBarFlags_NoTabListScrollingButtons :: NoTabListScrollingButtons;
- NoTooltip :: cast(s32) (32); // Disable tooltips when hovering a tab
+ NoTooltip :: cast(u32) (32); // Disable tooltips when hovering a tab
  ImGuiTabBarFlags_NoTooltip :: NoTooltip;
- DrawSelectedOverline :: cast(s32) (64); // Draw selected overline markers over selected tab
+ DrawSelectedOverline :: cast(u32) (64); // Draw selected overline markers over selected tab
  ImGuiTabBarFlags_DrawSelectedOverline :: DrawSelectedOverline;
 
- FittingPolicyMixed :: cast(s32) (128); // Shrink down tabs when they don't fit, until width is style.TabMinWidthShrink, then enable scrolling. Setting TabMinWidthShrink to `FLT_MAX` makes this behave like `ImGuiTabBarFlags_FittingPolicyScroll`.
+ FittingPolicyMixed :: cast(u32) (128); // Shrink down tabs when they don't fit, until width is style.TabMinWidthShrink, then enable scrolling. Setting TabMinWidthShrink to `FLT_MAX` makes this behave like `ImGuiTabBarFlags_FittingPolicyScroll`.
  ImGuiTabBarFlags_FittingPolicyMixed :: FittingPolicyMixed;
- FittingPolicyShrink :: cast(s32) (256); // Shrink down tabs when they don't fit
+ FittingPolicyShrink :: cast(u32) (256); // Shrink down tabs when they don't fit
  ImGuiTabBarFlags_FittingPolicyShrink :: FittingPolicyShrink;
- FittingPolicyScroll :: cast(s32) (512); // Enable scrolling buttons when tabs don't fit
+ FittingPolicyScroll :: cast(u32) (512); // Enable scrolling buttons when tabs don't fit
  ImGuiTabBarFlags_FittingPolicyScroll :: FittingPolicyScroll;
- FittingPolicyMask_ :: cast(s32) (896);
+ FittingPolicyMask_ :: cast(u32) (896);
  ImGuiTabBarFlags_FittingPolicyMask_ :: FittingPolicyMask_;
- FittingPolicyDefault_ :: cast(s32) (128);
+ FittingPolicyDefault_ :: cast(u32) (128);
  ImGuiTabBarFlags_FittingPolicyDefault_ :: FittingPolicyDefault_;
 
- FittingPolicyResizeDown :: cast(s32) (256); // Renamed in 1.92.2
+ FittingPolicyResizeDown :: cast(u32) (256); // Renamed in 1.92.2
  ImGuiTabBarFlags_FittingPolicyResizeDown :: FittingPolicyResizeDown;
 }
 // Flags for ImGui::`BeginTabItem()`
-TabItemFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+TabItemFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiTabItemFlags_None :: None;
- UnsavedDocument :: cast(s32) (1); // Display a dot next to the title + set `ImGuiTabItemFlags_NoAssumedClosure`.
+ UnsavedDocument :: cast(u32) (1); // Display a dot next to the title + set `ImGuiTabItemFlags_NoAssumedClosure`.
  ImGuiTabItemFlags_UnsavedDocument :: UnsavedDocument;
- SetSelected :: cast(s32) (2); // Trigger flag to programmatically make the tab selected when calling `BeginTabItem()`
+ SetSelected :: cast(u32) (2); // Trigger flag to programmatically make the tab selected when calling `BeginTabItem()`
  ImGuiTabItemFlags_SetSelected :: SetSelected;
- NoCloseWithMiddleMouseButton :: cast(s32) (4); // Disable behavior of closing tabs (that are submitted with `p_open` != NULL) with middle mouse button. You may handle this behavior manually on user's side with if (`IsItemHovered()` && IsMouseClicked(2)) *`p_open` = false.
+ NoCloseWithMiddleMouseButton :: cast(u32) (4); // Disable behavior of closing tabs (that are submitted with `p_open` != NULL) with middle mouse button. You may handle this behavior manually on user's side with if (`IsItemHovered()` && IsMouseClicked(2)) *`p_open` = false.
  ImGuiTabItemFlags_NoCloseWithMiddleMouseButton :: NoCloseWithMiddleMouseButton;
- NoPushId :: cast(s32) (8); // Don't call PushID()/PopID() on BeginTabItem()/EndTabItem()
+ NoPushId :: cast(u32) (8); // Don't call PushID()/PopID() on BeginTabItem()/EndTabItem()
  ImGuiTabItemFlags_NoPushId :: NoPushId;
- NoTooltip :: cast(s32) (16); // Disable tooltip for the given tab
+ NoTooltip :: cast(u32) (16); // Disable tooltip for the given tab
  ImGuiTabItemFlags_NoTooltip :: NoTooltip;
- NoReorder :: cast(s32) (32); // Disable reordering this tab or having another tab cross over this tab
+ NoReorder :: cast(u32) (32); // Disable reordering this tab or having another tab cross over this tab
  ImGuiTabItemFlags_NoReorder :: NoReorder;
- Leading :: cast(s32) (64); // Enforce the tab position to the left of the tab bar (after the tab list popup button)
+ Leading :: cast(u32) (64); // Enforce the tab position to the left of the tab bar (after the tab list popup button)
  ImGuiTabItemFlags_Leading :: Leading;
- Trailing :: cast(s32) (128); // Enforce the tab position to the right of the tab bar (before the scrolling buttons)
+ Trailing :: cast(u32) (128); // Enforce the tab position to the right of the tab bar (before the scrolling buttons)
  ImGuiTabItemFlags_Trailing :: Trailing;
- NoAssumedClosure :: cast(s32) (256); // Tab is selected when trying to close + closure is not immediately assumed (will wait for user to stop submitting the tab). Otherwise closure is assumed when pressing the X, so if you keep submitting the tab may reappear at end of tab bar.
+ NoAssumedClosure :: cast(u32) (256); // Tab is selected when trying to close + closure is not immediately assumed (will wait for user to stop submitting the tab). Otherwise closure is assumed when pressing the X, so if you keep submitting the tab may reappear at end of tab bar.
  ImGuiTabItemFlags_NoAssumedClosure :: NoAssumedClosure;
 }
 // Flags for ImGui::`IsWindowFocused()`
-FocusedFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+FocusedFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiFocusedFlags_None :: None;
- ChildWindows :: cast(s32) (1); // Return true if any children of the window is focused
+ ChildWindows :: cast(u32) (1); // Return true if any children of the window is focused
  ImGuiFocusedFlags_ChildWindows :: ChildWindows;
- RootWindow :: cast(s32) (2); // Test from root window (top most parent of the current hierarchy)
+ RootWindow :: cast(u32) (2); // Test from root window (top most parent of the current hierarchy)
  ImGuiFocusedFlags_RootWindow :: RootWindow;
- AnyWindow :: cast(s32) (4); // Return true if any window is focused. Important: If you are trying to tell how to dispatch your low-level inputs, do NOT use this. Use 'io.WantCaptureMouse' instead! Please read the FAQ!
+ AnyWindow :: cast(u32) (4); // Return true if any window is focused. Important: If you are trying to tell how to dispatch your low-level inputs, do NOT use this. Use 'io.WantCaptureMouse' instead! Please read the FAQ!
  ImGuiFocusedFlags_AnyWindow :: AnyWindow;
- NoPopupHierarchy :: cast(s32) (8); // Do not consider popup hierarchy (do not treat popup emitter as parent of popup) (when used with _ChildWindows or _RootWindow)
+ NoPopupHierarchy :: cast(u32) (8); // Do not consider popup hierarchy (do not treat popup emitter as parent of popup) (when used with _ChildWindows or _RootWindow)
  ImGuiFocusedFlags_NoPopupHierarchy :: NoPopupHierarchy;
 // `ImGuiFocusedFlags_DockHierarchy` = 1 << 4, // Consider docking hierarchy (treat dockspace host
 // as parent of docked window) (when used with _ChildWindows or _RootWindow)
- RootAndChildWindows :: cast(s32) (3);
+ RootAndChildWindows :: cast(u32) (3);
  ImGuiFocusedFlags_RootAndChildWindows :: RootAndChildWindows;
 }
 // Flags for ImGui::`IsItemHovered()`, ImGui::`IsWindowHovered()`
@@ -3512,79 +3512,79 @@ FocusedFlags :: enum_flags s32 {
 //
 // **Note:** windows with the `ImGuiWindowFlags_NoInputs` flag are ignored by `IsWindowHovered()`
 // calls.
-HoveredFlags :: enum_flags s32 {
- None :: cast(s32) (0); // Return true if directly over the item/window, not obstructed by another window, not obstructed by an active popup or modal blocking inputs under them.
+HoveredFlags :: enum_flags u32 {
+ None :: cast(u32) (0); // Return true if directly over the item/window, not obstructed by another window, not obstructed by an active popup or modal blocking inputs under them.
  ImGuiHoveredFlags_None :: None;
- ChildWindows :: cast(s32) (1); // `IsWindowHovered()` only: Return true if any children of the window is hovered
+ ChildWindows :: cast(u32) (1); // `IsWindowHovered()` only: Return true if any children of the window is hovered
  ImGuiHoveredFlags_ChildWindows :: ChildWindows;
- RootWindow :: cast(s32) (2); // `IsWindowHovered()` only: Test from root window (top most parent of the current hierarchy)
+ RootWindow :: cast(u32) (2); // `IsWindowHovered()` only: Test from root window (top most parent of the current hierarchy)
  ImGuiHoveredFlags_RootWindow :: RootWindow;
- AnyWindow :: cast(s32) (4); // `IsWindowHovered()` only: Return true if any window is hovered
+ AnyWindow :: cast(u32) (4); // `IsWindowHovered()` only: Return true if any window is hovered
  ImGuiHoveredFlags_AnyWindow :: AnyWindow;
- NoPopupHierarchy :: cast(s32) (8); // `IsWindowHovered()` only: Do not consider popup hierarchy (do not treat popup emitter as parent of popup) (when used with _ChildWindows or _RootWindow)
+ NoPopupHierarchy :: cast(u32) (8); // `IsWindowHovered()` only: Do not consider popup hierarchy (do not treat popup emitter as parent of popup) (when used with _ChildWindows or _RootWindow)
  ImGuiHoveredFlags_NoPopupHierarchy :: NoPopupHierarchy;
- AllowWhenBlockedByPopup :: cast(s32) (32); // Return true even if a popup window is normally blocking access to this item/window
+ AllowWhenBlockedByPopup :: cast(u32) (32); // Return true even if a popup window is normally blocking access to this item/window
  ImGuiHoveredFlags_AllowWhenBlockedByPopup :: AllowWhenBlockedByPopup;
- AllowWhenBlockedByActiveItem :: cast(s32) (128); // Return true even if an active item is blocking access to this item/window. Useful for Drag and Drop patterns.
+ AllowWhenBlockedByActiveItem :: cast(u32) (128); // Return true even if an active item is blocking access to this item/window. Useful for Drag and Drop patterns.
  ImGuiHoveredFlags_AllowWhenBlockedByActiveItem :: AllowWhenBlockedByActiveItem;
- AllowWhenOverlappedByItem :: cast(s32) (256); // `IsItemHovered()` only: Return true even if the item uses AllowOverlap mode and is overlapped by another hoverable item.
+ AllowWhenOverlappedByItem :: cast(u32) (256); // `IsItemHovered()` only: Return true even if the item uses AllowOverlap mode and is overlapped by another hoverable item.
  ImGuiHoveredFlags_AllowWhenOverlappedByItem :: AllowWhenOverlappedByItem;
- AllowWhenOverlappedByWindow :: cast(s32) (512); // `IsItemHovered()` only: Return true even if the position is obstructed or overlapped by another window.
+ AllowWhenOverlappedByWindow :: cast(u32) (512); // `IsItemHovered()` only: Return true even if the position is obstructed or overlapped by another window.
  ImGuiHoveredFlags_AllowWhenOverlappedByWindow :: AllowWhenOverlappedByWindow;
- AllowWhenDisabled :: cast(s32) (1024); // `IsItemHovered()` only: Return true even if the item is disabled
+ AllowWhenDisabled :: cast(u32) (1024); // `IsItemHovered()` only: Return true even if the item is disabled
  ImGuiHoveredFlags_AllowWhenDisabled :: AllowWhenDisabled;
- NoNavOverride :: cast(s32) (2048); // `IsItemHovered()` only: Disable using keyboard/gamepad navigation state when active, always query mouse
+ NoNavOverride :: cast(u32) (2048); // `IsItemHovered()` only: Disable using keyboard/gamepad navigation state when active, always query mouse
  ImGuiHoveredFlags_NoNavOverride :: NoNavOverride;
- AllowWhenOverlapped :: cast(s32) (768);
+ AllowWhenOverlapped :: cast(u32) (768);
  ImGuiHoveredFlags_AllowWhenOverlapped :: AllowWhenOverlapped;
- RectOnly :: cast(s32) (928);
+ RectOnly :: cast(u32) (928);
  ImGuiHoveredFlags_RectOnly :: RectOnly;
- RootAndChildWindows :: cast(s32) (3);
+ RootAndChildWindows :: cast(u32) (3);
  ImGuiHoveredFlags_RootAndChildWindows :: RootAndChildWindows;
 
- ForTooltip :: cast(s32) (4096); // Shortcut for standard flags when using `IsItemHovered()` + `SetTooltip()` sequence.
+ ForTooltip :: cast(u32) (4096); // Shortcut for standard flags when using `IsItemHovered()` + `SetTooltip()` sequence.
  ImGuiHoveredFlags_ForTooltip :: ForTooltip;
 
- Stationary :: cast(s32) (8192); // Require mouse to be stationary for style.HoverStationaryDelay (~0.15 sec) _at least one time_. After this, can move on same item/window. Using the stationary test tends to reduces the need for a long delay.
+ Stationary :: cast(u32) (8192); // Require mouse to be stationary for style.HoverStationaryDelay (~0.15 sec) _at least one time_. After this, can move on same item/window. Using the stationary test tends to reduces the need for a long delay.
  ImGuiHoveredFlags_Stationary :: Stationary;
- DelayNone :: cast(s32) (16384); // `IsItemHovered()` only: Return true immediately (default). As this is the default you generally ignore this.
+ DelayNone :: cast(u32) (16384); // `IsItemHovered()` only: Return true immediately (default). As this is the default you generally ignore this.
  ImGuiHoveredFlags_DelayNone :: DelayNone;
- DelayShort :: cast(s32) (32768); // `IsItemHovered()` only: Return true after style.HoverDelayShort elapsed (~0.15 sec) (shared between items) + requires mouse to be stationary for style.HoverStationaryDelay (once per item).
+ DelayShort :: cast(u32) (32768); // `IsItemHovered()` only: Return true after style.HoverDelayShort elapsed (~0.15 sec) (shared between items) + requires mouse to be stationary for style.HoverStationaryDelay (once per item).
  ImGuiHoveredFlags_DelayShort :: DelayShort;
- DelayNormal :: cast(s32) (65536); // `IsItemHovered()` only: Return true after style.HoverDelayNormal elapsed (~0.40 sec) (shared between items) + requires mouse to be stationary for style.HoverStationaryDelay (once per item).
+ DelayNormal :: cast(u32) (65536); // `IsItemHovered()` only: Return true after style.HoverDelayNormal elapsed (~0.40 sec) (shared between items) + requires mouse to be stationary for style.HoverStationaryDelay (once per item).
  ImGuiHoveredFlags_DelayNormal :: DelayNormal;
- NoSharedDelay :: cast(s32) (131072); // `IsItemHovered()` only: Disable shared delay system where moving from one item to the next keeps the previous timer for a short time (standard for tooltips with long delays)
+ NoSharedDelay :: cast(u32) (131072); // `IsItemHovered()` only: Disable shared delay system where moving from one item to the next keeps the previous timer for a short time (standard for tooltips with long delays)
  ImGuiHoveredFlags_NoSharedDelay :: NoSharedDelay;
 }
 // Flags for ImGui::`BeginDragDropSource()`, ImGui::`AcceptDragDropPayload()`
-DragDropFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+DragDropFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiDragDropFlags_None :: None;
- SourceNoPreviewTooltip :: cast(s32) (1); // Disable preview tooltip. By default, a successful call to BeginDragDropSource opens a tooltip so you can display a preview or description of the source contents. This flag disables this behavior.
+ SourceNoPreviewTooltip :: cast(u32) (1); // Disable preview tooltip. By default, a successful call to BeginDragDropSource opens a tooltip so you can display a preview or description of the source contents. This flag disables this behavior.
  ImGuiDragDropFlags_SourceNoPreviewTooltip :: SourceNoPreviewTooltip;
- SourceNoDisableHover :: cast(s32) (2); // By default, when dragging we clear data so that `IsItemHovered()` will return false, to avoid subsequent user code submitting tooltips. This flag disables this behavior so you can still call `IsItemHovered()` on the source item.
+ SourceNoDisableHover :: cast(u32) (2); // By default, when dragging we clear data so that `IsItemHovered()` will return false, to avoid subsequent user code submitting tooltips. This flag disables this behavior so you can still call `IsItemHovered()` on the source item.
  ImGuiDragDropFlags_SourceNoDisableHover :: SourceNoDisableHover;
- SourceNoHoldToOpenOthers :: cast(s32) (4); // Disable the behavior that allows to open tree nodes and collapsing header by holding over them while dragging a source item.
+ SourceNoHoldToOpenOthers :: cast(u32) (4); // Disable the behavior that allows to open tree nodes and collapsing header by holding over them while dragging a source item.
  ImGuiDragDropFlags_SourceNoHoldToOpenOthers :: SourceNoHoldToOpenOthers;
- SourceAllowNullID :: cast(s32) (8); // Allow items such as `Text()`, `Image()` that have no unique identifier to be used as drag source, by manufacturing a temporary identifier based on their window-relative position. This is extremely unusual within the dear imgui ecosystem and so we made it explicit.
+ SourceAllowNullID :: cast(u32) (8); // Allow items such as `Text()`, `Image()` that have no unique identifier to be used as drag source, by manufacturing a temporary identifier based on their window-relative position. This is extremely unusual within the dear imgui ecosystem and so we made it explicit.
  ImGuiDragDropFlags_SourceAllowNullID :: SourceAllowNullID;
- SourceExtern :: cast(s32) (16); // External source (from outside of dear imgui), won't attempt to read current item/window info. Will always return true. Only one Extern source can be active simultaneously.
+ SourceExtern :: cast(u32) (16); // External source (from outside of dear imgui), won't attempt to read current item/window info. Will always return true. Only one Extern source can be active simultaneously.
  ImGuiDragDropFlags_SourceExtern :: SourceExtern;
- PayloadAutoExpire :: cast(s32) (32); // Automatically expire the payload if the source cease to be submitted (otherwise payloads are persisting while being dragged)
+ PayloadAutoExpire :: cast(u32) (32); // Automatically expire the payload if the source cease to be submitted (otherwise payloads are persisting while being dragged)
  ImGuiDragDropFlags_PayloadAutoExpire :: PayloadAutoExpire;
- PayloadNoCrossContext :: cast(s32) (64); // Hint to specify that the payload may not be copied outside current dear imgui context.
+ PayloadNoCrossContext :: cast(u32) (64); // Hint to specify that the payload may not be copied outside current dear imgui context.
  ImGuiDragDropFlags_PayloadNoCrossContext :: PayloadNoCrossContext;
- PayloadNoCrossProcess :: cast(s32) (128); // Hint to specify that the payload may not be copied outside current process.
+ PayloadNoCrossProcess :: cast(u32) (128); // Hint to specify that the payload may not be copied outside current process.
  ImGuiDragDropFlags_PayloadNoCrossProcess :: PayloadNoCrossProcess;
- AcceptBeforeDelivery :: cast(s32) (1024); // `AcceptDragDropPayload()` will returns true even before the mouse button is released. You can then call `IsDelivery()` to test if the payload needs to be delivered.
+ AcceptBeforeDelivery :: cast(u32) (1024); // `AcceptDragDropPayload()` will returns true even before the mouse button is released. You can then call `IsDelivery()` to test if the payload needs to be delivered.
  ImGuiDragDropFlags_AcceptBeforeDelivery :: AcceptBeforeDelivery;
- AcceptNoDrawDefaultRect :: cast(s32) (2048); // Do not draw the default highlight rectangle when hovering over target.
+ AcceptNoDrawDefaultRect :: cast(u32) (2048); // Do not draw the default highlight rectangle when hovering over target.
  ImGuiDragDropFlags_AcceptNoDrawDefaultRect :: AcceptNoDrawDefaultRect;
- AcceptNoPreviewTooltip :: cast(s32) (4096); // Request hiding the BeginDragDropSource tooltip from the BeginDragDropTarget site.
+ AcceptNoPreviewTooltip :: cast(u32) (4096); // Request hiding the BeginDragDropSource tooltip from the BeginDragDropTarget site.
  ImGuiDragDropFlags_AcceptNoPreviewTooltip :: AcceptNoPreviewTooltip;
- AcceptDrawAsHovered :: cast(s32) (8192); // Accepting item will render as if hovered. Useful for e.g. a `Button()` used as a drop target.
+ AcceptDrawAsHovered :: cast(u32) (8192); // Accepting item will render as if hovered. Useful for e.g. a `Button()` used as a drop target.
  ImGuiDragDropFlags_AcceptDrawAsHovered :: AcceptDrawAsHovered;
- AcceptPeekOnly :: cast(s32) (3072); // For peeking ahead and inspecting the payload before delivery.
+ AcceptPeekOnly :: cast(u32) (3072); // For peeking ahead and inspecting the payload before delivery.
  ImGuiDragDropFlags_AcceptPeekOnly :: AcceptPeekOnly;
 }
 // A primary data type
@@ -3620,70 +3620,70 @@ DataType :: enum s32 {
 // `IsKeyPressed()`, `IsMouseClicked()`, `Shortcut()`, `SetKeyOwner()`, `SetItemKeyOwner()` that are
 // still in imgui_internal.h) Don't mistake with ImGuiInputTextFlags! (which is for
 // ImGui::`InputText()` function)
-InputFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+InputFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiInputFlags_None :: None;
- Repeat :: cast(s32) (1); // Enable repeat. Return true on successive repeats. Default for legacy `IsKeyPressed()`. NOT Default for legacy `IsMouseClicked()`. MUST BE == 1.
+ Repeat :: cast(u32) (1); // Enable repeat. Return true on successive repeats. Default for legacy `IsKeyPressed()`. NOT Default for legacy `IsMouseClicked()`. MUST BE == 1.
  ImGuiInputFlags_Repeat :: Repeat;
 
- RouteActive :: cast(s32) (1024); // Route to active item only.
+ RouteActive :: cast(u32) (1024); // Route to active item only.
  ImGuiInputFlags_RouteActive :: RouteActive;
- RouteFocused :: cast(s32) (2048); // Route to windows in the focus stack (DEFAULT). Deep-most focused window takes inputs. Active item takes inputs over deep-most focused window.
+ RouteFocused :: cast(u32) (2048); // Route to windows in the focus stack (DEFAULT). Deep-most focused window takes inputs. Active item takes inputs over deep-most focused window.
  ImGuiInputFlags_RouteFocused :: RouteFocused;
- RouteGlobal :: cast(s32) (4096); // Global route (unless a focused window or active item registered the route).
+ RouteGlobal :: cast(u32) (4096); // Global route (unless a focused window or active item registered the route).
  ImGuiInputFlags_RouteGlobal :: RouteGlobal;
- RouteAlways :: cast(s32) (8192); // Do not register route, poll keys directly.
+ RouteAlways :: cast(u32) (8192); // Do not register route, poll keys directly.
  ImGuiInputFlags_RouteAlways :: RouteAlways;
- RouteOverFocused :: cast(s32) (16384); // Option: global route: higher priority than focused route (unless active item in focused route).
+ RouteOverFocused :: cast(u32) (16384); // Option: global route: higher priority than focused route (unless active item in focused route).
  ImGuiInputFlags_RouteOverFocused :: RouteOverFocused;
- RouteOverActive :: cast(s32) (32768); // Option: global route: higher priority than active item. Unlikely you need to use that: will interfere with every active items, e.g. Ctrl+A registered by InputText will be overridden by this. May not be fully honored as user/internal code is likely to always assume they can access keys when active.
+ RouteOverActive :: cast(u32) (32768); // Option: global route: higher priority than active item. Unlikely you need to use that: will interfere with every active items, e.g. Ctrl+A registered by InputText will be overridden by this. May not be fully honored as user/internal code is likely to always assume they can access keys when active.
  ImGuiInputFlags_RouteOverActive :: RouteOverActive;
- RouteUnlessBgFocused :: cast(s32) (65536); // Option: global route: will not be applied if underlying background/void is focused (== no Dear ImGui windows are focused). Useful for overlay applications.
+ RouteUnlessBgFocused :: cast(u32) (65536); // Option: global route: will not be applied if underlying background/void is focused (== no Dear ImGui windows are focused). Useful for overlay applications.
  ImGuiInputFlags_RouteUnlessBgFocused :: RouteUnlessBgFocused;
- RouteFromRootWindow :: cast(s32) (131072); // Option: route evaluated from the point of view of root window rather than current window.
+ RouteFromRootWindow :: cast(u32) (131072); // Option: route evaluated from the point of view of root window rather than current window.
  ImGuiInputFlags_RouteFromRootWindow :: RouteFromRootWindow;
 
- Tooltip :: cast(s32) (262144); // Automatically display a tooltip when hovering item `[BETA]` Unsure of right api (opt-in/opt-out)
+ Tooltip :: cast(u32) (262144); // Automatically display a tooltip when hovering item `[BETA]` Unsure of right api (opt-in/opt-out)
  ImGuiInputFlags_Tooltip :: Tooltip;
 }
 // Configuration flags stored in io.ConfigFlags. Set by user/application. Note that nowadays most of
 // our configuration options are in other [IO] fields, e.g. io.ConfigWindowsMoveFromTitleBarOnly.
-ConfigFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ConfigFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiConfigFlags_None :: None;
- NavEnableKeyboard :: cast(s32) (1); // Master keyboard navigation enable flag. Enable full Tabbing + directional arrows + Space/Enter to activate. Note: some features such as basic Tabbing and CtrL+Tab are enabled by regardless of this flag (and may be disabled via other means, see #4828, #9218).
+ NavEnableKeyboard :: cast(u32) (1); // Master keyboard navigation enable flag. Enable full Tabbing + directional arrows + Space/Enter to activate. Note: some features such as basic Tabbing and CtrL+Tab are enabled by regardless of this flag (and may be disabled via other means, see #4828, #9218).
  ImGuiConfigFlags_NavEnableKeyboard :: NavEnableKeyboard;
- NavEnableGamepad :: cast(s32) (2); // Master gamepad navigation enable flag. Backend also needs to set `ImGuiBackendFlags_HasGamepad`.
+ NavEnableGamepad :: cast(u32) (2); // Master gamepad navigation enable flag. Backend also needs to set `ImGuiBackendFlags_HasGamepad`.
  ImGuiConfigFlags_NavEnableGamepad :: NavEnableGamepad;
- NoMouse :: cast(s32) (16); // Instruct dear imgui to disable mouse inputs and interactions.
+ NoMouse :: cast(u32) (16); // Instruct dear imgui to disable mouse inputs and interactions.
  ImGuiConfigFlags_NoMouse :: NoMouse;
- NoMouseCursorChange :: cast(s32) (32); // Instruct backend to not alter mouse cursor shape and visibility. Use if the backend cursor changes are interfering with yours and you don't want to use `SetMouseCursor()` to change mouse cursor. You may want to honor requests from imgui by reading `GetMouseCursor()` yourself instead.
+ NoMouseCursorChange :: cast(u32) (32); // Instruct backend to not alter mouse cursor shape and visibility. Use if the backend cursor changes are interfering with yours and you don't want to use `SetMouseCursor()` to change mouse cursor. You may want to honor requests from imgui by reading `GetMouseCursor()` yourself instead.
  ImGuiConfigFlags_NoMouseCursorChange :: NoMouseCursorChange;
- NoKeyboard :: cast(s32) (64); // Instruct dear imgui to disable keyboard inputs and interactions. This is done by ignoring keyboard events and clearing existing states.
+ NoKeyboard :: cast(u32) (64); // Instruct dear imgui to disable keyboard inputs and interactions. This is done by ignoring keyboard events and clearing existing states.
  ImGuiConfigFlags_NoKeyboard :: NoKeyboard;
 
- IsSRGB :: cast(s32) (1048576); // Application is SRGB-aware.
+ IsSRGB :: cast(u32) (1048576); // Application is SRGB-aware.
  ImGuiConfigFlags_IsSRGB :: IsSRGB;
- IsTouchScreen :: cast(s32) (2097152); // Application is using a touch screen instead of a mouse.
+ IsTouchScreen :: cast(u32) (2097152); // Application is using a touch screen instead of a mouse.
  ImGuiConfigFlags_IsTouchScreen :: IsTouchScreen;
- NavEnableSetMousePos :: cast(s32) (4); // [moved/renamed in 1.91.4] -> use bool io.ConfigNavMoveSetMousePos
+ NavEnableSetMousePos :: cast(u32) (4); // [moved/renamed in 1.91.4] -> use bool io.ConfigNavMoveSetMousePos
  ImGuiConfigFlags_NavEnableSetMousePos :: NavEnableSetMousePos;
- NavNoCaptureKeyboard :: cast(s32) (8); // [moved/renamed in 1.91.4] -> use bool io.ConfigNavCaptureKeyboard
+ NavNoCaptureKeyboard :: cast(u32) (8); // [moved/renamed in 1.91.4] -> use bool io.ConfigNavCaptureKeyboard
  ImGuiConfigFlags_NavNoCaptureKeyboard :: NavNoCaptureKeyboard;
 }
 // Backend capabilities flags stored in io.BackendFlags. Set by `imgui_impl_xxx` or custom backend.
-BackendFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+BackendFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiBackendFlags_None :: None;
- HasGamepad :: cast(s32) (1); // Backend Platform supports gamepad and currently has one connected.
+ HasGamepad :: cast(u32) (1); // Backend Platform supports gamepad and currently has one connected.
  ImGuiBackendFlags_HasGamepad :: HasGamepad;
- HasMouseCursors :: cast(s32) (2); // Backend Platform supports honoring `GetMouseCursor()` value to change the OS cursor shape.
+ HasMouseCursors :: cast(u32) (2); // Backend Platform supports honoring `GetMouseCursor()` value to change the OS cursor shape.
  ImGuiBackendFlags_HasMouseCursors :: HasMouseCursors;
- HasSetMousePos :: cast(s32) (4); // Backend Platform supports io.WantSetMousePos requests to reposition the OS mouse position (only used if io.ConfigNavMoveSetMousePos is set).
+ HasSetMousePos :: cast(u32) (4); // Backend Platform supports io.WantSetMousePos requests to reposition the OS mouse position (only used if io.ConfigNavMoveSetMousePos is set).
  ImGuiBackendFlags_HasSetMousePos :: HasSetMousePos;
- RendererHasVtxOffset :: cast(s32) (8); // Backend Renderer supports [ImDrawCmd]::VtxOffset. This enables output of large meshes (64K+ vertices) while still using 16-bit indices.
+ RendererHasVtxOffset :: cast(u32) (8); // Backend Renderer supports [ImDrawCmd]::VtxOffset. This enables output of large meshes (64K+ vertices) while still using 16-bit indices.
  ImGuiBackendFlags_RendererHasVtxOffset :: RendererHasVtxOffset;
- RendererHasTextures :: cast(s32) (16); // Backend Renderer supports [ImTextureData] requests to create/update/destroy textures. This enables incremental texture updates and texture reloads. See https://github.com/ocornut/imgui/blob/master/docs/BACKENDS.md for instructions on how to upgrade your custom backend.
+ RendererHasTextures :: cast(u32) (16); // Backend Renderer supports [ImTextureData] requests to create/update/destroy textures. This enables incremental texture updates and texture reloads. See https://github.com/ocornut/imgui/blob/master/docs/BACKENDS.md for instructions on how to upgrade your custom backend.
  ImGuiBackendFlags_RendererHasTextures :: RendererHasTextures;
 }
 // Enumeration for `PushStyleColor()` / `PopStyleColor()`
@@ -3922,128 +3922,128 @@ StyleVar :: enum s32 {
  ImGuiStyleVar_COUNT :: COUNT;
 }
 // Flags for `InvisibleButton()` [extended in imgui_internal.h]
-ButtonFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ButtonFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiButtonFlags_None :: None;
- MouseButtonLeft :: cast(s32) (1); // React on left mouse button (default)
+ MouseButtonLeft :: cast(u32) (1); // React on left mouse button (default)
  ImGuiButtonFlags_MouseButtonLeft :: MouseButtonLeft;
- MouseButtonRight :: cast(s32) (2); // React on right mouse button
+ MouseButtonRight :: cast(u32) (2); // React on right mouse button
  ImGuiButtonFlags_MouseButtonRight :: MouseButtonRight;
- MouseButtonMiddle :: cast(s32) (4); // React on center mouse button
+ MouseButtonMiddle :: cast(u32) (4); // React on center mouse button
  ImGuiButtonFlags_MouseButtonMiddle :: MouseButtonMiddle;
- MouseButtonMask_ :: cast(s32) (7); // `[Internal]`
+ MouseButtonMask_ :: cast(u32) (7); // `[Internal]`
  ImGuiButtonFlags_MouseButtonMask_ :: MouseButtonMask_;
- EnableNav :: cast(s32) (8); // `InvisibleButton()`: do not disable navigation/tabbing. Otherwise disabled by default.
+ EnableNav :: cast(u32) (8); // `InvisibleButton()`: do not disable navigation/tabbing. Otherwise disabled by default.
  ImGuiButtonFlags_EnableNav :: EnableNav;
- AllowOverlap :: cast(s32) (4096); // Hit testing will allow subsequent widgets to overlap this one. Require previous frame HoveredId to match before being usable. Shortcut to calling `SetNextItemAllowOverlap()`.
+ AllowOverlap :: cast(u32) (4096); // Hit testing will allow subsequent widgets to overlap this one. Require previous frame HoveredId to match before being usable. Shortcut to calling `SetNextItemAllowOverlap()`.
  ImGuiButtonFlags_AllowOverlap :: AllowOverlap;
 }
 // Flags for `ColorEdit3()` / `ColorEdit4()` / `ColorPicker3()` / `ColorPicker4()` / `ColorButton()`
-ColorEditFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ColorEditFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiColorEditFlags_None :: None;
- NoAlpha :: cast(s32) (2); // // ColorEdit, ColorPicker, ColorButton: ignore Alpha component (will only read 3 components from the input pointer).
+ NoAlpha :: cast(u32) (2); // // ColorEdit, ColorPicker, ColorButton: ignore Alpha component (will only read 3 components from the input pointer).
  ImGuiColorEditFlags_NoAlpha :: NoAlpha;
- NoPicker :: cast(s32) (4); // // ColorEdit: disable picker when clicking on color square.
+ NoPicker :: cast(u32) (4); // // ColorEdit: disable picker when clicking on color square.
  ImGuiColorEditFlags_NoPicker :: NoPicker;
- NoOptions :: cast(s32) (8); // // ColorEdit: disable toggling options menu when right-clicking on inputs/small preview.
+ NoOptions :: cast(u32) (8); // // ColorEdit: disable toggling options menu when right-clicking on inputs/small preview.
  ImGuiColorEditFlags_NoOptions :: NoOptions;
- NoSmallPreview :: cast(s32) (16); // // ColorEdit, ColorPicker: disable color square preview next to the inputs. (e.g. to show only the inputs)
+ NoSmallPreview :: cast(u32) (16); // // ColorEdit, ColorPicker: disable color square preview next to the inputs. (e.g. to show only the inputs)
  ImGuiColorEditFlags_NoSmallPreview :: NoSmallPreview;
- NoInputs :: cast(s32) (32); // // ColorEdit, ColorPicker: disable inputs sliders/text widgets (e.g. to show only the small preview color square).
+ NoInputs :: cast(u32) (32); // // ColorEdit, ColorPicker: disable inputs sliders/text widgets (e.g. to show only the small preview color square).
  ImGuiColorEditFlags_NoInputs :: NoInputs;
- NoTooltip :: cast(s32) (64); // // ColorEdit, ColorPicker, ColorButton: disable tooltip when hovering the preview.
+ NoTooltip :: cast(u32) (64); // // ColorEdit, ColorPicker, ColorButton: disable tooltip when hovering the preview.
  ImGuiColorEditFlags_NoTooltip :: NoTooltip;
- NoLabel :: cast(s32) (128); // // ColorEdit, ColorPicker: disable display of inline text label (the label is still forwarded to the tooltip and picker).
+ NoLabel :: cast(u32) (128); // // ColorEdit, ColorPicker: disable display of inline text label (the label is still forwarded to the tooltip and picker).
  ImGuiColorEditFlags_NoLabel :: NoLabel;
- NoSidePreview :: cast(s32) (256); // // ColorPicker: disable bigger color preview on right side of the picker, use small color square preview instead.
+ NoSidePreview :: cast(u32) (256); // // ColorPicker: disable bigger color preview on right side of the picker, use small color square preview instead.
  ImGuiColorEditFlags_NoSidePreview :: NoSidePreview;
- NoDragDrop :: cast(s32) (512); // // ColorEdit: disable drag and drop target/source. ColorButton: disable drag and drop source.
+ NoDragDrop :: cast(u32) (512); // // ColorEdit: disable drag and drop target/source. ColorButton: disable drag and drop source.
  ImGuiColorEditFlags_NoDragDrop :: NoDragDrop;
- NoBorder :: cast(s32) (1024); // // ColorButton: disable border (which is enforced by default)
+ NoBorder :: cast(u32) (1024); // // ColorButton: disable border (which is enforced by default)
  ImGuiColorEditFlags_NoBorder :: NoBorder;
- NoColorMarkers :: cast(s32) (2048); // // ColorEdit: disable rendering R/G/B/A color marker. May also be disabled globally by setting style.ColorMarkerSize = 0.
+ NoColorMarkers :: cast(u32) (2048); // // ColorEdit: disable rendering R/G/B/A color marker. May also be disabled globally by setting style.ColorMarkerSize = 0.
  ImGuiColorEditFlags_NoColorMarkers :: NoColorMarkers;
 
- AlphaOpaque :: cast(s32) (4096); // // ColorEdit, ColorPicker, ColorButton: disable alpha in the preview,. Contrary to _NoAlpha it may still be edited when calling ColorEdit4()/ColorPicker4(). For `ColorButton()` this does the same as _NoAlpha.
+ AlphaOpaque :: cast(u32) (4096); // // ColorEdit, ColorPicker, ColorButton: disable alpha in the preview,. Contrary to _NoAlpha it may still be edited when calling ColorEdit4()/ColorPicker4(). For `ColorButton()` this does the same as _NoAlpha.
  ImGuiColorEditFlags_AlphaOpaque :: AlphaOpaque;
- AlphaNoBg :: cast(s32) (8192); // // ColorEdit, ColorPicker, ColorButton: disable rendering a checkerboard background behind transparent color.
+ AlphaNoBg :: cast(u32) (8192); // // ColorEdit, ColorPicker, ColorButton: disable rendering a checkerboard background behind transparent color.
  ImGuiColorEditFlags_AlphaNoBg :: AlphaNoBg;
- AlphaPreviewHalf :: cast(s32) (16384); // // ColorEdit, ColorPicker, ColorButton: display half opaque / half transparent preview.
+ AlphaPreviewHalf :: cast(u32) (16384); // // ColorEdit, ColorPicker, ColorButton: display half opaque / half transparent preview.
  ImGuiColorEditFlags_AlphaPreviewHalf :: AlphaPreviewHalf;
 
- AlphaBar :: cast(s32) (262144); // // ColorEdit, ColorPicker: show vertical alpha bar/gradient in picker.
+ AlphaBar :: cast(u32) (262144); // // ColorEdit, ColorPicker: show vertical alpha bar/gradient in picker.
  ImGuiColorEditFlags_AlphaBar :: AlphaBar;
- HDR :: cast(s32) (524288); // // (WIP) ColorEdit: Currently only disable 0.0f..1.0f limits in RGBA edition (note: you probably want to use `ImGuiColorEditFlags_Float` flag as well).
+ HDR :: cast(u32) (524288); // // (WIP) ColorEdit: Currently only disable 0.0f..1.0f limits in RGBA edition (note: you probably want to use `ImGuiColorEditFlags_Float` flag as well).
  ImGuiColorEditFlags_HDR :: HDR;
- DisplayRGB :: cast(s32) (1048576); // `[Display]` // ColorEdit: override _display_ type among RGB/HSV/Hex. ColorPicker: select any combination using one or more of RGB/HSV/Hex.
+ DisplayRGB :: cast(u32) (1048576); // `[Display]` // ColorEdit: override _display_ type among RGB/HSV/Hex. ColorPicker: select any combination using one or more of RGB/HSV/Hex.
  ImGuiColorEditFlags_DisplayRGB :: DisplayRGB;
- DisplayHSV :: cast(s32) (2097152); // `[Display]` // "
+ DisplayHSV :: cast(u32) (2097152); // `[Display]` // "
  ImGuiColorEditFlags_DisplayHSV :: DisplayHSV;
- DisplayHex :: cast(s32) (4194304); // `[Display]` // "
+ DisplayHex :: cast(u32) (4194304); // `[Display]` // "
  ImGuiColorEditFlags_DisplayHex :: DisplayHex;
- Uint8 :: cast(s32) (8388608); // `[DataType]` // ColorEdit, ColorPicker, ColorButton: _display_ values formatted as 0..255.
+ Uint8 :: cast(u32) (8388608); // `[DataType]` // ColorEdit, ColorPicker, ColorButton: _display_ values formatted as 0..255.
  ImGuiColorEditFlags_Uint8 :: Uint8;
- Float :: cast(s32) (16777216); // `[DataType]` // ColorEdit, ColorPicker, ColorButton: _display_ values formatted as 0.0f..1.0f floats instead of 0..255 integers. No round-trip of value via integers.
+ Float :: cast(u32) (16777216); // `[DataType]` // ColorEdit, ColorPicker, ColorButton: _display_ values formatted as 0.0f..1.0f floats instead of 0..255 integers. No round-trip of value via integers.
  ImGuiColorEditFlags_Float :: Float;
- PickerHueBar :: cast(s32) (33554432); // `[Picker]` // ColorPicker: bar for Hue, rectangle for Sat/Value.
+ PickerHueBar :: cast(u32) (33554432); // `[Picker]` // ColorPicker: bar for Hue, rectangle for Sat/Value.
  ImGuiColorEditFlags_PickerHueBar :: PickerHueBar;
- PickerHueWheel :: cast(s32) (67108864); // `[Picker]` // ColorPicker: wheel for Hue, triangle for Sat/Value.
+ PickerHueWheel :: cast(u32) (67108864); // `[Picker]` // ColorPicker: wheel for Hue, triangle for Sat/Value.
  ImGuiColorEditFlags_PickerHueWheel :: PickerHueWheel;
- PickerNoRotate :: cast(s32) (134217728); // `[Picker]` // ColorPicker: disable rotating Sat/Value triangle. Best set in io.ConfigColorEditFlags once.
+ PickerNoRotate :: cast(u32) (134217728); // `[Picker]` // ColorPicker: disable rotating Sat/Value triangle. Best set in io.ConfigColorEditFlags once.
  ImGuiColorEditFlags_PickerNoRotate :: PickerNoRotate;
- InputRGB :: cast(s32) (268435456); // `[Input]` // ColorEdit, ColorPicker: input and output data in RGB format.
+ InputRGB :: cast(u32) (268435456); // `[Input]` // ColorEdit, ColorPicker: input and output data in RGB format.
  ImGuiColorEditFlags_InputRGB :: InputRGB;
- InputHSV :: cast(s32) (536870912); // `[Input]` // ColorEdit, ColorPicker: input and output data in HSV format.
+ InputHSV :: cast(u32) (536870912); // `[Input]` // ColorEdit, ColorPicker: input and output data in HSV format.
  ImGuiColorEditFlags_InputHSV :: InputHSV;
 
 // Defaults Options copied to io.ConfigColorEditFlags during initialization. The intent is that you
 // probably don't want to override them in most of your calls. Let the user choose via the option
 // menu and/or modify io.ConfigColorEditFlags directly during startup if you want.
- DefaultOptions_ :: cast(s32) (311427072);
+ DefaultOptions_ :: cast(u32) (311427072);
  ImGuiColorEditFlags_DefaultOptions_ :: DefaultOptions_;
 
 // `[Internal]` Masks
- AlphaMask_ :: cast(s32) (28674);
+ AlphaMask_ :: cast(u32) (28674);
  ImGuiColorEditFlags_AlphaMask_ :: AlphaMask_;
- DisplayMask_ :: cast(s32) (7340032);
+ DisplayMask_ :: cast(u32) (7340032);
  ImGuiColorEditFlags_DisplayMask_ :: DisplayMask_;
- DataTypeMask_ :: cast(s32) (25165824);
+ DataTypeMask_ :: cast(u32) (25165824);
  ImGuiColorEditFlags_DataTypeMask_ :: DataTypeMask_;
- PickerMask_ :: cast(s32) (100663296);
+ PickerMask_ :: cast(u32) (100663296);
  ImGuiColorEditFlags_PickerMask_ :: PickerMask_;
- InputMask_ :: cast(s32) (805306368);
+ InputMask_ :: cast(u32) (805306368);
  ImGuiColorEditFlags_InputMask_ :: InputMask_;
 
- AlphaPreview :: cast(s32) (0); // Removed in 1.91.8. This is the default now. Will display a checkerboard unless `ImGuiColorEditFlags_AlphaNoBg` is set.
+ AlphaPreview :: cast(u32) (0); // Removed in 1.91.8. This is the default now. Will display a checkerboard unless `ImGuiColorEditFlags_AlphaNoBg` is set.
  ImGuiColorEditFlags_AlphaPreview :: AlphaPreview;
 }
 // Flags for `DragFloat()`, `DragInt()`, `SliderFloat()`, `SliderInt()` etc. We use the same sets of
 // flags for `DragXXX()` and `SliderXXX()` functions as the features are the same and it makes it
 // easier to swap them. (Those are per-item flags. There is shared behavior flag too: [IO]:
 // io.ConfigDragClickToInputText)
-SliderFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+SliderFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiSliderFlags_None :: None;
- Logarithmic :: cast(s32) (32); // Make the widget logarithmic (linear otherwise). Consider using `ImGuiSliderFlags_NoRoundToFormat` with this if using a format-string with small amount of digits.
+ Logarithmic :: cast(u32) (32); // Make the widget logarithmic (linear otherwise). Consider using `ImGuiSliderFlags_NoRoundToFormat` with this if using a format-string with small amount of digits.
  ImGuiSliderFlags_Logarithmic :: Logarithmic;
- NoRoundToFormat :: cast(s32) (64); // Disable rounding underlying value to match precision of the display format string (e.g. %.3f values are rounded to those 3 digits).
+ NoRoundToFormat :: cast(u32) (64); // Disable rounding underlying value to match precision of the display format string (e.g. %.3f values are rounded to those 3 digits).
  ImGuiSliderFlags_NoRoundToFormat :: NoRoundToFormat;
- NoInput :: cast(s32) (128); // Disable Ctrl+Click or Enter key allowing to input text directly into the widget.
+ NoInput :: cast(u32) (128); // Disable Ctrl+Click or Enter key allowing to input text directly into the widget.
  ImGuiSliderFlags_NoInput :: NoInput;
- WrapAround :: cast(s32) (256); // Enable wrapping around from max to min and from min to max. Only supported by `DragXXX()` functions for now.
+ WrapAround :: cast(u32) (256); // Enable wrapping around from max to min and from min to max. Only supported by `DragXXX()` functions for now.
  ImGuiSliderFlags_WrapAround :: WrapAround;
- ClampOnInput :: cast(s32) (512); // Clamp value to min/max bounds when input manually with Ctrl+Click. By default Ctrl+Click allows going out of bounds.
+ ClampOnInput :: cast(u32) (512); // Clamp value to min/max bounds when input manually with Ctrl+Click. By default Ctrl+Click allows going out of bounds.
  ImGuiSliderFlags_ClampOnInput :: ClampOnInput;
- ClampZeroRange :: cast(s32) (1024); // Clamp even if min==max==0.0f. Otherwise due to legacy reason DragXXX functions don't clamp with those values. When your clamping limits are dynamic you almost always want to use it.
+ ClampZeroRange :: cast(u32) (1024); // Clamp even if min==max==0.0f. Otherwise due to legacy reason DragXXX functions don't clamp with those values. When your clamping limits are dynamic you almost always want to use it.
  ImGuiSliderFlags_ClampZeroRange :: ClampZeroRange;
- NoSpeedTweaks :: cast(s32) (2048); // Disable keyboard modifiers altering tweak speed. Useful if you want to alter tweak speed yourself based on your own logic.
+ NoSpeedTweaks :: cast(u32) (2048); // Disable keyboard modifiers altering tweak speed. Useful if you want to alter tweak speed yourself based on your own logic.
  ImGuiSliderFlags_NoSpeedTweaks :: NoSpeedTweaks;
- ColorMarkers :: cast(s32) (4096); // `DragScalarN()`, `SliderScalarN()`: Draw R/G/B/A color markers on each component.
+ ColorMarkers :: cast(u32) (4096); // `DragScalarN()`, `SliderScalarN()`: Draw R/G/B/A color markers on each component.
  ImGuiSliderFlags_ColorMarkers :: ColorMarkers;
- AlwaysClamp :: cast(s32) (1536);
+ AlwaysClamp :: cast(u32) (1536);
  ImGuiSliderFlags_AlwaysClamp :: AlwaysClamp;
- InvalidMask_ :: cast(s32) (1879048207); // `[Internal]` We treat using those bits as being potentially a 'float power' argument from legacy API (obsoleted 2020-08) that has got miscast to this enum, and will trigger an assert if needed.
+ InvalidMask_ :: cast(u32) (1879048207); // `[Internal]` We treat using those bits as being potentially a 'float power' argument from legacy API (obsoleted 2020-08) that has got miscast to this enum, and will trigger an assert if needed.
  ImGuiSliderFlags_InvalidMask_ :: InvalidMask_;
 }
 // Identify a mouse button. Those values are guaranteed to be stable and we frequently use 0/1
@@ -4137,153 +4137,153 @@ Cond :: enum s32 {
 //     effectively the scrolling space is known and Stretch or mixed Fixed/Stretch columns become
 //     meaningful again.
 // - Read the documentation at the top of imgui_tables.cpp for details.
-TableFlags :: enum_flags s32 {
+TableFlags :: enum_flags u32 {
 // Features
- None :: cast(s32) (0);
+ None :: cast(u32) (0);
  ImGuiTableFlags_None :: None;
- Resizable :: cast(s32) (1); // Enable resizing columns.
+ Resizable :: cast(u32) (1); // Enable resizing columns.
  ImGuiTableFlags_Resizable :: Resizable;
- Reorderable :: cast(s32) (2); // Enable reordering columns in header row. (Need calling `TableSetupColumn()` + `TableHeadersRow()` to display headers, or using `ImGuiTableFlags_ContextMenuInBody` to access context-menu without headers).
+ Reorderable :: cast(u32) (2); // Enable reordering columns in header row. (Need calling `TableSetupColumn()` + `TableHeadersRow()` to display headers, or using `ImGuiTableFlags_ContextMenuInBody` to access context-menu without headers).
  ImGuiTableFlags_Reorderable :: Reorderable;
- Hideable :: cast(s32) (4); // Enable hiding/disabling columns in context menu.
+ Hideable :: cast(u32) (4); // Enable hiding/disabling columns in context menu.
  ImGuiTableFlags_Hideable :: Hideable;
- Sortable :: cast(s32) (8); // Enable sorting. Call `TableGetSortSpecs()` to obtain sort specs. Also see `ImGuiTableFlags_SortMulti` and `ImGuiTableFlags_SortTristate`.
+ Sortable :: cast(u32) (8); // Enable sorting. Call `TableGetSortSpecs()` to obtain sort specs. Also see `ImGuiTableFlags_SortMulti` and `ImGuiTableFlags_SortTristate`.
  ImGuiTableFlags_Sortable :: Sortable;
- NoSavedSettings :: cast(s32) (16); // Disable persisting columns order, width, visibility and sort settings in the .ini file.
+ NoSavedSettings :: cast(u32) (16); // Disable persisting columns order, width, visibility and sort settings in the .ini file.
  ImGuiTableFlags_NoSavedSettings :: NoSavedSettings;
- ContextMenuInBody :: cast(s32) (32); // Right-click on columns body/contents will also display table context menu. By default it is available in `TableHeadersRow()`.
+ ContextMenuInBody :: cast(u32) (32); // Right-click on columns body/contents will also display table context menu. By default it is available in `TableHeadersRow()`.
  ImGuiTableFlags_ContextMenuInBody :: ContextMenuInBody;
- RowBg :: cast(s32) (64); // Set each RowBg color with `ImGuiCol_TableRowBg` or `ImGuiCol_TableRowBgAlt` (equivalent of calling TableSetBgColor with `ImGuiTableBgFlags_RowBg0` on each row manually)
+ RowBg :: cast(u32) (64); // Set each RowBg color with `ImGuiCol_TableRowBg` or `ImGuiCol_TableRowBgAlt` (equivalent of calling TableSetBgColor with `ImGuiTableBgFlags_RowBg0` on each row manually)
  ImGuiTableFlags_RowBg :: RowBg;
- BordersInnerH :: cast(s32) (128); // Draw horizontal borders between rows.
+ BordersInnerH :: cast(u32) (128); // Draw horizontal borders between rows.
  ImGuiTableFlags_BordersInnerH :: BordersInnerH;
- BordersOuterH :: cast(s32) (256); // Draw horizontal borders at the top and bottom.
+ BordersOuterH :: cast(u32) (256); // Draw horizontal borders at the top and bottom.
  ImGuiTableFlags_BordersOuterH :: BordersOuterH;
- BordersInnerV :: cast(s32) (512); // Draw vertical borders between columns.
+ BordersInnerV :: cast(u32) (512); // Draw vertical borders between columns.
  ImGuiTableFlags_BordersInnerV :: BordersInnerV;
- BordersOuterV :: cast(s32) (1024); // Draw vertical borders on the left and right sides.
+ BordersOuterV :: cast(u32) (1024); // Draw vertical borders on the left and right sides.
  ImGuiTableFlags_BordersOuterV :: BordersOuterV;
- BordersH :: cast(s32) (384); // Draw horizontal borders.
+ BordersH :: cast(u32) (384); // Draw horizontal borders.
  ImGuiTableFlags_BordersH :: BordersH;
- BordersV :: cast(s32) (1536); // Draw vertical borders.
+ BordersV :: cast(u32) (1536); // Draw vertical borders.
  ImGuiTableFlags_BordersV :: BordersV;
- BordersInner :: cast(s32) (640); // Draw inner borders.
+ BordersInner :: cast(u32) (640); // Draw inner borders.
  ImGuiTableFlags_BordersInner :: BordersInner;
- BordersOuter :: cast(s32) (1280); // Draw outer borders.
+ BordersOuter :: cast(u32) (1280); // Draw outer borders.
  ImGuiTableFlags_BordersOuter :: BordersOuter;
- Borders :: cast(s32) (1920); // Draw all borders.
+ Borders :: cast(u32) (1920); // Draw all borders.
  ImGuiTableFlags_Borders :: Borders;
- NoBordersInBody :: cast(s32) (2048); // `[ALPHA]` Disable vertical borders in columns Body (borders will always appear in Headers). -> May move to style
+ NoBordersInBody :: cast(u32) (2048); // `[ALPHA]` Disable vertical borders in columns Body (borders will always appear in Headers). -> May move to style
  ImGuiTableFlags_NoBordersInBody :: NoBordersInBody;
- NoBordersInBodyUntilResize :: cast(s32) (4096); // `[ALPHA]` Disable vertical borders in columns Body until hovered for resize (borders will always appear in Headers). -> May move to style
+ NoBordersInBodyUntilResize :: cast(u32) (4096); // `[ALPHA]` Disable vertical borders in columns Body until hovered for resize (borders will always appear in Headers). -> May move to style
  ImGuiTableFlags_NoBordersInBodyUntilResize :: NoBordersInBodyUntilResize;
- SizingFixedFit :: cast(s32) (8192); // Columns default to _WidthFixed or _WidthAuto (if resizable or not resizable), matching contents width.
+ SizingFixedFit :: cast(u32) (8192); // Columns default to _WidthFixed or _WidthAuto (if resizable or not resizable), matching contents width.
  ImGuiTableFlags_SizingFixedFit :: SizingFixedFit;
- SizingFixedSame :: cast(s32) (16384); // Columns default to _WidthFixed or _WidthAuto (if resizable or not resizable), matching the maximum contents width of all columns. Implicitly enable `ImGuiTableFlags_NoKeepColumnsVisible`.
+ SizingFixedSame :: cast(u32) (16384); // Columns default to _WidthFixed or _WidthAuto (if resizable or not resizable), matching the maximum contents width of all columns. Implicitly enable `ImGuiTableFlags_NoKeepColumnsVisible`.
  ImGuiTableFlags_SizingFixedSame :: SizingFixedSame;
- SizingStretchProp :: cast(s32) (24576); // Columns default to _WidthStretch with default weights proportional to each columns contents widths.
+ SizingStretchProp :: cast(u32) (24576); // Columns default to _WidthStretch with default weights proportional to each columns contents widths.
  ImGuiTableFlags_SizingStretchProp :: SizingStretchProp;
- SizingStretchSame :: cast(s32) (32768); // Columns default to _WidthStretch with default weights all equal, unless overridden by `TableSetupColumn()`.
+ SizingStretchSame :: cast(u32) (32768); // Columns default to _WidthStretch with default weights all equal, unless overridden by `TableSetupColumn()`.
  ImGuiTableFlags_SizingStretchSame :: SizingStretchSame;
- NoHostExtendX :: cast(s32) (65536); // Make outer width auto-fit to columns, overriding outer_size.x value. Only available when ScrollX/ScrollY are disabled and Stretch columns are not used.
+ NoHostExtendX :: cast(u32) (65536); // Make outer width auto-fit to columns, overriding outer_size.x value. Only available when ScrollX/ScrollY are disabled and Stretch columns are not used.
  ImGuiTableFlags_NoHostExtendX :: NoHostExtendX;
- NoHostExtendY :: cast(s32) (131072); // Make outer height stop exactly at outer_size.y (prevent auto-extending table past the limit). Only available when ScrollX/ScrollY are disabled. Data below the limit will be clipped and not visible.
+ NoHostExtendY :: cast(u32) (131072); // Make outer height stop exactly at outer_size.y (prevent auto-extending table past the limit). Only available when ScrollX/ScrollY are disabled. Data below the limit will be clipped and not visible.
  ImGuiTableFlags_NoHostExtendY :: NoHostExtendY;
- NoKeepColumnsVisible :: cast(s32) (262144); // Disable keeping column always minimally visible when ScrollX is off and table gets too small. Not recommended if columns are resizable.
+ NoKeepColumnsVisible :: cast(u32) (262144); // Disable keeping column always minimally visible when ScrollX is off and table gets too small. Not recommended if columns are resizable.
  ImGuiTableFlags_NoKeepColumnsVisible :: NoKeepColumnsVisible;
- PreciseWidths :: cast(s32) (524288); // Disable distributing remainder width to stretched columns (width allocation on a 100-wide table with 3 columns: Without this flag: 33,33,34. With this flag: 33,33,33). With larger number of columns, resizing will appear to be less smooth.
+ PreciseWidths :: cast(u32) (524288); // Disable distributing remainder width to stretched columns (width allocation on a 100-wide table with 3 columns: Without this flag: 33,33,34. With this flag: 33,33,33). With larger number of columns, resizing will appear to be less smooth.
  ImGuiTableFlags_PreciseWidths :: PreciseWidths;
- NoClip :: cast(s32) (1048576); // Disable clipping rectangle for every individual columns (reduce draw command count, items will be able to overflow into other columns). Generally incompatible with `TableSetupScrollFreeze()`.
+ NoClip :: cast(u32) (1048576); // Disable clipping rectangle for every individual columns (reduce draw command count, items will be able to overflow into other columns). Generally incompatible with `TableSetupScrollFreeze()`.
  ImGuiTableFlags_NoClip :: NoClip;
- PadOuterX :: cast(s32) (2097152); // Default if BordersOuterV is on. Enable outermost padding. Generally desirable if you have headers.
+ PadOuterX :: cast(u32) (2097152); // Default if BordersOuterV is on. Enable outermost padding. Generally desirable if you have headers.
  ImGuiTableFlags_PadOuterX :: PadOuterX;
- NoPadOuterX :: cast(s32) (4194304); // Default if BordersOuterV is off. Disable outermost padding.
+ NoPadOuterX :: cast(u32) (4194304); // Default if BordersOuterV is off. Disable outermost padding.
  ImGuiTableFlags_NoPadOuterX :: NoPadOuterX;
- NoPadInnerX :: cast(s32) (8388608); // Disable inner padding between columns (double inner padding if BordersOuterV is on, single inner padding if BordersOuterV is off).
+ NoPadInnerX :: cast(u32) (8388608); // Disable inner padding between columns (double inner padding if BordersOuterV is on, single inner padding if BordersOuterV is off).
  ImGuiTableFlags_NoPadInnerX :: NoPadInnerX;
- ScrollX :: cast(s32) (16777216); // Enable horizontal scrolling. Require '`outer_size`' parameter of `BeginTable()` to specify the container size. Changes default sizing policy. Because this creates a child window, ScrollY is currently generally recommended when using ScrollX.
+ ScrollX :: cast(u32) (16777216); // Enable horizontal scrolling. Require '`outer_size`' parameter of `BeginTable()` to specify the container size. Changes default sizing policy. Because this creates a child window, ScrollY is currently generally recommended when using ScrollX.
  ImGuiTableFlags_ScrollX :: ScrollX;
- ScrollY :: cast(s32) (33554432); // Enable vertical scrolling. Require '`outer_size`' parameter of `BeginTable()` to specify the container size.
+ ScrollY :: cast(u32) (33554432); // Enable vertical scrolling. Require '`outer_size`' parameter of `BeginTable()` to specify the container size.
  ImGuiTableFlags_ScrollY :: ScrollY;
- SortMulti :: cast(s32) (67108864); // Hold shift when clicking headers to sort on multiple column. `TableGetSortSpecs()` may return specs where (SpecsCount > 1).
+ SortMulti :: cast(u32) (67108864); // Hold shift when clicking headers to sort on multiple column. `TableGetSortSpecs()` may return specs where (SpecsCount > 1).
  ImGuiTableFlags_SortMulti :: SortMulti;
- SortTristate :: cast(s32) (134217728); // Allow no sorting, disable default sorting. `TableGetSortSpecs()` may return specs where (SpecsCount == 0).
+ SortTristate :: cast(u32) (134217728); // Allow no sorting, disable default sorting. `TableGetSortSpecs()` may return specs where (SpecsCount == 0).
  ImGuiTableFlags_SortTristate :: SortTristate;
- HighlightHoveredColumn :: cast(s32) (268435456); // Highlight column headers when hovered (may evolve into a fuller highlight)
+ HighlightHoveredColumn :: cast(u32) (268435456); // Highlight column headers when hovered (may evolve into a fuller highlight)
  ImGuiTableFlags_HighlightHoveredColumn :: HighlightHoveredColumn;
 
 // `[Internal]` Combinations and masks
- SizingMask_ :: cast(s32) (57344);
+ SizingMask_ :: cast(u32) (57344);
  ImGuiTableFlags_SizingMask_ :: SizingMask_;
 }
 // Flags for ImGui::`TableSetupColumn()`
-TableColumnFlags :: enum_flags s32 {
+TableColumnFlags :: enum_flags u32 {
 // Input configuration flags
- None :: cast(s32) (0);
+ None :: cast(u32) (0);
  ImGuiTableColumnFlags_None :: None;
- Disabled :: cast(s32) (1); // Overriding/master disable flag: hide column, won't show in context menu (unlike calling `TableSetColumnEnabled()` which manipulates the user accessible state)
+ Disabled :: cast(u32) (1); // Overriding/master disable flag: hide column, won't show in context menu (unlike calling `TableSetColumnEnabled()` which manipulates the user accessible state)
  ImGuiTableColumnFlags_Disabled :: Disabled;
- DefaultHide :: cast(s32) (2); // Default as a hidden/disabled column.
+ DefaultHide :: cast(u32) (2); // Default as a hidden/disabled column.
  ImGuiTableColumnFlags_DefaultHide :: DefaultHide;
- DefaultSort :: cast(s32) (4); // Default as a sorting column.
+ DefaultSort :: cast(u32) (4); // Default as a sorting column.
  ImGuiTableColumnFlags_DefaultSort :: DefaultSort;
- WidthStretch :: cast(s32) (8); // Column will stretch. Preferable with horizontal scrolling disabled (default if table sizing policy is _SizingStretchSame or _SizingStretchProp).
+ WidthStretch :: cast(u32) (8); // Column will stretch. Preferable with horizontal scrolling disabled (default if table sizing policy is _SizingStretchSame or _SizingStretchProp).
  ImGuiTableColumnFlags_WidthStretch :: WidthStretch;
- WidthFixed :: cast(s32) (16); // Column will not stretch. Preferable with horizontal scrolling enabled (default if table sizing policy is _SizingFixedFit and table is resizable).
+ WidthFixed :: cast(u32) (16); // Column will not stretch. Preferable with horizontal scrolling enabled (default if table sizing policy is _SizingFixedFit and table is resizable).
  ImGuiTableColumnFlags_WidthFixed :: WidthFixed;
- NoResize :: cast(s32) (32); // Disable manual resizing.
+ NoResize :: cast(u32) (32); // Disable manual resizing.
  ImGuiTableColumnFlags_NoResize :: NoResize;
- NoReorder :: cast(s32) (64); // Disable manual reordering this column, this will also prevent other columns from crossing over this column.
+ NoReorder :: cast(u32) (64); // Disable manual reordering this column, this will also prevent other columns from crossing over this column.
  ImGuiTableColumnFlags_NoReorder :: NoReorder;
- NoHide :: cast(s32) (128); // Disable ability to hide/disable this column.
+ NoHide :: cast(u32) (128); // Disable ability to hide/disable this column.
  ImGuiTableColumnFlags_NoHide :: NoHide;
- NoClip :: cast(s32) (256); // Disable clipping for this column (all NoClip columns will render in a same draw command).
+ NoClip :: cast(u32) (256); // Disable clipping for this column (all NoClip columns will render in a same draw command).
  ImGuiTableColumnFlags_NoClip :: NoClip;
- NoSort :: cast(s32) (512); // Disable ability to sort on this field (even if `ImGuiTableFlags_Sortable` is set on the table).
+ NoSort :: cast(u32) (512); // Disable ability to sort on this field (even if `ImGuiTableFlags_Sortable` is set on the table).
  ImGuiTableColumnFlags_NoSort :: NoSort;
- NoSortAscending :: cast(s32) (1024); // Disable ability to sort in the ascending direction.
+ NoSortAscending :: cast(u32) (1024); // Disable ability to sort in the ascending direction.
  ImGuiTableColumnFlags_NoSortAscending :: NoSortAscending;
- NoSortDescending :: cast(s32) (2048); // Disable ability to sort in the descending direction.
+ NoSortDescending :: cast(u32) (2048); // Disable ability to sort in the descending direction.
  ImGuiTableColumnFlags_NoSortDescending :: NoSortDescending;
- NoHeaderLabel :: cast(s32) (4096); // `TableHeadersRow()` will submit an empty label for this column. Convenient for some small columns. Name will still appear in context menu or in angled headers. You may append into this cell by calling `TableSetColumnIndex()` right after the `TableHeadersRow()` call.
+ NoHeaderLabel :: cast(u32) (4096); // `TableHeadersRow()` will submit an empty label for this column. Convenient for some small columns. Name will still appear in context menu or in angled headers. You may append into this cell by calling `TableSetColumnIndex()` right after the `TableHeadersRow()` call.
  ImGuiTableColumnFlags_NoHeaderLabel :: NoHeaderLabel;
- NoHeaderWidth :: cast(s32) (8192); // Disable header text width contribution to automatic column width.
+ NoHeaderWidth :: cast(u32) (8192); // Disable header text width contribution to automatic column width.
  ImGuiTableColumnFlags_NoHeaderWidth :: NoHeaderWidth;
- PreferSortAscending :: cast(s32) (16384); // Make the initial sort direction Ascending when first sorting on this column (default).
+ PreferSortAscending :: cast(u32) (16384); // Make the initial sort direction Ascending when first sorting on this column (default).
  ImGuiTableColumnFlags_PreferSortAscending :: PreferSortAscending;
- PreferSortDescending :: cast(s32) (32768); // Make the initial sort direction Descending when first sorting on this column.
+ PreferSortDescending :: cast(u32) (32768); // Make the initial sort direction Descending when first sorting on this column.
  ImGuiTableColumnFlags_PreferSortDescending :: PreferSortDescending;
- IndentEnable :: cast(s32) (65536); // Use current Indent value when entering cell (default for column 0).
+ IndentEnable :: cast(u32) (65536); // Use current Indent value when entering cell (default for column 0).
  ImGuiTableColumnFlags_IndentEnable :: IndentEnable;
- IndentDisable :: cast(s32) (131072); // Ignore current Indent value when entering cell (default for columns > 0). Indentation changes _within_ the cell will still be honored.
+ IndentDisable :: cast(u32) (131072); // Ignore current Indent value when entering cell (default for columns > 0). Indentation changes _within_ the cell will still be honored.
  ImGuiTableColumnFlags_IndentDisable :: IndentDisable;
- AngledHeader :: cast(s32) (262144); // `TableHeadersRow()` will submit an angled header row for this column. Note this will add an extra row.
+ AngledHeader :: cast(u32) (262144); // `TableHeadersRow()` will submit an angled header row for this column. Note this will add an extra row.
  ImGuiTableColumnFlags_AngledHeader :: AngledHeader;
 
- IsEnabled :: cast(s32) (16777216); // Status: is enabled == not hidden by user/api (referred to as "Hide" in _DefaultHide and _NoHide) flags.
+ IsEnabled :: cast(u32) (16777216); // Status: is enabled == not hidden by user/api (referred to as "Hide" in _DefaultHide and _NoHide) flags.
  ImGuiTableColumnFlags_IsEnabled :: IsEnabled;
- IsVisible :: cast(s32) (33554432); // Status: is visible == is enabled AND not clipped by scrolling.
+ IsVisible :: cast(u32) (33554432); // Status: is visible == is enabled AND not clipped by scrolling.
  ImGuiTableColumnFlags_IsVisible :: IsVisible;
- IsSorted :: cast(s32) (67108864); // Status: is currently part of the sort specs
+ IsSorted :: cast(u32) (67108864); // Status: is currently part of the sort specs
  ImGuiTableColumnFlags_IsSorted :: IsSorted;
- IsHovered :: cast(s32) (134217728); // Status: is hovered by mouse
+ IsHovered :: cast(u32) (134217728); // Status: is hovered by mouse
  ImGuiTableColumnFlags_IsHovered :: IsHovered;
 
 // `[Internal]` Combinations and masks
- WidthMask_ :: cast(s32) (24);
+ WidthMask_ :: cast(u32) (24);
  ImGuiTableColumnFlags_WidthMask_ :: WidthMask_;
- IndentMask_ :: cast(s32) (196608);
+ IndentMask_ :: cast(u32) (196608);
  ImGuiTableColumnFlags_IndentMask_ :: IndentMask_;
- StatusMask_ :: cast(s32) (251658240);
+ StatusMask_ :: cast(u32) (251658240);
  ImGuiTableColumnFlags_StatusMask_ :: StatusMask_;
- NoDirectResize_ :: cast(s32) (1073741824); // `[Internal]` Disable user resizing this column directly (it may however we resized indirectly from its left edge)
+ NoDirectResize_ :: cast(u32) (1073741824); // `[Internal]` Disable user resizing this column directly (it may however we resized indirectly from its left edge)
  ImGuiTableColumnFlags_NoDirectResize_ :: NoDirectResize_;
 }
 // Flags for ImGui::`TableNextRow()`
-TableRowFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+TableRowFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiTableRowFlags_None :: None;
- Headers :: cast(s32) (1); // Identify header row (set default background color + width of its contents accounted differently for auto column width)
+ Headers :: cast(u32) (1); // Identify header row (set default background color + width of its contents accounted differently for auto column width)
  ImGuiTableRowFlags_Headers :: Headers;
 }
 // Enum for ImGui::`TableSetBgColor()` Background colors are rendering in 3 layers:
@@ -4345,58 +4345,58 @@ ImSmallStack_ :: struct(T: Type, Capacity: s32, SZ_T: Type = ImU16) {
 }
 // Flags for [ListClipper] (currently not fully exposed in function calls: a future refactor will
 // likely add this to [ListClipper]::Begin function equivalent)
-ListClipperFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ListClipperFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiListClipperFlags_None :: None;
- NoSetTableRowCounters :: cast(s32) (1); // `[Internal]` Disabled modifying table row counters. Avoid assumption that 1 clipper item == 1 table row.
+ NoSetTableRowCounters :: cast(u32) (1); // `[Internal]` Disabled modifying table row counters. Avoid assumption that 1 clipper item == 1 table row.
  ImGuiListClipperFlags_NoSetTableRowCounters :: NoSetTableRowCounters;
 }
 // Flags for `BeginMultiSelect()`
-MultiSelectFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+MultiSelectFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiMultiSelectFlags_None :: None;
- SingleSelect :: cast(s32) (1); // Disable selecting more than one item. This is available to allow single-selection code to share same code/logic if desired. It essentially disables the main purpose of `BeginMultiSelect()` tho!
+ SingleSelect :: cast(u32) (1); // Disable selecting more than one item. This is available to allow single-selection code to share same code/logic if desired. It essentially disables the main purpose of `BeginMultiSelect()` tho!
  ImGuiMultiSelectFlags_SingleSelect :: SingleSelect;
- NoSelectAll :: cast(s32) (2); // Disable Ctrl+A shortcut to select all.
+ NoSelectAll :: cast(u32) (2); // Disable Ctrl+A shortcut to select all.
  ImGuiMultiSelectFlags_NoSelectAll :: NoSelectAll;
- NoRangeSelect :: cast(s32) (4); // Disable Shift+selection mouse/keyboard support (useful for unordered 2D selection). With BoxSelect is also ensure contiguous SetRange requests are not combined into one. This allows not handling interpolation in SetRange requests.
+ NoRangeSelect :: cast(u32) (4); // Disable Shift+selection mouse/keyboard support (useful for unordered 2D selection). With BoxSelect is also ensure contiguous SetRange requests are not combined into one. This allows not handling interpolation in SetRange requests.
  ImGuiMultiSelectFlags_NoRangeSelect :: NoRangeSelect;
- NoAutoSelect :: cast(s32) (8); // Disable selecting items when navigating (useful for e.g. supporting range-select in a list of checkboxes).
+ NoAutoSelect :: cast(u32) (8); // Disable selecting items when navigating (useful for e.g. supporting range-select in a list of checkboxes).
  ImGuiMultiSelectFlags_NoAutoSelect :: NoAutoSelect;
- NoAutoClear :: cast(s32) (16); // Disable clearing selection when navigating or selecting another one (generally used with `ImGuiMultiSelectFlags_NoAutoSelect`. useful for e.g. supporting range-select in a list of checkboxes).
+ NoAutoClear :: cast(u32) (16); // Disable clearing selection when navigating or selecting another one (generally used with `ImGuiMultiSelectFlags_NoAutoSelect`. useful for e.g. supporting range-select in a list of checkboxes).
  ImGuiMultiSelectFlags_NoAutoClear :: NoAutoClear;
- NoAutoClearOnReselect :: cast(s32) (32); // Disable clearing selection when clicking/selecting an already selected item.
+ NoAutoClearOnReselect :: cast(u32) (32); // Disable clearing selection when clicking/selecting an already selected item.
  ImGuiMultiSelectFlags_NoAutoClearOnReselect :: NoAutoClearOnReselect;
- BoxSelect1d :: cast(s32) (64); // Enable box-selection with same width and same x pos items (e.g. full row `Selectable()`). Box-selection works better with little bit of spacing between items hit-box in order to be able to aim at empty space.
+ BoxSelect1d :: cast(u32) (64); // Enable box-selection with same width and same x pos items (e.g. full row `Selectable()`). Box-selection works better with little bit of spacing between items hit-box in order to be able to aim at empty space.
  ImGuiMultiSelectFlags_BoxSelect1d :: BoxSelect1d;
- BoxSelect2d :: cast(s32) (128); // Enable box-selection with varying width or varying x pos items support (e.g. different width labels, or 2D layout/grid). This is slower: alters clipping logic so that e.g. horizontal movements will update selection of normally clipped items.
+ BoxSelect2d :: cast(u32) (128); // Enable box-selection with varying width or varying x pos items support (e.g. different width labels, or 2D layout/grid). This is slower: alters clipping logic so that e.g. horizontal movements will update selection of normally clipped items.
  ImGuiMultiSelectFlags_BoxSelect2d :: BoxSelect2d;
- BoxSelectNoScroll :: cast(s32) (256); // Disable scrolling when box-selecting and moving mouse near edges of scope.
+ BoxSelectNoScroll :: cast(u32) (256); // Disable scrolling when box-selecting and moving mouse near edges of scope.
  ImGuiMultiSelectFlags_BoxSelectNoScroll :: BoxSelectNoScroll;
- ClearOnEscape :: cast(s32) (512); // Clear selection when pressing Escape while scope is focused.
+ ClearOnEscape :: cast(u32) (512); // Clear selection when pressing Escape while scope is focused.
  ImGuiMultiSelectFlags_ClearOnEscape :: ClearOnEscape;
- ClearOnClickVoid :: cast(s32) (1024); // Clear selection when clicking on empty location within scope.
+ ClearOnClickVoid :: cast(u32) (1024); // Clear selection when clicking on empty location within scope.
  ImGuiMultiSelectFlags_ClearOnClickVoid :: ClearOnClickVoid;
- ScopeWindow :: cast(s32) (2048); // Scope for _BoxSelect and _ClearOnClickVoid is whole window (Default). Use if `BeginMultiSelect()` covers a whole window or used a single time in same window.
+ ScopeWindow :: cast(u32) (2048); // Scope for _BoxSelect and _ClearOnClickVoid is whole window (Default). Use if `BeginMultiSelect()` covers a whole window or used a single time in same window.
  ImGuiMultiSelectFlags_ScopeWindow :: ScopeWindow;
- ScopeRect :: cast(s32) (4096); // Scope for _BoxSelect and _ClearOnClickVoid is rectangle encompassing BeginMultiSelect()/EndMultiSelect(). Use if `BeginMultiSelect()` is called multiple times in same window.
+ ScopeRect :: cast(u32) (4096); // Scope for _BoxSelect and _ClearOnClickVoid is rectangle encompassing BeginMultiSelect()/EndMultiSelect(). Use if `BeginMultiSelect()` is called multiple times in same window.
  ImGuiMultiSelectFlags_ScopeRect :: ScopeRect;
- SelectOnAuto :: cast(s32) (8192); // Apply selection on mouse down when clicking on unselected item, on mouse up when clicking on selected item. (Default)
+ SelectOnAuto :: cast(u32) (8192); // Apply selection on mouse down when clicking on unselected item, on mouse up when clicking on selected item. (Default)
  ImGuiMultiSelectFlags_SelectOnAuto :: SelectOnAuto;
- SelectOnClickAlways :: cast(s32) (16384); // Apply selection on mouse down when clicking on any items. Prevents Drag and Drop from being used on multiple-selection, but allows e.g. BoxSelect to always reselect even when clicking inside an existing selection. (Excel style behavior)
+ SelectOnClickAlways :: cast(u32) (16384); // Apply selection on mouse down when clicking on any items. Prevents Drag and Drop from being used on multiple-selection, but allows e.g. BoxSelect to always reselect even when clicking inside an existing selection. (Excel style behavior)
  ImGuiMultiSelectFlags_SelectOnClickAlways :: SelectOnClickAlways;
- SelectOnClickRelease :: cast(s32) (32768); // Apply selection on mouse release when clicking an unselected item. Allow dragging an unselected item without altering selection.
+ SelectOnClickRelease :: cast(u32) (32768); // Apply selection on mouse release when clicking an unselected item. Allow dragging an unselected item without altering selection.
  ImGuiMultiSelectFlags_SelectOnClickRelease :: SelectOnClickRelease;
- NavWrapX :: cast(s32) (65536); // `[Temporary]` Enable navigation wrapping on X axis. Provided as a convenience because we don't have a design for the general Nav API for this yet. When the more general feature be public we may obsolete this flag in favor of new one.
+ NavWrapX :: cast(u32) (65536); // `[Temporary]` Enable navigation wrapping on X axis. Provided as a convenience because we don't have a design for the general Nav API for this yet. When the more general feature be public we may obsolete this flag in favor of new one.
  ImGuiMultiSelectFlags_NavWrapX :: NavWrapX;
- NoSelectOnRightClick :: cast(s32) (131072); // Disable default right-click processing, which selects item on mouse down, and is designed for context-menus.
+ NoSelectOnRightClick :: cast(u32) (131072); // Disable default right-click processing, which selects item on mouse down, and is designed for context-menus.
  ImGuiMultiSelectFlags_NoSelectOnRightClick :: NoSelectOnRightClick;
- SelectOnMask_ :: cast(s32) (57344);
+ SelectOnMask_ :: cast(u32) (57344);
  ImGuiMultiSelectFlags_SelectOnMask_ :: SelectOnMask_;
- CheckboxMode_ :: cast(s32) (1048576); // `[Internal]`
+ CheckboxMode_ :: cast(u32) (1048576); // `[Internal]`
  ImGuiMultiSelectFlags_CheckboxMode_ :: CheckboxMode_;
 
- SelectOnClick :: cast(s32) (8192); // RENAMED in 1.92.6
+ SelectOnClick :: cast(u32) (8192); // RENAMED in 1.92.6
  ImGuiMultiSelectFlags_SelectOnClick :: SelectOnClick;
 }
 // Selection request type
@@ -4417,98 +4417,98 @@ ImDrawCmdHeader :: struct {
  VtxOffset: u32;
 }
 // Flags for [ImDrawList] functions
-ImDrawFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ImDrawFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImDrawFlags_None :: None;
 
- RoundTopLeft :: cast(s32) (16); // OK -- // Round top-left corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundTopLeft :: cast(u32) (16); // OK -- // Round top-left corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundTopLeft :: RoundTopLeft;
- RoundTopRight :: cast(s32) (32); // OK -- // Round top-right corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundTopRight :: cast(u32) (32); // OK -- // Round top-right corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundTopRight :: RoundTopRight;
- RoundBottomLeft :: cast(s32) (64); // OK -- // Round bottom-left corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundBottomLeft :: cast(u32) (64); // OK -- // Round bottom-left corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundBottomLeft :: RoundBottomLeft;
- RoundBottomRight :: cast(s32) (128); // OK -- // Round bottom-right corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundBottomRight :: cast(u32) (128); // OK -- // Round bottom-right corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundBottomRight :: RoundBottomRight;
- RoundNone :: cast(s32) (256); // OK -- // Disable rounding even when 'rounding > 0.0f'. This value is NOT zero, it is NOT an implicit flag!
+ RoundNone :: cast(u32) (256); // OK -- // Disable rounding even when 'rounding > 0.0f'. This value is NOT zero, it is NOT an implicit flag!
  ImDrawFlags_RoundNone :: RoundNone;
- RoundAll :: cast(s32) (240); // (Default!!)
+ RoundAll :: cast(u32) (240); // (Default!!)
  ImDrawFlags_RoundAll :: RoundAll;
- RoundTop :: cast(s32) (48);
+ RoundTop :: cast(u32) (48);
  ImDrawFlags_RoundTop :: RoundTop;
- RoundBottom :: cast(s32) (192);
+ RoundBottom :: cast(u32) (192);
  ImDrawFlags_RoundBottom :: RoundBottom;
- RoundLeft :: cast(s32) (80);
+ RoundLeft :: cast(u32) (80);
  ImDrawFlags_RoundLeft :: RoundLeft;
- RoundRight :: cast(s32) (160);
+ RoundRight :: cast(u32) (160);
  ImDrawFlags_RoundRight :: RoundRight;
 
- Closed :: cast(s32) (512); // OK -- // `PathStroke()`, `AddPolyline()`: specify that shape should be closed.
+ Closed :: cast(u32) (512); // OK -- // `PathStroke()`, `AddPolyline()`: specify that shape should be closed.
  ImDrawFlags_Closed :: Closed;
- JoinMiter :: cast(s32) (1024); // OK -- // `PathStroke()`, `AddPolyline()`: use miter joins/corners only. This assumes that the input polyline does not have corners sharper than 90 degrees. Slightly faster.
+ JoinMiter :: cast(u32) (1024); // OK -- // `PathStroke()`, `AddPolyline()`: use miter joins/corners only. This assumes that the input polyline does not have corners sharper than 90 degrees. Slightly faster.
  ImDrawFlags_JoinMiter :: JoinMiter;
- CapSquare :: cast(s32) (2048); // OK -- // `PathStroke()`, `AddPolyline()`: use square cap line ends.
+ CapSquare :: cast(u32) (2048); // OK -- // `PathStroke()`, `AddPolyline()`: use square cap line ends.
  ImDrawFlags_CapSquare :: CapSquare;
 
- AAFill :: cast(s32) (4096); // OK* OK(1) // Enable anti-aliasing for Filled shapes.
+ AAFill :: cast(u32) (4096); // OK* OK(1) // Enable anti-aliasing for Filled shapes.
  ImDrawFlags_AAFill :: AAFill;
- AALines :: cast(s32) (8192); // OK* OK(1) // Enable anti-aliasing for Strokes (lines, borders).
+ AALines :: cast(u32) (8192); // OK* OK(1) // Enable anti-aliasing for Strokes (lines, borders).
  ImDrawFlags_AALines :: AALines;
- AALineEnds :: cast(s32) (16384); // OK OK(0) // Enable anti-aliasing for Strokes Ends. Requires AALines to also be enabled. Useful on thick strokes or for precise continuity of multiple lines. A little more costly.
+ AALineEnds :: cast(u32) (16384); // OK OK(0) // Enable anti-aliasing for Strokes Ends. Requires AALines to also be enabled. Useful on thick strokes or for precise continuity of multiple lines. A little more costly.
  ImDrawFlags_AALineEnds :: AALineEnds;
 
- StrokeInside :: cast(s32) (131072); // OK -- // Draw stroke inside of the shape outline (default for closed shapes and AddLineH, AddLineV functions)
+ StrokeInside :: cast(u32) (131072); // OK -- // Draw stroke inside of the shape outline (default for closed shapes and AddLineH, AddLineV functions)
  ImDrawFlags_StrokeInside :: StrokeInside;
- StrokeCenter :: cast(s32) (262144); // OK -- // Draw stroke at the center of the shape outline (default for paths, bezier, and AddLine functions)
+ StrokeCenter :: cast(u32) (262144); // OK -- // Draw stroke at the center of the shape outline (default for paths, bezier, and AddLine functions)
  ImDrawFlags_StrokeCenter :: StrokeCenter;
- StrokeCenterBiased :: cast(s32) (393216); // OK -- // Draw stroke at the center of the shape outline, so that half thickness rounded down will be outside, and the rest inside the shape outline. Useful for axis-aligned shapes: AddLineH, AddLineV, AddRect. Does not animate well!
+ StrokeCenterBiased :: cast(u32) (393216); // OK -- // Draw stroke at the center of the shape outline, so that half thickness rounded down will be outside, and the rest inside the shape outline. Useful for axis-aligned shapes: AddLineH, AddLineV, AddRect. Does not animate well!
  ImDrawFlags_StrokeCenterBiased :: StrokeCenterBiased;
- StrokeOutside :: cast(s32) (524288); // OK -- // Draw stroke outside of the shape outline
+ StrokeOutside :: cast(u32) (524288); // OK -- // Draw stroke outside of the shape outline
  ImDrawFlags_StrokeOutside :: StrokeOutside;
- StrokeLegacy :: cast(s32) (917504); // OK OK(0) // Use legacy positioning + enable JoinMiter + disable AALineEnds. Must be all bits set.
+ StrokeLegacy :: cast(u32) (917504); // OK OK(0) // Use legacy positioning + enable JoinMiter + disable AALineEnds. Must be all bits set.
  ImDrawFlags_StrokeLegacy :: StrokeLegacy;
 
- TextNoPixelSnap :: cast(s32) (1048576); // OK OK(0) // Disable automatically snapping `AddText()` calls to pixel boundaries.
+ TextNoPixelSnap :: cast(u32) (1048576); // OK OK(0) // Disable automatically snapping `AddText()` calls to pixel boundaries.
  ImDrawFlags_TextNoPixelSnap :: TextNoPixelSnap;
- UseTexForRoundCorners :: cast(s32) (2097152); // -- OK(1) // Enable using textures instead of strokes to draw rounded corners/circles where possible (faster). Used by default unless '`ImFontAtlasFlags_NoBakedRoundCorners`' is enabled in the font atlas.
+ UseTexForRoundCorners :: cast(u32) (2097152); // -- OK(1) // Enable using textures instead of strokes to draw rounded corners/circles where possible (faster). Used by default unless '`ImFontAtlasFlags_NoBakedRoundCorners`' is enabled in the font atlas.
  ImDrawFlags_UseTexForRoundCorners :: UseTexForRoundCorners;
- UseVtxOffset :: cast(s32) (4194304); // -- OK(1) // Can emit 'VtxOffset > 0' to allow large meshes with 16-bit [ImDrawIdx]. Used by default when '`ImGuiBackendFlags_RendererHasVtxOffset`' is enabled by the backend.
+ UseVtxOffset :: cast(u32) (4194304); // -- OK(1) // Can emit 'VtxOffset > 0' to allow large meshes with 16-bit [ImDrawIdx]. Used by default when '`ImGuiBackendFlags_RendererHasVtxOffset`' is enabled by the backend.
  ImDrawFlags_UseVtxOffset :: UseVtxOffset;
- AllowTexForRoundCorners_ :: cast(s32) (8388608); // -- OK(1) // `[Internal]`
+ AllowTexForRoundCorners_ :: cast(u32) (8388608); // -- OK(1) // `[Internal]`
  ImDrawFlags_AllowTexForRoundCorners_ :: AllowTexForRoundCorners_;
 
- RoundMask_ :: cast(s32) (496); // `[Internal]`
+ RoundMask_ :: cast(u32) (496); // `[Internal]`
  ImDrawFlags_RoundMask_ :: RoundMask_;
- AllowInPushScope_ :: cast(s32) (8286704); // `[Internal]` Values allowed in `PushDrawFlag()` scope.
+ AllowInPushScope_ :: cast(u32) (8286704); // `[Internal]` Values allowed in `PushDrawFlag()` scope.
  ImDrawFlags_AllowInPushScope_ :: AllowInPushScope_;
- AllowInFrameScope_ :: cast(s32) (16675312);
+ AllowInFrameScope_ :: cast(u32) (16675312);
  ImDrawFlags_AllowInFrameScope_ :: AllowInFrameScope_;
- StrokeMask_ :: cast(s32) (917504); // `[Internal]`
+ StrokeMask_ :: cast(u32) (917504); // `[Internal]`
  ImDrawFlags_StrokeMask_ :: StrokeMask_;
- InvalidMask_ :: cast(s32) (-2147483633); // `[Internal]` == 0x8000000F. Reserved to detect misuses.
+ InvalidMask_ :: cast(u32) (0x8000000f); // `[Internal]` == 0x8000000F. Reserved to detect misuses.
  ImDrawFlags_InvalidMask_ :: InvalidMask_;
 
 // RENAMED in 1.93.0 (Oct 2026): `ImDrawFlags_RoundCornersXXXX` -> `ImDrawFlags_RoundXXXX`.
- RoundCornersTopLeft :: cast(s32) (16);
+ RoundCornersTopLeft :: cast(u32) (16);
  ImDrawFlags_RoundCornersTopLeft :: RoundCornersTopLeft;
- RoundCornersTopRight :: cast(s32) (32);
+ RoundCornersTopRight :: cast(u32) (32);
  ImDrawFlags_RoundCornersTopRight :: RoundCornersTopRight;
- RoundCornersBottomLeft :: cast(s32) (64);
+ RoundCornersBottomLeft :: cast(u32) (64);
  ImDrawFlags_RoundCornersBottomLeft :: RoundCornersBottomLeft;
- RoundCornersBottomRight :: cast(s32) (128);
+ RoundCornersBottomRight :: cast(u32) (128);
  ImDrawFlags_RoundCornersBottomRight :: RoundCornersBottomRight;
- RoundCornersNone :: cast(s32) (256);
+ RoundCornersNone :: cast(u32) (256);
  ImDrawFlags_RoundCornersNone :: RoundCornersNone;
- RoundCornersAll :: cast(s32) (240);
+ RoundCornersAll :: cast(u32) (240);
  ImDrawFlags_RoundCornersAll :: RoundCornersAll;
- RoundCornersTop :: cast(s32) (48);
+ RoundCornersTop :: cast(u32) (48);
  ImDrawFlags_RoundCornersTop :: RoundCornersTop;
- RoundCornersBottom :: cast(s32) (192);
+ RoundCornersBottom :: cast(u32) (192);
  ImDrawFlags_RoundCornersBottom :: RoundCornersBottom;
- RoundCornersLeft :: cast(s32) (80);
+ RoundCornersLeft :: cast(u32) (80);
  ImDrawFlags_RoundCornersLeft :: RoundCornersLeft;
- RoundCornersRight :: cast(s32) (160);
+ RoundCornersRight :: cast(u32) (160);
  ImDrawFlags_RoundCornersRight :: RoundCornersRight;
- RoundCornersMask_ :: cast(s32) (496);
+ RoundCornersMask_ :: cast(u32) (496);
  ImDrawFlags_RoundCornersMask_ :: RoundCornersMask_;
 }
 // We intentionally support a limited amount of texture formats to limit burden on CPU-side code and
@@ -4537,55 +4537,55 @@ ImTextureStatus :: enum s32 {
 // may be invalidated, use `GetCustomRect()` to retrieve it.
 ImFontAtlasRectId :: s32;
 // Flags for [ImFontAtlas] build
-ImFontAtlasFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ImFontAtlasFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImFontAtlasFlags_None :: None;
- NoPowerOfTwoHeight :: cast(s32) (1); // Don't round the height to next power of two
+ NoPowerOfTwoHeight :: cast(u32) (1); // Don't round the height to next power of two
  ImFontAtlasFlags_NoPowerOfTwoHeight :: NoPowerOfTwoHeight;
- NoMouseCursors :: cast(s32) (2); // Don't build software mouse cursors into the atlas (save a little texture memory)
+ NoMouseCursors :: cast(u32) (2); // Don't build software mouse cursors into the atlas (save a little texture memory)
  ImFontAtlasFlags_NoMouseCursors :: NoMouseCursors;
- NoBakedLines :: cast(s32) (4); // Don't build anti-aliased line textures into the atlas (save a little texture memory). SINCE 1.93.0 THIS PREVENTS ANTI-ALIASED LINES FROM WORKING AND WILL DISABLE THEM.
+ NoBakedLines :: cast(u32) (4); // Don't build anti-aliased line textures into the atlas (save a little texture memory). SINCE 1.93.0 THIS PREVENTS ANTI-ALIASED LINES FROM WORKING AND WILL DISABLE THEM.
  ImFontAtlasFlags_NoBakedLines :: NoBakedLines;
- NoBakedRoundCorners :: cast(s32) (8); // Don't build round corners into the atlas.
+ NoBakedRoundCorners :: cast(u32) (8); // Don't build round corners into the atlas.
  ImFontAtlasFlags_NoBakedRoundCorners :: NoBakedRoundCorners;
 }
 // Font flags (in future versions as we redesign font loading API, this will become more important
 // and better documented. for now please consider this as internal/advanced use)
-ImFontFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ImFontFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImFontFlags_None :: None;
- NoLoadError :: cast(s32) (2); // Disable throwing an error/assert when calling `AddFontXXX()` with missing file/data. Calling code is expected to check `AddFontXXX()` return value.
+ NoLoadError :: cast(u32) (2); // Disable throwing an error/assert when calling `AddFontXXX()` with missing file/data. Calling code is expected to check `AddFontXXX()` return value.
  ImFontFlags_NoLoadError :: NoLoadError;
- NoLoadGlyphs :: cast(s32) (4); // `[Internal]` Disable loading new glyphs.
+ NoLoadGlyphs :: cast(u32) (4); // `[Internal]` Disable loading new glyphs.
  ImFontFlags_NoLoadGlyphs :: NoLoadGlyphs;
- LockBakedSizes :: cast(s32) (8); // `[Internal]` Disable loading new baked sizes, disable garbage collecting current ones. e.g. if you want to lock a font to a single size. Important: if you use this to preload given sizes, consider the possibility of multiple font density used on Retina display.
+ LockBakedSizes :: cast(u32) (8); // `[Internal]` Disable loading new baked sizes, disable garbage collecting current ones. e.g. if you want to lock a font to a single size. Important: if you use this to preload given sizes, consider the possibility of multiple font density used on Retina display.
  ImFontFlags_LockBakedSizes :: LockBakedSizes;
- ImplicitRefSize :: cast(s32) (16); // `[Internal]` Reference size was not set explicitly.
+ ImplicitRefSize :: cast(u32) (16); // `[Internal]` Reference size was not set explicitly.
  ImFontFlags_ImplicitRefSize :: ImplicitRefSize;
 }
 // Flags stored in [Viewport]::Flags, giving indications to the platform backends.
-ViewportFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ViewportFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImGuiViewportFlags_None :: None;
- IsPlatformWindow :: cast(s32) (1); // Represent a Platform Window
+ IsPlatformWindow :: cast(u32) (1); // Represent a Platform Window
  ImGuiViewportFlags_IsPlatformWindow :: IsPlatformWindow;
- IsPlatformMonitor :: cast(s32) (2); // Represent a Platform Monitor (unused yet)
+ IsPlatformMonitor :: cast(u32) (2); // Represent a Platform Monitor (unused yet)
  ImGuiViewportFlags_IsPlatformMonitor :: IsPlatformMonitor;
- OwnedByApp :: cast(s32) (4); // Platform Window: Is created/managed by the application (rather than a dear imgui backend)
+ OwnedByApp :: cast(u32) (4); // Platform Window: Is created/managed by the application (rather than a dear imgui backend)
  ImGuiViewportFlags_OwnedByApp :: OwnedByApp;
 }
-ImDrawListFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ImDrawListFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImDrawListFlags_None :: None;
- AntiAliasedFill :: cast(s32) (4096);
+ AntiAliasedFill :: cast(u32) (4096);
  ImDrawListFlags_AntiAliasedFill :: AntiAliasedFill;
- AntiAliasedLines :: cast(s32) (8192);
+ AntiAliasedLines :: cast(u32) (8192);
  ImDrawListFlags_AntiAliasedLines :: AntiAliasedLines;
- AntiAliasedLinesUseTex :: cast(s32) (8192); // No effect, anti-aliased rendering always uses textures from 1.93+
+ AntiAliasedLinesUseTex :: cast(u32) (8192); // No effect, anti-aliased rendering always uses textures from 1.93+
  ImDrawListFlags_AntiAliasedLinesUseTex :: AntiAliasedLinesUseTex;
- AllowVtxOffset :: cast(s32) (4194304);
+ AllowVtxOffset :: cast(u32) (4194304);
  ImDrawListFlags_AllowVtxOffset :: AllowVtxOffset;
- TextNoPixelSnap :: cast(s32) (1048576);
+ TextNoPixelSnap :: cast(u32) (1048576);
  ImDrawListFlags_TextNoPixelSnap :: TextNoPixelSnap;
 }
 // -- OBSOLETED in 1.92.0: ImFontAtlasCustomRect becomes [ImTextureRect]

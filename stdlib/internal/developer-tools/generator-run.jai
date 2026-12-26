@@ -75,6 +75,9 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
 
     fm_visit_macros(generator, active);
 
+    // After the visitors, which may mark an enum as flags.
+    for declaration: generator.global_scope.members visit_declarations(gr_prepare_flags, owner, declaration);
+
     for declaration: generator.global_scope.members visit_declarations(omit_unnecessary_typedefs_and_macros, null, declaration);
 
     for declaration: generator.global_scope.members {
@@ -267,6 +270,12 @@ gr_prepare_enum_names :: (declaration: *Declaration, _parent: *Declaration, _dat
 
         compute_enum_names(enumeration);
     }
+
+    return .RECURSE;
+}
+
+gr_prepare_flags :: (declaration: *Declaration, _parent: *Declaration, data: *void) -> Declaration_Visit_Result {
+    if declaration.kind == .ENUM gr_unsigned_flags(gp_current_generator(), cast(*Generator_Session.Session) data, cast(*Enum) declaration);
 
     return .RECURSE;
 }

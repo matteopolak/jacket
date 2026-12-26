@@ -6042,98 +6042,98 @@ SelectionRequestType :: enum u32 {
 ImDrawIdx :: u16;
 ImDrawCallback :: #type (parent_list: *ImDrawList, cmd: *ImDrawCmd) -> void #c_call;
 // Flags for [ImDrawList] functions
-ImDrawFlags :: enum_flags s32 {
- None :: cast(s32) (0);
+ImDrawFlags :: enum_flags u32 {
+ None :: cast(u32) (0);
  ImDrawFlags_None :: None;
 
- RoundTopLeft :: cast(s32) (16); // OK -- // Round top-left corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundTopLeft :: cast(u32) (16); // OK -- // Round top-left corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundTopLeft :: RoundTopLeft;
- RoundTopRight :: cast(s32) (32); // OK -- // Round top-right corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundTopRight :: cast(u32) (32); // OK -- // Round top-right corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundTopRight :: RoundTopRight;
- RoundBottomLeft :: cast(s32) (64); // OK -- // Round bottom-left corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundBottomLeft :: cast(u32) (64); // OK -- // Round bottom-left corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundBottomLeft :: RoundBottomLeft;
- RoundBottomRight :: cast(s32) (128); // OK -- // Round bottom-right corner only (when 'rounding > 0.0f', we default to all corners).
+ RoundBottomRight :: cast(u32) (128); // OK -- // Round bottom-right corner only (when 'rounding > 0.0f', we default to all corners).
  ImDrawFlags_RoundBottomRight :: RoundBottomRight;
- RoundNone :: cast(s32) (256); // OK -- // Disable rounding even when 'rounding > 0.0f'. This value is NOT zero, it is NOT an implicit flag!
+ RoundNone :: cast(u32) (256); // OK -- // Disable rounding even when 'rounding > 0.0f'. This value is NOT zero, it is NOT an implicit flag!
  ImDrawFlags_RoundNone :: RoundNone;
- RoundAll :: cast(s32) (240); // (Default!!)
+ RoundAll :: cast(u32) (240); // (Default!!)
  ImDrawFlags_RoundAll :: RoundAll;
- RoundTop :: cast(s32) (48);
+ RoundTop :: cast(u32) (48);
  ImDrawFlags_RoundTop :: RoundTop;
- RoundBottom :: cast(s32) (192);
+ RoundBottom :: cast(u32) (192);
  ImDrawFlags_RoundBottom :: RoundBottom;
- RoundLeft :: cast(s32) (80);
+ RoundLeft :: cast(u32) (80);
  ImDrawFlags_RoundLeft :: RoundLeft;
- RoundRight :: cast(s32) (160);
+ RoundRight :: cast(u32) (160);
  ImDrawFlags_RoundRight :: RoundRight;
 
- Closed :: cast(s32) (512); // OK -- // `PathStroke()`, `AddPolyline()`: specify that shape should be closed.
+ Closed :: cast(u32) (512); // OK -- // `PathStroke()`, `AddPolyline()`: specify that shape should be closed.
  ImDrawFlags_Closed :: Closed;
- JoinMiter :: cast(s32) (1024); // OK -- // `PathStroke()`, `AddPolyline()`: use miter joins/corners only. This assumes that the input polyline does not have corners sharper than 90 degrees. Slightly faster.
+ JoinMiter :: cast(u32) (1024); // OK -- // `PathStroke()`, `AddPolyline()`: use miter joins/corners only. This assumes that the input polyline does not have corners sharper than 90 degrees. Slightly faster.
  ImDrawFlags_JoinMiter :: JoinMiter;
- CapSquare :: cast(s32) (2048); // OK -- // `PathStroke()`, `AddPolyline()`: use square cap line ends.
+ CapSquare :: cast(u32) (2048); // OK -- // `PathStroke()`, `AddPolyline()`: use square cap line ends.
  ImDrawFlags_CapSquare :: CapSquare;
 
- AAFill :: cast(s32) (4096); // OK* OK(1) // Enable anti-aliasing for Filled shapes.
+ AAFill :: cast(u32) (4096); // OK* OK(1) // Enable anti-aliasing for Filled shapes.
  ImDrawFlags_AAFill :: AAFill;
- AALines :: cast(s32) (8192); // OK* OK(1) // Enable anti-aliasing for Strokes (lines, borders).
+ AALines :: cast(u32) (8192); // OK* OK(1) // Enable anti-aliasing for Strokes (lines, borders).
  ImDrawFlags_AALines :: AALines;
- AALineEnds :: cast(s32) (16384); // OK OK(0) // Enable anti-aliasing for Strokes Ends. Requires AALines to also be enabled. Useful on thick strokes or for precise continuity of multiple lines. A little more costly.
+ AALineEnds :: cast(u32) (16384); // OK OK(0) // Enable anti-aliasing for Strokes Ends. Requires AALines to also be enabled. Useful on thick strokes or for precise continuity of multiple lines. A little more costly.
  ImDrawFlags_AALineEnds :: AALineEnds;
 
- StrokeInside :: cast(s32) (131072); // OK -- // Draw stroke inside of the shape outline (default for closed shapes and AddLineH, AddLineV functions)
+ StrokeInside :: cast(u32) (131072); // OK -- // Draw stroke inside of the shape outline (default for closed shapes and AddLineH, AddLineV functions)
  ImDrawFlags_StrokeInside :: StrokeInside;
- StrokeCenter :: cast(s32) (262144); // OK -- // Draw stroke at the center of the shape outline (default for paths, bezier, and AddLine functions)
+ StrokeCenter :: cast(u32) (262144); // OK -- // Draw stroke at the center of the shape outline (default for paths, bezier, and AddLine functions)
  ImDrawFlags_StrokeCenter :: StrokeCenter;
- StrokeCenterBiased :: cast(s32) (393216); // OK -- // Draw stroke at the center of the shape outline, so that half thickness rounded down will be outside, and the rest inside the shape outline. Useful for axis-aligned shapes: AddLineH, AddLineV, AddRect. Does not animate well!
+ StrokeCenterBiased :: cast(u32) (393216); // OK -- // Draw stroke at the center of the shape outline, so that half thickness rounded down will be outside, and the rest inside the shape outline. Useful for axis-aligned shapes: AddLineH, AddLineV, AddRect. Does not animate well!
  ImDrawFlags_StrokeCenterBiased :: StrokeCenterBiased;
- StrokeOutside :: cast(s32) (524288); // OK -- // Draw stroke outside of the shape outline
+ StrokeOutside :: cast(u32) (524288); // OK -- // Draw stroke outside of the shape outline
  ImDrawFlags_StrokeOutside :: StrokeOutside;
- StrokeLegacy :: cast(s32) (917504); // OK OK(0) // Use legacy positioning + enable JoinMiter + disable AALineEnds. Must be all bits set.
+ StrokeLegacy :: cast(u32) (917504); // OK OK(0) // Use legacy positioning + enable JoinMiter + disable AALineEnds. Must be all bits set.
  ImDrawFlags_StrokeLegacy :: StrokeLegacy;
 
- TextNoPixelSnap :: cast(s32) (1048576); // OK OK(0) // Disable automatically snapping `AddText()` calls to pixel boundaries.
+ TextNoPixelSnap :: cast(u32) (1048576); // OK OK(0) // Disable automatically snapping `AddText()` calls to pixel boundaries.
  ImDrawFlags_TextNoPixelSnap :: TextNoPixelSnap;
- UseTexForRoundCorners :: cast(s32) (2097152); // -- OK(1) // Enable using textures instead of strokes to draw rounded corners/circles where possible (faster). Used by default unless '`ImFontAtlasFlags_NoBakedRoundCorners`' is enabled in the font atlas.
+ UseTexForRoundCorners :: cast(u32) (2097152); // -- OK(1) // Enable using textures instead of strokes to draw rounded corners/circles where possible (faster). Used by default unless '`ImFontAtlasFlags_NoBakedRoundCorners`' is enabled in the font atlas.
  ImDrawFlags_UseTexForRoundCorners :: UseTexForRoundCorners;
- UseVtxOffset :: cast(s32) (4194304); // -- OK(1) // Can emit 'VtxOffset > 0' to allow large meshes with 16-bit [ImDrawIdx]. Used by default when '`ImGuiBackendFlags_RendererHasVtxOffset`' is enabled by the backend.
+ UseVtxOffset :: cast(u32) (4194304); // -- OK(1) // Can emit 'VtxOffset > 0' to allow large meshes with 16-bit [ImDrawIdx]. Used by default when '`ImGuiBackendFlags_RendererHasVtxOffset`' is enabled by the backend.
  ImDrawFlags_UseVtxOffset :: UseVtxOffset;
- AllowTexForRoundCorners_ :: cast(s32) (8388608); // -- OK(1) // `[Internal]`
+ AllowTexForRoundCorners_ :: cast(u32) (8388608); // -- OK(1) // `[Internal]`
  ImDrawFlags_AllowTexForRoundCorners_ :: AllowTexForRoundCorners_;
 
- RoundMask_ :: cast(s32) (496); // `[Internal]`
+ RoundMask_ :: cast(u32) (496); // `[Internal]`
  ImDrawFlags_RoundMask_ :: RoundMask_;
- AllowInPushScope_ :: cast(s32) (8286704); // `[Internal]` Values allowed in `PushDrawFlag()` scope.
+ AllowInPushScope_ :: cast(u32) (8286704); // `[Internal]` Values allowed in `PushDrawFlag()` scope.
  ImDrawFlags_AllowInPushScope_ :: AllowInPushScope_;
- AllowInFrameScope_ :: cast(s32) (16675312);
+ AllowInFrameScope_ :: cast(u32) (16675312);
  ImDrawFlags_AllowInFrameScope_ :: AllowInFrameScope_;
- StrokeMask_ :: cast(s32) (917504); // `[Internal]`
+ StrokeMask_ :: cast(u32) (917504); // `[Internal]`
  ImDrawFlags_StrokeMask_ :: StrokeMask_;
- InvalidMask_ :: cast(s32) (-2147483633); // `[Internal]` == 0x8000000F. Reserved to detect misuses.
+ InvalidMask_ :: cast(u32) (0x8000000f); // `[Internal]` == 0x8000000F. Reserved to detect misuses.
  ImDrawFlags_InvalidMask_ :: InvalidMask_;
 
 // RENAMED in 1.93.0 (Oct 2026): `ImDrawFlags_RoundCornersXXXX` -> `ImDrawFlags_RoundXXXX`.
- RoundCornersTopLeft :: cast(s32) (16);
+ RoundCornersTopLeft :: cast(u32) (16);
  ImDrawFlags_RoundCornersTopLeft :: RoundCornersTopLeft;
- RoundCornersTopRight :: cast(s32) (32);
+ RoundCornersTopRight :: cast(u32) (32);
  ImDrawFlags_RoundCornersTopRight :: RoundCornersTopRight;
- RoundCornersBottomLeft :: cast(s32) (64);
+ RoundCornersBottomLeft :: cast(u32) (64);
  ImDrawFlags_RoundCornersBottomLeft :: RoundCornersBottomLeft;
- RoundCornersBottomRight :: cast(s32) (128);
+ RoundCornersBottomRight :: cast(u32) (128);
  ImDrawFlags_RoundCornersBottomRight :: RoundCornersBottomRight;
- RoundCornersNone :: cast(s32) (256);
+ RoundCornersNone :: cast(u32) (256);
  ImDrawFlags_RoundCornersNone :: RoundCornersNone;
- RoundCornersAll :: cast(s32) (240);
+ RoundCornersAll :: cast(u32) (240);
  ImDrawFlags_RoundCornersAll :: RoundCornersAll;
- RoundCornersTop :: cast(s32) (48);
+ RoundCornersTop :: cast(u32) (48);
  ImDrawFlags_RoundCornersTop :: RoundCornersTop;
- RoundCornersBottom :: cast(s32) (192);
+ RoundCornersBottom :: cast(u32) (192);
  ImDrawFlags_RoundCornersBottom :: RoundCornersBottom;
- RoundCornersLeft :: cast(s32) (80);
+ RoundCornersLeft :: cast(u32) (80);
  ImDrawFlags_RoundCornersLeft :: RoundCornersLeft;
- RoundCornersRight :: cast(s32) (160);
+ RoundCornersRight :: cast(u32) (160);
  ImDrawFlags_RoundCornersRight :: RoundCornersRight;
- RoundCornersMask_ :: cast(s32) (496);
+ RoundCornersMask_ :: cast(u32) (496);
  ImDrawFlags_RoundCornersMask_ :: RoundCornersMask_;
 }
 // We intentionally support a limited amount of texture formats to limit burden on CPU-side code and

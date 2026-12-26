@@ -161,7 +161,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
-- **Breaking:** the enums of `Curl`, `SDL`, `Vulkan`, `stb_image`, `stb_image_resize`, `stb_vorbis` and `xxHash` are `s32` on Windows.
+- **Breaking:** the enums of `Curl`, `HarfBuzz`, `MojoShader`, `SDL`, `Vulkan`, `stb_image`, `stb_image_resize`, `stb_vorbis` and `xxHash`, except flags, are `s32` on Windows.
+- **Breaking:** the flag enums of `ImGui` are `u32` on Windows.
 - **Breaking:** `xxHash` lengths on x86 and ARM are `u32`, the library's `size_t`.
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
