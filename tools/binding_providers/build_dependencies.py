@@ -148,7 +148,11 @@ def main():
         # What the AppKit and Metal tests ask Apple's own frameworks through.
         for name in ('appkit_probe', 'appkit_ui_probe', 'appkit_receiver_probe', 'appkit_backing_scale_probe',
                      'appkit_metal_contract_probe', 'metal_attachment_probe', 'metal_resource_probe'):
-            run(['cc','-dynamiclib',ROOT/f'stdlib/Bindings_Generator/tests/driven/sdk/{name}.m',
+            source = ROOT/f'stdlib/Bindings_Generator/tests/driven/sdk/{name}.m'
+            # An executable links a named library from its archive; compile-time runs load the dylib.
+            run(['cc','-c',source,'-o',args.output/f'{name}.o'])
+            run(['ar','rcs',args.output/f'lib{name}.a',args.output/f'{name}.o'])
+            run(['cc','-dynamiclib',source,
                  '-framework','AppKit','-framework','Metal','-framework','QuartzCore',
                  '-o',args.output/f'lib{name}.dylib'])
     runtime_sdl_headers = (prepare_runtime_headers(
