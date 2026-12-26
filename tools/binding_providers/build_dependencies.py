@@ -150,7 +150,8 @@ def main():
                      'appkit_metal_contract_probe', 'metal_attachment_probe', 'metal_resource_probe'):
             source = ROOT/f'stdlib/Bindings_Generator/tests/driven/sdk/{name}.m'
             # An executable links a named library from its archive; compile-time runs load the dylib.
-            run(['cc','-c',source,'-o',args.output/f'{name}.o'])
+            # With modules the object names its frameworks, so a program that links the archive gets them.
+            run(['cc','-fmodules','-c',source,'-o',args.output/f'{name}.o'])
             run(['ar','rcs',args.output/f'lib{name}.a',args.output/f'{name}.o'])
             run(['cc','-dynamiclib',source,
                  '-framework','AppKit','-framework','Metal','-framework','QuartzCore',
