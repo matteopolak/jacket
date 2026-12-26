@@ -7,6 +7,7 @@ import { setting, updateSetting } from "./settings";
 import {
   type ToolchainManifest,
   MANIFEST_FILE,
+  checkoutVersion,
   parseManifest,
   RELEASES_URL,
   REPOSITORY,
@@ -39,7 +40,8 @@ export class ToolchainManager {
     private readonly log: vscode.LogOutputChannel,
   ) {
     this.pinnedChecksums = this.readPinned();
-    this.version = this.pinnedChecksums?.version ?? (context.extension.packageJSON.version as string);
+    this.version =
+      this.pinnedChecksums?.version ?? this.readCheckout() ?? (context.extension.packageJSON.version as string);
     this.asset = assetFor(process.platform, process.arch);
     this.store = new ToolchainStore(context.globalStorageUri.fsPath);
   }
@@ -53,6 +55,15 @@ export class ToolchainManager {
   /** Checksums pinned into this build of the extension by the release workflow. */
   pinned(): ToolchainManifest | undefined {
     return this.pinnedChecksums;
+  }
+
+  /** An extension run from its repository downloads the toolchain of that repository's version. */
+  private readCheckout(): string | undefined {
+    try {
+      return checkoutVersion(fs.readFileSync(path.join(this.context.extensionPath, "..", "..", "Cargo.toml"), "utf8"));
+    } catch {
+      return undefined;
+    }
   }
 
   private readPinned(): ToolchainManifest | undefined {

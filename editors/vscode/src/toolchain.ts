@@ -79,6 +79,12 @@ export function parseManifest(text: string): ToolchainManifest | undefined {
   }
 }
 
+/** The toolchain version of the checkout an unreleased extension is in, from the workspace's `Cargo.toml`. */
+export function checkoutVersion(cargoToml: string): string | undefined {
+  const table = /^\[workspace\.package\]\r?\n((?:(?!\[).*\r?\n?)*)/m.exec(cargoToml)?.[1];
+  return /^version\s*=\s*"([^"]+)"/m.exec(table ?? "")?.[1];
+}
+
 export function sha256(data: Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
 }

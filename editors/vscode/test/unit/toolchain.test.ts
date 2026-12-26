@@ -16,6 +16,7 @@ import {
   downloadUrl,
   install,
   MANIFEST_FILE,
+  checkoutVersion,
   parseManifest,
   sha256,
   unsupportedMessage,
@@ -82,6 +83,18 @@ describe("platform to release archive", () => {
     assert.equal(
       downloadUrl("0.4.0", "jacket-linux-x64.tar.gz"),
       "https://github.com/matteopolak/jacket/releases/download/v0.4.0/jacket-linux-x64.tar.gz",
+    );
+  });
+});
+
+describe("the checkout's version", () => {
+  it("is the workspace's in Cargo.toml", () => {
+    const text = readFileSync(path.join(repository, "Cargo.toml"), "utf8");
+    assert.match(checkoutVersion(text)!, /^\d+\.\d+\.\d+$/);
+    assert.equal(checkoutVersion('[package]\nversion = "9.9.9"\n'), undefined);
+    assert.equal(
+      checkoutVersion('[workspace.package]\nedition = "2024"\nversion = "1.2.3"\n[dep]\nversion = "4.0.0"\n'),
+      "1.2.3",
     );
   });
 });
