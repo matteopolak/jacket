@@ -419,6 +419,7 @@ KQ_WRITE :: -2;
 
         NAMED_PIPE_LOOK_NS :: 5_000_000;
         wait := timeout;
+
         if engine.named_pipes.count && (wait < 0 || wait > NAMED_PIPE_LOOK_NS) wait = NAMED_PIPE_LOOK_NS;
 
         if wait >= 0 {

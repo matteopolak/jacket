@@ -602,6 +602,7 @@ gr_unsigned_flags :: (generator: *Generator, owner: *Generator_Session.Session, 
         bits.uint_value = cast,no_check(u64) gr_flag_bits(literal.int_value, enumeration);
 
         if integer.size == 8 bits.uint_value = (cast(*u64) *literal.int_value).*;
+
         value.expression = cast(*Expression) bits;
     }
 

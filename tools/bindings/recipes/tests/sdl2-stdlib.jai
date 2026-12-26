@@ -17,6 +17,7 @@ threads_run :: () {
     result: s32;
 
     thread := SDL_CreateThread(square, "square".data, *n);
+
     assert(thread != null);
     SDL_WaitThread(thread, *result);
     assert(result == 49);
