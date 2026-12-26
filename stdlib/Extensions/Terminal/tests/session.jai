@@ -229,3 +229,23 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         close_session(*session);
     } @test
 }
+
+#if OS == .MACOS || OS == .LINUX {
+    // Ours: a query answered for the child is not typing, so it leaves a scrolled-back view where it is, and rows
+    // that arrive do not move what that view shows.
+    a_scrolled_back_view_stays_on_its_text :: () {
+        session: Session;
+
+        require(start_session(*session, "/bin/sh", "printf 'one\\ntwo\\nsix\\nten'; read x; printf '\\033[6nmore\\nlast'; sleep 1", 20, 2), "the pseudoterminal opens");
+        defer close_session(*session);
+        require(wait_for(*session, "ten"));
+        send_input(*session, "\n");
+        expect(scroll_view(*session, 1));
+
+        shown := visible_cell(*session, 0).code;
+
+        require(wait_for(*session, "last"));
+        expect(session.view_back > 1);
+        expect_equal(visible_cell(*session, 0).code, shown);
+    } @test
+}

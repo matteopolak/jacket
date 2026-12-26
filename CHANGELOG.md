@@ -712,6 +712,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `pow` with a negative whole exponent rounds once, so `pow(10.0, -22.0)` is `1.0e-22`.
 - `Extensions/Terminal` supports insert mode, tab stops a program sets, and turning line wrapping off.
 - `Extensions/Image` reads a JPEG with a stray byte between its segments.
+- A scrolled-back `Extensions/Terminal` view stays on its text while output arrives.
 
 #### Bindings
 

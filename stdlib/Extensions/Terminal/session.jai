@@ -131,7 +131,13 @@ pump :: (session: *Session) -> changed: bool {
 
         if n == 0 break;
 
+        scrolled := session.grid.scrolled;
+
         feed(*session.grid, .{ n, buffer.data });
+
+        // A view scrolled back stays on its text as rows enter the history under it.
+        if session.view_back session.view_back += session.grid.scrolled - scrolled;
+
         changed = true;
     }
 
