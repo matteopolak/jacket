@@ -49,7 +49,11 @@ make_channel :: ($T: Type, capacity := 0) -> *Channel(T) {
     channel := New(Channel(T));
     channel.capacity = capacity;
     channel.allocator = context.allocator;
-    if capacity > 0 channel.buffer = cast(*T) alloc(capacity * size_of(T));
+
+    if capacity > 0 {
+        channel.buffer = cast(*T) alloc(capacity * size_of(T));
+        assert(channel.buffer != null, "Io: no memory for a channel of % values", capacity);
+    }
 
     check_element_alignment(channel.buffer);
 
