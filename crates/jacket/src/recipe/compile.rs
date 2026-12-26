@@ -66,6 +66,23 @@ const MSVC_FLAGS: [&str; 7] = [
     "/D_CRT_SECURE_NO_WARNINGS",
 ];
 
+/// The way from the folder `from` to the folder `to`, both full paths, with `/` between its parts. It
+/// holds wherever the two are moved together, and says nothing of the machine that built them.
+fn relative(from: &Path, to: &Path) -> String {
+    let shared = from
+        .components()
+        .zip(to.components())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let up = from.components().skip(shared).map(|_| "..".to_string());
+    let down = to
+        .components()
+        .skip(shared)
+        .map(|part| part.as_os_str().to_string_lossy().into_owned());
+
+    up.chain(down).collect::<Vec<_>>().join("/")
+}
+
 impl Compilers {
     /// The compilers of `system`, which is the one jacket runs on.
     pub(super) fn find(system: System) -> Result<Compilers, String> {
@@ -305,6 +322,27 @@ impl Compilers {
                 command.arg("-shared").arg("-o").arg(folder.join(&shared));
                 command.args(objects);
                 command.args(needs.iter().map(|need| need.shared(extension)));
+
+                // A module that does not load what the library was linked to, such as `HarfBuzz/Core`,
+                // leaves the loader to find it: beside the library, or in its module's folder.
+                let origin = if system == System::Macos {
+                    "@loader_path"
+                } else {
+                    "$ORIGIN"
+                };
+
+                for path in needs.iter().filter_map(|need| {
+                    need.shared(extension)
+                        .parent()
+                        .map(|to| relative(folder, to))
+                }) {
+                    command.arg(format!("-Wl,-rpath,{origin}/{path}"));
+                }
+
+                if !needs.is_empty() {
+                    command.arg(format!("-Wl,-rpath,{origin}"));
+                }
+
                 command.arg("-lm");
                 command.args(build.libraries.iter().map(|l| format!("-l{l}")));
 
@@ -754,5 +792,16 @@ mod tests {
                 "{jobs} jobs: {error}"
             );
         }
+    }
+
+    #[test]
+    fn a_dependency_is_reached_from_the_library_by_a_relative_path() {
+        let from = Path::new("/cache/builds/harfbuzz/1/a-staging/Extensions/Bindings/HarfBuzz");
+        let to = Path::new("/cache/builds/freetype/2/b/Extensions/Bindings/FreeType");
+
+        assert_eq!(
+            relative(from, to),
+            "../../../../../../freetype/2/b/Extensions/Bindings/FreeType"
+        );
     }
 }
