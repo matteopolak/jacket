@@ -63,11 +63,11 @@ LIBRARIES = {
     "gl": Default(None),
     "sdl2": Default("SDL2", ("windows", "macos"), linked=True),
     "mimalloc": Default("mimalloc"),
-    "harfbuzz": Default("harfbuzz", wasm=True),
+    "harfbuzz": Default("harfbuzz", ("windows",), True),
     "imgui": Default("imgui", ("windows",), linked=True),
     "freetype": Default("freetype", ("windows",), True),
-    "meshoptimizer": Default("meshoptimizer", wasm=True),
-    "mojoshader": Default("mojoshader", wasm=True),
+    "meshoptimizer": Default("meshoptimizer", ("windows",), True),
+    "mojoshader": Default("mojoshader", ("windows",), True),
     "lz4": Default("lz4", wasm=True),
     "pl_mpeg": Default("pl_mpeg", wasm=True),
     "stb_image": Default("stb_image", ("windows",), True),
@@ -406,6 +406,9 @@ def without_helpers(recipe: str, texts: dict[str, str]) -> dict[str, str]:
 def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
     """Adds to `out` the declarations of `recipe` for the CPUs no release build covers, when `system` writes them."""
     library, own, wasm, linked = LIBRARIES[recipe]
+    # WebAssembly reads the same on every system, and `module.jai` loads its file beside a system's own.
+    if wasm:
+        recipe_tests.fill(jacket, out, recipe, declarations=tuple(WASM.values()))
     if system in own:
         return
     # A recipe with stand-ins for the system's headers needs no C library of the CPU.
@@ -421,8 +424,6 @@ def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
                 big_endian_stubs(sysroot / "usr/include/gnu")
             environment = {"JAIC_SYSROOT": str(sysroot)}
         recipe_tests.fill(jacket, out, recipe, own=lambda _: environment, declarations=(triple,))
-    if wasm:
-        recipe_tests.fill(jacket, out, recipe, declarations=tuple(WASM.values()))
 
 
 def main() -> int:
@@ -441,14 +442,17 @@ def main() -> int:
             host = "linux" if linked else system
             # `wchar_t` is unsigned on 64-bit ARM, so it is read beside x86-64.
             read = (OWN_TRIPLES[host], "aarch64-unknown-linux-gnu") if linked else ()
-            recipe_tests.fill(jacket, Path(work), recipe, declarations=read)
-            read_other_cpus(recipe, jacket, Path(work), host)
+            # A folder to itself: a recipe that needs another fills that one too, for its own targets.
+            out = Path(work) / recipe
+            recipe_tests.fill(jacket, out, recipe, declarations=read)
+            read_other_cpus(recipe, jacket, out, host)
             folder, own = DEFAULTS / module_of(recipe), LIBRARIES[recipe].own
-            texts = of_system(made(recipe, Path(work)), host, own)
+            texts = of_system(made(recipe, out), host, own)
             others_read = of_other_systems(recipe, jacket, Path(work), host)
             texts |= others_read
             # A system's file that was read here is compared too.
             apart_from_here = tuple(o for o in own if not any(name.endswith(f"/{o}.jai") for name in others_read))
+            texts = {name: text for name, text in texts.items() if not others(name, host, apart_from_here)}
             have = held(ROOT / folder, host, apart_from_here)
             different += differences(folder.as_posix(), have, texts)
             if not args.check:
