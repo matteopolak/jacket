@@ -264,12 +264,20 @@ enum Platform {
 /// Where a `// jailint: platforms(linux, x64)` comment in the first lines of a file (before any
 /// code) restricts it to; names that are neither a system nor a CPU are ignored.
 pub fn file_platforms(text: &str) -> Option<Platforms> {
-    for line in text.lines() {
-        let line = line.trim();
+    let mut rest = text;
 
-        if line.is_empty() {
+    loop {
+        rest = rest.trim_start();
+
+        // A licence in a block comment may come first.
+        if let Some(inside) = rest.strip_prefix("/*") {
+            rest = after_block_comment(inside)?;
             continue;
         }
+
+        let (line, following) = rest.split_once('\n').unwrap_or((rest, ""));
+
+        rest = following;
 
         let comment = line.strip_prefix("//")?;
         let Some(rest) = comment.trim().strip_prefix("jailint:") else {
@@ -287,8 +295,30 @@ pub fn file_platforms(text: &str) -> Option<Platforms> {
 
         return Platforms::of(names).ok();
     }
+}
 
-    None
+/// What follows the block comment `inside` is the rest of; `None` when nothing closes it. Block
+/// comments nest.
+fn after_block_comment(inside: &str) -> Option<&str> {
+    let mut open = 1;
+    let mut at = 0;
+
+    while open > 0 {
+        let next = at
+            + inside[at..]
+                .find("/*")
+                .unwrap_or(usize::MAX - at)
+                .min(inside[at..].find("*/")?);
+
+        open = if inside[next..].starts_with("/*") {
+            open + 1
+        } else {
+            open - 1
+        };
+        at = next + 2;
+    }
+
+    Some(&inside[at..])
 }
 
 /// The operating system or CPU a portability setting names.
@@ -816,6 +846,17 @@ mod tests {
             None
         );
         assert_eq!(file_platforms("// jailint: allow(a)\n"), None);
+        assert_eq!(
+            file_platforms(
+                "/* licence\n /* nested */\n */\n// jailint: platforms(linux)\nx :: 1;\n"
+            )
+            .map(|listed| listed.systems),
+            Some(vec![TargetOs::Linux])
+        );
+        assert_eq!(
+            file_platforms("/* never closed\n// jailint: platforms(linux)\n"),
+            None
+        );
     }
 
     #[test]
