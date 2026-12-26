@@ -84,6 +84,10 @@ TARGETS = {
 }
 
 
+# The targets above that a release holds no `bindings/<platform>/` for: there it has only `bindings/any/`.
+NOT_RELEASED = ("i686-unknown-linux-gnu", "s390x-unknown-linux-gnu", "x86_64-pc-windows-gnu")
+
+
 @dataclass
 class Recipe:
     name: str
@@ -290,9 +294,18 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
             if "ok" not in output.split() or not named:
                 raise Failed(f"{program.name}: `jacket {' '.join(arguments)}` printed:\n{output}")
     for target in recipe.targets:
-        sync("--target", target)
+        if synced != "shipped" or target not in NOT_RELEASED:
+            sync("--target", target)
+        elif not shipped_for_any_target(recipe):
+            continue
         # Every declaration, so each layout assert is evaluated.
         jacket_run("check", "-no_dce", "--target", target, "main.jai")
+
+
+def shipped_for_any_target(recipe: Recipe) -> bool:
+    """Whether an installation holds declarations of the recipe's module in `bindings/any/`."""
+    module = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["module"]
+    return (ROOT / "bindings/any/Extensions/Bindings" / module / "module.jai").is_file()
 
 
 def built_modules(root: Path) -> list[Path]:
