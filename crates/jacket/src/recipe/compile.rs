@@ -388,6 +388,21 @@ impl Compilers {
                     .arg(jaic::c_runtime::MSVC_STATIC_RUNTIME);
                 command.args(needs.iter().map(Needed::import_library));
                 command.args(build.libraries.iter().map(|l| format!("{l}.lib")));
+
+                // A module without a group, such as `HarfBuzz/Core`, does not load what only that
+                // group needs, so the DLL asks for it at the first call that does.
+                let late: Vec<String> = resolved
+                    .bindings
+                    .groups
+                    .iter()
+                    .filter(|group| !group.without.is_empty())
+                    .flat_map(|group| &group.dependencies)
+                    .map(|need| format!("/DELAYLOAD:lib{need}.dll"))
+                    .collect();
+
+                if !late.is_empty() {
+                    command.args(late).arg("delayimp.lib");
+                }
             }
         }
 
