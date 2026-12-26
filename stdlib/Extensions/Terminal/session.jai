@@ -197,9 +197,10 @@ scroll_view :: (session: *Session, rows: int) -> bool {
 }
 
 // Send a key to the child as a terminal would: control letters (with `ctrl` held), Enter, Backspace, Tab, Escape, arrows, Home and End
-// (application cursor mode when the child asked for it), Insert, Delete, Page Up and Page Down. Returns whether the key
+// (application cursor mode when the child asked for it), Insert, Delete, Page Up, Page Down, F1 to F12 and, with
+// `shift` held, Shift+Tab. Returns whether the key
 // meant something to a terminal.
-send_key :: (session: *Session, key: Key_Code, ctrl := false) -> bool {
+send_key :: (session: *Session, key: Key_Code, ctrl := false, shift := false) -> bool {
     if ctrl && cast(int) key >= 64 && cast(int) key <= 95 {
         byte := cast(u8) (cast(int) key & 31);
         send_input(session, .{ 1, *byte });
@@ -208,9 +209,11 @@ send_key :: (session: *Session, key: Key_Code, ctrl := false) -> bool {
 
     text := special_key(key);
 
+    if shift && key == .TAB text = "\x1b[Z";
+
     if !text.count return false;
 
-    if session.grid.application_cursor && text.count == 3 && text[1] == #char "[" {
+    if session.grid.application_cursor && text.count == 3 && text[1] == #char "[" && text[2] != #char "Z" {
         // Arrow keys and Home/End use SS3 in application cursor mode.
         bytes: [3] u8;
 
@@ -324,6 +327,18 @@ special_key :: (key: Key_Code) -> string {
         case .INSERT; return "\x1b[2~";
         case .PAGE_UP; return "\x1b[5~";
         case .PAGE_DOWN; return "\x1b[6~";
+        case .F1; return "\x1bOP";
+        case .F2; return "\x1bOQ";
+        case .F3; return "\x1bOR";
+        case .F4; return "\x1bOS";
+        case .F5; return "\x1b[15~";
+        case .F6; return "\x1b[17~";
+        case .F7; return "\x1b[18~";
+        case .F8; return "\x1b[19~";
+        case .F9; return "\x1b[20~";
+        case .F10; return "\x1b[21~";
+        case .F11; return "\x1b[23~";
+        case .F12; return "\x1b[24~";
         case; return "";
     }
 }

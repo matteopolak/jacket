@@ -230,6 +230,19 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
     } @test
 }
 
+// Ours: function keys and Shift+Tab send what `xterm-256color` says they do.
+function_keys_and_back_tab_send_their_sequences :: () {
+    session: Session;
+    session.grid = make_grid(6, 2);
+    defer close_session(*session);
+
+    session.grid.application_cursor = true;
+    expect(send_key(*session, .F1));
+    expect(send_key(*session, .F5));
+    expect(send_key(*session, .F12));
+    expect(send_key(*session, .TAB, shift = true));
+    expect_equal(string.{ session.pending.count, session.pending.data }, "\x1bOP\x1b[15~\x1b[24~\x1b[Z");
+} @test
 #if OS == .MACOS || OS == .LINUX {
     // Ours: a query answered for the child is not typing, so it leaves a scrolled-back view where it is, and rows
     // that arrive do not move what that view shows.

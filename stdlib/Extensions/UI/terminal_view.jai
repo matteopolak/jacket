@@ -398,7 +398,7 @@ terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
 
         #if OS != .MACOS ctrl = ctrl && !event.mods.alt;
 
-        Term.send_key(session, event.key, ctrl);
+        Term.send_key(session, event.key, ctrl, shift = event.mods.shift);
     }
 
     touch_terminal(view); // typing returns to the live screen

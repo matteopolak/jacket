@@ -713,6 +713,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Terminal` supports insert mode, tab stops a program sets, and turning line wrapping off.
 - `Extensions/Image` reads a JPEG with a stray byte between its segments.
 - A scrolled-back `Extensions/Terminal` view stays on its text while output arrives.
+- `Extensions/Terminal` sends F1 to F12 and Shift+Tab.
 
 #### Bindings
 
