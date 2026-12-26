@@ -151,7 +151,7 @@ pub(crate) struct Index {
     open: HashMap<PathBuf, (u64, Arc<FileScan>)>,
     /// The `#import` paths of files read only to count them (the standard library's, whose
     /// full scans are not kept), by the file's stamp before the read.
-    import_lists: HashMap<PathBuf, (Option<u64>, Rc<Vec<String>>)>,
+    import_lists: HashMap<PathBuf, (Option<u64>, Rc<ImportList>)>,
     /// The files each entry's program reaches (`Sources::reach_of`), as of the epoch they were
     /// worked out at; `None` when a build metaprogram that has not run could add more.
     reach: BTreeMap<PathBuf, (u64, Reach)>,
@@ -565,6 +565,21 @@ pub(crate) fn memo_key(keys: &jaic::paths::CanonCache, env: &Environment, path: 
     keys.identity(&*env.fs, path)
 }
 
+/// The modules a file imports, each with whether only that file sees it. Scope directives govern the
+/// name of a named import; the names a bare one brings in are the whole program's.
+type ImportList = Vec<(String, bool)>;
+
+fn import_list(scan: &FileScan) -> ImportList {
+    scan.imports
+        .iter()
+        .map(|i| {
+            let private = i.name.is_some() && i.visibility == Visibility::File;
+
+            (i.path.clone(), private)
+        })
+        .collect()
+}
+
 pub(crate) fn hash(text: &str) -> u64 {
     crate::semantic::text_hash(text.as_bytes())
 }
@@ -693,7 +708,7 @@ impl Sources<'_> {
     /// The `#import` paths of `path`, for a file whose full scan is not worth keeping: the
     /// standard library's modules are listed by their shared module list, so a program that
     /// loads one only needs its imports counted.
-    pub(super) fn imports_only(&self, index: &mut Index, path: &Path) -> Rc<Vec<String>> {
+    pub(super) fn imports_only(&self, index: &mut Index, path: &Path) -> Rc<ImportList> {
         let key = self.key(path);
 
         if !self.open.contains_key(&key) {
@@ -704,12 +719,7 @@ impl Sources<'_> {
 
             let held = index.files.contains_key(&key);
             let scan = self.scan_keyed(index, &key);
-            let imports = Rc::new(
-                scan.imports
-                    .iter()
-                    .map(|i| i.path.clone())
-                    .collect::<Vec<_>>(),
-            );
+            let imports = Rc::new(import_list(&scan));
 
             if !held
                 && !self.stopped()
@@ -723,7 +733,7 @@ impl Sources<'_> {
 
         let scan = self.scan_keyed(index, &key);
 
-        Rc::new(scan.imports.iter().map(|i| i.path.clone()).collect())
+        Rc::new(import_list(&scan))
     }
 
     pub(crate) fn scan(&self, index: &mut Index, path: &Path) -> Arc<FileScan> {

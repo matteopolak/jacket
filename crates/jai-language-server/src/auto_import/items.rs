@@ -469,6 +469,7 @@ impl Session {
         let program = sources.program(&mut index, &file, &self.workspace_folders);
         let current = sources.scan(&mut index, &file);
         let mut import_counts: HashMap<String, u32> = HashMap::default();
+        let mut imported: BTreeSet<String> = BTreeSet::new();
 
         let stdlib_dir = program.stdlib.as_deref().map(|s| sources.key(s));
 
@@ -478,15 +479,18 @@ impl Session {
             } else {
                 let scan = sources.scan(&mut index, f);
 
-                Rc::new(scan.imports.iter().map(|i| i.path.clone()).collect())
+                Rc::new(super::import_list(&scan))
             };
 
-            for import in imports.iter() {
+            for (import, private) in imports.iter() {
                 *import_counts.entry(import.clone()).or_insert(0) += 1;
+
+                if *f == file || !private {
+                    imported.insert(import.clone());
+                }
             }
         }
 
-        let imported: BTreeSet<&String> = import_counts.keys().collect();
         // (rank, source, declaration)
         let mut found: Vec<(Rank, Source, Decl)> = Vec::new();
         let matches = |d: &Decl| {

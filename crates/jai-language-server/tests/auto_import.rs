@@ -428,6 +428,41 @@ fn the_setting_turns_it_off() {
 }
 
 #[test]
+fn a_module_another_file_names_for_itself_is_offered() {
+    let dir = project(
+        "private-import",
+        &[
+            ("modules/Greeting/module.jai", "greet_world :: () {}\n"),
+            ("modules/Parting/module.jai", "part_world :: () {}\n"),
+            ("modules/Waving/module.jai", "wave_world :: () {}\n"),
+            (
+                "loaded.jai",
+                "#import \"Parting\";\nhelper :: () {}\n#scope_file\nG :: #import \"Greeting\";\n#import \"Waving\";\n",
+            ),
+        ],
+    );
+    let mut s = session();
+
+    s.set_workspace_folders(vec![dir.to_path_buf()]);
+    let main = dir.join("main.jai");
+    let text = "#load \"loaded.jai\";\n\nmain :: () {\n    greet\n    part_w\n    wave_w\n}\n";
+    let list = complete_at(&mut s, &main, text, "    greet");
+
+    assert_eq!(
+        sources_of(&list, "greet_world"),
+        [("Greeting".into(), "#import \"Greeting\";\n\n".into())]
+    );
+
+    // A bare import is the whole program's, wherever it is.
+    for (typed, name) in [("    part_w", "part_world"), ("    wave_w", "wave_world")] {
+        let list = s.completion(&uri_of(&main), end_of(text, typed)).unwrap();
+
+        assert!(auto(&list, name).is_empty());
+        assert!(list.items.iter().any(|i| i.label == name));
+    }
+}
+
+#[test]
 fn user_module_and_project_files() {
     let dir = project(
         "user",
