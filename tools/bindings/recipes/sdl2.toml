@@ -127,6 +127,11 @@ options = ["-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"]
 [build.windows.cmake]
 options = ["-DSDL_LIBC=ON"]
 
+# Its mac HID code declares after statements, which its own script makes an error for Apple's clang.
+[[when]]
+versions = "<2.24"
+build.macos.cmake.options = ["-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", "-DHAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT=0"]
+
 # Before Vulkan's video headers.
 [[when]]
 versions = "<2.30"
