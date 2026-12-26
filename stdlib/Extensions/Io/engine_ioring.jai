@@ -289,10 +289,15 @@
     }
 
     // Starts the thread that waits on the IoRing's completion event, once. False if the system would not make one.
-    ring_start_thread :: (state: *Iocp_State) -> bool {
+    ring_start_thread :: (engine: *Engine) -> bool {
+        state := engine.iocp;
+
         if state.ring_thread_started return true;
 
         thread := *state.ring_thread;
+
+        // The thread outlives the fiber whose operation starts it, and so may not keep that fiber's allocator.
+        push_allocator(engine.allocator);
 
         if !Thread.thread_init(thread, ring_waiter) return false;
 
@@ -308,7 +313,7 @@
     ring_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
         state := engine.iocp;
 
-        if !ring_start_thread(state) return iocp_fail(op, E_NOMEM);
+        if !ring_start_thread(engine) return iocp_fail(op, E_NOMEM);
 
         op.uncancelable = true;
 
