@@ -187,6 +187,13 @@ copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
             at = above;
         }
 
+        // Windows takes `..` out of a path before it follows the links in it, so the climb starts from the real folder.
+        #if OS == .WINDOWS {
+            real, found := final_path(at);
+
+            if found at = real;
+        }
+
         last_device: u64;
         last_number: u64;
         first := true;
