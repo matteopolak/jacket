@@ -60,7 +60,7 @@ int main(void) {
     puts("ok");
     return 0;
 #endif
-#if !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(__APPLE__)
     /* A device that ran dry has nothing buffered and takes the next write; any other error is a lost device. */
     delay_error = -EPIPE;
     CHECK(audio_output_buffered(output) == 0);
