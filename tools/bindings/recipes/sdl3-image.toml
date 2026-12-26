@@ -199,5 +199,9 @@ exports = ["IMG_"]
 # raylib has a QOI codec of its own, so SDL_image's takes names of its own for a program to link both.
 unit-flags = { "src/IMG_qoi.c" = ["-Dqoi_encode=IMG_qoi_encode", "-Dqoi_decode=IMG_qoi_decode"] }
 
+# On Apple's systems it reads and writes through ImageIO unless told to use its own decoders, as elsewhere.
+[build.macos]
+defines = ["SDL_IMAGE_USE_COMMON_BACKEND"]
+
 [build.linux]
 libraries = ["m"]
