@@ -106,6 +106,10 @@ class Compiled(unittest.TestCase):
         tree = self.tree({"src/a.c": font})
         self.assertEqual(licences.uncovered(tree, {}, {"units": ["src/a.c"]}), {"src/a.c": ["ann"]})
 
+    def test_a_notices_folder_the_source_lacks_is_an_error_that_names_it(self):
+        with self.assertRaisesRegex(SystemExit, "gone/\\*.h, and the source has no folder gone"):
+            licences.matching(self.tree({"a.c": MIT}), ["gone/*.h"])
+
     def test_a_cmake_build_compiles_everything_under_src(self):
         tree = self.tree({"src/video/x.h": MIT, "test/y.c": MIT.replace("Ann", "Dee")})
         self.assertEqual(licences.uncovered(tree, {}, {"cmake": {}}), {"src/video/x.h": ["ann"]})

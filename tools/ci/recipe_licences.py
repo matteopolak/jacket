@@ -163,6 +163,8 @@ def matching(tree: Path, entries: list[str]) -> list[Path]:
     found = []
     for entry in entries:
         folder, star, ending = entry.partition("/*")
+        if star and not (tree / folder).is_dir():
+            sys.exit(f"recipe_licences: `notices` names {entry}, and the source has no folder {folder}")
         found += sorted(p for p in (tree / folder).iterdir() if p.name.endswith(ending)) if star else [tree / entry]
     return found
 
