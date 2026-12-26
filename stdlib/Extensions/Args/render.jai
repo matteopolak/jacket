@@ -194,11 +194,18 @@ value_label :: (option: Option_Spec) -> string {
 
 NEGATION_MARKER :: "[no-]";
 
+// The characters of `text`, a column each: every byte but those that continue one.
+column_count :: (text: string) -> s64 {
+    count := 0;
+    for text if it & 0xC0 != 0x80 count += 1;
+    return count;
+}
+
 // The visible width of an option's label, without colour codes.
 label_width :: (option: Option_Spec) -> s64 {
-    width := 4 + 2 + option.long.count; // "-c, " or 4 spaces, then "--long"
+    width := 4 + 2 + column_count(option.long); // "-c, " or 4 spaces, then "--long"
     if option.negatable width += NEGATION_MARKER.count;
-    if option.kind == .VALUE || option.kind == .LIST width += 3 + value_label(option).count; // " <NAME>"
+    if option.kind == .VALUE || option.kind == .LIST width += 3 + column_count(value_label(option)); // " <NAME>"
     return width;
 }
 
@@ -235,7 +242,7 @@ render_help :: (root: *Command_Spec, path: [] string, color: bool) -> string {
         if it.hidden continue;
 
         array_add(*labels, positional_label(it));
-        array_add(*widths, positional_label(it).count);
+        array_add(*widths, column_count(positional_label(it)));
         array_add(*descriptions, tprint("%%", it.help, notes_for(it)));
         array_add(*sections, 0);
     }
@@ -279,7 +286,7 @@ render_help :: (root: *Command_Spec, path: [] string, color: bool) -> string {
 
     for spec.subcommands {
         array_add(*labels, ifx color then tprint("%1%2%3", ANSI_LITERAL, it.name, ANSI_RESET) else it.name);
-        array_add(*widths, it.name.count);
+        array_add(*widths, column_count(it.name));
         array_add(*descriptions, it.about);
         array_add(*sections, 2);
     }

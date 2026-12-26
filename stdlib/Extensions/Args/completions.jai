@@ -193,6 +193,14 @@ zsh_text :: (text: string) -> string {
     return escaped;
 }
 
+// The name of a value: a `:` ends it unless it is escaped.
+zsh_message :: (text: string) -> string {
+    escaped := replace(text, "\\", "\\\\",, temp);
+    escaped = replace(zsh_text(escaped), ":", "\\:",, temp);
+
+    return escaped;
+}
+
 zsh_value_action :: (option: Option_Spec) -> string {
     if option.choices.count return tprint("(%)", join(..option.choices, " ",, temp));
     if wants_files(option) return "_files";
@@ -214,8 +222,8 @@ zsh_script :: (root: *Command_Spec) -> string {
         for option: accepted_options(visit) {
             if takes_value(option) {
                 action := ifx option.kind == .LIST then "*" else "";
-                if option.short print(*out, "        '%-%+[%]:%:%' \\\n", action, short_text(option.short), zsh_text(option.help), value_label(option), zsh_value_action(option));
-                print(*out, "        '%--%=[%]:%:%' \\\n", action, option.long, zsh_text(option.help), value_label(option), zsh_value_action(option));
+                if option.short print(*out, "        '%-%+[%]:%:%' \\\n", action, short_text(option.short), zsh_text(option.help), zsh_message(value_label(option)), zsh_value_action(option));
+                print(*out, "        '%--%=[%]:%:%' \\\n", action, option.long, zsh_text(option.help), zsh_message(value_label(option)), zsh_value_action(option));
             } else {
                 action := ifx option.kind == .COUNT then "*" else "";
                 if option.short print(*out, "        '%-%[%]' \\\n", action, short_text(option.short), zsh_text(option.help));
@@ -229,7 +237,7 @@ zsh_script :: (root: *Command_Spec) -> string {
 
         for visit.spec.positionals {
             spec_action := ifx wants_files(it) || !it.choices.count then "_files" else zsh_value_action(it);
-            print(*out, "        '%:%:%' \\\n", ifx it.kind == .LIST then "*" else "", value_label(it), spec_action);
+            print(*out, "        '%:%:%' \\\n", ifx it.kind == .LIST then "*" else "", zsh_message(value_label(it)), spec_action);
         }
 
         if visit.spec.subcommands.count {

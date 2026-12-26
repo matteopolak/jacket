@@ -76,7 +76,20 @@ first_difference :: (a: string, b: string) -> s64 {
     return min(a.count, b.count);
 }
 
+Clock :: struct {
+    start: string; @value=HH:MM
+    größe: string;
+    name: string;
+}
+
+CLOCK_HELP :: Args.Help(Clock).{ about = "Sets a clock." };
+
 main :: () {
+    // In zsh a `:` ends a value's name, so one inside the name is escaped.
+    clock := Args.completions(Clock, CLOCK_HELP, .ZSH, "clock");
+
+    expect(contains(clock, "[]:HH\\:MM: '"), tprint("a value named HH:MM keeps its name: %", clock));
+
     for completion_outputs() {
         expected := golden(it.name);
         if it.text != expected {
