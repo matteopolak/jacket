@@ -420,7 +420,6 @@ Environment variables:
 | `JACKET_TEST_RUNNER` | set for tests run with `--runner`: its words, one per line |
 | `JACKET_TEST_TARGET_ARGS` | set for tests of another target: its `-os`, `-cpu` and `-target` options, one per line |
 | `JAIC_STDLIB` | the standard library to use |
-| `TMPDIR` | the work folder |
 | `JACKET_TEST_DEPS_DIR` | the [dependency store](#dependency-store) |
 | `JACKET_TEST_DLLS` | a path list of folders whose `.dll` files are hard-linked next to every native test program (how a Windows test finds `SDL3.dll`, or a replacement `opengl32.dll`) |
 
@@ -441,7 +440,7 @@ Target filters, cross-target skips and runner routing use the final compiler arg
 
 ## How a test run works
 
-Per root, `jacket` writes `tests.jai` (one `#load` per unit test file) into a work folder under the temp directory and compiles it:
+Per root, `jacket` writes `tests.jai` (one `#load` per unit test file) into the [output folder](output-folder.md), under `run/<id>/test`, and compiles it:
 
 ```
 jaic tests.jai -quiet [-os/-cpu/flags] [-import_dir ROOT_PARENT] -exe tests +Extensions/Testing/Discovery
