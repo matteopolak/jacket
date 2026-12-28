@@ -1,5 +1,229 @@
 # Changelog
 
+## [Unreleased]
+
+### Highlights
+
+- Over a thousand fixes, with better security, robustness and error messages across the compiler, libraries and tools.
+- Checking, compiling and compile-time code are faster and use less memory, and the language server rechecks less after an edit.
+- The language has a full [specification](docs/spec/README.md), and stricter checks catch many more mistakes.
+- `jacket dep add` adds over 50 C and C++ libraries, such as SDL3, ImGui and Box2D, at any version ([recipes](docs/tools/recipes.md)).
+- `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios` makes an `.app`.
+- Unoptimized builds use jaic's own `direct` backend. The Cranelift and TPDE backends are gone.
+- `#asm` takes every x86-64 instruction up to AVX-512, and `#asm ARM64 { }` holds arm64 instructions.
+- In a cross build a plain `#run` describes the target, and `#run,host` the machine that builds.
+- The Jacket editor example has docked panes, splits, a terminal, completions, diagnostics and rename.
+- `Extensions/UI` has trees, tabs, split views, a command palette, text editing views and nine colour themes.
+- `Extensions/Http` has cookies, safe folder serving and a client that runs in web pages.
+- `jacket doc` sites come with a working playground, and the guide is rewritten.
+
+### Added
+
+#### Language and compiler
+
+- `struct #align N` and `union #align N` align the whole type.
+- `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too.
+- `jaic -module_units -cache <dir>` rebuilds an optimized program by optimizing only the folders an edit changed.
+- Compile-time debugging steps by statement and shows columns, and debuggers see what a procedure returns.
+- `Code_Block` has `parent` and `owning_statement`, and a call's `arguments_sorted` follows the parameters.
+- An unnamed `enum` in a struct or procedure puts its members in that scope.
+- `using Some_Enum;` in a struct brings in the members of the enum.
+- Shifts accept the `,small` modifier.
+- Overloads of `operator &&` and `operator ||` are called.
+
+#### Targets
+
+- `Extensions/iOS_App` starts a UIKit app with a Metal layer. `Extensions/UI`, `Terminal` and `WebGPU` compile for iOS without windows.
+- `-backend direct` builds for arm64 Android, and `Extensions/UI` compiles there without `run_app`.
+- Release archives include FreeType and HarfBuzz for WebAssembly builds.
+- `JACKET_TARGET` sets the target of plain `jacket` commands, such as MinGW-w64 on a Windows machine without Visual Studio. (#122, @Shadoware)
+- A guide covers building games for the Steam Deck.
+
+#### Standard library
+
+- `Extensions/Storage` saves a program's settings and save games, natively and in web pages. (#117, @max3a3)
+- `Extensions/Io` sends and receives UDP.
+- `Extensions/Terminal` is a terminal emulator without a window, and `terminal_view` in `Extensions/UI` shows a session.
+- `Extensions/UI` docks draw panes as rounded panels, tabs drag between strips, and Tab moves keyboard focus.
+- `Extensions/Allocators` has `Object_Pool`, `Handle_Pool`, `Offset_Allocator` and `rpmalloc2_allocator` ([allocators](docs/extensions/allocators.md)).
+- `Extensions/File` has `trash`, `standard_input` and single key presses with `read_key`.
+- `Extensions/Digest` has `CRC64`, and `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`.
+- `Extensions/WebGPU` has `Frame_Queue` to pace frames, and `webgpu_create_surface` works in the browser.
+- `Extensions/Testing`'s `expect` and `require` format their message.
+- `set_close_handler` lets a program ask before its first window closes.
+- `Extensions/Text` finds the first or last byte that is not one of those given, with `find_not` and `find_last_not`.
+
+#### Bindings
+
+- A library from `jacket dep add` is imported as `Extensions/Bindings/<Name>`. Releases ship the default versions already built.
+- `JACKET_RECIPES` names a folder of your own library recipes.
+- `jacket dep sync --target` builds a library's bindings for another system or CPU.
+- `Bindings_Generator` reads C++ headers that wrap a C or Objective-C library, and binds more macros.
+
+#### Tools and editors
+
+- `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
+- `jailint` has `unportable_run` and `unportable_asm`, which report code another machine or CPU cannot build.
+- `jacket doc` sites get a working playground with no setup; `--no-playground` leaves it out.
+- `jacket build` and `jacket run` keep the incremental cache in folders without a `jacket.toml`.
+- A `[[test.setup]]` entry can `check` its outputs, or rebuild them with `every-run = true`.
+
+#### Examples
+
+- `mirror` synchronises two folders, and `inventory` is a gRPC service and client.
+- A chess game with a computer opponent, and a software renderer that draws glTF models.
+- The engine reads game controllers on Linux, with rumble, and saves timeline clips as `.anim` files.
+
+### Changed
+
+#### Language and compiler
+
+- **Breaking:** `-backend tpde`, the Cranelift backend and their `Build_Backend` members are removed; use `-backend direct`.
+- **Breaking:** a plain `#run` in a cross build describes the target, `cpuid` included; use `#run,host` for this machine.
+- **Breaking:** a `#run,host` that cannot run is an error, and `JAIC_NO_HOST_TWIN` is gone.
+- **Breaking:** each `#run` starts with empty temporary storage and the context the outermost `#run` started with.
+- **Breaking:** each `#run` starts with the initial value of every global that is not `#no_reset`.
+- **Breaking:** a global's initial value cannot read a variable or `context`; use `#run`.
+- **Breaking:** `` `defer `` in a nested block of a macro is an error.
+- **Breaking:** a struct literal value without a name is an error after a named one.
+- **Breaking:** `using` in a struct on anything but a struct or an enum is an error.
+- **Breaking:** `#asm` runs each written instruction, natively too: SHA without SHA-NI now faults. (#115, @nasstymatt)
+- **Breaking:** `#asm` for another CPU is an error, and AVX-512ER and eighteen spellings no processor has are removed.
+- **Breaking:** `#code,typed` typechecks its expression where it is written, and `#code,null` has no `.type`.
+- **Breaking:** `size_of` and `align_of` take a type: write `size_of(type_of(x))` for a value.
+- **Breaking:** structs compare with `==` only through `operator ==`.
+- **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.
+- **Breaking:** a call before a later overload declared in the same body is an error.
+- **Breaking:** unused local constants and structs are checked, and statements in struct bodies are errors.
+- **Breaking:** converting a procedure to a pointer other than `*void` is an error.
+- **Breaking:** an enum needs a cast to become a 128-bit number.
+- **Breaking:** `#if ==` rejects repeated cases and cases of another type.
+- **Breaking:** `using,only` rejects names that its module, enum or struct does not have.
+- **Breaking:** an assignment has no value, so `a = b = c` is an error. (#123, @Shadoware)
+- **Breaking:** more mistakes are errors, like `x / 0`, `if x;` and unknown `#library` flags.
+- **Breaking:** `#type_info_none` on a variable or a struct member is an error.
+- `Module.name` for a name declared under `#scope_module` now warns (`module-private-name`).
+- A `for` range end without a type takes the other's: `for cast(u16) 3..5` counts in `u16`.
+- `>>,logical` and `>>=,logical` shift in zeros, whatever the sign of the type.
+- Compile-time code for another OS reads files and clocks, takes locks and starts processes.
+- Checking, compiling and interpreting programs take fewer instructions and less memory.
+
+#### Standard library
+
+- **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
+- **Breaking:** `Extensions/Pty` is now `Extensions/Terminal`'s `Child` API: `open_session` is `open_child`, and so on.
+- **Breaking:** `RadixSort` is removed. `Extensions/Digest`'s `CRC64` replaces `Crc`.
+- **Breaking:** `meow_hash` builds only for x64. `Extensions/Digest`'s `meow` runs everywhere.
+- **Breaking:** module parameters no public code uses are gone from `Android`, `Float16`, `Print_Color`, `Sound_Player`, `Thread`, `dxc_compiler` and `rpmalloc`.
+- **Breaking:** `Testing.run_tests` runs `.{ name, run }` cases, and `expect` and `require` take `loc` by name.
+- **Breaking:** `Extensions/UI` highlight procedures also take `line_start` and `data`.
+- **Breaking:** on Windows, the enums of nine C libraries, such as `SDL`, are `s32` except flags; `ImGui`'s flags are `u32`.
+- **Breaking:** Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
+- **Breaking:** `MojoShader` has no HLSL compiler, assembler or preprocessor.
+- **Breaking:** `d3d12` methods that return a struct return it by value, without `__ret`.
+- **Breaking:** four `CAMetalLayer` properties, such as `presentsWithTransaction`, are procedures of `Metal` that take the layer.
+- **Breaking:** `GL_Procedures` has no version members, `GLhandleARB` is `u32` on Linux and Windows, and `khronos_boolean_enum_t` is signed on Windows.
+- **Breaking:** `Curl` on Linux has an opaque `FILE`, and `SDL` drops five `SDL_HINT_` constants and the headers' build settings.
+- **Breaking:** on ARM, `X11`'s wide character pointers are `*s32`; on x86 and ARM, `xxHash` lengths are `u32`.
+- `jacket dep add` also changes the version that modules such as `Curl`, `GL`, `Metal`, `SDL`, `Vulkan` and `X11` give.
+- `Metal` is generated from Apple's metal-cpp, on any system.
+- `free_package` moved from `Extensions/Assets` to `Extensions/Archive`.
+- `Extensions/Text` searches faster backwards, in short texts and for a needle used once.
+
+#### Tools and editors
+
+- **Breaking:** `jacket doc` fails on a failing `console` command unless its block says `fails` or `warns`.
+- The language reference is now the [specification](docs/spec/README.md), reorganized by topic, with keyword, directive and operator indexes.
+- The guide is rewritten, with a new chapter on windows, input and drawing.
+- `LICENSE-EXCEPTION` now covers sites made with `jacket doc` and the page and scripts of web builds: any license works.
+- Generating bindings uses the machine's libclang, which releases no longer ship.
+- `jacket migrate` rewrites imports of moved modules and their renamed names.
+- `jacket new` and `init` start a git repository outside one; `--no-git` leaves it out.
+- `jacket run` lists a build's several programs instead of running the last; `--bin` picks one.
+- The language server rechecks less after edits, and not at all for blank lines or comments.
+
+### Fixed
+
+#### Language and compiler
+
+- Builds with `-cache` no longer reuse constants, types or procedures after a file, variable or build option changed.
+- A program builds to the same bytes from a warm cache, on Windows and with any number of threads.
+- Programs that use Objective-C libraries link to the same bytes every time.
+- `#no_reset` and `#program_export` after a `}` on the same line apply to the declaration that follows.
+- Expressions such as `n + pointer`, `ifx` without `then` and `a[f()], x = 1, 2` evaluate their parts once.
+- Constant folding agrees with run time for high-bit integers, `float32`, wide shifts and casts to `bool`.
+- `#run` results keep pointers into heap blocks and past an array's end, and the text of distinct string types.
+- C calls pass aligned, packed and float structs as C does on x86-64, i686 and arm64.
+- `#insert` replacements and macros handle `return`, `remove`, backticks and named results.
+- Every `#modify` block runs, and an error inside one is reported at its line.
+- A `defer` no longer sees variables declared below it, and call arguments run in the order written.
+- macOS arm64 programs with over 8 MiB of constants no longer crash or fail to build.
+- macOS programs and compile-time code open system frameworks by their relative paths. (#116, @diimdeep)
+- A `$$v: u64` parameter no longer accepts a type or procedure, so an overload taking a `Type` is chosen. (#118, @DeliciousLines)
+- Invalid memory accesses and endless recursion in compile-time code are reported instead of crashing the compiler.
+- Many more errors say why and suggest a fix.
+- The error for `a = b = c = 12` shows `a, b, c = 12;`.
+
+#### Standard library
+
+- Postgres pools no longer pass settings, locks, statements or notifications from one borrower to the next.
+- Postgres login checks that the server knows the password, and `sslmode=verify-ca` needs a root certificate.
+- Postgres typed queries get nullable columns right with `rollup`, `union`, outer joins and CTEs; run `prepare` again.
+- `Extensions/Tls` checks certificate names strictly and refuses client certificates revoked by `crl_pem`.
+- `Extensions/Http` servers drop slow clients, limit what clients make them hold, and refuse bad HTTP/2 requests.
+- The `Extensions/Http` client handles early answers, redirects and transfer codings correctly.
+- `Extensions/Io` no longer reaches a reused socket, or keeps state in a fiber's temporary or arena memory.
+- `Extensions/Web` templates refuse `javascript:` URLs and unsafe attributes.
+- `Extensions/Archive` refuses links that leave the folder, and reads and writes more ZIP and TAR files.
+- `delete_directory_tree` no longer empties what a link points to.
+- A program no longer inherits the files, sockets and pipes its parent has open, which kept ports taken.
+- Running out of memory is reported instead of crashing in string, sort, file and hash map procedures.
+- `Regex` searches no longer take quadratic time or hundreds of megabytes, and threads can share a pattern.
+- JSON, TOML, Protobuf, CSV and time parsing reject bad input and handle values that contain themselves.
+- Floats from 2^53 up to 10^17 print their value, not ten or a hundred times it.
+- `Thread_Group` no longer loses work at shutdown or when a worker stops.
+- On X11, text arrives in any script, with dead keys and compose sequences, and keys no longer stick.
+- `GetRect` text inputs, sliders, dropdowns, subwindows and scrollbars behave correctly.
+- `Extensions/UI` text is sharper, windows keep drawing after a resize, and idle programs on macOS sleep.
+- Files, images and audio work with long and non-ASCII Windows paths.
+- Android apps survive recreated activities and lost windows, and `print` and `log` write to logcat.
+- On Windows, moving the pointer over a window no longer fails with a cast overflow. (#113, @max3a3)
+- In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding. (#112, @max3a3)
+- In the browser, a resized canvas updates `webgpu_canvas_size` and appears in `get_window_resizes`. (#111, @max3a3)
+- `File.close` releases the file's lock right away, even while a child process is starting.
+- `Image.decode_ico` returns an error for icons with impossible sizes, and `File.glob_match` is fast with many `**`.
+
+#### Bindings
+
+- On Windows, `SDL` types have the right layouts, and `ImGui` destructors link.
+- `Bindings_Generator` keeps C's values for grouped macros, constant arrays and negative casts.
+- `Bindings_Generator` takes the built-in headers of the libclang it loads, not those of another installed Clang.
+
+#### Tools and editors
+
+- `jacket dep` no longer deletes uncommitted edits, branches, stashes or another project's clone.
+- `jacket clean` no longer deletes your own files in cache or output folders.
+- `jacket upgrade` and `jacket toolchain add` survive interruption and running twice at once.
+- `jaic` never overwrites a source file it read or a `<name>.o` you keep.
+- `jailint --fix` no longer breaks code, changes what it does or drops comments.
+- `jailint` no longer reports a loop that frees each element, or a field of each, as a double free. (#121, @jonasgf)
+- `jaifmt` never leaves a file half written.
+- Rename, extract and inline are refused where they would change what code does.
+- The language server matches a fresh check after an edit and no longer stalls under continuous requests.
+- `jacket test` finds tests in more files, and `--accept` no longer passes a program a signal ended.
+- gdb and lldb show globals by name, anonymous struct members, and `u8` and `s8` as numbers.
+- After `jacket build --target web`, the suggested server is `npx serve`: Python's can fail on Windows. (#119, @jiixing)
+- In playgrounds of `jacket doc` sites, the editor finds the site's own modules instead of marking their imports as errors.
+- Line numbers of small examples in `jacket doc` pages line up with the code.
+
+#### Examples
+
+- The engine editor's Play uses the game's camera and passes it keys and mouse; Stop restores the editor's camera. (#120, @max3a3)
+- The engine and Jacket editors ask before dropping unsaved changes or overwriting a file changed outside.
+- The engine no longer crashes or corrupts memory when destroying, duplicating or reloading games and entities.
+- Engine clients reconnect to a restarted server, and a malformed packet no longer stops either side.
+- The kvdb example no longer loses records after a failed write or a damaged log.
+
 ## [0.47.0] - 2026-12-19
 
 Happy holidays!
@@ -48,7 +272,7 @@ Happy holidays!
 #### Targets
 
 - `-os android` builds for arm64 and x86-64 Android, and `jacket build --target android` writes an APK.
-- `-backend direct` is our own unoptimized code generator for x86-64, arm64 and wasm ([direct backend](docs/maintainers/native/direct-backend.md)).
+- `-backend direct` is our own unoptimized code generator for x86-64, arm64 and wasm.
 - `jacket build --target web` builds a wasm32 program with its page; `--target web64` uses Memory64.
 - `Input` reads keys, text and wheel from the page's canvas on wasm.
 - FreeType works in wasm32 and wasm64 programs, and a wasm build links C libraries built for its memory width.
@@ -93,7 +317,7 @@ Happy holidays!
 - `Spatial`'s `deinit` is now `free`.
 - `Extensions/Unicode_Text` is `Extensions/Unicode`, and its `Unicode_Text_*` types are `Unicode_*`.
 - `Extensions/Time`'s `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
-- `Extensions/UI` replaces `begin_frame`, `end_frame`, `key` and `state` with `mount`, `frame`, signals and handlers ([ui-reactive](docs/stdlib/ui-reactive.md)).
+- `Extensions/UI` replaces `begin_frame`, `end_frame`, `key` and `state` with `mount`, `frame`, signals and handlers ([ui-reactive](docs/extensions/ui-reactive.md)).
 - `Extensions/SDL3` is generated by `Bindings_Generator`, with SDL's documentation.
 
 #### Tools and editors
@@ -213,7 +437,7 @@ Connections reach servers on any address family.
 ### Highlights
 
 - `jailsp` compiles on worker threads, so inlay hints update 14 ms after a keystroke in a 150,000-line project.
-- Linux x86-64 releases include the TPDE backend: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/maintainers/native/tpde-backend.md)).
+- Linux x86-64 releases include the TPDE backend: a 60,000-line build takes 365 ms, 35% less than LLVM.
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
 - New directives: `#dynamic_specialize` and `$loc := #caller_location` defaults.
 - `#deprecated`, `#place` and prefix `<<p` warn at each use and name the replacement.
@@ -228,7 +452,7 @@ Connections reach servers on any address family.
 
 #### Language and compiler
 
-- `-backend tpde` ships in Linux x86-64 releases: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/maintainers/native/tpde-backend.md)).
+- `-backend tpde` ships in Linux x86-64 releases: a 60,000-line build takes 365 ms, 35% less than LLVM.
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` use Cranelift instead of falling back to LLVM.
 - `#dynamic_specialize` and `$loc := #caller_location` defaults are supported.
 - A procedure type's parameter can default to `#caller_location`; a call can omit a defaulted parameter after a variadic one.
@@ -408,10 +632,10 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 ### Highlights
 
-- Every standard library API and [language reference](docs/language) rule links the [public code or talk](docs/sources/README.md) it comes from.
+- Every standard library API and [language reference](docs/spec) rule links the [public code or talk](docs/sources/README.md) it comes from.
 - Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind`.
 - `return,invoker`, `defer,scope(s)` and `body_scope` replace backtick forms, which now warn; `jacket migrate` rewrites them.
-- Built with `--features tpde`, `-backend tpde` writes unoptimized Linux programs with codegen twice as fast ([TPDE](docs/maintainers/native/tpde-backend.md)).
+- Built with `--features tpde`, `-backend tpde` writes unoptimized Linux programs with codegen twice as fast.
 - `Windows`, `POSIX`, `GL`, `Vulkan`, `SDL`, `X11`, Android and the other bindings are generated from pinned headers.
 - Compiles use less time and memory: standard library constants are parsed only when used.
 
@@ -972,7 +1196,7 @@ Fixes for compile-time code, runners and linking on other targets.
 - Cross and bare-metal builds find their linker, sysroot and builtins on their own and print where each came from.
 - `jacket toolchain add` fetches a pinned Linux sysroot or builds compiler-rt builtins; it is the only command that downloads.
 - The docs site has a playground with compile options, hover information and go to definition.
-- New allocators for `context.allocator` in `Extensions`: `Mimalloc`, `Tlsf`, `Frame_Arena` and `Stack_Allocator` ([docs](docs/extensions/tlsf.md)).
+- New allocators for `context.allocator` in `Extensions`: `Mimalloc`, `Tlsf`, `Frame_Arena` and `Stack_Allocator` ([docs](docs/extensions/allocators.md)).
 - `jaic`, `jailsp` and `jailint` build for 32-bit hosts such as `i686-unknown-linux-gnu`.
 
 ### Breaking changes
@@ -1020,11 +1244,11 @@ Fixes for compile-time code, runners and linking on other targets.
 
 ### Highlights
 
-- New targets: WebAssembly (`wasm32-wasi`), i686, ARMv7, s390x and PowerPC64 Linux; `ARCHITECTURE` tells them apart ([targets](docs/maintainers/compiler/targets.md)).
+- New targets: WebAssembly (`wasm32-wasi`), i686, ARMv7, s390x and PowerPC64 Linux; `ARCHITECTURE` tells them apart ([targets](docs/book/other-targets.md)).
 - Bare-metal AArch64, Cortex-M and AVR (Arduino Uno): `OS == .NONE`, volatile accesses, interrupt and section notes ([embedded](docs/targets/embedded.md)).
 - `jacket build|run|test --target NAME` builds and runs on a target, board or `[target.NAME]` table; `jacket targets` lists them.
 - New lint rules, off by default: `freestanding` and `narrow_pointers`.
-- A new guide: [other targets](docs/guides/other-targets.md), from WebAssembly to the Arduino Uno.
+- A new guide: [other targets](docs/book/other-targets.md), from WebAssembly to the Arduino Uno.
 - `jacket doc` renders GitHub alerts, and runs guides' `console` blocks, failing on drift and showing their colours.
 
 ### Breaking changes
@@ -1254,7 +1478,7 @@ Faster leak reports, Csv, Json trees and language server, plus fixes to here-str
 
 ### New
 
-- `jailint` finds use-after-free, double frees, returned local addresses and pointers into arrays that may grow, inferred across calls with no annotations. Strict mode (`[lint.lifetimes] mode = "strict"`) also reports what may happen on one path; the [memory safety guide](docs/guides/memory-safety.md) shows both.
+- `jailint` finds use-after-free, double frees, returned local addresses and pointers into arrays that may grow, inferred across calls with no annotations. Strict mode (`[lint.lifetimes] mode = "strict"`) also reports what may happen on one path; the [memory safety guide](docs/book/memory-safety.md) shows both.
 - `Extensions/Protobuf` turns `.proto` files into Jai types at compile time, with binary and JSON encoding; passes Google's conformance suites.
 - `jacket doc` documents any library, configured by `[doc]` in `jacket.toml`, with a new site: guides, tools and lint rule pages, runnable examples, search.
 - Building docs runs every example and fails on one that breaks.
@@ -2427,7 +2651,7 @@ Programs get checked more thoroughly: `print` format strings, null pointers, not
 
 ### Highlights
 
-- Auto-import: type part of a name you haven't imported and accept it; the `#import` or `#load` is added. See [auto-import](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/language-server.md#auto-import-completion).
+- Auto-import: type part of a name you haven't imported and accept it; the `#import` or `#load` is added. See [auto-import](https://github.com/matteopolak/jacket/blob/main/docs/editors/language-server.md#feature-list).
 - A new `jai.toml` names a project's build files and module folders when they can't be inferred.
 - Number constants must fit their type: `x: u32 = -1;` and `cast(u8) 300` are errors.
 - `print` handles negative numbers in other bases, rounding, `Inf`/`NaN` and unnamed enum values correctly.
@@ -2485,7 +2709,7 @@ See [build options](https://github.com/matteopolak/jacket/blob/main/docs/metapro
 - New `Extensions/WebGPU` module: one program draws in a window on macOS, Linux and Windows, and in the playground's new **Render** pane. See [WebGPU](https://github.com/matteopolak/jacket/blob/main/docs/extensions/webgpu.md).
 - Release archives ship the WebGPU library; nothing else to install.
 - New examples: a triangle, a ray marcher and a compute shader.
-- `jaic build -os wasm` programs can use threads. See [threads in WASI builds](https://github.com/matteopolak/jacket/blob/main/docs/targets/wasm-target.md#green-threads).
+- `jaic build -os wasm` programs can use threads.
 - The playground tour has four new stops, and VS Code highlights `#string WGSL`, `GLSL`, `SQL` and `JSON` bodies.
 - The extension is listed as **Jai Toolchain** on the VS Code Marketplace.
 

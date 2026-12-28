@@ -11,17 +11,22 @@ modules = ["stdlib"]
 #   tool builds with its own flags.
 # - tests/lint: each rule's bad cases, which must trigger it.
 # - tests/spec/negative: language-rule violations that must fail to compile.
+# - editors/vscode/test/grammar: highlighter inputs, written with their assertions under each line.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: formatter golden inputs, whose code is only there to be
 #   formatted.
 # - tests/fixtures/debug-compile-time and unit-cache: programs a debugger or a unit store reads, with
 #   variables nothing uses and private names nothing refers to on purpose.
 # - fuzz: fuzzer seeds and byte-exact regressions, many deliberately broken.
 # - docs/book/calculator/fails: versions of the book's calculator that must fail to compile.
+# - docs/examples/projects/lint and memory-safety: the book shows what the linter reports about them.
 exclude = [
     ".claude/**",
     "tests/corpus/negative/**",
     "tests/lint/**",
+    "docs/examples/projects/lint/**",
+    "docs/examples/memory-safety/**",
     "tests/spec/negative/**",
+    "editors/vscode/test/grammar/**",
     "stdlib/**/tests/negative/**",
     "stdlib/**/tests/driven/**",
     "tests/fixtures/debug-compile-time/**",
@@ -41,6 +46,8 @@ max-complexity = 100
 shadowed_local = "warn"
 lossy_xx = "warn"
 neg_cmp_float = "warn"
+unportable_run = "warn"
+unportable_asm = "warn"
 large_stack_array = "warn"
 todo_marker = "warn"
 detached_doc_comment = "warn"
@@ -100,11 +107,28 @@ rules = { compiler = "warn" }
 paths = ["tests/**", "benchmarks/**", "stdlib/**/tests/**"]
 rules = { manual_memcpy = "allow", manual_array_find = "allow", useless_format = "allow", unsigned_range_end_minus_one = "allow", useless_resizable = "allow", shift_overflow = "allow", format_push_string = "allow" }
 
+# Tests reach into the module they test as `Module.name`. The Gamepad test reaches into a module nested beside it.
+[[lint.overrides]]
+paths = ["tests/**", "stdlib/Gamepad/tests/input-mapping.jai"]
+rules = { module-private-name = "allow" }
+
+# Its negative programs are what the compiler's warnings are tested on.
+[[lint.overrides]]
+paths = ["tests/spec/negative/**"]
+rules = { module-private-name = "warn" }
+
 # These library tests check that deprecated backtick forms and `#target_features` still compile,
 # so the compiler's warnings about them are what the tests exercise.
 [[lint.overrides]]
 paths = ["stdlib/Basic/tests/macro-push-context.jai", "stdlib/Compiler/tests/context-cleanup-and-flags.jai", "stdlib/Print_Color/tests/windows-console.jai", "stdlib/Extensions/SIMD/tests/cpu-dispatch.jai"]
 rules = { compiler = "allow" }
+
+# These test what a plain `#run` can call when it describes another system, so they make the
+# calls the rule warns about. The Autorun test passes names picked by `#if OS` to its runs,
+# which a `#run,host` cannot take.
+[[lint.overrides]]
+paths = ["tests/compiler/targets/compile-time-file-read.jai", "tests/compiler/targets/compile-time-process.jai", "tests/fixtures/host-runs/cross-target-*.jai", "tests/fixtures/host-runs/cross-target-only-files/**", "tests/fixtures/target-runs/**", "stdlib/Autorun/tests/basics.jai"]
+rules = { unportable_run = "allow" }
 
 # The freestanding runtime defines `memcpy` and `memmove` themselves, so their loops cannot call it.
 [[lint.overrides]]
@@ -126,6 +150,9 @@ portable = ["stdlib/**"]
 # Android (the compiler checks Linux, macOS and Windows; Android has no target of its own).
 "stdlib/Android/**" = []
 "stdlib/Extensions/Android_App/**" = []
+# iOS (the compiler checks Linux, macOS and Windows; iOS has no target of its own there).
+"stdlib/Extensions/iOS_App/**" = []
+"stdlib/internal/runtime/os-log/**" = []
 "stdlib/Toolchains/Android/**" = []
 # WebAssembly only.
 "stdlib/internal/wasi-runtime/**" = []
@@ -137,13 +164,24 @@ portable = ["stdlib/**"]
 "stdlib/linux_build/**" = []
 # Linux on ARM64 only.
 "stdlib/internal/bindings/linux-arm64-kernel/**" = []
-# Android only (its native-app glue).
+# Android only (its native-app glue and later socket calls).
 "stdlib/internal/bindings/android-commands/**" = []
+"stdlib/internal/bindings/android-random/**" = []
+"stdlib/internal/bindings/android-netdb/**" = []
+# x64 only: the hash lives in the registers of the caller's x86 `#asm` blocks.
+"stdlib/meow_hash/*.jai" = ["x64"]
+"stdlib/internal/hash/meow-lanes.jai" = ["x64"]
+# A formatter fixture and an editor screenshot that hold x86 `#asm`; no build compiles them.
+"crates/jaic-cli/tests/formatter_headers/cases.jai" = ["x64"]
+"editors/vscode/test/screenshots/workspace/simd.jai" = ["x64"]
 # Unix.
 "stdlib/POSIX/**" = ["linux", "macos"]
+"stdlib/internal/files/open-stream/**" = ["linux", "macos"]
+"stdlib/internal/net/close-on-exec/**" = ["linux", "macos"]
 # Linux.
 "stdlib/Linux/**" = ["linux"]
 "stdlib/X11/**" = ["linux"]
+"stdlib/internal/bindings/clipboard-x11/**" = ["linux"]
 "stdlib/Extensions/Io_Uring/**" = ["linux"]
 # macOS.
 "stdlib/macOS/**" = ["macos"]
@@ -151,7 +189,9 @@ portable = ["stdlib/**"]
 "stdlib/Objective_C/**" = ["macos"]
 "stdlib/internal/bindings/nsgl/**" = ["macos"]
 "stdlib/internal/bindings/objc-api/**" = ["macos"]
-"stdlib/internal/bindings/inotify/**" = ["linux"]
+"stdlib/internal/bindings/objc-stub/**" = ["macos"]
+"stdlib/internal/bindings/apple-toolchain/**" = ["linux", "macos"]
+"stdlib/internal/thread/native-macos.jai" = ["macos"]
 "stdlib/internal/bindings/posix/**" = ["linux", "macos"]
 # The per-system halves of modules that pick one with `#if OS ==`.
 "stdlib/File_Utilities/filesystem.jai" = ["linux", "macos"]
@@ -203,8 +243,10 @@ portable = ["stdlib/**"]
 "stdlib/Windows_Resources/setup-discovery.jai" = ["windows"]
 "stdlib/Windows_Resources/transactions.jai" = ["windows"]
 "stdlib/internal/bindings/wgl/**" = ["windows"]
+"stdlib/internal/bindings/directsound/**" = ["windows"]
 "stdlib/internal/bindings/dxc-wide/**" = ["windows"]
 "stdlib/internal/bindings/windows-api/**" = ["windows"]
+"stdlib/internal/bindings/winsock/**" = ["windows"]
 # Windows.
 "stdlib/Windows/**" = ["windows"]
 "stdlib/d3d11/**" = ["windows"]
@@ -237,14 +279,17 @@ blank-line-before-return = true # above a return in a longer body
 # Every Jai file the repository owns is formatted, except:
 # - tests/corpus: fixtures pinned by sha256 in tests/corpus/manifest.json, and negative cases
 #   that are deliberately malformed.
+# - editors/vscode/test/grammar: highlighter inputs, written with their assertions under each line.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: golden inputs, kept unformatted.
 # - tests/compiler/native/debug-info and tests/fixtures/debug-compile-time: the debugger tests set
 #   breakpoints at fixed line numbers.
 # - fuzz: seeds are fuzzer inputs (odd layout is the point, and the jaifmt target starts from
 #   them) and regressions are byte-exact reproducers.
+# - docs/examples/projects/lint: the book shows what the formatter and the linter report there.
 # - tests/lint bad.fixed.jai: the linter's fixer output, which its test compares byte for byte
 #   (a fix that empties a block leaves the braces on two lines).
-ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai"]
+# - bindings/any: the text a recipe gives, which CI compares byte for byte.
+ignore = ["bindings/any/**", "editors/vscode/test/grammar/**", "tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai", "docs/examples/projects/lint/**"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`
@@ -262,47 +307,79 @@ run = "tools/portable/build_portable.py"
 args = ["data"]
 mentions = ["portable-tests/zip/", "portable-tests/archive-fixtures/"]
 outputs = ["portable-tests/zip", "portable-tests/archive-fixtures"]
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the machine fixture data"
 run = "tools/portable/build_portable.py"
-args = ["data"]
+args = ["machine"]
 mentions = ["portable-machine/"]
 outputs = ["portable-machine/cpuid.bin"]
-env = { PYTHONPATH = "{project}/tools" }
+# The CPUID words of the processor the tests run on: `target/` may come from another one.
+every-run = true
 
+# Each suite fetches its own download, so a site that is down stops only the tests that read it.
 [[test.setup]]
 name = "the time zone data"
-run = "tools/portable/build_portable.py"
-args = ["data"]
+run = "tools/conformance/fetch.py"
+args = ["time"]
 mentions = ["time-conformance/"]
 outputs = ["time-conformance/vectors.bin", "time-conformance/zoneinfo"]
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
-name = "the published test vectors"
-run = "tools/portable/build_portable.py"
-args = ["data"]
-mentions = [
-    "utf8-conformance/",
-    "float-conformance/",
-    "deflate-conformance/",
-    "digest-conformance/",
-    "uuid-conformance/",
-    "time-text-conformance/",
-    "json-conformance/",
-]
-outputs = [
-    "utf8-conformance/cases.txt",
-    "float-conformance/shortest.txt",
-    "deflate-conformance/cases.txt",
-    "digest-conformance/xxhash.txt",
-    "uuid-conformance/format-cases.txt",
-    "time-text-conformance/cases.txt",
-    "json-conformance/cases.txt",
-]
-env = { PYTHONPATH = "{project}/tools" }
+name = "the UTF-8 test vectors"
+run = "tools/conformance/fetch.py"
+args = ["utf8"]
+mentions = ["utf8-conformance/"]
+outputs = ["utf8-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the float test vectors"
+run = "tools/conformance/fetch.py"
+args = ["float"]
+mentions = ["float-conformance/"]
+outputs = ["float-conformance/shortest.txt"]
+
+[[test.setup]]
+name = "the Deflate test vectors"
+run = "tools/conformance/fetch.py"
+args = ["deflate"]
+mentions = ["deflate-conformance/"]
+outputs = ["deflate-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the Digest test vectors"
+run = "tools/conformance/fetch.py"
+args = ["digest"]
+mentions = ["digest-conformance/"]
+outputs = ["digest-conformance/xxhash.txt"]
+
+[[test.setup]]
+name = "the Uuid test vectors"
+run = "tools/conformance/fetch.py"
+args = ["uuid"]
+mentions = ["uuid-conformance/"]
+outputs = ["uuid-conformance/format-cases.txt"]
+
+[[test.setup]]
+name = "the time text test vectors"
+run = "tools/conformance/fetch.py"
+args = ["time_text"]
+mentions = ["time-text-conformance/"]
+outputs = ["time-text-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the Json test vectors"
+run = "tools/conformance/fetch.py"
+args = ["json"]
+mentions = ["json-conformance/"]
+outputs = ["json-conformance/cases.txt"]
+
+[[test.setup]]
+name = "the pl_mpeg test vectors"
+run = "tools/conformance/fetch.py"
+args = ["pl_mpeg"]
+mentions = ["pl_mpeg-conformance/"]
+outputs = ["pl_mpeg-conformance/full_pel.m1v"]
 
 [[test.setup]]
 name = "the llhttp conformance cases"
@@ -310,7 +387,13 @@ run = "tools/conformance/http/fetch.py"
 mentions = ["llhttp-conformance/"]
 outputs = ["llhttp-conformance/cases.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the Regex differential cases"
+run = "tools/corpus/gen_regex_corpus.py"
+mentions = ["regex-differential/"]
+outputs = ["regex-differential/differential_cases.jai"]
+before-build = true
 
 [[test.setup]]
 name = "the generated Image cases"
@@ -318,7 +401,13 @@ run = "tools/conformance/image/generate.py"
 mentions = ["image-conformance/"]
 outputs = ["image-conformance/png_cases.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
+
+[[test.setup]]
+name = "the generated JPEG fixtures"
+run = "tools/conformance/image/generate_jpeg.py"
+mentions = ["fixtures/jpeg/fixtures.jai"]
+outputs = ["image-conformance/jpeg"]
+before-build = true
 
 [[test.setup]]
 name = "the CSV conformance data"
@@ -326,7 +415,6 @@ run = "tools/portable/build_portable.py"
 args = ["data"]
 mentions = ["csv-conformance/"]
 outputs = ["csv-conformance/csvs", "csv-conformance/json"]
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Pack conformance data"
@@ -334,7 +422,6 @@ run = "tools/conformance/pack/generate.py"
 mentions = ["pack-conformance/"]
 outputs = ["pack-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Ease reference tables"
@@ -342,7 +429,6 @@ run = "tools/conformance/ease/generate.py"
 mentions = ["ease-conformance/"]
 outputs = ["ease-conformance/cases.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Color reference tables"
@@ -350,7 +436,6 @@ run = "tools/conformance/color/generate.py"
 mentions = ["color-conformance/"]
 outputs = ["color-conformance/cases.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Linear conformance data"
@@ -358,7 +443,6 @@ run = "tools/conformance/stdlib/linear.py"
 mentions = ["linear-conformance/"]
 outputs = ["linear-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Geometry conformance data"
@@ -366,7 +450,6 @@ run = "tools/conformance/stdlib/geometry.py"
 mentions = ["geometry-conformance/"]
 outputs = ["geometry-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Tls host name conformance data"
@@ -374,7 +457,6 @@ run = "tools/conformance/stdlib/tls.py"
 mentions = ["tls-conformance/"]
 outputs = ["tls-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Spatial conformance data"
@@ -382,7 +464,6 @@ run = "tools/conformance/stdlib/spatial.py"
 mentions = ["spatial-conformance/"]
 outputs = ["spatial-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Noise conformance data"
@@ -390,7 +471,6 @@ run = "tools/conformance/stdlib/noise.py"
 mentions = ["noise-conformance/"]
 outputs = ["noise-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the SIMD conformance data"
@@ -398,7 +478,6 @@ run = "tools/conformance/stdlib/simd.py"
 mentions = ["simd-conformance/"]
 outputs = ["simd-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Basic word boundary comparison cases"
@@ -406,7 +485,6 @@ run = "tools/conformance/stdlib/word_boundary.py"
 mentions = ["word-boundary-conformance/"]
 outputs = ["word-boundary-conformance/expected.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Math numeric test program"
@@ -414,7 +492,6 @@ run = "tools/numerics/expected.py"
 mentions = ["math-conformance/"]
 outputs = ["math-conformance/numeric.jai"]
 before-build = true
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Unicode text conformance data"
@@ -430,7 +507,6 @@ outputs = [
     "unicode-conformance/BidiTest.txt",
     "unicode-conformance/BidiCharacterTest.txt",
 ]
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the archive conformance data"
@@ -438,7 +514,6 @@ run = "tools/portable/build_portable.py"
 args = ["data"]
 mentions = ["archive-conformance"]
 outputs = ["archive-conformance/zip", "archive-conformance/tar"]
-env = { PYTHONPATH = "{project}/tools" }
 
 # The sample models are a separate 1.1 GB download that only the tests tagged for them read.
 # `data` fetches the validator's data, and writes `.complete` last.
@@ -448,15 +523,14 @@ run = "tools/portable/build_portable.py"
 args = ["data"]
 mentions = ["gltf-conformance/validator"]
 outputs = ["gltf-conformance/validator/.complete"]
-env = { PYTHONPATH = "{project}/tools" }
 
 [[test.setup]]
 name = "the Debug native helper"
 run = "tools/developer_checks/build_developer_debug.py"
 below = "Debug"
-outputs = ["stdlib/Debug/debug-native/libdeveloper_tools_debug.*"]
+outputs = ["stdlib/Debug/debug-native/helper-sources.sha256"]
 root = "project"
-env = { PYTHONPATH = "{project}/tools" }
+check = ["--check"]
 
 # `jacket doc` with no path documents this. Patterns match module folders, as elsewhere here.
 [doc]
@@ -472,7 +546,7 @@ icon = "editors/vscode/images/icon.svg"
 repo = "https://github.com/matteopolak/jacket"
 since = "crates/jacket/src/doc/since.tsv"
 files = ["install.sh", "install.ps1"]
-console-files = ["docs/assets/readme/screens.md", "docs/tools/cli.md"]
+console-files = ["docs/assets/readme/screens.md", "docs/tools/cli.md", "docs/postgres/typed-queries.md", "docs/postgres/orm.md", "docs/postgres/migrations.md", "docs/postgres/schema.md", "docs/postgres/design.md"]
 
 # Doc comment examples are short; the extra blank lines make them airy.
 [doc.format]
@@ -496,6 +570,10 @@ color-dark = "oklch(77.12% 0.0876 210.7deg)"
 
 [doc.book]
 file = "docs/book/README.md"
+
+# Published from docs/spec by `python3 tools/spec/build.py --out target/spec` (tools/spec/build.py).
+[doc.spec]
+file = "target/spec/README.md"
 
 [[doc.section]]
 file = "docs/reference/tools.md"
@@ -540,7 +618,7 @@ modules = [
 name = "Data structures and sorting"
 modules = [
     "stdlib/Bit_Array", "stdlib/Bucket_Array", "stdlib/Hash_Table", "stdlib/Xar", "stdlib/Sort",
-    "stdlib/IntroSort", "stdlib/RadixSort", "stdlib/Extensions/Hash_Map",
+    "stdlib/IntroSort", "stdlib/Extensions/Hash_Map",
 ]
 
 [[doc.group]]
@@ -560,8 +638,8 @@ name = "Files and OS"
 modules = [
     "stdlib/File", "stdlib/File_Utilities", "stdlib/File_Watcher", "stdlib/Process",
     "stdlib/System", "stdlib/Clipboard", "stdlib/Command_Line", "stdlib/Simple_Package",
-    "stdlib/Extensions/Args", "stdlib/Extensions/System", "stdlib/Extensions/Assets", "stdlib/Extensions/Pty",
-    "stdlib/Extensions/File",
+    "stdlib/Extensions/Args", "stdlib/Extensions/System", "stdlib/Extensions/Assets", "stdlib/Extensions/Terminal",
+    "stdlib/Extensions/File", "stdlib/Extensions/Storage",
 ]
 
 [[doc.group]]
@@ -585,21 +663,21 @@ modules = [
     "stdlib/GL", "stdlib/Simp", "stdlib/GetRect", "stdlib/GetRect_LeftHanded",
     "stdlib/Window_Creation", "stdlib/Window_Type", "stdlib/Input", "stdlib/Keymap",
     "stdlib/Gamepad", "stdlib/Gamepad/SDL_Input_Map", "stdlib/Icon", "stdlib/Ico_File",
-    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/SDL3", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App",
-    "stdlib/Extensions/Image", "stdlib/Extensions/WebGPU", "stdlib/Extensions/Gltf", "stdlib/Extensions/Raylib",
+    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App", "stdlib/Extensions/iOS_App",
+    "stdlib/Extensions/Image", "stdlib/Extensions/WebGPU", "stdlib/Extensions/Gltf",
 ]
 
 [[doc.group]]
 name = "Audio and video"
 modules = [
-    "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis",
+    "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis", "stdlib/pl_mpeg",
     "stdlib/Extensions/Audio",
 ]
 
 [[doc.group]]
 name = "Compression and hashing"
 modules = [
-    "stdlib/Crc", "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Digest", "stdlib/lz4",
+    "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Digest", "stdlib/lz4",
     "stdlib/Extensions/Deflate", "stdlib/Extensions/Archive",
 ]
 
@@ -628,7 +706,7 @@ modules = [
 [[doc.group]]
 name = "Platform bindings"
 modules = [
-    "stdlib/Android/AAudio", "stdlib/Android/EGL", "stdlib/Android/Toolchain", "stdlib/Android",
+    "stdlib/Android/AAudio", "stdlib/Android/EGL", "stdlib/Android/GLES", "stdlib/Android/Toolchain", "stdlib/Android",
     "stdlib/Toolchains/Android", "stdlib/Toolchains/iOS", "stdlib/Toolchains/macOS",
     "stdlib/Linux", "stdlib/Windows", "stdlib/macOS", "stdlib/iOS", "stdlib/Objective_C",
     "stdlib/Objective_C/AppKit", "stdlib/POSIX", "stdlib/X11", "stdlib/Metal", "stdlib/Vulkan",
