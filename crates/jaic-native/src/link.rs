@@ -45,8 +45,30 @@ pub(super) enum LinkArg {
 /// by name, keeping each kind's order. GNU `ld` resolves an archive's references only against
 /// the inputs after it, and with `--as-needed` (Ubuntu's default) a `-lm` that comes first is
 /// dropped before the archive needs it; system libraries never need our archives.
-pub(super) fn order_link_groups(groups: &mut [Vec<LinkArg>]) {
-    groups.sort_by_key(|group| !group.iter().any(|arg| matches!(arg, LinkArg::File(_))));
+///
+/// Archives may need each other in any order, so with `groups_archives` two or more of them are
+/// one group, which the linker searches until nothing new resolves.
+pub(super) fn order_link_groups(groups: &mut Vec<Vec<LinkArg>>, groups_archives: bool) {
+    let has_file = |group: &[LinkArg]| group.iter().any(|arg| matches!(arg, LinkArg::File(_)));
+
+    groups.sort_by_key(|group| !has_file(group));
+
+    let files = groups.partition_point(|group| has_file(group));
+
+    if groups_archives && files > 1 {
+        groups.insert(files, vec![LinkArg::Option("-Wl,--end-group".into())]);
+        groups.insert(0, vec![LinkArg::Option("-Wl,--start-group".into())]);
+    }
+}
+
+/// Whether the linker of a build for `target` (`None`: the host) reads each archive once, in order,
+/// unless `--start-group` says otherwise. Apple's and Microsoft's search every archive again.
+fn groups_archives(linker: Linker, target: Option<BuildTarget>) -> bool {
+    match linker {
+        Linker::Unix => !target.unwrap_or_else(BuildTarget::host).is_apple(),
+        Linker::MinGw => true,
+        Linker::Msvc => false,
+    }
 }
 
 /// Whether a build for `target` (`None`: the host) links the helper libraries the compiler
@@ -221,7 +243,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         }
     }
 
-    order_link_groups(&mut seen);
+    order_link_groups(&mut seen, groups_archives(linker, target));
     let overrides = Overrides::from_env();
     let lookup = lookup()?;
     let (linker_found, mut cmd) = if sanitize.any() {
@@ -714,7 +736,7 @@ pub fn link_inputs(
         add_group(&mut seen, args);
     }
 
-    order_link_groups(&mut seen);
+    order_link_groups(&mut seen, groups_archives(linker, target));
     let mut inputs = LinkInputs::default();
 
     for arg in seen.concat() {

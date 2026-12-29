@@ -385,7 +385,7 @@ mod tests {
             ],
         ];
 
-        order_link_groups(&mut groups);
+        order_link_groups(&mut groups, false);
         assert_eq!(
             groups,
             vec![
@@ -398,5 +398,30 @@ mod tests {
                 vec![LinkArg::Framework("AppKit".into())],
             ]
         );
+    }
+
+    #[test]
+    fn archives_that_may_need_each_other_are_one_group() {
+        let option = |text: &str| vec![LinkArg::Option(text.into())];
+        let archive = |name: &str| vec![LinkArg::File(name.into())];
+        let system = vec![LinkArg::Lib("m".into())];
+        let mut groups = vec![archive("libzstd.a"), system.clone(), archive("libktx.a")];
+
+        order_link_groups(&mut groups, true);
+        assert_eq!(
+            groups,
+            [
+                option("-Wl,--start-group"),
+                archive("libzstd.a"),
+                archive("libktx.a"),
+                option("-Wl,--end-group"),
+                system.clone(),
+            ]
+        );
+
+        let mut one = vec![system.clone(), archive("libktx.a")];
+
+        order_link_groups(&mut one, true);
+        assert_eq!(one, [archive("libktx.a"), system]);
     }
 }

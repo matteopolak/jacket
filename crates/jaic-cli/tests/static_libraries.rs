@@ -120,3 +120,40 @@ fn unoptimized_libraries_link_into_one_program() {
     link_two("DEBUG", &[]);
     link_two("DEBUG", &["-backend", "llvm", "-codegen_units", "4"]);
 }
+
+/// GNU `ld`, which an optimized Linux build links with, reads an archive only for what is missing
+/// when it gets there: `needed` comes first here, before anything has asked for it.
+#[test]
+fn a_library_can_need_one_declared_before_it() {
+    let dir = TempDir::new("static-libraries-order");
+
+    for (name, code) in [
+        ("needed", "int needed(void) { return 5; }\n"),
+        (
+            "outer",
+            "int needed(void);\nint outer(void) { return needed() + 1; }\n",
+        ),
+    ] {
+        std::fs::write(dir.join(format!("{name}.c")), code).unwrap();
+        run(Command::new("cc")
+            .args(["-c", &format!("{name}.c"), "-o", &format!("{name}.o")])
+            .current_dir(&dir));
+        run(Command::new("ar")
+            .args(["rcs", &format!("{name}.a"), &format!("{name}.o")])
+            .current_dir(&dir));
+    }
+
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\n\
+         needed :: #library,link_always \"needed\";\n\
+         library :: #library \"outer\";\n\
+         outer :: () -> s32 #foreign library;\n\
+         main :: () { print(\"%\\n\", outer()); }\n",
+    )
+    .unwrap();
+    run(jaic!()
+        .args(["main.jai", "-O2", "-exe", "program"])
+        .current_dir(&dir));
+    assert_eq!(run(&mut Command::new(dir.join("program"))), "6\n");
+}
