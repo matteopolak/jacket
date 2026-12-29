@@ -1,0 +1,75 @@
+name: clean install
+# Installs the archives of a release run before they are published, on machines that have only what a user
+# has: the build legs have LLVM's linker and tools, which hide a library that needs them. release.yml's
+# `publish` waits for this. A manual run tries the archives of an earlier run:
+#
+#   gh workflow run clean-install.yml -f run_id=<a release.yml run> -f version=x.y.z
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      ref:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the archives, x.y.z
+        required: true
+      run_id:
+        description: The release.yml run that built them
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  install:
+    name: clean install (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: linux-x64, runner: ubuntu-24.04}
+          - {platform: linux-arm64, runner: ubuntu-24.04-arm}
+          - {platform: macos-arm64, runner: macos-15}
+          - {platform: macos-x64, runner: macos-15-intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      VERSION: ${{ inputs.version }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ENV_HINTS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      # Every platform's: the formula names all four.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{linux,macos}-*64'
+          path: archives
+          merge-multiple: true
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      # The system libraries some shipped libraries bind, which a user installs too.
+      - name: Install the system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: bash tools/ci/apt_install.sh libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev
+      - name: The archive, its tools and every shipped library
+        run: python3 tools/ci/release_smoke.py archive --archive "archives/jacket-$PLATFORM.tar.gz"
+      - name: Install the archive with Homebrew
+        # Homebrew does not have to be there on Linux arm64.
+        if: matrix.platform != 'linux-arm64'
+        run: |
+          python3 tools/dev/render_packages.py --version "$VERSION" --archives archives \
+            --base-url "file://$PWD/archives" --out "$RUNNER_TEMP/packages"
+          bash tools/ci/check_formula.sh "$RUNNER_TEMP/packages/homebrew/jacket.rb" jairelease/unpublished unpublished

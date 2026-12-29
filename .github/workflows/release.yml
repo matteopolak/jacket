@@ -214,8 +214,19 @@ jobs:
       version: ${{ needs.release-meta.outputs.version }}
       pack: true
 
+  # The archives on machines without the build's tools, and with Homebrew, before anyone gets them.
+  clean-install:
+    needs: [release-meta, build]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/clean-install.yml
+    with:
+      version: ${{ needs.release-meta.outputs.version }}
+      ref: ${{ github.sha }}
+
   publish:
-    needs: [release-meta, validate-release, build, vscode, docs]
+    needs: [release-meta, validate-release, build, clean-install, vscode, docs]
     if: >-
       needs.release-meta.outputs.is_current_release == 'true' &&
       (github.event_name == 'workflow_dispatch' || !github.event.forced)
