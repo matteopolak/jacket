@@ -34,6 +34,10 @@ class Jacket < Formula
     end
   end
 
+  # The libraries in bindings/ are linked by the user's programs, which find them through @rpath. Homebrew
+  # would write its own path into them instead, and most have no room for it.
+  preserve_rpath
+
   def install
     prefix.install "LICENSE", "LICENSE-EXCEPTION"
     doc.install Dir["{README.md,CHANGELOG.md,THIRD_PARTY*}"]
