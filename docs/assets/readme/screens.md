@@ -10,7 +10,7 @@ changed, so review the diff and keep only the files under `docs/assets/readme/`.
 
 ```console cwd=../../examples/readme/users svg=users cache
 $ jacket run users.jai
-❯ users  aarch64-apple-darwin · jaic 0.47.0
+❯ users  aarch64-apple-darwin · jaic 0.48.0
   front end                 33 ms   50%
   compile-time code        1.1 ms    2%
   prepare output           2.5 ms    4%
@@ -35,7 +35,7 @@ $ jacket new hello
 
 ```console cwd=../../examples/readme/hello svg=run cache
 $ jacket run
-❯ hello  aarch64-apple-darwin · jaic 0.47.0
+❯ hello  aarch64-apple-darwin · jaic 0.48.0
   build.jai                 17 ms   22%  build script
     compile                7.8 ms   10%
     run                    9.2 ms   12%

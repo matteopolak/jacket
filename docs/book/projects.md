@@ -38,7 +38,7 @@ Moving the calculator in is a matter of putting its four files in this folder. `
 
 ```console cwd=../examples/calc-library/calc
 $ jacket check
-❯ calc  aarch64-apple-darwin · jaic 0.47.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.0
   front end                 18 ms  100%
 ✓ checked in 0.02 s
 ```
@@ -65,7 +65,7 @@ main :: () {
 
 ```console cwd=../examples/calc-library/app
 $ jacket run
-❯ app  aarch64-apple-darwin · jaic 0.47.0
+❯ app  aarch64-apple-darwin · jaic 0.48.0
   front end                 20 ms   25%
   prepare output           2.0 ms    2%
   codegen                   18 ms   22%  direct · 10 threads

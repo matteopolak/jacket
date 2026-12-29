@@ -109,7 +109,7 @@ The generated switch is `#complete`, so adding a kind of node and forgetting to 
 
 ```console cwd=../examples/type-info/calc
 $ jacket run tree.jai
-❯ calc  aarch64-apple-darwin · jaic 0.47.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.0
   front end                 43 ms   45%
   compile-time code        0.7 ms    1%
   prepare output           3.5 ms    4%

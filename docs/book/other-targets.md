@@ -43,7 +43,7 @@ runner = "wasmtime {exe}"
 
 ```console cwd=../examples/targets/wasm/calc cache
 $ jacket run --target wasi
-❯ calc  wasm32-unknown-wasi · jaic 0.47.0
+❯ calc  wasm32-unknown-wasi · jaic 0.48.0
   front end                 30 ms   12%
   prepare output           3.3 ms    1%
   codegen                   69 ms   27%  direct · 10 threads
@@ -81,7 +81,7 @@ $ jacket toolchain add armv7-unknown-linux-gnueabihf
   sysroot    ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (cached)
 ✓ up to date
 $ jacket build hello.jai --target armv7-unknown-linux-gnueabihf
-❯ hello  armv7-unknown-linux-gnueabihf · jaic 0.47.0
+❯ hello  armv7-unknown-linux-gnueabihf · jaic 0.48.0
   sysroot                ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)
   front end                 17 ms    7%
   prepare output           1.8 ms    1%
@@ -121,7 +121,7 @@ $ jacket toolchain add thumbv7em-none-eabihf
   builtins   compiler-rt 21.1.8 (cached)
 ✓ up to date
 $ jacket run hello.jai --target Mps2_An386
-❯ blink  aarch64-apple-darwin · jaic 0.47.0
+❯ blink  aarch64-apple-darwin · jaic 0.48.0
   builtins               compiler-rt 21.1.8 (cached)
   script                 target/out/Mps2_An386/debug/hello.ld
   hello.jai                 37 ms   23%  build script

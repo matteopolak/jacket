@@ -121,7 +121,7 @@ The program ties these together with a connection and `Pg.migrate`, so against a
 
 ```console cwd=../examples/postgres/library cache
 $ jacket run
-❯ library  x86_64-unknown-linux-gnu · jaic 0.47.0
+❯ library  x86_64-unknown-linux-gnu · jaic 0.48.0
   front end                391 ms   59%
   compile-time code         58 ms    9%
   prepare output            29 ms    4%
@@ -185,7 +185,7 @@ Each description is saved as a JSON file in `db/queries`, named after a hash of 
 
 ```console cwd=../examples/postgres/library
 $ jacket check
-❯ library  x86_64-unknown-linux-gnu · jaic 0.47.0
+❯ library  x86_64-unknown-linux-gnu · jaic 0.48.0
   front end                350 ms   86%
   compile-time code         59 ms   14%
 ✓ checked in 0.41 s
