@@ -41,7 +41,7 @@ Running it shows that a build program is compiled like anything else, errors inc
 
 ```console cwd=../examples/build-programs/calc fails
 $ jacket run first.jai - trace
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                6.9 ms  100%
 × failed in front end after 0.23 s  1 error
 
@@ -60,7 +60,7 @@ error[unknown-identifier]: unknown identifier `join`
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run - trace fast
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
 build.jai: wrote bin/calc
   build.jai                 23 ms   23%  build script
     compile                7.5 ms    8%
@@ -100,7 +100,7 @@ So far the build program has decided every option itself, and `jacket run --rele
 
 ```console cwd=../examples/build-programs/calc warns
 $ jacket run --release - trace
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
 build.jai: wrote bin/calc
   build.jai                 24 ms   37%  build script
     compile                8.0 ms   12%
@@ -179,7 +179,7 @@ With the profile applied, the warning is gone and the program is built by the LL
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run release.jai --release - trace
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
 release.jai: wrote bin/calc
   release.jai               92 ms    7%  build script
     compile                9.6 ms    1%

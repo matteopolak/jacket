@@ -66,14 +66,14 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "argdef"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "argdef-derive",
 ]
 
 [[package]]
 name = "argdef-derive"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -390,7 +390,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jacket"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "argdef",
  "clap",
@@ -417,7 +417,7 @@ dependencies = [
 
 [[package]]
 name = "jacket-config"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "semver",
  "serde",
@@ -428,14 +428,14 @@ dependencies = [
 
 [[package]]
 name = "jacket-output"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "rustix",
 ]
 
 [[package]]
 name = "jai-language-server"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket",
  "jacket-config",
@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "jai-wasm"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "jai-language-server",
@@ -464,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "jaic"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "find-msvc-tools",
  "foldhash",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-asm"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "jaic-isa",
@@ -493,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-backend"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jaic-llvm",
  "jaic-native",
@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-cli"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-cli-args"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -528,14 +528,14 @@ dependencies = [
 
 [[package]]
 name = "jaic-codec"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jaic-codec-derive",
 ]
 
 [[package]]
 name = "jaic-codec-derive"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -544,7 +544,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-codeview"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "jaic",
@@ -557,7 +557,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-debug"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "jaic",
@@ -569,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-direct"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "jaic",
@@ -588,18 +588,18 @@ dependencies = [
 
 [[package]]
 name = "jaic-dwarf"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jaic",
 ]
 
 [[package]]
 name = "jaic-isa"
-version = "0.48.0"
+version = "0.48.1"
 
 [[package]]
 name = "jaic-llvm"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "inkwell",
  "jaic",
@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-native"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-object"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "gimli",
  "jaic-codec",
@@ -638,7 +638,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-syntax"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "pulldown-cmark",
@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-toolchain"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "jacket-config",
  "jaic",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "jailint"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -838,7 +838,7 @@ checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "rust-spacing"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "proc-macro2",
  "syn 3.0.10",
@@ -962,14 +962,14 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "structeq"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "structeq-derive",
 ]
 
 [[package]]
 name = "structeq-derive"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1013,7 +1013,7 @@ dependencies = [
 
 [[package]]
 name = "test-support"
-version = "0.48.0"
+version = "0.48.1"
 dependencies = [
  "insta",
  "jacket-config",

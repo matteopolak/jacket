@@ -176,7 +176,7 @@ The program prints what it did before:
 
 ```console cwd=../examples/macros/calc
 $ jacket run main.jai
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 24 ms   45%
   compile-time code        1.2 ms    2%
   prepare output           2.1 ms    4%

@@ -22,7 +22,7 @@ The program stops at the fourth write and says where. A release build has that c
 
 ```console cwd=../examples/build-profiles/calc
 $ jacket run
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 21 ms   17%
   prepare output           3.0 ms    2%
   codegen                   66 ms   53%  direct · 10 threads
@@ -35,7 +35,7 @@ $ jacket run
 
 ```console cwd=../examples/build-profiles/calc
 $ jacket run --release
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 34 ms   13%
   compile-time code        0.6 ms   <1%
   prepare output           0.8 ms   <1%
@@ -92,7 +92,7 @@ Everything a build writes goes into `target/`, with programs under `target/out/`
 
 ```console cwd=../examples/build-profiles/calc cache
 $ jacket build --release
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 26 ms   12%
   prepare output           0.8 ms   <1%
   codegen                  161 ms   74%  llvm 23.1.7 · 10 threads

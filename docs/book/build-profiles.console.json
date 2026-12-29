@@ -3,13 +3,13 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1m❯ calc\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.48.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m    21 ms  \u001b[2m 17%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   3.0 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m    66 ms  \u001b[2m 53%\u001b[0m  direct \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    34 ms  \u001b[2m 28%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2moutput                \u001b[0m target/out/host/debug/main\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.13 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/main\n16"
+        "output": "\u001b[1m❯ calc\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.48.1\u001b[0m\n  \u001b[2mfront end             \u001b[0m    21 ms  \u001b[2m 17%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   3.0 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m    66 ms  \u001b[2m 53%\u001b[0m  direct \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    34 ms  \u001b[2m 28%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2moutput                \u001b[0m target/out/host/debug/main\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.13 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/main\n16"
       }
     ],
     [
       {
         "command": "jacket run --release",
-        "output": "\u001b[1m❯ calc\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.48.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m    34 ms  \u001b[2m 13%\u001b[0m\n  \u001b[2mcompile-time code     \u001b[0m   0.6 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   0.8 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m   195 ms  \u001b[2m 75%\u001b[0m  llvm 23.1.7 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    31 ms  \u001b[2m 12%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2moutput                \u001b[0m target/out/host/release/main\n\u001b[32m✓\u001b[0m built \u001b[1moptimized\u001b[0m in \u001b[1m0.27 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/release/main\n16"
+        "output": "\u001b[1m❯ calc\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.48.1\u001b[0m\n  \u001b[2mfront end             \u001b[0m    34 ms  \u001b[2m 13%\u001b[0m\n  \u001b[2mcompile-time code     \u001b[0m   0.6 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   0.8 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m   195 ms  \u001b[2m 75%\u001b[0m  llvm 23.1.7 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    31 ms  \u001b[2m 12%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2moutput                \u001b[0m target/out/host/release/main\n\u001b[32m✓\u001b[0m built \u001b[1moptimized\u001b[0m in \u001b[1m0.27 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/release/main\n16"
       }
     ],
     [
@@ -27,7 +27,7 @@
     [
       {
         "command": "jacket build --release",
-        "output": "\u001b[1m❯ calc\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.48.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m    26 ms  \u001b[2m 12%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   0.8 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m   161 ms  \u001b[2m 74%\u001b[0m  llvm 23.1.7 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    29 ms  \u001b[2m 13%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2moutput                \u001b[0m target/out/host/release/main\n\u001b[32m✓\u001b[0m built \u001b[1moptimized\u001b[0m in \u001b[1m0.22 s\u001b[0m"
+        "output": "\u001b[1m❯ calc\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.48.1\u001b[0m\n  \u001b[2mfront end             \u001b[0m    26 ms  \u001b[2m 12%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   0.8 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m   161 ms  \u001b[2m 74%\u001b[0m  llvm 23.1.7 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    29 ms  \u001b[2m 13%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2moutput                \u001b[0m target/out/host/release/main\n\u001b[32m✓\u001b[0m built \u001b[1moptimized\u001b[0m in \u001b[1m0.22 s\u001b[0m"
       },
       {
         "command": "jacket clean --dry-run",

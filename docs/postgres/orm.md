@@ -110,7 +110,7 @@ Binary COPY converts nothing, so a member's type has to be exactly the column's 
 
 ```console cwd=../examples/postgres/library cache
 $ jacket run orm.jai
-❯ library  x86_64-unknown-linux-gnu · jaic 0.48.0
+❯ library  x86_64-unknown-linux-gnu · jaic 0.48.1
   front end                432 ms   61%
   compile-time code         68 ms   10%
   prepare output            29 ms    4%

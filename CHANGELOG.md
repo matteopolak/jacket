@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.48.1] - 2026-12-29
+
+Homebrew installs on macOS again, and five more of the shipped libraries link on every Linux.
+
+### Fixed
+
+#### Bindings
+
+Shipped libraries link with GNU `ld`.
+
+- BasisUniversal, KTX, raygui, SDL3_mixer and SDL3_ttf link on Linux without `lld`.
+
+#### Tools and editors
+
+Homebrew installs on macOS again.
+
+- `brew install` no longer stops with `Failed changing dylib ID`.
+
 ## [0.48.0] - 2026-12-29
 
 ### Highlights

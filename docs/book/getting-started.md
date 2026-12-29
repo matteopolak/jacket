@@ -89,7 +89,7 @@ From inside the folder, `jacket run` builds the project and then starts it:
 
 ```console cwd=../examples/getting-started/hello
 $ jacket run
-❯ hello  aarch64-apple-darwin · jaic 0.48.0
+❯ hello  aarch64-apple-darwin · jaic 0.48.1
   build.jai                 21 ms   24%  build script
     compile                 11 ms   13%
     run                     10 ms   12%

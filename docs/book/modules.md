@@ -57,7 +57,7 @@ The program is what's left over:
 
 ```console cwd=../examples/modules/calc
 $ jacket run main.jai
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 29 ms   35%
   compile-time code        1.1 ms    1%
   prepare output           3.2 ms    4%
@@ -106,7 +106,7 @@ main :: () {
 
 ```console cwd=../examples/modules/calc fails
 $ jacket run private.jai
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 21 ms  100%
 × failed in front end after 0.82 s  1 error
 
@@ -145,7 +145,7 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run tokens.jai
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 23 ms   30%
   prepare output           3.7 ms    5%
   codegen                   16 ms   21%  direct · 10 threads

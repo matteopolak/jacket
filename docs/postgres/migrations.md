@@ -27,7 +27,7 @@ On an empty database:
 
 ```console cwd=../examples/postgres/library cache
 $ jacket run migrate.jai
-❯ library  x86_64-unknown-linux-gnu · jaic 0.48.0
+❯ library  x86_64-unknown-linux-gnu · jaic 0.48.1
   front end                225 ms   53%
   compile-time code         20 ms    5%
   prepare output            21 ms    5%

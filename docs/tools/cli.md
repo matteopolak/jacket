@@ -48,7 +48,7 @@ jaic build.jai +Check - release -- arg1 arg2
 
 ```console cwd=../examples/readme/hello cache
 $ jacket build
-❯ hello  aarch64-apple-darwin · jaic 0.48.0
+❯ hello  aarch64-apple-darwin · jaic 0.48.1
   build.jai                 16 ms   22%  build script
     compile                7.6 ms   11%
     run                    8.5 ms   12%

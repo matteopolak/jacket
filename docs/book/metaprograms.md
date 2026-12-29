@@ -85,7 +85,7 @@ The fourth is `.COMPLETE`, which ends the loop. `function_table` is the generato
 
 ```console cwd=../examples/metaprograms/calc
 $ jacket run
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   build.jai                 26 ms   34%  build script
     compile                9.3 ms   12%
     run                     17 ms   22%
@@ -140,7 +140,7 @@ double :: (args: [] float64) -> float64 {
 
 ```console cwd=../examples/metaprograms/misnamed/calc fails
 $ jacket run
-❯ calc  x86_64-unknown-linux-gnu · jaic 0.48.0
+❯ calc  x86_64-unknown-linux-gnu · jaic 0.48.1
   build.jai                 29 ms  100%  build script
     compile                 11 ms   39%
     run                     18 ms   61%

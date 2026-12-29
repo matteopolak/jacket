@@ -26,7 +26,7 @@ Every recipe starts from the same few lines. The build program turns off its own
 
 ```console cwd=../examples/build-recipes/output
 $ jacket run
-❯ output  aarch64-apple-darwin · jaic 0.48.0
+❯ output  aarch64-apple-darwin · jaic 0.48.1
   build.jai                 74 ms   51%  build script
     compile                 52 ms   36%
     run                     22 ms   15%
@@ -110,7 +110,7 @@ This has to happen before compilation starts, so the build program creates the w
 
 ```console cwd=../examples/build-recipes/generated
 $ jacket run
-❯ generated  aarch64-apple-darwin · jaic 0.48.0
+❯ generated  aarch64-apple-darwin · jaic 0.48.1
   build.jai                 30 ms   22%  build script
     compile                 12 ms    9%
     run                     18 ms   14%
@@ -142,7 +142,7 @@ Words after a lone `-` go to the build program, and words after `--` go to the p
 
 ```console cwd=../examples/build-recipes/arguments
 $ jacket run - goodbye
-❯ arguments  aarch64-apple-darwin · jaic 0.48.0
+❯ arguments  aarch64-apple-darwin · jaic 0.48.1
   build.jai                 34 ms   27%  build script
     compile                 13 ms   11%
     run                     21 ms   17%
@@ -216,7 +216,7 @@ The options name the program's target:
 
 ```console cwd=../examples/build-recipes/cross cache
 $ jacket build
-❯ cross  aarch64-apple-darwin · jaic 0.48.0
+❯ cross  aarch64-apple-darwin · jaic 0.48.1
   sysroot                ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
   build.jai                 36 ms    7%  build script
     compile                 14 ms    3%

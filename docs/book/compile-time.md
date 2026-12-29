@@ -133,7 +133,7 @@ Nothing about using the module has changed, so this chapter's version prints wha
 
 ```console cwd=../examples/compile-time/calc
 $ jacket run main.jai
-❯ calc  aarch64-apple-darwin · jaic 0.48.0
+❯ calc  aarch64-apple-darwin · jaic 0.48.1
   front end                 40 ms   39%
   compile-time code        2.0 ms    2%
   prepare output           8.2 ms    8%
