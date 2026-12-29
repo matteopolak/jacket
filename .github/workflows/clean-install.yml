@@ -52,10 +52,10 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.14'}
-      # Every platform's: the formula names all four.
+      # Every platform's: render_packages.py wants a checksum for each.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{linux,macos}-*64'
+          pattern: '{linux,macos,windows}-*64'
           path: archives
           merge-multiple: true
           run-id: ${{ inputs.run_id || github.run_id }}
@@ -63,7 +63,7 @@ jobs:
       # The system libraries some shipped libraries bind, which a user installs too.
       - name: Install the system libraries (Linux)
         if: runner.os == 'Linux'
-        run: bash tools/ci/apt_install.sh libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev
+        run: bash tools/ci/apt_install.sh libasound2-dev libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev libxcursor-dev libxi-dev
       - name: The archive, its tools and every shipped library
         run: python3 tools/ci/release_smoke.py archive --archive "archives/jacket-$PLATFORM.tar.gz"
       - name: Install the archive with Homebrew

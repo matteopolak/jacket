@@ -109,7 +109,7 @@ jobs:
       # The system libraries some of them bind, which a user installs too.
       - name: Install the system libraries (Linux)
         if: runner.os == 'Linux'
-        run: bash tools/ci/apt_install.sh libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev
+        run: bash tools/ci/apt_install.sh libasound2-dev libcurl4-openssl-dev libevdev-dev libgl-dev libglx-dev libvulkan-dev libx11-dev libxcursor-dev libxi-dev
       - name: Shipped libraries, with no generator or download
         shell: bash
         run: python tools/ci/release_smoke.py shipped --bin "${{ steps.fetch.outputs.bin }}"
