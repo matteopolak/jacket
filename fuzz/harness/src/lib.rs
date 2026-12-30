@@ -60,8 +60,14 @@ use jai_wasm::play::{PlayOptions, run_with};
 use jaic::source::FileId;
 
 /// The playground's language server environment: the bundled stdlib and no files of its own.
+/// Every input shares one, as the sessions of a server do, so the library's files are copied into
+/// it once and not for each input.
 fn lsp_environment() -> Environment {
-    jai_wasm::lsp_environment(&BTreeMap::new())
+    static SHARED: std::sync::OnceLock<Environment> = std::sync::OnceLock::new();
+
+    SHARED
+        .get_or_init(|| jai_wasm::lsp_environment(&BTreeMap::new()))
+        .clone()
 }
 pub use jaifmt::jaifmt;
 pub use jailint_fix::jailint_fix;
