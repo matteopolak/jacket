@@ -52,6 +52,7 @@ const POSITIVES: &[(&str, &str, &str)] = &[
         "inner waiter resumed\nouter waiter resumed\n",
         "",
     ),
+    ("deferred-callback-just-added.jai", "", ""),
     (
         "deferred-native-callback.jai",
         "native callback ready on exposure\n",

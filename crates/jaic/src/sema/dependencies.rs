@@ -388,6 +388,11 @@ impl Compiler {
             // An inspection (`optional`) of code a callback may run later does not come to this:
             // that body has to be ready before the callback runs, and is waited for.
             if callable && !optional && error.code == Code::PlaceholderNeverDefined {
+                // The code that waits may have added the definition already.
+                if self.pull_workspace_sources()? {
+                    continue;
+                }
+
                 return Ok(self.reads_unknown());
             }
 
