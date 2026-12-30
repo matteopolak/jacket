@@ -13,6 +13,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Bindings
 
 - Box2D builds for WebAssembly, on one thread ([notes](docs/tools/c-libraries.md)).
+- The BasisUniversal recipe can build version 3.0. The shipped version stays 2.50.
 
 ### Changed
 
@@ -40,6 +41,8 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A variable of a polymorphic procedure type gets the same clear error in a procedure as at file scope.
 - A struct in a C variadic call on Windows arm64 is passed where the callee reads it.
 - On Windows, a bad memory access in `#run` is reported at its line instead of ending the compiler.
+- An `#asm` instruction written without the operands it needs is an error instead of a crash.
+- The help for a bare enum member names its enum even when nothing else uses that enum.
 
 #### Bindings
 
@@ -49,9 +52,16 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Tools and editors
 
 - With `--lifetime-mode strict`, every `use_after_free` and `double_free` finding shows a path that leads to it.
-- The header of a `jacket doc` site fits phones and narrow windows, where its links are tabs that mark the open section.
+- The header of a `jacket doc` site fits phones and narrow windows, and its tabs mark the open section.
 - `returned_local_address` reports pointers to members of a by-value parameter, and views of its fixed arrays.
 - With `--lifetime-mode strict`, pointers dangle after a call that may free a place and then give it a new value.
+- Renaming an enum member also renames its uses through `using` and its filters, and those of unnamed enums.
+- Editing between characters that share bytes no longer crashes the language server.
+- Errors stay on the right line after you edit a body whose closing brace was missing.
+- Completion inside `#asm` offers the members of a Jai value, such as `lanes.data`.
+- The editor reports every struct whose default values are wrong, also after an edit, not only the first.
+- The editor no longer reports that a struct contains itself when a member's size reads the type table.
+- Hovers and colors stay after an edit above a struct that only a variable's type needed.
 
 ## [0.48.1] - 2026-12-29
 
