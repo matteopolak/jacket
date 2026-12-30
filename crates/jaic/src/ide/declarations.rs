@@ -703,9 +703,13 @@ impl Compiler {
 
             declared = made.end;
 
-            if !self.ide_audit_entities(made, &mut audit)
-                || !self.ide_audit_procs(&mut procs, &mut audit)
-            {
+            if !self.ide_audit_entities(made, &mut audit) {
+                break;
+            }
+
+            self.ide_evaluate_defaults(&mut audit);
+
+            if !self.ide_audit_procs(&mut procs, &mut audit) {
                 break;
             }
 

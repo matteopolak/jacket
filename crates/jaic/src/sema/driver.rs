@@ -875,11 +875,7 @@ impl Compiler {
             index += 1;
             let e = self.entity(id);
 
-            if !matches!(
-                self.scope(e.scope).kind,
-                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
-            ) || !self.checks_declared_structs_in(self.scope(e.scope).module)
-            {
+            if !self.checks_structs_in(e.scope) {
                 continue;
             }
 
@@ -905,6 +901,22 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// Whether the structs that `scope` declares are checked though nothing names them.
+    fn checks_structs_in(&self, scope: ScopeId) -> bool {
+        matches!(
+            self.scope(scope).kind,
+            ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+        ) && self.checks_declared_structs_in(self.scope(scope).module)
+    }
+
+    /// Whether `check_declared_structs` checks what `id` declares.
+    pub(crate) fn checks_declared_struct(&self, id: EntityId) -> bool {
+        let e = self.entity(id);
+
+        self.checks_structs_in(e.scope)
+            && matches!(&e.kind, EntityKind::Decl { decl, .. } if Self::declares_plain_struct(decl))
     }
 
     fn declares_plain_struct(decl: &ast::Decl) -> bool {

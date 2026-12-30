@@ -231,3 +231,30 @@ fn what_mutually_calling_procedures_read_does_not_depend_on_which_is_called_firs
         &[("    first(*p, 3)", "    second(*p, 3)")],
     );
 }
+
+#[test]
+fn the_defaults_of_a_struct_are_checked_when_its_declaration_is_made_again() {
+    let shown = assert_edits(
+        "P :: struct {\n    y = 2;\n}\n\nmain :: () {}\n",
+        &[
+            ("P :: struct", "Q :: struct"),
+            ("Q :: struct", "x \"\"\nQ :: struct"),
+            (
+                "x \"\"\nQ :: struct {\n    y = 2;\n}",
+                "Q :: struct {\n    y = 2;\n}\nx \"\"",
+            ),
+        ],
+    );
+
+    assert!(has(&shown, "`y` is not a member of `Q`"), "{shown:?}");
+}
+
+#[test]
+fn the_defaults_of_every_struct_are_checked() {
+    let shown = shown(&open(
+        "P :: struct {\n    y = 2;\n}\n\nQ :: struct {\n    z = 2;\n}\n\nmain :: () {}\n",
+    ));
+
+    assert!(has(&shown, "`y` is not a member of `P`"), "{shown:?}");
+    assert!(has(&shown, "`z` is not a member of `Q`"), "{shown:?}");
+}

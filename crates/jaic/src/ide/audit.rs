@@ -20,8 +20,8 @@ pub(super) struct Declared {
     pub(super) errors: Vec<Diagnostic>,
     /// The structs it tried to lay out.
     laid_out: crate::fxhash::HashSet<crate::types::StructId>,
-    /// Those it did lay out, and where they are declared.
-    types: Vec<(TypeId, Span)>,
+    /// Those it did lay out, and the names that declare them.
+    types: Vec<(TypeId, EntityId)>,
     /// The procedures it asked the bodies of.
     pub(super) procs: Vec<ProcId>,
 }
@@ -290,7 +290,7 @@ impl Compiler {
         self.diag.warnings.truncate(before.1);
         self.diag.deferred_errors.truncate(before.2);
 
-        self.ide_evaluate_defaults(std::mem::take(&mut audit.types));
+        self.ide_evaluate_defaults(&mut audit);
         let mut procs = 0;
 
         if !self.ide_audit_procs(&mut procs, &mut audit) {
@@ -314,7 +314,7 @@ impl Compiler {
                 return audit.errors;
             }
 
-            self.ide_evaluate_defaults(std::mem::take(&mut audit.types));
+            self.ide_evaluate_defaults(&mut audit);
 
             if !self.ide_audit_procs(&mut procs, &mut audit) {
                 return audit.errors;
@@ -411,7 +411,7 @@ impl Compiler {
                 && audit.laid_out.insert(s)
             {
                 match self.layout_struct(s, span) {
-                    Ok(()) => audit.types.push((t, span)),
+                    Ok(()) => audit.types.push((t, id)),
                     Err(e) => audit.errors.push(*e),
                 }
             }
@@ -480,27 +480,37 @@ impl Compiler {
         true
     }
 
-    /// Field defaults are evaluated when a value of the struct is first made, so a struct
-    /// nothing uses has none: evaluates those of `types` for their facts (`void` in
-    /// `t: Type = void` is a type either way), keeping quiet about their errors as compilation
-    /// does.
-    fn ide_evaluate_defaults(&mut self, types: Vec<(TypeId, Span)>) {
-        let quiet = (
-            self.ed.error_mark(),
-            self.diag.warnings.len(),
-            self.diag.deferred_errors.len(),
-        );
-
-        for (t, span) in types {
-            if !self.ty.default_images.contains_key(&t) {
-                let _ = self.default_initializer(t, span);
+    /// Evaluates the field defaults of the structs `audit` laid out, for their facts (`void` in
+    /// `t: Type = void` is a type either way) and, of those a compile checks though nothing uses
+    /// them, their errors. Of the others it keeps quiet, as compilation does: it evaluates their
+    /// defaults when a value of the struct is first made.
+    pub(super) fn ide_evaluate_defaults(&mut self, audit: &mut Declared) {
+        for (t, id) in std::mem::take(&mut audit.types) {
+            if self.ty.default_images.contains_key(&t) {
+                continue;
             }
+
+            let span = self.entity(id).span;
+
+            if self.checks_declared_struct(id) {
+                audit
+                    .errors
+                    .extend(self.default_initializer(t, span).err().map(|e| *e));
+                continue;
+            }
+
+            let quiet = (
+                self.ed.error_mark(),
+                self.diag.warnings.len(),
+                self.diag.deferred_errors.len(),
+            );
+            let _ = self.default_initializer(t, span);
+
+            self.ed.forget_errors(quiet.0);
+
+            self.diag.warnings.truncate(quiet.1);
+            self.diag.deferred_errors.truncate(quiet.2);
         }
-
-        self.ed.forget_errors(quiet.0);
-
-        self.diag.warnings.truncate(quiet.1);
-        self.diag.deferred_errors.truncate(quiet.2);
     }
 
     /// Procedures without a body (`#foreign`, `#elsewhere`, `#compiler`): no body declares
