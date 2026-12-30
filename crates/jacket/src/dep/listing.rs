@@ -100,6 +100,13 @@ pub(super) fn list(
                 view.ok("no dependencies"),
             ],
         );
+        say(
+            ctx,
+            view.dim(
+                "  `jacket dep search` lists the C and C++ libraries `jacket dep add` can add",
+            ),
+        );
+
         return Ok(true);
     }
 

@@ -123,6 +123,27 @@ fn list_names_the_resolved_tag_and_commit() {
     );
 }
 
+/// `list` shows what the project has, so an empty one names the command that lists what it could add.
+#[test]
+fn list_points_to_search_only_when_there_are_no_dependencies() {
+    let (project, origin, _) = one_tag();
+    let hint = "`jacket dep search` lists the C and C++ libraries `jacket dep add` can add";
+    let run = project.jacket(&["dep", "list"]);
+
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(
+        run.out.contains("no dependencies") && run.out.contains(hint),
+        "{}",
+        run.out
+    );
+
+    project.jacket(&["dep", "add", &format!("{}@v1.0.0", origin.url())]);
+    let run = project.jacket(&["dep", "list"]);
+
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(!run.out.contains("dep search"), "{}", run.out);
+}
+
 #[test]
 fn a_fresh_clone_needs_sync_and_check_says_so() {
     let (project, origin, _) = one_tag();
