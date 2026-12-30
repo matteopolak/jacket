@@ -3,11 +3,14 @@
 import contextlib
 import io
 import json
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from collections import Counter
 from datetime import datetime, timezone
 from unittest import mock
+from urllib.parse import unquote
 
 import discover_upstreams as discover
 
@@ -52,8 +55,6 @@ def fake_gh_json(*args):
                 {"fullName": LISTED, "stargazersCount": 0, "pushedAt": "2026-11-20T10:00:00Z", "isFork": False},
             ]
         return [{"fullName": "new/huge", "stargazersCount": 9, "pushedAt": "2026-11-22T10:00:00Z", "isFork": False}]
-    if args[0] == "api" and args[1].startswith("search/code?q=jaic%20repo%3A"):
-        return {"total_count": int("new/names-jaic" in args[1])}
     if args[0] == "api" and args[1].startswith("search/code?"):
         return {"items": [{"repository": {"full_name": n}} for n in ("new/incidental", "new/fork", LISTED)]}
     path = args[1]
@@ -66,14 +67,33 @@ def fake_gh_json(*args):
     return REPOS[name]
 
 
+def fake_fetch_to(url, path):
+    """The archive of a repository: one Jai file, which names jaic in `new/names-jaic`."""
+    owner, repo = url.removeprefix("https://codeload.github.com/").split("/")[:2]
+    text = b"// built with jaic\n" if repo == "names-jaic" else b"// jaicompiler\n"
+    with tarfile.open(path, "w:gz") as tar:
+        entry = tarfile.TarInfo(f"{repo}-main/src/main.jai")
+        entry.size = len(text)
+        tar.addfile(tarfile.TarInfo(f"{repo}-main"))
+        tar.addfile(entry, io.BytesIO(text))
+
+
+@contextlib.contextmanager
+def github(gh):
+    """GitHub answering from the tables above, `gh` standing for the command itself."""
+    with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", gh), \
+            mock.patch.object(discover.download, "fetch_to", fake_fetch_to), \
+            mock.patch.object(discover.time, "sleep", lambda _s: None):
+        yield
+
+
 def fake_gh(*args):
     return "[a](https://github.com/new/linked) [b](https://github.com/new/old.git) [gone](https://github.com/new/gone)"
 
 
 class Discover(unittest.TestCase):
     def run_discover(self):
-        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", fake_gh), \
-                mock.patch.object(discover.time, "sleep", lambda _s: None):
+        with github(fake_gh):
             return discover.discover(SINCE)[0]
 
     def test_substance_rule(self):
@@ -90,8 +110,7 @@ class Discover(unittest.TestCase):
 
     def test_repositories_that_used_jacket_are_never_offered(self):
         linked = " ".join(f"https://github.com/{n}" for n in ("new/names-jaic", "new/has-toml", "ctzcs/new", "new/linked"))
-        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", lambda *a: linked), \
-                mock.patch.object(discover.time, "sleep", lambda _s: None):
+        with github(lambda *a: linked):
             found = [row["repository"] for row in discover.discover(SINCE)[0]]
         self.assertEqual(found, ["new/linked", "new/small"])
 
@@ -172,6 +191,36 @@ class Discover(unittest.TestCase):
         self.assertTrue(complete)
         self.assertEqual(len(names), 100)
         self.assertEqual(len(queries), len(discover.CODE_SIZE_BUCKETS) + 1)
+
+    def test_the_largest_repositories_are_left_out_of_the_next_buckets(self):
+        queries = []
+
+        def pages(*args):
+            queries.append(unquote(args[1]).split("&")[0])
+            return {"items": [{"repository": {"full_name": n}} for n in ("new/large",) * 40 + ("new/small",)]}
+
+        with mock.patch.object(discover, "gh_json", pages):
+            names, _complete = discover.search_code(pause=lambda _s: None)
+        self.assertEqual(names, {"new/large", "new/small"})
+        self.assertTrue(queries[0].endswith(f"size:<300 -repo:{discover.exclusions.TRACKER}"))
+        self.assertIn(" -repo:new/large -repo:", queries[1])
+
+    def test_a_query_holds_as_many_repositories_as_github_takes(self):
+        query = discover.bucket_query("<300", Counter({f"owner-{i}/repository": 100 - i for i in range(100)}))
+        self.assertLessEqual(len(query), discover.MAX_QUERY)
+        self.assertGreater(len(query), discover.MAX_QUERY - 40)
+        self.assertIn(" -repo:owner-0/repository -repo:owner-1/repository ", query)
+
+    def test_a_bucket_asks_for_a_few_pages(self):
+        queries = []
+
+        def new_every_time(*args):
+            queries.append(args[1])
+            return {"items": [{"repository": {"full_name": f"new/r{len(queries)}-{i}"}} for i in range(100)]}
+
+        with mock.patch.object(discover, "gh_json", new_every_time):
+            discover.search_code(pause=lambda _s: None)
+        self.assertEqual(len(queries), discover.BUCKET_PAGES * len(discover.CODE_SIZE_BUCKETS))
 
     def test_rate_limit_waits(self):
         self.assertEqual(discover.rate_limit_wait("gh: try again in 717.724824118s (HTTP 429)"), 717.724824118)

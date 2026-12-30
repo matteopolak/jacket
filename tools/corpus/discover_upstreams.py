@@ -23,7 +23,10 @@ import json
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
+from collections import Counter
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
@@ -32,6 +35,7 @@ from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import fetch_upstreams as fetch
 from sources import exclusions
+from toolkit import download
 
 DEFAULT_DAYS = 30
 SEARCH_LIMIT = 1000
@@ -41,6 +45,11 @@ CODE_SEARCH_INTERVAL = 6.5
 # The longest the code search waits in all for rate limits that GitHub states, in seconds.
 RATE_LIMIT_BUDGET = 1200
 CODE_SIZE_BUCKETS = ("<300", "300..800", "800..2000", "2000..5000", "5000..12000", "12000..40000", ">40000")
+# Pages of 100 hits asked for in each bucket. With the largest repositories left out of the query, 6 find more
+# repositories than the 10 GitHub allows did with them.
+BUCKET_PAGES = 6
+# GitHub refuses a query much longer than this many characters.
+MAX_QUERY = 800
 AWESOME_LIST = "Jai-Community/awesome-jai"
 MIN_JAI_FILES = 20
 MAX_FILES = 1500
@@ -108,17 +117,31 @@ def rate_limit_wait(error: str) -> float | None:
     return float(found.group(1)) if found else 60.0
 
 
+def bucket_query(bucket: str, hits: Counter[str]) -> str:
+    """The search for `.jai` files of the sizes in `bucket`, leaving out the repositories with the most `hits` so far, as
+    many as a query holds: they are found already, and a few of them would fill most pages."""
+    query = f"extension:jai size:{bucket}"
+    for name, _count in hits.most_common():
+        longer = f"{query} -repo:{name}"
+        if len(longer) > MAX_QUERY:
+            break
+        query = longer
+    return query
+
+
 def search_code(pause=None, budget: float = RATE_LIMIT_BUDGET) -> tuple[set[str], bool]:
     """Repositories with `.jai` files under any label, and whether the search finished. Pages are fetched one at a time,
     `CODE_SEARCH_INTERVAL` seconds apart. When GitHub answers with a rate limit the search waits as long as it states,
     for `budget` seconds in all; a wait that would pass the budget ends the search with what it has found so far.
-    A bucket ends at its first page that lists no new repository."""
-    names: set[str] = set()
+    Each bucket leaves out the repositories that filled the pages before it (`bucket_query`), and ends after
+    `BUCKET_PAGES` pages or at its first page that lists no new repository."""
+    # The compiler's own repository holds more `.jai` files than any other, and is never a candidate.
+    hits = Counter({exclusions.TRACKER: 1})
     pause = pause or time.sleep
     waited = 0.0
     for bucket in CODE_SIZE_BUCKETS:
-        query = quote(f"extension:jai size:{bucket}")
-        for page in range(1, SEARCH_LIMIT // 100 + 1):
+        query = quote(bucket_query(bucket, hits))
+        for page in range(1, BUCKET_PAGES + 1):
             rows = None
             # Each retry spends at least one second of the budget, so this ends.
             for _attempt in range(int(budget) + 1):
@@ -132,16 +155,16 @@ def search_code(pause=None, budget: float = RATE_LIMIT_BUDGET) -> tuple[set[str]
                     if waited + wait > budget:
                         print(f"discover_upstreams: code search stopped at {bucket} page {page}: GitHub asks to wait "
                               f"{wait:.0f}s and the budget is {budget:.0f}s; the result is partial", file=sys.stderr)
-                        return names, False
+                        return set(hits) - {exclusions.TRACKER}, False
                     waited += max(wait, 1.0)
                     pause(wait)
             pause(CODE_SEARCH_INTERVAL)
             items = (rows or {}).get("items", [])
-            before = len(names)
-            names.update(item["repository"]["full_name"] for item in items)
-            if len(items) < 100 or len(names) == before:
+            before = len(hits)
+            hits.update(item["repository"]["full_name"] for item in items)
+            if len(items) < 100 or len(hits) == before:
                 break
-    return names, True
+    return set(hits) - {exclusions.TRACKER}, True
 
 
 def awesome_links() -> set[str]:
@@ -159,21 +182,15 @@ def repository_info(name: str) -> dict | None:
     return {"stars": data["stargazers_count"], "pushed": data["pushed_at"], "fork": data["fork"], "branch": data["default_branch"]}
 
 
-def names_jaic(name: str, pause=None) -> bool:
-    """Whether code search finds the word `jaic` in the repository. The fetcher checks the files themselves."""
-    pause = pause or time.sleep
-    query = quote(f"jaic repo:{name}")
-    for attempt in (1, 2):
-        try:
-            found = gh_json("api", f"search/code?q={query}&per_page=1")
-            break
-        except GhError as error:
-            wait = rate_limit_wait(str(error))
-            if wait is None or attempt == 2 or wait > RATE_LIMIT_BUDGET:
-                raise
-            pause(wait)
-    pause(CODE_SEARCH_INTERVAL)
-    return bool((found or {}).get("total_count"))
+def names_jaic(name: str, branch: str) -> bool:
+    """Whether a file of the repository names `jaic`: the fetcher's rule, on the archive of the branch. Reading the files
+    asks nothing of the code search, whose rate limit the search for `.jai` files needs."""
+    with tempfile.TemporaryDirectory() as scratch:
+        packed = Path(scratch) / "source.tar.gz"
+        download.fetch_to(f"https://codeload.github.com/{name}/tar.gz/refs/heads/{quote(branch)}", packed)
+        with tarfile.open(packed) as tar:
+            files = ((entry.name, lambda entry=entry: tar.extractfile(entry).read()) for entry in tar if entry.isreg())
+            return exclusions.files_use(files) == exclusions.JAIC_REASON
 
 
 def tree_counts(name: str, branch: str) -> tuple[int, int] | None:
@@ -220,7 +237,7 @@ def discover(since: datetime) -> tuple[list[dict], bool]:
         counts = tree_counts(name, info["branch"])
         if counts is None or not has_substance(*counts):
             continue
-        if not exclusions.allowed_entry(name, exclusions.JAIC_REASON, allowed) and names_jaic(name):
+        if not exclusions.allowed_entry(name, exclusions.JAIC_REASON, allowed) and names_jaic(name, info["branch"]):
             continue
         candidates.append({"repository": name, "stars": info["stars"], "pushed": info["pushed"][:10], "jai_files": counts[0], "files": counts[1]})
     return sorted(candidates, key=lambda row: (row["pushed"], row["repository"]), reverse=True), not complete

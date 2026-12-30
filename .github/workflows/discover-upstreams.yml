@@ -28,7 +28,7 @@ jobs:
             docs/sources
       - name: Find the new repositories
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           DAYS: ${{ inputs.days || '30' }}
         run: |
           python3 tools/corpus/discover_upstreams.py --days "$DAYS" --json > "$RUNNER_TEMP/found.json"
