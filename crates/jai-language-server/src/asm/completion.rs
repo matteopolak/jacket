@@ -139,6 +139,11 @@ impl Session {
                     return Some(CompletionList::default());
                 }
 
+                // `lanes.data`: the members of a Jai value, as outside the block.
+                if text[..word].ends_with('.') {
+                    return None;
+                }
+
                 let mut items = BTreeMap::new();
 
                 for reg in registers(text, block) {

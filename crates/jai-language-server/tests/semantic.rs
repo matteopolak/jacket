@@ -736,6 +736,16 @@ fn asm_operand_completion_offers_registers_and_jai_variables() {
 }
 
 #[test]
+fn asm_operands_complete_the_members_of_a_jai_value() {
+    let mut s = session();
+    let text = "Pair :: struct { first: *u8; second: *u8; }\n\nmain :: () {\n    lanes: [4] u32;\n    pair: Pair;\n    #asm {\n        movdqu [lanes.data], v:;\n        movdqu v, [pair.sec\n    }\n}\n";
+
+    s.open(uri(), 1, text.into()).unwrap();
+    assert_eq!(names(&s, after(text, "[lanes.", 0, 0)), ["count", "data"]);
+    assert!(names(&s, after(text, "[pair.sec", 0, 0)).contains(&"second".to_string()));
+}
+
+#[test]
 fn asm_declarations_classes_pins_and_features_complete() {
     let (s, text) = asm_session("k: o");
 
