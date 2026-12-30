@@ -23,6 +23,11 @@ import {
 import type { Workspace } from '../../crates/jacket/src/doc/site/assets/playground-state.mjs';
 
 const one = { files: { 'main.jai': 'main :: () {}\n' }, active: 'main.jai', example: '' };
+const two = {
+  files: { 'main.jai': '#load "a.jai";\n', 'a.jai': 'x :: 1;\n' },
+  active: 'a.jai',
+  example: 'hello',
+};
 
 test('code survives the address, including text outside ASCII', () => {
   const text = 'print("héllo ✓ 😀\\n");\n';
@@ -30,10 +35,29 @@ test('code survives the address, including text outside ASCII', () => {
   assert.doesNotMatch(toBase64(text), /[+/=]/);
 });
 
-test('one main.jai is the #code= form the docs link to, with no options at their defaults', () => {
+test('the code is packed, with no options at their defaults', () => {
   const fragment = encode(one, DEFAULTS);
-  assert.equal(fragment, 'code=' + toBase64('main :: () {}\n'));
+  assert.match(fragment, /^j1=[\w-]+$/);
+  assert.ok(fragment.length < 'code='.length + toBase64('main :: () {}\n').length);
   assert.deepEqual(decode('#' + fragment, DEFAULTS), { work: one, options: DEFAULTS });
+});
+
+test('the #code= and #files= links from before, and of the docs, still open', () => {
+  assert.deepEqual(decode('#code=bWFpbiA6OiAoKSB7fQo', DEFAULTS), { work: one, options: DEFAULTS });
+  const files =
+    '#files=eyJtYWluLmphaSI6IiNsb2FkIFwiYS5qYWlcIjtcbiIsImEuamFpIjoieCA6OiAxO1xuIn0' +
+    '&file=a.jai&example=hello&limit=2b';
+  assert.deepEqual(decode(files, DEFAULTS), { work: two, options: { ...DEFAULTS, limit: '2b' } });
+});
+
+test('code too large to pack travels as it did before', () => {
+  const text = 'x'.repeat(70_000);
+  const lone = { ...one, files: { 'main.jai': text } };
+  assert.equal(encode(lone, DEFAULTS), 'code=' + toBase64(text));
+  assert.deepEqual(decode(encode(lone, DEFAULTS), DEFAULTS).work, lone);
+  const more = { ...two, files: { ...two.files, 'b.jai': text } };
+  assert.match(encode(more, DEFAULTS), /^files=[\w-]+&file=a\.jai&example=hello$/);
+  assert.deepEqual(decode(encode(more, DEFAULTS), DEFAULTS).work, more);
 });
 
 test('options that differ travel with the code', () => {
@@ -44,15 +68,10 @@ test('options that differ travel with the code', () => {
   assert.deepEqual(decode(fragment, DEFAULTS).options, options);
 });
 
-test('several files travel as files= and keep the open one', () => {
-  const work = {
-    files: { 'main.jai': '#load "a.jai";\n', 'a.jai': 'x :: 1;\n' },
-    active: 'a.jai',
-    example: 'hello',
-  };
-  const fragment = encode(work, DEFAULTS);
-  assert.match(fragment, /^files=/);
-  assert.deepEqual(decode(fragment, DEFAULTS).work, work);
+test('several files travel together and keep the open one', () => {
+  const fragment = encode(two, DEFAULTS);
+  assert.match(fragment, /^j1=[\w-]+&example=hello$/);
+  assert.deepEqual(decode(fragment, DEFAULTS).work, two);
 });
 
 test('a fragment with no code, or broken code, leaves the page alone', () => {
@@ -62,6 +81,8 @@ test('a fragment with no code, or broken code, leaves the page alone', () => {
     options: { ...DEFAULTS, limit: '20m' },
   });
   assert.deepEqual(decode('#code=%%%', DEFAULTS), { work: null, options: DEFAULTS });
+  for (const bad of ['%%%', 'x', 'abc-not-a-link'])
+    assert.deepEqual(decode(`#j1=${bad}&limit=2b`, DEFAULTS), { work: null, options: DEFAULTS });
   assert.equal(decode('#files=' + toBase64('[]'), DEFAULTS).work, null);
 });
 
@@ -171,7 +192,7 @@ test('a deletion asks only when a file has text', () => {
 test('empty folders survive the saved workspace and are dropped from an address', () => {
   const work = added(tree, 'keep', true);
   assert.deepEqual(JSON.parse(JSON.stringify(work)).folders, ['keep']);
-  assert.doesNotMatch(encode(work, DEFAULTS), /keep/);
+  assert.equal(decode(encode(work, DEFAULTS), DEFAULTS).work?.folders, undefined);
 });
 
 test('a link gets a space of its own, kept while it holds the same files', async () => {

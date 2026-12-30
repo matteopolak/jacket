@@ -465,10 +465,13 @@ The target is fixed. The browser build interprets the program for WebAssembly, s
 
 State lives in the address fragment, so links are shareable:
 
-- `#code=<base64url>` for a one-file program. This is the form example links use.
-- `files=<base64url JSON>&file=<name>` for several files.
+- `#j1=<packed>` for the files and which one is open. A typical link is a fifth of the length of the code in base64.
+- `#code=<base64url>` for a one-file program. This is the form example links use, and what the page writes when the code is over 64 KB.
+- `files=<base64url JSON>&file=<name>` for several files over 64 KB.
 - Then `example`, `limit`, `args`, `stdin`, `show`, `indent` and `braces`, when they differ from the defaults.
 - `?code=` (raw text) is read too, for Zulip.
+
+**Packed links.** `assets/playground-link.mjs` packs the code with a small compressor made for Jai. It predicts each bit from the text before it, after reading `assets/playground-link-sample.mjs`, 23 KB of typical Jai. Links are kept forever, so the coder and its sample never change: any change makes every `j1` link unreadable. An improvement gets a new key beside `j1`, and `j1` stays for reading. `tools/browser/test_playground_link.ts` holds links that must always open. A link that was cut short or changed does not open.
 
 The last code and options are kept in `localStorage` (`jacket-playground`) and used when the address has none. The panel layout is kept in `jacket-playground-layout`, and the workspace edges, which drag one side at a time, in `jacket-playground-edges`. Below 720px the layout is a one-pane switcher.
 

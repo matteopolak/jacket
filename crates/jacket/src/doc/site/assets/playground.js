@@ -7,6 +7,7 @@
 import { createLayout } from './playground-layout.js';
 import { diagnosticHtml } from './output.mjs';
 import { createExplorer } from './playground-files.mjs';
+import { warmUp } from './playground-link.mjs';
 import {
   DEFAULTS,
   STEPS,
@@ -1622,6 +1623,8 @@ export function mount() {
   area.disabled = false;
   show();
   tab('output');
+  // The first link takes longest to make, so get ready for it before the reader types.
+  setTimeout(warmUp, 1000);
 
   // A page swap that leaves the playground ends it.
   const watcher = new MutationObserver(() => {

@@ -2,6 +2,8 @@
 // What the playground keeps in the address and in storage, and the small text rules around it.
 // Nothing here touches the page, so tools/browser/test_playground_state.ts runs it under Node.
 
+import { packFiles, unpackFiles } from './playground-link.mjs';
+
 /**
  * @typedef {{ limit: string, args: string, stdin: string, show: string, indent: string, braces: string }} Options
  * @typedef {{ files: Record<string, string>, active: string, example: string, folders?: string[], space?: string }} Workspace
@@ -70,15 +72,18 @@ export async function spaceOf(work) {
 }
 
 /**
- * The address fragment for the code and the options that differ from the defaults. A single
- * `main.jai` is `code=` (the form the docs' example links use); more files are `files=`.
+ * The address fragment for the code and the options that differ from the defaults. The code is
+ * `j1=`, packed by playground-link.mjs. Code too large for that is `code=` for a single `main.jai`
+ * (the form the docs' example links use) and `files=` for more files.
  * @param {Workspace} work @param {Options} options
  */
 export function encode(work, options) {
   const names = Object.keys(work.files);
   /** @type {string[]} */
   const parts = [];
-  if (names.length === 1 && names[0] === 'main.jai')
+  const packed = packFiles(work);
+  if (packed !== null) parts.push('j1=' + packed);
+  else if (names.length === 1 && names[0] === 'main.jai')
     parts.push('code=' + toBase64(work.files['main.jai']));
   else
     parts.push(
@@ -110,7 +115,11 @@ export function decode(hash, from) {
       if (key in values) options[key] = decodeURIComponent(values[key]);
     /** @type {Workspace | null} */
     let work = null;
-    if (values.files) {
+    if (values.j1 !== undefined) {
+      const read = unpackFiles(values.j1);
+      if (!read) return { work: null, options: from };
+      work = { ...read, example: '' };
+    } else if (values.files) {
       const files = JSON.parse(fromBase64(values.files));
       if (files && typeof files === 'object' && Object.keys(files).length) {
         const wanted = values.file && decodeURIComponent(values.file);
