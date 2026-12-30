@@ -1,4 +1,6 @@
 //! Globals, foreigns, libraries and the program that owns them.
+use std::path::{Path, PathBuf};
+
 use super::func::{DebugGlobal, DebugType, Func, FuncOrigin};
 use super::insts::{Callee, Inst, Sig};
 use super::{ForeignId, FuncId, GlobalId};
@@ -72,6 +74,30 @@ pub struct Library {
     pub no_dll: bool,
     /// Directory of the declaring source file (for relative library paths).
     pub base_dir: String,
+}
+
+impl Library {
+    /// The static archive or object next to the declaring file (`name.a`, `libname.a`, `name.o`), for the
+    /// targets that link no shared libraries: wasm and freestanding. `None` for a system library.
+    #[must_use]
+    pub fn static_file(&self) -> Option<PathBuf> {
+        if self.system {
+            return None;
+        }
+
+        let path = Path::new(&self.name);
+        let file = path.file_name()?.to_string_lossy().into_owned();
+        let dir = Path::new(&self.base_dir).join(path.parent().unwrap_or(Path::new("")));
+
+        [
+            format!("{file}.a"),
+            format!("lib{file}.a"),
+            format!("{file}.o"),
+        ]
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|p| p.is_file())
+    }
 }
 
 /// `context.stack_trace` and the Preload types it links, as byte offsets read from their

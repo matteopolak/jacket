@@ -885,6 +885,53 @@ fn wasm_wide_scalars_agree_with_folded_constants() {
     }
 }
 
+/// A library beside its module links when the program calls a function that another of the library's objects calls
+/// too: both sides name the import module `env`, which wasm-ld needs before it has read the definition.
+#[test]
+fn a_wasm_program_shares_a_function_with_the_library_it_links() {
+    for (cpu, triple) in [
+        ("wasm32", "wasm32-unknown-wasi"),
+        ("wasm64", "wasm64-unknown-wasi"),
+    ] {
+        let dir = TempDir::new("wasm-shared-function");
+        let (first, last) = (dir.join("first.c"), dir.join("last.c"));
+
+        std::fs::write(
+            &first,
+            "int last(void);\nint first(void) { return last() + 1; }\n",
+        )
+        .unwrap();
+        std::fs::write(&last, "int last(void) { return 41; }\n").unwrap();
+
+        if !c_archive(&dir, &[&first, &last], &[], "pair", cpu) {
+            return;
+        }
+
+        std::fs::rename(
+            dir.join(format!("out/native-libs/wasm-{cpu}/libpair.a")),
+            dir.join("libpair.a"),
+        )
+        .unwrap();
+
+        let program = dir.join("shared.jai");
+
+        std::fs::write(
+            &program,
+            "#import \"Basic\";\npair :: #library \"libpair\";\nfirst :: () -> s32 #foreign pair;\n\
+             last :: () -> s32 #foreign pair;\nmain :: () { print(\"% %\\n\", first(), last()); }\n",
+        )
+        .unwrap();
+
+        let Some(module) = build_with_archives(&dir, &program, triple) else {
+            return;
+        };
+        let run = wasi_run(&module, &[], "");
+
+        assert!(run.status.success(), "{triple}: {}", text(&run.stderr));
+        assert_eq!(text(&run.stdout), "42 41\n", "{triple}");
+    }
+}
+
 /// C code that uses setjmp and longjmp runs in a wasm program at either memory width when it is
 /// compiled with the exception-handling flags `build_native_libs.py` pins for wasm and linked
 /// with `tools/native_libs/wasm/sjlj.c`: `tests/compiler/native/wasm/c_jumps.c` checks jumps

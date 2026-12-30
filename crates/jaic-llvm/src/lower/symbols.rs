@@ -287,10 +287,8 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
     /// with (`wasi_snapshot_preview1`), or `env` for the C library and for `#foreign` without
     /// one, which is where wasm-ld and most hosts look by default.
     pub(super) fn wasm_import(&self, f: FunctionValue<'ctx>, symbol: &str, library: Option<usize>) {
-        let module = library
-            .and_then(|i| self.program.libraries.get(i))
-            .and_then(|lib| self.target.toolchain().import_module(&lib.name))
-            .unwrap_or("env");
+        let library = library.and_then(|i| self.program.libraries.get(i));
+        let module = self.target.toolchain().import_module_of(library);
 
         for (key, value) in [("wasm-import-module", module), ("wasm-import-name", symbol)] {
             f.add_attribute(

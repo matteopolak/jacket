@@ -43,6 +43,7 @@
 //! - `interp/native/windows.rs` only compiles on Windows; check with `cargo check -p jaic --target x86_64-pc-windows-msvc`.
 //!
 //! `JAIC_LINKER` and `JAIC_AR` choose programs (Windows); `-os`, `-cpu` and `-target` choose the target (targets).
+use crate::ir::Library;
 use crate::target::{Target, TargetAbi, TargetOs};
 
 pub mod discover;
@@ -280,6 +281,16 @@ impl Toolchain {
     /// The runtime's name for `symbol`.
     pub fn rename<'a>(&self, symbol: &'a str) -> Option<&'a str> {
         (self.renames)(symbol)
+    }
+
+    /// The wasm import module for a foreign procedure of `library`: `env` for one without a library and for a
+    /// library with a static file, which the module links and imports nothing from. The library's own calls of
+    /// the procedure name `env` too, and wasm-ld refuses two modules for one symbol.
+    pub fn import_module_of<'a>(&self, library: Option<&'a Library>) -> &'a str {
+        library
+            .filter(|lib| lib.static_file().is_none())
+            .and_then(|lib| self.import_module(&lib.name))
+            .unwrap_or("env")
     }
 
     /// The wasm import module for the foreign library `library` (`None`: a native target).

@@ -100,7 +100,8 @@ pub fn link_wasm(link: &WasmLink) -> Result<(), String> {
     // A library beside its module, else one built for this target. Any other (the WASI calls,
     // the page's host procedures) is imported by name and has no archive.
     for lib in link.libraries {
-        if let Some(path) = crate::linker::static_library_file(lib)
+        if let Some(path) = lib
+            .static_file()
             .or_else(|| built_archive(lib, link.library_dirs))
         {
             cmd.arg(path);

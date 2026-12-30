@@ -423,11 +423,8 @@ fn lower_all<'a>(
             // the toolchain knows it (WASI), else from `env`, where wasm-ld and most hosts look for
             // the C library and a `#foreign` without one (a web page's `jai_*` procedures). Left
             // undefined, wasm-ld refuses it.
-            let module = foreign
-                .library
-                .and_then(|l| program.libraries.get(l))
-                .and_then(|lib| target.toolchain().import_module(&lib.name))
-                .unwrap_or("env");
+            let library = foreign.library.and_then(|l| program.libraries.get(l));
+            let module = target.toolchain().import_module_of(library);
 
             sink.wasm_import_module(sym, module);
         }

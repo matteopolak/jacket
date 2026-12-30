@@ -103,7 +103,7 @@ fn lld_command(lld: &Found, link: &FreestandingLink, builtins: &Path) -> Result<
     }
 
     for lib in link.libraries {
-        if let Some(file) = crate::linker::static_library_file(lib) {
+        if let Some(file) = lib.static_file() {
             cmd.arg(file);
         } else {
             let kind = if lib.system {
