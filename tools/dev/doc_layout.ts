@@ -153,7 +153,7 @@ const RECORDER = String.raw`(() => {
       early: {
         header: box(document.querySelector('header.top')),
         search: box(document.querySelector('.search-wrap')),
-        siteNav: list('.site-links > *, .site-tools > *'),
+        siteNav: list('.site-links > *, .ver, .site-tools > *'),
         side: box(side),
         sideOpen: side ? side.open : null,
         sideScroll: side ? Math.round(side.scrollTop) : null,
@@ -513,17 +513,21 @@ const HEADER_PROBLEMS = `(() => {
   const out = [];
   const bar = document.querySelector('.top-in'), style = getComputedStyle(bar), b = bar.getBoundingClientRect();
   const left = b.left + parseFloat(style.paddingLeft), right = b.right - parseFloat(style.paddingRight);
+  // The links' own strip may use the side padding, and scrolls when they do not fit.
+  const strip = bar.querySelector('.site-links'), scrolls = strip.scrollWidth > strip.clientWidth + 1;
   const items = Array.from(bar.querySelectorAll('.logo, .modules-btn, .search, .site-links > a, #ver-button, .icon-btn'))
     .filter(e => e.checkVisibility())
-    .map(e => ({ name: e.id || e.getAttribute('aria-label') || e.textContent.trim(), r: e.getBoundingClientRect() }));
-  for (const { name, r } of items) {
+    .map(e => ({ name: e.id || e.getAttribute('aria-label') || e.textContent.trim(), r: e.getBoundingClientRect(), link: strip.contains(e) }));
+  for (const { name, r, link } of items) {
     if (r.width < 20 || r.height < 20) out.push(name + ' is ' + Math.round(r.width) + ' by ' + Math.round(r.height) + 'px');
     if (r.top < b.top - 0.6 || r.bottom > b.bottom + 0.6) out.push(name + ' leaves the header: down to ' + Math.round(r.bottom) + ', it ends at ' + Math.round(b.bottom));
-    if (r.left < left - 0.6 || r.right > right + 0.6)
-      out.push(name + ' leaves the row: ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ', the row is ' + left + ' to ' + right);
+    const from = link ? b.left : left, to = link ? b.right : right;
+    if (!(link && scrolls) && (r.left < from - 0.6 || r.right > to + 0.6))
+      out.push(name + ' leaves the row: ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ', the row is ' + from + ' to ' + to);
   }
-  if (Math.abs(Math.max(...items.map(i => i.r.right)) - right) > 0.6) out.push('nothing reaches the right end of the row');
-  items.forEach((a, i) => items.slice(i + 1).forEach(z => {
+  if (Math.abs(Math.max(...items.filter(i => !i.link).map(i => i.r.right)) - right) > 0.6) out.push('nothing reaches the right end of the row');
+  const placed = items.filter(i => !(i.link && scrolls));
+  placed.forEach((a, i) => placed.slice(i + 1).forEach(z => {
     if (Math.min(a.r.right, z.r.right) - Math.max(a.r.left, z.r.left) > 0.6 && Math.min(a.r.bottom, z.r.bottom) - Math.max(a.r.top, z.r.top) > 0.6)
       out.push(a.name + ' covers ' + z.name);
   }));

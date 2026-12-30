@@ -87,8 +87,8 @@ Header :: (out: *Out, site: *Site_View, path: string = "", label: string = "Modu
 </dialog>
 </div>
 <nav class="site-nav" aria-label="Site">
-<div class="site-links"><a href="{cast(Html) site.base}"{if path.count == 0} aria-current="page"{end}>API</a>{HeaderLinks(site)}
-{Version(site)}</div><div class="site-tools"><button type="button" id="theme-toggle" class="icon-btn js-only" aria-label="Theme: system (click to change)" title="Theme: system (click to change)"><svg id="theme-icon" aria-hidden="true" width="16" height="16"><use href="{esc(site.icons_url)}#system"/></svg></button>
+<div class="site-links"><a href="{cast(Html) site.base}"{if path.count == 0} aria-current="page"{else if starts_with(path, "api/")} aria-current="true"{end}>API</a>{HeaderLinks(site, path)}</div>
+{Version(site)}<div class="site-tools"><button type="button" id="theme-toggle" class="icon-btn js-only" aria-label="Theme: system (click to change)" title="Theme: system (click to change)"><svg id="theme-icon" aria-hidden="true" width="16" height="16"><use href="{esc(site.icons_url)}#system"/></svg></button>
 {Repository(site)}</div></nav>
 </div></header>
 HTML
@@ -103,8 +103,22 @@ LogoImage :: (out: *Out, site: *Site_View) {
     html(out, "{if site.logo}<img src=\"{esc(site.logo.url)}\" width=\"28\" height=\"28\" alt=\"\">{end}");
 }
 
-HeaderLinks :: (out: *Out, site: *Site_View) {
-    html(out, "{for link: site.header_links}<a href=\"{esc(link.href)}\">{esc(link.label)}</a>{end}");
+// Whether the page at `path` is the one a header link opens or below it: `learn.html` and
+// `learn/testing.html` for `/learn`.
+IsUnder :: (site: *Site_View, href: string, path: string) -> bool {
+    if !starts_with(href, site.base) return false;
+
+    section := advance(href, site.base.count);
+
+    if !starts_with(path, section) return false;
+
+    rest := advance(path, section.count);
+
+    return rest == ".html" || starts_with(rest, "/");
+}
+
+HeaderLinks :: (out: *Out, site: *Site_View, path: string) {
+    html(out, "{for link: site.header_links}<a href=\"{esc(link.href)}\"{if IsUnder(site, link.href, path)} aria-current=\"true\"{end}>{esc(link.label)}</a>{end}");
 }
 
 Version :: (out: *Out, site: *Site_View) {

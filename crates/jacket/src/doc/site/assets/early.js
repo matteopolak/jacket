@@ -235,7 +235,17 @@
   /** @type {MutationObserver | null} */
   var parsing = new MutationObserver(initialize);
   parsing.observe(document.documentElement, { childList: true, subtree: true });
+  // On a phone the header's links are tabs that scroll when they do not fit: the open one shows.
+  function revealTab() {
+    var strip = document.querySelector('.site-links'),
+      tab = strip && strip.querySelector('[aria-current]');
+    if (!strip || !tab) return;
+    var a = tab.getBoundingClientRect(),
+      b = strip.getBoundingClientRect();
+    strip.scrollLeft += (a.left + a.right - b.left - b.right) / 2;
+  }
   window.jacketSide = function (state) {
+    revealTab();
     if (parsing) {
       initialize(parsing.takeRecords());
       parsing.disconnect();

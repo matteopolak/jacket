@@ -3163,7 +3163,21 @@ pre {
 
   .site-nav {
     order: 2;
+    max-width: 100%;
     margin-left: auto;
+  }
+
+  /* The links scroll when a project has more than fit. */
+  .site-links {
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  /* What scrolls also cuts off what is drawn outside it. */
+  .site-links a:focus-visible {
+    outline-offset: -2px;
   }
 
   .site-nav,
@@ -3177,8 +3191,8 @@ pre {
     height: 32px;
   }
 
-  /* Phones: the icon buttons stay beside the logo and the links take a row of their own, where
-     they wrap rather than run off the screen however many a project has. */
+  /* Phones: the version and the icon buttons stay beside the logo, and the links are tabs
+     along the header's lower edge. */
   @media (width < 600px) {
     .site-nav {
       display: contents;
@@ -3190,11 +3204,57 @@ pre {
       margin-left: auto;
     }
 
+    .modules-btn {
+      order: 1;
+    }
+
+    /* The chevron hangs over this margin, so nothing moves when the versions arrive. */
+    .ver {
+      margin-right: 10px;
+    }
+
+    #ver-button {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    #ver-button svg {
+      margin-right: -16px;
+    }
+
+    /* The version is near the left edge here, so its menu opens to the right. */
+    .ver-menu {
+      right: auto;
+      left: -12px;
+    }
+
     .site-links {
-      order: 3;
+      order: 4;
       flex: 1 1 100%;
-      flex-wrap: wrap;
-      row-gap: 4px;
+      gap: 0;
+      margin: -2px -16px -10px;
+      padding: 0 8px;
+    }
+
+    .site-links a {
+      position: relative;
+      flex: 1 0 auto;
+      padding: 8px 8px 11px;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .site-links a[aria-current] {
+      color: var(--fg);
+    }
+
+    .site-links a[aria-current]::after {
+      content: '';
+      position: absolute;
+      inset: auto 8px 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--accent);
     }
   }
 
@@ -3205,16 +3265,8 @@ pre {
     }
   }
 
-  /* The narrowest phones keep the links on one row. */
-  @media (width < 360px) {
-    .site-links {
-      column-gap: 6px;
-      font-size: 13px;
-    }
-  }
-
   .search-wrap {
-    order: 4;
+    order: 3;
     flex: 1 1 100%;
   }
 

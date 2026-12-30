@@ -739,6 +739,52 @@ a_book_page_links_to_the_pages_beside_it :: () {
     content.next = next;
 } @test
 
+the_header_marks_the_link_whose_section_is_open :: () {
+    site := fixture(Site_View, "site");
+
+    defer free_json(*site);
+    links := Link.[
+        .{ href = "/learn", label = "Learn" },
+        .{ href = "/playground", label = "Playground" },
+        .{ href = "https://example.com/learn", label = "Elsewhere" },
+    ];
+    cases := string.[
+        "", "aria-current=\"page\">API<",
+        "api/Basic/print.html", "aria-current=\"true\">API<",
+        "learn.html", "aria-current=\"true\">Learn<",
+        "learn/testing.html", "aria-current=\"true\">Learn<",
+        "playground.html", "aria-current=\"true\">Playground<",
+        "learning.html", "",
+        "404.html", "",
+    ];
+
+    for base: string.["/", "/docs/"] {
+        shown := site;
+
+        shown.base = base;
+        shown.header_links = links;
+        shown.header_links[0].href = tprint("%learn", base);
+        shown.header_links[1].href = tprint("%playground", base);
+
+        for i: 0..cases.count / 2 - 1 {
+            out: Out;
+
+            defer free(*out);
+            Header(*out, *shown, cases[2 * i]);
+            header := as_string(*out);
+            first := find_index_from_left(header, "aria-current");
+
+            if !cases[2 * i + 1] {
+                expect(first < 0);
+                continue;
+            }
+
+            expect(contains(header, cases[2 * i + 1]));
+            expect(first >= 0 && find_index_from_left(header, "aria-current", first + 1) < 0);
+        }
+    }
+} @test
+
 a_page_with_a_place_in_its_section_shows_a_breadcrumb_above_the_title :: () {
     site := fixture(Site_View, "site");
     view := fixture(Page_View, "guide");
