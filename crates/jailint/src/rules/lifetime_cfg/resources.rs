@@ -13,10 +13,9 @@ use jaic::types::{TypeId, TypeKind};
 
 use super::{Cell, Cells, DEAD, End, LIVE, Model, Op, Release, Sweep, What, contains, inside};
 use crate::rules::lifetime_places::Places;
-use crate::rules::lifetime_summary::{Kind as EffectKind, Prepared, Resolver, Root, Summaries};
+use crate::rules::lifetime_summary::{Kind as EffectKind, Resolver, Root, Summaries};
 use crate::{Finding, syntax::Cx};
 
-mod addresses;
 mod boxed;
 mod calls;
 mod diagnostics;
@@ -25,7 +24,6 @@ mod retained_witness;
 mod stores;
 mod temporary;
 mod witnesses;
-pub(super) use addresses::exposed;
 use diagnostics::Proof;
 
 use super::region::States;
@@ -122,7 +120,7 @@ impl<'a> Builder<'a> {
                     scope,
                     ..
                 } => {
-                    locals.insert(*place, addresses::storage_scope(body, *scope));
+                    locals.insert(*place, storage_scope(body, *scope));
                 }
                 Event::Parameter {
                     place, ..
@@ -527,4 +525,17 @@ pub(super) fn emit(sweep: &Sweep<'_>, body: &LifetimeBody, states: &States<'_>, 
 
     proof.emit(out);
     retained::emit(proof, out);
+}
+
+/// Only the expansion root shares its caller lifetime; explicit nested blocks do not.
+fn storage_scope(body: &LifetimeBody, mut scope: ScopeId) -> ScopeId {
+    for _ in 0..64 {
+        let Some((_, caller)) = body.macro_owners.iter().find(|(root, _)| *root == scope) else {
+            break;
+        };
+
+        scope = *caller;
+    }
+
+    scope
 }

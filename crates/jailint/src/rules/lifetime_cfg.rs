@@ -24,6 +24,7 @@ mod build;
 mod capacity;
 mod controls;
 mod effects;
+mod exposed;
 mod index;
 mod moved;
 mod paths;
@@ -392,18 +393,7 @@ impl Asked {
         self.cfgs += 1;
         self.bytes += body.vector_bytes();
         let mut places = built.places.clone();
-        let exposures = match self.question {
-            Question::Released => resources::exposed(
-                cx,
-                body,
-                procedure.prepared(cx),
-                procedure.summaries,
-                &mut places,
-            ),
-            Question::Moved {
-                ..
-            } => moved::exposed(cx, procedure, &mut places),
-        };
+        let exposures = exposed::exposed(cx, procedure, &mut places);
         let model = Model {
             built,
             places,

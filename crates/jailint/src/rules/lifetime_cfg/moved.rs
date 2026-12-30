@@ -1,5 +1,4 @@
-//! Pointers into storage that moved, and pointers to elements that did: which addresses the
-//! question can be put to, and the findings about it.
+//! The findings about pointers into storage that moved, and pointers to elements that did.
 use std::collections::VecDeque;
 
 use jaic::fxhash::HashSet;
@@ -9,118 +8,9 @@ use jaic::source::Span;
 use super::effects::{End, Question, What};
 use super::region::States;
 use super::sweep::{Before, DEAD, Sweep};
-use super::{Cx, Finding, Op, Places, Procedure, Projection, dead, finding};
-use crate::rules::lifetime_summary::{Kind, Resolver, Root, Step};
+use super::{Cx, Finding, Op, Places, Projection, dead, finding};
 
 /// Places whose address is taken without a call that is known to keep it valid.
-pub(super) fn exposed<'a>(
-    cx: &Cx<'a>,
-    procedure: &Procedure<'a>,
-    places: &mut Places,
-) -> HashSet<usize> {
-    let (body, summaries) = (procedure.body, procedure.summaries);
-    let mut allowed_addresses = HashSet::default();
-    let mut derived_addresses = HashSet::default();
-    let mut resolver = Resolver::for_prepared(cx.compiler, body, procedure.prepared(cx), summaries);
-
-    for event in body.blocks.iter().flat_map(|b| &b.events) {
-        match event {
-            Event::Call {
-                args, ..
-            } if cx.lifetime_mode == jacket_config::LifetimeMode::Strict => {
-                for arg in args {
-                    if let LifetimeOperand::Value(v) = arg.operand {
-                        allowed_addresses.insert((v, arg.span));
-                    }
-                }
-            }
-            Event::Call {
-                callee,
-                args,
-                ..
-            } if summaries.procs.contains_key(callee)
-                && (cx.compiler.pr.procs[callee.0 as usize].lit.has_body()
-                    || summaries.procs[callee].memory.is_some()
-                    || cx.compiler.proc_has_note(*callee, "NoLifetimeEffects")
-                    || !summaries.procs[callee].may.is_empty()
-                    || !summaries.procs[callee].returns.is_empty()) =>
-            {
-                let summary = &summaries.procs[callee];
-
-                for arg in args.iter().filter(|a| {
-                    !summary.unknown_write.contains(&a.formal)
-                        && (summary.may.keys().any(|e| {
-                            matches!(e.kind, Kind::Resize | Kind::Mutation(_))
-                                && e.target.root == Root::Parameter(a.formal)
-                        }) || summary.returns.values().any(|(p, _)| {
-                            p.root == Root::Parameter(a.formal)
-                                && p.steps
-                                    .iter()
-                                    .any(|s| matches!(s, Step::Storage | Step::Deref))
-                        }) || !summary.escapes.contains(&a.formal)
-                            && !summary.may.keys().any(|e| {
-                                e.kind == Kind::Unknown
-                                    && e.target.root == Root::Parameter(a.formal)
-                            }))
-                }) {
-                    if let LifetimeOperand::Value(place) = arg.operand {
-                        allowed_addresses.insert((place, arg.span));
-
-                        if let Some(path) = resolver.value(place, &summaries.procs)
-                            && let Some(id) = resolver.materialize(&path)
-                        {
-                            derived_addresses
-                                .insert((places.import(&resolver.places, id), arg.span));
-                        }
-                    }
-                }
-            }
-            Event::IndirectCall {
-                args,
-                allocator: false,
-                ..
-            } => {
-                let targets = resolver.call_targets(event);
-
-                for arg in args {
-                    if (cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                        || !targets.unknown
-                            && targets.procedures.iter().all(|p| {
-                                summaries
-                                    .procs
-                                    .get(p)
-                                    .is_some_and(|s| !s.unknown_write.contains(&arg.formal))
-                            }))
-                        && let LifetimeOperand::Value(v) = arg.operand
-                    {
-                        allowed_addresses.insert((v, arg.span));
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    body.blocks
-        .iter()
-        .flat_map(|b| &b.events)
-        .filter_map(|event| match event {
-            Event::Address {
-                place,
-                ty,
-                span,
-            } => {
-                let p = places.place(*place, *ty);
-
-                (!allowed_addresses.contains(&(*place, *span))
-                    && !derived_addresses.contains(&(p, *span)))
-                .then_some(p)
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 /// What the source calls the place `region`.
 fn region_name(cx: &Cx, body: &LifetimeBody, places: &Places, region: usize) -> String {
     let (root, path) = &places.paths[region];

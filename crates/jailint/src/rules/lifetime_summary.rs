@@ -327,10 +327,6 @@ impl Summary {
                 _ => None,
             })
     }
-
-    pub(super) fn preserves_address(&self, formal: usize) -> bool {
-        !self.unknown_write.contains(&formal)
-    }
 }
 
 #[derive(Default)]
