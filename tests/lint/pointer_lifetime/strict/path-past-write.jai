@@ -1,8 +1,12 @@
 #import "Basic";
 
-Holder :: struct { item: *int; }
+Holder :: struct {
+    item: *int;
+}
 
-clear :: (h: *Holder) { h.item = null; }
+clear :: (h: *Holder) {
+    h.item = null;
+}
 
 // The write through `h` says nothing of `p`, so the path from the release to the use goes past it.
 example :: (h: *Holder, flag: bool) {
