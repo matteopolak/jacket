@@ -299,7 +299,7 @@ T pos T.pos
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (3)
-P(main@tests/compiler/regressions/auto-bake-omitted-default.jai:496) blocks=22 places=37 aliases=0 ranges=21 comparisons=7 casts=0 globals=7 owners=7 context=1
-P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230) blocks=1 places=1 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
-P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(main@tests/compiler/regressions/auto-bake-omitted-default.jai:496) blocks=22 places=37 caller=0 aliases=0 ranges=21 comparisons=7 casts=0 globals=7 owners=7 context=1
+P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230) blocks=1 places=1 caller=0 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330) blocks=1 places=2 caller=0 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
 ## addr_taken (0)

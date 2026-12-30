@@ -12,6 +12,7 @@ pub(super) const PARAMETERS: ScopeId = ScopeId(u32::MAX);
 #[derive(Default)]
 pub(super) struct Frame {
     locals: HashMap<Val, ScopeId>,
+    /// The parameters this procedure has a copy of, not those it reads in the caller's storage.
     parameters: HashSet<Val>,
     stack: HashSet<Val>,
     /// The slots of results that are returned in memory.
@@ -50,7 +51,7 @@ impl Frame {
                 }
                 Event::Parameter {
                     place, ..
-                } => {
+                } if !body.caller_places.contains(place) => {
                     this.parameters.insert(*place);
                 }
                 Event::Expression {

@@ -472,10 +472,11 @@ fn accumulator_sections<'a>(
                 .values()
                 .map(|b| {
                     format!(
-                        "{:?} blocks={} places={} aliases={} ranges={} comparisons={} casts={} globals={} owners={} context={}",
+                        "{:?} blocks={} places={} caller={} aliases={} ranges={} comparisons={} casts={} globals={} owners={} context={}",
                         b.procedure,
                         b.blocks.len(),
                         b.stack_places.len(),
+                        b.caller_places.len(),
                         b.slot_aliases.len(),
                         b.source_ranges.len(),
                         b.comparisons.len(),

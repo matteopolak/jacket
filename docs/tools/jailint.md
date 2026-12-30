@@ -615,7 +615,7 @@ Reports `p.*.member` where `p` points to a struct or union, since `p.member` doe
 Removing the current element moves another into its slot, which the loop then steps past. It fires when a removal at the cursor reaches the loop's step on every path, a removal inferred through a wrapper included, and a `break`, a `return` or writing the index yourself stops it.
 
 ### returned_local_address
-Reports returning a pointer to a local, a by-value parameter (whose copy belongs to the callee), a `for` variable or a view of a local fixed array, following copies, fields and `Any`. Literals that the compiler keeps alive are fine.
+Reports returning a pointer to a local, a parameter the procedure has its own copy of (a number, or a struct or array whose own address it takes), a `for` variable or a view of a local fixed array, following copies, fields and `Any`. Literals that the compiler keeps alive are fine.
 
 ### reversed_range
 Reports a forward range that runs backwards: integer literals with the start greater, or `xs.count-1..0`. Counting down is written `for < i: 0..10`. The fix changes behaviour, so only the editor offers it.

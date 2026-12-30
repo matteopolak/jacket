@@ -209,6 +209,14 @@ impl Builder {
         }
     }
 
+    /// The places of the aggregate parameters that are read in place: `finish` drops their copies.
+    pub(crate) fn params_in_place(&self) -> impl Iterator<Item = Val> {
+        self.param_copies
+            .iter()
+            .filter(|copy| !copy.address_taken)
+            .map(|copy| copy.addr)
+    }
+
     /// Drop the copy of each parameter whose address the body never took: its place becomes
     /// the caller's value.
     fn elide_param_copies(&mut self) {

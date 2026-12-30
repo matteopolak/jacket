@@ -57,7 +57,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 - With `--lifetime-mode strict`, every `use_after_free` and `double_free` finding shows a path that leads to it.
 - The header of a `jacket doc` site fits phones and narrow windows, and its tabs mark the open section.
-- `returned_local_address` reports pointers to members of a by-value parameter, and views of its fixed arrays.
+- `returned_local_address` no longer reports pointers into the caller's value: a parameter's first member, or `*it` over a view.
 - With `--lifetime-mode strict`, pointers dangle after a call that may free a place and then give it a new value.
 - Renaming an enum member also renames its uses through `using` and its filters, and those of unnamed enums.
 - Editing between characters that share bytes no longer crashes the language server.

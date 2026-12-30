@@ -60,6 +60,7 @@ impl FnCtx {
         };
 
         if let Some((result, result_ty, subscript)) = element {
+            record.elements.insert(result, region);
             record.push(
                 self.b.current,
                 LifetimeEvent::Index {

@@ -405,6 +405,9 @@ pub struct LifetimeBody {
     pub blocks: Vec<LifetimeBlock>,
     /// Stack slots selected by lowering, including anonymous argument/literal spills.
     pub stack_places: Vec<Val>,
+    /// The places of aggregate parameters read in place: the caller's storage, though
+    /// `stack_places` holds them, since the body cannot write there.
+    pub caller_places: Vec<Val>,
     /// Distinct SSA addresses of the same physical stack slot.
     pub slot_aliases: Vec<(Val, Val)>,
     pub source_ranges: Vec<LifetimeSourceRange>,
@@ -638,6 +641,7 @@ impl LifetimeBody {
             + self.address_casts.capacity() * std::mem::size_of::<LifetimeAddressCast>()
             + self.slot_aliases.capacity() * std::mem::size_of::<(Val, Val)>()
             + self.stack_places.capacity() * std::mem::size_of::<Val>()
+            + self.caller_places.capacity() * std::mem::size_of::<Val>()
             + self.files.len() * std::mem::size_of::<FileId>()
             + self.blocks.capacity() * std::mem::size_of::<LifetimeBlock>()
             + self
@@ -785,6 +789,7 @@ impl Compiler {
                 source_ranges: record.source_ranges,
                 slot_aliases: slot_aliases(&f.b.func),
                 stack_places: stack_places(&f.b.func, record.stack_subplaces),
+                caller_places: f.b.params_in_place().collect(),
                 globals,
                 address_casts: addresses::capture(&f.b.func),
                 boolean_branches,

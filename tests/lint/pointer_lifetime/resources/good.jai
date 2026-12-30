@@ -117,3 +117,41 @@ forward_box :: (value: Any) -> Any {
 }
 
 lib :: #library "c";
+
+Tagged :: struct {
+    kind: int;
+    bytes: [16] u8;
+}
+
+// A struct or array parameter is the caller's value, read in place.
+parameter_data :: (t: Tagged) -> *string {
+    return cast(*string) t.bytes.data;
+}
+
+parameter_first_member :: (t: Tagged) -> *int {
+    return *t.kind;
+}
+
+view_of_parameter :: (bytes: [16] u8) -> [] u8 {
+    return bytes;
+}
+
+// `it` over a view of structs is the element itself.
+find_in_parameter :: (entries: [] Tagged, kind: int) -> *Tagged {
+    for entries if it.kind == kind return *it;
+    return null;
+}
+
+find_in_local_view :: (entries: [] Tagged, kind: int) -> *Tagged {
+    rest := entries;
+
+    for rest if it.kind == kind return *it;
+    return null;
+}
+
+find_by_position :: (entries: [] Tagged) -> *int {
+    rest := entries;
+
+    for rest if it.kind return *it.kind;
+    return null;
+}

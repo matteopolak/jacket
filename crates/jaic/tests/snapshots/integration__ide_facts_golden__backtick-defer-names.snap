@@ -137,5 +137,5 @@ tests/compiler/regressions/backtick-defer-names.jai:80..83 E(int@-)
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (1)
-P(main@tests/compiler/regressions/backtick-defer-names.jai:193) blocks=9 places=9 aliases=0 ranges=5 comparisons=2 casts=0 globals=4 owners=2 context=1
+P(main@tests/compiler/regressions/backtick-defer-names.jai:193) blocks=9 places=9 caller=0 aliases=0 ranges=5 comparisons=2 casts=0 globals=4 owners=2 context=1
 ## addr_taken (0)

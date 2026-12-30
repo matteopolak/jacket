@@ -182,10 +182,12 @@ Named :: struct {
     name: [16] u8;
 }
 
-view_of_parameter_member :: (named: Named) -> string {
+// Taking the address of the whole parameter gives the procedure a copy of it.
+view_of_parameter_copy :: (named: Named) -> string {
+    fill(*named);
     return .{ data = named.name.data, count = named.count };
 }
 
-view_of_parameter :: (bytes: [16] u8) -> [] u8 {
-    return bytes;
+fill :: (named: *Named) {
+    named.count = 1;
 }

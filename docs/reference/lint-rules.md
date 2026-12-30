@@ -629,7 +629,7 @@ main :: () {
 }
 ```
 
-Reports returning a pointer to a local, a by-value parameter (whose copy belongs to the callee), a `for` variable or a view of a local fixed array, following copies, fields and `Any`. Literals that the compiler keeps alive are fine.
+Reports returning a pointer to a local, a parameter the procedure has its own copy of (a number, or a struct or array whose own address it takes), a `for` variable or a view of a local fixed array, following copies, fields and `Any`. Literals that the compiler keeps alive are fine.
 
 ### reversed_range
 
