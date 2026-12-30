@@ -11,11 +11,11 @@ not by markers, because `jacket doc` shows an HTML comment as text.
 import argparse
 import re
 import sys
-import tomllib
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
+import tomllib
 
 OUTPUTS = ["docs/tools/c-libraries.md"]
 RECIPES = "tools/bindings/recipes"
