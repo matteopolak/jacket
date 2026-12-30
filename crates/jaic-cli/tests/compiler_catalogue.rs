@@ -470,6 +470,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             &[],
             Reject("`FAST` is a member of enum `Mode`"),
         ),
+        (
+            "regressions/negative/bare-enum-member-of-an-unused-enum.jai",
+            &[],
+            Reject("`FAST` is a member of enum `Mode`"),
+        ),
     ];
     let mut failures = Vec::new();
 

@@ -7,11 +7,11 @@ use std::sync::Arc;
 use super::diagnostics::MissingOperator;
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
-use super::scope::{EntityId, EntityKind, ScopeId, UsingEntry};
+use super::scope::{Entity, EntityId, EntityKind, ScopeId, UsingEntry};
 use super::stdlib_index::only_elsewhere;
 use super::stdlib_index::{StdlibIndex, StdlibView, Wanted};
 use super::{Compiler, ModuleId, Sym, TypeId};
-use crate::ast::{Expr, ExprKind, StmtKind};
+use crate::ast::{DeclKind, EnumItem, Expr, ExprKind, StmtKind};
 use crate::diagnostics::Diagnostic;
 use crate::diagnostics::{Code, Data};
 use crate::fxhash::HashMap;
@@ -26,6 +26,33 @@ const MAX_IMPORTS: usize = 4;
 
 /// How many names a compile searches the standard library for before it makes the whole index.
 const MAX_SEARCHES: u32 = 4;
+
+/// Whether `name` is one a program is not meant to write, or cannot (an enum without a name).
+fn is_internal(name: &str) -> bool {
+    name.starts_with("__") || name.starts_with('\0')
+}
+
+/// Whether `entity` is declared as an enum whose body writes a member `wanted`.
+fn writes_enum_member(entity: &Entity, wanted: &str) -> bool {
+    let EntityKind::Decl {
+        decl, ..
+    } = &entity.kind
+    else {
+        return false;
+    };
+
+    if decl.kind != DeclKind::Const || decl.value.is_procedure() {
+        return false;
+    }
+
+    let Some(ExprKind::Enum(lit)) = decl.value.get().map(|value| &value.kind) else {
+        return false;
+    };
+
+    lit.items
+        .iter()
+        .any(|item| matches!(item, EnumItem::Member(member) if member.name.name.as_str() == wanted))
+}
 
 /// Whether `code`, parsed as top-level Jai, declares `name`.
 fn code_declares(code: &[u8], name: &str) -> bool {
@@ -224,18 +251,20 @@ impl Compiler {
         names
     }
 
-    /// The name of an enum, visible from `scope` and already declared, that has a member
-    /// `wanted`.
+    /// The name of an enum visible from `scope` whose body writes a member `wanted`. It is read
+    /// from the declarations, so the answer does not depend on which enums were checked before.
     fn enum_with_member_in_scope(&self, scope: ScopeId, wanted: &str) -> Option<&'static str> {
-        let visible = self.names_visible_from(scope);
-
-        self.ty
-            .types
-            .enums
-            .iter()
-            .filter(|e| e.loose_of.is_none() && e.members.iter().any(|(n, _)| n.as_str() == wanted))
-            .map(|e| e.name.as_str())
-            .find(|name| visible.contains(name))
+        self.visible_scopes(scope).into_iter().find_map(|sid| {
+            self.scope_all_names(sid)
+                .values()
+                .flatten()
+                .map(|&id| self.entity(id))
+                .filter(|entity| {
+                    !is_internal(entity.name.as_str()) && writes_enum_member(entity, wanted)
+                })
+                .map(|entity| entity.name.as_str())
+                .min()
+        })
     }
 
     /// Where another file of the module `scope` belongs to declares `wanted` under `#scope_file`,
@@ -615,45 +644,45 @@ impl Compiler {
     /// The names a lookup from `scope` can reach without loading anything new: each enclosing
     /// scope's own names, the modules it imports or `using`s, and Preload / `Runtime_Support`.
     fn names_visible_from(&self, scope: ScopeId) -> Vec<&'static str> {
-        let mut names = Vec::new();
-        let mut module_scopes = Vec::new();
+        let mut names: Vec<&'static str> = self
+            .visible_scopes(scope)
+            .into_iter()
+            .flat_map(|sid| self.scope_all_names(sid).keys().map(|n| n.as_str()))
+            .filter(|name| !is_internal(name))
+            .collect();
+
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
+    /// `scope` and those around it, the nearest first, then the modules they import or use and
+    /// the ones every program has.
+    fn visible_scopes(&self, scope: ScopeId) -> Vec<ScopeId> {
+        let mut scopes = Vec::new();
+        let mut modules = Vec::new();
         let mut current = Some(scope);
 
         while let Some(sid) = current {
             let s = self.scope(sid);
 
-            names.extend(self.scope_all_names(sid).keys().map(|n| n.as_str()));
-
-            for entry in &s.usings {
-                if let UsingEntry::Module(m, _) = entry {
-                    module_scopes.push(self.ns.modules[m.0 as usize].scope);
-                }
-            }
-
-            for import in &s.imports {
-                if let Some(m) = import.module {
-                    module_scopes.push(self.ns.modules[m.0 as usize].scope);
-                }
-            }
+            scopes.push(sid);
+            modules.extend(s.usings.iter().filter_map(|entry| match entry {
+                UsingEntry::Module(m, _) => Some(*m),
+                _ => None,
+            }));
+            modules.extend(s.imports.iter().filter_map(|import| import.module));
 
             current = s.parent;
         }
 
-        for m in [self.ns.preload, self.ns.runtime_support]
-            .into_iter()
-            .flatten()
-        {
-            module_scopes.push(self.ns.modules[m.0 as usize].scope);
-        }
-
-        for sid in module_scopes {
-            names.extend(self.scope_all_names(sid).keys().map(|n| n.as_str()));
-        }
-
-        names.retain(|n| !n.starts_with("__"));
-        names.sort_unstable();
-        names.dedup();
-        names
+        modules.extend(
+            [self.ns.preload, self.ns.runtime_support]
+                .into_iter()
+                .flatten(),
+        );
+        scopes.extend(modules.iter().map(|m| self.ns.modules[m.0 as usize].scope));
+        scopes
     }
 
     /// A failed `#assert`: its message, or the condition when it has none.

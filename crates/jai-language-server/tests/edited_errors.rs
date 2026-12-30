@@ -197,3 +197,17 @@ fn the_offer_of_the_word_struct_goes_once_the_procedure_is_called() {
         offer
     ));
 }
+
+#[test]
+fn the_enum_named_for_a_bare_member_is_the_same_after_the_layout_changed() {
+    // Nothing else uses the enum, so only the help looks at it.
+    let shown = assert_edits(
+        "sum :: () -> int {\n    total := 0;\n    for FLAGS total += it;\n    return total;\n}\n",
+        &[("sum", "\nsum"), ("total :=", "\n    total :=")],
+    );
+
+    assert!(
+        has(&shown, "`FLAGS` is a member of enum `Enum_Type_Flags`"),
+        "{shown:?}"
+    );
+}
