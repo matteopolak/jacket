@@ -2,7 +2,8 @@
 use jaic::ir::Val;
 use jaic::source::Span;
 
-use super::{Builder, Cell, Cells, Event, Op, Places, Root, inside, value_cell};
+use super::super::inside;
+use super::{Builder, Cell, Cells, Event, Op, Places, Root, value_cell};
 use crate::rules::lifetime_summary::Resolver;
 
 impl Builder<'_> {

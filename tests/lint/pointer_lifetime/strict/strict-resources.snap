@@ -87,7 +87,7 @@ warning[use_after_free]: strict mode: `p` may be used after release along a bad 
    = help: free it after its last use, or give it a new value before using it again
    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
 
-warning[use_after_free]: `h` is used after the call above freed it; shortest bad path shown (no additional reconstructed bad path)
+warning[use_after_free]: `h` is used after the call above freed it; shortest bad path shown (0 other bad paths)
   --> tests/lint/pointer_lifetime/strict/resources.jai:90:16
    |
 88 |     close_handle(owner, h);

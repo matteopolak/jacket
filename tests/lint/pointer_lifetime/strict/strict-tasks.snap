@@ -1,7 +1,7 @@
 ---
 source: crates/jailint/tests/rules.rs
 ---
-warning[use_after_free]: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths from this start)
+warning[use_after_free]: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths)
   --> tests/lint/pointer_lifetime/strict/tasks.jai:35:5
    |
 30 |     p := make();
@@ -27,7 +27,7 @@ warning[use_after_free]: this starts a borrower with storage whose lifetime has 
    = help: start and finish the borrower before releasing its storage
    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
 
-warning[returned_local_address]: storage ends while a started borrower may still retain its receiver; shortest retained-borrow path shown (0 other bad paths from this start)
+warning[returned_local_address]: storage ends while a started borrower may still retain its receiver; shortest retained-borrow path shown (0 other bad paths)
   --> tests/lint/pointer_lifetime/strict/tasks.jai:49:23
    |
 49 | bad_receiver_scope :: () {
@@ -40,7 +40,7 @@ warning[returned_local_address]: storage ends while a started borrower may still
    = help: keep the receiver alive until borrower deinitialization
    = note: see https://jacket.matteopolak.com/lint-rules/returned_local_address
 
-warning[use_after_free]: strict mode: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths from this start)
+warning[use_after_free]: strict mode: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths)
    --> tests/lint/pointer_lifetime/strict/tasks.jai:92:5
     |
  87 |     p := make();
@@ -54,7 +54,7 @@ warning[use_after_free]: strict mode: storage ends while a started borrower may 
     = help: wait for successful borrower completion before releasing captured storage
     = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
 
-warning[use_after_free]: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths from this start)
+warning[use_after_free]: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths)
    --> tests/lint/pointer_lifetime/strict/tasks.jai:106:5
     |
 101 |     p := make();
@@ -68,7 +68,7 @@ warning[use_after_free]: storage ends while a started borrower may still access 
     = help: wait for successful borrower completion before releasing captured storage
     = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
 
-warning[use_after_free]: strict mode: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths from this start)
+warning[use_after_free]: strict mode: storage ends while a started borrower may still access it; shortest retained-borrow path shown (0 other bad paths)
    --> tests/lint/pointer_lifetime/strict/tasks.jai:122:5
     |
 117 |     p := make();

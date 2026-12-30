@@ -1,19 +1,39 @@
 //! Lifetime diagnostics and on-demand witnesses, separate from fixed-point state.
-use super::witnesses::witnesses;
+use super::super::witness::Why;
 use super::{
-    Cx, DEAD, End, Event, Finding, HashSet, LIVE, LifetimeBody, LifetimeOperand, Model, Op, Origin,
-    Release, Reports, Span, States, Sweep, VecDeque, What, contains, inside,
+    Built, Cx, DEAD, End, Event, Finding, HashSet, LIVE, LifetimeBody, LifetimeOperand, Op, Origin,
+    Release, Reports, Span, States, Sweep, What,
 };
 use crate::Edit;
 use crate::rules::lifetime_summary::THROUGH_POINTER;
 use crate::rules::{finding, suggesting};
+
+/// The rule a finding belongs to.
+#[derive(Clone, Copy)]
+pub(super) enum Rule {
+    UseAfterFree,
+    DoubleFree,
+    ReturnedLocalAddress,
+    TempStorageEscape,
+}
+
+impl Reports {
+    pub(super) fn list(&mut self, rule: Rule) -> &mut Vec<Finding> {
+        match rule {
+            Rule::UseAfterFree => &mut self.use_after_free,
+            Rule::DoubleFree => &mut self.double_free,
+            Rule::ReturnedLocalAddress => &mut self.returned_local_address,
+            Rule::TempStorageEscape => &mut self.temp_storage_escape,
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Proof<'a> {
     pub(super) cx: &'a Cx<'a>,
     pub(super) body: &'a LifetimeBody,
     pub(super) sweep: &'a Sweep<'a>,
-    pub(super) model: &'a Model<'a>,
+    pub(super) built: &'a Built,
     pub(super) kind: Origin,
     pub(super) origin: Span,
     pub(super) states: &'a States<'a>,
@@ -21,236 +41,262 @@ pub(super) struct Proof<'a> {
 
 impl Proof<'_> {
     pub(super) fn emit(self, out: &mut Reports) {
-        let Proof {
-            cx,
-            body,
-            sweep,
-            model,
-            kind,
-            origin,
-            states,
-        } = self;
-        let index = |cell: usize| sweep.at(cell);
+        let cx = self.cx;
 
-        for i in states.swept() {
-            let block = &model.built.blocks[i];
-            let state = states.visited(i).unwrap();
-            let primary = block.op.observed().map(|(_, span)| span);
-            let mapped = if primary.is_some_and(|span| span.file != cx.file) {
-                let Some(site) = block.site.filter(|s| s.file == cx.file) else {
-                    continue;
-                };
-                Some(site)
-            } else {
-                None
+        for i in self.states.swept() {
+            let block = &self.built.blocks[i];
+            let Some((cell, raw)) = block.op.observed() else {
+                continue;
             };
-            let before = [
-                out.use_after_free.len(),
-                out.double_free.len(),
-                out.returned_local_address.len(),
-                out.temp_storage_escape.len(),
-            ];
+            let mapped = block.site.filter(|site| site.file == cx.file);
 
-            match &block.op {
-                Op::Use(cell, at)
+            if raw.file != cx.file && mapped.is_none() {
+                continue;
+            }
+
+            let Some(at) = self.sweep.at(cell) else {
+                continue;
+            };
+            let state = self.states.visited(i).unwrap()[at];
+            let shown = mapped.filter(|_| raw.file != cx.file).unwrap_or(raw);
+            let reported = |out: &mut Reports, rule| {
+                (out.list(rule).iter())
+                    .any(|f| (f.start, f.end) == (shown.start as usize, shown.end as usize))
+            };
+            let Some((rule, mut f, why)) = (match &block.op {
+                Op::Use(..)
                 | Op::Read {
-                    cell,
-                    span: at,
                     ..
-                } if index(*cell).is_some_and(|c| super::super::dead(cx, state[c]))
-                    && !model.built.index.frees.contain(*at) =>
-                {
-                    let witnesses = witnesses(self.sweep, states, i);
-
-                    if witnesses.is_empty() {
-                        continue;
-                    }
-
-                    if keeps_use(cx, body, model, &block.op, &witnesses, *at) {
-                        continue;
-                    }
-
-                    if matches!(kind, Origin::Stack(_) | Origin::Statement(_)) {
-                        let mut f = finding(*at,"this pointer refers to stack storage whose lifetime has ended".into(),Some("keep the value in the enclosing scope, or copy it into caller-owned storage".into()));
-
-                        label(&mut f, (kind, origin), &witnesses);
-
-                        if let Some(site) = mapped {
-                            map_finding(&mut f, *at, site);
-                        }
-
-                        push(&mut out.returned_local_address, f);
-
-                        continue;
-                    }
-
-                    let name = cx.compiler.src.sources.snippet(*at).trim();
-                    let mut f = finding(
-                    *at,
-                    format!("`{name}` is used after the call above freed it"),
-                    Some(
-                        "free it after its last use, or give it a new value before using it again"
-                            .into(),
-                    ),
-                );
-
-                    if matches!(kind, Origin::Temporary) {
-                        f.message =
-                            format!("`{name}` is used after its temporary storage was reset");
-                        f.help = Some(
-                        "use it before the reset, or copy it into owned storage before resetting"
-                            .into(),
-                    );
-                    }
-
-                    if matches!(kind, Origin::Until(_)) {
-                        f.message = format!(
-                            "`{name}` is used after its foreign valid-until contract expired"
-                        );
-                        f.help = Some("copy the borrowed data before the next provider call, or obtain a new result".into());
-                    }
-
-                    if cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                        && state[index(*cell).unwrap()] != DEAD
-                    {
-                        f.message = format!(
-                            "strict mode: `{name}` may be used after release along a bad path"
-                        );
-                        f.strict = true;
-                    }
-
-                    if witnesses.len() > 1 && state[index(*cell).unwrap()] == DEAD {
-                        f.message.push_str(&format!(
-                            "; every path passes one of these {} invalidating calls",
-                            witnesses.len()
-                        ));
-                    }
-
-                    label(&mut f, (kind, origin), &witnesses);
-                    push(&mut out.use_after_free, f);
+                } if super::super::dead(cx, state) && !reported(out, self.use_rule()) => {
+                    self.used(i, at, raw, state)
                 }
-                Op::End(End {
-                    what: What::Value(release),
-                    sure: true,
-                    span,
-                }) if (!release.data || matches!(kind, Origin::Released))
-                    && index(release.cell).is_some_and(|c| super::super::dead(cx, state[c])) =>
+                Op::End(end)
+                    if super::super::dead(cx, state) && !reported(out, Rule::DoubleFree) =>
                 {
-                    let witnesses = witnesses(self.sweep, states, i);
-
-                    if witnesses.is_empty() {
-                        continue;
-                    }
-
-                    if contents_only(model, &witnesses) && !release.contents {
-                        continue;
-                    }
-
-                    if release.contents
-                        && let Some(now) = &release.fields
-                        && let Some(before) = released_members(model, &witnesses)
-                        && !now.iter().any(|f| before.iter().any(|b| overlaps(b, f)))
-                    {
-                        continue;
-                    }
-
-                    let name = free_name(cx, body, *span);
-                    let same = witnesses
-                        .iter()
-                        .all(|&(j, _)| freed(model, j).is_some_and(|f| f.callee == release.callee));
-                    let mut f = if same && span.file == cx.file && statement_call(body, *span) {
-                        let (start, end) = cx.statement_removal(*span);
-
-                        suggesting(
-                            *span,
-                            format!("`{name}` is freed a second time"),
-                            format!(
-                                "remove the second call, or assign `{name}` a new value in between"
-                            ),
-                            "remove the second free",
-                            vec![Edit {
-                                start,
-                                end,
-                                text: String::new(),
-                            }],
-                        )
-                    } else {
-                        finding(
-                            *span,
-                            format!("`{name}` is freed a second time"),
-                            Some(format!(
-                                "remove the second call, or assign `{name}` a new value in between"
-                            )),
-                        )
-                    };
-
-                    label(&mut f, (kind, origin), &witnesses);
-                    push(&mut out.double_free, f);
-                }
-                Op::End(End {
-                    what: What::Owned {
-                        cells, ..
-                    },
-                    sure: true,
-                    span,
-                }) if index(cells[0]).is_some_and(|c| super::super::dead(cx, state[c])) => {
-                    let witnesses = witnesses(self.sweep, states, i);
-
-                    if witnesses.is_empty() || witnesses.iter().all(|(_, site)| *site == *span) {
-                        continue;
-                    }
-
-                    // The contents went first; freeing the memory that held them is a different release.
-                    if contents_only(model, &witnesses) {
-                        continue;
-                    }
-
-                    let mut f = finding(*span,"this call frees storage that was already released".into(),Some("remove the second call, or initialize the released field with a new allocation first".into()));
-
-                    label(&mut f, (kind, origin), &witnesses);
-                    push(&mut out.double_free, f);
+                    self.freed_again(i, at, end)
                 }
                 Op::Return {
-                    cell,
-                    span,
                     ..
                 }
                 | Op::Escape {
-                    cell,
-                    span,
                     ..
-                } => self.escape(i, *cell, span, out),
-                _ => {}
+                } => self.escape(i, at, raw, state),
+                _ => None,
+            }) else {
+                continue;
+            };
+
+            if reported(out, rule) {
+                continue;
+            }
+
+            if shown != raw {
+                f.start = shown.start as usize;
+                f.end = shown.end as usize;
+                f.fix = None;
+                f.secondary
+                    .push((raw, "expanded code uses the storage here".into()));
             }
 
             if cx.lifetime_mode == jacket_config::LifetimeMode::Strict {
-                self.decorate(i, before, out);
-            }
+                if !matches!(state, LIVE | DEAD) {
+                    f.fix = None;
 
-            if let Some(site) = mapped {
-                let raw = primary.unwrap();
-
-                for (findings, from) in [
-                    &mut out.use_after_free,
-                    &mut out.double_free,
-                    &mut out.returned_local_address,
-                    &mut out.temp_storage_escape,
-                ]
-                .into_iter()
-                .zip(before)
-                {
-                    for finding in &mut findings[from..] {
-                        map_finding(finding, raw, site);
+                    if !f.strict {
+                        f.message =
+                            format!("strict mode: possible lifetime violation: {}", f.message);
+                        f.strict = true;
                     }
                 }
+
+                why.describe(self.sweep, self.states, &mut f);
+
+                if why.ends.iter().any(|&(j, _)| {
+                    matches!(
+                        self.built.blocks[j].op,
+                        Op::End(End {
+                            what: What::Value(_) | What::Owned { .. },
+                            sure: false,
+                            ..
+                        })
+                    )
+                }) {
+                    f.message.push_str("; release is possible, not guaranteed");
+                }
             }
+
+            out.list(rule).push(f);
+        }
+    }
+
+    /// The rule a use of the value belongs to once it is dead.
+    fn use_rule(&self) -> Rule {
+        match self.kind {
+            Origin::Stack(_) | Origin::Statement(_) => Rule::ReturnedLocalAddress,
+            _ => Rule::UseAfterFree,
+        }
+    }
+
+    fn why(&self, block: usize, at: usize, alive: bool) -> Why {
+        Why::new(self.sweep, self.states, (block, at), alive)
+    }
+
+    /// A use of the value in the cell at `at`, which may be dead.
+    fn used(&self, i: usize, at: usize, span: Span, state: u8) -> Option<Found> {
+        let Self {
+            cx,
+            body,
+            built,
+            kind,
+            ..
+        } = *self;
+
+        if built.index.frees.contain(span) {
+            return None;
+        }
+
+        let why = self.why(i, at, false);
+
+        if why.ends.is_empty() || keeps_use(cx, body, built, &built.blocks[i].op, &why.ends, span) {
+            return None;
+        }
+
+        if matches!(kind, Origin::Stack(_) | Origin::Statement(_)) {
+            let mut f = finding(
+                span,
+                "this pointer refers to stack storage whose lifetime has ended".into(),
+                Some(
+                    "keep the value in the enclosing scope, or copy it into caller-owned storage"
+                        .into(),
+                ),
+            );
+
+            self.label(&mut f, &why);
+
+            return Some((self.use_rule(), f, why));
+        }
+
+        let name = cx.compiler.src.sources.snippet(span).trim();
+        let (mut message, help) = match kind {
+            Origin::Temporary => (
+                format!("`{name}` is used after its temporary storage was reset"),
+                "use it before the reset, or copy it into owned storage before resetting",
+            ),
+            Origin::Until(_) => (
+                format!("`{name}` is used after its foreign valid-until contract expired"),
+                "copy the borrowed data before the next provider call, or obtain a new result",
+            ),
+            _ => (
+                format!("`{name}` is used after the call above freed it"),
+                "free it after its last use, or give it a new value before using it again",
+            ),
+        };
+
+        if state != DEAD {
+            message = format!("strict mode: `{name}` may be used after release along a bad path");
+        } else if why.ends.len() > 1 {
+            message.push_str(&format!(
+                "; every path passes one of these {} invalidating calls",
+                why.ends.len()
+            ));
+        }
+
+        let mut f = finding(span, message, Some(help.into()));
+
+        f.strict = state != DEAD;
+        self.label(&mut f, &why);
+        Some((self.use_rule(), f, why))
+    }
+
+    /// A release of the value in the cell at `at`, which may be dead already.
+    fn freed_again(&self, i: usize, at: usize, end: &End) -> Option<Found> {
+        let Self {
+            cx,
+            body,
+            built,
+            kind,
+            ..
+        } = *self;
+        let span = end.span;
+        let why = self.why(i, at, false);
+
+        if why.ends.is_empty() {
+            return None;
+        }
+
+        // The contents went first; freeing the memory that held them is a different release.
+        let contents = contents_only(built, &why.ends);
+        let mut f = match &end.what {
+            What::Value(release) => {
+                if release.data && !matches!(kind, Origin::Released)
+                    || contents && !release.contents
+                {
+                    return None;
+                }
+
+                if release.contents
+                    && let Some(now) = &release.fields
+                    && let Some(before) = released_members(built, &why.ends)
+                    && !now.iter().any(|f| before.iter().any(|b| overlaps(b, f)))
+                {
+                    return None;
+                }
+
+                let name = free_name(cx, body, span);
+                let message = format!("`{name}` is freed a second time");
+                let help =
+                    format!("remove the second call, or assign `{name}` a new value in between");
+                let same = (why.ends.iter())
+                    .all(|&(j, _)| freed(built, j).is_some_and(|f| f.callee == release.callee));
+
+                if same && span.file == cx.file && statement_call(body, span) {
+                    let (start, end) = cx.statement_removal(span);
+
+                    suggesting(
+                        span,
+                        message,
+                        help,
+                        "remove the second free",
+                        vec![Edit {
+                            start,
+                            end,
+                            text: String::new(),
+                        }],
+                    )
+                } else {
+                    finding(span, message, Some(help))
+                }
+            }
+            What::Owned {
+                ..
+            } if !contents && why.ends.iter().any(|&(_, site)| site != span) => {
+                finding(span,"this call frees storage that was already released".into(),Some("remove the second call, or initialize the released field with a new allocation first".into()))
+            }
+            _ => return None,
+        };
+
+        self.label(&mut f, &why);
+        Some((Rule::DoubleFree, f, why))
+    }
+
+    fn label(&self, f: &mut Finding, why: &Why) {
+        // A release found through an array's data has no earlier place to name.
+        if !matches!(self.kind, Origin::Released) {
+            f.secondary
+                .push((self.origin, "storage derived here".into()));
+        }
+
+        for &(_, site) in &why.ends {
+            f.secondary.push((site, "storage invalidated here".into()));
         }
     }
 }
 
+type Found = (Rule, Finding, Why);
+
 /// What the call at `block` frees by value, if it does.
-fn freed<'a>(model: &'a Model<'_>, block: usize) -> Option<&'a Release> {
-    match &model.built.blocks[block].op {
+fn freed(built: &Built, block: usize) -> Option<&Release> {
+    match &built.blocks[block].op {
         Op::End(End {
             what: What::Value(release),
             sure: true,
@@ -261,10 +307,10 @@ fn freed<'a>(model: &'a Model<'_>, block: usize) -> Option<&'a Release> {
 }
 
 /// Whether each of these releases took only what its argument owns.
-fn contents_only(model: &Model<'_>, witnesses: &[(usize, Span)]) -> bool {
+fn contents_only(built: &Built, witnesses: &[(usize, Span)]) -> bool {
     witnesses
         .iter()
-        .all(|&(j, _)| freed(model, j).is_some_and(|f| f.contents))
+        .all(|&(j, _)| freed(built, j).is_some_and(|f| f.contents))
 }
 
 /// Whether a use survives a call that released only an argument's contents: the value itself stays valid, and so do
@@ -272,14 +318,14 @@ fn contents_only(model: &Model<'_>, witnesses: &[(usize, Span)]) -> bool {
 fn keeps_use(
     cx: &Cx<'_>,
     body: &LifetimeBody,
-    model: &Model<'_>,
+    built: &Built,
     op: &Op,
     witnesses: &[(usize, Span)],
     at: Span,
 ) -> bool {
     let contents = witnesses
         .iter()
-        .any(|&(j, _)| freed(model, j).is_some_and(|f| f.contents));
+        .any(|&(j, _)| freed(built, j).is_some_and(|f| f.contents));
     let text = &cx.compiler.src.sources.get(at.file).text;
     let suffix = &text[at.end as usize..];
 
@@ -295,7 +341,7 @@ fn keeps_use(
         members: Some(read),
         ..
     } = op
-        && let Some(freed) = released_members(model, witnesses)
+        && let Some(freed) = released_members(built, witnesses)
         && !read.iter().any(|chain| {
             freed.iter().any(|f| {
                 reaches_freed(
@@ -311,7 +357,7 @@ fn keeps_use(
     let used = used_members(body, at);
 
     !used.is_empty()
-        && released_members(model, witnesses).is_some_and(|freed| {
+        && released_members(built, witnesses).is_some_and(|freed| {
             !freed.iter().any(|chain| {
                 reaches_freed(&chain.iter().map(|s| s.as_str()).collect::<Vec<_>>(), &used)
             })
@@ -319,132 +365,48 @@ fn keeps_use(
 }
 
 impl Proof<'_> {
-    fn decorate(&self, at: usize, before: [usize; 4], out: &mut Reports) {
-        if before
-            == [
-                out.use_after_free.len(),
-                out.double_free.len(),
-                out.returned_local_address.len(),
-                out.temp_storage_escape.len(),
-            ]
-        {
-            return;
-        }
-
-        let Some((cell, _)) = self.model.built.blocks[at].op.observed() else {
-            return;
-        };
-        let Some(dense) = self.sweep.at(cell) else {
-            return;
-        };
-        let witnesses = witnesses(self.sweep, self.states, at);
-        let spans: Vec<_> = witnesses.iter().map(|(_, s)| *s).collect();
-        let (decisions, count) =
-            super::super::witness::strict_path(self.sweep, self.states, at, dense, &spans);
-        let may = self
-            .states
-            .get(at)
-            .is_some_and(|s| !matches!(s[dense], LIVE | DEAD));
-
-        for (findings, start) in [
-            &mut out.use_after_free,
-            &mut out.double_free,
-            &mut out.returned_local_address,
-            &mut out.temp_storage_escape,
-        ]
-        .into_iter()
-        .zip(before)
-        {
-            for f in &mut findings[start..] {
-                if may {
-                    f.fix = None;
-
-                    if !f.strict {
-                        f.message =
-                            format!("strict mode: possible lifetime violation: {}", f.message);
-                        f.strict = true;
-                    }
-                }
-
-                f.message
-                    .push_str(&format!("; shortest bad path shown ({count})"));
-
-                for &(span, taken) in &decisions {
-                    f.secondary.push((
-                        span,
-                        format!("shortest bad path takes this condition as {taken}"),
-                    ));
-                }
-
-                super::super::witness::targets(self.cx, self.model, &spans, f);
-
-                if witnesses.iter().any(|(i, _)| {
-                    matches!(
-                        self.model.built.blocks[*i].op,
-                        Op::End(End {
-                            what: What::Value(_) | What::Owned { .. },
-                            sure: false,
-                            ..
-                        })
-                    )
-                }) {
-                    f.message.push_str("; release is possible, not guaranteed");
-                }
-            }
-        }
-    }
-
-    fn escape(&self, i: usize, cell: usize, span: &Span, out: &mut Reports) {
+    /// A value that leaves the procedure, or its statement, for a place that may outlive what it
+    /// points to.
+    fn escape(&self, i: usize, at: usize, span: Span, state: u8) -> Option<Found> {
         let Self {
             cx,
             body,
-            model,
+            built,
             kind,
             origin,
-            states,
             ..
         } = *self;
-        let block = &model.built.blocks[i];
-        let state = states.get(i).unwrap();
-        let returning = matches!(block.op, Op::Return { .. });
-        let Some(cell) = self.sweep.at(cell) else {
-            return;
-        };
+        let op = &built.blocks[i].op;
+        let returning = matches!(op, Op::Return { .. });
 
         if if cx.lifetime_mode == jacket_config::LifetimeMode::Strict {
-            state[cell] & (LIVE | DEAD) == 0
+            state & (LIVE | DEAD) == 0
         } else {
-            !matches!(state[cell], LIVE | DEAD)
+            !matches!(state, LIVE | DEAD)
         } {
-            return;
+            return None;
         }
 
         // Temporary allocations remain live until reset. A root run's readable
         // stack result is frozen immediately, before another activation reuses it.
         if cx.run.lifetimes.built().is_some_and(|s| {
             matches!(kind, Origin::Temporary)
-                && state[cell] & DEAD == 0
+                && state & DEAD == 0
                 && s.compile_time.only.contains(&body.procedure)
                 || returning
                     && matches!(kind, Origin::Stack(_) | Origin::Statement(_))
                     && s.compile_time.frozen.contains(&body.procedure)
         }) {
-            return;
+            return None;
         }
 
-        if matches!(kind, Origin::Stack(_) | Origin::Statement(_)) {
-            if !returning && entrypoint_storage(cx, body, kind) {
-                return;
-            }
+        let alive = state & LIVE != 0;
 
-            if let Op::Escape {
-                target,
-                store,
-                ..
-            } = block.op
-                && !self.escape_survives(i, target, store, kind, Retention::AllPaths)
+        if matches!(kind, Origin::Stack(_) | Origin::Statement(_)) {
+            if !returning && entrypoint_storage(cx, body, kind)
+                || !self.kept(i, op, Retention::AllPaths)
             {
-                return;
+                return None;
             }
 
             let (what, name) = stack_name(cx, body, origin);
@@ -462,44 +424,16 @@ impl Proof<'_> {
             } else {
                 format!("the address of the {what} `{name}` escapes into storage that outlives it")
             };
-            let mut f = finding(*span, message, Some("return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill".into()));
+            let mut f = finding(span, message, Some("return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill".into()));
 
             f.secondary
                 .push((origin, "stack storage borrowed here".into()));
-            push(&mut out.returned_local_address, f);
-        } else if matches!(kind, Origin::Temporary)
-            && self.temporary_store_retained(i, &block.op)
-            && !matches!(
-                block.op,
-                Op::Escape {
-                    temporary_target: true,
-                    ..
-                }
-            )
-            && !matches!(
-                block.op,
-                Op::Escape {
-                    parameter_target: true,
-                    ..
-                }
-            )
-            && (!returning || !inferred_temporary_return(cx, body, model, &block.op))
-            && (!returning
-                || !(crate::rules::lifetime_movement::notes(cx.compiler, body.procedure)
-                    .any(|n| n.text.trim() == "TempAllocates")
-                    || crate::rules::lifetime_movement::result_indices(
-                        cx.compiler,
-                        body.procedure,
-                        "TempAllocates",
-                    )
-                    .contains(&match block.op {
-                        Op::Return {
-                            result, ..
-                        } => result,
-                        _ => usize::MAX,
-                    })))
-        {
-            let name = expression_name(cx, body, *span);
+
+            return Some((Rule::ReturnedLocalAddress, f, self.why(i, at, alive)));
+        }
+
+        if matches!(kind, Origin::Temporary) && self.keeps_temporary(i, op) {
+            let name = expression_name(cx, body, span);
             let (message, help) = if returning {
                 (
                     format!(
@@ -512,7 +446,7 @@ impl Proof<'_> {
                     format!(
                         "`{name}` holds temporary storage, which is reset, but it is kept in {}",
                         if matches!(
-                            block.op,
+                            op,
                             Op::Escape {
                                 pointer: true,
                                 ..
@@ -526,38 +460,128 @@ impl Proof<'_> {
                     "copy it first (`copy_string`) so it outlives the reset",
                 )
             };
-            let mut f = finding(*span, message, Some(help.into()));
+            let mut f = finding(span, message, Some(help.into()));
 
             f.secondary
                 .push((origin, "temporary storage allocated here".into()));
-            push(&mut out.temp_storage_escape, f);
-        } else if super::super::dead(cx, state[cell]) {
-            let witnesses = witnesses(self.sweep, states, i);
-            let mut f = finding(*span,"this returns storage released by deferred cleanup".into(),Some("transfer ownership to the caller, or return a copy made outside the released storage".into()));
 
-            label(&mut f, (kind, origin), &witnesses);
-            push(&mut out.use_after_free, f);
+            return Some((Rule::TempStorageEscape, f, self.why(i, at, alive)));
+        }
+
+        if !super::super::dead(cx, state) {
+            return None;
+        }
+
+        let why = self.why(i, at, false);
+        let mut f = finding(span,"this returns storage released by deferred cleanup".into(),Some("transfer ownership to the caller, or return a copy made outside the released storage".into()));
+
+        self.label(&mut f, &why);
+        Some((Rule::UseAfterFree, f, why))
+    }
+
+    /// Whether temporary storage leaves by `op` for a place that keeps it past the reset, and
+    /// nothing says that it does.
+    fn keeps_temporary(&self, i: usize, op: &Op) -> bool {
+        let (cx, procedure) = (self.cx, self.body.procedure);
+
+        match op {
+            Op::Return {
+                result, ..
+            } => {
+                !inferred_temporary_return(cx, self.body, self.built, op)
+                    && !crate::rules::lifetime_movement::notes(cx.compiler, procedure)
+                        .any(|n| n.text.trim() == "TempAllocates")
+                    && !crate::rules::lifetime_movement::result_indices(
+                        cx.compiler,
+                        procedure,
+                        "TempAllocates",
+                    )
+                    .contains(result)
+            }
+            Op::Escape {
+                temporary_target: true,
+                ..
+            }
+            | Op::Escape {
+                parameter_target: true,
+                ..
+            } => false,
+            // A concrete sink must be cleared before reset or before returning to a caller.
+            // The process entry has no caller after its final exit, but resets still matter.
+            _ if entrypoint_activation(cx, self.body) => {
+                self.kept(i, op, Retention::UntilProcessExit)
+            }
+            _ => self.kept(i, op, Retention::AnyPath),
         }
     }
-}
 
-fn push(out: &mut Vec<Finding>, f: Finding) {
-    if !out
-        .iter()
-        .any(|old| old.start == f.start && old.end == f.end)
-    {
-        out.push(f);
-    }
-}
+    /// Whether the place the value escapes into at `at` still holds it when its storage ends or
+    /// the procedure returns. What is returned is always kept.
+    fn kept(&self, at: usize, op: &Op, retention: Retention) -> bool {
+        let Op::Escape {
+            target,
+            store,
+            ..
+        } = *op
+        else {
+            return true;
+        };
+        let (built, blocks) = (self.built, &self.built.blocks);
+        let place = match built.cells.values[target] {
+            super::Cell::Place(place) => Some(place),
+            super::Cell::Value(_) => None,
+        };
+        let mut start = at;
 
-fn label(f: &mut Finding, (kind, origin): (Origin, Span), witnesses: &[(usize, Span)]) {
-    // A release found through an array's data has no earlier place to name.
-    if !matches!(kind, Origin::Released) {
-        f.secondary.push((origin, "storage derived here".into()));
-    }
+        // The escape observation precedes this store's conservative memory barrier.
+        // Begin checking retention after the actual destination copy, not its preparation.
+        while store
+            && !matches!(&blocks[start].op, Op::Copy(pairs) if pairs.iter().any(|&(t, _)| t == target))
+        {
+            let [next] = blocks[start].next.as_slice() else {
+                return false;
+            };
 
-    for &(_, site) in witnesses {
-        f.secondary.push((site, "storage invalidated here".into()));
+            start = *next;
+        }
+
+        let every = matches!(retention, Retention::AllPaths);
+        let mut seen = HashSet::default();
+        let mut queue = blocks[start].next.clone();
+        let mut kept = false;
+
+        while let Some(i) = queue.pop() {
+            if !seen.insert(i) {
+                continue;
+            }
+
+            let replaced = match blocks[i].op {
+                Op::Escape {
+                    target: other, ..
+                } => other == target,
+                Op::Replace(other) => place.is_some_and(|p| built.places.contains(other, p)),
+                Op::Barrier => every,
+                _ => false,
+            };
+            let ended = match &blocks[i].op {
+                Op::Exit if matches!(retention, Retention::UntilProcessExit) => continue,
+                Op::Exit => true,
+                Op::End(end) => {
+                    (self.states.get(i)).is_some_and(|state| self.sweep.ends(end, state).is_some())
+                }
+                _ => false,
+            };
+
+            match (replaced, ended) {
+                (true, _) if every => return false,
+                (true, _) => {}
+                (_, true) if every => kept = true,
+                (_, true) => return true,
+                _ => queue.extend(&blocks[i].next),
+            }
+        }
+
+        kept
     }
 }
 
@@ -636,191 +660,13 @@ fn statement_call(body: &LifetimeBody, site: Span) -> bool {
 }
 
 
+/// The paths on which a place must still hold what was put there.
 enum Retention {
     AllPaths,
     AnyPath,
+    /// Any path, of the procedure the process starts with: nothing runs after it returns.
     UntilProcessExit,
 }
-
-impl Proof<'_> {
-    fn temporary_store_retained(&self, at: usize, op: &Op) -> bool {
-        let Op::Escape {
-            target,
-            store,
-            ..
-        } = op
-        else {
-            return true;
-        };
-
-        // A concrete sink must be cleared before reset or before returning to a caller.
-        // The process entry has no caller after its final exit, but resets still matter.
-        self.escape_survives(
-            at,
-            *target,
-            *store,
-            Origin::Temporary,
-            if entrypoint_activation(self.cx, self.body) {
-                Retention::UntilProcessExit
-            } else {
-                Retention::AnyPath
-            },
-        )
-    }
-
-    fn escape_survives(
-        &self,
-        at: usize,
-        target: usize,
-        store: bool,
-        kind: Origin,
-        retention: Retention,
-    ) -> bool {
-        let cx = self.cx;
-        let model = self.model;
-        let any_path = !matches!(retention, Retention::AllPaths);
-        let process_exit = matches!(retention, Retention::UntilProcessExit);
-        let target_place = match model.built.cells.values[target] {
-            super::Cell::Place(place) => Some(place),
-            super::Cell::Value(_) => None,
-        };
-        let mut start = at;
-
-        if store {
-            // The escape observation precedes this store's conservative memory barrier.
-            // Begin checking retention after the actual destination copy, not its preparation.
-            loop {
-                let [next] = model.built.blocks[start].next.as_slice() else {
-                    return false;
-                };
-
-                start = *next;
-
-                if matches!(&model.built.blocks[start].op,Op::Copy(pairs) if pairs.iter().any(|(t,_)| *t == target))
-                {
-                    break;
-                }
-            }
-        }
-
-        let mut seen = HashSet::default();
-        let mut queue: VecDeque<_> = model.built.blocks[start]
-            .next
-            .iter()
-            .map(|&i| (i, true))
-            .collect();
-        let mut escaped = false;
-
-        while let Some((i, mut kept)) = queue.pop_front() {
-            if !seen.insert((i, kept)) {
-                continue;
-            }
-
-            match model.built.blocks[i].op {
-                Op::Escape {
-                    target: other, ..
-                } if other == target => kept = false,
-                Op::Replace(place)
-                    if target_place.is_some_and(|p| model.places.contains(place, p)) =>
-                {
-                    kept = false;
-                }
-                Op::Barrier if !any_path => kept = false,
-                Op::End(End {
-                    what: What::Temporary,
-                    sure: true,
-                    ..
-                }) if matches!(kind, Origin::Temporary) => {
-                    if kept {
-                        return true;
-                    }
-
-                    continue;
-                }
-                Op::End(End {
-                    what: What::Temporary,
-                    sure: false,
-                    ..
-                }) if matches!(kind, Origin::Temporary)
-                    && cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                    && kept =>
-                {
-                    return true;
-                }
-                Op::End(End {
-                    what: What::Since(_),
-                    ..
-                }) if process_exit
-                    && matches!(kind, Origin::Temporary)
-                    && kept
-                    && self.restore_invalidates(i) =>
-                {
-                    return true;
-                }
-                Op::Exit => {
-                    if process_exit {
-                        continue;
-                    }
-
-                    if !kept && !any_path {
-                        return false;
-                    }
-
-                    if kept && any_path {
-                        return true;
-                    }
-
-                    escaped |= kept;
-
-                    continue;
-                }
-                Op::End(End {
-                    what: What::Scope(parent),
-                    ..
-                }) if matches!(kind,Origin::Stack(child) if inside(cx,child,parent)) => {
-                    if !kept {
-                        return false;
-                    }
-
-                    escaped = true;
-
-                    continue;
-                }
-                Op::End(End {
-                    what: What::Statement(span),
-                    ..
-                }) if matches!(kind,Origin::Statement(at) if contains(span,at)) => {
-                    if !kept {
-                        return false;
-                    }
-
-                    escaped = true;
-
-                    continue;
-                }
-                _ => {}
-            }
-
-            if any_path && !kept {
-                // An overwritten origin cannot become retained again on this path.
-                continue;
-            }
-
-            queue.extend(model.built.blocks[i].next.iter().map(|&i| (i, kept)));
-        }
-
-        escaped
-    }
-
-    fn restore_invalidates(&self, at: usize) -> bool {
-        let Op::End(end) = &self.model.built.blocks[at].op else {
-            return false;
-        };
-
-        (self.states.get(at)).is_some_and(|state| self.sweep.ends(end, state).is_some())
-    }
-}
-
 
 fn expression_name(cx: &Cx, body: &LifetimeBody, span: Span) -> String {
     let mut source = span;
@@ -844,16 +690,7 @@ fn expression_name(cx: &Cx, body: &LifetimeBody, span: Span) -> String {
 }
 
 
-fn map_finding(finding: &mut Finding, raw: Span, site: Span) {
-    finding.start = site.start as usize;
-    finding.end = site.end as usize;
-    finding.fix = None;
-    finding
-        .secondary
-        .push((raw, "expanded code uses the storage here".into()));
-}
-
-fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model<'_>, op: &Op) -> bool {
+fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, built: &Built, op: &Op) -> bool {
     let Op::Return {
         result,
         cell,
@@ -881,12 +718,12 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model<'_>, op
         return true;
     }
 
-    let super::Cell::Place(place) = model.built.cells.values[*cell] else {
+    let super::Cell::Place(place) = built.cells.values[*cell] else {
         return false;
     };
     let mut prefix = Vec::new();
 
-    for projection in &model.places.paths[place].1 {
+    for projection in &built.places.paths[place].1 {
         match projection {
             crate::rules::lifetime_places::Projection::Field(name) => {
                 prefix.push(crate::rules::lifetime_summary::Step::Field(*name));
@@ -909,7 +746,7 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model<'_>, op
         }
     }
 
-    let steps = model.places.paths[place]
+    let steps = built.places.paths[place]
         .1
         .iter()
         .map(|p| match p {
@@ -940,7 +777,7 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model<'_>, op
 
         // Resource copies can introduce a descriptor's data child after typed
         // places were indexed. Recover its parent type from the retained root.
-        if descriptor_data_place(cx, model, place) {
+        if descriptor_data_place(cx, built, place) {
             steps.pop();
             return known(&steps);
         }
@@ -949,9 +786,9 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model<'_>, op
     })
 }
 
-fn descriptor_data_place(cx: &Cx, model: &Model<'_>, place: usize) -> bool {
+fn descriptor_data_place(cx: &Cx, built: &Built, place: usize) -> bool {
     use crate::rules::lifetime_places::Projection;
-    let ((_, root_ty), path) = &model.places.paths[place];
+    let ((_, root_ty), path) = &built.places.paths[place];
     let mut ty = *root_ty;
     let Some((Projection::Field(name), prefix)) = path.split_last() else {
         return false;
@@ -1077,13 +914,13 @@ fn entrypoint_activation(cx: &Cx, body: &LifetimeBody) -> bool {
 /// The member chains that every witness released, when each one released only named members of
 /// its argument.
 fn released_members(
-    model: &Model<'_>,
+    built: &Built,
     witnesses: &[(usize, Span)],
 ) -> Option<Vec<Vec<jaic::intern::Sym>>> {
     let mut all = Vec::new();
 
     for &(j, _) in witnesses {
-        let fields = freed(model, j).filter(|f| f.contents)?.fields.as_ref()?;
+        let fields = freed(built, j).filter(|f| f.contents)?.fields.as_ref()?;
 
         all.extend(fields.iter().cloned());
     }

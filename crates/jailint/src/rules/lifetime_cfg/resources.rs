@@ -1,7 +1,5 @@
 //! Released resources and escaping storage: the operations that end or let out storage, and
 //! the findings about it.
-use std::collections::VecDeque;
-
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::lifetimes::{
     LifetimeArgument, LifetimeBody, LifetimeEvent as Event, LifetimeOperand,
@@ -11,7 +9,7 @@ use jaic::sema::{ProcId, ScopeId};
 use jaic::source::Span;
 use jaic::types::{TypeId, TypeKind};
 
-use super::{Cell, Cells, DEAD, End, LIVE, Model, Op, Release, Sweep, What, contains, inside};
+use super::{Built, Cell, Cells, DEAD, End, LIVE, Op, Release, Sweep, What};
 use crate::rules::lifetime_places::Places;
 use crate::rules::lifetime_summary::{Kind as EffectKind, Resolver, Root, Summaries};
 use crate::{Finding, syntax::Cx};
@@ -20,10 +18,8 @@ mod boxed;
 mod calls;
 mod diagnostics;
 mod retained;
-mod retained_witness;
 mod stores;
 mod temporary;
-mod witnesses;
 use diagnostics::Proof;
 
 use super::region::States;
@@ -507,9 +503,9 @@ impl Reports {
 /// The findings of a candidate that was followed to `states`.
 pub(super) fn emit(sweep: &Sweep<'_>, body: &LifetimeBody, states: &States<'_>, out: &mut Reports) {
     let candidate = sweep.candidate;
-    let index = &sweep.model.built.index;
+    let index = &sweep.built.index;
     // Where the pointer a load reads came from. Only labels use it; the proof is unchanged.
-    let site = match sweep.model.built.blocks[candidate.block].op {
+    let site = match sweep.built.blocks[candidate.block].op {
         Op::PointerLoad(_, source, ..) => index.allocation_site(source),
         _ => None,
     };
@@ -517,7 +513,7 @@ pub(super) fn emit(sweep: &Sweep<'_>, body: &LifetimeBody, states: &States<'_>, 
         cx: sweep.cx,
         body,
         sweep,
-        model: sweep.model,
+        built: sweep.built,
         kind: candidate.origin,
         origin: site.unwrap_or(candidate.span),
         states,

@@ -1,7 +1,7 @@
 ---
 source: crates/jailint/tests/rules.rs
 ---
-warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); possible targets of `f`: grow, other_grow; the labelled chain identifies an invalidating target; shortest bad path shown (0 other bad paths)
+warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); shortest bad path shown (0 other bad paths); possible targets of `f`: grow, other_grow; the labelled chain identifies an invalidating target
   --> tests/lint/pointer_lifetime/strict/calls.jai:25:10
    |
  3 | grow :: (xs: *[..] int) {} @GrowsArray
@@ -20,7 +20,7 @@ warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); p
    = help: take the pointer again after growth, or store an index instead
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
-warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element it refers to along a bad path; possible targets of `f`: grow, quiet; the labelled chain identifies an invalidating target; shortest bad path shown (0 other bad paths)
+warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths); possible targets of `f`: grow, quiet; the labelled chain identifies an invalidating target
   --> tests/lint/pointer_lifetime/strict/calls.jai:38:10
    |
  3 | grow :: (xs: *[..] int) {} @GrowsArray
@@ -67,7 +67,7 @@ warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element i
    = help: take the pointer again after growth, or store an index instead
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
-warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element it refers to along a bad path; this procedure value includes Unknown (strict mode assumes argument-reachable invalidation); shortest bad path shown (0 other bad paths); unknown or foreign code may invalidate storage reachable from its arguments
+warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths); this procedure value includes Unknown (strict mode assumes argument-reachable invalidation); unknown or foreign code may invalidate storage reachable from its arguments
   --> tests/lint/pointer_lifetime/strict/calls.jai:59:10
    |
 57 |     p := *xs[0];
@@ -80,7 +80,7 @@ warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element i
    = help: take the pointer again after growth, or store an index instead
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
-warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); possible targets of `f`: grow; the labelled chain identifies an invalidating target; shortest bad path shown (0 other bad paths)
+warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); shortest bad path shown (0 other bad paths); possible targets of `f`: grow; the labelled chain identifies an invalidating target
   --> tests/lint/pointer_lifetime/strict/calls.jai:72:10
    |
  3 | grow :: (xs: *[..] int) {} @GrowsArray
@@ -97,7 +97,7 @@ warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); p
    = help: take the pointer again after growth, or store an index instead
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
-warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); possible targets of `f`: grow; the labelled chain identifies an invalidating target; shortest bad path shown (0 other bad paths)
+warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); shortest bad path shown (0 other bad paths); possible targets of `f`: grow; the labelled chain identifies an invalidating target
   --> tests/lint/pointer_lifetime/strict/calls.jai:85:10
    |
  3 | grow :: (xs: *[..] int) {} @GrowsArray
@@ -114,7 +114,7 @@ warning[pointer_lifetime]: `p` points into `xs`, which may be resized: f(*xs); p
    = help: take the pointer again after growth, or store an index instead
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
-warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element it refers to along a bad path; this procedure value includes Unknown (strict mode assumes argument-reachable invalidation); shortest bad path shown (0 other bad paths); unknown or foreign code may invalidate storage reachable from its arguments
+warning[pointer_lifetime]: strict mode: `p` may outlive the storage or element it refers to along a bad path; shortest bad path shown (1 other bad path); this procedure value includes Unknown (strict mode assumes argument-reachable invalidation); unknown or foreign code may invalidate storage reachable from its arguments
    --> tests/lint/pointer_lifetime/strict/calls.jai:94:10
     |
   3 | grow :: (xs: *[..] int) {} @GrowsArray

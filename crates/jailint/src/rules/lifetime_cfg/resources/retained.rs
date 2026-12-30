@@ -1,5 +1,6 @@
 //! Retained worker borrows are independent of the caller's remaining uses.
 use super::super::tasks::Op as Task;
+use super::super::witness;
 use super::diagnostics::Proof;
 use super::{LIVE, Op, Origin, Reports};
 use crate::rules::finding;
@@ -7,7 +8,7 @@ use crate::rules::finding;
 pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
     let strict = proof.cx.lifetime_mode == jacket_config::LifetimeMode::Strict;
     let sweep = proof.sweep;
-    let blocks = &proof.model.built.blocks;
+    let blocks = &proof.built.blocks;
 
     for i in proof.states.swept() {
         let block = &blocks[i];
@@ -55,27 +56,7 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
                 continue;
             }
 
-            let start = blocks
-                .iter()
-                .enumerate()
-                .filter_map(|(j, b)| {
-                    if let Op::Task(Task::Start {
-                        token: t,
-                        span,
-                        ..
-                    }) = b.op
-                        && t == token
-                        && proof.states.get(j).is_some()
-                    {
-                        Some((j, span))
-                    } else {
-                        None
-                    }
-                })
-                .filter_map(|(j, span)| {
-                    super::retained_witness::path(proof.model, j, i, token).map(|path| (span, path))
-                })
-                .min_by_key(|(_, (_, _, distance))| *distance);
+            let path = witness::borrowed(proof.built, proof.states, i, token);
             let flagged = strict && state[slot] != LIVE;
             let mut f = finding(
                 block.site.filter(|s| s.file == proof.cx.file).unwrap_or(at),
@@ -106,18 +87,24 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
             f.secondary
                 .push((proof.origin, "borrowed storage originated here".into()));
 
-            if let Some((start, (decisions, count, _))) = start {
-                f.secondary.push((
-                    start,
-                    "borrower started here; no completion on this path".into(),
-                ));
+            if let Some(path) = path {
+                if let Op::Task(Task::Start {
+                    span, ..
+                }) = blocks[path.start].op
+                {
+                    f.secondary.push((
+                        span,
+                        "borrower started here; no completion on this path".into(),
+                    ));
+                }
 
                 if strict {
                     f.message.push_str(&format!(
-                        "; shortest retained-borrow path shown ({count} from this start)"
+                        "; shortest retained-borrow path shown ({})",
+                        path.others
                     ));
 
-                    for (span, taken) in decisions {
+                    for (span, taken) in path.decisions {
                         f.secondary
                             .push((span, format!("bad path takes this condition as {taken}")));
                     }

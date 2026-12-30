@@ -5,6 +5,7 @@ use jaic::ir::Val;
 
 use super::super::lifetime_summary::Site as SummarySite;
 use super::effects::Effect;
+use super::exposed::exposed;
 use super::index::{Index, covered_loads};
 use super::region::Graph;
 use super::{
@@ -28,6 +29,8 @@ pub(super) struct Built {
     pub(super) forward: Vec<Vec<usize>>,
     /// See [`covered_loads`].
     pub(super) covered: Vec<bool>,
+    /// The places whose address went where the analysis cannot follow it.
+    pub(super) exposures: HashSet<usize>,
 }
 
 /// One procedure's prepared definitions and CFG, made when the first rule asks and read by
@@ -57,22 +60,22 @@ impl<'a> Procedure<'a> {
     /// The CFG. After a stop request (`jaic::interrupt`) it may be incomplete; the caller
     /// must check `jaic::interrupt::fired()` before using it.
     pub(super) fn built(&self, cx: &Cx<'a>) -> &Built {
-        self.built
-            .get_or_init(|| cfg(cx, self.body, self.prepared(cx), self.summaries))
+        self.built.get_or_init(|| cfg(cx, self))
     }
 }
 
-fn cfg(cx: &Cx, body: &LifetimeBody, prepared: &Prepared<'_>, summaries: &Summaries) -> Built {
+fn cfg<'a>(cx: &Cx<'a>, procedure: &Procedure<'a>) -> Built {
+    let body = procedure.body;
     let mut places = Places::new(cx.compiler, body);
     let mut cells = Cells::default();
     let mut chains = HashMap::default();
     let blocks = build(
         cx,
         body,
-        prepared,
+        procedure.prepared(cx),
         &mut places,
         &mut cells,
-        summaries,
+        procedure.summaries,
         &mut chains,
     );
 
@@ -88,6 +91,7 @@ fn cfg(cx: &Cx, body: &LifetimeBody, prepared: &Prepared<'_>, summaries: &Summar
 
     let graph = Graph::new(&blocks);
     let index = Index::new(&blocks, &places, &cells);
+    let exposures = exposed(cx, procedure, &mut places);
 
     Built {
         clearing: graph.numbers(index.clearing.iter().copied()),
@@ -99,6 +103,7 @@ fn cfg(cx: &Cx, body: &LifetimeBody, prepared: &Prepared<'_>, summaries: &Summar
         chains,
         graph,
         index,
+        exposures,
     }
 }
 

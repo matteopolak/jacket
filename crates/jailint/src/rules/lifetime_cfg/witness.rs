@@ -1,217 +1,343 @@
-//! On-demand reverse product graph: value-copy provenance x whether an invalidation was
-//! crossed. BFS picks a shortest witness; a trimmed DAG counts alternatives, or a cycle
-//! establishes infinitely many walks. None of this memory is retained in the fixed point.
+//! Why a value is dead, or let out, where a finding reports it: one walk back from there, over
+//! blocks and the cells that held the value. The first start it meets ends a shortest bad path;
+//! the graph it leaves counts the others.
+use std::hash::Hash;
+
 use super::region::States;
-use super::sweep::{Before, Renewal, Sweep};
-use super::{Cx, Finding, HashMap, HashSet, Model, Op, Span, VecDeque};
+use super::sweep::{Before, DEAD, DISPLACED, LIVE, Sweep};
+use super::tasks::{Op as Task, Token};
+use super::{Built, Cx, Finding, HashMap, Op, Span};
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
-struct Node {
-    block: usize,
-    cell: usize,
-    bad: bool,
+/// The nodes met going back from the first one, each once.
+struct Walk<N> {
+    nodes: Vec<N>,
+    /// The nodes before each, and for a shortest way the one after it.
+    edges: Vec<Vec<usize>>,
+    next: Vec<Option<usize>>,
+    /// The nodes that are starts, nearest first.
+    starts: Vec<usize>,
 }
 
-pub(super) fn strict_path(
-    sweep: &Sweep<'_>,
-    reachable: &States<'_>,
-    at: usize,
-    cell: usize,
-    invalidators: &[Span],
-) -> (Vec<(Span, bool)>, String) {
-    let blocks = &sweep.model.built.blocks;
-    let start = Node {
-        block: at,
-        cell,
-        bad: invalidators.is_empty(),
-    };
-    let mut ids = HashMap::from_iter([(start, 0)]);
-    let mut nodes = vec![start];
-    let mut edges = vec![Vec::new()];
-    let mut previous = vec![None];
-    let mut terminal = vec![false];
-    let mut queue = VecDeque::from([0]);
-    let mut shortest = None;
+impl<N: Copy + Eq + Hash> Walk<N> {
+    /// `before` lists the nodes before one, or says that it is a start.
+    fn back(from: N, mut before: impl FnMut(N, &mut Vec<N>) -> bool) -> Self {
+        let mut ids = HashMap::from_iter([(from, 0)]);
+        let mut out = Self {
+            nodes: vec![from],
+            edges: Vec::new(),
+            next: vec![None],
+            starts: Vec::new(),
+        };
+        let mut found = Vec::new();
 
-    while let Some(id) = queue.pop_front() {
-        let node = nodes[id];
+        // Breadth first, so the way to each node is a shortest one.
+        while let Some(&node) = out.nodes.get(out.edges.len()) {
+            let id = out.edges.len();
 
-        if terminal[id] {
-            continue;
+            if before(node, &mut found) {
+                out.starts.push(id);
+            }
+
+            out.edges.push(
+                found
+                    .drain(..)
+                    .map(|node| {
+                        *ids.entry(node).or_insert_with(|| {
+                            out.nodes.push(node);
+                            out.next.push(Some(id));
+                            out.nodes.len() - 1
+                        })
+                    })
+                    .collect(),
+            );
         }
 
-        for &p in reachable
-            .predecessors(node.block)
-            .iter()
-            .filter(|&&p| reachable.get(p).is_some())
+        out
+    }
+
+    /// The conditions on a shortest way from a start, and how many other ways there are.
+    fn path(&self, built: &Built, block: impl Fn(N) -> usize) -> Option<Path> {
+        let start = *self.starts.first()?;
+        let mut decisions = Vec::new();
+
+        for (id, next) in std::iter::successors(Some(start), |&id| self.next[id])
+            .filter_map(|id| Some((id, self.next[id]?)))
         {
-            let op = &blocks[p].op;
-            let (cell, origin) = match sweep.before(p, node.cell) {
-                Before::Cell(cell) => (cell, false),
-                Before::Start(_) => (node.cell, true),
-                Before::Nothing => continue,
-            };
+            if let Op::Decision(span, yes, no, ..) = built.blocks[block(self.nodes[id])].op {
+                let next = block(self.nodes[next]);
 
-            // A live pointer does not follow its place into new storage.
-            if !node.bad
-                && let Op::Replace(place) = op
-                && !matches!(sweep.renewal(*place), Renewal::Other)
-            {
-                continue;
-            }
-
-            let ended = matches!(op, Op::End(end) if invalidators.contains(&end.span));
-            let before = Node {
-                block: p,
-                cell,
-                bad: node.bad || ended,
-            };
-
-            if origin && !before.bad {
-                continue;
-            }
-
-            let next = if let Some(&n) = ids.get(&before) {
-                n
-            } else {
-                let n = nodes.len();
-
-                ids.insert(before, n);
-                nodes.push(before);
-                edges.push(Vec::new());
-                previous.push(Some(id));
-                terminal.push(origin);
-                queue.push_back(n);
-                n
-            };
-
-            edges[id].push(next);
-
-            if origin && shortest.is_none() {
-                shortest = Some(next);
-            }
-        }
-    }
-
-    let Some(mut id) = shortest else {
-        return (Vec::new(), "no additional reconstructed bad path".into());
-    };
-    let mut path = vec![id];
-
-    while let Some(p) = previous[id] {
-        path.push(p);
-        id = p;
-    }
-
-    let mut seen_decisions = HashSet::default();
-    let decisions = path
-        .windows(2)
-        .filter_map(|pair| match blocks[nodes[pair[0]].block].op {
-            Op::Decision(span, yes, no, ..) => {
-                let next = nodes[pair[1]].block;
-
-                if next == yes {
-                    Some((span, true))
-                } else if next == no {
-                    Some((span, false))
-                } else {
-                    None
+                if (next == yes || next == no) && !decisions.contains(&(span, next == yes)) {
+                    decisions.push((span, next == yes));
                 }
             }
-            _ => None,
+        }
+
+        Some(Path {
+            start: block(self.nodes[start]),
+            decisions,
+            others: self.others(),
         })
-        .filter(|decision| seen_decisions.insert(*decision))
-        .collect();
+    }
 
-    (decisions, alternatives(&edges, &terminal))
+    /// How many ways there are besides one. A cycle that a way passes makes infinitely many.
+    fn others(&self) -> String {
+        let mut after = vec![Vec::new(); self.edges.len()];
+
+        for (id, before) in self.edges.iter().enumerate() {
+            for &b in before {
+                after[b].push(id);
+            }
+        }
+
+        let mut useful = vec![false; self.edges.len()];
+        let mut queue = self.starts.clone();
+
+        while let Some(id) = queue.pop() {
+            if !std::mem::replace(&mut useful[id], true) {
+                queue.extend(&after[id]);
+            }
+        }
+
+        // The ways from each node to the first, once those of every node after it are known.
+        let mut waiting: Vec<_> = after.iter().map(Vec::len).collect();
+        let mut ways = vec![0u64; self.edges.len()];
+        let mut visited = 0;
+
+        for (id, after) in after.iter().enumerate() {
+            waiting[id] = after.iter().filter(|&&a| useful[a]).count();
+        }
+
+        ways[0] = 1;
+        queue.extend((0..useful.len()).filter(|&id| useful[id] && waiting[id] == 0));
+
+        while let Some(id) = queue.pop() {
+            visited += 1;
+
+            for &before in self.edges[id].iter().filter(|&&b| useful[b]) {
+                ways[before] = ways[before].saturating_add(ways[id]);
+                waiting[before] -= 1;
+
+                if waiting[before] == 0 {
+                    queue.push(before);
+                }
+            }
+        }
+
+        if visited != useful.iter().filter(|&&u| u).count() {
+            return "infinitely many additional bad walks through a loop".into();
+        }
+
+        let others = (self.starts.iter())
+            .fold(0u64, |sum, &id| sum.saturating_add(ways[id]))
+            .saturating_sub(1);
+
+        format!(
+            "{others} other bad path{}",
+            if others == 1 {
+                ""
+            } else {
+                "s"
+            }
+        )
+    }
 }
 
-pub(super) fn alternatives(edges: &[Vec<usize>], terminal: &[bool]) -> String {
-    let mut incoming = vec![Vec::new(); edges.len()];
+/// A shortest bad path.
+pub(super) struct Path {
+    /// The block it starts at.
+    pub(super) start: usize,
+    /// The conditions it takes, in order.
+    pub(super) decisions: Vec<(Span, bool)>,
+    /// How many other bad paths there are, in words.
+    pub(super) others: String,
+}
 
-    for (a, next) in edges.iter().enumerate() {
-        for &b in next {
-            incoming[b].push(a);
-        }
-    }
+/// What a cell held when a block was entered.
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+enum Life {
+    /// Nothing yet: the candidate starts in the block.
+    Unborn,
+    Alive,
+    Dead,
+}
 
-    let mut useful = vec![false; edges.len()];
-    let mut queue: VecDeque<_> = terminal
-        .iter()
-        .enumerate()
-        .filter_map(|(i, t)| t.then_some(i))
-        .collect();
+type Node = (usize, usize, Life);
 
-    while let Some(i) = queue.pop_front() {
-        if !useful[i] {
-            useful[i] = true;
-            queue.extend(&incoming[i]);
-        }
-    }
+/// Why a finding is one.
+pub(super) struct Why {
+    /// The block and the cell of the value it is about, and whether that is dead there.
+    node: Node,
+    /// The blocks that end its life, one for each place they are written, in order.
+    pub(super) ends: Vec<(usize, Span)>,
+}
 
-    let mut indegree = vec![0; edges.len()];
-
-    for (a, next) in edges.iter().enumerate() {
-        if useful[a] {
-            for &b in next {
-                if useful[b] {
-                    indegree[b] += 1;
-                }
-            }
-        }
-    }
-
-    let mut queue: VecDeque<_> = (0..edges.len())
-        .filter(|&i| useful[i] && indegree[i] == 0)
-        .collect();
-    let mut ways = vec![0u64; edges.len()];
-
-    ways[0] = 1;
-    let mut visited = 0;
-
-    while let Some(i) = queue.pop_front() {
-        visited += 1;
-
-        for &next in &edges[i] {
-            if useful[next] {
-                ways[next] = ways[next].saturating_add(ways[i]);
-                indegree[next] -= 1;
-
-                if indegree[next] == 0 {
-                    queue.push_back(next);
-                }
-            }
-        }
-    }
-
-    if visited != useful.iter().filter(|&&x| x).count() {
-        return "infinitely many additional bad walks through a loop".into();
-    }
-
-    let total = ways
-        .iter()
-        .zip(terminal)
-        .filter(|(_, t)| **t)
-        .fold(0u64, |a, (&b, _)| a.saturating_add(b));
-
-    format!(
-        "{} other bad path{}",
-        total.saturating_sub(1),
-        if total == 2 {
-            ""
+impl Why {
+    /// Why the cell at `at` holds a value at `block` that is dead, or `alive` where only that
+    /// it gets there matters.
+    pub(super) fn new(
+        sweep: &Sweep<'_>,
+        states: &States<'_>,
+        (block, at): (usize, usize),
+        alive: bool,
+    ) -> Self {
+        let life = if alive {
+            Life::Alive
         } else {
-            "s"
+            Life::Dead
+        };
+        let node = (block, at, life);
+        let mut ends = Vec::new();
+
+        Walk::back(node, |node, found| {
+            if node.2 == Life::Dead {
+                for (p, at, life) in earlier(sweep, states, node) {
+                    match &sweep.built.blocks[p].op {
+                        Op::End(end) if life == Life::Alive => ends.push((p, end.span)),
+                        _ => found.push((p, at, life)),
+                    }
+                }
+            }
+
+            false
+        });
+
+        ends.sort_by_key(|&(block, s)| (s.file.0, s.start, s.end, block));
+        ends.dedup_by_key(|&mut (_, s)| s);
+
+        Self {
+            node,
+            ends,
         }
-    )
+    }
+
+    /// Adds how the value gets there, in strict mode, and the procedures an indirect call that
+    /// ends it can reach.
+    pub(super) fn describe(&self, sweep: &Sweep<'_>, states: &States<'_>, report: &mut Finding) {
+        let walk = || {
+            Walk::back(self.node, |node, found| {
+                found.extend(earlier(sweep, states, node));
+                node.2 == Life::Unborn
+            })
+        };
+
+        if sweep.cx.lifetime_mode == jacket_config::LifetimeMode::Strict
+            && let Some(path) = walk().path(sweep.built, |(block, ..)| block)
+        {
+            report
+                .message
+                .push_str(&format!("; shortest bad path shown ({})", path.others));
+
+            for (span, taken) in path.decisions {
+                report.secondary.push((
+                    span,
+                    format!("shortest bad path takes this condition as {taken}"),
+                ));
+            }
+        }
+
+        targets(sweep.cx, sweep.built, &self.ends, report);
+    }
 }
 
-pub(super) fn targets(cx: &Cx, model: &Model<'_>, invalidators: &[Span], report: &mut Finding) {
-    for block in &model.built.blocks {
+/// What the cells held that gave a node its value, at the blocks before it.
+fn earlier(
+    sweep: &Sweep<'_>,
+    states: &States<'_>,
+    (block, at, life): Node,
+) -> impl Iterator<Item = Node> {
+    let before = if life == Life::Unborn {
+        &[]
+    } else {
+        states.predecessors(block)
+    };
+
+    before.iter().flat_map(move |&p| {
+        let mut out = [None, None];
+        let Some(state) = states.get(p) else {
+            return out.into_iter().flatten();
+        };
+        let (at, seed) = match sweep.before(p, at, life == Life::Alive) {
+            Before::Cell(at) => (at, false),
+            Before::Start(from) if from.is_some() || life == Life::Alive => {
+                (from.unwrap_or(at), true)
+            }
+            _ => return out.into_iter().flatten(),
+        };
+        let end = match &sweep.built.blocks[p].op {
+            Op::End(end) if sweep.ends(end, state) == Some(DEAD) => Some(end),
+            _ => None,
+        };
+
+        if life == Life::Alive {
+            let kept = match end {
+                Some(end) if end.sure => !sweep.living(end),
+                _ => LIVE | DISPLACED,
+            };
+
+            if seed {
+                out[0] = Some((p, at, Life::Unborn));
+            } else if state[at] & (LIVE | DISPLACED) & kept != 0 {
+                out[0] = Some((p, at, Life::Alive));
+            }
+        } else {
+            if end.is_some_and(|end| state[at] & sweep.living(end) != 0) {
+                out[0] = Some((p, at, Life::Alive));
+            }
+
+            if state[at] & DEAD != 0 {
+                out[1] = Some((p, at, Life::Dead));
+            }
+        }
+
+        out.into_iter().flatten()
+    })
+}
+
+/// How the borrower of `token` that is still at work at `block` was started, without passing
+/// its completion.
+pub(super) fn borrowed(
+    built: &Built,
+    states: &States<'_>,
+    block: usize,
+    token: Token,
+) -> Option<Path> {
+    let blocks = &built.blocks;
+
+    Walk::back((block, false), |(block, start), found| {
+        if start {
+            return true;
+        }
+
+        for &p in states.predecessors(block) {
+            let completed = match blocks[p].op {
+                Op::Task(Task::End(t)) => t == token,
+                Op::Decision(_, yes, _, Some(t), _) => t == token && block == yes,
+                _ => false,
+            };
+
+            if !completed && states.get(p).is_some() {
+                let starts =
+                    matches!(blocks[p].op, Op::Task(Task::Start { token: t, .. }) if t == token);
+
+                found.push((p, starts));
+            }
+        }
+
+        false
+    })
+    .path(built, |(block, _)| block)
+}
+
+/// Names the procedures an indirect call at one of `ends` can reach.
+fn targets(cx: &Cx, built: &Built, ends: &[(usize, Span)], report: &mut Finding) {
+    let mut unknown = false;
+
+    for block in &built.blocks {
         let Op::Indirect(set, span) = &block.op else {
             continue;
         };
 
-        if !invalidators.contains(span) {
+        if !ends.iter().any(|(_, end)| end == span) {
             continue;
         }
 
@@ -230,10 +356,10 @@ pub(super) fn targets(cx: &Cx, model: &Model<'_>, invalidators: &[Span], report:
                 "; all {} targets of `{callee}` invalidate this storage: {names}",
                 ids.len()
             ));
-        } else if set.unknown {
-            report.message.push_str("; this procedure value includes Unknown (strict mode assumes argument-reachable invalidation)");
-        } else {
+        } else if !set.unknown {
             report.message.push_str(&format!("; possible targets of `{callee}`: {names}; the labelled chain identifies an invalidating target"));
+        } else if !std::mem::replace(&mut unknown, true) {
+            report.message.push_str("; this procedure value includes Unknown (strict mode assumes argument-reachable invalidation)");
         }
 
         if ids.len() > 7 {

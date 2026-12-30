@@ -1,6 +1,7 @@
 //! A local Any owns the compiler's boxed spill through that holder's scope.
 //! A transient call argument still has statement lifetime; a global/heap store is no holder.
-use super::{Cx, Event, HashMap, LifetimeBody, Places, ScopeId, TypeId, Val, inside};
+use super::super::inside;
+use super::{Cx, Event, HashMap, LifetimeBody, Places, ScopeId, TypeId, Val};
 
 pub(super) fn holders(
     cx: &Cx,

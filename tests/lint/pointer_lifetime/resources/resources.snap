@@ -105,7 +105,10 @@ warning[double_free]: `handle` is freed a second time
 60 |     close_handle(handle);
    |     ^^^^^^^^^^^^^^^^^^^^
    |
-   = help: remove the second call, or assign `handle` a new value in between
+help: remove the second call, or assign `handle` a new value in between
+   |
+60 -     close_handle(handle);
+   |
    = note: see https://jacket.matteopolak.com/lint-rules/double_free
 
 warning[double_free]: `q` is freed a second time

@@ -1,16 +1,13 @@
 //! The findings about pointers into storage that moved, and pointers to elements that did.
-use std::collections::VecDeque;
-
-use jaic::fxhash::HashSet;
 use jaic::ide::lifetimes::{LifetimeBody, LifetimeEvent as Event, LifetimeOperand};
 use jaic::source::Span;
 
 use super::effects::{End, Question, What};
 use super::region::States;
-use super::sweep::{Before, DEAD, Sweep};
+use super::sweep::{DEAD, Sweep};
+use super::witness::Why;
 use super::{Cx, Finding, Op, Places, Projection, dead, finding};
 
-/// Places whose address is taken without a call that is known to keep it valid.
 /// What the source calls the place `region`.
 fn region_name(cx: &Cx, body: &LifetimeBody, places: &Places, region: usize) -> String {
     let (root, path) = &places.paths[region];
@@ -47,13 +44,14 @@ pub(super) fn emit(
     states: &States<'_>,
     out: &mut Vec<Finding>,
 ) {
-    let (cx, candidate, built) = (sweep.cx, sweep.candidate, sweep.model.built);
+    let (cx, candidate, built) = (sweep.cx, sweep.candidate, sweep.built);
     let (blocks, chains) = (&built.blocks, &built.chains);
     let region = candidate.region.unwrap();
     let resizable_only = candidate.question
         == Question::Moved {
             elements: false,
         };
+    let strict_mode = cx.lifetime_mode == jacket_config::LifetimeMode::Strict;
     let mut named = None;
     let mut reports: Vec<Finding> = Vec::new();
 
@@ -78,18 +76,20 @@ pub(super) fn emit(
             continue;
         }
 
-        let growths = invalidation_cut(sweep, states, i, cell);
+        let why = Why::new(sweep, states, (i, cell), false);
+        let growths: Vec<_> = why.ends.iter().map(|&(_, span)| span).collect();
 
         if growths.is_empty() {
             continue;
         }
 
-        let logical = growths.iter().any(|at| {
-            blocks.iter().any(|b| {
-                matches!(&b.op, Op::End(end) if end.span == *at
-                    && matches!(end.what, What::Elements(..))
-                    && sweep.ends(end, &[]) == Some(DEAD))
-            })
+        let ended = |test: &dyn Fn(&End) -> bool| {
+            blocks
+                .iter()
+                .any(|b| matches!(&b.op, Op::End(end) if growths.contains(&end.span) && test(end)))
+        };
+        let logical = ended(&|end| {
+            matches!(end.what, What::Elements(..)) && sweep.ends(end, &[]) == Some(DEAD)
         });
 
         // Physical access and logical element identity are distinct: an address alone
@@ -98,10 +98,9 @@ pub(super) fn emit(
             continue;
         }
 
-        let strict = cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-            && states.get(i).is_some_and(|s| s[cell] != DEAD);
+        let strict = strict_mode && states.get(i).is_some_and(|s| s[cell] != DEAD);
         let region_name = named
-            .get_or_insert_with(|| region_name(cx, body, &sweep.model.places, region))
+            .get_or_insert_with(|| region_name(cx, body, &sweep.built.places, region))
             .as_str();
         let explanation = if strict {
             format!(
@@ -166,34 +165,15 @@ pub(super) fn emit(
         report
             .secondary
             .push((candidate.span, "pointer derived here".into()));
-        super::witness::targets(cx, sweep.model, &growths, &mut report);
+        why.describe(sweep, states, &mut report);
 
-        if cx.lifetime_mode == jacket_config::LifetimeMode::Strict {
-            let (decisions, count) = super::witness::strict_path(sweep, states, i, cell, &growths);
-
-            report
-                .message
-                .push_str(&format!("; shortest bad path shown ({count})"));
-
-            for (site, taken) in decisions {
-                report.secondary.push((
-                    site,
-                    format!("shortest bad path takes this condition as {taken}"),
-                ));
-            }
-
-            if growths.iter().any(|s| {
-                blocks
-                    .iter()
-                    .any(|b| matches!(&b.op, Op::End(End { what: What::Reachable(_), span, .. }) if span == s))
-            }) {
-                report.message.push_str(
-                    "; unknown or foreign code may invalidate storage reachable from its arguments",
-                );
-            }
+        if strict_mode && ended(&|end| matches!(end.what, What::Reachable(_))) {
+            report.message.push_str(
+                "; unknown or foreign code may invalidate storage reachable from its arguments",
+            );
         }
 
-        for growth in growths {
+        for &growth in &growths {
             if let Some(chain) = chains.get(&(growth, region)) {
                 for &(site, call) in chain {
                     if site == Span::NONE {
@@ -228,51 +208,4 @@ pub(super) fn emit(
     }
 
     out.extend(reports);
-}
-
-/// Follow the used value backwards through simultaneous copies. A later growth of a rebound
-/// descriptor cannot explain a pointer that was already dead: only ends that found it alive
-/// contribute.
-fn invalidation_cut(
-    sweep: &Sweep<'_>,
-    states: &States<'_>,
-    use_at: usize,
-    use_cell: usize,
-) -> Vec<Span> {
-    let mut seen = HashSet::default();
-    let mut queue = VecDeque::from([(use_at, use_cell)]);
-    let mut spans = Vec::new();
-
-    while let Some((i, cell)) = queue.pop_front() {
-        if !seen.insert((i, cell)) {
-            continue;
-        }
-
-        if let Op::End(end) = &sweep.model.built.blocks[i].op
-            && let Some(state) = states.get(i)
-            && sweep.ends(end, state) == Some(DEAD)
-        {
-            if state[cell] & sweep.living(end) != 0 {
-                spans.push(end.span);
-            }
-
-            if state[cell] & DEAD == 0 {
-                continue;
-            }
-        }
-
-        let (Before::Cell(cell) | Before::Start(Some(cell))) = sweep.before(i, cell) else {
-            continue;
-        };
-
-        queue.extend(
-            (states.predecessors(i).iter())
-                .filter(|&&p| states.get(p).is_some())
-                .map(|&p| (p, cell)),
-        );
-    }
-
-    spans.sort_unstable_by_key(|s| (s.file.0, s.start, s.end));
-    spans.dedup();
-    spans
 }

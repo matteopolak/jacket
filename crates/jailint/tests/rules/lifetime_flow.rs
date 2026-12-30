@@ -57,9 +57,9 @@ fn lifetime_array_capacity_separates_possible_from_required_growth() {
     assert_eq!(strict.len(), 3, "{}", rendered(&strict, &text, &path));
 }
 
-#[test]
-fn lifetime_strict_path_goes_past_a_write_to_other_storage() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/path-past-write.jai");
+/// The one strict `use_after_free` of `name`, which shows the condition its only bad path takes.
+fn assert_strict_path(name: &str) {
+    let path = repo().join("tests/lint/pointer_lifetime/strict").join(name);
     let (lints, text) = lint_with(
         &path,
         &[("use_after_free", Level::Warn)],
@@ -83,4 +83,14 @@ fn lifetime_strict_path_goes_past_a_write_to_other_storage() {
         "{}",
         rendered(&lints, &text, &path)
     );
+}
+
+#[test]
+fn lifetime_strict_path_goes_past_a_write_to_other_storage() {
+    assert_strict_path("path-past-write.jai");
+}
+
+#[test]
+fn lifetime_strict_path_follows_a_release_that_is_only_possible() {
+    assert_strict_path("path-possible-release.jai");
 }

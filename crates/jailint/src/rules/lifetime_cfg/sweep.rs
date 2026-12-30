@@ -10,7 +10,7 @@ use jaic::source::Span;
 use super::effects::{Effect, End, Only, Question, What};
 use super::region::States;
 use super::tasks::{Op as Task, Token};
-use super::{Cell, Cells, Cx, Model, Op, Origin, Part, Places, Projection, Selector, inside};
+use super::{Built, Cell, Cells, Cx, Op, Origin, Part, Places, Projection, Selector, inside};
 use crate::rules::lifetime_movement::{invalidates, possibly_invalidates};
 
 pub(super) const UNKNOWN: u8 = 1;
@@ -113,7 +113,7 @@ pub(super) enum Before {
 /// candidate) and whether the candidate was born; then one for each task token.
 pub(super) struct Sweep<'a> {
     pub(super) cx: &'a Cx<'a>,
-    pub(super) model: &'a Model<'a>,
+    pub(super) built: &'a Built,
     pub(super) candidate: Candidate,
     pub(super) relevant: HashMap<usize, usize>,
     pub(super) tokens: HashMap<Token, usize>,
@@ -131,10 +131,10 @@ pub(super) enum Outcome<'a> {
 }
 
 impl<'a> Sweep<'a> {
-    pub(super) fn new(cx: &'a Cx<'a>, model: &'a Model<'a>, candidate: Candidate) -> Self {
+    pub(super) fn new(cx: &'a Cx<'a>, built: &'a Built, candidate: Candidate) -> Self {
         Self {
             cx,
-            model,
+            built,
             candidate,
             relevant: HashMap::default(),
             tokens: HashMap::default(),
@@ -167,7 +167,7 @@ impl<'a> Sweep<'a> {
 
     /// Follows the candidate over the CFG, adding the blocks it visits and the ends it checks.
     pub(super) fn run(&mut self, visits: &mut usize, checks: &mut usize) -> Outcome<'a> {
-        let (built, candidate) = (self.model.built, self.candidate);
+        let (built, candidate) = (self.built, self.candidate);
         let (blocks, index, graph) = (&built.blocks, &built.index, &built.graph);
         let question = candidate.question;
 
@@ -188,7 +188,7 @@ impl<'a> Sweep<'a> {
 
         if index.quiet(
             self.cx,
-            (blocks, &self.model.places),
+            (blocks, &self.built.places),
             &candidate,
             &self.relevant,
             checks,
@@ -211,7 +211,7 @@ impl<'a> Sweep<'a> {
         // temporary's watermark makes the states ahead of it differ from the entry's. A task's
         // state also changes at decisions, so with one the sweep visits every block.
         let touched = (self.tokens.is_empty())
-            .then(|| index.touched(self.cx, &self.model.places, &candidate, &self.relevant));
+            .then(|| index.touched(self.cx, &self.built.places, &candidate, &self.relevant));
         let scope = if self.tokens.is_empty() && !self.temporary() {
             graph.scope(
                 blocks,
@@ -283,13 +283,13 @@ impl<'a> Sweep<'a> {
         let mut queue = VecDeque::from([self.candidate.cell]);
 
         if self.candidate.question == Question::Released
-            && let Op::PointerLoad(_, source, ..) = self.model.built.blocks[self.candidate.block].op
+            && let Op::PointerLoad(_, source, ..) = self.built.blocks[self.candidate.block].op
         {
             queue.push_back(source);
         }
 
         if self.temporary() {
-            queue.extend(&self.model.built.index.marks);
+            queue.extend(&self.built.index.marks);
         }
 
         while let Some(cell) = queue.pop_front() {
@@ -297,23 +297,23 @@ impl<'a> Sweep<'a> {
 
             if let std::collections::hash_map::Entry::Vacant(entry) = self.relevant.entry(cell) {
                 entry.insert(next);
-                queue.extend(&self.model.built.forward[cell]);
+                queue.extend(&self.built.forward[cell]);
             }
         }
     }
 
     /// The cells other code can write behind the analysis' back.
     fn expose(&mut self) {
-        let model = self.model;
+        let built = self.built;
         let moved = self.candidate.question != Question::Released;
 
-        if !moved && model.exposures.is_empty() {
+        if !moved && built.exposures.is_empty() {
             return;
         }
 
         self.exposed = (self.relevant.iter())
-            .filter(|&(&cell, _)| match model.built.cells.values[cell] {
-                Cell::Place(p) => moved && model.places.unresolved(p) || model.exposed(p),
+            .filter(|&(&cell, _)| match built.cells.values[cell] {
+                Cell::Place(p) => moved && built.places.unresolved(p) || built.exposed(p),
                 Cell::Value(_) => false,
             })
             .map(|(_, &at)| at)
@@ -347,7 +347,7 @@ impl<'a> Sweep<'a> {
                 }
 
                 if let Some(at) = self.at(cell) {
-                    state[at] = match self.model.built.blocks[block].op {
+                    state[at] = match self.built.blocks[block].op {
                         _ if !seed => UNKNOWN,
                         Op::Seed {
                             possible: true, ..
@@ -411,7 +411,7 @@ impl<'a> Sweep<'a> {
                 }
             }
             Effect::ForgetsUnder(place) => {
-                for cell in under(&self.model.places, &self.model.built.cells, place) {
+                for cell in under(&self.built.places, &self.built.cells, place) {
                     if let Some(at) = self.at(cell) {
                         state[at] = UNKNOWN;
                     }
@@ -474,12 +474,12 @@ impl<'a> Sweep<'a> {
     /// Whether a load from `source` can read another element than the last one did. That keeps
     /// a dead possibility for strict mode without making an unknown element a must alias.
     fn selects(&self, source: usize) -> bool {
-        matches!(self.model.built.cells.values[source], Cell::Place(place)
-            if self.model.places.paths[place].1.iter().any(|p| matches!(p, Projection::DynamicElement(_))))
+        matches!(self.built.cells.values[source], Cell::Place(place)
+            if self.built.places.paths[place].1.iter().any(|p| matches!(p, Projection::DynamicElement(_))))
     }
 
-    pub(super) fn renewal(&self, place: usize) -> Renewal {
-        let places = &self.model.places;
+    fn renewal(&self, place: usize) -> Renewal {
+        let places = &self.built.places;
         let Some(region) = self.candidate.region else {
             return Renewal::Other;
         };
@@ -562,7 +562,7 @@ impl<'a> Sweep<'a> {
         };
         let over = match &end.what {
             What::Buffer(array) => region == Some(*array),
-            What::Reachable(place) => region.is_some_and(|r| self.model.places.contains(*place, r)),
+            What::Reachable(place) => region.is_some_and(|r| self.built.places.contains(*place, r)),
             What::Elements(array, mutation) => {
                 let (selector, length) = self.candidate.element()?;
 
@@ -620,13 +620,15 @@ impl<'a> Sweep<'a> {
         over.then_some(DEAD)
     }
 
-    /// The table read backwards: what held the value of the cell at `at` before `block`.
-    pub(super) fn before(&self, block: usize, at: usize) -> Before {
+    /// The table read backwards: what held the value of the cell at `at` before `block`. A dead
+    /// value outlasts the renewal of its storage, and one that is `alive` does not.
+    pub(super) fn before(&self, block: usize, at: usize, alive: bool) -> Before {
         let seed = block == self.candidate.block;
+        let released = self.candidate.question == Question::Released;
         let own = |cell: usize| self.at(cell) == Some(at);
         let from = |source: usize| self.at(source).map_or(Before::Nothing, Before::Cell);
 
-        for effect in self.model.built.blocks[block]
+        for effect in self.built.blocks[block]
             .op
             .effects_on(self.candidate.question)
         {
@@ -640,7 +642,18 @@ impl<'a> Sweep<'a> {
                         Before::Nothing
                     };
                 }
-                Effect::Loads(target, source) if own(target) && seed => {
+                Effect::Starts(..) if seed && alive && self.candidate.fresh() => {
+                    return Before::Nothing;
+                }
+                Effect::Renews(place) => match self.renewal(place) {
+                    Renewal::Region if alive => return Before::Nothing,
+                    Renewal::Anything => return Before::Nothing,
+                    _ => {}
+                },
+                // The place the candidate is loaded from holds it too.
+                Effect::Loads(target, source)
+                    if seed && (own(target) || released && own(source)) =>
+                {
                     return Before::Start(self.at(source));
                 }
                 Effect::Loads(target, source) if own(target) => return from(source),
@@ -651,7 +664,7 @@ impl<'a> Sweep<'a> {
                 }
                 Effect::Forgets(cell) if own(cell) => return Before::Nothing,
                 Effect::ForgetsUnder(place)
-                    if under(&self.model.places, &self.model.built.cells, place).any(own) =>
+                    if under(&self.built.places, &self.built.cells, place).any(own) =>
                 {
                     return Before::Nothing;
                 }
@@ -665,7 +678,7 @@ impl<'a> Sweep<'a> {
 }
 
 /// What replacing a place means for the candidate.
-pub(super) enum Renewal {
+enum Renewal {
     /// Its region is other storage now.
     Region,
     /// Any cell may hold something else now.

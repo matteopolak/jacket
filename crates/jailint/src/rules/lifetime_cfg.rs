@@ -153,15 +153,7 @@ enum Part {
     Entry(Selector),
 }
 
-/// One procedure's CFG as one question sees it.
-struct Model<'a> {
-    built: &'a Built,
-    places: Places,
-    /// The places whose address went where the analysis cannot follow it.
-    exposures: HashSet<usize>,
-}
-
-impl Model<'_> {
+impl Built {
     /// Whether the address of `place`, or of a place holding it, was taken.
     fn exposed(&self, place: usize) -> bool {
         std::iter::once(place)
@@ -392,13 +384,6 @@ impl Asked {
 
         self.cfgs += 1;
         self.bytes += body.vector_bytes();
-        let mut places = built.places.clone();
-        let exposures = exposed::exposed(cx, procedure, &mut places);
-        let model = Model {
-            built,
-            places,
-            exposures,
-        };
 
         for (i, block) in built.blocks.iter().enumerate() {
             if jaic::interrupt::should_stop() {
@@ -406,9 +391,9 @@ impl Asked {
             }
 
             if let Some(candidate) = Candidate::new(i, &block.op, self.question)
-                && self.wants(cx, &model, &candidate)
+                && self.wants(cx, built, &candidate)
             {
-                self.follow(cx, body, &model, candidate);
+                self.follow(cx, body, built, candidate);
             }
         }
 
@@ -416,18 +401,18 @@ impl Asked {
     }
 
     /// Whether the question makes sense for `candidate` and its storage can be followed.
-    fn wants(&mut self, cx: &Cx, model: &Model<'_>, candidate: &Candidate) -> bool {
+    fn wants(&mut self, cx: &Cx, built: &Built, candidate: &Candidate) -> bool {
         let Some(region) = candidate.region else {
             return true;
         };
-        let load = matches!(model.built.blocks[candidate.block].op, Op::PointerLoad(..));
+        let load = matches!(built.blocks[candidate.block].op, Op::PointerLoad(..));
         let asked = match self.question {
-            Question::Released => !model.built.covered[candidate.block],
+            Question::Released => !built.covered[candidate.block],
             Question::Moved {
                 elements,
             } => {
-                (elements || resizable(cx, &model.places, region))
-                    && (!load || model.built.index.grows(&model.built.blocks, region))
+                (elements || resizable(cx, &built.places, region))
+                    && (!load || built.index.grows(&built.blocks, region))
             }
         };
 
@@ -435,7 +420,7 @@ impl Asked {
             return false;
         }
 
-        if let Some(reason) = model.rejects(region) {
+        if let Some(reason) = built.rejects(region) {
             *self.rejected.entry(reason).or_default() += 1;
             return false;
         }
@@ -443,8 +428,8 @@ impl Asked {
         true
     }
 
-    fn follow(&mut self, cx: &Cx, body: &LifetimeBody, model: &Model<'_>, candidate: Candidate) {
-        let mut sweep = Sweep::new(cx, model, candidate);
+    fn follow(&mut self, cx: &Cx, body: &LifetimeBody, built: &Built, candidate: Candidate) {
+        let mut sweep = Sweep::new(cx, built, candidate);
 
         match sweep.run(&mut self.visits, &mut self.checks) {
             Outcome::Unread => return,
