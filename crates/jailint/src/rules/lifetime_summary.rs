@@ -457,16 +457,7 @@ impl Resolver<'_> {
                 .values()
                 .any(|(n, ty)| *n == formal && self.compiler.ty.types.is_pointer(*ty))
         {
-            let steps = projections
-                .iter()
-                .map(|p| match p {
-                    Projection::Field(n) => Some(Step::Field(*n)),
-                    Projection::Element(n) => Some(Step::Element(*n)),
-                    Projection::Deref => Some(Step::Deref),
-                    Projection::DynamicElement(_) => None,
-                })
-                .collect::<Option<Vec<_>>>()?;
-            return path.append(&steps);
+            return path.append(&possible::steps(projections)?);
         }
 
         if !parameter
@@ -554,16 +545,7 @@ impl Resolver<'_> {
             }
         }
 
-        for projection in rest {
-            path = path.append(&[match projection {
-                Projection::Field(n) => Step::Field(*n),
-                Projection::Element(i) => Step::Element(*i),
-                Projection::DynamicElement(_) => return None,
-                Projection::Deref => Step::Deref,
-            }])?;
-        }
-
-        Some(path)
+        path.append(&possible::steps(rest)?)
     }
 
     fn argument_trace(
@@ -854,15 +836,7 @@ impl Resolver<'_> {
                             self.places.types.insert(p, ty);
                         }
 
-                        if name.as_str() == "data"
-                            && matches!(
-                                self.compiler.ty.types.kind(ty),
-                                TypeKind::Array {
-                                    kind: ArrayKind::Resizable | ArrayKind::View,
-                                    ..
-                                } | TypeKind::String
-                            )
-                        {
+                        if name.as_str() == "data" && self.is_descriptor(ty) {
                             self.places.data.insert(p, (parent, Span::NONE));
                         }
                     }

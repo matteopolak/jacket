@@ -1,6 +1,6 @@
 //! Stores through a caller-provided destination are checked in the caller's storage context.
 use super::{Effect, Event, HashSet, Kind, Path, Procs, Resolver, Root, Span, Step, value};
-use crate::rules::lifetime_summary::Seen;
+use crate::rules::lifetime_summary::{Seen, possible::steps};
 
 impl Resolver<'_> {
     pub(in crate::rules) fn temporary_writes(
@@ -36,15 +36,8 @@ impl Resolver<'_> {
                         continue;
                     }
 
-                    let steps: Vec<_> = projections
-                        .iter()
-                        .map(|p| match p {
-                            super::Projection::Field(name) => Step::Field(*name),
-                            _ => unreachable!(),
-                        })
-                        .collect();
-
-                    if let Some(path) = target.clone().append(&steps) {
+                    if let Some(path) = steps(&projections).and_then(|s| target.clone().append(&s))
+                    {
                         // A returned field can be nullable or conditionally initialized.
                         // Preserve the risk without turning a field class into a must write.
                         paths.push((path, false));
@@ -76,16 +69,8 @@ impl Resolver<'_> {
                         continue;
                     }
 
-                    let steps: Option<Vec<_>> = self.places.paths[field].1[prefix..]
-                        .iter()
-                        .map(|p| match p {
-                            super::Projection::Field(n) => Some(Step::Field(*n)),
-                            super::Projection::Element(i) => Some(Step::Element(*i)),
-                            super::Projection::Deref => Some(Step::Deref),
-                            super::Projection::DynamicElement(_) => None,
-                        })
-                        .collect();
-                    let Some(path) = steps.and_then(|s| target.clone().append(&s)) else {
+                    let member = steps(&self.places.paths[field].1[prefix..]);
+                    let Some(path) = member.and_then(|s| target.clone().append(&s)) else {
                         // Never defer only part of an unsupported aggregate copy.
                         return Vec::new();
                     };

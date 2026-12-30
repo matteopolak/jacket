@@ -86,12 +86,7 @@ impl Resolver<'_> {
             return None;
         };
         let p = self.stored_address(v)?;
-        let held = self.places.types.get(&p).copied().or_else(|| {
-            self.places.paths[p]
-                .1
-                .is_empty()
-                .then_some(self.places.paths[p].0.1)
-        })?;
+        let held = self.place_type(p)?;
 
         (held != viewed
             && matches!(types.kind(held), TypeKind::Struct(_))

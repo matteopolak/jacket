@@ -1,9 +1,15 @@
 //! Storage provenance of checked values and selected allocation results.
-use super::{
-    ArrayKind, Def, Event, Guard, Kind, Path, Procs, Projection, Resolver, Root, Step, TypeKind,
-    Val, value,
-};
+use super::{Def, Event, Guard, Kind, Path, Procs, Projection, Resolver, Root, Step, Val, value};
 use crate::rules::lifetime_summary::Seen;
+
+/// The origin that all of `origins` are.
+pub(super) fn agreed(mut origins: impl Iterator<Item = Option<Path>>) -> Option<Path> {
+    let first = origins.next()??;
+
+    origins
+        .all(|origin| origin.as_ref() == Some(&first))
+        .then_some(first)
+}
 
 impl Resolver<'_> {
     /// Where `v` certainly comes from, whatever any argument is.
@@ -65,22 +71,8 @@ impl Resolver<'_> {
             let path = match def {
                 Def::Parameter(formal) => Path::from(Root::Parameter(*formal)),
                 Def::Address(p) => {
-                    let ty = self.places.types.get(p).copied().or_else(|| {
-                        self.places.paths[*p]
-                            .1
-                            .is_empty()
-                            .then_some(self.places.paths[*p].0.1)
-                    });
-                    let descriptor = ty.is_some_and(|ty| {
-                        matches!(
-                            self.compiler.ty.types.kind(ty),
-                            TypeKind::String
-                                | TypeKind::Array {
-                                    kind: ArrayKind::View,
-                                    ..
-                                }
-                        )
-                    });
+                    let ty = self.place_type(*p);
+                    let descriptor = ty.is_some_and(|ty| self.is_descriptor(ty));
 
                     if self.return_mode.get()
                         && descriptor
@@ -269,16 +261,8 @@ impl Resolver<'_> {
                     }
 
                     let below = &self.places.paths[place].1[self.places.paths[holder].1.len()..];
-                    let written: Option<Vec<_>> = below
-                        .iter()
-                        .map(|p| match p {
-                            Projection::Field(name) => Some(Step::Field(*name)),
-                            Projection::Element(i) => Some(Step::Element(*i)),
-                            _ => None,
-                        })
-                        .collect();
 
-                    written.is_some_and(|written| {
+                    super::possible::steps(below).is_some_and(|written| {
                         summary.may.keys().any(|e| {
                             e.kind == Kind::Write
                                 && e.target.root == Root::Parameter(arg.formal)

@@ -233,16 +233,10 @@ impl Resolver<'_> {
                     });
 
                     if holds && let super::Root::Parameter(n) = e.target.root {
-                        let descriptor = args.iter().find(|a| a.formal == n).is_some_and(|a| {
-                            matches!(
-                                self.compiler.ty.types.kind(a.ty),
-                                super::TypeKind::String
-                                    | super::TypeKind::Array {
-                                        kind: super::ArrayKind::View | super::ArrayKind::Resizable,
-                                        ..
-                                    }
-                            )
-                        });
+                        let descriptor = args
+                            .iter()
+                            .find(|a| a.formal == n)
+                            .is_some_and(|a| self.is_descriptor(a.ty));
 
                         if e.target.steps.is_empty()
                             || descriptor && super::descriptor_storage(&e.target.steps)
@@ -290,9 +284,7 @@ impl Resolver<'_> {
             return None;
         }
 
-        let mut result = None;
-
-        for p in targets.ordered() {
+        super::origins::agreed(targets.ordered().into_iter().map(|p| {
             let (path, guard) = all.get(&p)?.returns.get(&index)?;
 
             if let Some((formal, expected)) = guard {
@@ -301,16 +293,8 @@ impl Resolver<'_> {
                 self.mode_guard(actual, *expected, all)?;
             }
 
-            let path = self.substitute(path, args, all, visiting, depth + 1)?;
-
-            if result.as_ref().is_some_and(|old| old != &path) {
-                return None;
-            }
-
-            result = Some(path);
-        }
-
-        result
+            self.substitute(path, args, all, visiting, depth + 1)
+        }))
     }
 
     pub(crate) fn passthrough(
@@ -352,16 +336,8 @@ impl Resolver<'_> {
             }
 
             let arg = args.iter().find(|a| a.formal == formal)?;
-            let descriptor = matches!(
-                self.compiler.ty.types.kind(arg.ty),
-                super::TypeKind::String
-                    | super::TypeKind::Array {
-                        kind: super::ArrayKind::View | super::ArrayKind::Resizable,
-                        ..
-                    }
-            );
-            let storage = matches!(path.steps.as_slice(), [super::Step::Storage])
-                || matches!(path.steps.as_slice(), [super::Step::Field(name), super::Step::Deref] if name.as_str() == "data");
+            let descriptor = self.is_descriptor(arg.ty);
+            let storage = super::descriptor_storage(&path.steps);
 
             if !(path.steps.is_empty() && (self.compiler.ty.types.is_pointer(arg.ty) || descriptor)
                 || descriptor && storage)

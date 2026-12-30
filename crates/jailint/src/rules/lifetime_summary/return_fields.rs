@@ -1,9 +1,9 @@
 //! An aggregate's storage fields can have different return origins.
 use super::{
     Def, Event, Guard, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root,
-    Selector, Step, Summary, TypeId, TypeKind, Val, value,
+    Selector, Summary, TypeId, TypeKind, Val, value,
 };
-use crate::rules::lifetime_summary::Seen;
+use crate::rules::lifetime_summary::{Seen, origins::agreed, possible::steps};
 
 impl super::prepared::Core<'_> {
     pub(super) fn finish_definition_index(
@@ -326,15 +326,7 @@ impl Resolver<'_> {
             return None;
         }
 
-        let steps = projections
-            .iter()
-            .map(|p| match p {
-                Projection::Field(n) => Some(Step::Field(*n)),
-                Projection::Element(n) => Some(Step::Element(*n)),
-                Projection::Deref => Some(Step::Deref),
-                Projection::DynamicElement(_) => None,
-            })
-            .collect::<Option<Vec<_>>>()?;
+        let steps = steps(projections)?;
 
         for def in self.values.get(&value).into_iter().flatten() {
             match def {
@@ -369,30 +361,15 @@ impl Resolver<'_> {
                 return None;
             }
 
-            let mut origin = None;
-
-            for source in sources {
-                let path = self.trace(*source, all, &mut Seen::default(), depth + 1)?;
-
-                if origin.as_ref().is_some_and(|old| old != &path) {
-                    return None;
-                }
-
-                origin = Some(path);
-            }
-
-            return origin;
+            return agreed(
+                sources
+                    .iter()
+                    .map(|source| self.trace(*source, all, &mut Seen::default(), depth + 1)),
+            );
         }
 
         if let Some(field_ty) = field.and_then(|p| self.places.types.get(&p))
-            && matches!(
-                self.compiler.ty.types.kind(*field_ty),
-                TypeKind::String
-                    | TypeKind::Array {
-                        kind: super::ArrayKind::View | super::ArrayKind::Resizable,
-                        ..
-                    }
-            )
+            && self.is_descriptor(*field_ty)
         {
             let mut data = projections.to_vec();
 
@@ -409,19 +386,11 @@ impl Resolver<'_> {
                 continue;
             }
 
-            let mut origin = None;
-
-            for source in sources {
-                let path = self.field_origin(*source, prefix_ty, tail, all, depth + 1)?;
-
-                if origin.as_ref().is_some_and(|old| old != &path) {
-                    return None;
-                }
-
-                origin = Some(path);
-            }
-
-            return origin;
+            return agreed(
+                sources
+                    .iter()
+                    .map(|source| self.field_origin(*source, prefix_ty, tail, all, depth + 1)),
+            );
         }
 
         if let Some(source) = self.return_source(root)
@@ -437,19 +406,12 @@ impl Resolver<'_> {
             && !self.exposed.contains(&self.places.root_of(root))
             && self.return_definition(root)
         {
-            let mut origin = None;
-
-            for source in self.writes.get(&root)? {
-                let path = self.field_origin(*source, ty, projections, all, depth + 1)?;
-
-                if origin.as_ref().is_some_and(|old| old != &path) {
-                    return None;
-                }
-
-                origin = Some(path);
-            }
-
-            return origin;
+            return agreed(
+                self.writes
+                    .get(&root)?
+                    .iter()
+                    .map(|source| self.field_origin(*source, ty, projections, all, depth + 1)),
+            );
         }
 
         None
@@ -647,14 +609,7 @@ impl Resolver<'_> {
                             return None;
                         }
 
-                        let steps = projections
-                            .into_iter()
-                            .map(|p| match p {
-                                super::Projection::Field(n) => super::Step::Field(n),
-                                _ => unreachable!(),
-                            })
-                            .collect();
-                        Some((steps, origin))
+                        Some((steps(&projections)?, origin))
                     })
                     .collect();
 

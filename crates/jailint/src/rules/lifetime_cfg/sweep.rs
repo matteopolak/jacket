@@ -594,7 +594,7 @@ impl<'a> Sweep<'a> {
                 region: owner,
                 cells,
                 ..
-            } => (end.sure || !frame) && (region == Some(*owner) || cells.iter().any(held)),
+            } => !frame && (region == Some(*owner) || cells.iter().any(held)),
             What::Temporary => self.temporary(),
             What::Since(mark) => {
                 self.temporary()
