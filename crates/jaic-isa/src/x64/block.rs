@@ -739,9 +739,9 @@ impl Builder<'_> {
             // `dst` first.
             if !instruction.vex
                 && matches!(sem, Sem::Vector(_))
+                && let [Source::Var(dst), Source::Var(from), ref rest @ ..] = *sources
                 && !takes(instruction, given.len())
                 && takes(instruction, given.len() - 1)
-                && let [Source::Var(dst), Source::Var(from), ref rest @ ..] = *sources
                 && self.variables[dst].bank == Bank::Vec
                 && self.variables[from].bank == Bank::Vec
             {

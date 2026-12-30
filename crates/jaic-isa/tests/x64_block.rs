@@ -173,3 +173,21 @@ fn an_immediate_that_does_not_fit_is_refused() {
 
     assert_eq!(error.kind, ErrorKind::Immediate);
 }
+
+#[test]
+fn an_instruction_without_its_operands_is_refused() {
+    for name in ["xorpd", "paddd", "vaddps"] {
+        let refused = build(SSE, &[], &[line(name, &[])]);
+
+        assert!(
+            matches!(
+                refused,
+                Err(Error {
+                    kind: ErrorKind::Count,
+                    ..
+                })
+            ),
+            "{name}: {refused:?}"
+        );
+    }
+}
