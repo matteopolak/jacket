@@ -1,5 +1,5 @@
-// A program that declares its own copy of `Build_Options` from before `optimization_level` and
-// `modules_search_path_array` existed still gets and sets the options.
+// A program that declares its own copy of `Build_Options` from before `optimization_level`,
+// `modules_search_path_array` and `backend` existed still gets and sets the options.
 #import "Basic";
 C :: #import "Compiler";
 

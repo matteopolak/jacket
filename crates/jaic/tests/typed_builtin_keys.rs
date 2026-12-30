@@ -115,6 +115,7 @@ fn build_option_values_match_stdlib() {
         "dead_code_elimination",
     );
     same(DebugInfoSetting::declared(), &options, "emit_debug_info");
+    same(BackendSetting::declared(), &options, "Backend");
     same(
         BitcodeOptimization::declared(),
         &options,

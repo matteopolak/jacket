@@ -691,3 +691,73 @@ fn compile_time_call_into_a_missing_library_names_it() {
         "{stderr}"
     );
 }
+
+/// The code generator that wrote a program whose `#run` changes its options with `change`.
+fn generator_of(dir: &TempDir, change: &str, flags: &[&str]) -> String {
+    let source = dir.join("chosen.jai");
+
+    std::fs::write(
+        &source,
+        format!(
+            "#import \"Basic\";\n#import \"Compiler\";\n#run {{\n    options := get_build_options();\n    \
+             {change}\n    set_build_options(options);\n}}\nmain :: () {{ print(\"built\\n\"); }}\n"
+        ),
+    )
+    .unwrap();
+    let exe = exe_path(dir, "chosen");
+    let build = jaic!()
+        .arg(&source)
+        .args(flags)
+        .arg("-exe")
+        .arg(&exe)
+        .env("JAIC_PROGRESS", "plain")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(build.status.success(), "{change} {flags:?}: {stderr}");
+    let run = Command::new(&exe).output().unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        "built\n",
+        "{change} {flags:?}"
+    );
+    let backend = test_support::status::backend(&stderr).unwrap_or_else(|| panic!("{stderr}"));
+
+    backend.split(' ').next().unwrap().to_string()
+}
+
+/// `Build_Options.backend` picks the code generator. A program that leaves it alone gets the
+/// default of its optimization level, and the command line wins over both.
+#[test]
+fn build_options_backend_picks_the_code_generator() {
+    let dir = TempDir::new("options-backend");
+    let cases: &[(&str, &[&str], &str)] = &[
+        ("", &[], "direct"),
+        ("set_optimization(*options, .OPTIMIZED);", &[], "llvm"),
+        ("options.backend = .LLVM;", &[], "llvm"),
+        ("options.backend = .X64;", &[], "direct"),
+        // `llvm_options` configure LLVM, which does not write this program.
+        (
+            "set_optimization(*options, .OPTIMIZED); options.backend = .X64;",
+            &[],
+            "direct",
+        ),
+        (
+            "options.backend = .LLVM;",
+            &["-backend", "direct"],
+            "direct",
+        ),
+        ("options.backend = .X64;", &["-backend", "llvm"], "llvm"),
+        ("options.backend = .X64;", &["-O2"], "llvm"),
+    ];
+
+    for (change, flags, expected) in cases {
+        assert_eq!(
+            generator_of(&dir, change, flags),
+            *expected,
+            "{change} {flags:?}"
+        );
+    }
+}

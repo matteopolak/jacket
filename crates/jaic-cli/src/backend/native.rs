@@ -4,7 +4,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use jaic::build::{BuildSettings, OutputBackend, OutputType};
-use jaic::builtin_keys::{BitcodeOptimization, MachineCodeOptimization, WorkspaceFlag};
+use jaic::builtin_keys::{
+    BackendSetting, BitcodeOptimization, MachineCodeOptimization, WorkspaceFlag,
+};
 use jaic::sema::Options;
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_cli_args::cli::Cli;
@@ -645,27 +647,31 @@ fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
 }
 
 impl NativeBackend {
-    /// The code generator `-backend` names, else for an unoptimized build the one
-    /// `-unoptimized_backend` names; `None` leaves the choice to `generate::with`.
-    fn codegen_for(&self, unoptimized: bool) -> Option<jaic_cli_args::cli::CodegenBackend> {
-        self.codegen
-            .or_else(|| unoptimized.then_some(self.unoptimized_codegen).flatten())
+    /// The code generator `-backend` names, else the one `Build_Options.backend` names, else for
+    /// an unoptimized build the one `-unoptimized_backend` names; `None` leaves the choice to
+    /// `generate::with`.
+    fn codegen_for(&self, settings: &BuildSettings) -> Option<jaic_cli_args::cli::CodegenBackend> {
+        use jaic_cli_args::cli::CodegenBackend;
+
+        self.codegen.or(match settings.backend {
+            BackendSetting::Llvm => Some(CodegenBackend::Llvm),
+            BackendSetting::X64 => Some(CodegenBackend::Direct),
+            BackendSetting::Default if settings.is_optimized() => None,
+            BackendSetting::Default => self.unoptimized_codegen,
+        })
     }
 }
 
 impl OutputBackend for NativeBackend {
     fn capabilities(&self, settings: &BuildSettings) -> jaic::ir::Capabilities {
-        let unoptimized = matches!(
-            settings.optimization,
-            BitcodeOptimization::O0 | BitcodeOptimization::Unset
-        );
+        let unoptimized = !settings.is_optimized();
 
         // `direct` leaves instrumented builds to LLVM, which then takes the IR as it takes its
         // own: the calls of `inline` procedures, whose lines coverage counts, stay calls.
         let codegen = if self.codegen.is_none() && !self.sanitize.is_empty() {
             Some(jaic_cli_args::cli::CodegenBackend::Llvm)
         } else {
-            self.codegen_for(unoptimized)
+            self.codegen_for(settings)
         };
         let mut caps = super::capabilities(codegen, unoptimized);
 
@@ -746,7 +752,7 @@ impl OutputBackend for NativeBackend {
 
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen_for(options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen_for(settings),
                 self.codegen.is_some(),
                 program,
                 &options,
@@ -882,7 +888,7 @@ impl OutputBackend for NativeBackend {
         let prepared = self.prepare(settings, output, false)?;
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen_for(prepared.options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen_for(settings),
                 self.codegen.is_some(),
                 program,
                 &prepared.options,

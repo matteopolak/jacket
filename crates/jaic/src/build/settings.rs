@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use crate::builtin_keys::OutputType;
 use crate::builtin_keys::{
-    BitcodeOptimization, MachineCodeOptimization, RuntimeSupport, WorkspaceFlag,
+    BackendSetting, BitcodeOptimization, MachineCodeOptimization, RuntimeSupport, WorkspaceFlag,
 };
 use crate::interp::Host;
 use crate::ir;
@@ -22,6 +22,8 @@ pub struct BuildSettings {
     pub import_paths: Option<Vec<PathBuf>>,
     pub os: Option<TargetOs>,
     pub cpu: Option<TargetCpu>,
+    /// `backend`: the code generator the program or the command line named.
+    pub backend: BackendSetting,
     /// `llvm_options.bitcode_optimization_setting`.
     pub optimization: BitcodeOptimization,
     pub additional_linker_arguments: Vec<String>,
@@ -74,6 +76,28 @@ pub struct BuildSettings {
 }
 
 impl BuildSettings {
+    /// The settings the output is written with: `llvm_options` configure LLVM, so a program that
+    /// names `.X64` is written without them. The target triple stays, which says what to build for.
+    #[must_use]
+    pub fn for_output(self) -> Self {
+        if self.backend != BackendSetting::X64 {
+            return self;
+        }
+
+        Self {
+            optimization: BitcodeOptimization::Unset,
+            machine_code_optimization: MachineCodeOptimization::Unset,
+            llvm_cpu: String::new(),
+            llvm_features: String::new(),
+            llvm_switches: Vec::new(),
+            output_llvm_ir: false,
+            output_bitcode: false,
+            output_llvm_ir_before_optimizations: false,
+            output_bitcode_before_optimizations: false,
+            ..self
+        }
+    }
+
     /// The folder of `output_path` as this machine names it: compile-time code of a Linux or
     /// macOS program on Windows spells the files of drive `C:` `/C:/...`.
     pub fn output_dir(&self) -> PathBuf {
@@ -114,6 +138,7 @@ impl Default for BuildSettings {
             import_paths: None,
             os: None,
             cpu: None,
+            backend: BackendSetting::Default,
             optimization: BitcodeOptimization::Unset,
             additional_linker_arguments: Vec::new(),
             temporary_storage_size: None,

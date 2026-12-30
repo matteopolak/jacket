@@ -342,6 +342,10 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
             // `-shared`: a build that sets these options again must still write a library.
             ("output_type", Some(asked.output_type as u64)),
             (
+                "backend",
+                cx.has_field(ty, "backend").then_some(asked.backend as u64),
+            ),
+            (
                 "array_bounds_check",
                 asked.array_bounds_check.map(u64::from),
             ),
@@ -420,7 +424,8 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
 
     let bitcode = cx.number(interp, ty, at, "llvm_options.bitcode_optimization_setting")?;
 
-    // Records written for an older compiler lack the two fields below; they are left out.
+    // Records written for an older compiler lack the two fields below and `backend`; they are
+    // left out.
     if cx.has_field(ty, "optimization_level") {
         cx.set_number(
             interp,
@@ -566,6 +571,14 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
 
         cx.registry()
             .set_number(ws, option, name, value)
+            .map_err(Trap::new)?;
+    }
+
+    if cx.has_field(ty, "backend") {
+        let value = cx.number(interp, ty, at, "backend")?;
+
+        cx.registry()
+            .set_number(ws, Number::Backend, "backend", value)
             .map_err(Trap::new)?;
     }
 

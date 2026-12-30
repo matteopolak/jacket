@@ -410,7 +410,8 @@ Build_Options :: struct {
     disable_redzone := false;
     enable_frame_pointers := true;
 
-    backend: Backend = .LLVM;
+    // The code generator that writes the program. `llvm_options` configure `.LLVM` only.
+    backend: Backend = .DEFAULT;
     llvm_options: LLVM_Options;
     x64_options: X64_Options;
 
@@ -478,7 +479,10 @@ Build_Options :: struct {
 
     Backend :: enum u32 {
         LLVM :: 0;
+        // jaic's own code generator, for every CPU it writes. LLVM writes what it cannot.
         X64 :: 1;
+        // `.LLVM` for an optimized program and `.X64` for any other, unless the command line says.
+        DEFAULT :: 2;
     }
 
     // What a build produces: nothing, an executable, a dynamic library, a static library or an object

@@ -98,6 +98,15 @@ raw_enum! {
 }
 
 raw_enum! {
+    /// `Build_Options.backend`.
+    pub enum BackendSetting {
+        Llvm = 0,
+        X64 = 1,
+        Default = 2,
+    }
+}
+
+raw_enum! {
     /// `Llvm_Bitcode_Optimization_Setting`.
     pub enum BitcodeOptimization {
         Unset = 0,
@@ -179,6 +188,7 @@ raw_enum! {
         EmitDebugInfo = 11,
         BitcodeOptimization = 12,
         MachineCodeOptimization = 13,
+        Backend = 14,
     }
 }
 

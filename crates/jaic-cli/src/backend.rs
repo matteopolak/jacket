@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use jaic::build::{BuildSettings, OutputBackend};
-use jaic::builtin_keys::MachineCodeOptimization;
+use jaic::builtin_keys::{BackendSetting, MachineCodeOptimization};
 use jaic::sema::Compiler;
 use jaic_cli_args::cli::{Cli, Flavor};
 
@@ -152,10 +152,13 @@ pub(super) fn build(
         // `-O` and the flavors stand for a whole build: the metaprogram's code generation
         // switches go too.
         settings.optimization = level;
+        settings.backend = BackendSetting::Default;
         settings.machine_code_optimization = MachineCodeOptimization::Unset;
         settings.llvm_switches.clear();
         settings.frame_pointers = None;
     }
+
+    let settings = settings.for_output();
 
     if settings.use_custom_link_command {
         // Nothing waits for the top-level program's messages, so nothing could link it.

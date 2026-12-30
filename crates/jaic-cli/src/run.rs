@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use jacket_config::driver::Driver;
 use jaic::build::{BuildEnv, BuildSettings, OutputBackend, OutputType, Workspaces};
+use jaic::builtin_keys::BackendSetting;
 use jaic::interp::{NativeHost, SandboxHost, SharedHost};
 use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs};
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
-use jaic_cli_args::cli::{Cli, Mode};
+use jaic_cli_args::cli::{Cli, CodegenBackend, Mode};
 use jaic_cli_args::options::NO_NATIVE_BACKEND_STATUS;
 use jaic_cli_args::tuning;
 
@@ -861,6 +862,12 @@ fn requested_settings(cli: &Cli, options: &Options) -> BuildSettings {
             *slot = path.to_string_lossy().into_owned();
         }
     }
+
+    settings.backend = match cli.backend {
+        Some(CodegenBackend::Llvm) => BackendSetting::Llvm,
+        Some(CodegenBackend::Direct) => BackendSetting::X64,
+        None => BackendSetting::Default,
+    };
 
     if cli.shared_library {
         settings.output_type = OutputType::DynamicLibrary;

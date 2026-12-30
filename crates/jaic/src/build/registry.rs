@@ -8,9 +8,9 @@ use super::settings::{BuildEnv, BuildSettings};
 use super::state::{EVENT_PHASE, Event, RunBuilt, SharedWorkspaces, Stage, Workspace, Workspaces};
 use crate::builtin_keys::OutputType;
 use crate::builtin_keys::{
-    ArrayBoundsCheck, BitcodeOptimization, CheckLevel, CpuTag, DeadCodeSetting, DebugInfoSetting,
-    MachineCodeOptimization, OsTag, RuntimeSupport, Toggle, WorkspaceFlag, WorkspaceList,
-    WorkspaceNumber, WorkspaceText,
+    ArrayBoundsCheck, BackendSetting, BitcodeOptimization, CheckLevel, CpuTag, DeadCodeSetting,
+    DebugInfoSetting, MachineCodeOptimization, OsTag, RuntimeSupport, Toggle, WorkspaceFlag,
+    WorkspaceList, WorkspaceNumber, WorkspaceText,
 };
 use crate::interp::Host;
 use crate::records::Records;
@@ -430,6 +430,7 @@ impl Workspaces {
             WorkspaceNumber::MachineCodeOptimization => {
                 s.machine_code_optimization = member(name, raw, MachineCodeOptimization::from_raw)?;
             }
+            WorkspaceNumber::Backend => s.backend = member(name, raw, BackendSetting::from_raw)?,
         }
 
         Ok(())

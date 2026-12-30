@@ -230,7 +230,7 @@ pub(super) fn write_now(
     compiler: &mut Compiler,
     events: &mut Vec<Event>,
 ) -> Result<Written, String> {
-    let settings = shared.borrow_mut().ws(id)?.settings.clone();
+    let settings = shared.borrow_mut().ws(id)?.settings.clone().for_output();
     let output = output_file(shared, &settings, compiler)?;
     let name = output.display().to_string().into_bytes();
 
