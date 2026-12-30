@@ -2,7 +2,13 @@
 
 ## [Unreleased]
 
-Compiler errors explain a missing `struct`.
+Compiler errors explain a missing `struct`, and more of the C and C++ libraries work in web builds.
+
+### Added
+
+#### Bindings
+
+- Box2D builds for WebAssembly, on one thread ([notes](docs/tools/c-libraries.md)).
 
 ### Changed
 

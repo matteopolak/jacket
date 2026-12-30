@@ -41,7 +41,7 @@ Two commands sound alike:
 | Library | Import name | What it is | Builds for |
 | --- | --- | --- | --- |
 | [`basis-universal`](https://github.com/BinomialLLC/basis_universal) | `BasisUniversal` | Basis Universal texture compression and transcoding | macOS, Linux, Windows |
-| [`box2d`](https://github.com/erincatto/box2d) | `Box2D` | 2D rigid body physics | macOS, Linux, Windows |
+| [`box2d`](https://github.com/erincatto/box2d) | `Box2D` | 2D rigid body physics | macOS, Linux, Windows, Web |
 | [`box3d`](https://github.com/erincatto/box3d) | `Box3D` | 3D rigid body physics | macOS, Linux, Windows |
 | [`cgltf`](https://github.com/jkuhlmann/cgltf) | `Cgltf` | cgltf, glTF 2.0 loading and writing | macOS, Linux, Windows |
 | [`curl`](https://github.com/curl/curl) | `Curl` | Transfers with URLs, by the system's libcurl | macOS, Linux, Windows |
@@ -114,7 +114,7 @@ Another version, or a build for another system, is compiled by `jacket dep sync`
 
 ## Web pages and other targets
 
-These build for the web: `freetype`, `harfbuzz`, `lz4`, `pl_mpeg`, `stb_image`, `stb_image_resize`, `stb_image_write`, `stb_vorbis` and `xxhash`.
+These build for the web: `box2d`, `freetype`, `harfbuzz`, `lz4`, `pl_mpeg`, `stb_image`, `stb_image_resize`, `stb_image_write`, `stb_vorbis` and `xxhash`.
 
 Sync for the target first, then build for it:
 
@@ -157,6 +157,8 @@ update :: () {
     defer ___tracy_emit_zone_end(zone);
 }
 ```
+
+Box2D runs on one thread on WebAssembly: a world has one worker whatever `workerCount` asks for, and the solver uses scalar math, not SIMD. The times in `b2Profile` are zero. Box2D's log goes nowhere until the program calls `b2SetLogCallback`. The three functions that open files, `b2Recording_SaveToFile`, `b2CreateRecordingFromFile` and `b2World_DumpMemoryStats`, are left out; a recording can still be made and replayed in memory.
 
 KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compression, and the OpenGL and Vulkan uploads. Its ETC software decoder is left out, because its licence is not open source, so an upload to a GPU without ETC fails. Memory the library returns, as `ktxTexture_WriteToMemory` does, is freed with the C library's `free`; on Windows with `HeapFree` on the process heap.
 

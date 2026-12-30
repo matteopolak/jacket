@@ -17,7 +17,10 @@ pub(super) const SHIPPED: &[Shipped] = &[
     (
         "box2d",
         include_str!("../../../../tools/bindings/recipes/box2d.toml"),
-        &[],
+        &[(
+            "wasm.h",
+            include_str!("../../../../tools/bindings/recipes/box2d/wasm.h"),
+        )],
     ),
     (
         "box3d",

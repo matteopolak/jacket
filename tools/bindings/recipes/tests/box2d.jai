@@ -18,8 +18,9 @@ main :: () {
 
     assert(abs(turned.x) < 0.001 && abs(turned.y - 1) < 0.001);
 
-    // A ball falls under gravity.
+    // A ball falls under gravity. The two workers take turns on one thread where there are no others.
     world_def := b2DefaultWorldDef();
+    world_def.workerCount = 2;
     world := b2CreateWorld(*world_def);
 
     defer b2DestroyWorld(world);
@@ -35,6 +36,20 @@ main :: () {
     for 1..30 b2World_Step(world, 1.0 / 60.0, 4);
 
     assert(b2Body_GetPosition(body).y < -0.5);
+
+    // It lands on a floor whose top is at -4, and rests there.
+    floor_def := b2DefaultBodyDef();
+    floor_def.position.y = -5;
+    floor := b2CreateBody(world, *floor_def);
+    box := b2MakeBox(10, 1);
+
+    b2CreatePolygonShape(floor, *shape_def, *box);
+
+    for 1..300 b2World_Step(world, 1.0 / 60.0, 4);
+
+    assert(abs(b2Body_GetPosition(body).y + 3.5) < 0.01);
+    assert(abs(b2Body_GetLinearVelocity(body).y) < 0.01);
+
     // A contact id goes through the three integers that a program stores it as.
     contact: b2ContactId;
     contact.index1 = 7;

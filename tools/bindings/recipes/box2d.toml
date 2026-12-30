@@ -1,6 +1,7 @@
 # Box2D, 2D rigid body physics. docs/tools/recipes.md describes the format.
 description = "2D rigid body physics"
 module = "Box2D"
+systems = ["macos", "linux", "windows", "wasm"]
 default = "3.2.0"
 
 [source]
@@ -22,6 +23,13 @@ library = "libbox2d"
 # writes.
 wrapper-prefix = "JAI_B2_"
 wrapper-specifiers = "B2_API"
+
+# WebAssembly here has no files. The last two are `wasm.h`'s own.
+[bindings.wasm]
+omit-functions = [
+    "b2CreateRecordingFromFile", "b2Recording_SaveToFile", "b2World_DumpMemoryStats",
+    "b2_wasm_aligned_alloc", "b2_wasm_free",
+]
 
 [build]
 include = ["include", "src"]
@@ -81,3 +89,9 @@ defines = ["box2d_EXPORTS"]
 # As Box2D's own build: MSVC wants the 8-wide solver's instruction set named. On Arm the file is
 # empty and `cl` says it ignores the option.
 unit-flags = { "src/contact_solver_w8.c" = ["/arch:AVX2"] }
+
+# WebAssembly here has no threads, files or aligned allocation. Box2D's scalar math is used: its SIMD code there needs
+# Emscripten's headers.
+[build.wasm]
+headers = ["wasm.h"]
+forced-includes = ["wasm.h"]
