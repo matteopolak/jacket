@@ -527,6 +527,20 @@ fn deleting_the_last_call_to_a_library_procedure() {
     });
 }
 
+/// The types the inferred members (`.UTC`) of those library bodies were expected to have go with
+/// the call.
+#[test]
+fn deleting_the_last_call_forgets_what_its_members_were_expected_to_be() {
+    on_big_stack(|| {
+        let calling = "#import \"Basic\";\n\nmain :: () {\n    c := to_calendar(current_time_consensus(), .LOCAL);\n}\n";
+        let mut r = Replay::start(&[("main.jai", calling)], &["main.jai"], false);
+
+        r.check("opened");
+        r.set("main.jai", "#import \"Basic\";\n\nmain :: () {\n}\n");
+        r.check("call deleted");
+    });
+}
+
 /// The same without checking the program again: the library bodies the deleted call needed go
 /// back to unchecked in the kept compile, and are checked again when the call comes back.
 #[test]

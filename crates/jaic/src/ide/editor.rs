@@ -231,11 +231,7 @@ impl Recorder for Editor {
 
     fn inferred(&mut self, span: Span, ty: TypeId) {
         if let Some(facts) = &mut self.facts {
-            let seen = facts.inferred_expected.entry(span).or_default();
-
-            if !seen.contains(&ty) {
-                seen.push(ty);
-            }
+            facts.note_expected_type(span, ty);
         }
     }
 

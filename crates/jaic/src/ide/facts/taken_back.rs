@@ -232,6 +232,7 @@ impl IdeFacts {
             for_expansions,
             loop_hints,
             failed_runs,
+            inferred_expected,
             type_names,
             param_names,
             sketch_runs,
@@ -309,7 +310,6 @@ impl IdeFacts {
             clashing: _,
             half_edited: _,
             enum_decls: _,
-            inferred_expected: _,
             // Numbering, and what only the check that is running reads.
             expansion_clock: _,
             ainfo_clock: _,
@@ -357,6 +357,7 @@ impl IdeFacts {
         type_names.retract(owner);
         param_names.retract(owner);
         failed_runs.retract(owner);
+        inferred_expected.retract(owner);
         skipped.retract(owner);
         scopes.retract(owner);
         refused.retract(owner);
@@ -618,7 +619,7 @@ impl IdeFacts {
             span.respan(r);
         }
 
-        rekey_map(inferred_expected, r, |_, _| {});
+        by_span(inferred_expected, r);
 
         for (_, span, _) in failures {
             span.respan(r);

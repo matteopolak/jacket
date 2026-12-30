@@ -772,9 +772,9 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         (
             "inferred_expected",
             ide.inferred_expected
-                .iter()
-                .map(|(s, types)| {
-                    let types: Vec<String> = types.iter().map(ty).collect();
+                .keys()
+                .map(|s| {
+                    let types: Vec<String> = ide.expected_types(*s).iter().map(ty).collect();
 
                     format!("{} {}", span(s), types.join(" "))
                 })

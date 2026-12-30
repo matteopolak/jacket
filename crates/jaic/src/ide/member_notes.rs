@@ -628,12 +628,11 @@ impl Compiler {
     /// The enum members an inferred `.NAME` at `offset` can stand for, from the type its
     /// context expected (a variable's declared type, a parameter, the other side of `==`).
     pub fn ide_inferred_members(&mut self, file: FileId, offset: u32) -> Vec<IdeName> {
-        let Some(types) = self.ed.facts().and_then(|ide| {
-            ide.inferred_expected
-                .iter()
-                .find(|(s, _)| s.file == file && s.start == offset)
-                .map(|(_, t)| t.clone())
-        }) else {
+        let Some(types) = self
+            .ed
+            .facts()
+            .and_then(|ide| ide.expected_types_at(file, offset))
+        else {
             return Vec::new();
         };
         let mut out: Vec<IdeName> = Vec::new();
@@ -657,12 +656,11 @@ impl Compiler {
     /// The fields of the struct a field name at `offset` in a struct literal belongs to (see
     /// `ide_inferred_members`), `using` fields included.
     pub fn ide_literal_fields(&mut self, file: FileId, offset: u32) -> Vec<IdeName> {
-        let Some(types) = self.ed.facts().and_then(|ide| {
-            ide.inferred_expected
-                .iter()
-                .find(|(s, _)| s.file == file && s.start == offset)
-                .map(|(_, t)| t.clone())
-        }) else {
+        let Some(types) = self
+            .ed
+            .facts()
+            .and_then(|ide| ide.expected_types_at(file, offset))
+        else {
             return Vec::new();
         };
         let mut out: Vec<IdeName> = Vec::new();
@@ -696,12 +694,7 @@ impl Compiler {
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
     ) -> Option<Vec<String>> {
-        let expected = self.ed.facts().and_then(|ide| {
-            ide.inferred_expected
-                .iter()
-                .find(|(s, _)| s.file == file && s.start == offset + 1)
-                .map(|(_, t)| t.clone())
-        })?;
+        let expected = self.ed.facts()?.expected_types_at(file, offset + 1)?;
         let names = self.ide_visible_matching(scope, file, offset, keep, cap);
 
         Some(
@@ -750,14 +743,9 @@ impl Compiler {
             if !types.is_empty() {
                 if let Some(ide) = self.ed.facts_mut() {
                     for &name in &names {
-                        let seen = ide.inferred_expected.entry(name).or_default();
-                        let additions: Vec<_> = types
-                            .iter()
-                            .copied()
-                            .filter(|ty| !seen.contains(ty))
-                            .collect();
-
-                        seen.extend(additions);
+                        for &ty in &types {
+                            ide.note_expected_type(name, ty);
+                        }
                     }
                 }
 
@@ -793,11 +781,7 @@ impl Compiler {
 
                 if let Some(ide) = self.ed.facts_mut() {
                     for &name in &names {
-                        let seen = ide.inferred_expected.entry(name).or_default();
-
-                        if !seen.contains(&ty) {
-                            seen.push(ty);
-                        }
+                        ide.note_expected_type(name, ty);
                     }
                 }
             }

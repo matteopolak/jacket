@@ -366,7 +366,7 @@ pub struct IdeFacts {
     pub(crate) enum_decls: HashMap<(crate::types::EnumId, Sym), Span>,
     /// The types an inferred member (`.NAME`) of the recorded files was expected to have, by
     /// the name's span. Recorded whether or not the name exists, for completion.
-    pub(crate) inferred_expected: HashMap<Span, Vec<TypeId>>,
+    pub(crate) inferred_expected: Contributions<Span, Vec<TypeId>>,
 }
 
 /// The procedures `files` lists under a file `take` takes, each once.
@@ -822,6 +822,41 @@ impl IdeFacts {
     /// The type of the `#run` at `span` that checked but failed when run.
     pub fn failed_run(&self, span: Span) -> Option<TypeId> {
         self.failed_runs.contributions(&span).last().copied()
+    }
+
+    /// The types the inferred member (`.NAME`) at `span` was expected to have, each once, in the
+    /// order they were first seen.
+    pub(crate) fn expected_types(&self, span: Span) -> Vec<TypeId> {
+        let mut all = Vec::new();
+
+        for &ty in self.inferred_expected.contributions(&span).flatten() {
+            if !all.contains(&ty) {
+                all.push(ty);
+            }
+        }
+
+        all
+    }
+
+    /// `expected_types` of the name that starts at `offset` of `file`; `None` when none was
+    /// recorded there.
+    pub(crate) fn expected_types_at(&self, file: FileId, offset: u32) -> Option<Vec<TypeId>> {
+        let span = self
+            .inferred_expected
+            .keys()
+            .find(|s| s.file == file && s.start == offset)?;
+
+        Some(self.expected_types(*span))
+    }
+
+    /// Records that the running owner expected the inferred member at `span` to have type `ty`.
+    pub(crate) fn note_expected_type(&mut self, span: Span, ty: TypeId) {
+        self.inferred_expected
+            .record(self.owner, span, vec![ty], |seen, new| {
+                if !seen.contains(&new[0]) {
+                    seen.extend(new);
+                }
+            });
     }
 
     /// Every failed `#run` with its type.
