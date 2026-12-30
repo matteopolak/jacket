@@ -6,6 +6,10 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Added
 
+#### Language and compiler
+
+- `Build_Options.backend` picks the code generator: `.LLVM`, or `.X64` for jaic's own ([notes](docs/spec/extensions/build-system-extensions.md)).
+
 #### Bindings
 
 - Box2D builds for WebAssembly, on one thread ([notes](docs/tools/c-libraries.md)).
@@ -15,6 +19,12 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Language and compiler
 
 - A parameter used at compile time in a declaration that reads as a struct suggests writing `struct`. (#125, @DeliciousLines)
+- A directive refuses a flag it doesn't take, such as `#code,bogus`, and suggests the closest one.
+- An `operator` on built-in types alone, such as two ints, is an error, since nothing calls it.
+
+#### Standard library
+
+- `bit_scan_forward`, `bit_scan_reverse` and `popcount` refuse floats and other types that aren't integers or enums.
 
 #### Tools and editors
 
@@ -23,6 +33,12 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `jacket dep list` points to `jacket dep search` when a project has no dependencies.
 
 ### Fixed
+
+#### Language and compiler
+
+- Two files of a module can `#load` the same file; the second load is skipped.
+- A variable of a polymorphic procedure type gets the same clear error in a procedure as at file scope.
+- A struct in a C variadic call on Windows arm64 is passed where the callee reads it.
 
 #### Bindings
 
