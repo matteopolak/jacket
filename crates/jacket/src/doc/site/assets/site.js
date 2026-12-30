@@ -2763,8 +2763,8 @@
     document.body.setAttribute('data-page', doc.body.getAttribute('data-page') || '');
     document.body.setAttribute('data-shown', bare(location.href));
     // The header's links stay; only which one is current changes.
-    var here = doc.querySelectorAll('.site-nav > a');
-    Array.prototype.forEach.call(document.querySelectorAll('.site-nav > a'), function (a, i) {
+    var here = doc.querySelectorAll('.site-links > a');
+    Array.prototype.forEach.call(document.querySelectorAll('.site-links > a'), function (a, i) {
       var mark = here[i] && here[i].getAttribute('aria-current');
       if (mark) a.setAttribute('aria-current', mark);
       else a.removeAttribute('aria-current');

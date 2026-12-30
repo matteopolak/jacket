@@ -87,9 +87,9 @@ Header :: (out: *Out, site: *Site_View, path: string = "", label: string = "Modu
 </dialog>
 </div>
 <nav class="site-nav" aria-label="Site">
-<a href="{cast(Html) site.base}"{if path.count == 0} aria-current="page"{end}>API</a>{HeaderLinks(site)}
-{Version(site)}<button type="button" id="theme-toggle" class="icon-btn js-only" aria-label="Theme: system (click to change)" title="Theme: system (click to change)"><svg id="theme-icon" aria-hidden="true" width="16" height="16"><use href="{esc(site.icons_url)}#system"/></svg></button>
-{Repository(site)}</nav>
+<div class="site-links"><a href="{cast(Html) site.base}"{if path.count == 0} aria-current="page"{end}>API</a>{HeaderLinks(site)}
+{Version(site)}</div><div class="site-tools"><button type="button" id="theme-toggle" class="icon-btn js-only" aria-label="Theme: system (click to change)" title="Theme: system (click to change)"><svg id="theme-icon" aria-hidden="true" width="16" height="16"><use href="{esc(site.icons_url)}#system"/></svg></button>
+{Repository(site)}</div></nav>
 </div></header>
 HTML
     ));

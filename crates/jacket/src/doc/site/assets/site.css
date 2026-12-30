@@ -991,10 +991,15 @@ html:not(.mac) .key-mac {
   color: var(--muted);
 }
 
-.site-nav {
+.site-nav,
+.site-links,
+.site-tools {
   display: flex;
   align-items: center;
   gap: 20px;
+}
+
+.site-nav {
   font-size: 14px;
   font-weight: 500;
 }
@@ -3160,8 +3165,13 @@ pre {
 
   .site-nav {
     order: 2;
-    gap: 10px;
     margin-left: auto;
+  }
+
+  .site-nav,
+  .site-links,
+  .site-tools {
+    gap: 10px;
   }
 
   .site-nav .icon-btn {
@@ -3169,32 +3179,44 @@ pre {
     height: 32px;
   }
 
-  /* On a phone the logo alone keeps the module button and the links on the first row. */
+  /* Phones: the icon buttons stay beside the logo and the links take a row of their own, where
+     they wrap rather than run off the screen however many a project has. */
+  @media (width < 600px) {
+    .site-nav {
+      display: contents;
+    }
+
+    .site-tools {
+      order: 2;
+      gap: 12px;
+      margin-left: auto;
+    }
+
+    .site-links {
+      order: 3;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+  }
+
+  /* On a phone the logo alone leaves the module button its room. */
   @media (width < 420px) {
     .logo:has(img) .wordmark {
       display: none;
     }
-
-    .site-nav {
-      gap: 8px;
-    }
   }
 
-  /* The narrowest phones: the links, the theme button and the repository on one row. */
+  /* The narrowest phones keep the links on one row. */
   @media (width < 360px) {
-    .site-nav {
-      gap: 6px;
+    .site-links {
+      column-gap: 6px;
       font-size: 13px;
-    }
-
-    .site-nav .icon-btn {
-      width: 28px;
-      height: 28px;
     }
   }
 
   .search-wrap {
-    order: 3;
+    order: 4;
     flex: 1 1 100%;
   }
 

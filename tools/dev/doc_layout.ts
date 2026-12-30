@@ -21,6 +21,8 @@
 //     header, both sidebars, scroll positions) differ from where they settle.
 // A page that reaches the screen in one shape and then rearranges itself is exactly what the
 // second check catches, including changes too small or too quick for the first.
+//
+// First of all it measures the header of a page and of the playground at phone and tablet widths.
 import assert from 'node:assert/strict';
 import { pageStatus, waitForFrames } from './doc_samples.ts';
 import { closeChrome, launchChrome, waitForDevToolsPort } from './chrome_startup.ts';
@@ -151,7 +153,7 @@ const RECORDER = String.raw`(() => {
       early: {
         header: box(document.querySelector('header.top')),
         search: box(document.querySelector('.search-wrap')),
-        siteNav: list('.site-nav > *'),
+        siteNav: list('.site-links > *, .site-tools > *'),
         side: box(side),
         sideOpen: side ? side.open : null,
         sideScroll: side ? Math.round(side.scrollTop) : null,
@@ -503,7 +505,50 @@ const PART_PIXELS = `(() => {
   return out;
 })()`;
 const SIDE_SELF = `document.querySelector('dialog.side nav [aria-current="page"]')`;
-const HEADER_API = `Array.from(document.querySelectorAll('.site-nav > a')).find(a => a.textContent.trim() === 'API')`;
+const HEADER_API = `Array.from(document.querySelectorAll('.site-links > a')).find(a => a.textContent.trim() === 'API')`;
+
+// What is wrong with the header at the width shown: its controls must keep the page's side padding on
+// both sides, show whole and not cover each other.
+const HEADER_PROBLEMS = `(() => {
+  const out = [];
+  const bar = document.querySelector('.top-in'), style = getComputedStyle(bar), b = bar.getBoundingClientRect();
+  const left = b.left + parseFloat(style.paddingLeft), right = b.right - parseFloat(style.paddingRight);
+  const items = Array.from(bar.querySelectorAll('.logo, .modules-btn, .search, .site-links > a, #ver-button, .icon-btn'))
+    .filter(e => e.checkVisibility())
+    .map(e => ({ name: e.id || e.getAttribute('aria-label') || e.textContent.trim(), r: e.getBoundingClientRect() }));
+  for (const { name, r } of items) {
+    if (r.width < 20 || r.height < 20) out.push(name + ' is ' + Math.round(r.width) + ' by ' + Math.round(r.height) + 'px');
+    if (r.left < left - 0.6 || r.right > right + 0.6)
+      out.push(name + ' leaves the row: ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ', the row is ' + left + ' to ' + right);
+  }
+  if (Math.abs(Math.max(...items.map(i => i.r.right)) - right) > 0.6) out.push('nothing reaches the right end of the row');
+  items.forEach((a, i) => items.slice(i + 1).forEach(z => {
+    if (Math.min(a.r.right, z.r.right) - Math.max(a.r.left, z.r.left) > 0.6 && Math.min(a.r.bottom, z.r.bottom) - Math.max(a.r.top, z.r.top) > 0.6)
+      out.push(a.name + ' covers ' + z.name);
+  }));
+  if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
+  return out;
+})()`;
+const HEADER_WIDTHS = [320, 360, 375, 390, 402, 430, 480, 560, 599, 600, 667, 720, 768, 899];
+
+/** Every width at which the header of `page` is wrong, and how. */
+async function headerProblems(tab: Tab, page: string): Promise<string[]> {
+  const problems: string[] = [];
+  await tab.configure(HEADER_WIDTHS[0], 'light');
+  await tab.goto(new URL(page, base).href);
+  for (const width of HEADER_WIDTHS) {
+    await tab.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await waitForFrames((expression) => tab.evaluate(expression));
+    for (const p of await tab.evaluate<string[]>(HEADER_PROBLEMS))
+      problems.push(`${width}px: ${p}`);
+  }
+  return problems;
+}
 
 async function afterClick(
   tab: Tab,
@@ -957,6 +1002,18 @@ try {
     done = 0,
     skipped = 0;
   const failed: string[] = [];
+  const headerTab = await Tab.open(connection, port);
+  for (const page of ['', 'playground']) {
+    const head = `header of ${page || '/'}`;
+    const problems = await headerProblems(headerTab, page);
+    checks++;
+    console.log(`${head}: ${problems.length ? 'FAIL' : 'ok'}`);
+    for (const p of problems) console.log(`         ${p}`);
+    if (!problems.length) continue;
+    failures++;
+    failed.push(head);
+  }
+  await headerTab.close();
   const queue = [...combos];
   const worker = async () => {
     const tab = await Tab.open(connection, port);

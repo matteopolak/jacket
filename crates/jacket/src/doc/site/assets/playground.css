@@ -877,8 +877,7 @@ body > .wrap.wide.pg-placed {
   }
 }
 
-/* Phones: the header keeps to one row, with search as an icon beside the theme button, and the
-   module list is reached through API. */
+/* Phones: search is an icon beside the theme button, and the module list is reached through API. */
 @media (width < 720px) {
   .pg {
     padding: 8px 0;
@@ -895,7 +894,8 @@ body > .wrap.wide.pg-placed {
     margin-left: auto;
   }
 
-  .site-nav {
+  .site-nav,
+  .site-tools {
     margin-left: 0;
   }
 
