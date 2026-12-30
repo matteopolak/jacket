@@ -12,7 +12,13 @@ main :: () {
     print("version %.%\n", version / 100, version % 100);
     assert(bt_get_version() == version);
     bu_init();
-    bt_init();
+
+    // Since 3.0 the caller says whether the transcoder may use SIMD code, which the recipe builds without.
+    #if #exists(BT_CAP_SIMD) {
+        bt_init(0);
+    } else {
+        bt_init();
+    }
 
     // A diagonal gradient from green to red, which a 4x4 block can follow with two end colors.
     pixels: [SIDE * SIDE * 4] u8;

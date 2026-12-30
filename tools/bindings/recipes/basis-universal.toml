@@ -10,7 +10,7 @@ tag = "v{version}"
 separator = "_"
 url = "https://github.com/BinomialLLC/basis_universal/archive/refs/tags/{tag}.tar.gz"
 root = "basis_universal-{numbers}"
-license = ["LICENSE", "NOTICE", "LICENSES/BSD-3-clause.txt", "LICENSES/MIT.txt", "zstd/LICENSE"]
+license = ["LICENSE", "NOTICE", "LICENSES/BSD-3-Clause.txt", "LICENSES/MIT.txt", "zstd/LICENSE"]
 notices = [
     "encoder/*.h",
     "encoder/*.cpp",
@@ -18,9 +18,13 @@ notices = [
     "encoder/3rdparty/*.cpp",
     "transcoder/*.h",
     "transcoder/*.cpp",
+    "3rdparty/wuffs/*.c",
+    "3rdparty/wuffs/*.cpp",
+    "3rdparty/wuffs/*.h",
 ]
 
 [versions]
+"3.0" = "4c5fa42898d1c9bea74de6379fc900ce361b1122b96b0fc983b4a0bc22d18c22"
 "2.50" = "216e49e1f4213d4bfa4afaa07527e16bac28533dddd444197d3aa19230ac130c"
 
 [dependencies]
@@ -36,21 +40,96 @@ library = "libbasisu"
 cplusplus = true
 
 [build]
-include = ["encoder", "transcoder", "@zstd/lib"]
+include = ["encoder", "transcoder", "3rdparty/wuffs", "@zstd/lib"]
 exports = ["bu_", "bt_"]
 # No SSE: its units need `-msse4.1`, and a recipe cannot give a flag for x86-64 alone, so the same flag would
 # fail the Arm builds. ETC1S compression takes about one and a half times as long for it; UASTC is the same.
 defines = [
     "BASISU_SUPPORT_SSE=0",
     "BASISU_SUPPORT_OPENCL=0",
+    # The transcoder reads JPEG, PNG and WebP files with the copy of Wuffs that the encoder always uses.
+    "BASISD_SUPPORT_IMAGE_DECODER_WUFFS=1",
+    "FPNG_NO_STDIO=1",
     # Its copy of QOI has names of its own, so a program can link raylib's copy too.
     "qoi_decode=basisu_qoi_decode",
     "qoi_encode=basisu_qoi_encode",
     "qoi_read=basisu_qoi_read",
     "qoi_write=basisu_qoi_write",
 ]
-cxxflags = ["-std=c++17", "-fexceptions", "-fthreadsafe-statics", "-ffp-contract=off"]
+# The project supports no build without `-fno-strict-aliasing`, which is how MSVC always compiles.
+cxxflags = ["-std=c++17", "-fexceptions", "-fthreadsafe-statics", "-ffp-contract=off", "-fno-strict-aliasing"]
 units = [
+    "encoder/basisu_backend.cpp",
+    "encoder/basisu_basis_file.cpp",
+    "encoder/basisu_comp.cpp",
+    "encoder/basisu_enc.cpp",
+    "encoder/basisu_etc.cpp",
+    "encoder/basisu_frontend.cpp",
+    "encoder/basisu_gpu_texture.cpp",
+    "encoder/basisu_pvrtc1_4.cpp",
+    "encoder/basisu_resampler.cpp",
+    "encoder/basisu_resampler_fast.cpp",
+    "encoder/basisu_resample_filters.cpp",
+    "encoder/basisu_ssim.cpp",
+    "encoder/basisu_uastc_enc.cpp",
+    "encoder/basisu_bc7e_scalar.cpp",
+    "encoder/basisu_bc7e_scalar_avx2.cpp",
+    "encoder/basisu_tex_pack.cpp",
+    "encoder/basisu_tex_pack_containers.cpp",
+    "encoder/basisu_tex_unpack.cpp",
+    "encoder/basisu_tex_unpack_writers.cpp",
+    "encoder/basisu_tex_unpack_readers.cpp",
+    "encoder/basisu_tex_unpacker.cpp",
+    "encoder/basisu_format_names.cpp",
+    "encoder/basisu_bc7enc.cpp",
+    "encoder/basisu_kernels_sse.cpp",
+    "encoder/basisu_opencl.cpp",
+    "3rdparty/wuffs/basisu_wuffs.cpp",
+    "encoder/basisu_uastc_hdr_4x4_enc.cpp",
+    "encoder/basisu_astc_hdr_6x6_enc.cpp",
+    "encoder/basisu_astc_hdr_common.cpp",
+    "encoder/basisu_astc_ldr_common.cpp",
+    "encoder/basisu_astc_ldr_encode.cpp",
+    "encoder/basisu_astc_ldr_full_encode.cpp",
+    "encoder/basisu_astc_ldr_fencode.cpp",
+    "encoder/basisu_astc_ldr_gencode.cpp",
+    "encoder/basisu_astc_ldr_gencode_cpuid.cpp",
+    "encoder/basisu_astc_ldr_gencode_sse41_emu.cpp",
+    "encoder/basisu_astc_ldr_gencode_avx2.cpp",
+    "encoder/basisu_metrics_fast.cpp",
+    "encoder/basisu_metrics_fast_avx2.cpp",
+    "encoder/basisu_xbc7_encode.cpp",
+    "encoder/basisu_tinyexr.cpp",
+    "encoder/fpng2.cpp",
+    "transcoder/basisu_transcoder.cpp",
+    "encoder/basisu_wasm_api.cpp",
+    "encoder/basisu_wasm_transcoder_api.cpp",
+    "encoder/3rdparty/android_astc_decomp.cpp",
+]
+
+[build.linux]
+libraries = ["stdc++", "m", "pthread"]
+
+[build.macos]
+libraries = ["c++"]
+
+[build.windows]
+cxxflags = ["/std:c++17", "/EHsc", "/Zc:threadSafeInit", "/fp:precise"]
+
+# Before 3.0 the encoder read its pictures with small loaders of its own.
+[[when]]
+versions = "<3"
+source.license = ["LICENSE", "NOTICE", "LICENSES/BSD-3-clause.txt", "LICENSES/MIT.txt", "zstd/LICENSE"]
+source.notices = [
+    "encoder/*.h",
+    "encoder/*.cpp",
+    "encoder/3rdparty/*.h",
+    "encoder/3rdparty/*.cpp",
+    "transcoder/*.h",
+    "transcoder/*.cpp",
+]
+build.include = ["encoder", "transcoder", "@zstd/lib"]
+build.units = [
     "encoder/basisu_backend.cpp",
     "encoder/basisu_basis_file.cpp",
     "encoder/basisu_comp.cpp",
@@ -85,12 +164,3 @@ units = [
     "encoder/basisu_wasm_transcoder_api.cpp",
     "encoder/3rdparty/android_astc_decomp.cpp",
 ]
-
-[build.linux]
-libraries = ["stdc++", "m", "pthread"]
-
-[build.macos]
-libraries = ["c++"]
-
-[build.windows]
-cxxflags = ["/std:c++17", "/EHsc", "/Zc:threadSafeInit", "/fp:precise"]
