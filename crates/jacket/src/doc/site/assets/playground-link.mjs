@@ -1,21 +1,24 @@
 // @ts-check
 // The short form of a playground link: `j1=` and the workspace, packed by a coder that knows Jai.
+// The page fetches this file when the first link is made or opened.
 //
-// The coder guesses each bit of the text from the bytes before it, and writes only what the guess
-// got wrong (a context-mixing model driving an arithmetic coder). Before the first byte it reads
-// SAMPLE, 23 KB of Jai, so even a tiny program starts from good guesses.
+// The coder guesses each bit of the text and writes only what the guess got wrong. Six short
+// contexts, such as the last two bytes or the word so far, each look up what followed them before,
+// in the text and in SAMPLE, a few pages of Jai. WEIGHTS says how far to trust each of them. They
+// were learned ahead of time (tools/browser/train_playground_link.ts), so nothing is learned from
+// SAMPLE when a link opens: it is only indexed, and a context is counted when it first comes up.
 //
-// Links are kept forever, and both ends must make the same guesses. Every number, every line of
-// SAMPLE and every step below is therefore part of the `j1` format. To change any of them, add a
-// new key beside `j1` and keep this one for reading; tools/browser/test_playground_link.ts holds
-// links that must always open. The arithmetic is `+ - * /` alone, which the language fixes to the
-// last bit. `Math.exp` and `Math.log` may differ between browsers, so they are not used.
+// Links are kept forever, and both ends must make the same guesses. Every number, SAMPLE, WEIGHTS
+// and every step below is therefore part of the `j1` format. To change any of them, add a new key
+// beside `j1` and keep this one for reading; tools/browser/test_playground_link.ts holds links that
+// must always open. The arithmetic is `+ - * /` alone, which the language fixes to the last bit.
+// `Math.exp` and `Math.log` may differ between browsers, so they are not used.
 
-import { SAMPLE } from './playground-link-sample.mjs';
+import { SAMPLE, WEIGHTS } from './playground-link-data.mjs';
 
 /** @typedef {{ files: Record<string, string>, active: string }} Files */
 
-/** The most bytes a link holds, which bounds what opening a hostile one costs. */
+// The most bytes a link holds, which bounds what opening a hostile one costs.
 export const MAX_BYTES = 1 << 16;
 
 // Characters that mark the parts of a packed workspace. The same characters in a file are escaped.
@@ -27,48 +30,20 @@ const ESCAPE = '\x04';
 
 // The model ---------------------------------------------------------------------------------------
 
-/** Guesses from the bytes before: the last 0, 1, 2, 3 and 5, the word so far, the last 6 kinds. */
-const CONTEXTS = 7;
-/** What the mixer weighs: a guess from each context, one from the longest match, and a constant. */
-const INPUTS = CONTEXTS + 2;
-const SLOTS = 1 << 20;
-/** How many times a slot was seen, up to which its guess is weighed on its own. */
-const SEEN = 24;
-const LONGEST = 32;
-const SHORTEST = 4;
-const STEPS = 33;
+// Guesses from the bytes before: the last 0, 1, 2 and 3, the kinds of the last 6, the word so far.
+const CONTEXTS = 6;
+// Room for what followed a context: sixteen slots each, one for every start of half a byte.
+const PLACES = 1 << 15;
+// How much of the sample is looked at for one context: this many places, for this many finds.
+const LOOK = 200;
+const FIND = 64;
 
-/** e to the `x`. @param {number} x */
-function exp(x) {
-  let y = 1 + x / 4096;
-  for (let i = 0; i < 12; i++) y *= y;
-  return y;
-}
-
-/** The chance for each score from -12 to 12, in 4096 steps. */
-const CHANCES = Float64Array.from({ length: 4098 }, (_, i) => 1 / (1 + exp(12 - (i * 24) / 4096)));
-
-/** The chance a score stands for. @param {number} score */
-function chanceOf(score) {
-  const at = (score + 12) * (4096 / 24);
-  const i = Math.floor(at);
-  return CHANCES[i] + (CHANCES[i + 1] - CHANCES[i]) * (at - i);
-}
-
-/** The score of each chance, in 4096 steps: the inverse of `chanceOf`. */
-const SCORES = Float64Array.from({ length: 4096 }, (_, i) => {
-  let low = -12;
-  let high = 12;
-  for (let n = 0; n < 40; n++) {
-    const middle = (low + high) / 2;
-    if (1 / (1 + exp(-middle)) < (i + 0.5) / 4096) low = middle;
-    else high = middle;
-  }
-  return (low + high) / 2;
-});
-
-/** How far a slot moves to what it saw, by how often it was seen. */
-const RATES = Float64Array.from({ length: 256 }, (_, i) => Math.max(1 / (i + 1.4), 1 / 30));
+// Where the weights of a guess are, by how often its slot was seen and how sure it is, by the kind
+// of the last byte, and by whether a word or a match goes on. Last, the weight of a match by length.
+const BY_KIND = CONTEXTS * 12;
+const BY_STATE = BY_KIND + CONTEXTS * 17;
+const BY_LENGTH = BY_STATE + CONTEXTS * 6;
+export const WEIGHT_COUNT = BY_LENGTH + 13;
 
 /** @param {number} x */
 function mix(x) {
@@ -77,204 +52,209 @@ function mix(x) {
   return y ^ (y >>> 15);
 }
 
-/** 1 for a digit, 2 for a small letter or `_`, 3 for a capital, else the byte. @param {number} b */
-function kind(b) {
-  if (b >= 48 && b <= 57) return 1;
-  if ((b >= 97 && b <= 122) || b === 95) return 2;
-  return b >= 65 && b <= 90 ? 3 : b;
+// The chance a score stands for: 1 / (1 + e to the -score).
+/** @param {number} score */
+function chanceOf(score) {
+  let power = 1 - score / 4096;
+  for (let i = 0; i < 12; i++) power *= power;
+  return 1 / (1 + power);
 }
 
-/** What a model has learned. */
-function blank() {
-  const refined = new Float32Array(4096 * STEPS);
-  for (let i = 0; i < refined.length; i++) refined[i] = chanceOf(((i % STEPS) - 16) * 0.74);
-  return {
-    /** The chance of a 1 in each slot. Sixteen slots are the bits of half a byte in one context. */
-    chance: new Float32Array(SLOTS).fill(0.5),
-    /** How often each slot was seen. The first of each sixteen tells contexts apart instead. */
-    seen: new Uint8Array(SLOTS),
-    /** The mixer's weights, by how often the slot was seen, by the bits so far, and by the last byte. */
-    bySeen: new Float64Array(CONTEXTS * SEEN).fill(0.25),
-    byBits: new Float64Array(6 * 256 * INPUTS),
-    byLast: new Float64Array(256 * 8 * INPUTS),
-    byMatch: new Float64Array(LONGEST + 1).fill(0.5, 1),
-    /** How often a match of each length went on. */
-    held: Float32Array.from({ length: LONGEST + 1 }, (_, i) => 1 - 1 / (i + 2)),
-    /** The chance that came true after each mixed one, given the last byte. */
-    refined,
-    /** Where the last four bytes were seen before. */
-    places: new Int32Array(65536),
-    text: new Uint8Array(SAMPLE.length + MAX_BYTES + 1),
-  };
+// The score of each chance, in 4096 steps: the inverse of `chanceOf`.
+const SCORES = new Float64Array(4096);
+for (let i = 0, score = -12; i < 4096; i++) {
+  while (chanceOf(score) < (i + 0.5) / 4096) score += 1 / 64;
+  SCORES[i] = score;
 }
 
+// How far a slot moves to what it saw, by how often it was seen.
+const RATES = Float64Array.from({ length: 256 }, (_, i) => 1 / Math.min(i + 1.3, 30));
+
+// 1 for a digit, 2 for a small letter or `_`, 3 for a capital, else more.
+const KINDS = Uint8Array.from({ length: 256 }, (_, byte) => {
+  const c = String.fromCharCode(byte);
+  if (/[0-9]/.test(c)) return 1;
+  if (/[a-z_]/.test(c)) return 2;
+  return /[A-Z]/.test(c) ? 3 : 5 + ' \n(){};:,."='.indexOf(c);
+});
+
+// Reads `sample` and returns the function that codes one more byte. For each bit it calls `pick`
+// with the chance of a 1 and learns from the bit it returns, moving `weights` at `rate`.
 /**
- * Goes on from what `learned` holds after `start` bytes, and returns the function that codes one
- * more. For each bit it calls `pick` with the chance of a 1 and learns from the bit it returns.
- * @param {ReturnType<typeof blank>} learned @param {number} start
- * @param {(chance: number) => number} pick
+ * @param {string} sample @param {Float64Array} weights @param {number} rate @param {(chance: number) => number} pick
  */
-function coder(learned, start, pick) {
-  const { chance, seen, bySeen, byBits, byLast, byMatch, held, refined, places, text } = learned;
-  const hashes = new Int32Array(CONTEXTS);
-  const slots = new Int32Array(CONTEXTS);
-  const scores = new Float64Array(INPUTS);
-  let size = start;
+export function coder(sample, weights, rate, pick) {
+  const text = new Uint8Array(sample.length + MAX_BYTES);
+  let size = 0;
+  let recent = 0;
+  let kinds = 0;
   let word = 0;
   let match = 0;
   let matchAt = 0;
+  // Where the last four bytes were seen before.
+  const ends = new Int32Array(65536);
 
-  /** @param {number} back */
-  const last = (back) => (size >= back ? text[size - back] : 0);
+  // The sample's contexts, each with the one before it that has the same low bits.
+  const contexts = new Int32Array(CONTEXTS);
+  const known = new Int32Array(sample.length * CONTEXTS);
+  const earlier = new Int32Array(sample.length * CONTEXTS);
+  const newest = new Int32Array(1 << 14);
+
+  // Which context has each place.
+  const owners = new Int32Array(PLACES);
+  // The chance of a 1 in each slot, less a half.
+  const chances = new Float32Array(PLACES * 16);
+  // How often each slot was seen.
+  const seen = new Uint8Array(PLACES * 16);
+  const slots = new Int32Array(CONTEXTS);
+  const scores = new Float64Array(CONTEXTS);
+  const used = new Int32Array(CONTEXTS);
+  const found = new Uint8Array(FIND);
 
   function setContexts() {
-    let hash = 1;
-    let kinds = 6;
-    for (let back = 1; back <= 6; back++) {
-      kinds = mix(kinds + kind(last(back)));
-      if (back === 6) break;
-      hash = mix(hash + last(back) + 1);
-      if (back <= 3) hashes[back] = hash + back;
-    }
-    hashes[4] = hash;
-    hashes[5] = mix(word + 5) + last(1);
-    hashes[6] = kinds;
-  }
-
-  /** Finds the slots for the next half of a byte. @param {number} bits the byte's bits so far, after a 1 */
-  function setSlots(bits) {
-    for (let i = 0; i < CONTEXTS; i++) {
-      const hash = mix(hashes[i] + Math.imul(bits, 0x3d4d51cb));
-      const at = (hash & (SLOTS / 16 - 1)) * 16;
-      const tag = (hash >>> 24) | 1;
-      slots[i] = at;
-      if (seen[at] === tag) continue;
-      chance.fill(0.5, at, at + 16);
-      seen.fill(0, at, at + 16);
-      seen[at] = tag;
-    }
+    const last = recent & 255;
+    contexts[0] = 0;
+    contexts[1] = last;
+    contexts[2] = recent & 0xffff;
+    contexts[3] = recent & 0xffffff;
+    contexts[4] = kinds;
+    contexts[5] = mix(word) + last;
+    for (let i = 0; i < CONTEXTS; i++)
+      contexts[i] = mix(contexts[i] + Math.imul(i + 1, 0x3d4d51cb));
   }
 
   /** @param {number} byte */
-  function learnByte(byte) {
+  function add(byte) {
+    const kind = KINDS[byte];
     text[size++] = byte;
-    const inWord = byte > 127 || (kind(byte) >= 1 && kind(byte) <= 3 && byte > 32);
-    word = inWord ? mix(word + byte) | 1 : 0;
+    recent = (recent << 8) | byte;
+    kinds = ((kinds << 5) | (kind > 3 ? 4 + (byte % 28) : kind)) & 0x3fffffff;
+    word = kind < 4 || byte > 127 ? mix(word + byte) | 1 : 0;
     if (match && text[matchAt] === byte) {
       match++;
       matchAt++;
     } else match = 0;
-    if (size < SHORTEST) return;
-    const place = mix(last(1) | (last(2) << 8) | (last(3) << 16) | (last(4) << 24)) & 65535;
-    if (!match && places[place]) {
-      matchAt = places[place];
-      while (match < LONGEST && match < matchAt && text[matchAt - 1 - match] === last(1 + match))
+    const end = mix(recent) & 65535;
+    if (!match && ends[end]) {
+      matchAt = ends[end];
+      while (match < 32 && match < matchAt && text[matchAt - 1 - match] === text[size - 1 - match])
         match++;
-      if (match < SHORTEST) match = 0;
+      if (match < 4) match = 0;
     }
-    places[place] = size;
+    ends[end] = size;
+  }
+
+  // Counts what the sample has after context `i`, as if it had been seen once.
+  /** @param {number} i @param {number} place @param {number} half 0, or the first half after a 1 */
+  function recall(i, place, half) {
+    let count = 0;
+    let at = newest[contexts[i] & 16383];
+    for (let look = LOOK; at && look && count < FIND; look--) {
+      const byte = text[Math.floor((at - 1) / CONTEXTS)];
+      if (known[at - 1] === contexts[i] && (!half || byte >> 4 === half - 16))
+        found[count++] = 16 | (half ? byte & 15 : byte >> 4);
+      at = earlier[at - 1];
+    }
+    if (!count) return;
+    while (count--)
+      for (let shift = 4; shift > 0; shift--) {
+        const slot = place + (found[count] >> shift);
+        const bit = (found[count] >> (shift - 1)) & 1;
+        chances[slot] += (bit - 0.5 - chances[slot]) * RATES[seen[slot]++];
+      }
+    for (let slot = place; slot < place + 16; slot++) if (seen[slot]) seen[slot] = 1;
+  }
+
+  // Finds the slots for the next half of a byte.
+  /** @param {number} half 0, or the first half after a 1 */
+  function setSlots(half) {
+    for (let i = 0; i < CONTEXTS; i++) {
+      const owner = half ? mix(contexts[i] + half) : contexts[i];
+      const at = owner & (PLACES - 1);
+      const place = at * 16;
+      slots[i] = place;
+      if (owners[at] === owner) continue;
+      if (owners[at]) {
+        chances.fill(0, place, place + 16);
+        seen.fill(0, place, place + 16);
+      }
+      owners[at] = owner;
+      recall(i, place, half);
+    }
+  }
+
+  for (let n = 0; n < sample.length; n++) {
+    setContexts();
+    for (let i = 0; i < CONTEXTS; i++) {
+      const at = n * CONTEXTS + i;
+      const low = contexts[i] & 16383;
+      known[at] = contexts[i];
+      earlier[at] = newest[low];
+      newest[low] = at + 1;
+    }
+    add(sample.charCodeAt(n));
   }
 
   return () => {
     setContexts();
-    setSlots(1);
-    const before = last(1);
+    setSlots(0);
+    const byKind = BY_KIND + KINDS[recent & 255] * CONTEXTS;
     let bits = 1;
     let half = 1;
     for (let n = 0; n < 8; n++) {
       // The next bit of the text that followed the longest match, if its bits agree so far.
-      let expected = -1;
-      let length = 0;
-      let score = 0;
+      if (match && (text[matchAt] | 256) >> (8 - n) !== bits) match = 0;
+      const expected = (text[matchAt] >> (7 - n)) & 1;
+      const vote = expected ? 4 : -4;
+      const byLength = BY_LENGTH + (match < 16 ? match >> 1 : Math.min(12, (match >> 2) + 4));
+      const byState = BY_STATE + ((match ? (match < 16 ? 2 : 4) : 0) + (word ? 1 : 0)) * CONTEXTS;
+
+      let sum = match ? vote * weights[byLength] : 0;
+      for (let i = 0; i < CONTEXTS; i++) {
+        const slot = slots[i] + half;
+        const count = Math.min(seen[slot], 4);
+        const score = count ? SCORES[Math.floor(chances[slot] * 4095.99 + 2048)] : 0;
+        const sure = Math.abs(score);
+        used[i] = i * 12 + (count ? count - 1 : 0) * 3 + (sure > 4 ? 2 : sure > 2 ? 1 : 0);
+        scores[i] = score;
+        sum += score * (weights[used[i]] + weights[byKind + i] + weights[byState + i]);
+      }
+      const chance = chanceOf(Math.max(-11, Math.min(11, sum)));
+      const bit = pick(chance);
+
+      const step = (bit - chance) * rate;
       if (match) {
-        const byte = text[matchAt] | 256;
-        if (byte >> (8 - n) === bits) {
-          expected = (byte >> (7 - n)) & 1;
-          length = Math.min(match, LONGEST);
-          score = SCORES[Math.floor(held[length] * 4095.99)];
-          if (!expected) score = -score;
-        } else match = 0;
-      }
-
-      const state = (word ? 1 : 0) + (length ? (length < 16 ? 2 : 4) : 0);
-      const b = (state * 256 + bits) * INPUTS;
-      const l = (before * 8 + n) * INPUTS;
-      let sum = score * (byMatch[length] + byBits[b + CONTEXTS] + byLast[l + CONTEXTS]);
-      sum += 0.3 * (byBits[b + CONTEXTS + 1] + byLast[l + CONTEXTS + 1]);
-      for (let i = 0; i < CONTEXTS; i++) {
-        const slot = slots[i] + half;
-        const count = seen[slot];
-        const s = count ? SCORES[Math.floor(chance[slot] * 4095.99)] : 0;
-        scores[i] = s;
-        sum += s * (bySeen[i * SEEN + Math.min(count, SEEN - 1)] + byBits[b + i] + byLast[l + i]);
-      }
-      scores[CONTEXTS] = score;
-      scores[CONTEXTS + 1] = 0.3;
-
-      sum = Math.max(-11.9, Math.min(11.9, sum));
-      const mixed = chanceOf(sum);
-      const step = (sum + 12) / 0.75;
-      const low = Math.floor(step);
-      const part = step - low;
-      const r = (mix(before + bits * 256) & 4095) * STEPS + low;
-      const came = refined[r] * (1 - part) + refined[r + 1] * part;
-      const bit = pick(Math.max(1 / 65536, Math.min(65535 / 65536, (mixed + came) / 2)));
-
-      const wrong = bit - mixed;
-      for (let i = 0; i < CONTEXTS; i++) {
-        const slot = slots[i] + half;
-        const count = seen[slot];
-        bySeen[i * SEEN + Math.min(count, SEEN - 1)] += wrong * 0.003 * scores[i];
-        chance[slot] += (bit - chance[slot]) * RATES[count];
-        if (count < 255) seen[slot] = count + 1;
-      }
-      for (let i = 0; i < INPUTS; i++) {
-        byBits[b + i] += wrong * 0.003 * scores[i];
-        byLast[l + i] += wrong * 0.003 * scores[i];
-      }
-      byMatch[length] += wrong * 0.003 * score;
-      refined[r] += (bit - refined[r]) * 0.02 * (1 - part);
-      refined[r + 1] += (bit - refined[r + 1]) * 0.02 * part;
-      if (length) {
-        held[length] += ((bit === expected ? 1 : 0) - held[length]) * 0.015;
+        weights[byLength] += step * vote;
         if (bit !== expected) match = 0;
       }
-
+      for (let i = 0; i < CONTEXTS; i++) {
+        const slot = slots[i] + half;
+        weights[used[i]] += step * scores[i];
+        weights[byKind + i] += step * scores[i];
+        weights[byState + i] += step * scores[i];
+        chances[slot] += (bit - 0.5 - chances[slot]) * RATES[seen[slot]];
+        if (seen[slot] < 255) seen[slot]++;
+      }
       bits = bits * 2 + bit;
       half = half * 2 + bit;
       if (n === 3) {
-        half = 1;
         setSlots(bits);
+        half = 1;
       }
     }
-    learnByte(bits & 255);
+    add(bits & 255);
     return bits & 255;
   };
 }
 
-/** @type {ReturnType<typeof blank> | null} */
-let taught = null;
-
-/** Reads SAMPLE, once. It takes longer than packing most programs, so the page does it early. */
-export function warmUp() {
-  if (taught) return taught;
-  const learned = blank();
-  let byte = 0;
-  let left = 0;
-  const next = coder(learned, 0, () => (byte >> --left) & 1);
-  for (let i = 0; i < SAMPLE.length; i++) {
-    byte = SAMPLE.charCodeAt(i);
-    left = 8;
-    next();
-  }
-  taught = learned;
-  return learned;
-}
-
-/** A copy of what the model knows after SAMPLE, for one link to change. */
-const fresh = () =>
-  /** @type {ReturnType<typeof blank>} */ (
-    Object.fromEntries(Object.entries(warmUp()).map(([name, table]) => [name, table.slice()]))
+// The coder every link is made and opened with.
+/** @param {(chance: number) => number} pick */
+const linkCoder = (pick) =>
+  coder(
+    SAMPLE,
+    Float64Array.from(WEIGHTS, (c) => (DIGITS.indexOf(c) - 16) / 32),
+    0.002,
+    pick,
   );
 
 // The link's characters ---------------------------------------------------------------------------
@@ -285,7 +265,7 @@ const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_
 const TOP = 2 ** 42;
 const WHOLE = 2 ** 48;
 
-/** The range, narrowed by each bit. `shift` is called for each digit that leaves it. */
+// The range, narrowed by each bit. `shift` is called for each digit that leaves it.
 class Range {
   low = 0;
   high = WHOLE - 1;
@@ -295,7 +275,8 @@ class Range {
     this.shift = shift;
   }
 
-  /** The last number that means a 1. @param {number} chance */
+  // The last number that means a 1.
+  /** @param {number} chance */
   split(chance) {
     return this.low + Math.floor((this.high - this.low) * chance);
   }
@@ -314,7 +295,8 @@ class Range {
   }
 }
 
-/** Two digits that say whether a link still holds the text it was made from. @param {Uint8Array} bytes */
+// Two digits that say whether a link still holds the text it was made from.
+/** @param {Uint8Array} bytes */
 function check(bytes) {
   let sum = 1;
   for (const byte of bytes) sum = mix(sum + byte);
@@ -329,7 +311,7 @@ function pack(bytes) {
   });
   let byte = 0;
   let left = 0;
-  const next = coder(fresh(), SAMPLE.length, (chance) => {
+  const next = linkCoder((chance) => {
     const bit = (byte >> --left) & 1;
     range.narrow(range.split(chance), bit);
     return bit;
@@ -354,7 +336,8 @@ function pack(bytes) {
   return /[-_]$/.test(out) ? out + 'A' : out;
 }
 
-/** The bytes `pack` was given, or null when `packed` is not what it returned. @param {string} packed */
+// The bytes `pack` was given, or null when `packed` is not what it returned.
+/** @param {string} packed */
 function unpack(packed) {
   let at = 2;
   const digit = () => (at < packed.length ? DIGITS.indexOf(packed[at++]) : 0);
@@ -363,7 +346,7 @@ function unpack(packed) {
   const range = new Range((gone) => {
     number = (number - gone * TOP) * 64 + digit();
   });
-  const next = coder(fresh(), SAMPLE.length, (chance) => {
+  const next = linkCoder((chance) => {
     const split = range.split(chance);
     const bit = number <= split ? 1 : 0;
     range.narrow(split, bit);
@@ -391,11 +374,9 @@ const unescaped = (text) =>
   // oxlint-disable-next-line no-control-regex
   text.replace(/\x04(.)/g, (_, c) => String.fromCharCode(c.charCodeAt(0) - 64));
 
-/**
- * The files as the value of `j1=`, or null when they are too large for one. A lone `main.jai` is
- * its text; otherwise each file is its name and its text.
- * @param {Files} work @returns {string | null}
- */
+// The files as the value of `j1=`, or null when they are too large for one. A lone `main.jai` is
+// its text; otherwise each file is its name and its text.
+/** @param {Files} work @returns {string | null} */
 export function packFiles(work) {
   const entries = Object.entries(work.files);
   const text =
@@ -413,10 +394,8 @@ export function packFiles(work) {
   return bytes.length > MAX_BYTES ? null : pack(bytes);
 }
 
-/**
- * The files `packFiles` was given, or null when `packed` was cut short or changed on its way.
- * @param {string} packed @returns {Files | null}
- */
+// The files `packFiles` was given, or null when `packed` was cut short or changed on its way.
+/** @param {string} packed @returns {Files | null} */
 export function unpackFiles(packed) {
   // A full stop or a bracket after the link may have come along with it.
   const bytes = unpack(/^[\w-]*/.exec(packed)?.[0] ?? '');

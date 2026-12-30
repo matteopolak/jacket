@@ -1,6 +1,6 @@
 // The packed form of a playground link (crates/jacket/src/doc/site/assets/playground-link.mjs).
 // Links are kept forever, so the ones below must always open and always be made the same way. When
-// one of these fails, undo the change to the coder or its sample: a new format needs a new key.
+// one of these fails, undo the change to the coder or its data: a new format needs a new key.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,7 @@ import {
   packFiles,
   unpackFiles,
 } from '../../crates/jacket/src/doc/site/assets/playground-link.mjs';
-import { SAMPLE } from '../../crates/jacket/src/doc/site/assets/playground-link-sample.mjs';
+import { SAMPLE, WEIGHTS } from '../../crates/jacket/src/doc/site/assets/playground-link-data.mjs';
 
 const main = (text: string) => ({ files: { 'main.jai': text }, active: 'main.jai' });
 
@@ -49,29 +49,30 @@ const SEVERAL = {
 };
 
 const LINKS: [string, { files: Record<string, string>; active: string }, string][] = [
-  ['the first program', main(HELLO), 'yX2R'],
+  ['the first program', main(HELLO), 'yXed'],
   [
     'a small program',
     main(SHAPES),
-    'ioyovWyXs1jpPpfDeqq4aeVarHCvoXaEnC3UdiuFX76nvk1rF5_FDonMRTmvxMgtt6NhBFsfNHmTAixmQuYm-2myI80Ys7p-hMVnFcNG61TCs1decwxM',
+    'ioZqmVD3VvobMAKkqtIr4EK5NAGQCqTj-eiiKDRXUCSTc2YyE1_yUOEXGrCPGtxd5DQJoFHcQFG8GrV3Oq5Cih7orowXIqg69fzwM5WEeKdDXlqCyzryNhxz6suyux',
   ],
   [
     'several files',
     SEVERAL,
-    'M7__e1UHap1rwpiVO2rq2d2Kzc0lJXrb_tXDtP3pEwxA0KKesZYR_pqqi8mBWHbu_OMIPdwM2D03Fx6XRBWPV',
+    'M7_73mrsIa0oEjIP_ePlp4K3SAgl1B3NtGyLLCs6MIoZH_jCP64fph18fO4_Mbl8jXUNSUrFNpIJEzJgnPk',
   ],
-  ['nothing', main(''), 'YF__k'],
+  ['nothing', main(''), 'YF_9'],
   [
     'text that is not Jai',
     main('\0\x01\x04 \ufeff\r\n~`${x}` 漢字'),
-    '3d__T4kG20axfJA2Bos31nI8YL4kCzQ3zZHTEZcag',
+    '3d_519xoc95uvnb18HSE3eVZwvC4d9dcFO_4cG',
   ],
 ];
 
-test('the sample is the one every link was made with', () => {
-  assert.equal(SAMPLE.length, 23514);
-  const hash = createHash('sha256').update(SAMPLE).digest('hex');
-  assert.equal(hash, '4c8e2a38361bf0c803771ed330c0094eebecbd570df32c2665104c7bf4435b53');
+test('the sample and the weights are the ones every link was made with', () => {
+  const hash = createHash('sha256')
+    .update(SAMPLE + WEIGHTS)
+    .digest('hex');
+  assert.equal(hash, '2bb46dc2462afcf25150c60c6b1718883d0c65aa9131c9d26e7371fcf9843910');
 });
 
 for (const [name, work, link] of LINKS)

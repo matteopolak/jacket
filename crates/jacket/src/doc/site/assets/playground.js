@@ -7,7 +7,6 @@
 import { createLayout } from './playground-layout.js';
 import { diagnosticHtml } from './output.mjs';
 import { createExplorer } from './playground-files.mjs';
-import { warmUp } from './playground-link.mjs';
 import {
   DEFAULTS,
   STEPS,
@@ -18,6 +17,7 @@ import {
   SCRATCH_SPACE,
   exampleSpace,
   fromLink,
+  isPacked,
   spaceOf,
 } from './playground-state.mjs';
 import {
@@ -46,6 +46,7 @@ import {
  * @typedef {{ exitCode: number | null, stdout: string, stderr: string, rendered: string, output: { stream: string, text: string }[], diagnostics: Diagnostic[], failurePhase?: string | null }} Played
  * @typedef {import('./playground-state.mjs').Options} Options
  * @typedef {import('./playground-state.mjs').Workspace} Workspace
+ * @typedef {import('./playground-state.mjs').Coder} Coder
  */
 
 const STORE = 'jacket-playground';
@@ -54,6 +55,15 @@ const EDGES = 'jacket-playground-edges';
 const HELLO = '#import "Basic";\n\nmain :: () {\n    print("Hello, world!\\n");\n}\n';
 /** How long a run may take before its worker is stopped, in milliseconds. */
 const WALL = 120_000;
+
+/** @type {Promise<Coder | null> | undefined} */
+let fetched;
+/** What packs links, fetched when the first link is made or opened. Null when it cannot be had. */
+const linkCoder = () =>
+  (fetched ??= import('./playground-link.mjs').catch(() => {
+    fetched = undefined;
+    return null;
+  }));
 
 /** @param {string} s */
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -367,9 +377,12 @@ export function mount() {
 
   // Saved state and the address ----------------------------------------------------------------
 
-  /** @param {string} hash Takes the code and options an address fragment holds; false when it has no code. */
-  function readFragment(hash) {
-    const read = decode(hash, options);
+  /**
+   * Takes the code and options an address fragment holds; false when it has no code.
+   * @param {string} hash @param {Coder | null} [coder]
+   */
+  function readFragment(hash, coder) {
+    const read = decode(hash, options, coder);
     Object.assign(options, read.options);
     if (read.work) work = fromLink(read.work, work);
     return read.work !== null;
@@ -383,13 +396,22 @@ export function mount() {
     }
   }
 
+  let writes = 0;
+  /** Puts the code and options in the address, unless they change again first. */
+  async function writeAddress() {
+    const write = ++writes;
+    const coder = await linkCoder();
+    if (write !== writes || !page.isConnected) return;
+    history.replaceState(history.state, '', '#' + encode(work, options, coder));
+  }
+
   /** @type {number | undefined} */
   let saving;
   function changed() {
     clearTimeout(saving);
     saving = setTimeout(() => {
       save();
-      history.replaceState(history.state, '', '#' + encode(work, options));
+      writeAddress();
     }, 300);
   }
 
@@ -1479,10 +1501,12 @@ export function mount() {
       output.textContent = '';
       say('');
     } else if (act === 'share') {
+      clearTimeout(saving);
       save();
-      history.replaceState(history.state, '', '#' + encode(work, options));
+      const address = writeAddress().then(() => new Blob([location.href], { type: 'text/plain' }));
       try {
-        await navigator.clipboard.writeText(location.href);
+        // Safari copies only what it is handed during the tap, so it gets the link as a promise.
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': address })]);
         toast('Link copied', target.closest('[data-act]'), 'ok');
       } catch {
         toast('Copy the link from the address bar', target.closest('[data-act]'), 'bad');
@@ -1594,8 +1618,12 @@ export function mount() {
   };
   document.addEventListener('keydown', keys);
 
-  const onHash = () => {
-    if (!page.isConnected || history.state?.pg || !readFragment(location.hash)) return;
+  const onHash = async () => {
+    const write = ++writes;
+    const { hash } = location;
+    const coder = isPacked(hash) ? await linkCoder() : null;
+    if (write !== writes || !page.isConnected || history.state?.pg) return;
+    if (!readFragment(hash, coder)) return;
     syncOptions();
     initial = { ...work.files };
     show();
@@ -1616,15 +1644,18 @@ export function mount() {
   if (saved.work && saved.work.files && Object.keys(saved.work.files).length) work = saved.work;
   // Zulip's code playgrounds pass the raw text as `?code=`.
   const raw = new URLSearchParams(location.search).get('code');
-  if (!readFragment(location.hash) && raw !== null)
-    work = fromLink({ files: { 'main.jai': raw }, active: 'main.jai', example: '' }, work);
-  initial = { ...work.files };
-  syncOptions();
-  area.disabled = false;
-  show();
+  /** @param {Coder | null} coder */
+  const start = (coder) => {
+    if (!readFragment(location.hash, coder) && raw !== null)
+      work = fromLink({ files: { 'main.jai': raw }, active: 'main.jai', example: '' }, work);
+    initial = { ...work.files };
+    syncOptions();
+    area.disabled = false;
+    show();
+  };
+  // Only a packed link waits for the coder. The editor stays off until its code is in.
+  const opened = isPacked(location.hash) ? linkCoder().then(start) : start(null);
   tab('output');
-  // The first link takes longest to make, so get ready for it before the reader types.
-  setTimeout(warmUp, 1000);
 
   // A page swap that leaves the playground ends it.
   const watcher = new MutationObserver(() => {
@@ -1673,6 +1704,7 @@ export function mount() {
       say(error instanceof Error ? error.message : String(error), 'bad');
       return;
     }
+    await opened;
     busy(false);
     say('Loading the compiler...', 'busy');
     fetch(runtime.examples)

@@ -10,6 +10,7 @@ import {
   formatConfig,
   fromBase64,
   fromLink,
+  isPacked,
   spaceOf,
   exampleSpace,
   holds,
@@ -20,6 +21,7 @@ import {
   toBase64,
   words,
 } from '../../crates/jacket/src/doc/site/assets/playground-state.mjs';
+import * as coder from '../../crates/jacket/src/doc/site/assets/playground-link.mjs';
 import type { Workspace } from '../../crates/jacket/src/doc/site/assets/playground-state.mjs';
 
 const one = { files: { 'main.jai': 'main :: () {}\n' }, active: 'main.jai', example: '' };
@@ -36,10 +38,18 @@ test('code survives the address, including text outside ASCII', () => {
 });
 
 test('the code is packed, with no options at their defaults', () => {
-  const fragment = encode(one, DEFAULTS);
+  const fragment = encode(one, DEFAULTS, coder);
   assert.match(fragment, /^j1=[\w-]+$/);
   assert.ok(fragment.length < 'code='.length + toBase64('main :: () {}\n').length);
-  assert.deepEqual(decode('#' + fragment, DEFAULTS), { work: one, options: DEFAULTS });
+  assert.ok(isPacked('#' + fragment));
+  assert.deepEqual(decode('#' + fragment, DEFAULTS, coder), { work: one, options: DEFAULTS });
+});
+
+test('without the coder, code is written and read as before, and a packed link is left alone', () => {
+  assert.equal(encode(one, DEFAULTS, null), 'code=' + toBase64('main :: () {}\n'));
+  assert.match(encode(two, DEFAULTS, null), /^files=[\w-]+&file=a\.jai&example=hello$/);
+  assert.equal(decode('#' + encode(one, DEFAULTS, coder), DEFAULTS).work, null);
+  assert.ok(!isPacked('#code=bWFpbiA6OiAoKSB7fQo&args=j1=x'));
 });
 
 test('the #code= and #files= links from before, and of the docs, still open', () => {
@@ -53,25 +63,25 @@ test('the #code= and #files= links from before, and of the docs, still open', ()
 test('code too large to pack travels as it did before', () => {
   const text = 'x'.repeat(70_000);
   const lone = { ...one, files: { 'main.jai': text } };
-  assert.equal(encode(lone, DEFAULTS), 'code=' + toBase64(text));
-  assert.deepEqual(decode(encode(lone, DEFAULTS), DEFAULTS).work, lone);
+  assert.equal(encode(lone, DEFAULTS, coder), 'code=' + toBase64(text));
+  assert.deepEqual(decode(encode(lone, DEFAULTS, coder), DEFAULTS).work, lone);
   const more = { ...two, files: { ...two.files, 'b.jai': text } };
-  assert.match(encode(more, DEFAULTS), /^files=[\w-]+&file=a\.jai&example=hello$/);
-  assert.deepEqual(decode(encode(more, DEFAULTS), DEFAULTS).work, more);
+  assert.match(encode(more, DEFAULTS, coder), /^files=[\w-]+&file=a\.jai&example=hello$/);
+  assert.deepEqual(decode(encode(more, DEFAULTS, coder), DEFAULTS).work, more);
 });
 
 test('options that differ travel with the code', () => {
   const options = { ...DEFAULTS, limit: '2b', args: 'a "b c"', show: 'errors', indent: '2' };
-  const fragment = encode(one, options);
+  const fragment = encode(one, options, coder);
   assert.match(fragment, /&limit=2b&args=a%20%22b%20c%22&show=errors&indent=2$/);
   assert.doesNotMatch(fragment, /braces|stdin/);
-  assert.deepEqual(decode(fragment, DEFAULTS).options, options);
+  assert.deepEqual(decode(fragment, DEFAULTS, coder).options, options);
 });
 
 test('several files travel together and keep the open one', () => {
-  const fragment = encode(two, DEFAULTS);
+  const fragment = encode(two, DEFAULTS, coder);
   assert.match(fragment, /^j1=[\w-]+&example=hello$/);
-  assert.deepEqual(decode(fragment, DEFAULTS).work, two);
+  assert.deepEqual(decode(fragment, DEFAULTS, coder).work, two);
 });
 
 test('a fragment with no code, or broken code, leaves the page alone', () => {
@@ -82,7 +92,10 @@ test('a fragment with no code, or broken code, leaves the page alone', () => {
   });
   assert.deepEqual(decode('#code=%%%', DEFAULTS), { work: null, options: DEFAULTS });
   for (const bad of ['%%%', 'x', 'abc-not-a-link'])
-    assert.deepEqual(decode(`#j1=${bad}&limit=2b`, DEFAULTS), { work: null, options: DEFAULTS });
+    assert.deepEqual(decode(`#j1=${bad}&limit=2b`, DEFAULTS, coder), {
+      work: null,
+      options: DEFAULTS,
+    });
   assert.equal(decode('#files=' + toBase64('[]'), DEFAULTS).work, null);
 });
 
@@ -192,7 +205,7 @@ test('a deletion asks only when a file has text', () => {
 test('empty folders survive the saved workspace and are dropped from an address', () => {
   const work = added(tree, 'keep', true);
   assert.deepEqual(JSON.parse(JSON.stringify(work)).folders, ['keep']);
-  assert.equal(decode(encode(work, DEFAULTS), DEFAULTS).work?.folders, undefined);
+  assert.equal(decode(encode(work, DEFAULTS, coder), DEFAULTS, coder).work?.folders, undefined);
 });
 
 test('a link gets a space of its own, kept while it holds the same files', async () => {

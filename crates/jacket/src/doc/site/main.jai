@@ -138,7 +138,7 @@ main :: () {
 
         defer free(original);
         if path == "assets/site.css" || path == "assets/playground.css" data = compact_css(data);
-        if path == "assets/site.js" || path == "assets/early.js" || path == "assets/playground.js" data = compact_js(data);
+        if path == "assets/site.js" || path == "assets/early.js" || path == "assets/playground.js" || path == "assets/playground-link.mjs" data = compact_js(data);
 
         if path == "assets/early.js" {
             // Inlined into every page, so it runs before the page is first painted.

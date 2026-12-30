@@ -2,11 +2,10 @@
 // What the playground keeps in the address and in storage, and the small text rules around it.
 // Nothing here touches the page, so tools/browser/test_playground_state.ts runs it under Node.
 
-import { packFiles, unpackFiles } from './playground-link.mjs';
-
 /**
  * @typedef {{ limit: string, args: string, stdin: string, show: string, indent: string, braces: string }} Options
  * @typedef {{ files: Record<string, string>, active: string, example: string, folders?: string[], space?: string }} Workspace
+ * @typedef {typeof import('./playground-link.mjs')} Coder
  * @typedef {{ kind: 'dir' | 'file', path: string, name: string, depth: number, open: boolean }} Row
  */
 
@@ -73,16 +72,16 @@ export async function spaceOf(work) {
 
 /**
  * The address fragment for the code and the options that differ from the defaults. The code is
- * `j1=`, packed by playground-link.mjs. Code too large for that is `code=` for a single `main.jai`
- * (the form the docs' example links use) and `files=` for more files.
- * @param {Workspace} work @param {Options} options
+ * `j1=`, packed by `coder`. Without it, or when it is too large to pack, the code is `code=` for a
+ * single `main.jai` (the form the docs' example links use) and `files=` for more files.
+ * @param {Workspace} work @param {Options} options @param {Coder | null} coder
  */
-export function encode(work, options) {
+export function encode(work, options, coder) {
   const names = Object.keys(work.files);
   /** @type {string[]} */
   const parts = [];
-  const packed = packFiles(work);
-  if (packed !== null) parts.push('j1=' + packed);
+  const packed = coder?.packFiles(work);
+  if (packed) parts.push('j1=' + packed);
   else if (names.length === 1 && names[0] === 'main.jai')
     parts.push('code=' + toBase64(work.files['main.jai']));
   else
@@ -96,13 +95,16 @@ export function encode(work, options) {
   return parts.join('&');
 }
 
+/** Whether a fragment holds packed code, which takes the coder to read. @param {string} hash */
+export const isPacked = (hash) => /[#&]j1=/.test(hash);
+
 /**
  * The options and code a fragment holds. `work` is null when it holds no code (or it is broken);
  * the options it names are still returned.
- * @param {string} hash @param {Options} from
+ * @param {string} hash @param {Options} from @param {Coder | null} [coder]
  * @returns {{ work: Workspace | null, options: Options }}
  */
-export function decode(hash, from) {
+export function decode(hash, from, coder) {
   /** @type {Record<string, string>} */
   const values = {};
   for (const part of hash.replace(/^#/, '').split('&')) {
@@ -116,7 +118,7 @@ export function decode(hash, from) {
     /** @type {Workspace | null} */
     let work = null;
     if (values.j1 !== undefined) {
-      const read = unpackFiles(values.j1);
+      const read = coder?.unpackFiles(values.j1);
       if (!read) return { work: null, options: from };
       work = { ...read, example: '' };
     } else if (values.files) {
