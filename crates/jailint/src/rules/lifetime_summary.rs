@@ -118,7 +118,24 @@ pub(super) struct Path {
     pub steps: Vec<Step>,
 }
 
+impl From<Root> for Path {
+    fn from(root: Root) -> Self {
+        Self {
+            root,
+            steps: Vec::new(),
+        }
+    }
+}
+
 impl Path {
+    /// The storage an array or a string at `root` points at.
+    fn storage(root: Root) -> Self {
+        Self {
+            root,
+            steps: vec![Step::Storage],
+        }
+    }
+
     fn append(mut self, steps: &[Step]) -> Option<Self> {
         if self.steps.len() + steps.len() > MAX_PATH {
             return None;
@@ -309,6 +326,12 @@ pub(super) struct Summary {
 }
 
 impl Summary {
+    /// Adds an effect that every normal return has had, by the declaration at `site`.
+    fn promise(&mut self, effect: Effect, site: Site) {
+        self.may.insert(effect.clone(), vec![site]);
+        self.guaranteed.insert(effect, vec![site]);
+    }
+
     /// The files whose code a chain names by its span: `Site::At`, which a move of the file
     /// leaves behind.
     fn files_named(&self) -> impl Iterator<Item = jaic::source::FileId> {
@@ -528,10 +551,7 @@ impl Resolver<'_> {
                 self.compiler.ty.types.kind(root.1),
                 TypeKind::Array { .. } | TypeKind::String
             ) {
-                path = Path {
-                    root: Root::Local(root_id),
-                    steps: vec![Step::Storage],
-                };
+                path = Path::storage(Root::Local(root_id));
             } else if let Some([source]) = self.writes.get(&root_id).map(Vec::as_slice) {
                 path = self.trace(*source, summaries, visiting, depth + 1)?;
             } else {
@@ -544,15 +564,9 @@ impl Resolver<'_> {
                 return None;
             }
 
-            path = Path {
-                root: Root::Parameter(*formal),
-                steps: Vec::new(),
-            };
+            path = Path::from(Root::Parameter(*formal));
         } else {
-            path = Path {
-                root: Root::Local(root_id),
-                steps: Vec::new(),
-            };
+            path = Path::from(Root::Local(root_id));
 
             if self.compiler.ir_ty(root.1).is_none()
                 && let Some(source) = self.return_source(root_id)
@@ -935,6 +949,15 @@ impl Resolver<'_> {
 }
 
 impl Effect {
+    /// The effect with no condition.
+    fn new(target: impl Into<Path>, kind: Kind) -> Self {
+        Self {
+            target: target.into(),
+            kind,
+            guard: None,
+        }
+    }
+
     fn exported(&self) -> bool {
         matches!(self.target.root, Root::Parameter(_))
             || (self.kind == Kind::StoreTemporary

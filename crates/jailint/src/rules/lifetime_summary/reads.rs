@@ -109,10 +109,7 @@ impl Resolver<'_> {
                         let p = self.places.existing(place, base_ty)?;
 
                         if let Some(&(formal, _)) = self.params.get(&p) {
-                            Path {
-                                root: Root::Parameter(formal),
-                                steps: Vec::new(),
-                            }
+                            Path::from(Root::Parameter(formal))
                         } else {
                             let [value] = self.writes.get(&p)?.as_slice() else {
                                 return None;

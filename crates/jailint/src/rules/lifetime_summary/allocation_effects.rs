@@ -10,16 +10,8 @@ impl Resolver<'_> {
         if self.allocators.temporary.contains(&self.body.procedure) {
             let guard = Some((0, 0));
 
-            next.allocations.insert(
-                0,
-                (
-                    super::Path {
-                        root: Root::Temporary,
-                        steps: Vec::new(),
-                    },
-                    guard,
-                ),
-            );
+            next.allocations
+                .insert(0, (super::Path::from(Root::Temporary), guard));
             next.allocation_effects.insert((Root::Temporary, guard));
         }
     }

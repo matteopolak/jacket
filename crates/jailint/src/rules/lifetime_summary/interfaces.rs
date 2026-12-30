@@ -1,5 +1,5 @@
 //! Contracts belong to the actual lexical callable, never to an equal ABI type.
-use super::{Compiler, Effect, Event, HashMap, Kind, LifetimeBody, Path, Root, Summary};
+use super::{Compiler, Effect, Event, HashMap, Kind, LifetimeBody, Root, Summary};
 
 pub(super) fn collect(compiler: &Compiler, body: &LifetimeBody) -> HashMap<*const Event, Summary> {
     let mut out = HashMap::default();
@@ -48,14 +48,7 @@ pub(super) fn collect(compiler: &Compiler, body: &LifetimeBody) -> HashMap<*cons
             }
 
             recognized = true;
-            let effect = Effect {
-                target: Path {
-                    root: Root::Parameter(formal),
-                    steps: Vec::new(),
-                },
-                kind: Kind::Free,
-                guard: None,
-            };
+            let effect = Effect::new(Root::Parameter(formal), Kind::Free);
 
             let site = super::Site::new(compiler, body.procedure, note.span);
 

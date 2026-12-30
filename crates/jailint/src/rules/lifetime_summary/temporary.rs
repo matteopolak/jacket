@@ -106,17 +106,7 @@ impl Resolver<'_> {
 
         paths
             .into_iter()
-            .map(|(target, definite)| {
-                (
-                    Effect {
-                        target,
-                        kind: Kind::StoreTemporary,
-                        guard: None,
-                    },
-                    span,
-                    definite,
-                )
-            })
+            .map(|(target, definite)| (Effect::new(target, Kind::StoreTemporary), span, definite))
             .collect()
     }
 

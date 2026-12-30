@@ -48,11 +48,7 @@ impl Resolver<'_> {
             })
             .filter_map(|arg| {
                 self.argument_trace(arg, all, &mut Seen::default(), 0)
-                    .map(|target| Effect {
-                        target,
-                        kind: super::Kind::Unknown,
-                        guard: None,
-                    })
+                    .map(|target| Effect::new(target, super::Kind::Unknown))
             })
             .collect()
     }

@@ -2,8 +2,7 @@
 use jaic::ide::lifetimes::LifetimeMemoryEffects;
 
 use super::{
-    Compiler, Effect, HashMap, HashSet, Kind, LifetimeBody, Path, ProcId, Root, Step, Summaries,
-    Summary,
+    Compiler, Effect, HashMap, HashSet, Kind, LifetimeBody, Path, ProcId, Root, Summaries, Summary,
 };
 
 pub(super) fn seed(
@@ -113,14 +112,7 @@ fn declared(compiler: &Compiler, valid: &HashMap<ProcId, &LifetimeBody>, id: Pro
             .as_ref()
             .is_some_and(|s| formal < s.params.len())
     {
-        let effect = Effect {
-            target: Path {
-                root: Root::Parameter(formal),
-                steps: Vec::new(),
-            },
-            kind: Kind::Free,
-            guard: None,
-        };
+        let effect = Effect::new(Root::Parameter(formal), Kind::Free);
 
         summary.may.insert(effect, vec![declared]);
     }
@@ -130,79 +122,35 @@ fn declared(compiler: &Compiler, valid: &HashMap<ProcId, &LifetimeBody>, id: Pro
     }
 
     if compiler.proc_has_note(id, "ValidUntilNextCall") {
-        summary.returns.insert(
-            0,
-            (
-                Path {
-                    root: Root::Until(id),
-                    steps: Vec::new(),
-                },
-                None,
-            ),
-        );
-        let effect = Effect {
-            target: Path {
-                root: Root::Until(id),
-                steps: Vec::new(),
-            },
-            kind: Kind::Advance,
-            guard: None,
-        };
-
-        summary.may.insert(effect.clone(), vec![declared]);
-        summary.guaranteed.insert(effect, vec![declared]);
+        summary
+            .returns
+            .insert(0, (Path::from(Root::Until(id)), None));
+        summary.promise(Effect::new(Root::Until(id), Kind::Advance), declared);
     }
 
     for (formal, mutation) in super::lifetime_movement::contracts(compiler, id) {
-        let effect = Effect {
-            target: Path {
-                root: Root::Parameter(formal),
-                steps: vec![Step::Storage],
-            },
-            kind: Kind::Mutation(mutation),
-            guard: None,
-        };
-
-        summary.may.insert(effect.clone(), vec![declared]);
+        let storage = Path::storage(Root::Parameter(formal));
+        let effect = Effect::new(storage, Kind::Mutation(mutation));
 
         if mutation.guaranteed() {
-            summary.guaranteed.insert(effect, vec![declared]);
+            summary.promise(effect, declared);
+        } else {
+            summary.may.insert(effect, vec![declared]);
         }
     }
 
     if compiler.proc_has_note(id, "GrowsArray") {
-        let effect = Effect {
-            target: Path {
-                root: Root::Parameter(0),
-                steps: vec![Step::Storage],
-            },
-            kind: Kind::Resize,
-            guard: None,
-        };
+        let grown = Path::storage(Root::Parameter(0));
 
-        summary.may.insert(effect.clone(), vec![declared]);
-        summary.guaranteed.insert(effect, vec![declared]);
+        summary.promise(Effect::new(grown, Kind::Resize), declared);
     }
 
     if let Some(formal) = super::lifetime_movement::released_formal(compiler, id) {
-        let effect = Effect {
-            target: Path {
-                root: Root::Parameter(formal),
-                steps: Vec::new(),
-            },
-            kind: Kind::Free,
-            guard: None,
-        };
-
-        summary.may.insert(effect.clone(), vec![declared]);
-        summary.guaranteed.insert(effect, vec![declared]);
+        summary.promise(Effect::new(Root::Parameter(formal), Kind::Free), declared);
     }
 
     for (formal, key, result) in super::lifetime_movement::borrowed(compiler, id) {
-        let path = Path {
-            root: Root::Parameter(formal),
-            steps: vec![Step::Storage],
-        };
+        let path = Path::storage(Root::Parameter(formal));
 
         summary.returns.insert(result, (path.clone(), None));
         summary.elements.insert(result, (path, key));
@@ -223,30 +171,16 @@ fn declared(compiler: &Compiler, valid: &HashMap<ProcId, &LifetimeBody>, id: Pro
         }
 
         for index in indices {
-            summary.returns.insert(
-                index,
-                (
-                    Path {
-                        root: root.clone(),
-                        steps: Vec::new(),
-                    },
-                    None,
-                ),
-            );
+            summary
+                .returns
+                .insert(index, (Path::from(root.clone()), None));
         }
     }
 
     if compiler.proc_has_note(id, "TemporaryStorageMark") {
-        summary.returns.insert(
-            0,
-            (
-                Path {
-                    root: Root::Watermark,
-                    steps: Vec::new(),
-                },
-                None,
-            ),
-        );
+        summary
+            .returns
+            .insert(0, (Path::from(Root::Watermark), None));
     }
 
     for (note, kind, root) in [
@@ -262,17 +196,7 @@ fn declared(compiler: &Compiler, valid: &HashMap<ProcId, &LifetimeBody>, id: Pro
         ),
     ] {
         if compiler.proc_has_note(id, note) {
-            let e = Effect {
-                target: Path {
-                    root,
-                    steps: Vec::new(),
-                },
-                kind,
-                guard: None,
-            };
-
-            summary.may.insert(e.clone(), vec![declared]);
-            summary.guaranteed.insert(e, vec![declared]);
+            summary.promise(Effect::new(root, kind), declared);
         }
     }
 
@@ -291,14 +215,7 @@ fn add_memory(
     for formal in 0..8 {
         if memory.writes & (1 << formal) != 0 {
             summary.may.insert(
-                Effect {
-                    target: Path {
-                        root: Root::Parameter(formal),
-                        steps: Vec::new(),
-                    },
-                    kind: Kind::Write,
-                    guard: None,
-                },
+                Effect::new(Root::Parameter(formal), Kind::Write),
                 vec![super::Site::new(
                     compiler,
                     callee,

@@ -126,14 +126,7 @@ fn allocator_mode_guards_distinguish_allocate_resize_and_free() {
 fn prefix_compaction_preserves_independent_allocation_effects() {
     for kind in [Kind::Resize, Kind::Free] {
         let mut effects = HashMap::default();
-        let parent = Effect {
-            target: Path {
-                root: Root::Parameter(0),
-                steps: vec![Step::Storage],
-            },
-            kind,
-            guard: None,
-        };
+        let parent = Effect::new(Path::storage(Root::Parameter(0)), kind);
         let mut child = parent.clone();
 
         child.target.steps.extend([Step::Element(0), Step::Storage]);

@@ -170,14 +170,7 @@ impl Resolver<'_> {
                     if let Some(target) = self.location(p, all, &mut Seen::default(), 0)
                         && matches!(target.root, Root::Parameter(_))
                     {
-                        writes.push((
-                            Effect {
-                                target,
-                                kind: Kind::Write,
-                                guard: None,
-                            },
-                            vec![self.site(*span)],
-                        ));
+                        writes.push((Effect::new(target, Kind::Write), vec![self.site(*span)]));
                     } else if self.places.unresolved(p) {
                         unknown_write.extend(self.potential(self.places.paths[p].0.0));
                     }
@@ -247,14 +240,7 @@ impl Resolver<'_> {
 
                         if self.value(*value, all) != expected && !self.moves_grown_storage(&target)
                         {
-                            writes.push((
-                                Effect {
-                                    target,
-                                    kind: Kind::Write,
-                                    guard: None,
-                                },
-                                vec![self.site(*span)],
-                            ));
+                            writes.push((Effect::new(target, Kind::Write), vec![self.site(*span)]));
                         }
                     }
                 }

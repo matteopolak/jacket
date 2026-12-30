@@ -41,10 +41,7 @@ impl Resolver<'_> {
             }
 
             let path = match def {
-                Def::Parameter(formal) => Path {
-                    root: Root::Parameter(*formal),
-                    steps: Vec::new(),
-                },
+                Def::Parameter(formal) => Path::from(Root::Parameter(*formal)),
                 Def::Address(p) => {
                     let ty = self.places.types.get(p).copied().or_else(|| {
                         self.places.paths[*p]
@@ -92,10 +89,7 @@ impl Resolver<'_> {
                             return None;
                         }
 
-                        Path {
-                            root: Root::Parameter(*formal),
-                            steps: Vec::new(),
-                        }
+                        Path::from(Root::Parameter(*formal))
                     } else if !self.compiler.ty.types.is_pointer(*ty) {
                         let path = self.location(*p, summaries, visiting, depth + 1)?;
 
@@ -180,16 +174,10 @@ impl Resolver<'_> {
                     {
                         if let Some(root) = self.context.indirect.get(callee).and_then(|s| s.root())
                         {
-                            Path {
-                                root,
-                                steps: Vec::new(),
-                            }
+                            Path::from(root)
                         } else {
                             self.indirect_return(*callee, args, 0, summaries, visiting, depth + 1)
-                                .unwrap_or(Path {
-                                    root: Root::Heap,
-                                    steps: Vec::new(),
-                                })
+                                .unwrap_or(Path::from(Root::Heap))
                         }
                     } else {
                         if mode.constant.is_some_and(|c| c != 1) {

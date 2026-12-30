@@ -72,15 +72,14 @@ impl Resolver<'_> {
         }
 
         target.steps.push(super::Step::Storage);
-        Some(super::Effect {
+        Some(super::Effect::new(
             target,
-            guard: None,
-            kind: super::Kind::Mutation(super::lifetime_movement::Mutation {
+            super::Kind::Mutation(super::lifetime_movement::Mutation {
                 action: super::lifetime_movement::Action::Swap,
                 first: a.selector,
                 second: b.selector,
             }),
-        })
+        ))
     }
 
     /// Writing a built-in descriptor count changes its logical extent. A by-value
@@ -117,14 +116,13 @@ impl Resolver<'_> {
         }
 
         target.steps.push(super::Step::Storage);
-        Some(super::Effect {
+        Some(super::Effect::new(
             target,
-            kind: super::Kind::Mutation(super::lifetime_movement::Mutation::new(
+            super::Kind::Mutation(super::lifetime_movement::Mutation::new(
                 super::lifetime_movement::Action::Count,
                 Selector::Constant(n as i64 as i128),
             )),
-            guard: None,
-        })
+        ))
     }
 
     pub(super) fn selector_actual(
