@@ -686,6 +686,8 @@ catalog! {
             "operator *[] must return a pointer";
         OperatorNotBool = "operator-not-bool", Error,
             "operator ! must return bool";
+        OperatorBuiltInOperands = "operator-built-in-operands", Error,
+            "an `operator` whose operands all have built-in types is never called";
         OperatorNotOverloadable = "operator-not-overloadable", Error,
             "the operator `<symbol>` cannot be overloaded";
         ArrayIndex = "array-index", Error,

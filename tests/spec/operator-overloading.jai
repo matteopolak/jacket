@@ -57,9 +57,9 @@ Perm :: enum_flags u16 {
     EXEC :: 4;
 }
 
-// Operand types: an operator whose operands are all built in is never consulted.
-operator + :: (a: int, b: int) -> int {
-    return 100;
+// A name that begins with the word is an ordinary procedure, whatever it takes.
+operator_count :: (a: int) -> int {
+    return a;
 }
 
 // A `+` on two types that both convert to a base resolves to the base's operator.
@@ -176,7 +176,8 @@ main :: () {
     // Operand types: only struct operands consult the overloads.
     ia, ib := 2, 3;
 
-    assert(ia + ib == 5, "int + int ignores an operator declared for ints");
+    assert(ia + ib == 5, "int + int is the built-in one");
+    assert(operator_count(3) == 3, "`operator_count` is not an operator");
     pos := Position3.{ .{ 1, 2, 3 } };
     vel := Velocity3.{ .{ 10, 20, 30 } };
     moved := pos + vel;

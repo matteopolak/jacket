@@ -544,12 +544,17 @@ impl Compiler {
     }
 
     /// Rejects the `operator` declarations the language has no use for: the assignment `=` and
-    /// the member dot are not overloadable, and `operator !` turns its operand into a `bool`.
+    /// the member dot are not overloadable, `operator !` turns its operand into a `bool`, and an
+    /// operator on built-in types alone always means the built-in one.
     fn check_operator_declaration(&mut self, id: ProcId, sig: &Signature) -> Result<()> {
         let name = self.proc(id).name;
         let span = self.proc(id).span;
-        let Some(symbol) = name.as_str().strip_prefix("operator") else {
-            return Ok(());
+        let symbol = match name.as_str().strip_prefix("operator") {
+            // `operator_text` is an ordinary name.
+            Some(symbol) if symbol.starts_with(|c: char| c.is_ascii_punctuation() && c != '_') => {
+                symbol
+            }
+            _ => return Ok(()),
         };
 
         if matches!(symbol, "=" | ".") {
@@ -562,6 +567,24 @@ impl Compiler {
 
         if symbol == "!" && sig.returns.as_slice() != [TypeId::BOOL] {
             return err(Code::OperatorNotBool, span, "operator ! must return bool");
+        }
+
+        if !sig.params.iter().any(|p| self.ty.overloadable(p.ty)) {
+            let types: Vec<String> = sig
+                .params
+                .iter()
+                .map(|p| format!("`{}`", self.ty.types.name(p.ty)))
+                .collect();
+
+            return crate::sema::err_help(
+                Code::OperatorBuiltInOperands,
+                span,
+                format!(
+                    "`operator {symbol}` on {} is never called: an operator on built-in types cannot be replaced",
+                    types.join(" and ")
+                ),
+                "give one operand a type of your own, such as a struct, or write a procedure with a name",
+            );
         }
 
         Ok(())
