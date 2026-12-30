@@ -49,15 +49,15 @@ impl Compiler {
             .map(|c| c.cost())
     }
 
-    /// Offset of the member of type `to` that struct `from` converts to through `#as` and
-    /// `using` members, searching nested members too. When several members qualify, this is the
+    /// Offset of the member of type `to` that struct `from` converts to through `#as`
+    /// members, searching nested members too. When several members qualify, this is the
     /// first; `subtype_offset` reports that case.
     pub fn as_offset(&mut self, from: TypeId, to: TypeId) -> Option<u64> {
         self.subtype_members(from, to).first().map(|m| m.offset)
     }
 
     /// For struct `from` with a direct `#as` member that points to a struct with `to` among its
-    /// `#as` and `using` bases: the member's offset, its pointer type and the base's offset in
+    /// `#as` bases: the member's offset, its pointer type and the base's offset in
     /// the pointee (`#as buffer: *Buffer` where `Buffer` has `#as using resource: Resource`).
     pub(in crate::sema) fn as_pointer_member(
         &mut self,
@@ -70,7 +70,11 @@ impl Compiler {
 
         let fields = self.ty.types.struct_info(s).fields.clone();
 
-        for field in fields.iter().filter(|field| field.converts()) {
+        for field in fields.iter() {
+            if !self.ty.types.converts(field) {
+                continue;
+            }
+
             let TypeKind::Pointer(pointee) = self.ty.types.kind(field.ty).clone() else {
                 continue;
             };
@@ -120,8 +124,8 @@ impl Compiler {
         ))
     }
 
-    /// The nearest members of type `to` that struct `from` converts to through `#as` and
-    /// `using` members: a member directly in `from` hides those nested deeper, as a direct
+    /// The nearest members of type `to` that struct `from` converts to through `#as`
+    /// members: a member directly in `from` hides those nested deeper, as a direct
     /// field name hides a promoted one.
     fn subtype_members(&mut self, from: TypeId, to: TypeId) -> Vec<Subtype> {
         let Some(s) = self.ty.types.as_struct(from) else {
@@ -140,7 +144,7 @@ impl Compiler {
         };
         let direct: Vec<Subtype> = fields
             .iter()
-            .filter(|field| field.converts() && field.ty == to)
+            .filter(|field| field.ty == to && self.ty.types.converts(field))
             .map(|field| Subtype {
                 offset: field.offset,
                 path: name(field),
@@ -154,7 +158,11 @@ impl Compiler {
 
         let mut nearest: Vec<(usize, Subtype)> = Vec::new();
 
-        for field in fields.iter().filter(|field| field.converts()) {
+        for field in fields.iter() {
+            if !self.ty.types.converts(field) {
+                continue;
+            }
+
             for inner in self.subtype_members(field.ty, to) {
                 let depth = inner.path.matches('.').count();
 

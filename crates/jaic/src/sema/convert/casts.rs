@@ -4,6 +4,7 @@ use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::Code;
 use crate::ir::{ConvOp, Ty};
 use crate::sema::binary::high_bit;
+use crate::sema::calls::Wanted;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, ast, ir};
 use crate::source::{Applicability, Suggestion};
@@ -714,7 +715,9 @@ impl Compiler {
                 (Ok(a), Ok(b)) if a == b
             );
 
-        if same_size
+        if let Some(suggestion) = self.as_member_suggestion(from, Wanted::Type(to)) {
+            d = d.with_suggestion(suggestion);
+        } else if same_size
             && let Some(suggestion) = self.cast_flag_suggestion(
                 span,
                 ",force",

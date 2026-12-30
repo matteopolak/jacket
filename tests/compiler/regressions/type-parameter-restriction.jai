@@ -1,5 +1,5 @@
 // `$T: Type/Node` restricts a type parameter as `$T/Node` restricts an argument's type: the
-// type must be `Node` or have it as a `using` base (no `#as` needed).
+// type must be `Node` or have it as an `#as` base.
 #import "Basic";
 
 Node :: struct {
@@ -7,7 +7,7 @@ Node :: struct {
 }
 
 Leaf :: struct {
-    using base: Node;
+    using #as base: Node;
     value: float;
 }
 

@@ -4,8 +4,8 @@
 use super::poly_hints::{ARRAY_KIND_MISMATCH, Binders, CONFLICT};
 use super::{
     ArrayKind, CallArg, Compiler, Diagnostic, E, Operand, ProcId, Result, ScopeId, Slot, Span, Sym,
-    TypeId, TypeKind, Value, ast, err, header_poly_names, is_deferred, is_poly_var_arg, poly_names,
-    procs,
+    TypeId, TypeKind, Value, Wanted, ast, err, header_poly_names, is_deferred, is_poly_var_arg,
+    poly_names, procs,
 };
 use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::lower::Origin;
@@ -628,30 +628,28 @@ impl Compiler {
             _ => ty,
         };
         // The instance itself, or (for a named struct) an `#as` member that is one.
-        let (instance, parameters) = match &callee.kind {
-            E::Ident(name) => match self.ident_poly_struct(scope, *name)? {
-                Some(ps) => (
-                    self.instance_or_as_base(ps, ty),
-                    Some(self.ty.poly_structs[ps.0 as usize].lit.params.clone()),
-                ),
-                None => (None, None),
-            },
+        let poly = match &callee.kind {
+            E::Ident(name) => self.ident_poly_struct(scope, *name)?,
             _ => match self.eval_const(scope, callee, None)? {
-                Operand::PolyStruct(ps) => (
-                    self.instance_or_as_base(ps, ty),
-                    Some(self.ty.poly_structs[ps.0 as usize].lit.params.clone()),
-                ),
-                _ => (self.ty.types.as_struct(ty).map(|_| ty), None),
+                Operand::PolyStruct(ps) => Some(ps),
+                _ => None,
             },
         };
+        let instance = match poly {
+            Some(ps) => self.instance_or_as_base(ps, ty),
+            None if matches!(callee.kind, E::Ident(_)) => None,
+            None => self.ty.types.as_struct(ty).map(|_| ty),
+        };
+        let parameters = poly.map(|ps| self.ty.poly_structs[ps.0 as usize].lit.params.clone());
         let Some(ty) = instance else {
-            return err(
-                Code::CallMismatch,
+            return self.not_a_base(
                 span,
                 format!(
                     "{} is not an instance of this struct",
                     self.ty.types.name(ty)
                 ),
+                ty,
+                poly.map(Wanted::Instance),
             );
         };
         let s = self.ty.types.as_struct(ty).unwrap();
@@ -770,10 +768,11 @@ impl Compiler {
                             Value::Type(t),
                             TypeId::TYPE,
                         ),
-                        None => err(
-                            Code::CallMismatch,
+                        None => self.not_a_base(
                             span,
                             format!("{} is not an instance of `{name}`", self.ty.types.name(ty)),
+                            ty,
+                            Some(Wanted::Instance(ps)),
                         ),
                     }
                 }
@@ -825,10 +824,11 @@ impl Compiler {
                     match self.ty.types.pointee(ty) {
                         Some(p) if self.instance_or_as_base(ps, p).is_some() => ty = p,
                         _ => {
-                            return err(
-                                Code::CallMismatch,
+                            return self.not_a_base(
                                 span,
                                 format!("{} is not an instance of `{r}`", self.ty.types.name(ty)),
+                                ty,
+                                Some(Wanted::Instance(ps)),
                             );
                         }
                     }
@@ -851,14 +851,15 @@ impl Compiler {
                             || ty == TypeId::STRING
                     }
                 {
-                    return err(
-                        Code::CallMismatch,
+                    return self.not_a_base(
                         span,
                         format!(
                             "{} does not satisfy the restriction `{}`",
                             self.ty.types.name(ty),
                             self.ty.types.name(want)
                         ),
+                        ty,
+                        Some(Wanted::Type(want)),
                     );
                 }
 

@@ -6,7 +6,7 @@ Entity :: struct {
 }
 
 Player :: struct {
-    using base: Entity;
+    using #as base: Entity;
     name: *string;
 }
 

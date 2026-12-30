@@ -23,6 +23,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A directive refuses a flag it doesn't take, such as `#code,bogus`, and suggests the closest one.
 - An `operator` on built-in types alone, such as two ints, is an error, since nothing calls it.
 - A program that never formats text builds without the formatter, with half the work for an empty program.
+- **Breaking:** only an `#as` member converts a struct to its type. Where a plain `using` member did, add `#as`.
 
 #### Standard library
 

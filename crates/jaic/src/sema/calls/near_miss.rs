@@ -1,7 +1,7 @@
 //! Why a call that no overload takes missed each candidate, and which few misses are worth
 //! noting: one shared ranking for procedure calls, operators and `for_expansion`.
 use super::slots::{assign_slots, header_poly_names};
-use super::{CallArg, Slot};
+use super::{CallArg, Slot, Wanted};
 use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::{Compiler, Diagnostic, ModuleId, ProcId, Span, TypeId};
 use crate::types::TypeKind;
@@ -225,7 +225,8 @@ impl Compiler {
     }
 
     /// Why a value of type `given` is not taken where `wanted` is: only when the two are a
-    /// pointer level apart, one reaches the other through an `#as` base, or both are numbers.
+    /// pointer level apart, one reaches the other through an `#as` base (or would, if a `using`
+    /// member had `#as`), or both are numbers.
     pub(in crate::sema) fn type_near_miss(
         &mut self,
         given: TypeId,
@@ -250,6 +251,18 @@ impl Compiler {
                 reason: format!(
                     "this overload wants `{wanted_name}`, `{given_name}` was given: `{}` has it as an `#as` base",
                     self.ty.types.name(given_base)
+                ),
+            });
+        }
+
+        if let Some(name) = self
+            .member_without_as(given_base, Wanted::Type(wanted_base))
+            .and_then(|member| member.name)
+        {
+            return Some(NearMiss {
+                rank: 2,
+                reason: format!(
+                    "this overload wants `{wanted_name}`, `{given_name}` was given: `{name}` has `using` but not the `#as` that converts"
                 ),
             });
         }

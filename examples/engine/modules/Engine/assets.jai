@@ -47,7 +47,7 @@ Pool_Base :: struct {
 
 // A pool of assets of one type, with names, file sources and versions.
 Pool :: struct(T: Type) {
-    using base: Pool_Base;
+    using #as base: Pool_Base;
     items: [..] T;
 }
 

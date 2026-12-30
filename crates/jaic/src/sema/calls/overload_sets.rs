@@ -7,7 +7,7 @@
 //! member by member, as there is nothing to save.
 //!
 //! A struct argument narrows the set: a struct converts only to its own type and to the types of
-//! its `#as` and `using` members, so only the procedures whose parameter at its position is one of
+//! its `#as` members, so only the procedures whose parameter at its position is one of
 //! those can take it. Procedures whose parameter there is of any other kind are always matched.
 //! Each of the first [`NARROWED_POSITIONS`] positions is indexed this way.
 use std::sync::Arc;
@@ -488,7 +488,7 @@ impl Compiler {
                     .struct_info(s)
                     .fields
                     .iter()
-                    .filter(|field| field.converts())
+                    .filter(|field| self.ty.types.converts(field))
                     .map(|field| field.ty),
             );
         }

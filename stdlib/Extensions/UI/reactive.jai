@@ -67,14 +67,14 @@ Reactive :: struct {
 
 // A value that can change. Make one with `signal`.
 Signal :: struct(T: Type) {
-    using cell: Cell;
+    using #as cell: Cell;
     value: T;
 }
 
 // A value derived from other values, computed when read and only if an input changed. Make one with
 // `memo`.
 Memo :: struct(T: Type) {
-    using cell: Cell;
+    using #as cell: Cell;
     value: T;
     fn: (data: *void) -> T;
     data: *void;
@@ -82,14 +82,14 @@ Memo :: struct(T: Type) {
 
 // A procedure that runs again when what it read changes. Make one with `effect`.
 Effect :: struct {
-    using cell: Cell;
+    using #as cell: Cell;
     fn: (data: *void);
     data: *void;
 }
 
 // Owns what is created while it is current. Make one with `scope`.
 Scope :: struct {
-    using cell: Cell;
+    using #as cell: Cell;
 }
 
 // How many times one `Reactive` or UI can be pushed while it is already pushed.
@@ -676,7 +676,7 @@ Cell :: struct {
 // Reads that are tracked by hand, such as a node's paint: the watch is told once when any of them
 // changes, and tracks again only when `watch_begin` is called.
 Watch :: struct {
-    using cell: Cell;
+    using #as cell: Cell;
     fn: (data: *void);
     data: *void;
     saved: *Cell;

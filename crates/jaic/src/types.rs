@@ -207,12 +207,6 @@ impl Field {
     pub fn takes_literal_value(&self) -> bool {
         !self.overlay && !self.placed && self.ty != TypeId::VOID
     }
-
-    /// Whether the containing struct converts to this member's type, by value and through a
-    /// pointer: members marked `#as` or `using` do.
-    pub fn converts(&self) -> bool {
-        self.as_ || self.using
-    }
 }
 
 /// How far laying out a struct has got.
@@ -532,6 +526,28 @@ impl Types {
 
         self.distincts.push(info);
         self.intern(TypeKind::Distinct(id))
+    }
+
+    /// Whether the struct holding `field` converts to its type, by value and through a pointer:
+    /// `#as` members do, and so do anonymous structs, which `using` alone lends to the struct.
+    pub fn converts(&self, field: &Field) -> bool {
+        field.as_
+            || field.using
+                && self
+                    .as_struct(field.ty)
+                    .is_some_and(|s| self.is_anonymous_member(s, field.name))
+    }
+
+    /// Whether struct `s`, the type of a member called `name`, is written in place without a
+    /// name of its own.
+    fn is_anonymous_member(&self, s: StructId, name: Option<Sym>) -> bool {
+        match self.struct_info(s).name.as_str() {
+            // `using name: struct { ... }`: no declaration can have the keyword as its name.
+            "struct" => true,
+            // `struct { ... }` alone in a body.
+            "anonymous" => name.is_none(),
+            _ => false,
+        }
     }
 
     /// The struct `id`.

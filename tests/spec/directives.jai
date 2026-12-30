@@ -55,7 +55,7 @@ Player :: struct {
 
 Npc :: struct {
     name: string;
-    using entity: Entity;
+    using #as entity: Entity;
 }
 
 Overlaid :: struct {
@@ -185,7 +185,7 @@ main :: () {
 
     assert(exported_double(21) == 42);
 
-    // #as lets the containing struct convert to the member's type, as `using` does.
+    // #as lets the containing struct convert to the member's type, on either side of `using`.
     p: Player;
     npc: Npc;
 

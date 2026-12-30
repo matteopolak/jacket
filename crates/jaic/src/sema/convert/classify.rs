@@ -68,13 +68,13 @@ pub(in crate::sema) enum Conversion {
     VoidPointer,
     /// `*[..] T` to `*[] T`, `[N] T` and `[..] T` to `[] T`: the view of the same elements.
     View,
-    /// `*Derived` to `*Base`, through `#as` and `using` members.
+    /// `*Derived` to `*Base`, through `#as` members.
     PointerSubtype,
     /// `*Wrapper` to the pointer type of its `#as` member.
     PointerMember,
     /// `*Wrapper` to a base of what its `#as` pointer member points to.
     PointerMemberBase,
-    /// `Derived` to its `#as` or `using` member.
+    /// `Derived` to its `#as` member.
     StructSubtype,
     /// `*Thing` to `Thing` (structs only), or to any of its `#as` members.
     Deref,
@@ -265,7 +265,7 @@ impl Compiler {
                     return Some(Conversion::View);
                 }
 
-                // *Derived → *Base through `#as` and `using` members.
+                // *Derived → *Base through `#as` members.
                 if self.as_offset(*f, *t).is_some() {
                     return Some(Conversion::PointerSubtype);
                 }

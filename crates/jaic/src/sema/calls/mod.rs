@@ -29,6 +29,7 @@ use crate::target::TargetCpu;
 use crate::types::{ArrayKind, TypeKind};
 
 mod as_bases;
+pub(in crate::sema) use as_bases::Wanted;
 mod baking;
 mod builtins;
 mod constants;

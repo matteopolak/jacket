@@ -334,7 +334,7 @@ impl Compiler {
         Ok(None)
     }
 
-    /// How many `#as` or `using` steps the arguments took to match a bare polymorphic struct
+    /// How many `#as` steps the arguments took to match a bare polymorphic struct
     /// parameter (`r: *Reflector`), so an overload for a nearer base beats one for a farther one.
     /// The parameter takes the argument's own type, but the
     /// match costs like the `#as` conversion it stands for, so an overload taking the

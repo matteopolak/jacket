@@ -4677,9 +4677,37 @@
       }
     },
     {
+      "id": "rule-using-4",
+      "source": "negative/rule-using-4.jai",
+      "sha256": "b1241e2c558b5b0cde63a9e233e7b5d617dadc066ecf9987a10fc132c90e83b0",
+      "suite": "negative",
+      "feature": "using without #as does not convert to the embedded type",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "argument of type `Plain` does not match parameter type `Inner`",
+        "code": "call-mismatch"
+      }
+    },
+    {
+      "id": "struct-conversion-without-as",
+      "source": "negative/struct-conversion-without-as.jai",
+      "sha256": "bc902613e06a1bc91025664d00ab0b865a7955098ebde0e313f5bd918e14db1e",
+      "suite": "negative",
+      "feature": "A using field converts its outer struct implicitly only when marked #as",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "type mismatch: expected `Vehicle`, found `Moto`",
+        "code": "type-mismatch"
+      }
+    },
+    {
       "id": "using-member-conversion-ambiguous",
       "source": "negative/using-member-conversion-ambiguous.jai",
-      "sha256": "b822c2b49224a77e5f83038fb29c7f33885ef075c587e6fb0d9d604449c9441c",
+      "sha256": "82bc27ff28a450f39ebd30625930e5ab1e407918fc47336b92b690bd090b2fd5",
       "suite": "negative",
       "feature": "using-member-conversion-ambiguous",
       "kind": "negative",

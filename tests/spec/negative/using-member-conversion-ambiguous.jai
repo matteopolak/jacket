@@ -1,12 +1,12 @@
-// Two `using` members of the same type leave no single member to convert to (`,except` keeps
+// Two `#as` members of the same type leave no single member to convert to (`,except` keeps
 // their names from clashing).
 Base :: struct {
     id: int;
 }
 
 Twice :: struct {
-    using first: Base;
-    using,except(id) second: Base;
+    using #as first: Base;
+    using,except(id) #as second: Base;
 }
 
 take :: (b: *Base) {

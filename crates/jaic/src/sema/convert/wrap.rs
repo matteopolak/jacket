@@ -3,6 +3,7 @@
 //! operand, an explicit cast) rewrites the code the same way. See `crates/jaic-syntax/src/diagnostics.rs`.
 use super::super::TypeState;
 use crate::ast::Expr;
+use crate::sema::calls::Wanted;
 use crate::sema::{Compiler, Diagnostic, Span, TypeId};
 use crate::source::{Applicability, Edit, SourceMap, Suggestion};
 use crate::types::TypeKind;
@@ -213,6 +214,10 @@ impl Compiler {
         to: TypeId,
         at: Site<'_>,
     ) -> Diagnostic {
+        if let Some(suggestion) = self.as_member_suggestion(from, Wanted::Type(to)) {
+            return d.with_suggestion(suggestion);
+        }
+
         let Some((help, wrap)) = self.ty.conversion_hint(from, to) else {
             return d;
         };

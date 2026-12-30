@@ -221,7 +221,7 @@ impl Compiler {
                 })
             }
             (Conversion::PointerMember, TypeKind::Pointer(inner)) => {
-                // `*Wrapper` → its `#as` or `using` member's pointer value: load the member.
+                // `*Wrapper` → its `#as` member's pointer value: load the member.
                 let offset = self.subtype_offset(*inner, to, span)?.unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
                 let addr = f.b.ptr_offset(v, offset);
@@ -260,7 +260,7 @@ impl Compiler {
             }
             (Conversion::View | Conversion::PointerSubtype, TypeKind::Pointer(inner)) => {
                 let target = self.ty.types.pointee(to).expect("a pointer target");
-                // Unrelated pointee types have no `#as` or `using` path between them: the cast
+                // Unrelated pointee types have no `#as` path between them: the cast
                 // keeps the address as it is.
                 let offset = self.subtype_offset(*inner, target, span)?.unwrap_or(0);
                 let (_, v) = self.rvalue(f, op, span)?;

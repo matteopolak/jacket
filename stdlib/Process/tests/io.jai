@@ -7,7 +7,7 @@ POSIX :: #import "POSIX";
 // The write to a closed pipe below is made from this thread while the main one runs without blocking SIGPIPE, as a
 // language client's writer does. The signal of that write must not reach either of them.
 Attempt :: struct {
-    using thread: Thread;
+    using #as thread: Thread;
     process: *C.Process;
     wrote: bool;
     total: int;

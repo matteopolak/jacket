@@ -521,3 +521,68 @@ fn a_chained_assignment_lists_its_variables() {
     assert!(d.message.starts_with(message), "{}", d.message);
     assert!(d.suggestions().is_empty());
 }
+
+/// A plain `using` member does not convert. Wherever one would have to, the help marks it `#as`,
+/// and the program then compiles.
+#[test]
+fn a_using_member_is_marked_as_where_the_struct_should_convert() {
+    const TYPES: &str = "Entity :: struct { id: int; }
+Pool :: struct(T: Type) { v: T; }
+by_value :: (e: Entity) {}
+by_pointer :: (e: *Entity) {}
+restricted :: (e: *$T/Entity) {}
+instance :: (p: *Pool($T)) {}
+";
+
+    let entity = "Player :: struct { using entity: Entity; }\n";
+    let pool = "Player :: struct { using,except(v) entity: Pool(int); }\n";
+    let deep =
+        "Inner :: struct { using entity: Entity; }\nPlayer :: struct { #as using inner: Inner; }\n";
+
+    for (player, body) in [
+        (entity, "by_value(p);"),
+        (entity, "by_pointer(*p);"),
+        (entity, "restricted(*p);"),
+        (entity, "e: Entity = p;"),
+        (entity, "e: *Entity = *p;"),
+        (entity, "e := cast(Entity) p;"),
+        (deep, "by_pointer(*p);"),
+        (pool, "instance(*p);"),
+    ] {
+        let source = format!("{TYPES}{player}main :: () {{ p: Player; {body} }}\n");
+        let d = error_of(&source);
+        let suggestion = &d.suggestions()[0];
+
+        assert!(
+            suggestion
+                .title
+                .starts_with("`using` only brings in the names of `entity`; mark it `#as`"),
+            "{body}: {}",
+            suggestion.title
+        );
+        let fixed = applied(&source, &d, 0);
+
+        assert!(fixed.contains("#as entity:"), "{fixed}");
+        assert!(compile(&fixed).0.is_ok(), "{fixed}");
+    }
+}
+
+#[test]
+fn an_overload_says_which_using_member_lacks_as() {
+    let d = error_of(
+        "Entity :: struct { id: int; }
+Player :: struct { using entity: Entity; }
+take :: (e: *Entity) {}
+take :: (s: string) {}
+main :: () { p: Player; take(*p); }
+",
+    );
+
+    assert!(
+        d.notes
+            .iter()
+            .any(|(_, note)| note.contains("`entity` has `using` but not the `#as` that converts")),
+        "{:?}",
+        d.notes
+    );
+}

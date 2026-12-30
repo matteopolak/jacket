@@ -143,7 +143,7 @@ impl Compiler {
         }
     }
 
-    /// A value of struct type `ty` converted to one of its `#as` or `using` members, which reads
+    /// A value of struct type `ty` converted to one of its `#as` members, which reads
     /// the member without naming it (a `Typechecked` passed for its node).
     pub(in crate::sema) fn note_converting_members(&mut self, ty: TypeId) {
         let Some(s) = self.ty.types.as_struct(self.ty.types.repr_struct(ty)) else {
@@ -155,7 +155,9 @@ impl Compiler {
         }
 
         for index in 0..self.ty.types.struct_info(s).fields.len() {
-            if self.ty.types.struct_info(s).fields[index].converts() {
+            let types = &self.ty.types;
+
+            if types.converts(&types.struct_info(s).fields[index]) {
                 self.note_member_read(s, index);
             }
         }

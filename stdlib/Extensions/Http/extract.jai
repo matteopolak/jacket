@@ -324,7 +324,7 @@ Header_Optional :: struct(NAME: string, T: Type) {
 // }
 // ```
 State :: struct(T: Type) {
-    using value: T;
+    using #as value: T;
 }
 
 #scope_module
