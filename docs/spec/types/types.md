@@ -45,7 +45,7 @@ Integers, floating-point numbers, procedures, arrays and pointers are types, as 
 
 ## Integer types
 
-The name `int` is an alias for `s64`. An integer widens implicitly to a type that can hold all its values, so integers of different types can be combined when one converts to the other. An integer literal combined with a floating-point value is a floating-point number.[31][32][33]
+The name `int` is an alias for `s64`. An integer widens implicitly to a type that can hold all its values, so integers of different types can be combined when one converts to the other. An integer, literal or variable, combined with a floating-point value in a binary operator is converted to the floating-point type.[31][32][33]
 
 ### Signedness
 

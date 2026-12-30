@@ -85,6 +85,16 @@ main :: () {
 
     assert(as_float == 3);
 
+    // An integer variable converts to a float beside one in a binary operator, on either side.
+    scaled := count * 1.5;
+
+    #assert type_of(scaled) == float;
+    assert(scaled == 4.5 && as_float - count == 0);
+    assert(1.5 / count == 0.5 && count + 0.5 == 3.5 && count < 3.5);
+    as_float += count;
+
+    assert(as_float == 6);
+
     // `any` stores the value's type and a pointer to it.
     anything: Any = 5;
 
