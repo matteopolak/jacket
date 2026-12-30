@@ -769,7 +769,7 @@ fn lifetime_resources_cover_cleanup_scopes_watermarks_and_handles() {
             .iter()
             .filter(|l| l.rule == "returned_local_address")
             .count(),
-        8
+        10
     );
     assert_eq!(
         lints

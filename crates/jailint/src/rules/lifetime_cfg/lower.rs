@@ -7,7 +7,7 @@ use jaic::ide::lifetimes::LifetimeArgument;
 use jaic::ir::Val;
 use jaic::sema::{ProcId, ScopeId};
 
-use self::frame::{Frame, PARAMETERS};
+use self::frame::Frame;
 use super::effects::{End, Release, What, Who};
 use super::resources::Origin;
 use super::{
@@ -155,11 +155,7 @@ impl<'a> Lower<'a> {
                 let p = self.places.place(place, ty);
                 let cell = self.scalar(place);
 
-                if self.frame.is_parameter(place) {
-                    self.seed(cell, Origin::Stack(PARAMETERS), span);
-                } else {
-                    self.frame_pointer(cell, p, span);
-                }
+                self.frame_pointer(cell, p, span);
             }
             Event::Borrow {
                 value,
@@ -258,9 +254,7 @@ impl<'a> Lower<'a> {
                 let p = self.places.place(place, ty);
                 let cell = self.value(value, TypeId::ANY);
 
-                if !temporary && self.frame.is_parameter(place) {
-                    self.seed(cell, Origin::Stack(PARAMETERS), span);
-                } else if !temporary {
+                if !temporary {
                     self.frame_pointer(cell, p, span);
                 } else if let Some(scope) = self.frame.holder(value) {
                     self.seed(cell, Origin::Stack(scope), span);

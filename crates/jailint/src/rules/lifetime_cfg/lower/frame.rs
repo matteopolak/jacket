@@ -151,11 +151,14 @@ impl Frame {
 
     /// The scope that holds the storage of `p`, where that is in this frame.
     pub(super) fn scope(&self, places: &Places, p: usize) -> Option<ScopeId> {
-        (self.locals.get(&places.paths[p].0.0).copied()).filter(|_| !places.unresolved(p))
-    }
+        if places.unresolved(p) {
+            return None;
+        }
 
-    pub(super) fn is_parameter(&self, address: Val) -> bool {
-        self.parameters.contains(&address)
+        let root = places.paths[p].0.0;
+
+        (self.locals.get(&root).copied())
+            .or_else(|| self.parameters.contains(&root).then_some(PARAMETERS))
     }
 
     /// Whether what is stored at `p` can be read after this procedure returns.

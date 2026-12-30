@@ -271,3 +271,23 @@ warning[temp_storage_escape]: `return_temporary` holds temporary storage, which 
     |
     = help: copy it first (`copy_string`) so it outlives the reset
     = note: see https://jacket.matteopolak.com/lint-rules/temp_storage_escape
+
+warning[returned_local_address]: this returns the data of the local `named.name.data`, which is gone once the procedure returns
+   --> tests/lint/pointer_lifetime/resources/bad.jai:186:12
+    |
+186 |     return .{ data = named.name.data, count = named.count };
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |                      --------------- stack storage borrowed here
+    |
+    = help: return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill
+    = note: see https://jacket.matteopolak.com/lint-rules/returned_local_address
+
+warning[returned_local_address]: this returns the address of the local `bytes`, which is gone once the procedure returns
+   --> tests/lint/pointer_lifetime/resources/bad.jai:190:12
+    |
+190 |     return bytes;
+    |            ^^^^^
+    |            ----- stack storage borrowed here
+    |
+    = help: return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill
+    = note: see https://jacket.matteopolak.com/lint-rules/returned_local_address

@@ -176,3 +176,16 @@ retain_returned_temporary :: () {
 }
 
 lib :: #library "c";
+
+Named :: struct {
+    count: int;
+    name: [16] u8;
+}
+
+view_of_parameter_member :: (named: Named) -> string {
+    return .{ data = named.name.data, count = named.count };
+}
+
+view_of_parameter :: (bytes: [16] u8) -> [] u8 {
+    return bytes;
+}
