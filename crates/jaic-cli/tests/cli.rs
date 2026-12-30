@@ -405,7 +405,7 @@ fn timings_report_phases() {
     let dir = TempDir::new("cli-timings");
     let source = dir.join("timed.jai");
 
-    std::fs::write(&source, "main :: () {}\nanswer :: #run 6 * 7;\n").unwrap();
+    std::fs::write(&source, "main :: () {}\nanswer :: #run sum(3);\nsum :: (n: int) -> int { t := 0; for 1..n t += it; return t; }\n").unwrap();
     let stderr = |extra: &[&str]| {
         let output = test_support::jaic!()
             .arg("-check")
@@ -473,7 +473,7 @@ fn phase_rows_say_where_the_time_went() {
     let dir = TempDir::new("cli-timings-summary");
     let source = dir.join("timed.jai");
 
-    std::fs::write(&source, "main :: () {}\nanswer :: #run 6 * 7;\n").unwrap();
+    std::fs::write(&source, "main :: () {}\nanswer :: #run sum(3);\nsum :: (n: int) -> int { t := 0; for 1..n t += it; return t; }\n").unwrap();
     let stderr = |flag: &str| {
         let output = test_support::jaic!()
             .arg(&source)

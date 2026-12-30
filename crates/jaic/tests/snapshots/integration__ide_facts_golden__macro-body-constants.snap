@@ -67,7 +67,7 @@ tests/compiler/regressions/macro-body-constants.jai:782..784 Entity(E(it@tests/c
 tests/compiler/regressions/macro-body-constants.jai:801..802 Entity(E(a@tests/compiler/regressions/macro-body-constants.jai:683)) Array(s64) decl=false
 tests/compiler/regressions/macro-body-constants.jai:803..806 Entity(E(sum@tests/compiler/regressions/macro-body-constants.jai:740)) s64 decl=false
 tests/compiler/regressions/macro-body-constants.jai:810..812 Entity(E(it@tests/compiler/regressions/macro-body-constants.jai:383)) s64 decl=false
-tests/compiler/regressions/macro-body-constants.jai:819..825 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/macro-body-constants.jai:819..825 Procs([P(assert@stdlib/Basic/scalar.jai#1), P(assert@stdlib/Basic/scalar.jai#2)]) (compile-time entity) decl=false
 tests/compiler/regressions/macro-body-constants.jai:826..829 Entity(E(sum@tests/compiler/regressions/macro-body-constants.jai:740)) s64 decl=false
 ## scopes (8)
 tests/compiler/regressions/macro-body-constants.jai:453..638 S(tests/compiler/regressions/macro-body-constants.jai:453..638)
@@ -82,7 +82,7 @@ tests/compiler/regressions/macro-body-constants.jai:803..812 S(tests/compiler/re
 IdeCall { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 754, end: 770 }, candidates: [P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)], chosen: P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 754, end: 770 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Array(s64))) }, IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 754, end: 770 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(Code)) }, IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 754, end: 770 }, param: 2, named: false, variadic: false, spread: false, ty: Some(T(For_Flags)) }] }
 IdeCall { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 775, end: 792 }, candidates: [P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)], chosen: P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 775, end: 792 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Array(s64))) }, IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 775, end: 792 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(Code)) }, IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 775, end: 792 }, param: 2, named: false, variadic: false, spread: false, ty: Some(T(For_Flags)) }] }
 IdeCall { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 797, end: 813 }, candidates: [P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)], chosen: P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 797, end: 813 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Array(s64))) }, IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 797, end: 813 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(Code)) }, IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 797, end: 813 }, param: 2, named: false, variadic: false, spread: false, ty: Some(T(For_Flags)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 819, end: 836 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 826, end: 835 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 819, end: 836 }, candidates: [P(assert@stdlib/Basic/scalar.jai#1), P(assert@stdlib/Basic/scalar.jai#2)], chosen: P(assert@stdlib/Basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 826, end: 835 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
 ## expansions (7)
 IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 327, end: 341 }, kind: If, texts: ["false", "true"], detail: "", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
 IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 487, end: 501 }, kind: If, texts: ["false", "true"], detail: "", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
@@ -90,7 +90,7 @@ IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constant
 IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 754, end: 770 }, kind: Macro, texts: ["DO_POINTER :: cast(bool) ((for a sum += it;) & .POINTER);\n\nit_index: s32;\n\n#if DO_POINTER {\n    it: *T;\n} else {\n    it: T;\n}\n\nit_index = -1;\nwhile it_index < (for a sum += it;).count - 1 {\n    it_index += 1;\n\n    #if DO_POINTER {\n        it = *(for a sum += it;).data[it_index];\n    } else {\n        it = (for a sum += it;).data[it_index];\n    }\n\n    sum += it;\n}"], detail: "for_expansion", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
 IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 775, end: 792 }, kind: Macro, texts: ["DO_POINTER :: cast(bool) ((for *a it.* += 1;) & .POINTER);\n\nit_index: s32;\n\n#if DO_POINTER {\n    it: *T;\n} else {\n    it: T;\n}\n\nit_index = -1;\nwhile it_index < (for *a it.* += 1;).count - 1 {\n    it_index += 1;\n\n    #if DO_POINTER {\n        it = *(for *a it.* += 1;).data[it_index];\n    } else {\n        it = (for *a it.* += 1;).data[it_index];\n    }\n\n    it.* += 1;\n}"], detail: "for_expansion", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
 IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 797, end: 813 }, kind: Macro, texts: ["DO_POINTER :: cast(bool) ((for a sum += it;) & .POINTER);\n\nit_index: s32;\n\n#if DO_POINTER {\n    it: *T;\n} else {\n    it: T;\n}\n\nit_index = -1;\nwhile it_index < (for a sum += it;).count - 1 {\n    it_index += 1;\n\n    #if DO_POINTER {\n        it = *(for a sum += it;).data[it_index];\n    } else {\n        it = (for a sum += it;).data[it_index];\n    }\n\n    sum += it;\n}"], detail: "for_expansion", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
-IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 819, end: 836 }, kind: Macro, texts: ["if !(sum == 15) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
+IdeExpansion { span: Span { file: tests/compiler/regressions/macro-body-constants.jai, start: 819, end: 836 }, kind: Macro, texts: ["if !(sum == 15) context.assertion_failed((#caller_location), \"\");"], detail: "assert", output: "", literal: None, effects: IdeEffects { clock_at: None, process: false, environment: false, ran: None, timed_out: false, too_much_output: false } }
 ## skipped (0)
 ## static_branches (4)
 tests/compiler/regressions/macro-body-constants.jai:327..366 true
@@ -197,10 +197,9 @@ E(it@tests/compiler/regressions/macro-body-constants.jai:383)
 E(it_index@tests/compiler/regressions/macro-body-constants.jai:307)
 E(sum@tests/compiler/regressions/macro-body-constants.jai:740)
 E(v@tests/compiler/regressions/macro-body-constants.jai:659)
-## used_imports (3)
+## used_imports (2)
 (S(File), 0)
 (S(Module), 0)
-(S(Module), 1)
 ## receivers (6)
 tests/compiler/regressions/macro-body-constants.jai:443..448 *Array(s64)
 tests/compiler/regressions/macro-body-constants.jai:528..532 *Array(s64)
@@ -247,7 +246,7 @@ tests/compiler/regressions/macro-body-constants.jai:725..730 [Value(T(Array(s64)
 tests/compiler/regressions/macro-body-constants.jai:754..770 Some(P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192))
 tests/compiler/regressions/macro-body-constants.jai:775..792 Some(P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192))
 tests/compiler/regressions/macro-body-constants.jai:797..813 Some(P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192))
-tests/compiler/regressions/macro-body-constants.jai:819..836 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/macro-body-constants.jai:819..836 Some(P(assert@stdlib/Basic/scalar.jai#2))
 ## for_expansions (3)
 tests/compiler/regressions/macro-body-constants.jai:754..757 Some([P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)])
 tests/compiler/regressions/macro-body-constants.jai:775..778 Some([P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)])
@@ -282,5 +281,5 @@ tests/compiler/regressions/macro-body-constants.jai:692..695 E(int@-)
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (1)
-P(main@tests/compiler/regressions/macro-body-constants.jai:650) blocks=16 places=24 aliases=0 ranges=15 comparisons=4 casts=0 globals=2 owners=4 context=0
+P(main@tests/compiler/regressions/macro-body-constants.jai:650) blocks=16 places=20 aliases=0 ranges=15 comparisons=4 casts=0 globals=2 owners=4 context=1
 ## addr_taken (0)

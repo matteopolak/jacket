@@ -50,14 +50,18 @@ fn a_breakpoint_in_a_standard_library_procedure_stops_there() {
     let scalar = repo_file("stdlib/Basic/scalar.jai");
     let (child, mut client) = session("library_std.jai");
 
-    // `if c >= #char "a" && c <= #char "z" return c - 32;` in `to_upper`.
-    break_in(&mut client, &scalar, 175);
+    let source = std::fs::read_to_string(&scalar).unwrap();
+    let to_upper = source.find("\nto_upper ::").unwrap() + 1;
+    // The first line of its body.
+    let at = source[..to_upper].lines().count() as u64 + 2;
+
+    break_in(&mut client, &scalar, at);
     client.ok("configurationDone", json!({}));
     assert_eq!(client.event("stopped")["body"]["reason"], "breakpoint");
 
     let (name, line, path) = top(&mut client);
 
-    assert_eq!((name.as_str(), line), ("to_upper", 175));
+    assert_eq!((name.as_str(), line), ("to_upper", at));
     assert_eq!(std::fs::canonicalize(path).unwrap(), scalar);
 
     client.ok(

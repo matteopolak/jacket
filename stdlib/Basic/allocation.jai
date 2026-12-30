@@ -186,6 +186,12 @@ Initialize :: (memory: *$T) {
 }
 
 #scope_module
+// `check_element_alignment` for a type of any alignment.
+check_type_alignment :: (memory: *$T) #expand {
+    check_element_alignment(memory);
+    #if align_of(T) <= 16 assert_text(cast(u64) memory % align_of(T) == 0, "the allocator returned storage that is not aligned as far as its type needs");
+}
+
 // Sets `count` consecutive elements to their defaults. Numbers, booleans and pointers default to all
 // zero bytes, so those are cleared in one `memset` instead of one `Initialize` call per element.
 initialize_elements :: (memory: *$T, count: s64) {
@@ -224,7 +230,7 @@ New :: ($T: Type, $initialize := true, $initialized := true #deprecated "use ini
     memory := cast(*T) alloc(size_of(T));
 
     assert(memory != null);
-    check_element_alignment(memory, always = true);
+    check_type_alignment(memory);
     #if initialize && initialized Initialize(memory);
 
     return memory;

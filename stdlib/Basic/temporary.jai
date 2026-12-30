@@ -147,7 +147,7 @@ temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size
     if mode == .FREE return null;
 
     if mode != .ALLOCATE && mode != .RESIZE {
-        assert(mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP, "unsupported temporary allocator mode");
+        assert_text(mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP, "unsupported temporary allocator mode");
         return null;
     }
 
@@ -240,7 +240,7 @@ free_pages_down_to :: (ts: *Temporary_Storage_Paged_Alloc, page: *Overflow_Page)
     while ts.overflow_pages != page {
         top := ts.overflow_pages;
 
-        assert(top != null, "invalid temporary storage mark");
+        assert_text(top != null, "invalid temporary storage mark");
         ts.overflow_pages = top.next;
         allocator := top.allocator;
 

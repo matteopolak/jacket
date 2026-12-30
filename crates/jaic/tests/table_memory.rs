@@ -16,7 +16,7 @@ fn entities_and_scopes_hold_little_beyond_what_they_contain() {
 
     std::fs::write(
         &entry,
-        "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n",
+        "#import \"Basic\";\nmain :: () { print(\"% %\\n\", \"hi\", 1); }\n",
     )
     .unwrap();
     options.import_paths = vec![stdlib.clone()];

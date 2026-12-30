@@ -17,14 +17,27 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
     // assert(count > 0, "count must be positive, got %", count);
     // ```
     // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-2022-01-20-game-engine-programming-animation-file-format, 0:55:05], [@jblow-stream-2021-07-02-making-thing, 0:36:28]
-    assert :: (arg: bool, message := "", args: ..Any, loc := #caller_location) #no_debug #expand {
+    assert :: (arg: bool, message: string, args: ..Any, loc := #caller_location) #no_debug #expand {
         if !arg assert_helper(message, ..args, loc = loc);
+    } @AssertsArgument
+
+    // Like the first overload, with no message.
+    assert :: (arg: bool, loc := #caller_location) #no_debug #expand {
+        if !arg context.assertion_failed(loc, "");
     } @AssertsArgument
 } else {
     // Does nothing: asserts are compiled out, and the arguments are not evaluated.
     // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-2022-01-20-game-engine-programming-animation-file-format, 0:55:05], [@jblow-stream-2021-07-02-making-thing, 0:36:28]
     assert :: (#discard arg: bool, #discard message := "", #discard args: ..Any, #discard loc := #caller_location) #expand {} @AssertsArgument
 }
+
+#scope_module
+// Like `assert`, with a message written as it is, not formatted. What every program links (the allocators) and what most
+// use (arrays) checks with this, so that a program that prints nothing is not built with the formatting code.
+assert_text :: (arg: bool, message: string, loc := #caller_location) #no_debug #expand {
+    #if ENABLE_ASSERT if !arg context.assertion_failed(loc, message);
+} @AssertsArgument
+#scope_export
 
 // Writes the formatted text to standard output, or standard error when requested.
 // Returns the number of bytes written. Formatting uses the same argument grammar

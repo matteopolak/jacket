@@ -51,7 +51,7 @@ impl FileSystem for Epoch {
 }
 
 
-const HELLO: &str = "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n";
+const HELLO: &str = "#import \"Basic\";\nmain :: () { print(\"hello %\\n\", 1); }\n";
 
 /// Replaces each `FuncId(n)` and `GlobalId(n)` in `text` by the key of what it numbers, so two
 /// compiles that numbered things in another order list the same.

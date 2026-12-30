@@ -47,14 +47,14 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
     if mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP return null;
 
     if mode == .CREATE_HEAP {
-        assert_helper("this target's Default_Allocator has no heaps; check get_capabilities for .CREATE_HEAP before create_heap");
+        context.assertion_failed(#location, "this target's Default_Allocator has no heaps; check get_capabilities for .CREATE_HEAP before create_heap");
 
         return null;
     }
 
     // Not `assert`: that is declared under Basic's `ENABLE_ASSERT`, and a program can compute that argument
     // with a `#run` that allocates through this allocator.
-    assert_helper("unsupported C fallback allocator mode");
+    context.assertion_failed(#location, "unsupported C fallback allocator mode");
 
     return null;
 }
@@ -131,7 +131,7 @@ untag :: (contents: *void) {
 
 // The caller handed over something that is not a live block. Nothing is released; it gets the report and null.
 refuse_foreign_pointer :: () -> *void {
-    if ENABLE_ASSERTS assert_helper("Default_Allocator received an invalid pointer or source extent");
+    if ENABLE_ASSERTS context.assertion_failed(#location, "Default_Allocator received an invalid pointer or source extent");
 
     return null;
 }

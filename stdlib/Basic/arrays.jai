@@ -18,7 +18,7 @@
 // Sources: [@jblow-2015-05-06-replacing-printf, 0:08:23], [@jblow-stream-2024-10-05-vrholio, 0:25:04], [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020, 1:47:23]
 array_reserve :: inline (array: *[..] $T, desired_items: s64) {
     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
-    check_element_alignment(array.data, always = true);
+    check_type_alignment(array.data);
 }
 
 // The untyped form of `array_reserve`, for code that only knows the element size in bytes.
@@ -38,7 +38,7 @@ array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_si
     assert(desired_items <= 0x7fffffffffffffff / element_size);
     memory := allocator_call(array.allocator, .RESIZE, desired_items * element_size, array.allocated * element_size, array.data);
 
-    assert(memory != null, "array allocation failed");
+    assert_text(memory != null, "array allocation failed");
     array.data = memory;
     array.allocated = desired_items;
 } @GrowsArray
@@ -559,7 +559,7 @@ array_resize :: (array: *[] $T, new_count: s64, $initialize := true) {
 
     memory := cast(*T) realloc(array.data, new_count * size_of(T), array.count * size_of(T));
 
-    assert(memory != null || size_of(T) == 0, "array allocation failed");
+    assert_text(memory != null || size_of(T) == 0, "array allocation failed");
     check_element_alignment(memory);
     #if initialize if new_count > array.count initialize_elements(memory + array.count, new_count - array.count);
     array.data = memory;
@@ -650,7 +650,7 @@ own_borrowed_elements :: (array: *Resizable_Array, desired_items: s64, element_s
     assert(capacity <= 0x7fffffffffffffff / element_size);
     memory := allocator_call(array.allocator, .ALLOCATE, capacity * element_size, 0, null);
 
-    assert(memory != null, "array allocation failed");
+    assert_text(memory != null, "array allocation failed");
     memcpy(memory, array.data, array.count * element_size);
     array.data = memory;
     array.allocated = capacity;

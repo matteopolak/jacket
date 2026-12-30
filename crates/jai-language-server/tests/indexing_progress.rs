@@ -94,9 +94,18 @@ fn progress_counts_entries_and_never_goes_back() {
             "jacket.toml",
             "[project]\nentry = [\"a.jai\", \"b.jai\", \"c.jai\"]\n",
         ),
-        ("a.jai", "a :: () {}\nmain :: () { a(); }\n"),
-        ("b.jai", "b :: () {}\nmain :: () { b(); }\n"),
-        ("c.jai", "c :: () {}\nmain :: () { c(); }\n"),
+        (
+            "a.jai",
+            "#import \"Basic\";\na :: () { print(\"%\\n\", 1); }\nmain :: () { a(); }\n",
+        ),
+        (
+            "b.jai",
+            "#import \"Basic\";\nb :: () { print(\"%\\n\", 1); }\nmain :: () { b(); }\n",
+        ),
+        (
+            "c.jai",
+            "#import \"Basic\";\nc :: () { print(\"%\\n\", 1); }\nmain :: () { c(); }\n",
+        ),
     ]);
 
     assert_eq!(

@@ -106,7 +106,7 @@ fn a_warm_build_takes_the_bodies_its_first_build_kept() {
 
     std::fs::write(
         dir.join("program.jai"),
-        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n",
+        "#import \"Basic\";\nmain :: () { print(\"hello %\\n\", 1); }\n",
     )
     .unwrap();
 
@@ -137,9 +137,9 @@ fn a_library_reached_through_a_link_keeps_its_bodies_for_another_program() {
 
     let program = |text: &str| std::fs::write(dir.join("program.jai"), text).unwrap();
 
-    program("#import \"Basic\";\nmain :: () { print(\"one\\n\"); }\n");
+    program("#import \"Basic\";\nmain :: () { print(\"one %\\n\", 1); }\n");
     run_in(&dir, &cache, &["-check"], Some(&link));
-    program("#import \"Basic\";\nOTHER :: 1;\nmain :: () { print(\"two\\n\"); }\n");
+    program("#import \"Basic\";\nOTHER :: 1;\nmain :: () { print(\"two %\\n\", 2); }\n");
 
     let (hits, _) = run_in(&dir, &cache, &["-check"], Some(&link));
 

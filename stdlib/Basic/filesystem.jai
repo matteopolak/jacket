@@ -77,7 +77,7 @@ sleep_milliseconds :: (milliseconds: s32) {
     remaining.tv_sec = milliseconds / 1000;
     remaining.tv_nsec = cast(type_of(remaining.tv_nsec)) (milliseconds % 1000) * 1000000;
     while Posix_Api_Time.nanosleep(*remaining, *remaining) != 0 {
-        assert(Posix_Api_Errno.errno() == cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EINTR, "nanosleep failed");
+        assert_text(Posix_Api_Errno.errno() == cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EINTR, "nanosleep failed");
     }
 }
 

@@ -325,3 +325,37 @@ main :: () { info := type_info(Described); }"
 
     assert!(!file.has_lines());
 }
+
+/// Allocates, fills arrays and writes plain text, with all their checks, and formats nothing.
+const FORMATS_NOTHING: &str = r#"
+    #import "Basic";
+    main :: () {
+        values: [..] int;
+        array_add(*values, 3);
+        array_reserve(*values, 100);
+        array_free(values);
+        value := New(int);
+        free(value);
+        text := copy_string("text");
+        free(text);
+        scratch := talloc(8);
+        reset_temporary_storage();
+        write_string("done\n");
+    }
+"#;
+
+#[test]
+fn a_program_that_formats_nothing_is_not_built_with_the_formatter() {
+    for program in ["main :: () {}", FORMATS_NOTHING] {
+        let compiler = compile(program);
+        let formatting: Vec<&str> = compiler
+            .pr
+            .iter()
+            .filter(|(_, proc)| proc.body_state == BodyState::Done)
+            .map(|(_, proc)| proc.name.as_str())
+            .filter(|name| ["assert_helper", "tprint", "print_to_builder"].contains(name))
+            .collect();
+
+        assert_eq!(formatting, [""; 0], "{program}");
+    }
+}

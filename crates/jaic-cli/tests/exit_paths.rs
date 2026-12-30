@@ -18,7 +18,7 @@ main :: () {}
 
 const EXITS: &str = r#"
 #import "Basic";
-main :: () { print("from the program"); exit(7); }
+main :: () { print("from the %", "program"); exit(7); }
 "#;
 
 const WRONG: &str = r#"main :: () { x: int = "no"; }"#;

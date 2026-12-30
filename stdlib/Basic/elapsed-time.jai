@@ -19,7 +19,7 @@
 
             published, previous := compare_and_swap(*elapsed_state, cast(s32) 1, ready);
 
-            assert(published && previous == 1, "elapsed-time initialization state corrupted");
+            assert_text(published && previous == 1, "elapsed-time initialization state corrupted");
             if ready == 3 return time_failure_nan("elapsed-time origin query failed");
 
             return 0;
@@ -28,7 +28,7 @@
         while state != 2 {
             if state == 3 return time_failure_nan("elapsed-time origin is unavailable");
             if context.handling_assertion_failure return time_quiet_nan();
-            assert(state == 1, "elapsed-time initialization state corrupted");
+            assert_text(state == 1, "elapsed-time initialization state corrupted");
             initializing, state = compare_and_swap(*elapsed_state, cast(s32) 2, cast(s32) 2);
         }
 
