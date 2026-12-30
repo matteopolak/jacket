@@ -545,3 +545,18 @@ fn a_report_stored_while_a_document_is_pulled_asks_the_client_to_fetch_again() {
         "{told:?}"
     );
 }
+
+#[test]
+fn a_struct_that_compile_time_code_described_too_early_has_no_error() {
+    // The table made for the size of `Sized` reaches `Holder` through `Plain`, before `Sized` is
+    // laid out.
+    let session = test_support::lsp::open(
+        "#import \"Basic\";\n#import \"Compiler\";\n\ncount_types :: () -> int {\n    found := 0;\n    for get_type_table()  found += 1;\n    return found;\n}\n\nPlain :: struct {\n    later: *Holder;\n}\n\nSized :: struct {\n    data: [#run min(count_types(), 4)] u8;\n}\n\nHolder :: struct {\n    inner: Sized;\n}\n\nmain :: () {\n    plain: Plain;\n    holder: Holder;\n    print(\"% %\\n\", size_of(Holder), plain.later);\n}\n",
+    );
+    let found = session.diagnostics(&test_support::lsp::uri()).unwrap();
+
+    assert!(
+        found.iter().all(|d| !d.message.contains("contains itself")),
+        "{found:?}"
+    );
+}

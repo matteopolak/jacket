@@ -138,6 +138,7 @@ impl Compiler {
         let frame = self.ide_enter(Owner::Layout(s));
 
         crate::stats::STRUCT_LAYOUTS.bump();
+        let misses = self.epochs.in_progress_misses;
         let result = self.layout_struct_inner(s);
 
         self.ide_leave(frame);
@@ -150,13 +151,18 @@ impl Compiler {
             // A name or module member nothing declares yet fails again until a declaration appears; any other
             // failure is only kept for the editor, which reuses it until something changes. A lookup that
             // may not expand pending items (`lookup_without_expansion`) misses names those items declare,
-            // so what it fails on says nothing about the layout once they are expanded.
-            if self.ed.counts_scope_changes()
-                || (!self.epochs.lookup_without_expansion
-                    && matches!(
-                        error.code,
-                        Code::UnknownIdentifier | Code::UnknownModuleMember
-                    ))
+            // so what it fails on says nothing about the layout once they are expanded. Neither does
+            // what it reached while that was being made (`get_type_table()` in the size of a member
+            // describes the structs that hold it).
+            let may_succeed_later = self.epochs.in_progress_misses != misses;
+
+            if !may_succeed_later
+                && (self.ed.counts_scope_changes()
+                    || (!self.epochs.lookup_without_expansion
+                        && matches!(
+                            error.code,
+                            Code::UnknownIdentifier | Code::UnknownModuleMember
+                        )))
             {
                 let epoch = self.layout_failure_epoch(s);
 
