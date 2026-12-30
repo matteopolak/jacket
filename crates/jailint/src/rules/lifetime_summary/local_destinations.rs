@@ -26,9 +26,9 @@ impl Resolver<'_> {
         }
 
         let stable = if let Some([source]) = self.writes.get(&slot).map(Vec::as_slice) {
-            self.private_pointer(*source, &mut Seen::default())
+            self.private_pointer(*source)
         } else {
-            self.private_pointer(root.0, &mut Seen::default())
+            self.private_pointer(root.0)
         };
 
         if projections.first() != Some(&Projection::Deref) || !stable {
@@ -74,34 +74,15 @@ impl Resolver<'_> {
             })
     }
 
-    fn private_pointer(&self, value: Val, seen: &mut Seen) -> bool {
-        if seen.len() >= 24 || !seen.insert(value) {
-            return false;
-        }
+    /// Whether `value` is certainly the address of something in this frame.
+    fn private_pointer(&self, value: Val) -> bool {
+        let defs = self.settled(value);
 
-        let Some(defs) = self.values.get(&value) else {
-            return false;
-        };
-        let valid = !defs.is_empty()
+        !defs.is_empty()
             && defs.iter().all(|def| match def {
                 Def::Address(_) => true,
                 Def::Borrow(p) => self.local_fixed_array(*p),
-                Def::Copy(v) => self.private_pointer(*v, seen),
-                Def::Load(p, _)
-                    if self.owned.contains(&self.places.root_of(*p))
-                        && !self.exposed.contains(p) =>
-                {
-                    self.writes
-                        .get(p)
-                        .is_some_and(|writes| match writes.as_slice() {
-                            [v] => self.private_pointer(*v, seen),
-                            _ => false,
-                        })
-                }
                 _ => false,
-            });
-
-        seen.remove(value);
-        valid
+            })
     }
 }

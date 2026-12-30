@@ -1,6 +1,6 @@
 //! An aggregate's storage fields can have different return origins.
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root,
+    Def, Event, Guard, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root,
     Selector, Step, Summary, TypeId, TypeKind, Val, value,
 };
 use crate::rules::lifetime_summary::Seen;
@@ -372,13 +372,6 @@ impl Resolver<'_> {
             let mut origin = None;
 
             for source in sources {
-                if self
-                    .return_guard(*source, all, &mut Seen::default())?
-                    .is_some()
-                {
-                    return None;
-                }
-
                 let path = self.trace(*source, all, &mut Seen::default(), depth + 1)?;
 
                 if origin.as_ref().is_some_and(|old| old != &path) {
@@ -576,99 +569,12 @@ impl Resolver<'_> {
 }
 
 impl Resolver<'_> {
-    pub(super) fn return_guard(
-        &self,
-        v: Val,
-        all: &Procs,
-        visiting: &mut Seen,
-    ) -> Option<Option<(usize, u64)>> {
-        if !visiting.insert(v) {
-            return None;
-        }
-
-        if let Some(cast) = self.address_casts.get(&v).filter(|c| c.to_pointer) {
-            let original =
-                self.integer_address_source(cast.source, all, &mut Seen::default(), 0)?;
-            let guard = self.return_guard(original, all, visiting);
-
-            visiting.remove(v);
-
-            return guard;
-        }
-
-        let mut guard = None;
-
-        for def in self.values.get(&v)? {
-            let next = match def {
-                Def::Load(p, _) => {
-                    if !self.places.paths[*p].1.is_empty() {
-                        None
-                    } else if let Some(writes) = self.writes.get(p) {
-                        let [value] = writes.as_slice() else {
-                            return None;
-                        };
-                        self.return_guard(*value, all, visiting)?
-                    } else {
-                        None
-                    }
-                }
-                Def::Copy(value) => self.return_guard(*value, all, visiting)?,
-                Def::Resize(_, args) => {
-                    if args.first()?.constant == Some(0) {
-                        None
-                    } else {
-                        self.mode_guard(args.first()?, u64::from(!self.allocation_mode.get()), all)?
-                    }
-                }
-                Def::Call(callee, args, index) => {
-                    let summary = all.get(callee)?;
-                    let (_, condition) = if self.allocation_mode.get() {
-                        summary
-                            .allocations
-                            .get(index)
-                            .or_else(|| summary.returns.get(index))?
-                    } else {
-                        summary
-                            .allocations
-                            .get(index)
-                            .filter(|(_, g)| {
-                                g.is_some_and(|(f, c)| {
-                                    args.iter().any(|a| a.formal == f && a.constant == Some(c))
-                                })
-                            })
-                            .or_else(|| summary.returns.get(index))?
-                    };
-
-                    if let Some((formal, expected)) = condition {
-                        self.mode_guard(args.iter().find(|a| a.formal == *formal)?, *expected, all)?
-                    } else {
-                        None
-                    }
-                }
-                Def::Indirect(callee, args, index) => {
-                    self.indirect_return(*callee, args, *index, all, &mut Seen::default(), 0)?;
-                    None
-                }
-                Def::Address(_) | Def::Borrow(_) | Def::Parameter(_) => None,
-            };
-
-            if guard.is_some() && next != guard {
-                return None;
-            }
-
-            guard = next;
-        }
-
-        visiting.remove(v);
-        Some(guard)
-    }
-
     pub(super) fn mode_guard(
         &self,
         mode: &LifetimeArgument,
         expected: u64,
         all: &Procs,
-    ) -> Option<Option<(usize, u64)>> {
+    ) -> Option<Guard> {
         if let Some(actual) = mode.constant {
             return (actual == expected).then_some(None);
         }
@@ -779,9 +685,9 @@ impl Resolver<'_> {
                     })
                     .or_insert(element);
                 let path = self
-                    .trace(value, all, &mut Seen::default(), 0)
-                    .filter(|p| self.result_carries_storage(*ty, p))
-                    .filter(|p| {
+                    .guarded_trace(value, all, &mut Seen::default(), 0)
+                    .filter(|(p, _)| self.result_carries_storage(*ty, p))
+                    .filter(|(p, _)| {
                         matches!(
                             p.root,
                             Root::Parameter(_)
@@ -793,8 +699,7 @@ impl Resolver<'_> {
                                 | Root::Watermark
                                 | Root::Until(_)
                         )
-                    })
-                    .zip(self.return_guard(value, all, &mut Seen::default()));
+                    });
 
                 returns
                     .entry(*index)
@@ -850,11 +755,10 @@ impl Resolver<'_> {
                 }
 
                 let path = self
-                    .trace(value, all, &mut Seen::default(), 0)
-                    .filter(|p| {
+                    .guarded_trace(value, all, &mut Seen::default(), 0)
+                    .filter(|(p, _)| {
                         !matches!(p.root, Root::Local(_)) && self.result_carries_storage(*ty, p)
-                    })
-                    .zip(self.return_guard(value, all, &mut Seen::default()));
+                    });
 
                 allocations
                     .entry(*index)

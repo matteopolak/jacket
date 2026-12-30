@@ -3,36 +3,45 @@ use super::{Def, LifetimeArgument, Path, Procs, Resolver, Root, Selector, Val, v
 use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
-    pub(in crate::rules) fn stored_address(&self, value: Val, seen: &mut Seen) -> Option<usize> {
-        if seen.len() >= 24 || !seen.insert(value) {
-            return None;
-        }
+    /// The definitions of the value that `value` is a copy of, behind copies and the variables
+    /// that are written once and that nothing else can write.
+    pub(super) fn settled(&self, mut value: Val) -> &[Def<'_>] {
+        // A longer chain is a loop that copies a variable to itself.
+        for _ in 0..24 {
+            let defs = self.values.get(&value).map_or(&[][..], Vec::as_slice);
 
-        let defs = self.values.get(&value)?;
-        let mut result = None;
-
-        for def in defs {
-            let p = match def {
-                Def::Address(p) => *p,
-                Def::Copy(v) => self.stored_address(*v, seen)?,
-                Def::Load(p, _) => {
-                    let [v] = self.writes.get(p)?.as_slice() else {
-                        return None;
-                    };
-                    self.stored_address(*v, seen)?
-                }
-                _ => return None,
+            value = match *defs {
+                [Def::Copy(source)] => source,
+                [Def::Load(place, _)] => match self.written_once(place) {
+                    Some(source) => source,
+                    None => return defs,
+                },
+                _ => return defs,
             };
-
-            if result.is_some_and(|old| old != p) {
-                return None;
-            }
-
-            result = Some(p);
         }
 
-        seen.remove(value);
-        result
+        &[]
+    }
+
+    /// The only value the local `place` ever holds.
+    fn written_once(&self, place: usize) -> Option<Val> {
+        let [value] = self.writes.get(&place)?.as_slice() else {
+            return None;
+        };
+
+        (self.owned.contains(&self.places.root_of(place)) && !self.exposed.contains(&place))
+            .then_some(*value)
+    }
+
+    /// The place whose address `value` is.
+    pub(in crate::rules) fn stored_address(&self, value: Val) -> Option<usize> {
+        let [Def::Address(place), more @ ..] = self.settled(value) else {
+            return None;
+        };
+
+        more.iter()
+            .all(|def| matches!(def, Def::Address(other) if other == place))
+            .then_some(*place)
     }
 
     pub(super) fn swap_effect(
@@ -158,34 +167,16 @@ impl Resolver<'_> {
         }
     }
 
+    /// The array and the selector of the element a call returned as `value`.
     pub(crate) fn element(&self, value: Val, all: &Procs) -> Option<(Path, Selector)> {
-        self.element_inner(value, all, &mut Seen::default())
-    }
-
-    fn element_inner(&self, v: Val, all: &Procs, seen: &mut Seen) -> Option<(Path, Selector)> {
-        if seen.len() >= 24 || !seen.insert(v) {
+        let [Def::Call(callee, args, index)] = self.settled(value) else {
             return None;
-        }
+        };
+        let (path, key) = all.get(callee)?.elements.get(index)?;
 
-        let defs = self.values.get(&v)?;
-
-        match defs.as_slice() {
-            [Def::Call(callee, args, index)] => {
-                let (path, key) = all.get(callee)?.elements.get(index)?;
-
-                Some((
-                    self.substitute(path, args, all, &mut Seen::default(), 0)?,
-                    self.selector_actual(*key, args, all),
-                ))
-            }
-            [Def::Copy(source)] => self.element_inner(*source, all, seen),
-            [Def::Load(place, _)] => {
-                let [source] = self.writes.get(place)?.as_slice() else {
-                    return None;
-                };
-                self.element_inner(*source, all, seen)
-            }
-            _ => None,
-        }
+        Some((
+            self.substitute(path, args, all, &mut Seen::default(), 0)?,
+            self.selector_actual(*key, args, all),
+        ))
     }
 }

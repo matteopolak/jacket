@@ -273,11 +273,14 @@ impl Site {
     }
 }
 
+/// The value of a parameter that something depends on.
+pub(super) type Guard = Option<(usize, u64)>;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Effect {
     pub target: Path,
     pub kind: Kind,
-    pub guard: Option<(usize, u64)>,
+    pub guard: Guard,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -300,18 +303,18 @@ pub(super) struct Summary {
     pub normal_return: Option<bool>,
     pub may: HashMap<Effect, Vec<Site>>,
     pub guaranteed: HashMap<Effect, Vec<Site>>,
-    pub returns: HashMap<usize, (Path, Option<(usize, u64)>)>,
+    pub returns: HashMap<usize, (Path, Guard)>,
     pub may_returns: HashSet<usize>,
     pub may_return_fields: HashSet<(usize, Vec<Step>)>,
     pub return_fields: HashMap<(usize, Vec<Step>), Path>,
-    pub allocations: HashMap<usize, (Path, Option<(usize, u64)>)>,
+    pub allocations: HashMap<usize, (Path, Guard)>,
     pub changes_allocator: bool,
     pub observable: observable::Observable,
     pub pushes_context: bool,
     pub ordering: Option<Ordering>,
     pub rounded_address: Option<usize>,
     pub adjusted_returns: HashSet<usize>,
-    pub allocation_effects: HashSet<(Root, Option<(usize, u64)>)>,
+    pub allocation_effects: HashSet<(Root, Guard)>,
     pub elements: HashMap<usize, (Path, Selector)>,
     /// Fields of parameters that every normal return leaves holding another parameter.
     pub retains: HashMap<Path, usize>,
@@ -403,7 +406,7 @@ pub(super) struct Resolver<'a> {
     rounded_address_base: Option<usize>,
     comparisons: std::cell::OnceCell<HashMap<Val, &'a jaic::ide::lifetimes::LifetimeComparison>>,
     return_cuts: std::cell::RefCell<HashMap<usize, bool>>,
-    return_contracts: HashMap<usize, (Path, Option<(usize, u64)>)>,
+    return_contracts: HashMap<usize, (Path, Guard)>,
     compiler: &'a Compiler,
     body: &'a LifetimeBody,
     core: std::rc::Rc<prepared::Core<'a>>,
@@ -425,13 +428,6 @@ impl Resolver<'_> {
     }
 
     pub(super) fn value(&self, v: Val, summaries: &Procs) -> Option<Path> {
-        if self
-            .return_guard(v, summaries, &mut Seen::default())?
-            .is_some()
-        {
-            return None;
-        }
-
         self.trace(v, summaries, &mut Seen::default(), 0)
     }
 
@@ -648,7 +644,7 @@ impl Resolver<'_> {
             return self.location(p, all, visiting, depth + 1);
         }
 
-        if let Some(p) = self.stored_address(v, &mut Seen::default()) {
+        if let Some(p) = self.stored_address(v) {
             return self.location(p, all, visiting, depth + 1);
         }
 

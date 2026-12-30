@@ -1,11 +1,12 @@
 //! Storage provenance of checked values and selected allocation results.
 use super::{
-    ArrayKind, Def, Event, Kind, Path, Procs, Projection, Resolver, Root, Step, TypeKind, Val,
-    value,
+    ArrayKind, Def, Event, Guard, Kind, Path, Procs, Projection, Resolver, Root, Step, TypeKind,
+    Val, value,
 };
 use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
+    /// Where `v` certainly comes from, whatever any argument is.
     pub(super) fn trace(
         &self,
         v: Val,
@@ -13,6 +14,18 @@ impl Resolver<'_> {
         visiting: &mut Seen,
         depth: usize,
     ) -> Option<Path> {
+        self.guarded_trace(v, summaries, visiting, depth)
+            .and_then(|(path, guard)| guard.is_none().then_some(path))
+    }
+
+    /// Where `v` certainly comes from when a parameter has the value of the guard.
+    pub(super) fn guarded_trace(
+        &self,
+        v: Val,
+        summaries: &Procs,
+        visiting: &mut Seen,
+        depth: usize,
+    ) -> Option<(Path, Guard)> {
         if depth > 24 || !visiting.insert(v) {
             return None;
         }
@@ -24,11 +37,11 @@ impl Resolver<'_> {
                 &mut Seen::default(),
                 depth + 1,
             )?;
-            let path = self.trace(original, summaries, visiting, depth + 1);
+            let origin = self.guarded_trace(original, summaries, visiting, depth + 1);
 
             visiting.remove(v);
 
-            return path;
+            return origin;
         }
 
         let defs = self.values.get(&v)?;
@@ -40,6 +53,15 @@ impl Resolver<'_> {
                 continue;
             }
 
+            let mut guard = None;
+            // An origin that depends on a parameter hands its condition on.
+            let mut follow = |source, visiting: &mut Seen| {
+                let (path, condition) =
+                    self.guarded_trace(source, summaries, visiting, depth + 1)?;
+
+                guard = condition;
+                Some(path)
+            };
             let path = match def {
                 Def::Parameter(formal) => Path::from(Root::Parameter(*formal)),
                 Def::Address(p) => {
@@ -80,7 +102,7 @@ impl Resolver<'_> {
                 Def::Borrow(p) => self
                     .location(*p, summaries, visiting, depth + 1)?
                     .append(&[Step::Storage])?,
-                Def::Copy(v) => self.trace(*v, summaries, visiting, depth + 1)?,
+                Def::Copy(v) => follow(*v, visiting)?,
                 Def::Load(p, ty) => {
                     if let Some((formal, _)) = self.params.get(p) {
                         if self.exposed.contains(p)
@@ -105,9 +127,9 @@ impl Resolver<'_> {
                         && self.write_sources.contains_key(p)
                     {
                         let source = self.load_sources.get(&v)?;
-                        self.trace(*source, summaries, visiting, depth + 1)?
+                        follow(*source, visiting)?
                     } else if let Some(source) = self.stored_load(v, summaries) {
-                        self.trace(source, summaries, visiting, depth + 1)?
+                        follow(source, visiting)?
                     } else if self.rewritten_local_field(*p, summaries) {
                         // What was loaded may be any of the values stored there, not what the
                         // field holds now.
@@ -119,7 +141,7 @@ impl Resolver<'_> {
                         let [v] = writes.as_slice() else {
                             return None;
                         };
-                        self.trace(*v, summaries, visiting, depth + 1)?
+                        follow(*v, visiting)?
                     } else {
                         let path = self.location(*p, summaries, visiting, depth + 1)?;
 
@@ -132,7 +154,7 @@ impl Resolver<'_> {
                 }
                 Def::Call(callee, args, i) => {
                     let summary = summaries.get(callee)?;
-                    let (path, guard) = if self.allocation_mode.get() {
+                    let (path, condition) = if self.allocation_mode.get() {
                         summary
                             .allocations
                             .get(i)
@@ -149,13 +171,10 @@ impl Resolver<'_> {
                             .or_else(|| summary.returns.get(i))?
                     };
 
-                    if guard.is_some_and(|(formal, constant)| {
-                        args.iter()
-                            .find(|a| a.formal == formal)
-                            .and_then(|a| a.constant)
-                            .is_some_and(|c| c != constant)
-                    }) {
-                        return None;
+                    if let Some((formal, expected)) = condition {
+                        let mode = args.iter().find(|a| a.formal == *formal)?;
+
+                        guard = self.mode_guard(mode, *expected, summaries)?;
                     }
 
                     let mut path = path.clone();
@@ -172,6 +191,8 @@ impl Resolver<'_> {
                     if mode.constant == Some(0)
                         || self.allocation_mode.get() && mode.constant.is_none()
                     {
+                        guard = self.mode_guard(mode, 0, summaries)?;
+
                         if let Some(root) = self.context.indirect.get(callee).and_then(|s| s.root())
                         {
                             Path::from(root)
@@ -180,20 +201,22 @@ impl Resolver<'_> {
                                 .unwrap_or(Path::from(Root::Heap))
                         }
                     } else {
-                        if mode.constant.is_some_and(|c| c != 1) {
-                            return None;
-                        }
+                        let resized = self.mode_guard(mode, 1, summaries)?;
+                        let path = follow(value(args.get(3)?)?, visiting)?;
 
-                        self.trace(value(args.get(3)?)?, summaries, visiting, depth + 1)?
+                        guard = guard.or(resized);
+                        path
                     }
                 }
             };
 
-            if result.as_ref().is_some_and(|old| old != &path) {
+            let origin = Some((path, guard));
+
+            if result.is_some() && result != origin {
                 return None;
             }
 
-            result = Some(path);
+            result = origin;
         }
 
         visiting.remove(v);

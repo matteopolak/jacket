@@ -304,7 +304,7 @@ impl Resolver<'_> {
             }
         }
 
-        if let Some(p) = self.stored_address(value, &mut Seen::default())
+        if let Some(p) = self.stored_address(value)
             && self.places.types.get(&p) == Some(&target)
         {
             return Some(p);

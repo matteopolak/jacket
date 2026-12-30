@@ -5,7 +5,7 @@ use jaic::ide::lifetimes::{LifetimeEvent as Event, LifetimeOperand};
 use jaic::sema::{Compiler, ProcId};
 
 use super::{Cx, Places, Procedure, contains};
-use crate::rules::lifetime_summary::{Resolver, Seen, Summaries};
+use crate::rules::lifetime_summary::{Resolver, Summaries};
 
 pub(super) fn exposed<'a>(
     cx: &Cx<'a>,
@@ -47,7 +47,7 @@ pub(super) fn exposed<'a>(
                         .iter()
                         .all(|&p| writes_known(cx.compiler, summaries, p, arg.formal));
             let found: Vec<_> = (resolver.object(arg).into_iter())
-                .chain(resolver.stored_address(value, &mut Seen::default()))
+                .chain(resolver.stored_address(value))
                 .map(|p| places.import(&resolver.places, p))
                 .collect();
 

@@ -85,7 +85,7 @@ impl Resolver<'_> {
         let (Some(v), Some(viewed)) = (value(arg), types.pointee(arg.ty)) else {
             return None;
         };
-        let p = self.stored_address(v, &mut Seen::default())?;
+        let p = self.stored_address(v)?;
         let held = self.places.types.get(&p).copied().or_else(|| {
             self.places.paths[p]
                 .1

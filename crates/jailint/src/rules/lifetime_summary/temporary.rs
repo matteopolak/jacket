@@ -263,7 +263,7 @@ impl Resolver<'_> {
                     .types
                     .pointee(arg.ty)
                     .filter(|ty| *ty == jaic::types::TypeId::VOID)
-                    .and_then(|_| self.stored_address(value(arg)?, &mut Seen::default()))
+                    .and_then(|_| self.stored_address(value(arg)?))
                     .or_else(|| self.object(arg))?;
 
                 self.materialize(&Path {
