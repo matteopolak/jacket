@@ -4869,7 +4869,7 @@
       "dependencies": [],
       "negative": {
         "check": "`#system_library` has no flag `nonsense`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
-        "code": "library-flag"
+        "code": "directive-flag"
       }
     },
     {

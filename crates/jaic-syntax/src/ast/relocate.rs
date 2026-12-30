@@ -255,7 +255,6 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
 
             self.args(&mut import.params);
             self.opt_ident(&mut import.name);
-            self.idents(&mut import.flags);
 
             if let Some(filter) = &mut import.using {
                 self.filter(filter);

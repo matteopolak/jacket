@@ -479,3 +479,109 @@ fn every_name_of_a_parameter_group_gets_what_the_group_writes() {
         assert_eq!(param.notes.len(), 1);
     }
 }
+
+/// Every directive refuses a flag it does not take and offers the one that was misspelled.
+#[test]
+fn directives_take_only_their_own_flags() {
+    use crate::diagnostics::Code;
+
+    for (src, message, near) in [
+        (
+            "main :: () { x := #code,bogus 1; }",
+            "`#code` has no flag `bogus`; its flags are `null`, `typed` and `no_block`",
+            None,
+        ),
+        (
+            "main :: () { x := #code,typd 1; }",
+            "`#code` has no flag `typd`; its flags are `null`, `typed` and `no_block`",
+            Some("typed"),
+        ),
+        (
+            "#run,stalable f();",
+            "`#run` has no flag `stalable`; its flags are `stallable` and `host`",
+            Some("stallable"),
+        ),
+        (
+            "x := #run,hots f();",
+            "`#run` has no flag `hots`; its flags are `stallable` and `host`",
+            Some("host"),
+        ),
+        (
+            "U :: #type,distnct u32;",
+            "`#type` has no flag `distnct`; its flags are `distinct` and `isa`",
+            Some("distinct"),
+        ),
+        (
+            "#import,flie \"x.jai\";",
+            "`#import` has no flag `flie`; its flags are `file`, `dir` and `string`",
+            Some("file"),
+        ),
+        (
+            "#load,file \"x.jai\";",
+            "`#load` has no flag `file`; it takes none",
+            None,
+        ),
+        (
+            "#assert,stalable(true);",
+            "`#assert` has no flag `stalable`; its only flag is `stallable`",
+            Some("stallable"),
+        ),
+        (
+            "main :: () { #insert,scop(s) c; }",
+            "`#insert` has no flag `scop`; its flags are `scope` and `internal`",
+            Some("scope"),
+        ),
+        (
+            "s :: #string,crr END\nbody\nEND;",
+            "`#string` has no flag `crr`; its only flag is `cr`",
+            Some("cr"),
+        ),
+        (
+            "l :: #library,no_dl \"l\";",
+            "`#library` has no flag `no_dl`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
+            Some("no_dll"),
+        ),
+    ] {
+        let error = crate::parser::parse_file(crate::source::FileId(0), src).expect_err(src);
+
+        assert_eq!(error.code, Code::DirectiveFlag, "{src}");
+        assert_eq!(error.message, message, "{src}");
+        assert_eq!(
+            error
+                .suggestions()
+                .first()
+                .and_then(|s| s.replacements().next())
+                .map(|(_, text)| text),
+            near,
+            "{src}"
+        );
+    }
+}
+
+/// Parentheses after a flag are the operand of the directive, unless the flag takes one itself.
+#[test]
+fn a_flag_without_an_operand_leaves_the_parentheses_to_the_directive() {
+    let ExprKind::Run {
+        flags,
+        body,
+    } = value("x := #run,stallable(f());").kind
+    else {
+        panic!()
+    };
+
+    assert_eq!(flags[0].name.as_str(), "stallable");
+    assert!(matches!(*body, RunBody::Expr(ref e) if matches!(e.kind, ExprKind::Call { .. })));
+}
+
+/// `#code,null` is whole: what follows it in an argument list is the next argument.
+#[test]
+fn an_argument_after_the_empty_code_is_not_a_flag() {
+    let ExprKind::Call {
+        args, ..
+    } = value("x := f(#code,null,typed, #code,null, null);").kind
+    else {
+        panic!()
+    };
+
+    assert_eq!(args.len(), 4);
+}

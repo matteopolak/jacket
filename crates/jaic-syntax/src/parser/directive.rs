@@ -9,6 +9,7 @@ use crate::ast::{
     ScopeValue, Stmt, StmtKind, TypeModifier, UnknownDirective,
 };
 use crate::diagnostics::Code;
+use crate::directive_flags;
 use crate::lexer::{P, Tok};
 use crate::macros::raw_enum;
 
@@ -65,9 +66,6 @@ impl Directive {
 pub(super) fn directive_starts_expr(name: &str) -> bool {
     Directive::from_name(name).is_some_and(Directive::starts_expr)
 }
-
-/// The flags of `#library` and `#system_library`, written after a comma.
-const LIBRARY_FLAGS: &[&str] = &["system", "no_dll", "no_static_library", "link_always"];
 
 impl Parser<'_> {
     pub(super) fn parse_directive_expr(&mut self, name: &str) -> PResult<Expr> {
@@ -200,19 +198,27 @@ impl Parser<'_> {
         ))
     }
 
-    /// Flags written directly after a directive, with no space before the comma.
-    pub(super) fn parse_directive_flags(&mut self) -> PResult<Vec<DirectiveFlag>> {
+    /// The flags written directly after `#directive`, with no space before the comma.
+    pub(super) fn parse_directive_flags(&mut self, directive: &str) -> PResult<Vec<DirectiveFlag>> {
         let mut flags = Vec::new();
 
-        // `#run,stallable`: no space on either side of the comma (`#code,null, loc := ...` has an argument).
+        // `#run,stallable`: a comma with a space after it begins a flag only when a flag of the
+        // directive follows (`#type, distinct u64`, but `#file, line`).
         while self.at(P::Comma)
             && self.span().start == self.prev_span().end
-            && matches!(self.tok_at(1), Tok::Ident(_))
-            && (self.token_at(1).span.start == self.span().end || self.at_known_flag())
+            && let Some(word) = self.kw_at(1)
+            && (self.token_at(1).span.start == self.span().end
+                || directive_flags::find(directive, word).is_some())
         {
             self.bump();
             let name = self.ident("as a directive flag")?;
-            let arg = if self.at(P::LParen) && self.span().start == self.prev_span().end {
+            let Some(flag) = self.check_directive_flag(directive, name)? else {
+                continue;
+            };
+            let arg = if flag.operand
+                && self.at(P::LParen)
+                && self.span().start == self.prev_span().end
+            {
                 self.bump();
                 let arg = if self.at(P::RParen) {
                     None
@@ -230,17 +236,34 @@ impl Parser<'_> {
                 name,
                 arg,
             });
+
+            if flag.last {
+                break;
+            }
         }
 
         Ok(flags)
     }
 
-    /// The identifier after the comma is a flag name that may be spaced out (`#type, distinct u64`).
-    fn at_known_flag(&self) -> bool {
-        matches!(
-            self.kw_at(1),
-            Some("distinct" | "isa" | "file" | "dir" | "string" | "stallable" | "scope")
-        )
+    /// The flag `name` of `#directive`. One it does not take is an error, which the editor keeps
+    /// beside the rest of the statement (`None`).
+    fn check_directive_flag(
+        &mut self,
+        directive: &str,
+        name: Ident,
+    ) -> PResult<Option<directive_flags::Flag>> {
+        let flag = directive_flags::find(directive, name.name.as_str());
+
+        if flag.is_none() {
+            let error = directive_flags::unknown(directive, name.name.as_str(), name.span);
+
+            match self.recovery.as_mut() {
+                Some(errors) => errors.push(error),
+                None => return Err(error),
+            }
+        }
+
+        Ok(flag)
     }
 
     fn parse_run(&mut self) -> PResult<Expr> {
@@ -251,7 +274,7 @@ impl Parser<'_> {
     pub(super) fn parse_run_with(&mut self, allow_stmt: bool) -> PResult<Expr> {
         let start = self.bump();
         let flags = self
-            .parse_directive_flags()?
+            .parse_directive_flags("run")?
             .into_iter()
             .map(|f| f.name)
             .collect();
@@ -302,7 +325,7 @@ impl Parser<'_> {
 
     fn parse_code(&mut self) -> PResult<Expr> {
         let start = self.bump();
-        let flags = self.parse_directive_flags()?;
+        let flags = self.parse_directive_flags("code")?;
         let body = if flags.iter().any(|flag| flag.name.name.as_str() == "null") {
             // `#code,null`: the empty code value.
             CodeBody::Null(mk(ExprKind::Null, start))
@@ -384,7 +407,7 @@ impl Parser<'_> {
 
     fn parse_insert_expr(&mut self) -> PResult<Expr> {
         let start = self.bump();
-        let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags()?);
+        let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags("insert")?);
         let replacements = self.parse_insert_replacements()?;
 
         self.reject_replacements_after_the_code()?;
@@ -517,7 +540,7 @@ impl Parser<'_> {
         let start = self.bump();
         let mut modifier = TypeModifier::Plain;
 
-        for flag in self.parse_directive_flags()? {
+        for flag in self.parse_directive_flags("type")? {
             match flag.name.name.as_str() {
                 "distinct" => modifier = TypeModifier::Distinct,
                 "isa" => modifier = TypeModifier::Isa,
@@ -728,23 +751,15 @@ impl Parser<'_> {
 
         if self.flags_before_string_ahead() {
             while self.eat(P::Comma) {
-                flags.push(self.ident("as a directive flag")?);
-            }
-        }
+                let flag = self.ident("as a directive flag")?;
 
-        if DirectiveKind::of(sym.as_str()).is_library()
-            && let Some(flag) = flags
-                .iter()
-                .find(|f| !LIBRARY_FLAGS.contains(&f.name.as_str()))
-        {
-            return Err(crate::diagnostics::Diagnostic::new(
-                crate::diagnostics::Code::LibraryFlag,
-                flag.span,
-                format!(
-                    "`#{sym}` has no flag `{}`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
-                    flag.name
-                ),
-            ));
+                // A directive that does not exist is the error, not its flags.
+                if !crate::lexicon::is_directive(sym.as_str())
+                    || self.check_directive_flag(sym.as_str(), flag)?.is_some()
+                {
+                    flags.push(flag);
+                }
+            }
         }
 
         // `#jaic_type long_double`: a jaic extension type, named by a bare identifier.

@@ -199,11 +199,7 @@ pub fn prepare(
 
         // The expression that holds an expression's import uses it, and removing the directive
         // from the middle of the expression would leave the rest of it behind.
-        if !imp.params.is_empty()
-            || !imp.flags.is_empty()
-            || imp.using.is_some()
-            || imp.is_expression()
-        {
+        if !imp.params.is_empty() || imp.using.is_some() || imp.is_expression() {
             continue;
         }
 

@@ -750,8 +750,8 @@ catalog! {
             "not all control paths return a value";
         BinaryIntegerMinusPointer = "binary-integer-minus-pointer", Error,
             "a pointer cannot be subtracted from an integer";
-        LibraryFlag = "library-flag", Error,
-            "`#library` has no flag `<name>`";
+        DirectiveFlag = "directive-flag", Error,
+            "`#<directive>` has no flag `<name>`";
         TypeInfoNonePlacement = "type-info-none-placement", Error,
             "`#type_info_none` goes on a struct or a procedure, not on a variable or a member";
         CallBeforeLaterOverload = "call-before-later-overload", Error,

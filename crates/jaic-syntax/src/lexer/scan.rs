@@ -1335,7 +1335,7 @@ impl<'a> Lexer<'a> {
 
         let (escape_percent, cr) = (header.escape_percent, header.cr);
         let src = self.src;
-        let tag = &src[header.tag];
+        let tag = &src[header.tag.clone()];
 
         // Body starts on the next line; only whitespace may follow the name.
         while matches!(self.src.get(self.at), Some(b' ' | b'\t' | b'\r')) {
@@ -1407,7 +1407,7 @@ impl<'a> Lexer<'a> {
                 self.at += indent + tag.len();
                 self.newline = true;
 
-                return Ok(body);
+                return header.check_flags(self.file, self.text).map(|()| body);
             }
 
             self.at = line_end + 1;

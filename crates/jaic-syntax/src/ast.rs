@@ -916,8 +916,6 @@ pub struct Import {
     pub program_params_start: Option<usize>,
     /// `Name :: #import "X"` binds a namespace instead of importing names.
     pub name: Option<Ident>,
-    /// `using,only(...)` / `#import,except` style flags, kept raw.
-    pub flags: Vec<Ident>,
     /// `using,except(x) Name :: #import "X";`
     pub using: Option<UsingFilter>,
     pub span: Span,

@@ -3,6 +3,8 @@
 use std::ops::Range;
 
 use super::scan::word_end;
+use crate::diagnostics::Diagnostic;
+use crate::source::{FileId, Span};
 
 /// Terminators that name a language, matched case-insensitively. Editors highlight a
 /// here-string ending in one of these as that language. The editor grammars are generated
@@ -53,11 +55,27 @@ pub(super) struct Header {
     pub escape_percent: bool,
     /// `,cr`: the body's line endings are `\r\n`.
     pub cr: bool,
+    /// The first flag `#string` does not take.
+    pub unknown: Option<Range<usize>>,
     /// The terminator's byte range in the source; empty when there is none.
     pub tag: Range<usize>,
     /// Where the header ends: just after the terminator word. The name may be on a later
     /// line than `#string`; the rest of its own line must be blank.
     pub end: usize,
+}
+
+impl Header {
+    /// The error for a flag `#string` does not take, which `text` of `file` holds.
+    pub(super) fn check_flags(&self, file: FileId, text: &str) -> Result<(), Diagnostic> {
+        match &self.unknown {
+            Some(flag) => Err(crate::directive_flags::unknown(
+                "string",
+                &text[flag.clone()],
+                Span::new(file, flag.start, flag.end),
+            )),
+            None => Ok(()),
+        }
+    }
 }
 
 fn blanks(src: &[u8], mut at: usize) -> usize {
@@ -109,7 +127,7 @@ fn word(src: &[u8], at: usize) -> usize {
 
 /// Reads the flags and the terminator from `at`, just after `#string`.
 pub(super) fn header(src: &[u8], mut at: usize) -> Header {
-    let (mut escape_percent, mut cr) = (false, false);
+    let (mut escape_percent, mut cr, mut unknown) = (false, false, None);
 
     loop {
         at = gap(src, at);
@@ -128,7 +146,12 @@ pub(super) fn header(src: &[u8], mut at: usize) -> Header {
         } else {
             let end = word(src, at);
 
-            cr |= &src[at..end] == b"cr";
+            if &src[at..end] == b"cr" {
+                cr = true;
+            } else if at < end {
+                unknown.get_or_insert(at..end);
+            }
+
             at = end;
         }
     }
@@ -138,6 +161,7 @@ pub(super) fn header(src: &[u8], mut at: usize) -> Header {
     Header {
         escape_percent,
         cr,
+        unknown,
         tag: at..end,
         end,
     }

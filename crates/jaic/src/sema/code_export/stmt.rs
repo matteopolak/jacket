@@ -586,15 +586,6 @@ impl Exporter<'_> {
                 rec.str("name", name.as_bytes())
                     .int(SyntaxKey::ImportKind, kind)
                     .str(
-                        SyntaxKey::Flags,
-                        import
-                            .flags
-                            .iter()
-                            .map(|flag| format!(",{}", flag.name))
-                            .collect::<String>()
-                            .as_bytes(),
-                    )
-                    .str(
                         SyntaxKey::Alias,
                         import
                             .name

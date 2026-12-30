@@ -882,6 +882,13 @@ pub const DIRECTIVES: &[Directive] = &[
     },
 ];
 
+/// Whether the compiler knows `#name`.
+pub(crate) fn is_directive(name: &str) -> bool {
+    DIRECTIVES
+        .binary_search_by_key(&name, |directive| directive.name)
+        .is_ok()
+}
+
 /// The value of `#char` applied to the string `bytes`: the code point of a one-character
 /// string, or the byte of a one-byte string that is not text. `None` for any other length.
 ///

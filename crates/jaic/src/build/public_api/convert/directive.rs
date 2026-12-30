@@ -103,7 +103,6 @@ impl Convert<'_, '_> {
 
         self.word("#import");
         let kind = self.int_attribute(at, SyntaxKey::ImportKind)?;
-        let flags = self.flag_names(at, SyntaxKey::Flags)?;
         let path: Arc<str> = self.text(at, ty, "name")?.into();
 
         self.word(&super::quote_bytes(path.as_bytes()));
@@ -142,7 +141,6 @@ impl Convert<'_, '_> {
             module_params_present: module != 0 || program != 0,
             program_params_start,
             name,
-            flags,
             using,
             span: self.since(start),
         })

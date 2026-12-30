@@ -299,19 +299,10 @@ impl Parser<'_> {
     /// The terminating `;` is left to the caller.
     pub(super) fn parse_import(&mut self, name: Option<Ident>, start: Span) -> PResult<Stmt> {
         self.bump();
-        let mut flags = Vec::new();
-        let mut kind = None;
-
-        for flag in self.parse_directive_flags()? {
-            match flag.name.name.as_str() {
-                "file" | "dir" | "string" => kind = Some(flag.name.name.as_str()),
-                _ => flags.push(flag.name),
-            }
-        }
-
+        let kind = self.parse_directive_flags("import")?.pop();
         let (text, _) = self.directive_string("after `#import`")?;
         let text: Arc<str> = String::from_utf8_lossy(&text).into();
-        let source = match kind {
+        let source = match kind.map(|flag| flag.name.name.as_str()) {
             Some("file") => ImportSource::File(text),
             Some("dir") => ImportSource::Dir(text),
             Some("string") => ImportSource::String(text),
@@ -339,7 +330,6 @@ impl Parser<'_> {
                 module_params_present: groups != 0,
                 program_params_start,
                 name,
-                flags,
                 using: None,
                 span,
             })),
@@ -350,7 +340,7 @@ impl Parser<'_> {
     fn parse_load(&mut self) -> PResult<Stmt> {
         let start = self.bump();
 
-        self.parse_directive_flags()?;
+        self.parse_directive_flags("load")?;
         let (path, span) = self.directive_string("after `#load`")?;
 
         self.end_stmt("after `#load`")?;
@@ -385,7 +375,7 @@ impl Parser<'_> {
 
     fn parse_insert_stmt(&mut self) -> PResult<Stmt> {
         let start = self.bump();
-        let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags()?);
+        let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags("insert")?);
         let replacements = self.parse_insert_replacements()?;
 
         self.reject_replacements_after_the_code()?;
@@ -423,16 +413,8 @@ impl Parser<'_> {
 
         self.assert_cond_has_body = false;
 
-        // `#assert,stallable(cond)`: checks run synchronously, so the flag changes nothing. Its
-        // name is taken alone: the parentheses after it are the condition, not a flag argument.
-        if self.at(P::Comma)
-            && self.span().start == self.prev_span().end
-            && self.kw_at(1) == Some("stallable")
-            && self.token_at(1).span.start == self.span().end
-        {
-            self.bump();
-            self.bump();
-        }
+        // `#assert,stallable(cond)`: checks run synchronously, so the flag changes nothing.
+        self.parse_directive_flags("assert")?;
 
         // `#assert(cond, "message")`: the call-like form, told apart by the comma inside the
         // parentheses. Deciding up front (rather than trying it and rewinding) keeps nested
@@ -682,7 +664,7 @@ impl Parser<'_> {
             span: start,
         };
         let flags = self
-            .parse_directive_flags()?
+            .parse_directive_flags(sym.as_str())?
             .into_iter()
             .map(|flag| flag.name)
             .collect();

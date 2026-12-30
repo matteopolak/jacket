@@ -10,6 +10,7 @@ pub mod move_alloc;
 pub mod ast;
 pub mod citations;
 pub mod diagnostics;
+mod directive_flags;
 pub mod doc_comments;
 pub mod docs;
 pub mod few;
