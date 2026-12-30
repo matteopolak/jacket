@@ -28,7 +28,11 @@ pub(super) fn marked(low: usize, len: usize) -> bool {
     !unsafe { __asan_region_is_poisoned(low as *const u8, len) }.is_null()
 }
 
-#[cfg(all(test, not(asan), any(target_os = "macos", target_os = "linux")))]
+#[cfg(all(
+    test,
+    not(asan),
+    any(target_os = "macos", target_os = "linux", windows)
+))]
 pub(super) fn marked(_low: usize, _len: usize) -> bool {
     false
 }

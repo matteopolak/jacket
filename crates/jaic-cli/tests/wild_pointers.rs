@@ -1,6 +1,6 @@
 //! A wild pointer in compile-time code fails the compile with an error instead of killing jaic.
 #![cfg(all(
-    any(target_os = "macos", target_os = "linux"),
+    any(target_os = "macos", target_os = "linux", windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 

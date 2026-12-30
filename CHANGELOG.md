@@ -39,6 +39,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - Two files of a module can `#load` the same file; the second load is skipped.
 - A variable of a polymorphic procedure type gets the same clear error in a procedure as at file scope.
 - A struct in a C variadic call on Windows arm64 is passed where the callee reads it.
+- On Windows, a bad memory access in `#run` is reported at its line instead of ending the compiler.
 
 #### Bindings
 

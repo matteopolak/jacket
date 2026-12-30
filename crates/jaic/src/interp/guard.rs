@@ -16,14 +16,15 @@
 //! Nothing notes where a load or store runs; `code/fault.rs` finds the op that faulted from the
 //! address and the registers in the `Fault`.
 //!
-//! Only SIGSEGV and SIGBUS on macOS and Linux (x86-64, arm64) are recovered; elsewhere
-//! `guarded` just runs the closure and a fault is reported by `crash.rs` and ends the process.
+//! Only SIGSEGV and SIGBUS on macOS and Linux, and access violations and failed page reads on
+//! Windows, are recovered, on x86-64 and arm64; elsewhere `guarded` just runs the closure and a
+//! fault is reported by `crash.rs` and ends the process.
 #![allow(unsafe_code)]
 
 /// A memory access that faulted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Fault {
-    /// The address the access used.
+    /// The address the access used, or `NO_ADDRESS`.
     pub address: u64,
     /// Whether it was a store, when the processor says.
     pub write: Option<bool>,
@@ -32,21 +33,35 @@ pub(crate) struct Fault {
     pub registers: [u64; REGISTERS],
 }
 
+/// The address an x86-64 processor's fault has when the access was at one that no memory can have.
+pub(crate) const NO_ADDRESS: u64 = if cfg!(windows) {
+    u64::MAX
+} else {
+    0
+};
+
 /// The most general registers a supported processor has.
 pub(crate) const REGISTERS: usize = 31;
 
 #[cfg(all(
-    any(target_os = "macos", target_os = "linux"),
+    any(target_os = "macos", target_os = "linux", windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 mod imp {
     use std::cell::Cell;
     use std::ffi::c_void;
 
+    #[cfg(windows)]
+    use windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS;
+
     use super::{Fault, REGISTERS};
 
     /// Words `guard_run` saves.
-    const SAVED: usize = 24;
+    const SAVED: usize = if cfg!(all(windows, target_arch = "x86_64")) {
+        30
+    } else {
+        24
+    };
 
     #[repr(C)]
     struct Guard {
@@ -128,7 +143,7 @@ mod imp {
         )
     }
 
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(all(not(windows), target_arch = "x86_64"))]
     #[unsafe(naked)]
     unsafe extern "C" fn guard_run(
         _regs: *mut [u64; SAVED],
@@ -156,7 +171,7 @@ mod imp {
     }
 
     /// Entered with the pointer to the saved registers in `rdi`.
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(all(not(windows), target_arch = "x86_64"))]
     #[unsafe(naked)]
     unsafe extern "C" fn recover(_regs: *mut [u64; SAVED]) -> ! {
         core::arch::naked_asm!(
@@ -169,6 +184,76 @@ mod imp {
             "mov rsp, [rdi + 48]",
             "mov eax, 1",
             "jmp [rdi + 56]",
+        )
+    }
+
+    /// Windows also preserves `rdi`, `rsi` and `xmm6` to `xmm15`, and a callee may write the 32
+    /// bytes above its return address.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[unsafe(naked)]
+    unsafe extern "C" fn guard_run(
+        _regs: *mut [u64; SAVED],
+        _f: extern "C" fn(*mut c_void),
+        _data: *mut c_void,
+    ) -> u64 {
+        core::arch::naked_asm!(
+            "mov [rcx], rbx",
+            "mov [rcx + 8], rbp",
+            "mov [rcx + 16], r12",
+            "mov [rcx + 24], r13",
+            "mov [rcx + 32], r14",
+            "mov [rcx + 40], r15",
+            "lea rax, [rsp + 8]",
+            "mov [rcx + 48], rax",
+            "mov rax, [rsp]",
+            "mov [rcx + 56], rax",
+            "mov [rcx + 64], rdi",
+            "mov [rcx + 72], rsi",
+            "movups [rcx + 80], xmm6",
+            "movups [rcx + 96], xmm7",
+            "movups [rcx + 112], xmm8",
+            "movups [rcx + 128], xmm9",
+            "movups [rcx + 144], xmm10",
+            "movups [rcx + 160], xmm11",
+            "movups [rcx + 176], xmm12",
+            "movups [rcx + 192], xmm13",
+            "movups [rcx + 208], xmm14",
+            "movups [rcx + 224], xmm15",
+            "sub rsp, 40",
+            "mov rcx, r8",
+            "call rdx",
+            "add rsp, 40",
+            "xor eax, eax",
+            "ret",
+        )
+    }
+
+    /// Entered with the pointer to the saved registers in `rcx`.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[unsafe(naked)]
+    unsafe extern "C" fn recover(_regs: *mut [u64; SAVED]) -> ! {
+        core::arch::naked_asm!(
+            "mov rbx, [rcx]",
+            "mov rbp, [rcx + 8]",
+            "mov r12, [rcx + 16]",
+            "mov r13, [rcx + 24]",
+            "mov r14, [rcx + 32]",
+            "mov r15, [rcx + 40]",
+            "mov rsp, [rcx + 48]",
+            "mov rdi, [rcx + 64]",
+            "mov rsi, [rcx + 72]",
+            "movups xmm6, [rcx + 80]",
+            "movups xmm7, [rcx + 96]",
+            "movups xmm8, [rcx + 112]",
+            "movups xmm9, [rcx + 128]",
+            "movups xmm10, [rcx + 144]",
+            "movups xmm11, [rcx + 160]",
+            "movups xmm12, [rcx + 176]",
+            "movups xmm13, [rcx + 192]",
+            "movups xmm14, [rcx + 208]",
+            "movups xmm15, [rcx + 224]",
+            "mov eax, 1",
+            "jmp [rcx + 56]",
         )
     }
 
@@ -246,7 +331,8 @@ mod imp {
     }
 
     /// If the thread has a guard, record the fault and arrange for the interrupted context to
-    /// resume in `recover`. `context` is the `ucontext_t` the kernel passed the handler.
+    /// resume in `recover`. `context` is the `ucontext_t` the kernel passed the handler, on
+    /// Windows the `EXCEPTION_POINTERS`.
     pub(crate) fn redirect(address: usize, context: *mut c_void) -> bool {
         let guard = INNERMOST.with(Cell::get);
 
@@ -276,6 +362,7 @@ mod imp {
     }
 
     /// The general registers the context holds, laid out as `set_resume` describes.
+    #[cfg(not(windows))]
     unsafe fn registers(context: *mut c_void) -> [u64; REGISTERS] {
         let count = if cfg!(target_arch = "aarch64") {
             REGISTERS
@@ -301,6 +388,44 @@ mod imp {
         }
 
         registers
+    }
+
+    #[cfg(windows)]
+    unsafe fn registers(context: *mut c_void) -> [u64; REGISTERS] {
+        // SAFETY: Windows passed the handler these pointers.
+        let context = unsafe { &*(*context.cast::<EXCEPTION_POINTERS>()).ContextRecord };
+
+        #[cfg(target_arch = "aarch64")]
+        {
+            // SAFETY: both sides of the union are the 31 registers.
+            unsafe { context.Anonymous.X }
+        }
+
+        #[cfg(target_arch = "x86_64")]
+        {
+            let held = [
+                context.Rax,
+                context.Rcx,
+                context.Rdx,
+                context.Rbx,
+                context.Rsp,
+                context.Rbp,
+                context.Rsi,
+                context.Rdi,
+                context.R8,
+                context.R9,
+                context.R10,
+                context.R11,
+                context.R12,
+                context.R13,
+                context.R14,
+                context.R15,
+            ];
+            let mut registers = [0; REGISTERS];
+
+            registers[..held.len()].copy_from_slice(&held);
+            registers
+        }
     }
 
     /// Make the context resume at `pc` with the first argument register holding `arg`; returns
@@ -402,10 +527,42 @@ mod imp {
             (Some(err & 2 != 0), sp)
         }
     }
+
+    #[cfg(windows)]
+    unsafe fn set_resume(pointers: *mut c_void, pc: usize, arg: usize) -> (Option<bool>, u64) {
+        // SAFETY: Windows passed the handler these pointers.
+        let (record, context) = unsafe {
+            let pointers = &*pointers.cast::<EXCEPTION_POINTERS>();
+
+            (&*pointers.ExceptionRecord, &mut *pointers.ContextRecord)
+        };
+
+        #[cfg(target_arch = "aarch64")]
+        let sp = {
+            context.Anonymous.Anonymous.X0 = arg as u64;
+            context.Pc = pc as u64;
+            context.Sp
+        };
+        #[cfg(target_arch = "x86_64")]
+        let sp = {
+            context.Rcx = arg as u64;
+            context.Rip = pc as u64;
+            context.Rsp
+        };
+
+        // What the first parameter says the access was: 0 a read, 1 a write, 8 a fetch.
+        let write = match record.ExceptionInformation[0] {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        };
+
+        (write, sp)
+    }
 }
 
 #[cfg(not(all(
-    any(target_os = "macos", target_os = "linux"),
+    any(target_os = "macos", target_os = "linux", windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 )))]
 mod imp {
@@ -415,21 +572,21 @@ mod imp {
         Ok(f())
     }
 
-    #[cfg(all(unix, any(target_os = "macos", target_os = "linux")))]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     pub(crate) fn redirect(_address: usize, _context: *mut std::ffi::c_void) -> bool {
         false
     }
 }
 
 pub(crate) use imp::guarded;
-// Only the signal handler of `crash.rs` redirects faults.
-#[cfg(all(unix, any(target_os = "macos", target_os = "linux")))]
+// Only the fault handler of `crash.rs` redirects faults.
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 pub(crate) use imp::redirect;
 
 #[cfg(all(
     test,
     all(
-        any(target_os = "macos", target_os = "linux"),
+        any(target_os = "macos", target_os = "linux", windows),
         any(target_arch = "x86_64", target_arch = "aarch64")
     )
 ))]

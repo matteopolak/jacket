@@ -5,7 +5,7 @@
 //! still hold it.
 use super::super::Interp;
 use super::super::addresses::AddressMap;
-use super::super::guard::Fault;
+use super::super::guard::{Fault, NO_ADDRESS};
 use super::op::{Code, Op};
 use crate::ir::{Ty, WideIntOp};
 use crate::program_memory::Registers;
@@ -86,10 +86,12 @@ impl Interp {
 
         // An x86-64 processor gives no address, and may not say it was a store, for one that no
         // memory can have.
-        if fault.address == 0 {
+        if fault.address == NO_ADDRESS {
             let top = host >> 47;
 
-            return top != 0 && top != (1 << 17) - 1;
+            if top != 0 && top != (1 << 17) - 1 {
+                return true;
+            }
         }
 
         fault.address.wrapping_sub(host) < access.bytes

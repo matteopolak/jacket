@@ -622,7 +622,8 @@ mod sys {
     use windows_sys::Win32::Storage::FileSystem::WriteFile;
     use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
     use windows_sys::Win32::System::Diagnostics::Debug::{
-        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
+        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH,
+        EXCEPTION_POINTERS,
     };
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcess, INFINITE, Sleep, TerminateProcess,
@@ -671,6 +672,16 @@ mod sys {
         };
 
         super::report_and_exit(what);
+
+        // As the signal handler does (see `guard.rs`).
+        if matches!(
+            record.ExceptionCode,
+            EXCEPTION_ACCESS_VIOLATION | EXCEPTION_IN_PAGE_ERROR
+        ) && super::super::guard::redirect(target, pointers.cast())
+        {
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
+
         EXCEPTION_CONTINUE_SEARCH
     }
 
