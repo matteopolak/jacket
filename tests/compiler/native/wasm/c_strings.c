@@ -15,6 +15,7 @@ unsigned long strtoul(const char *s, char **end, int base);
 void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
 #include "../../../../tools/native_libs/wasm/cxx/errno.h"
 #include "../../../../tools/native_libs/wasm/cxx/math.h"
+#include "../../../../tools/native_libs/wasm/cxx/stdio.h"
 
 static int by_value(const void *a, const void *b) {
     int x = *(const int *) a, y = *(const int *) b;
@@ -62,6 +63,12 @@ int c_strings_failures(int *first) {
     CHECK(padded[0] == 'a' && padded[1] == 'b' && padded[2] == 0 && padded[4] == 0 && padded[5] == 'x');
     strncpy(padded, "abcdef", 3);
     CHECK(padded[2] == 'c' && padded[3] == 0);
+
+    CHECK(snprintf(buffer, 16, " %.2f", 12.5) == 6 && strcmp(buffer, " 12.50") == 0);
+    CHECK(snprintf(buffer, 16, "%.1f deg", -0.04) == 8 && strcmp(buffer, "-0.0 deg") == 0);
+    CHECK(snprintf(buffer, 16, "%f", 9.9999999) == 9 && strcmp(buffer, "10.000000") == 0);
+    CHECK(snprintf(buffer, 16, "%.0f", 2.75) == 1 && strcmp(buffer, "3") == 0);
+    CHECK(snprintf(buffer, 4, "%.3f", 1.0625) == 5 && strcmp(buffer, "1.0") == 0);
 
     const char *path = "fonts/sans/regular.ttf";
     CHECK(strrchr(path, '/') == path + 10);

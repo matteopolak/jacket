@@ -1,6 +1,6 @@
-/* <stdio.h> for the freestanding wasm builds: `snprintf` for the conversions HarfBuzz formats
- * (%d %i %u %x %c %s %g and %%, with `h`, `l` and `ll`), and no streams: the wasm build writes no
- * diagnostics, so `printf` and `fprintf` write nothing. */
+/* <stdio.h> for the freestanding wasm builds: `snprintf` for the conversions HarfBuzz and Box2D format
+ * (%d %i %u %x %c %s %g %f and %%, with `h`, `l` and `ll`, and a precision for %f), and no streams: the
+ * wasm build writes no diagnostics, so `printf` and `fprintf` write nothing. */
 #ifndef JAI_WASM_STDIO_H
 #define JAI_WASM_STDIO_H
 #include <stdarg.h>
@@ -65,16 +65,37 @@ static inline void jai_wasm_put_general(char *out, size_t size, size_t *at, doub
     for (int i = 0; i < decimals; i++) jai_wasm_put(out, size, at, digits[i]);
 }
 
+/* %f: `decimals` digits after the point, nine at most. */
+static inline void jai_wasm_put_fixed(char *out, size_t size, size_t *at, double x, int decimals) {
+    if (x != x) { jai_wasm_put(out, size, at, 'n'); jai_wasm_put(out, size, at, 'a'); jai_wasm_put(out, size, at, 'n'); return; }
+    if (__builtin_signbit(x)) { jai_wasm_put(out, size, at, '-'); x = -x; }
+    if (x > 1e15) { jai_wasm_put(out, size, at, 'i'); jai_wasm_put(out, size, at, 'n'); jai_wasm_put(out, size, at, 'f'); return; }
+    if (decimals > 9) decimals = 9;
+    unsigned long long scale = 1;
+    for (int i = 0; i < decimals; i++) scale *= 10;
+    unsigned long long whole = (unsigned long long) x;
+    unsigned long long fraction = (unsigned long long) ((x - (double) whole) * (double) scale + 0.5);
+    if (fraction >= scale) { whole++; fraction -= scale; }
+    jai_wasm_put_unsigned(out, size, at, whole, 10);
+    if (!decimals) return;
+    jai_wasm_put(out, size, at, '.');
+    while (scale /= 10) jai_wasm_put(out, size, at, (char) ('0' + fraction / scale % 10));
+}
+
 static inline int vsnprintf(char *out, size_t size, const char *format, va_list arguments) {
     size_t at = 0;
     for (; *format; format++) {
         if (*format != '%') { jai_wasm_put(out, size, &at, *format); continue; }
         format++;
         while (*format == '-' || (*format >= '0' && *format <= '9')) format++;
+        int decimals = -1;
+        if (*format == '.') for (decimals = 0, format++; *format >= '0' && *format <= '9'; format++) decimals = decimals * 10 + (*format - '0');
         /* A `short` is passed as an `int`. */
         while (*format == 'h') format++;
         int longs = 0;
         while (*format == 'l') { longs++; format++; }
+        /* Only %f has a precision. */
+        if (decimals >= 0 && *format != 'f') return -1;
         switch (*format) {
         case 'd': case 'i': {
             long long n = longs == 2 ? va_arg(arguments, long long) : longs ? va_arg(arguments, long) : va_arg(arguments, int);
@@ -90,6 +111,7 @@ static inline int vsnprintf(char *out, size_t size, const char *format, va_list 
         case 'c': jai_wasm_put(out, size, &at, (char) va_arg(arguments, int)); break;
         case 's': for (const char *s = va_arg(arguments, const char *); *s; s++) jai_wasm_put(out, size, &at, *s); break;
         case 'g': jai_wasm_put_general(out, size, &at, va_arg(arguments, double)); break;
+        case 'f': jai_wasm_put_fixed(out, size, &at, va_arg(arguments, double), decimals < 0 ? 6 : decimals); break;
         case '%': jai_wasm_put(out, size, &at, '%'); break;
         default: return -1;
         }
