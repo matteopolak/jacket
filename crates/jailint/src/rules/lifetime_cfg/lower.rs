@@ -8,7 +8,7 @@ use jaic::ir::Val;
 use jaic::sema::{ProcId, ScopeId};
 
 use self::frame::Frame;
-use super::effects::{End, Release, What, Who};
+use super::effects::{End, Release, What};
 use super::resources::Origin;
 use super::{
     Action, Borrow, Cell, Cells, Cx, Event, Facts, HashMap, HashSet, Kind, LifetimeBody,

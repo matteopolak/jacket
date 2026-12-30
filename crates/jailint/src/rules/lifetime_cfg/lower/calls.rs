@@ -2,8 +2,7 @@
 //! summaries say, and gives new results.
 use super::{
     Action, End, Event, HashSet, Kind, LifetimeArgument, LifetimeOperand, Lower, Mutation, Op,
-    Origin, Part, ProcId, Release, Selector, Site, Span, TypeId, TypeKind, Val, What, Who,
-    resizable,
+    Origin, Part, ProcId, Release, Selector, Site, Span, TypeId, TypeKind, Val, What, resizable,
 };
 use crate::rules::lifetime_summary::{
     Effect, Path, Root, Site as SummarySite, swap::swaps_arguments,
@@ -222,18 +221,14 @@ impl Lower<'_> {
                 continue;
             }
 
+            let first = !sure || self.frees_first(call, &effect);
+
             for what in self.ended(call, &effect) {
                 if let What::Buffer(region) | What::Reachable(region) | What::Elements(region, _) =
                     what
                 {
                     self.explain(call.span, region, &chain);
                 }
-
-                let first = if sure {
-                    self.frees_first(call, &effect)
-                } else {
-                    what.who() == Who::Moved
-                };
 
                 if first {
                     before.push((what, sure));

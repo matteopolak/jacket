@@ -94,3 +94,8 @@ fn lifetime_strict_path_goes_past_a_write_to_other_storage() {
 fn lifetime_strict_path_follows_a_release_that_is_only_possible() {
     assert_strict_path("path-possible-release.jai");
 }
+
+#[test]
+fn lifetime_strict_possible_release_ends_what_a_place_held_before_the_call_wrote_it() {
+    assert_strict_path("path-release-then-write.jai");
+}
