@@ -14,6 +14,7 @@ Compiler errors explain a missing `struct`.
 
 #### Bindings
 
+- FreeType, HarfBuzz, stb_image and stb_vorbis build for WebAssembly again.
 - WebAssembly programs link a library that also calls the functions they call.
 
 ## [0.48.1] - 2026-12-29

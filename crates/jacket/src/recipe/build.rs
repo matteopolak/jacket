@@ -224,34 +224,41 @@ impl Cache {
         })?;
         let libclang = find_libclang()?;
         let overrides = Overrides::from_env();
-        let headers = if resolved.system_headers.is_empty() {
+        let compiles = tools.declarations.is_empty()
+            && !resolved.binds_system_library()
+            && !resolved.binds_types_only()
+            && resolved.build.prebuilt.is_none();
+        let of_target = || {
             target::headers(
                 &libclang,
                 target,
                 resolved.bindings.cplusplus,
                 &overrides,
                 &self.root,
-            )?
-        } else {
+            )
+        };
+        let own = !resolved.system_headers.is_empty();
+        let headers = if own {
             target::own_headers(target, &self.system_headers(&resolved)?)
-        };
-        let builder = if !tools.declarations.is_empty()
-            || resolved.binds_system_library()
-            || resolved.binds_types_only()
-            || resolved.build.prebuilt.is_some()
-        {
-            None
         } else {
-            Some(Builder::find(
-                &resolved, system, target, native, &headers, &overrides,
-            )?)
+            of_target()?
         };
+        // `system-headers` are for the declarations alone: the library's sources need the target's.
+        let library_headers = (own && compiles && !native).then(of_target).transpose()?;
+        let builder = compiles
+            .then(|| {
+                let headers = library_headers.as_ref().unwrap_or(&headers);
+
+                Builder::find(&resolved, system, target, native, headers, &overrides)
+            })
+            .transpose()?;
 
         let headers_compiler = format!(
-            "{}{}\n{}",
+            "{}{}\n{}{}",
             version_of(&libclang.clang.to_string_lossy())?,
             headers.args.join(" "),
-            headers.include.join("\n")
+            headers.include.join("\n"),
+            library_headers.map_or_default(|headers| headers.args.join(" "))
         );
         let key = resolved.key(&KeyInputs {
             source: &source.sha256,

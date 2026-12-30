@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts,
 compile, link and run `recipes/tests/<name>.jai` (with `<name>-*.jai` there and in `recipes/<name>-*/tests/`), both
-built and interpreted. A program that imports another recipe's module gets that recipe's default version too. Where a library is
-the system's own and another system can read its declarations, they are generated and checked for each of its targets,
-and on a Mac against the headers of the installed SDK (sdk_check.py).
+built and interpreted. On Linux a recipe that lists `wasm` runs its program there too, under node 24. A program that
+imports another recipe's module gets that recipe's default version too. Where a library is the system's own and
+another system can read its declarations, they are generated and checked for each of its targets, and on a Mac against
+the headers of the installed SDK (sdk_check.py).
 
     python3 tools/bindings/recipe_tests.py lz4@1.9.4    # one version
     python3 tools/bindings/recipe_tests.py raylib lz4   # every version the recipes list
@@ -82,6 +83,8 @@ ONE_OF = (frozenset({"sdl2", "sdl3"}),)
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 # What a recipe with no `systems` builds for.
 SYSTEMS = ["macos", "linux", "windows"]
+# The WebAssembly targets of a test project, which `jacket run` starts under node.
+WASM_TARGETS = {"wasi32": "wasm32-wasi", "wasi64": "wasm64-wasi"}
 # The targets a recipe is checked for on every machine when its declarations need neither their SDK nor a compiler.
 TARGETS = {
     "macos": ("aarch64-apple-macosx11.0", "x86_64-apple-macosx11.0"),
@@ -326,6 +329,16 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
         jacket_run("check", "-no_dce", "--target", target, "main.jai")
 
 
+def test_wasm(jacket: Path, project: Path, environment: dict, recipe: Recipe) -> None:
+    """Builds the recipe's own program and its library for WebAssembly at both memory widths, and runs them."""
+    shutil.copy2(programs(recipe.name)[0], project / "main.jai")
+    for target in WASM_TARGETS:
+        run([jacket, "dep", "sync", "--target", target], cwd=project, env=environment)
+        output = run([jacket, "run", "--target", target, "main.jai"], cwd=project, env=environment)
+        if "ok" not in output.split():
+            raise Failed(f"{recipe.name}: `jacket run --target {target}` printed:\n{output}")
+
+
 def shipped_for_any_target(recipe: Recipe) -> bool:
     """Whether an installation holds declarations of the recipe's module in `bindings/any/`."""
     module = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["module"]
@@ -414,8 +427,11 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
     """Builds `version` in a project of its own and runs the test program; returns the archive's sha256."""
     with tempfile.TemporaryDirectory(prefix=f"recipe-{recipe.name}-") as folder:
         project = Path(folder)
+        runner = f"node --no-warnings {ROOT.as_posix()}/tools/wasi_run.ts {{exe}}"
+        targets = "".join(f'\n[target.{name}]\ntriple = "{triple}"\nrunner = "{runner}"\n'
+                          for name, triple in WASM_TARGETS.items())
         (project / "jacket.toml").write_text(
-            '[package]\nname = "recipe-test"\n\n[resolver]\nmin-release-age = "0"\n', encoding="utf-8")
+            f'[package]\nname = "recipe-test"\n\n[resolver]\nmin-release-age = "0"\n{targets}', encoding="utf-8")
         # `jacket dep` works in a git repository.
         run(["git", "init", "-q", project])
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
@@ -431,6 +447,9 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
             (record,) = project.glob(f"modules/.bindings/{recipe.name}/*/built")
             (module,) = built_modules(Path(record.read_text(encoding="utf-8").splitlines()[-1]))
             check_symbols(recipe, module)
+        # Linux's packages of LLVM have `wasm-ld`.
+        if HOST == "linux" and "wasm" in recipe.systems:
+            test_wasm(jacket, project, environment, recipe)
         headers = RECIPES / "tests" / f"{recipe.name}.sdk.mm"
         if HOST == "macos" and headers.is_file():
             with tempfile.TemporaryDirectory(prefix="recipe-sdk-") as work:
