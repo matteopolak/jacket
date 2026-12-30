@@ -22,6 +22,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
     } @AssertsArgument
 
     // Like the first overload, with no message.
+    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-2022-01-20-game-engine-programming-animation-file-format, 0:55:05], [@jblow-stream-2021-07-02-making-thing, 0:36:28]
     assert :: (arg: bool, loc := #caller_location) #no_debug #expand {
         if !arg context.assertion_failed(loc, "");
     } @AssertsArgument
