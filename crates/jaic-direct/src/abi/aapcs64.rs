@@ -23,9 +23,10 @@
 //!   too, as LLVM passes them.
 //! - Apple passes every variadic argument on the stack in an 8-byte slot (16 for a 16-byte
 //!   aligned aggregate).
-//! - Windows passes every argument of a variadic signature, the fixed ones too, in `x0..x7` and
-//!   then on the stack. A float scalar there is an `ArgPlan::Scalar` whose location is an integer
-//!   register: the lowering moves its bits.
+//! - Windows passes every argument of a variadic signature, the fixed ones too, as if on a stack
+//!   whose first 64 bytes are `x0..x7`, so an aggregate may start in `x7` and end on the real
+//!   stack. A float scalar there is an `ArgPlan::Scalar` whose location is an integer register:
+//!   the lowering moves its bits.
 //! - A result is in `x0:x1` or `v0:v3` (a homogeneous float aggregate gets one register per
 //!   member), or through the hidden pointer. A `Conv::Jai` signature has only scalars and the
 //!   same registers; results beyond `x0:x1` and `v0:v1` come back in 8-byte slots after the
@@ -229,7 +230,8 @@ fn ret_scalars(returns: &[Ty]) -> (Vec<PReg>, usize) {
 struct Mode {
     /// Apple's packed stack layout.
     packed: bool,
-    /// Windows' variadic rule: integer registers only.
+    /// Windows' variadic rule: integer registers only, then the stack, an aggregate across both
+    /// where it falls so.
     int_only: bool,
 }
 
@@ -317,6 +319,7 @@ impl Aapcs64 {
         cur: &mut Cursor,
         layout: &AggLayout,
         passing: &Passing,
+        mode: &Mode,
         on_stack: bool,
     ) -> ArgPlan {
         let pieces = match passing {
@@ -366,7 +369,9 @@ impl Aapcs64 {
             cur.ints += 1;
         }
 
-        if cur.ints + parts.len() > REGS {
+        let left = REGS - cur.ints;
+
+        if parts.len() > left && !(mode.int_only && left > 0) {
             cur.ints = REGS;
 
             return self.memory(cur, layout, pieces, false, false);
@@ -375,7 +380,7 @@ impl Aapcs64 {
         ArgPlan::Pieces(
             parts
                 .into_iter()
-                .map(|p| (p, cur.int().expect("counted above")))
+                .map(|p| (p, cur.int().unwrap_or_else(|| cur.slot(8, 8))))
                 .collect(),
         )
     }
@@ -414,7 +419,7 @@ impl CallConv for Aapcs64 {
                     loc: self.scalar(&mut cur, *ty, &mode, on_stack),
                 },
                 ParamPlan::Agg(layout, passing) => {
-                    self.aggregate(&mut cur, layout, passing, on_stack)
+                    self.aggregate(&mut cur, layout, passing, &mode, on_stack)
                 }
             });
 

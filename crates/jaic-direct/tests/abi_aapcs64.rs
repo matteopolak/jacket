@@ -456,6 +456,16 @@ fn stack_use(plan: &CallPlan, sig: &Sig, t: T) -> Vec<(u32, u32, u32)> {
                 size,
                 align,
             } => out.push((*offset, offset + size, *align)),
+            ArgPlan::Pieces(pieces) => {
+                for (_, loc) in pieces {
+                    if let ArgLoc::Stack {
+                        offset,
+                    } = loc
+                    {
+                        out.push((*offset, offset + 8, 8));
+                    }
+                }
+            }
             _ => {}
         }
     }

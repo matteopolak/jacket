@@ -925,13 +925,26 @@ pub(crate) fn rows() -> Vec<Row> {
         ),
         1,
     ));
+    // The arguments are laid out on a stack whose first 64 bytes are x0 to x7.
+    t.push(variadic(
+        row(
+            "windows variadic aggregate across x7 and the stack",
+            W,
+            cat(&[rep(&I64, 7), vec![i16b(), F64]]),
+            v.clone(),
+            "x0 x1 x2 x3 x4 x5 x6 i64@0=x7,i64@8=s0 s8",
+            "",
+            16,
+        ),
+        1,
+    ));
     t.push(variadic(
         row(
             "windows variadic copy at the end",
             W,
-            cat(&[rep(&I64, 7), vec![i16b(), F64]]),
+            cat(&[rep(&I64, 8), vec![i16b(), F64]]),
             v.clone(),
-            "x0 x1 x2 x3 x4 x5 x6 copy(0,16,8) s16",
+            "x0 x1 x2 x3 x4 x5 x6 x7 copy(0,16,8) s16",
             "",
             32,
         ),
