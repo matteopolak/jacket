@@ -348,6 +348,8 @@ mod struct_default_overrides;
 mod struct_diagnostics;
 #[path = "struct_field_fastpath.rs"]
 mod struct_field_fastpath;
+#[path = "struct_keyword_hint.rs"]
+mod struct_keyword_hint;
 #[path = "struct_using_module.rs"]
 mod struct_using_module;
 #[path = "symmetric_procedures.rs"]

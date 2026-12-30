@@ -167,3 +167,33 @@ fn a_body_after_an_open_string_is_closed_again() {
         ],
     );
 }
+
+#[test]
+fn the_offer_of_the_word_struct_goes_once_the_procedure_is_called() {
+    // Whether `Pool` reads as a struct depends on the uses in other bodies, which the edits
+    // change without touching its own error.
+    let source = "Bytes :: struct (count: s64) { data: [count] u8; }\n\
+                  Pool :: (count: s64) {\n    bytes: Bytes(count);\n}\n\
+                  main :: () {\n    x := 1;\n}\n";
+    let offer = "if `Pool` is meant to be a struct";
+    let called = ("x := 1;", "Pool(1);");
+
+    assert!(has(&shown(&open(source)), offer));
+    assert!(!has(&assert_edits(source, &[called]), offer));
+    assert!(has(
+        &assert_edits(source, &[called, ("Pool(1);", "x := 2;")]),
+        offer
+    ));
+    // The body itself, which is then held apart from the header.
+    assert!(!has(
+        &assert_edits(
+            source,
+            &[("(count);\n", "(count);\n    bytes.data[0] = 1;\n")]
+        ),
+        offer
+    ));
+    assert!(has(
+        &assert_edits(source, &[("    bytes:", "    more: int;\n    bytes:")]),
+        offer
+    ));
+}

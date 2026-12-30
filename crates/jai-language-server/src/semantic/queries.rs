@@ -529,8 +529,9 @@ impl Analysis {
         &self,
         d: &jaic::diagnostics::Diagnostic,
     ) -> Option<jaic::diagnostics::Diagnostic> {
-        // The answering program's names are what the help reads.
-        if !self.others.is_empty() {
+        // The answering program's names are what the help reads. The help for a local depends on
+        // the uses anywhere in the program, which an edit can change without changing a name.
+        if !self.others.is_empty() || matches!(d.data, jaic::diagnostics::Data::Local(_)) {
             return self.compiler.with_name_suggestion(d);
         }
 

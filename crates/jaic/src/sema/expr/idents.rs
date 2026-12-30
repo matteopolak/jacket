@@ -881,6 +881,10 @@ impl Compiler {
                         },
                     );
 
+                    if f.compile_time {
+                        error = error.with_data(Data::Local(id.0));
+                    }
+
                     if f.compile_time
                         && matches!(
                             self.ty.types.kind(ty),

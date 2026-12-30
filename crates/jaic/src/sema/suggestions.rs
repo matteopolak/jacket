@@ -96,7 +96,8 @@ impl Compiler {
 
     /// `d` with a `help: a similar name exists` line when it reports an unknown identifier
     /// and a visible name is close to it, the namespaced import that provides it, and the
-    /// modules that declare it; the same modules for an unknown member of a module or an operator.
+    /// modules that declare it; the same modules for an unknown member of a module or an operator;
+    /// `struct` for a parameter that only a struct would have a compile-time value for.
     pub fn with_name_suggestion(&self, d: &Diagnostic) -> Option<Diagnostic> {
         match (d.code, d.data) {
             (Code::UnknownIdentifier | Code::ScopeMemberUnknown, Data::Scope(scope)) => {
@@ -109,6 +110,9 @@ impl Compiler {
                 let missing = self.diag.missing_operators.get(missing as usize)?;
 
                 Some(self.with_operator_imports(d.clone(), missing))
+            }
+            (Code::LocalNotAccessible, Data::Local(local)) => {
+                self.suggest_struct(d, EntityId(local))
             }
             _ => None,
         }

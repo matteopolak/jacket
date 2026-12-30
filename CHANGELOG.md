@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+Compiler errors explain a missing `struct`.
+
+### Changed
+
+#### Language and compiler
+
+- A parameter used at compile time in a declaration that reads as a struct suggests writing `struct`. (#125, @DeliciousLines)
+
 ## [0.48.1] - 2026-12-29
 
 Homebrew installs on macOS again, and five more of the shipped libraries link on every Linux.
