@@ -302,6 +302,30 @@ fn a_polymorphic_type_pattern_used_as_a_value() {
     );
 }
 
+/// A variable has one type, so a type with variables in it is refused the same way wherever the
+/// variable is declared and however the type is written.
+#[test]
+fn a_variable_of_a_polymorphic_type() {
+    for source in [
+        "main :: () { f: (x: $T) -> T; }",
+        "f: (x: $T) -> T;\nmain :: () { f = null; }",
+        "S :: struct { f: (x: $T) -> T; }\nmain :: () { s: S; }",
+        "main :: () { f: #type (x: $T) -> T; }",
+        "Shape :: #type (x: $T) -> T;\nmain :: () { f: Shape; }",
+        "Shape :: #type (x: $T) -> T;\nf: Shape;\nmain :: () { f = null; }",
+        "Shape :: #type (x: $T) -> T;\nS :: struct { f: Shape; }\nmain :: () { s: S; }",
+        "main :: () { f: [2] (x: $T) -> T; }",
+        "main :: () { f: *(x: $T) -> T; }",
+    ] {
+        let message = rejected(Code::PolymorphicTypePattern, source);
+
+        assert!(
+            message.contains("the polymorphic type `($) -> $` is a pattern"),
+            "{source}: {message}"
+        );
+    }
+}
+
 #[test]
 fn push_context_of_something_that_is_not_a_context() {
     assert_snapshot!(

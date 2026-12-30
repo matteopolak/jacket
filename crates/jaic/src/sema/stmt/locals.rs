@@ -22,6 +22,22 @@ impl Compiler {
         self.pr.local_decl_types.entry(key).or_insert(ty);
     }
 
+    /// The type `decl` writes, which must be one a variable can have.
+    fn declared_type(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        decl: &ast::Decl,
+    ) -> Result<Option<TypeId>> {
+        let Some(written) = &decl.ty else {
+            return Ok(None);
+        };
+        let ty = self.eval_type_in(f, scope, written)?;
+
+        self.require_value_type(ty, written.span)?;
+        Ok(Some(ty))
+    }
+
     pub(super) fn check_local_decl(
         &mut self,
         f: &mut FnCtx,
@@ -64,10 +80,7 @@ impl Compiler {
         }
 
         let span = decl.span;
-        let declared = match &decl.ty {
-            Some(t) => Some(self.eval_type_in(f, scope, t)?),
-            None => None,
-        };
+        let declared = self.declared_type(f, scope, decl)?;
 
         // `x := n / 100.0;` and `x := ifx c then 0.9 else 0.1;` get their type from untyped float
         // constants, so `x` is a `float32` like `x := 0.9;`.

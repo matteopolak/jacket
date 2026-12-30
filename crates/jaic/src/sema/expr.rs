@@ -887,6 +887,10 @@ impl Compiler {
 
                 Ok(Operand::Type(self.ty.types.array(elem, kind)))
             }
+            // `(x: $T) -> T` outside a header that takes `T` names a shape, as it does after `#type`.
+            E::ProcType(header) if self.introduces_type_variables(scope, expr) => {
+                Ok(Operand::Type(self.poly_shape_alias(scope, header)))
+            }
             E::ProcType(header) => Ok(Operand::Type(self.proc_type_from_header(f, scope, header)?)),
             E::Proc(lit) => {
                 let name = Sym::intern("anonymous_procedure");

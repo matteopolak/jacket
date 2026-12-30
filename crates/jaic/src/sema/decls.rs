@@ -739,7 +739,12 @@ impl Compiler {
     ) -> Result<Resolved> {
         let span = decl.span;
         let declared = match &decl.ty {
-            Some(t) => Some(self.eval_type(scope, t)?),
+            Some(t) => {
+                let ty = self.eval_type(scope, t)?;
+
+                self.require_value_type(ty, t.span)?;
+                Some(ty)
+            }
             None => None,
         };
         // The initializer as evaluated to find the type, whose value the global takes, so that

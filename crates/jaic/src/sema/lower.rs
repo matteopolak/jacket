@@ -868,8 +868,31 @@ impl Compiler {
         }
     }
 
-    /// `#type (value: *$T)` names a shape that matches types: it is not itself a value.
+    /// Whether `pattern` names a type variable (`$T`) that nothing around `scope` gives a type.
+    pub(in crate::sema) fn introduces_type_variables(
+        &mut self,
+        scope: ScopeId,
+        pattern: &ast::Expr,
+    ) -> bool {
+        let mut unbound = false;
+
+        procs::for_poly_binders(pattern, &mut |name| {
+            unbound |= self.lookup(scope, name).is_ok_and(|found| found.is_empty());
+        });
+        unbound
+    }
+
+    /// `#type (value: *$T)` names a shape that matches types: it is not itself a value, nor the
+    /// type of one.
     pub(in crate::sema) fn require_value_type(&self, ty: TypeId, span: Span) -> Result<()> {
+        if let TypeKind::Pointer(inner)
+        | TypeKind::Array {
+            elem: inner, ..
+        } = self.ty.types.kind(ty)
+        {
+            return self.require_value_type(*inner, span);
+        }
+
         if self.ty.poly_aliases.contains(&ty) {
             return crate::sema::err_help(
                 Code::PolymorphicTypePattern,

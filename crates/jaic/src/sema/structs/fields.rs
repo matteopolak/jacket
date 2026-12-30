@@ -302,7 +302,12 @@ impl Compiler {
 
     fn field_decl_type_inner(&mut self, scope: ScopeId, decl: &Arc<ast::Decl>) -> Result<TypeId> {
         let ty = match (&decl.ty, decl.value.get()) {
-            (Some(t), _) => self.eval_type(scope, t)?,
+            (Some(t), _) => {
+                let ty = self.eval_type(scope, t)?;
+
+                self.require_value_type(ty, t.span)?;
+                ty
+            }
             (None, Some(v)) => {
                 let op = self.eval_const(scope, v, None)?;
 
