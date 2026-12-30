@@ -13,6 +13,7 @@ import {
   fromMark,
   hoverTip,
   marksOf,
+  messageLines,
   placeTip,
   pointAt,
   problemsAt,
@@ -306,6 +307,21 @@ test('a message with a help line shows its severity in colour and its lines as t
     // No places to list for a message without notes.
     assert.deepEqual(box.all('dg-parts'), []);
     assert.doesNotMatch(tip.textContent, /null/);
+  });
+});
+
+test('the lines after a message are its notes and help, each its own row, with blank ones left out', () => {
+  withPage({}, () => {
+    const lines = messageLines(
+      ['help: a similar name exists: `print`', '  ', '  remove it'],
+      (code) => code,
+    ) as unknown as Node[];
+    assert.deepEqual(
+      lines.map((l) => l.textContent),
+      ['help: a similar name exists: print', 'remove it'],
+    );
+    assert.equal(lines[0].all('dg-label')[0].textContent, 'help:');
+    assert.deepEqual(lines[1].all('dg-label'), []);
   });
 });
 

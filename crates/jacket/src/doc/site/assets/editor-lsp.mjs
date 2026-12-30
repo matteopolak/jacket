@@ -707,6 +707,26 @@ function element(tag, className) {
 }
 
 /**
+ * The lines of a message after its first, one element each, the label of a `note: ...` or
+ * `help: ...` in its own span. They are spans, so a button can hold them.
+ * @param {string[]} lines @param {(code: string) => string} highlight
+ */
+export function messageLines(lines, highlight) {
+  const rows = lines.map((l) => l.trim()).filter(Boolean);
+  return rows.map((row) => {
+    const line = element('span', 'dg-pb-line');
+    const labelled = /^(note|help): (.*)$/.exec(row);
+    if (labelled) {
+      const label = element('span', 'dg-label');
+      label.textContent = labelled[1] + ':';
+      line.append(label, ' ');
+      inlineCode(line, labelled[2], highlight);
+    } else inlineCode(line, row, highlight);
+    return line;
+  });
+}
+
+/**
  * A message as the popover shows it, the same whichever of its parts the pointer is on: its
  * severity and first line, then, when it has notes with a place, one row for its own place and
  * one for each note, with the part `pointed.part` marked as the one pointed at, then its other
@@ -756,18 +776,7 @@ export function renderProblem({ d, part }, highlight, go = null) {
     }
     box.append(list);
   }
-  for (const row of rest) {
-    if (!row.trim()) continue;
-    const line = element('div', 'dg-pb-line');
-    const labelled = /^(note|help): (.*)$/.exec(row.trim());
-    if (labelled) {
-      const label = element('span', 'dg-label');
-      label.textContent = labelled[1] + ':';
-      line.append(label, ' ');
-      inlineCode(line, labelled[2], highlight);
-    } else inlineCode(line, row.trim(), highlight);
-    box.append(line);
-  }
+  box.append(...messageLines(rest, highlight));
   return box;
 }
 

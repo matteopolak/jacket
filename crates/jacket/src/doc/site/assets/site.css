@@ -1158,7 +1158,8 @@ html:not(.mac) .key-mac {
   pointer-events: none;
 }
 
-.dg-tip .dg-c {
+.dg-tip .dg-c,
+.pg-problem .dg-c {
   padding: 0 4px;
   font-family: var(--mono);
   font-size: 12px;
@@ -1281,6 +1282,7 @@ html:not(.mac) .key-mac {
 }
 
 .dg-tip .dg-pb-line {
+  display: block;
   margin-top: 4px;
 }
 

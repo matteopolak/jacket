@@ -31,6 +31,8 @@ import {
   squiggles as drawSquiggles,
   HOVER,
   hoverTip,
+  inlineCode,
+  messageLines,
   placeTip,
   rolesOf,
   tokensOf,
@@ -864,8 +866,13 @@ export function mount() {
       where.className = 'pg-where';
       where.textContent = d.line > 0 ? `${file}:${d.line}:${d.column}` : file;
       const what = document.createElement('span');
-      what.textContent = d.message;
+      what.className = 'pg-what';
+      const [headline, ...rest] = d.message.split('\n');
+      inlineCode(what, headline, window.jacketHighlight);
+      what.append(...messageLines(rest, window.jacketHighlight));
+      // The icon is the one beside the line number in the editor (`.dg-flag` in site.css).
       const kind = document.createElement('b');
+      kind.className = 'dg-flag dg-' + d.severity;
       kind.textContent = d.severity;
       button.append(kind, where, what);
       if (file in work.files && d.line > 0)
