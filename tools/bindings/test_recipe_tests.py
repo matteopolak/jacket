@@ -183,6 +183,12 @@ class Licences(unittest.TestCase):
             (module / "lib-LICENSE").write_text("Permission is granted", encoding="utf-8")
             tests.check_licenses(library, module)
 
+    def test_the_licence_is_that_of_the_version(self):
+        self.assertIn("LICENSES/BSD-3-Clause.txt", tests.load("basis-universal", "3.0").license)
+        self.assertIn("LICENSES/BSD-3-clause.txt", tests.load("basis-universal", "2.50").license)
+        # An installation ships the default version.
+        self.assertEqual(tests.load("basis-universal"), tests.load("basis-universal", "2.50"))
+
     def test_every_recipe_names_the_licence_of_its_library(self):
         for name in tests.names():
             text = (tests.RECIPES / f"{name}.toml").read_text(encoding="utf-8")

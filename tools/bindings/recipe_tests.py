@@ -25,6 +25,7 @@ report and does not fail the run.
 import argparse
 import functools
 import json
+import operator
 import os
 import re
 import shutil
@@ -130,8 +131,47 @@ def names_system_library(bindings: dict) -> bool:
     return any("system-library" in table for table in tables)
 
 
-def load(name: str) -> Recipe:
+def in_range(version: str, wanted: str) -> bool:
+    """Whether `version` is in a `[[when]]` range: comparisons that must all hold. A commit counts as the release
+    before its `-`.
+
+    >>> in_range("1.8.3", "<1.9"), in_range("3.5.0", ">=3.2, <3.5"), in_range("13", "=13.3")
+    (True, False, False)
+    >>> in_range("1.3.1-67a14bf4", ">=1.3.1"), in_range("1.3.1-67a14bf4", "<1.3.1")
+    (True, False)
+    """
+    def numbers(text: str) -> list[int]:
+        parts = [int(part) for part in text.split(".")]
+        return parts + [0] * (4 - len(parts))
+
+    compare = {"<": operator.lt, "<=": operator.le, "=": operator.eq, ">=": operator.ge, ">": operator.gt}
+    version = version.partition("-")[0]
+    for part in wanted.split(","):
+        mark, limit = re.fullmatch(r"\s*(<=|>=|<|>|=)\s*([\d.]+)\s*", part).groups()
+        if not compare[mark](numbers(version), numbers(limit)):
+            return False
+    return True
+
+
+def merged(table: dict, changes: dict) -> dict:
+    """`table` with the values of `changes`, those of a table inside it one by one."""
+    both = {key: merged(table[key], value) for key, value in changes.items()
+            if isinstance(value, dict) and isinstance(table.get(key), dict)}
+    return table | changes | both
+
+
+def of_version(table: dict, version: str) -> dict:
+    """The recipe `table` with the values of each `[[when]]` that holds `version`."""
+    for when in table.get("when", []):
+        if in_range(version, when["versions"]):
+            table = merged(table, {key: value for key, value in when.items() if key != "versions"})
+    return table
+
+
+def load(name: str, version: str = "") -> Recipe:
+    """The recipe `name` as it is for `version`, or for the default version, which an installation ships."""
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
+    data = of_version(data, version or data["default"])
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
     return Recipe(name, source["repository"], source.get("tag", ""), source.get("separator", ""), versions,
@@ -386,7 +426,8 @@ def check_licenses(recipe: Recipe, module: Path) -> None:
             raise Failed(f"{module} has no {text.name}, the licence of {recipe.name}")
 
 
-def check_sdk(jacket: Path, project: Path, environment: dict, recipe: Recipe, headers: Path, work: Path) -> list[str]:
+def check_sdk(jacket: Path, project: Path, environment: dict, recipe: Recipe, version: str,
+              headers: Path, work: Path) -> list[str]:
     """Checks the declarations of `recipe` for each target against the SDK's headers; returns what was checked. `work`
     is a folder outside `project`, whose every program `jacket dep sync` builds the libraries of."""
     recipes = work / "sdk-recipes"
@@ -400,7 +441,7 @@ def check_sdk(jacket: Path, project: Path, environment: dict, recipe: Recipe, he
         run([jacket, "dep", "sync", "--target", target], cwd=project,
             env=environment | {"XDG_CACHE_HOME": str(cache)} | changed)
         (module,) = built_modules(cache)
-        check_licenses(recipe, module)
+        check_licenses(load(recipe.name, version), module)
         return (module / "declarations.jai").read_text(encoding="utf-8")
 
     said, problems = [], []
@@ -453,7 +494,7 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         headers = RECIPES / "tests" / f"{recipe.name}.sdk.mm"
         if HOST == "macos" and headers.is_file():
             with tempfile.TemporaryDirectory(prefix="recipe-sdk-") as work:
-                print("\n".join(check_sdk(jacket, project, environment, recipe, headers, Path(work))), flush=True)
+                print("\n".join(check_sdk(jacket, project, environment, recipe, version, headers, Path(work))), flush=True)
         entry = tomllib.loads((project / "jacket.toml").read_text(encoding="utf-8"))["dependencies"][recipe.name]
         return entry.get("sha256", "")
 

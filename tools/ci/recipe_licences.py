@@ -23,7 +23,6 @@ import hashlib
 import html
 import contextlib
 import json
-import operator
 import os
 import re
 import shutil
@@ -35,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bindings import recipe_tests
+from bindings.recipe_tests import of_version
 from toolkit.download import cache_dir, pinned
 from toolkit.repo import ROOT
 
@@ -215,43 +215,6 @@ def relative(path: Path, tree: Path, others: dict[str, Path]) -> str:
         if path.is_relative_to(folder.resolve()):
             return f"@{name}/{path.relative_to(folder.resolve()).as_posix()}"
     return path.relative_to(tree.resolve()).as_posix()
-
-
-def in_range(version: str, wanted: str) -> bool:
-    """Whether `version` is in a `[[when]]` range: comparisons that must all hold. A commit counts as the release
-    before its `-`.
-
-    >>> in_range("1.8.3", "<1.9"), in_range("3.5.0", ">=3.2, <3.5"), in_range("13", "=13.3")
-    (True, False, False)
-    >>> in_range("1.3.1-67a14bf4", ">=1.3.1"), in_range("1.3.1-67a14bf4", "<1.3.1")
-    (True, False)
-    """
-    def numbers(text: str) -> list[int]:
-        parts = [int(part) for part in text.split(".")]
-        return parts + [0] * (4 - len(parts))
-
-    compare = {"<": operator.lt, "<=": operator.le, "=": operator.eq, ">=": operator.ge, ">": operator.gt}
-    version = version.partition("-")[0]
-    for part in wanted.split(","):
-        mark, limit = re.fullmatch(r"\s*(<=|>=|<|>|=)\s*([\d.]+)\s*", part).groups()
-        if not compare[mark](numbers(version), numbers(limit)):
-            return False
-    return True
-
-
-def merged(table: dict, changes: dict) -> dict:
-    """`table` with the values of `changes`, those of a table inside it one by one."""
-    both = {key: merged(table[key], value) for key, value in changes.items()
-            if isinstance(value, dict) and isinstance(table.get(key), dict)}
-    return table | changes | both
-
-
-def of_version(table: dict, version: str) -> dict:
-    """The recipe `table` with the values of each `[[when]]` that holds `version`."""
-    for when in table.get("when", []):
-        if in_range(version, when["versions"]):
-            table = merged(table, {key: value for key, value in when.items() if key != "versions"})
-    return table
 
 
 def pin(table: dict, version: str) -> dict:
