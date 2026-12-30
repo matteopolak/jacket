@@ -199,6 +199,16 @@ fn the_offer_of_the_word_struct_goes_once_the_procedure_is_called() {
 }
 
 #[test]
+fn errors_after_a_body_whose_brace_was_missing_keep_their_place_through_its_next_edits() {
+    let shown = assert_edits(
+        "fill :: () {\n    {x := 1;\n}\n\nsum :: () {\n    #import total\n",
+        &[("{x := 1", "x := 100"), ("    x", "   x"), ("100", "2")],
+    );
+
+    assert!(has(&shown, "expected string literal"), "{shown:?}");
+}
+
+#[test]
 fn the_enum_named_for_a_bare_member_is_the_same_after_the_layout_changed() {
     // Nothing else uses the enum, so only the help looks at it.
     let shown = assert_edits(

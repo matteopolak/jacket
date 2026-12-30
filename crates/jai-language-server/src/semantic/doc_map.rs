@@ -303,12 +303,12 @@ impl DocMap {
         Some(offset.wrapping_add_signed(run.shift))
     }
 
-    /// Where in the document the block held by `segment` starts.
-    pub(crate) fn segment_start(&self, segment: FileId) -> Option<usize> {
+    /// Where in the document the block held by `segment` is.
+    pub(crate) fn segment_in_doc(&self, segment: FileId) -> Option<(usize, usize)> {
         self.runs
             .iter()
             .find(|r| r.segment == Some(segment))
-            .map(|r| r.doc.0)
+            .map(|r| r.doc)
     }
 
     /// The block held by `segment`, as offsets of the segment's own text.
@@ -414,6 +414,11 @@ impl DocMap {
 
         match self.runs.get_mut(at) {
             Some(r) if r.doc.0 == block.0 => {
+                debug_assert_eq!(
+                    r.doc.1.wrapping_add_signed(growth),
+                    block.1,
+                    "the block replaced is not the one held"
+                );
                 r.doc = block;
                 r.segment = Some(segment);
                 r.shift = 0;

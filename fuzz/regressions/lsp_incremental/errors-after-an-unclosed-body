@@ -1,0 +1,5 @@
+t""
+P::struct{y= 2;
+}
+um: (xs: [] int) -> int {
+: i

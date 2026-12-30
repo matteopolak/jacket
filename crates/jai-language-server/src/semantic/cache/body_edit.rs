@@ -183,12 +183,20 @@ pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
         Some(at) => &entry.others[at].compiler,
     };
     let (id, block) = compiler.ide_body_containing(target, from, to)?;
-    let (block_start, block_end) = edits.place(block)?;
+    let (block_start, mut block_end) = edits.place(block)?;
 
-    // A body inside a replaced declaration is part of that declaration's block: replacing it
-    // there would make two blocks overlap. The declaration is replaced whole instead.
-    if target != edits.file && edits.map.segment_start(target) != Some(block_start) {
-        return None;
+    if target != edits.file {
+        let (start, end) = edits.map.segment_in_doc(target)?;
+
+        // A body inside a replaced declaration is part of that declaration's block: replacing it
+        // there would make two blocks overlap. The declaration is replaced whole instead.
+        if start != block_start {
+            return None;
+        }
+
+        // The body replaced before can have reached past where this one closes (its last brace
+        // was missing): the block is replaced whole, so that what follows it moves as it did.
+        block_end = end;
     }
 
     Some(BodyEdit {
