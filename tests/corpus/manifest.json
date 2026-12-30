@@ -4453,6 +4453,20 @@
       }
     },
     {
+      "id": "operator-built-in-operands",
+      "source": "negative/operator-built-in-operands.jai",
+      "sha256": "a3b4664662ca5b4d7009a5566a090a771294172192cfdb33b4850d5eddcbdcbb",
+      "suite": "negative",
+      "feature": "an operator on built-in types alone",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "is never called: an operator on built-in types cannot be replaced",
+        "code": "operator-built-in-operands"
+      }
+    },
+    {
       "id": "operator-not-bool",
       "source": "negative/operator-not-bool.jai",
       "sha256": "1c8d849bc08f61364ce439f0ffe1fd2a9c8bca1d4ee9994871edf3d2cca53ed0",
