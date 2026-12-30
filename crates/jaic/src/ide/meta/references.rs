@@ -13,13 +13,12 @@ use crate::types::TypeId;
 use crate::types::TypeKind;
 
 impl Compiler {
-    /// The targets include the enum member whose name is declared at `decl`.
-    fn names_enum_member_at(&self, targets: &[Target], decl: Span) -> bool {
-        targets.iter().any(|t| {
-            matches!(t, Target::Entity(e)
-                if matches!(self.entity(*e).kind, EntityKind::EnumMember { .. })
-                    && self.ide_entity_name_span(*e) == Some(decl))
-        })
+    /// The targets include the name declared at `decl`: an enum member, or the constant that a
+    /// member of an enum with no name (or of `using E :: enum`) is in the scope around the enum.
+    fn names_declared_at(&self, targets: &[Target], decl: Span) -> bool {
+        targets
+            .iter()
+            .any(|t| matches!(t, Target::Entity(e) if self.ide_entity_name_span(*e) == Some(decl)))
     }
 
     /// The uses of the struct field or enum member named at `offset`, with its declaration.
@@ -33,11 +32,11 @@ impl Compiler {
             .map(|(u, d)| (*u, u == d))
             .collect();
 
-        // A bare use of an enum member inside its enum's body is an entity use, recorded apart
-        // from the qualified `E.name` uses above.
+        // A bare use of an enum member, inside its enum's body or where the enum has no name, is
+        // an entity use, recorded apart from the qualified `E.name` uses above.
         for r in &ide.refs {
             if !out.iter().any(|(s, _)| *s == r.span)
-                && self.names_enum_member_at(&self.ide_targets(r), decl)
+                && self.names_declared_at(&self.ide_targets(r), decl)
             {
                 out.push((r.span, r.decl));
             }
@@ -167,7 +166,7 @@ impl Compiler {
                 && (wanted
                     .iter()
                     .any(|t| matches!(t, Target::Declared(s, _) if *s == d))
-                    || self.names_enum_member_at(&wanted, d))
+                    || self.names_declared_at(&wanted, d))
                 && seen.insert(u)
             {
                 out.push((u, false));

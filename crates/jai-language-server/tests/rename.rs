@@ -135,6 +135,53 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
         "n",
         2,
     ),
+    // An enum member is renamed where a `using` of its enum lets a program write it bare: in a
+    // struct, in a procedure, at file scope, and through a filter that keeps its name.
+    (
+        "Door :: struct {\n    State :: enum {\n        OPEN;\n        SHUT;\n    }\n\n    using State;\n    state := SHUT;\n}\n",
+        "SHUT;",
+        "N",
+        2,
+    ),
+    (
+        "main :: () {\n    State :: enum {\n        OPEN;\n        SHUT;\n    }\n\n    using State;\n    state := SHUT;\n}\n",
+        "SHUT;",
+        "N",
+        2,
+    ),
+    (
+        "State :: enum {\n    OPEN;\n    SHUT;\n}\n\nusing State;\n\nmain :: () {\n    state := SHUT;\n}\n",
+        "SHUT;",
+        "N",
+        2,
+    ),
+    (
+        "State :: enum {\n    OPEN;\n    SHUT;\n}\n\nmain :: () {\n    using,except(OPEN) State;\n    state := SHUT;\n}\n",
+        "SHUT;",
+        "N",
+        2,
+    ),
+    // A member of an enum without a name is renamed where the struct around it uses it, in an
+    // instance of a polymorphic struct too.
+    (
+        "Row :: struct {\n    enum {\n        WIDTH :: 3;\n    }\n\n    cells: [WIDTH] u8;\n}\n\nmain :: () {\n    row: Row;\n}\n",
+        "WIDTH ::",
+        "N",
+        2,
+    ),
+    (
+        "Grid :: struct(COLUMNS: int) {\n    enum {\n        WIDTH :: COLUMNS;\n    }\n\n    cells: [WIDTH] u8;\n}\n\nmain :: () {\n    grid: Grid(3);\n}\n",
+        "WIDTH ::",
+        "N",
+        2,
+    ),
+    // So is a field read bare through a filter on the variable's `using`.
+    (
+        "Point :: struct {\n    x: int;\n    y: int;\n}\n\nmain :: () {\n    using,except(x) p: Point;\n    y = 1;\n}\n",
+        "y: int",
+        "n",
+        2,
+    ),
 ];
 
 const NAMED_RETURNS: &str = "two :: () -> first: int, second: int {\n    return second = 2, first = 1;\n}\n\nboth :: () -> low: int, high: int #expand {\n    return high = 2, low = 1;\n}\n\nmain :: () {\n    a, b := two();\n    c, d := both();\n}\n";

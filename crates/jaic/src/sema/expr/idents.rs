@@ -518,16 +518,12 @@ impl Compiler {
                     return Err(self.ambiguous_using_member(member, span, &providers));
                 }
 
-                let place = match &entry {
-                    scope::UsingEntry::Place {
-                        ty, ..
-                    } => Some(*ty),
-                    _ => None,
-                };
+                let owner = entry.owner_of(member);
                 let op = self.using_member(f, at, entry, member, span)?;
 
-                // `name` stands for `value.name`: hover and go to definition treat it as the field.
-                if let Some(ty) = place {
+                // `name` stands for `value.name` or `Enum.name`: hover, go to definition and
+                // rename treat it as that member.
+                if let Some(ty) = owner {
                     self.ide_note_member_use(span, ty, member);
                     self.ed.named_using_member(member);
                 }

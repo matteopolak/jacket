@@ -1,4 +1,5 @@
 //! Scopes, entities and the kinds of things a name can resolve to.
+use crate::sema::using::filter_target;
 use crate::sema::{
     Arc, Diagnostic, FileId, HashMap, ModuleId, ProcId, Span, Sym, Value, ast, ir, value,
 };
@@ -169,6 +170,22 @@ impl UsingEntry {
             | Self::Type(ty) => Some(*ty),
             Self::Filtered(entry, _) => entry.member_type(),
             Self::Module(..) => None,
+        }
+    }
+
+    /// `member_type`, when `name` is what the member is called there too: a filter that maps
+    /// names can bring it in under another one.
+    pub fn owner_of(&self, name: Sym) -> Option<TypeId> {
+        match self {
+            Self::Filtered(entry, filter) if filter_target(filter, name) == Some(name) => {
+                entry.owner_of(name)
+            }
+            Self::Filtered(..) => None,
+            Self::Place {
+                ..
+            }
+            | Self::Type(_)
+            | Self::Module(..) => self.member_type(),
         }
     }
 }
