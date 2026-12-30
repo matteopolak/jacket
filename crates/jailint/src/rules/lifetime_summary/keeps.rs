@@ -71,7 +71,7 @@ impl Resolver<'_> {
                     ..
                 } => {
                     for callee in self.call_targets(event).procedures {
-                        let Some(called) = all.get(callee) else {
+                        let Some(called) = all.get(&callee) else {
                             continue;
                         };
 

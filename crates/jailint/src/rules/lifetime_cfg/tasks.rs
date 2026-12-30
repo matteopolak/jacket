@@ -7,7 +7,7 @@ use super::{
     Span, Summaries,
 };
 use crate::rules::lifetime_movement::{self, Selector};
-use crate::rules::lifetime_summary::{Path, Root};
+use crate::rules::lifetime_summary::{Path, Root, Step};
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub(super) struct Token {
@@ -51,7 +51,7 @@ impl Op {
 
 struct Registration {
     sites: Vec<Site>,
-    reads: Vec<Vec<crate::rules::lifetime_summary::Step>>,
+    reads: Vec<Vec<Step>>,
     opaque: bool,
 }
 
@@ -195,11 +195,10 @@ impl Builder {
                     reads: Vec::new(),
                     opaque: targets.unknown,
                 };
-                let mut common =
-                    None::<jaic::fxhash::HashSet<Vec<crate::rules::lifetime_summary::Step>>>;
+                let mut common = None::<jaic::fxhash::HashSet<Vec<Step>>>;
 
                 for proc in targets.procedures {
-                    let Some(s) = summaries.procs.get(proc) else {
+                    let Some(s) = summaries.procs.get(&proc) else {
                         registration.opaque = true;
                         continue;
                     };
@@ -216,10 +215,10 @@ impl Builder {
                     } else {
                         &s.reads
                     };
-                    let current = reads
-                        .iter()
-                        .filter(|p| p.root == Root::Parameter(callback_input))
-                        .map(|p| p.steps.clone())
+                    // Only what is read through a pointer is borrowed, not the data's own members.
+                    let current = (reads.get(&callback_input).into_iter().flatten())
+                        .filter(|path| path.iter().any(|s| !matches!(s, Step::Field(_))))
+                        .cloned()
                         .collect::<jaic::fxhash::HashSet<_>>();
 
                     if let Some(old) = &mut common {

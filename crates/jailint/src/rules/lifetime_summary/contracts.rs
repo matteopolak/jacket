@@ -26,7 +26,7 @@ pub(super) fn seed(
     all.memory = Memory::find(valid, valid.keys().copied());
 
     for (&callee, memory) in &all.memory.callees {
-        let summary = std::sync::Arc::make_mut(all.procs.or_default(callee));
+        let summary = std::sync::Arc::make_mut(all.procs.entry(callee).or_default());
 
         add_memory(compiler, summary, callee, *memory);
     }
@@ -308,10 +308,7 @@ fn add_memory(
         }
 
         if (memory.reads | memory.writes) & (1 << formal) != 0 {
-            summary.may_reads.insert(Path {
-                root: Root::Parameter(formal),
-                steps: Vec::new(),
-            });
+            (summary.may_reads.entry(formal).or_default()).insert(Vec::new());
         }
     }
 }

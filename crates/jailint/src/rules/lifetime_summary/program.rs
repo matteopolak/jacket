@@ -1,120 +1,36 @@
 //! The summaries kept for one compile and updated after an edit: which procedures an edit
-//! can have changed, the per-pass snapshots an update starts from, and the versions a lint
-//! pass compares to reuse what it found (`crate::reuse`).
+//! can have changed, and the versions a lint pass compares to reuse what it found (`crate::reuse`).
 use std::sync::Arc;
 
 use jaic::sema::procs::BodyState;
 use jaic::shared::Lock;
-use jaic::source::FileId;
 
 use super::super::lifetime_targets::Universe;
 use super::{
-    BUILT, Compiler, HashMap, HashSet, LifetimeBody, ProcId, Procs, Summaries, allocators,
-    contracts,
+    BUILT, Compiler, HashMap, HashSet, LifetimeBody, ProcId, Summaries, allocators, contracts,
 };
-
-/// Whether a pass solves a component (callee-first group of procedures) again.
-pub(super) type Wanted<'w> = &'w dyn Fn(&[ProcId]) -> bool;
 
 /// What a build of the whole program keeps for the next update.
 pub(super) struct Kept {
     /// `LifetimeBody::generation` of each procedure solved.
-    pub(super) generations: HashMap<ProcId, u64>,
-    pub(super) calls: Calls,
-    /// Every summary after each pass but the last: normal return and definitions, writes,
-    /// foreground reads, read queries.
-    pub(super) stages: Vec<Procs>,
-    /// `reads::needed` of the build, and the bodies that register the callbacks it starts from.
-    pub(super) needed: HashSet<ProcId>,
-    pub(super) registrars: HashSet<ProcId>,
-    pub(super) named: Named,
+    generations: HashMap<ProcId, u64>,
+    calls: Calls,
     /// `records_made` when the generations were last found unchanged: while it stays so, no
     /// record changed (see `Summaries::unchanged`).
-    pub(super) checked: std::sync::atomic::AtomicU64,
+    checked: std::sync::atomic::AtomicU64,
 }
 
-/// For each file, the procedures whose summary after some pass names its code by its span
-/// (`Summary::files_named`).
-pub(super) type Named = HashMap<FileId, Arc<HashSet<ProcId>>>;
-
-/// The files `id`'s summary names after some pass of `stages` and `last`.
-fn files_named(stages: &[Procs], last: &Procs, id: ProcId) -> HashSet<FileId> {
-    stages
-        .iter()
-        .chain([last])
-        .filter_map(|procs| procs.get(id))
-        .flat_map(|summary| summary.files_named())
-        .collect()
-}
-
-/// The `Named` of a pass that kept `stages` and left `last`. After an update, only the
-/// summaries of those it seeded or solved again (`changed`, besides `Previous::dirty`) can
-/// name others than they did: the rest are taken from the summaries before.
-pub(super) fn named(
-    stages: &[Procs],
-    last: &Procs,
-    previous: Option<(&Previous<'_>, HashSet<ProcId>)>,
-) -> Named {
-    let Some((previous, mut changed)) = previous else {
-        let mut named = HashMap::<FileId, HashSet<ProcId>>::default();
-
-        let ids: HashSet<ProcId> = stages
-            .iter()
-            .chain([last])
-            .flat_map(|procs| procs.iter().map(|(&id, _)| id))
-            .collect();
-
-        for id in ids {
-            for file in files_named(stages, last, id) {
-                named.entry(file).or_default().insert(id);
-            }
-        }
-
-        return named
-            .into_iter()
-            .map(|(file, ids)| (file, ids.into()))
-            .collect();
-    };
-
-    changed.extend(previous.dirty.iter().chain(previous.seeded));
-    let mut named = previous.kept.named.clone();
-
-    for &id in &changed {
-        let before = files_named(&previous.kept.stages, previous.last, id);
-        let now = files_named(stages, last, id);
-
-        for file in before.difference(&now) {
-            if let Some(ids) = named.get_mut(file) {
-                Arc::make_mut(ids).remove(&id);
-            }
-        }
-
-        for &file in now.difference(&before) {
-            Arc::make_mut(named.entry(file).or_default()).insert(id);
+impl Kept {
+    /// `made` is `records_made` before anything was solved.
+    pub(super) fn new(valid: &HashMap<ProcId, &LifetimeBody>, calls: Calls, made: u64) -> Self {
+        Self {
+            generations: (valid.iter())
+                .map(|(&id, body)| (id, body.generation))
+                .collect(),
+            calls,
+            checked: std::sync::atomic::AtomicU64::new(made),
         }
     }
-
-    named.retain(|_, ids| !ids.is_empty());
-
-    // As finding them all again would.
-    #[cfg(debug_assertions)]
-    assert!(
-        named == self::named(stages, last, None),
-        "the files summaries name differ from finding them again"
-    );
-
-    named
-}
-
-/// The build an update starts from.
-pub(super) struct Previous<'a> {
-    /// The procedures solved again: the others keep what they had.
-    pub(super) dirty: &'a HashSet<ProcId>,
-    pub(super) kept: &'a Kept,
-    /// The summaries as the build left them.
-    pub(super) last: &'a Procs,
-    /// The procedures seeded again (`contracts::seeded`).
-    pub(super) seeded: &'a HashSet<ProcId>,
 }
 
 /// The procedure bodies whose record is that of the body the compile holds, or `None` when the
@@ -380,7 +296,7 @@ impl ProgramSummaries {
                     built
                         .procs
                         .iter()
-                        .filter(|&(&id, s)| updated.procs.get(id) != Some(s))
+                        .filter(|&(&id, s)| updated.procs.get(&id) != Some(s))
                         .map(|(id, _)| compiler.pr.procs[id.0 as usize].name.as_str())
                         .collect::<Vec<_>>()
                 );
@@ -441,47 +357,6 @@ impl Default for ProgramSummaries {
 }
 
 impl Summaries {
-    /// Whether the pass was stopped: its summaries are thrown away, and the solve ends at the
-    /// stage it was in rather than begin the next.
-    pub(super) fn stopped(&mut self) -> bool {
-        if jaic::interrupt::fired() {
-            *self = Self::default();
-        }
-
-        jaic::interrupt::fired()
-    }
-
-    /// The procedures of `valid` outside `dirty` take their summaries from `stage`. Those with
-    /// no body are never solved, so `stage` holds theirs as the summaries do, but for those
-    /// this update seeded again: the summaries are `stage` with what `dirty` and those hold.
-    pub(super) fn restore(
-        &mut self,
-        valid: &HashMap<ProcId, &LifetimeBody>,
-        previous: &Previous<'_>,
-        dirty: &HashSet<ProcId>,
-        stage: &Procs,
-    ) {
-        let seeded = previous.seeded.iter().filter(|id| !valid.contains_key(id));
-        let restored = stage.with(&self.procs, dirty.iter().chain(seeded).copied());
-
-        // As setting each of `valid` but `dirty` from `stage` would.
-        #[cfg(debug_assertions)]
-        {
-            let mut all = self.procs.clone();
-
-            for &id in valid.keys().filter(|id| !dirty.contains(id)) {
-                all.insert(id, stage[&id].clone());
-            }
-
-            assert!(
-                all == restored,
-                "a restore differs from setting each summary"
-            );
-        }
-
-        self.procs = restored;
-    }
-
     /// The tables every summary reads: call sites, value targets, compile-time-only
     /// procedures. With `last`, summaries of the same procedures before the bodies `edited`
     /// changed: the tables those edits cannot have changed are taken from it.
@@ -599,6 +474,8 @@ impl Summaries {
         }
 
         BUILT.set(BUILT.get() + 1);
+        // Records made after this are compared at the next `unchanged`.
+        let made = jaic::ide::lifetimes::records_made();
         let edited: HashSet<ProcId> = valid
             .iter()
             .filter(|(id, body)| kept.generations.get(id) != Some(&body.generation))
@@ -606,20 +483,11 @@ impl Summaries {
             .collect();
         let same = valid.len() == kept.generations.len()
             && valid.keys().all(|id| kept.generations.contains_key(id));
-        // For the same procedures, only those solved again, and those whose memory effects
-        // changed, are seeded again (below).
-        let mut all = if same {
-            Summaries::default()
-        } else {
-            contracts::seed(compiler, &valid, None)
-        };
-        let mut seeded: HashSet<ProcId> = if same {
-            HashSet::default()
-        } else {
-            compiler.pr.ids().collect()
+        let mut all = Self {
+            allocators,
+            ..Self::default()
         };
 
-        all.allocators = allocators;
         all.program_wide(
             compiler,
             &valid,
@@ -651,71 +519,49 @@ impl Summaries {
         // and its callees', relative to their headers, which moved with them.
         let changed = closure(roots.clone());
 
-        roots.extend(
-            moved
-                .iter()
-                .filter_map(|file| kept.named.get(file))
-                .flat_map(|ids| ids.iter()),
-        );
+        if !moved.is_empty() {
+            roots.extend(
+                (self.procs.iter())
+                    .filter(|(_, summary)| summary.files_named().any(|file| moved.contains(&file)))
+                    .map(|(&id, _)| id),
+            );
+        }
+
         let dirty = closure(roots);
 
-        if same {
-            let memory = contracts::Memory::find(
-                &valid,
-                self.memory
-                    .bodies
-                    .iter()
-                    .filter(|id| !edited.contains(id))
-                    .chain(&edited)
-                    .copied(),
-            );
-            let callees = memory.callees.keys().chain(self.memory.callees.keys());
-            let reseed: HashSet<ProcId> = callees
-                .filter(|id| memory.callees.get(id) != self.memory.callees.get(id))
-                .chain(&dirty)
-                .copied()
-                .collect();
+        // The others keep their summaries. Those solved again start from their declarations,
+        // and so do those whose calls now declare other memory effects.
+        all.memory = contracts::Memory::find(
+            &valid,
+            (self.memory.bodies.iter())
+                .filter(|id| !edited.contains(id))
+                .chain(&edited)
+                .copied(),
+        );
+        all.procs.clone_from(&self.procs);
 
-            all.procs.clone_from(&self.procs);
+        for id in compiler.pr.ids() {
+            if dirty.contains(&id)
+                || !all.procs.contains_key(&id)
+                || all.memory.callees.get(&id) != self.memory.callees.get(&id)
+            {
+                let seeded = contracts::seeded(compiler, &valid, id, &all.memory);
 
-            for id in compiler.pr.ids() {
-                if reseed.contains(&id) || !all.procs.contains_key(id) {
-                    all.procs
-                        .insert(id, contracts::seeded(compiler, &valid, id, &memory).into());
-                    seeded.insert(id);
-                }
+                all.procs.insert(id, seeded.into());
             }
-
-            all.memory = memory;
         }
 
         all.version = next_version();
         all.rebuilt = self.rebuilt;
-        all.solve(
-            compiler,
-            &valid,
-            calls,
-            Some(Previous {
-                dirty: &dirty,
-                kept,
-                last: &self.procs,
-                seeded: &seeded,
-            }),
-            true,
-        );
-        // A procedure that joined or left those with read summaries has other ones.
-        let needed = all.kept.as_ref().map(|now| &now.needed);
-        let read_changed = needed
-            .into_iter()
-            .flat_map(|needed| needed.symmetric_difference(&kept.needed));
-
         all.changed_at.clone_from(&self.changed_at);
-        all.changed_at.extend(
-            changed
-                .iter()
-                .chain(read_changed)
-                .map(|&id| (id, all.version)),
-        );
+        all.changed_at
+            .extend(changed.iter().map(|&id| (id, all.version)));
+        all.solve(compiler, &valid, &calls, Some(&dirty));
+
+        if !jaic::interrupt::fired() {
+            all.kept = Some(Kept::new(&valid, calls, made).into());
+        }
+
         Some(all)
     }
 

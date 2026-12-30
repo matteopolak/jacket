@@ -702,7 +702,7 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, built: &Built, op: &O
     let Some(summaries) = cx.run.lifetimes.built() else {
         return false;
     };
-    let Some(summary) = summaries.procs.get(body.procedure) else {
+    let Some(summary) = summaries.procs.get(&body.procedure) else {
         return false;
     };
 

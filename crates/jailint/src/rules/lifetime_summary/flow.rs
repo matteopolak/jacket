@@ -128,6 +128,84 @@ impl Predecessors {
     }
 }
 
+/// The facts of `blocks`, one list for each block of `body`, that hold on every path to a
+/// normal return.
+pub(super) fn on_every_path<'a, T: Eq + std::hash::Hash>(
+    body: &LifetimeBody,
+    blocks: &'a [Vec<T>],
+) -> Vec<&'a T> {
+    let mut facts = Vec::new();
+    let mut numbers = HashMap::default();
+    let found: Vec<Vec<usize>> = blocks
+        .iter()
+        .map(|block| {
+            block
+                .iter()
+                .map(|fact| {
+                    *numbers.entry(fact).or_insert_with(|| {
+                        facts.push(fact);
+                        facts.len() - 1
+                    })
+                })
+                .collect()
+        })
+        .collect();
+
+    if facts.is_empty() {
+        return Vec::new();
+    }
+
+    // The facts of every path met so far to the start of a block; none met yet is `None`.
+    let mut before: Vec<Option<Vec<bool>>> = vec![None; blocks.len()];
+    let mut returned: Option<Vec<bool>> = None;
+    let mut stack = vec![0];
+    // Whether `known` lost a fact that the path of `now` lacks.
+    let join = |known: &mut Option<Vec<bool>>, now: &[bool]| match known {
+        None => {
+            *known = Some(now.to_vec());
+            true
+        }
+        Some(known) => {
+            let mut lost = false;
+
+            for (known, &now) in known.iter_mut().zip(now) {
+                lost |= *known && !now;
+                *known &= now;
+            }
+
+            lost
+        }
+    };
+
+    before[0] = Some(vec![false; facts.len()]);
+
+    while let Some(i) = stack.pop() {
+        let mut now = before[i].clone().unwrap();
+
+        for &fact in &found[i] {
+            now[fact] = true;
+        }
+
+        if body.blocks[i].normal_return {
+            join(&mut returned, &now);
+        }
+
+        for &next in &body.blocks[i].successors {
+            if join(&mut before[next], &now) {
+                stack.push(next);
+            }
+        }
+    }
+
+    let returned = returned.unwrap_or_else(|| vec![false; facts.len()]);
+
+    facts
+        .into_iter()
+        .zip(returned)
+        .filter_map(|(fact, holds)| holds.then_some(fact))
+        .collect()
+}
+
 /// The effects of each block of a body, with the blocks each effect occurs in.
 pub(super) struct BlockEffects<'a> {
     blocks: &'a [Vec<(Effect, Vec<super::Site>)>],
@@ -268,11 +346,6 @@ pub(super) fn guaranteed_except(
     }
 
     Some(out)
-}
-
-/// A component whose summaries depend only on already solved callees: one pass settles it.
-pub(super) fn acyclic(component: &[ProcId], graph: &HashMap<ProcId, Vec<ProcId>>) -> bool {
-    matches!(component, [only] if !graph[only].contains(only))
 }
 
 pub(super) fn sccs(ids: &[ProcId], graph: &HashMap<ProcId, Vec<ProcId>>) -> Vec<Vec<ProcId>> {

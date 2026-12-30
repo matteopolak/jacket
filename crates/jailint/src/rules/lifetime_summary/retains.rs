@@ -4,8 +4,9 @@
 //! normal return, so a caller that frees `n` has left `r.item` dangling. The body says it: no
 //! declaration note is needed.
 use super::{
-    BlockEffects, Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver,
-    Root, returning_blocks, value,
+    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver, Root,
+    flow::{Live, on_every_path},
+    value,
 };
 use crate::rules::lifetime_summary::Seen;
 
@@ -19,75 +20,38 @@ impl Resolver<'_> {
     pub(super) fn infer_retains(
         &self,
         all: &Procs,
+        live: &Live,
         writes: &[(Effect, Vec<super::Site>)],
         unknown: &HashSet<usize>,
     ) -> HashMap<Path, usize> {
         let body = self.body;
-        let live = returning_blocks(body, all, self.targets);
-        let mut effects = vec![Vec::new(); body.blocks.len()];
+        let mut kept = vec![Vec::new(); body.blocks.len()];
 
         for (b, block) in body.blocks.iter().enumerate() {
-            if !live.contains(b) {
-                continue;
-            }
-
-            for event in &block.events {
-                for (dest, formal) in self.retained_by(event, all) {
-                    let effect = Effect {
-                        target: dest,
-                        kind: Kind::Retain(formal),
-                        guard: None,
-                    };
-
-                    effects[b].push((effect, Vec::new()));
-                }
+            if live.contains(b) {
+                kept[b].extend(block.events.iter().flat_map(|e| self.retained_by(e, all)));
             }
         }
 
         let overlaps = |a: &Path, b: &Path| {
             a.root == b.root && (a.steps.starts_with(&b.steps) || b.steps.starts_with(&a.steps))
         };
-        let candidates: HashSet<_> = effects
-            .iter()
-            .flatten()
-            .map(|(effect, _)| effect.clone())
-            .collect();
-        let mut result = HashMap::default();
 
-        let located = BlockEffects::new(&effects);
+        on_every_path(body, &kept)
+            .into_iter()
+            .filter(|(dest, formal)| {
+                let known = matches!(dest.root, Root::Parameter(p) if !unknown.contains(&p));
+                let mut stores = kept.iter().flatten().filter(|(d, _)| overlaps(d, dest));
+                let written = writes
+                    .iter()
+                    .filter(|(e, _)| e.kind == Kind::Write && overlaps(&e.target, dest));
 
-        for effect in &candidates {
-            let Kind::Retain(formal) = effect.kind else {
-                continue;
-            };
-            let Root::Parameter(owner) = effect.target.root else {
-                continue;
-            };
-            let events = effects
-                .iter()
-                .flatten()
-                .filter(|(e, _)| overlaps(&e.target, &effect.target))
-                .count();
-            let written = writes
-                .iter()
-                .filter(|(e, _)| e.kind == Kind::Write && overlaps(&e.target, &effect.target))
-                .count();
-            let other_formals = candidates
-                .iter()
-                .any(|e| e.target == effect.target && e.kind != effect.kind);
-
-            if unknown.contains(&owner)
-                || events != written
-                || other_formals
-                || super::flow::guaranteed(body, &located, effect).is_none()
-            {
-                continue;
-            }
-
-            result.insert(effect.target.clone(), formal);
-        }
-
-        result
+                known
+                    && stores.clone().count() == written.count()
+                    && stores.all(|(d, f)| d != dest || f == formal)
+            })
+            .cloned()
+            .collect()
     }
 
     /// What one event leaves in the fields of this body's parameters: a store of a parameter,

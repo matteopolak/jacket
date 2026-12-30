@@ -5,8 +5,8 @@ use std::rc::Rc;
 use jaic::sema::Compiler;
 
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeBody, LifetimeOperand, Places, ProcId, Procs, Resolver,
-    Summary, allocator_context, allocators, interfaces, observable, returning_blocks,
+    Def, Event, HashMap, HashSet, LifetimeBody, LifetimeOperand, Places, Procs, Resolver, Summary,
+    allocator_context, allocators, interfaces, observable, returning_blocks,
 };
 
 pub(in crate::rules) struct Core<'a> {
@@ -278,9 +278,6 @@ impl<'a> Prepared<'a> {
     }
 }
 
-/// Prepared bodies shared by the passes of one summary build.
-pub(super) type Cache<'a> = HashMap<ProcId, Prepared<'a>>;
-
 #[cfg(test)]
 impl Prepared<'_> {
     /// The most definitions any one value has.
@@ -316,22 +313,6 @@ impl<'a> Resolver<'a> {
         )
     }
 
-    /// A resolver for `id`, preparing its body the first time any pass asks.
-    pub(crate) fn cached<'c: 'a>(
-        cache: &mut Cache<'c>,
-        compiler: &'c Compiler,
-        id: ProcId,
-        body: &'c LifetimeBody,
-        all: &Procs,
-        targets: &'a super::super::lifetime_targets::Universe,
-        allocators: &'a allocators::Allocators,
-    ) -> Self {
-        let prepared = cache
-            .entry(id)
-            .or_insert_with(|| Prepared::build(compiler, body, all, targets));
-        Self::from_prepared(compiler, body, prepared, all, targets, allocators)
-    }
-
     /// A resolver over `prepared`, with the context that depends on `all` built fresh.
     pub(crate) fn from_prepared(
         compiler: &'a Compiler,
@@ -352,12 +333,12 @@ impl<'a> Resolver<'a> {
             may_field_negatives: std::cell::RefCell::new(HashMap::default()),
             field_origins: std::cell::RefCell::new(HashMap::default()),
             observable_calls: observable::Calls::build(compiler, body, all),
-            ordering_base: all.get(body.procedure).and_then(|s| s.ordering),
+            ordering_base: all.get(&body.procedure).and_then(|s| s.ordering),
             rounded_address_base: None,
             comparisons: std::cell::OnceCell::new(),
             return_cuts: std::cell::RefCell::new(HashMap::default()),
             return_contracts: all
-                .get(body.procedure)
+                .get(&body.procedure)
                 .map_or_default(|s| s.returns.clone()),
             core: Rc::clone(&prepared.core),
             compiler,

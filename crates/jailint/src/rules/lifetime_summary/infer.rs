@@ -5,11 +5,9 @@ use super::{
 };
 
 impl Resolver<'_> {
-    pub(super) fn infer(&mut self, prior: &Summary, all: &Procs) -> Summary {
-        self.refresh_context(all);
+    pub(super) fn infer(&mut self, mut next: Summary, all: &Procs) -> Summary {
         let body = self.body;
         let live = returning_blocks(body, all, self.targets);
-        let mut next = prior.clone();
 
         next.changes_allocator = self.context.changes_allocator;
         next.allocation_effects.clear();
@@ -28,7 +26,7 @@ impl Resolver<'_> {
             .filter(|(i, _)| live.contains(*i))
         {
             if jaic::interrupt::should_stop() {
-                return prior.clone();
+                return next;
             }
 
             for (ordinal, event) in block.events.iter().enumerate() {

@@ -98,7 +98,7 @@ pub(super) fn exposed<'a>(
 /// Whether the summary of `proc` says every write through the address passed as `formal`. One it
 /// keeps is for the later call that writes through it to answer for.
 fn writes_known(compiler: &Compiler, summaries: &Summaries, proc: ProcId, formal: usize) -> bool {
-    (summaries.procs.get(proc)).is_some_and(|s| {
+    (summaries.procs.get(&proc)).is_some_and(|s| {
         !s.unknown_write.contains(&formal)
             && (compiler.pr.procs[proc.0 as usize].lit.has_body()
                 || compiler.proc_has_note(proc, "NoLifetimeEffects")

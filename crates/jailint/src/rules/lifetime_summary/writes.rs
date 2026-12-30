@@ -1,7 +1,7 @@
 //! Conservative write and retention effects, solved after return provenance.
 use super::{
-    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, ProcId, Procs, Resolver, Root,
-    Step, Writes, chain, returning_blocks, value,
+    Effect, Event, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver, Root, Step, Summary,
+    chain, flow::on_every_path, insert, returning_blocks, value,
 };
 use crate::rules::lifetime_summary::Seen;
 
@@ -38,14 +38,14 @@ impl Resolver<'_> {
         out
     }
 
-    pub(super) fn infer_writes(&mut self, all: &Procs) -> Writes {
+    pub(super) fn infer_writes(&mut self, mut next: Summary, all: &Procs) -> Summary {
         let body = self.body;
         let mut writes = Vec::new();
         let mut unknown_write = HashSet::default();
         let mut escapes = HashSet::default();
         let live = returning_blocks(body, all, self.targets);
-        let mut block_writes: Vec<Vec<(Effect, Vec<super::Site>)>> =
-            vec![Vec::new(); body.blocks.len()];
+        // The paths each block writes for certain.
+        let mut written = vec![Vec::new(); body.blocks.len()];
         // What each block writes and frees of its parameters, in the order it does it. One event's
         // own writes come before its frees: a call's effects carry no order of their own, and
         // freeing last never claims a free that precedes the write.
@@ -61,8 +61,13 @@ impl Resolver<'_> {
             let before = writes.len();
 
             self.write_event(event, all, &mut writes, &mut unknown_write, &mut escapes);
-            block_writes[at].extend(writes[before..].iter().cloned());
             let new_writes: Vec<&Effect> = writes[before..].iter().map(|(e, _)| e).collect();
+
+            written[at].extend(
+                (new_writes.iter())
+                    .filter(|e| e.kind == Kind::Write && e.guard.is_none() && e.exported())
+                    .map(|e| e.target.clone()),
+            );
             let frees = if matches!(
                 event,
                 Event::Call {
@@ -94,15 +99,10 @@ impl Resolver<'_> {
             ordered[at].extend(super::order::call_items(&new_writes, &frees, pairs));
         }
 
-        let located = super::flow::BlockEffects::new(&block_writes);
-        let overwrites = writes
-            .iter()
-            .map(|(effect, _)| effect)
-            .filter(|effect| effect.kind == Kind::Write && effect.exported())
-            .filter(|effect| super::flow::guaranteed(body, &located, effect).is_some())
-            .map(|effect| effect.target.clone())
+        let overwrites = (on_every_path(body, &written).into_iter())
+            .cloned()
             .collect();
-        let retains = self.infer_retains(all, &writes, &unknown_write);
+        let retains = self.infer_retains(all, &live, &writes, &unknown_write);
         let free_then_write = if writes
             .iter()
             .any(|(e, _)| e.kind == Kind::Write && e.exported())
@@ -112,15 +112,28 @@ impl Resolver<'_> {
             HashSet::default()
         };
 
-        Writes {
-            effects: writes,
-            unknown: unknown_write,
-            escapes,
-            keeps: self.infer_keeps(all),
-            retains,
-            overwrites,
-            free_then_write,
+        let keeps = self.infer_keeps(all);
+
+        next.unknown_write.extend(unknown_write);
+        next.escapes.extend(escapes);
+        next.keeps.extend(keeps.formals);
+        next.kept_returns.extend(keeps.returns);
+        next.retains = retains;
+        next.overwrites = overwrites;
+        next.free_then_write = free_then_write;
+
+        for (effect, witness) in writes {
+            insert(&mut next.may, effect, witness);
         }
+
+        // A write nobody can place may be any of them.
+        let unknown = &next.unknown_write;
+
+        next.may.retain(|effect, _| {
+            effect.kind != Kind::Write
+                || !matches!(effect.target.root, Root::Parameter(p) if unknown.contains(&p))
+        });
+        next
     }
 
     /// Whether `target` is the data pointer of an array that a `@GrowsArray` procedure, or a
@@ -258,7 +271,7 @@ impl Resolver<'_> {
                     ..
                 } => {
                     for callee in self.call_targets(event).procedures {
-                        if let Some(called) = all.get(callee) {
+                        if let Some(called) = all.get(&callee) {
                             let query = super::reads::address_query(self.compiler, callee, args);
                             let queried;
                             let accessed = if query {
@@ -285,96 +298,6 @@ impl Resolver<'_> {
                     }
                 }
                 _ => {}
-            }
-        }
-    }
-}
-
-impl super::Summaries {
-    pub(super) fn propagate_writes<'a>(
-        &mut self,
-        cache: &mut super::prepared::Cache<'a>,
-        compiler: &'a super::Compiler,
-        valid: &HashMap<ProcId, &'a super::LifetimeBody>,
-        components: &[Vec<ProcId>],
-        graph: &HashMap<ProcId, Vec<ProcId>>,
-        wanted: super::Wanted<'_>,
-    ) {
-        // Returns are stable. Solve callees before callers, iterating only recursive SCCs.
-        for component in components.iter().filter(|c| wanted(c)) {
-            if jaic::interrupt::should_stop() {
-                return;
-            }
-
-            let recursive = component.len() > 1 || graph[&component[0]].contains(&component[0]);
-            let mut resolvers = HashMap::default();
-
-            loop {
-                let mut changed = false;
-
-                for id in component {
-                    if jaic::interrupt::should_stop() {
-                        return;
-                    }
-
-                    let resolver = resolvers.entry(*id).or_insert_with(|| {
-                        Resolver::cached(
-                            cache,
-                            compiler,
-                            *id,
-                            valid[id],
-                            &self.procs,
-                            &self.targets,
-                            &self.allocators,
-                        )
-                    });
-                    let Writes {
-                        effects: writes,
-                        unknown: unknown_write,
-                        escapes,
-                        keeps,
-                        retains,
-                        overwrites,
-                        free_then_write,
-                    } = resolver.infer_writes(&self.procs);
-                    let summary = std::sync::Arc::make_mut(self.procs.get_mut(id).unwrap());
-                    let count = |s: &super::Summary| {
-                        s.unknown_write.len()
-                            + s.escapes.len()
-                            + s.keeps.len()
-                            + s.kept_returns.len()
-                    };
-                    let previous = count(summary);
-
-                    summary.unknown_write.extend(unknown_write);
-                    summary.escapes.extend(escapes);
-                    summary.keeps.extend(keeps.formals);
-                    summary.kept_returns.extend(keeps.returns);
-                    changed |= previous != count(summary);
-                    let before = summary.may.len();
-
-                    summary.may.retain(|e, _| !matches!(e.target.root, Root::Parameter(p) if e.kind == Kind::Write && summary.unknown_write.contains(&p)));
-                    changed |= before != summary.may.len();
-                    changed |= summary.retains != retains;
-                    summary.retains = retains;
-                    changed |= summary.overwrites != overwrites;
-                    summary.overwrites = overwrites;
-                    changed |= summary.free_then_write != free_then_write;
-                    summary.free_then_write = free_then_write;
-
-                    for (effect, witness) in writes {
-                        if matches!(effect.target.root, Root::Parameter(p) if effect.kind == Kind::Write && summary.unknown_write.contains(&p))
-                        {
-                            continue;
-                        }
-
-                        changed |= super::insert(&mut summary.may, effect, witness);
-                    }
-                }
-
-                if !changed || !recursive {
-                    break;
-                }
             }
         }
     }

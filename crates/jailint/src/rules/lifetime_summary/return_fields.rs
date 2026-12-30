@@ -878,7 +878,7 @@ impl Resolver<'_> {
 
         self.allocation_mode.set(false);
         self.return_mode.set(false);
-        self.field_origins.borrow_mut().clear();
+        self.forget();
     }
 
     /// Every reached `return` of a result, with the value it gives. An aggregate result has one
@@ -1077,7 +1077,7 @@ pub(super) fn stored_loads(
                     callee,
                     expands: false,
                     ..
-                } if calls.get(callee).is_some_and(|c| c.writes_no_memory) => {}
+                } if calls.get(&callee).is_some_and(|c| c.writes_no_memory) => {}
                 _ => stored.clear(),
             }
         }
@@ -1187,7 +1187,7 @@ pub(super) fn writes_no_memory(
                 callee,
                 expands: false,
                 ..
-            } => calls.get(callee).is_some_and(|c| c.writes_no_memory),
+            } => calls.get(&callee).is_some_and(|c| c.writes_no_memory),
             _ => leaves_memory(event),
         })
 }

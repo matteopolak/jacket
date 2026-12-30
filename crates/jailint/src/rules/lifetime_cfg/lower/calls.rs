@@ -282,7 +282,7 @@ impl Lower<'_> {
         // A body that frees what an argument owns, and does not give those places a new value,
         // leaves the argument holding released storage.
         for (formal, contents) in
-            (procs.get(call.callee).into_iter()).flat_map(|s| s.released_contents_all())
+            (procs.get(&call.callee).into_iter()).flat_map(|s| s.released_contents_all())
         {
             let struct_pointer = |ty| {
                 let types = &self.cx.compiler.ty.types;
@@ -317,7 +317,7 @@ impl Lower<'_> {
     /// Whether the callee frees what a place held and then gives it a new value.
     fn frees_first(&self, call: &Call<'_>, effect: &Effect) -> bool {
         effect.kind == Kind::Free
-            && self.summaries.procs.get(call.callee).is_some_and(|s| {
+            && self.summaries.procs.get(&call.callee).is_some_and(|s| {
                 s.free_then_write.iter().any(|(freed, _)| {
                     !freed.steps.is_empty() && effect.target.steps.ends_with(&freed.steps)
                 })
@@ -369,7 +369,7 @@ impl Lower<'_> {
             Kind::RestoreTemporary => {
                 (self.storage(&effect.target)).map(|p| What::Since(self.held(p)))
             }
-            Kind::Write | Kind::StoreTemporary | Kind::Retain(_) => None,
+            Kind::Write | Kind::StoreTemporary => None,
         };
 
         what.into_iter().collect()
@@ -514,7 +514,7 @@ impl Lower<'_> {
             _ => None,
         };
         let may_be_temporary =
-            (procs.get(call.callee)).is_some_and(|s| s.may_returns.contains(&index));
+            (procs.get(&call.callee)).is_some_and(|s| s.may_returns.contains(&index));
 
         match origin {
             Some(Origin::Heap) | None if may_be_temporary => self.ops.push(Op::Seed {
@@ -559,7 +559,7 @@ impl Lower<'_> {
     fn result_fields(&mut self, call: &Call<'_>, value: Val, ty: TypeId) {
         let procs = &self.summaries.procs;
 
-        if (procs.get(call.callee))
+        if (procs.get(&call.callee))
             .is_none_or(|s| s.return_fields.is_empty() && s.may_return_fields.is_empty())
         {
             return;
