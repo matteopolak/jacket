@@ -1,5 +1,6 @@
 # Ours: the fuzz runner's listing and the coverage list that names what each area is fuzzed by.
 import argparse
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,6 +48,20 @@ class Build(unittest.TestCase):
         self.assertEqual(flags[:3], ["--sanitizer", "address", "--debug-assertions"])
         self.assertEqual(flags[3], "--target")
         self.assertEqual(fuzz.build_command("check", "address"), ["build", *flags, "check"])
+
+
+class SessionSeeds(unittest.TestCase):
+    def test_messages_open_programs_without_the_library_and_saved_inputs_stay_as_they_are(self):
+        with tempfile.TemporaryDirectory() as folder:
+            count = seed_corpus.session_seeds(Path(folder))
+            seeds = {path.read_bytes() for path in Path(folder).iterdir()}
+        saved = {path.read_bytes() for path in (seed_corpus.FUZZ / "regressions" / "lsp_json").iterdir()}
+        self.assertGreater(count, 100)
+        self.assertLessEqual(saved, seeds)
+        for data in seeds - saved:
+            opened = json.loads(data.split(b"\n")[0])
+            self.assertEqual(opened["method"], "textDocument/didOpen")
+            self.assertNotIn("#import", opened["params"]["textDocument"]["text"])
 
 
 class Shard(unittest.TestCase):

@@ -74,6 +74,18 @@ def lsp_session(text):
     return "\n".join(json.dumps(line) for line in lines).encode()
 
 
+def session_seeds(out):
+    """The `lsp_json` target's input: a session on each program that imports nothing, and the saved
+    crash inputs, which are messages already. The target is for the messages: a program that brings
+    in the library spends its time in the compiler, and is a seed of the other `lsp_` targets."""
+    inputs = [lsp_session(text) for path in jai_files(PROGRAMS, 2048)
+              if "#import" not in (text := path.read_bytes().decode("utf-8", "replace"))]
+    inputs += [p.read_bytes() for p in sorted((FUZZ / "regressions" / "lsp_json").iterdir()) if p.is_file()]
+    for data in inputs:
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+    return len(inputs)
+
+
 def config_seeds(out):
     """`jacket.toml` texts (the `jacket_config` target's input): the hand-written ones in
     fuzz/seeds_config plus each `jacket.toml` in the repository."""
@@ -299,7 +311,7 @@ def seed(targets):
         if manifest[target]["seeds"] == "raw":
             print(f"{target}: {raw_seeds(target, out)} seeds in {out.relative_to(ROOT)}")
             continue
-        builder = {"configs": config_seeds, "workspaces": workspace_seeds, **BUILDERS}.get(manifest[target]["seeds"])
+        builder = {"configs": config_seeds, "sessions": session_seeds, "workspaces": workspace_seeds, **BUILDERS}.get(manifest[target]["seeds"])
         if builder:
             count = builder(out)
             print(f"{target}: {count} seeds in {out.relative_to(ROOT)}")
@@ -310,8 +322,6 @@ def seed(targets):
         regressions = sorted(p for p in (FUZZ / "regressions" / target).glob("*") if p.is_file())
         for path in [*jai_files(trees, limit), *regressions]:
             data = path.read_bytes()
-            if target == "lsp_json":
-                data = lsp_session(data.decode("utf-8", "replace"))
             (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
             count += 1
         print(f"{target}: {count} seeds in {out.relative_to(ROOT)}")
