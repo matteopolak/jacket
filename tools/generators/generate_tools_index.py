@@ -57,6 +57,8 @@ Any script under `tools/` that defines `OUTPUTS` is run, and a script in `tools/
 
 `generate_reference_docs.py` writes `docs/reference/` from the tools themselves (their `--help`, the environment-variable registry and the lint rules). Edit the code that defines a variable, rule or flag, not the pages.
 
+`generate_library_docs.py` writes the table of `docs/tools/c-libraries.md` from the recipes in `tools/bindings/recipes/`, so run it after adding a recipe or changing its `description`, `module` or `systems`.
+
 ## Running tests
 
 `build_portable.py zip` writes the stdlib ZIP fixtures with fixed timestamps and Unix metadata so the bytes are reproducible; keep those fields explicit when adding an entry (`portable/test_build_portable.py` covers it).

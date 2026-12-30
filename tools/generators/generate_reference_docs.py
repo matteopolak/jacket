@@ -217,7 +217,8 @@ def tools_page():
         sub("migrate"),
         "### Dependencies\n",
         "`jacket dep` manages git submodules pinned in the `[dependencies]` of `jacket.toml`, with version "
-        "ranges and a release-age policy. The [dependencies chapter](../book/dependencies.md) shows how to use it.\n",
+        "ranges and a release-age policy. The [dependencies chapter](../book/dependencies.md) shows how to use it, "
+        "and [C and C++ libraries](../tools/c-libraries.md) lists the ones it adds by name.\n",
         sub("dep"),
         "## Testing and documenting\n",
         "### Testing\n",

@@ -41,6 +41,7 @@ jacket run hello.jai
 - [Basic](../../stdlib/Basic): printing, formatting, arrays, strings and allocation. Nearly every program imports it.
 - [String](../../stdlib/String) and [Hash_Table](../../stdlib/Hash_Table) for text and lookups; [File](../../stdlib/File) and [File_Utilities](../../stdlib/File_Utilities) for the file system; [Process](../../stdlib/Process) and [Thread](../../stdlib/Thread) for running work.
 - Extensions add what the standard library lacks: [Json](../../stdlib/Extensions/Json), [Http](../../stdlib/Extensions/Http), [Postgres](../../stdlib/Extensions/Postgres), [Args](../../stdlib/Extensions/Args), [Regex](../../stdlib/Extensions/Regex), [UI](../../stdlib/Extensions/UI) and [Testing](../../stdlib/Extensions/Testing). They are marked with a badge.
+- [C and C++ libraries](../tools/c-libraries.md): over 50 of them, such as SDL3, raylib, Box2D and SQLite, added to a project with `jacket dep add`.
 
 Every module is in the sidebar. Press <kbd>/</kbd> to search by name, or by signature: `string -> int` finds procedures that take a string and return an int.
 

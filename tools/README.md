@@ -340,6 +340,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing and printing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
+| `generate_library_docs.py` | Write the list of C and C++ libraries in docs/tools/c-libraries.md from their recipes. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | CI, tools |
 | `generate_version_files.py` | Write the checked-in copies of the compiler version from the root Cargo.toml. | tools |

@@ -93,7 +93,7 @@ The standard library's `[doc]` sits in the root `jacket.toml`. It has these part
 
 - the categories "Standard library" (`stdlib/**`) and "Extensions" (`stdlib/Extensions/**`, with a teal "extension" badge)
 - the topic groups
-- the "Tools", "Lint rules" and "Format rules" sections, generated into `docs/reference/` and `docs/tools/jaifmt-rules.md`
+- the "Tools", "Lint rules" and "Format rules" sections, generated into `docs/reference/` and `docs/tools/jaifmt-rules.md`, and "C and C++ libraries" from `docs/tools/c-libraries.md`
 
 Add new stdlib modules to a group there.
 

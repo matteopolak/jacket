@@ -127,6 +127,7 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
             guide("docs/tools/jacket-doc.md", "jacket doc", "What it needs"),
             guide("docs/tools/jacket-migrate.md", "jacket migrate"),
             guide("docs/tools/dependencies.md", "jacket dep"),
+            guide("docs/tools/c-libraries.md", "C and C++ libraries"),
             guide("docs/tools/build-profiles.md", "Build profile settings"),
             guide("docs/extensions/build-profile.md", "Build profiles in a metaprogram"),
             guide("docs/tools/output-folder.md", "Output folder"),

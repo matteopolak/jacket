@@ -105,6 +105,14 @@ greets_by_name :: () {
 
 ![Output of jacket test: 1 test run, 1 passed](docs/assets/readme/test.svg)
 
+`jacket dep` adds git repositories, and also over 50 [C and C++ libraries](docs/tools/c-libraries.md), such as SDL3, raylib, Box2D and SQLite, by name and with Jai declarations ready to import:
+
+```sh
+jacket dep search      # list the libraries
+jacket dep add sdl3    # then #import "Extensions/Bindings/SDL3";
+jacket dep sync        # fetch and build what the program imports
+```
+
 Every tool reads its settings from `jacket.toml`, so your editor, your build and CI behave the same way:
 
 ```toml

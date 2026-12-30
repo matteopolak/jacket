@@ -53,6 +53,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`jacket bench`](tools/jacket-bench.md): criterion-style benchmarks with saved baselines and regression checks. [Benchmarking chapter](book/benchmarking.md).
 - [`jacket doc`](tools/jacket-doc.md): an API reference site with search by name or signature and runnable examples. [Documenting chapter](book/documenting.md).
 - [`jacket dep`](tools/dependencies.md): git dependencies pinned as submodules, with version ranges, a release-age policy and workspaces of several packages.
+- [C and C++ libraries](tools/c-libraries.md): over 50 of them, such as SDL3, Box2D and SQLite, added by name with their Jai declarations.
 - [`jacket migrate`](tools/jacket-migrate.md): rewrites older Jai code to the current language.
 - [Settings you can inspect](tools/jacket.md#jackettoml): `jacket config show` prints the effective settings and where each came from.
 - [Targets and boards](tools/jacket.md#targets): `[target.NAME]` tables with a runner, and built-in QEMU boards.

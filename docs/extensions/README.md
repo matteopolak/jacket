@@ -67,7 +67,7 @@
 | `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
 
-C libraries that `jacket dep` fetches and builds are imported as `Extensions/Bindings/<Name>`, [SDL3](sdl3.md) and [raylib](raylib.md) among them ([library dependencies](../tools/dependencies.md#libraries-jacket-builds)). Two pages describe compiler behaviour that goes beyond the language: [float locals](float-locals.md), where untyped float constants are float64 and variables declared from one float32, and [`#from`](distinct-from.md), where distinct types take other integers as their own bits.
+The [C and C++ libraries](../tools/c-libraries.md) that `jacket dep` adds are imported as `Extensions/Bindings/<Name>`, [SDL3](sdl3.md) and [raylib](raylib.md) among them. Two pages describe compiler behaviour that goes beyond the language: [float locals](float-locals.md), where untyped float constants are float64 and variables declared from one float32, and [`#from`](distinct-from.md), where distinct types take other integers as their own bits.
 
 ## Conventions of Io, Tls, Http and Json
 

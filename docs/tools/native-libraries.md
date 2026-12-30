@@ -2,7 +2,7 @@
 
 Some standard library modules wrap C libraries that most systems don't have, so release archives carry them, and a program that imports such a module builds and runs with nothing else installed. They are stb (images and Vorbis), pl_mpeg (MPEG-1 video and MP2 audio), lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS (for `Extensions/Tls`), xxHash, mimalloc, rpmalloc 2.0 and a few small libraries written for Jacket. Each archive holds its own platform's builds in `native-libs/` and their licences in `licenses/`.
 
-SDL3 and raylib aren't among them, since [`jacket dep`](dependencies.md#libraries-jacket-builds) builds whichever version a project asks for. Neither is anything that belongs to the system: SDL2 on most platforms, libcurl, Vulkan, GL and EGL, Metal and the other Apple frameworks, X11, ALSA and the Windows system libraries all come from your package manager or your OS. wgpu-native is downloaded rather than built, as the [WebGPU page](../extensions/webgpu.md) explains.
+SDL3 and raylib aren't among them, since [`jacket dep`](c-libraries.md) builds whichever version a project asks for. Neither is anything that belongs to the system: SDL2 on most platforms, libcurl, Vulkan, GL and EGL, Metal and the other Apple frameworks, X11, ALSA and the Windows system libraries all come from your package manager or your OS. wgpu-native is downloaded rather than built, as the [WebGPU page](../extensions/webgpu.md) explains.
 
 ## Where `jaic` looks
 

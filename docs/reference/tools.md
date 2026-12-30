@@ -407,7 +407,7 @@ jacket migrate [OPTIONS] [PATHS]...
 
 ### Dependencies
 
-`jacket dep` manages git submodules pinned in the `[dependencies]` of `jacket.toml`, with version ranges and a release-age policy. The [dependencies chapter](../book/dependencies.md) shows how to use it.
+`jacket dep` manages git submodules pinned in the `[dependencies]` of `jacket.toml`, with version ranges and a release-age policy. The [dependencies chapter](../book/dependencies.md) shows how to use it, and [C and C++ libraries](../tools/c-libraries.md) lists the ones it adds by name.
 
 Manage git dependencies pinned in `jacket.toml`
 

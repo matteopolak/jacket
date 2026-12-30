@@ -580,6 +580,10 @@ file = "docs/reference/tools.md"
 name = "Tools"
 
 [[doc.section]]
+file = "docs/tools/c-libraries.md"
+name = "C and C++ libraries"
+
+[[doc.section]]
 file = "docs/reference/lint-rules.md"
 name = "Lint rules"
 

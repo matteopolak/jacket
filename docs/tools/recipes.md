@@ -1,5 +1,7 @@
 # Library recipes
 
+To use a library that has a recipe, start with [C and C++ libraries](c-libraries.md). This page is about the recipes themselves.
+
 A recipe describes a C library as data: where its source is, what Bindings_Generator reads from it and how its C files are compiled. [`jacket dep`](dependencies.md#libraries-jacket-builds) uses it to fetch any version of the library, write its declarations and build it on your machine. A built module is a folder `Extensions/Bindings/<Name>` holding `module.jai`, `declarations.jai`, the static and shared libraries and the licenses. It is generated and built for one [target](#other-targets): this machine, or one it can read the headers of and compile for.
 
 | System | Compiler | Libraries |
@@ -10,46 +12,7 @@ A recipe describes a C library as data: where its source is, what Bindings_Gener
 
 A library that finds its configuration with checks of its own (SDL3) is built by CMake 3.18 or newer instead; on Windows the one the Visual Studio build tools install is used when there is none on `PATH`. Generating also needs [libclang](#libclang). A program links the static library; code that runs at compile time and `jacket run -interp` load the shared one. On Windows a library exports from its DLL only what its source marks, so the recipe defines the macro that turns the marks on (`LZ4_DLL_EXPORT=1`, `BUILD_LIBTYPE_SHARED`).
 
-GLFW is built with CMake on Linux, with both its X11 and Wayland backends; a program picks one when it starts. Building it needs `pkg-config`, `wayland-scanner` and the development files of X11 and Wayland (on Debian and Ubuntu: `libwayland-dev`, `libxkbcommon-dev`, `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libxext-dev`). The module declares `glfw3native.h`'s window and display handles. It leaves out the three functions `glfw3.h` declares only beside the Vulkan headers, and the OpenGL context handles.
-
-Building raylib on Linux also needs the X11 and OpenGL development files (on Debian and Ubuntu: `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libgl1-mesa-dev`).
-
-SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again. SDL2 is the same, with `sdl2` for the folder.
-
-SDL3_image's module reads PNG and JPEG with the decoders in its source and WebP with libwebp, beside the formats SDL_image handles itself. AVIF, JPEG XL and TIFF need other libraries, which the recipe does not build, so loading them fails with an error. It uses the `SDL3` module's types.
-
-SDL3_ttf's module draws text with the `freetype` recipe and shapes it with the `harfbuzz` recipe. Color emoji that a font stores as SVG are drawn by plutosvg, which the library includes.
-
-HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe. `Extensions/Bindings/HarfBuzz/Core`, which the standard library's `harfbuzz` module is, leaves `hb-ft.h` out and needs no FreeType.
-
-SDL3_mixer's module decodes WAV, AIFF, VOC, AU, FLAC, MP3, Ogg Vorbis, Opus, WavPack, MIDI and MOD, S3M, XM and IT modules. MIDI needs TiMidity instrument files, which the library does not include. Game console formats need libgme, which is under the LGPL, so loading them fails.
-
-Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
-
-OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.
-
-RenderDoc's module is the types of its application API, with no library to build: a program loads `RENDERDOC_GetAPI` from the RenderDoc it runs under. The C++ helpers that build annotation values are left out.
-
-Tracy's module is its C API with profiling on. A program that imports it listens on the network for a profiler and broadcasts that it is there; with `TRACY_ONLY_LOCALHOST=1` in its environment it listens on localhost only. TracyC.h's `TracyCZone` macros are not bound, so a zone's record is a global, which Tracy keeps a pointer to:
-
-```jai
-update_zone := ___tracy_source_location_data.{function = "update", file = "main.jai", line = 1};
-
-update :: () {
-    zone := ___tracy_emit_zone_begin(*update_zone, 1);
-    defer ___tracy_emit_zone_end(zone);
-}
-```
-
-KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compression, and the OpenGL and Vulkan uploads. Its ETC software decoder is left out, because its licence is not open source, so an upload to a GPU without ETC fails. Memory the library returns, as `ktxTexture_WriteToMemory` does, is freed with the C library's `free`; on Windows with `HeapFree` on the process heap.
-
-Basis Universal's module is the C API the project ships over its C++ encoder and transcoder: `bu_` compresses and `bt_` transcodes. Its addresses are `u64`, and the data it reads is in memory from `bu_alloc` or `bt_alloc`.
-
-Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion, HexWave, a font of quads and herringbone Wang tiles. stb publishes no releases, so its versions are commits.
-
-Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS, and plays audio through ALSA on Linux. Building it there needs the X11, OpenGL and ALSA development files (on Debian and Ubuntu: `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev` and `libasound2-dev`). The program calls `sapp_run` from its own `main`. sokol publishes no releases, so its versions are commits. Android, iOS and the web are not built.
-
-Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
+[C and C++ libraries](c-libraries.md) lists the libraries that have a recipe, with what some of them need or leave out.
 
 ## Other targets
 
@@ -91,7 +54,7 @@ jaic game.jai -target aarch64-unknown-linux-gnu
 | Android | any system | the Android NDK, named by `ANDROID_NDK_HOME` |
 | WebAssembly | any system | `clang` and `llvm-ar` from LLVM |
 
-For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them, FreeType, HarfBuzz, the stb libraries and pl_mpeg for the first three and `wasm`, mimalloc for `macos` and `linux`, and Metal for `macos` and `ios`.
+For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). [The table of libraries](c-libraries.md#the-libraries) says what each shipped recipe builds for.
 
 WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. When an option also removes functions from the headers, set it in `[bindings.wasm]` too. `setjmp` and `longjmp` work.
 
@@ -148,7 +111,7 @@ An unknown key is an error.
 
 | Table | Keys |
 | --- | --- |
-| top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
+| top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for. After a change to one of these, `python3 tools/generators/generate_library_docs.py` writes [the table of libraries](c-libraries.md#the-libraries) again |
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright, or else name an `SPDX-License-Identifier` (an XML file's `<copyright>`), are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; finding none at all fails the build; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) or [a list of files](#single-files) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` (or `files`) and `license`, and `notices` |

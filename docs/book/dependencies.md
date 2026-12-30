@@ -131,6 +131,24 @@ $ jacket dep check
 
 If your project already has submodules under `modules/` that you added by hand, `jacket dep init` writes entries for them.
 
+## C and C++ libraries
+
+For well-known C and C++ libraries there's nothing to find or bind. Jacket knows how to fetch over 50 of them, compile them and write their Jai declarations, SDL3, raylib, Box2D, Dear ImGui and SQLite among them. `jacket dep search` lists them all, and you add one by its name alone, with no repository:
+
+```sh
+jacket dep add sdl3
+```
+
+That adds a line to `jacket.toml` and no submodule. The libraries are all imported from the same place:
+
+```jai fragment
+#import "Extensions/Bindings/SDL3";
+```
+
+Once your program has the import, `jacket dep sync` gets the library ready. There's nothing to do for the version Jacket comes with, because that one is already built.
+
+A version after `@` works as it does for a repository, so `jacket dep add sdl3@~3.2` stays on SDL 3.2. Jacket then compiles that version on your machine. [C and C++ libraries](../tools/c-libraries.md) has the full list, what a build needs and which of them work in a web page.
+
 ## Publishing a library
 
 A library needs no registry, only a git repository with tags for its releases. A `[package]` table in its `jacket.toml` says the rest, such as the name people import it by:

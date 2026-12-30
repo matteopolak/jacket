@@ -30,8 +30,8 @@ main :: () {
 }
 ```
 
-`jacket run` prints `30 frames`. The binding covers `raylib.h` and `rlgl.h` with C names, for macOS, Linux and Windows: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. `jacket dep search raylib` lists the tested versions, and [library dependencies](../tools/dependencies.md#libraries-jacket-builds) covers ranges and updates. raylib's zlib license is written beside the built module.
+`jacket run` prints `30 frames`. The binding covers `raylib.h` and `rlgl.h` with C names, for macOS, Linux and Windows: windows, input, 2D and 3D drawing, text, images, models, shaders and audio. `jacket dep search raylib` lists the tested versions, and [C and C++ libraries](../tools/c-libraries.md) covers choosing one and the other libraries, raygui among them. raylib's zlib license is written beside the built module.
 
 Procedures, structs, enum values and colour constants (`RAYWHITE`, `LIGHTGRAY`) keep raylib's names, enum values being plain integers, so `SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT)` works as in C. C strings are `*u8` and literals convert to them. `raymath.h` and `rcamera.h` are header-only, with no symbols in the library, so they aren't bound; [Linear](linear.md) covers vector and matrix math. `TraceLogCallback` is `*void` since its C type takes a `va_list`, which Jai can't declare.
 
-raylib is built with its bundled GLFW and OpenGL 3.3 by the system's C compiler. On Linux the build needs the X11 and OpenGL development files ([library recipes](../tools/recipes.md)), and GLFW loads X11 and OpenGL when the program starts.
+raylib is built with its bundled GLFW and OpenGL 3.3 by the system's C compiler. On Linux the build needs the X11 and OpenGL development files ([notes](../tools/c-libraries.md#notes-on-some-of-them)), and GLFW loads X11 and OpenGL when the program starts.
