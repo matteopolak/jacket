@@ -34,7 +34,7 @@ pub use self::cache::{
     ProgramReads,
 };
 pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
-pub(crate) use self::diff::common_ends;
+pub(crate) use self::diff::{common_ends, common_text_ends};
 pub(crate) use self::doc_map::{Bias, DocMap};
 pub(crate) use self::edited::Placement;
 pub(crate) use self::jobs::Priority;

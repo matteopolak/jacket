@@ -7,7 +7,7 @@ use jaic::source::Span;
 use super::Inputs;
 use super::fallback::DeclarationFallback;
 use crate::semantic::Analysis;
-use crate::semantic::common_ends;
+use crate::semantic::common_text_ends;
 use crate::semantic::doc_map::{DocMap, Place};
 use crate::semantic::edited::Edits;
 
@@ -89,7 +89,7 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs, bodies: bool) -> Option<
         _ => return None,
     };
     let (file, held) = held;
-    let (prefix, suffix) = common_ends(old, new);
+    let (prefix, suffix) = common_text_ends(old, new);
     let (start, old_end) = (prefix, old.len() - suffix);
     let growth = new.len() as isize - old.len() as isize;
 

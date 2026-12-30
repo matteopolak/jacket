@@ -8,6 +8,7 @@ use jaic::ide::meta::IdeClass;
 
 use super::{Session, contains};
 use crate::analysis::{Span, TokenKind};
+use crate::semantic::common_text_ends;
 use crate::{DocumentUri, Error, SemanticToken, SemanticTokenKind, SymbolKind};
 
 impl Session {
@@ -94,29 +95,7 @@ impl Session {
         }
 
         let (old, new) = (&*history.text, &*doc.text);
-        let mut start = old
-            .bytes()
-            .zip(new.bytes())
-            .take_while(|(a, b)| a == b)
-            .count();
-
-        while !old.is_char_boundary(start) || !new.is_char_boundary(start) {
-            start -= 1;
-        }
-
-        let room = old.len().min(new.len()) - start;
-        let mut tail = old
-            .bytes()
-            .rev()
-            .zip(new.bytes().rev())
-            .take(room)
-            .take_while(|(a, b)| a == b)
-            .count();
-
-        while !old.is_char_boundary(old.len() - tail) || !new.is_char_boundary(new.len() - tail) {
-            tail -= 1;
-        }
-
+        let (start, tail) = common_text_ends(old.as_bytes(), new.as_bytes());
         let (removed, added) = (&old[start..old.len() - tail], &new[start..new.len() - tail]);
         let unsafe_edit =
             |text: &str| text.contains(['"', '/', '*', '\\', '#', '`', '{', '}', '@']);

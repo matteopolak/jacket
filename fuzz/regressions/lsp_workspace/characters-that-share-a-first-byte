@@ -1,0 +1,16 @@
+// Two instances of a module cannot share name.
+#load "repeated-named-i instances of a module cannot share a name.
+#load "repeatedmed-import/second.jai";
+
+main :: () {}
+
+// test.mode: "check-fail"
+// test.diagnosticÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ_contains: "`Shapes` is a^lready declared in this scope"
+// Ours: the parameters differ, mport/first.jai";
+#load "repeated-named-import/second.jai";
+
+main :: () {}
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`Shapes` is a^lready declared in this scope"
+// Ours: the parameters differ, so the two imports name different instances

@@ -19,7 +19,7 @@ pub(super) fn hunks(old: &[u8], new: &[u8]) -> Vec<Hunk> {
         return Vec::new();
     }
 
-    let (prefix, suffix) = common_ends(old, new);
+    let (prefix, suffix) = common_text_ends(old, new);
     let (old_mid, new_mid) = ((prefix, old.len() - suffix), (prefix, new.len() - suffix));
     let old_lines = lines(old, old_mid);
     let new_lines = lines(new, new_mid);
@@ -36,9 +36,36 @@ pub(super) fn hunks(old: &[u8], new: &[u8]) -> Vec<Hunk> {
 /// The lengths of the longest common prefix of `old` and `new` and of the longest common
 /// suffix of what follows it.
 pub(crate) fn common_ends<T: PartialEq>(old: &[T], new: &[T]) -> (usize, usize) {
-    // A block at a time: a document is hundreds of kilobytes, and comparing slices of bytes or
-    // integers is a `memcmp`.
-    const BLOCK: usize = 128;
+    let prefix = common_prefix(old, new);
+
+    (prefix, common_suffix(&old[prefix..], &new[prefix..]))
+}
+
+/// `common_ends` of two texts, on character boundaries of both: two characters can share their
+/// first or last bytes and still differ.
+pub(crate) fn common_text_ends(old: &[u8], new: &[u8]) -> (usize, usize) {
+    let inside = |text: &[u8], at: usize| text.get(at).is_some_and(|byte| byte & 0xC0 == 0x80);
+    let mut prefix = common_prefix(old, new);
+
+    while prefix > 0 && (inside(old, prefix) || inside(new, prefix)) {
+        prefix -= 1;
+    }
+
+    let mut suffix = common_suffix(&old[prefix..], &new[prefix..]);
+
+    // What follows the edge is the same in both.
+    while suffix > 0 && inside(old, old.len() - suffix) {
+        suffix -= 1;
+    }
+
+    (prefix, suffix)
+}
+
+// Both compare a block at a time: a document is hundreds of kilobytes, and comparing slices of
+// bytes or integers is a `memcmp`.
+const BLOCK: usize = 128;
+
+fn common_prefix<T: PartialEq>(old: &[T], new: &[T]) -> usize {
     let room = old.len().min(new.len());
     let mut prefix = 0;
 
@@ -46,12 +73,16 @@ pub(crate) fn common_ends<T: PartialEq>(old: &[T], new: &[T]) -> (usize, usize) 
         prefix += BLOCK;
     }
 
-    prefix += old[prefix..room]
-        .iter()
-        .zip(&new[prefix..room])
-        .take_while(|(a, b)| a == b)
-        .count();
-    let room = room - prefix;
+    prefix
+        + old[prefix..room]
+            .iter()
+            .zip(&new[prefix..room])
+            .take_while(|(a, b)| a == b)
+            .count()
+}
+
+fn common_suffix<T: PartialEq>(old: &[T], new: &[T]) -> usize {
+    let room = old.len().min(new.len());
     let (old_end, new_end) = (old.len(), new.len());
     let mut suffix = 0;
 
@@ -62,15 +93,13 @@ pub(crate) fn common_ends<T: PartialEq>(old: &[T], new: &[T]) -> (usize, usize) 
         suffix += BLOCK;
     }
 
-    suffix += old[..old_end - suffix]
-        .iter()
-        .rev()
-        .zip(new[..new_end - suffix].iter().rev())
-        .take(room - suffix)
-        .take_while(|(a, b)| a == b)
-        .count();
-
-    (prefix, suffix)
+    suffix
+        + old[..old_end - suffix]
+            .iter()
+            .rev()
+            .zip(new[..new_end - suffix].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count()
 }
 
 /// A line as its byte range, newline included, and a hash of its bytes.
@@ -214,7 +243,7 @@ fn line_start(lines: &[Line], i: isize, end: usize) -> usize {
 
 /// `h` with the bytes its two sides share at either end left out.
 fn narrow(old: &[u8], new: &[u8], h: Hunk) -> Hunk {
-    let (prefix, suffix) = common_ends(&old[h.old.0..h.old.1], &new[h.new.0..h.new.1]);
+    let (prefix, suffix) = common_text_ends(&old[h.old.0..h.old.1], &new[h.new.0..h.new.1]);
 
     Hunk {
         old: (h.old.0 + prefix, h.old.1 - suffix),

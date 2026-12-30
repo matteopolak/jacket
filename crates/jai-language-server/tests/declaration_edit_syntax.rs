@@ -119,3 +119,17 @@ fn a_declaration_that_ends_before_its_semicolon_is_an_alias_of_a_procedure() {
         ],
     );
 }
+
+#[test]
+fn a_declaration_typed_between_two_characters_that_share_their_first_byte() {
+    let text = MAIN.replace("main :: () {", "// é\nmain :: () {");
+
+    in_place(
+        "syntax-shared-byte",
+        &text,
+        &[
+            text.replace("// é", "// è\nthird :: 3;\n// é"),
+            text.clone(),
+        ],
+    );
+}

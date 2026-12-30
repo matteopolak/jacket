@@ -24,12 +24,9 @@ pub(crate) fn mask(text: &str, damage: &[Span]) -> Option<String> {
 /// Where `new` differs from `old`: `start..old_end` of `old` became `start..new_end` of `new`,
 /// on character boundaries of both.
 fn changed(old: &str, new: &str) -> (usize, usize, usize) {
-    let (prefix, suffix) = crate::semantic::common_ends(old.as_bytes(), new.as_bytes());
-    let start = old.floor_char_boundary(prefix);
-    // The bytes after it are the same in both texts, so its edge is a character's in both.
-    let old_end = old.ceil_char_boundary(old.len() - suffix);
+    let (prefix, suffix) = crate::semantic::common_text_ends(old.as_bytes(), new.as_bytes());
 
-    (start, old_end, old_end + new.len() - old.len())
+    (prefix, old.len() - suffix, new.len() - suffix)
 }
 
 /// Whether `new`, which is `old` with one stretch changed, lexes without errors, worked out
