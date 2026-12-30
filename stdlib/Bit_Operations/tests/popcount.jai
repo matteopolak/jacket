@@ -13,6 +13,14 @@ count_bits :: (x: u64, width: int) -> s32 {
     return n;
 }
 
+Flags :: enum_flags u8 {
+    A :: 1;
+    B :: 2;
+    C :: 4;
+}
+
+Id :: #type,distinct u16;
+
 main :: () {
     assert(B.popcount(cast(u32) 0) == 0);
     assert(B.popcount(cast(u32) 0b1011) == 3);
@@ -21,6 +29,10 @@ main :: () {
     assert(B.popcount(cast(s16) -1) == 16);
     assert(B.popcount(cast(s64) -1) == 64);
     assert(B.popcount(cast(u64) 0xFFFF_FFFF_FFFF_FFFF) == 64);
+
+    // An enum and a distinct integer are counted as the integer they hold.
+    assert(B.popcount(Flags.A | .C) == 2);
+    assert(B.popcount(cast(Id) 7) == 3);
 
     mix: u64 = 0x9E37_79B9_7F4A_7C15;
 

@@ -46,7 +46,9 @@ byte_swap_in_place :: (input: *$T) #expand {
 // assert(bit_scan_forward(cast(u32) 0) == 0);
 // ```
 // Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 0:53:58], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:02:03], [@mimhufford/adventofcode, 2022/03.jai:14]
-bit_scan_forward :: (input: $T) -> s32 #expand {
+bit_scan_forward :: (input: $T) -> s32 #expand #modify {
+    return has_bits(T), "bit_scan_forward requires an integer or an enum";
+} {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
 
@@ -74,7 +76,9 @@ bit_scan_forward :: (input: $T) -> s32 #expand {
 // assert(bit_scan_reverse(cast(u32) 0) == 0);
 // ```
 // Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 0:53:21], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:548], [@mimhufford/adventofcode, 2016/19.jai:7]
-bit_scan_reverse :: (input: $T) -> s32 #expand {
+bit_scan_reverse :: (input: $T) -> s32 #expand #modify {
+    return has_bits(T), "bit_scan_reverse requires an integer or an enum";
+} {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
     index: s32;
@@ -96,7 +100,9 @@ bit_scan_reverse :: (input: $T) -> s32 #expand {
 // assert(popcount(cast(u64) 0xFFFF_FFFF_FFFF_FFFF) == 64);
 // ```
 // Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 0:57:34], [@jblow-stream-2023-12-18-game-n-compiler, 1:24:46], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 0:51:34]
-popcount :: (value: $T) -> s32 #expand {
+popcount :: (value: $T) -> s32 #expand #modify {
+    return has_bits(T), "popcount requires an integer or an enum";
+} {
     copy := value;
     bits := get_u64_from_void_pointer(*copy, size_of(T));
     count: s32;
@@ -107,4 +113,14 @@ popcount :: (value: $T) -> s32 #expand {
     }
 
     return count;
+}
+
+#scope_file
+
+// Whether the bits of a `T` are a number of their own: an integer, an enum, or a type made from one of them.
+has_bits :: (T: Type) -> bool #compile_time {
+    info := cast(*Type_Info) T;
+
+    while info.type == .VARIANT info = (cast(*Type_Info_Variant) info).variant_of;
+    return info.type == .INTEGER || info.type == .ENUM;
 }
