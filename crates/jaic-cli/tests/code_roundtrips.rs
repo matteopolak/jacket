@@ -53,6 +53,10 @@ const CASES: &[(&str, &str)] = &[
         "fixtures/code-roundtrip/location-directives-after-effects.jai",
         "location directives ok\n",
     ),
+    (
+        "fixtures/code-roundtrip/constant-procedure-roundtrip.jai",
+        "constant procedure roundtrip ok\n",
+    ),
 ];
 
 fn source(path: &str) -> PathBuf {

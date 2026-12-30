@@ -126,6 +126,18 @@ impl Compiler {
             Ok(r) => {
                 self.entity_mut(id).state = EntityState::Done(r.clone());
 
+                // The value is kept, so what a type probe was the first to ask for is made for the
+                // program, unless the probe made the declaration too.
+                if self.ed.type_probe
+                    && let Resolved::Const {
+                        value: Value::Bytes(image),
+                        ..
+                    } = r
+                    && !self.in_probed_expansion(self.entity(id).scope)
+                {
+                    self.queue_image_bodies(image);
+                }
+
                 if !self.ct.parked_asserts.is_empty() {
                     let (home, name) = (self.entity(id).home, self.entity(id).name);
 

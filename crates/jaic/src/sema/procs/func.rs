@@ -6,7 +6,7 @@ use crate::ir::Ty;
 use crate::sema::lower::FnCtx;
 use crate::sema::value::Aggregate;
 use crate::sema::{
-    Compiler, Diagnostic, FileId, ProcId, Result, ScopeId, Span, ast, err, ir, scope,
+    Compiler, Diagnostic, FileId, HashSet, ProcId, Result, ScopeId, Span, ast, err, ir, scope,
 };
 
 impl Compiler {
@@ -41,15 +41,26 @@ impl Compiler {
         }
     }
 
-    /// Queues the body of every procedure a default image points at. The image is kept for the
-    /// type, so a probe that built it built it for the program: the procedures its fields name
-    /// are the program's too.
+    /// Queues the body of every procedure that a constant or a default image points at, itself or
+    /// through the globals it points at. The image is kept for the declaration or the type, so a
+    /// probe that built it built it for the program: the procedures it names are the program's too.
     pub(in crate::sema) fn queue_image_bodies(&mut self, image: &Aggregate) {
-        for reloc in &image.relocs {
-            if let ir::RelocTarget::Func(func) = reloc.target
-                && let Some(&id) = self.pr.func_procs.get(&func)
-            {
-                self.queue_unprobed_body(id);
+        let mut targets: Vec<_> = image.relocs.iter().map(|reloc| reloc.target).collect();
+        let mut seen: HashSet<ir::GlobalId> = HashSet::default();
+
+        while let Some(target) = targets.pop() {
+            match target {
+                ir::RelocTarget::Func(func) => {
+                    if let Some(&id) = self.pr.func_procs.get(&func) {
+                        self.queue_unprobed_body(id);
+                    }
+                }
+                ir::RelocTarget::Global(global) if seen.insert(global) => {
+                    let global = &self.out.program.globals[global.0 as usize];
+
+                    targets.extend(global.relocs.iter().map(|reloc| reloc.target));
+                }
+                _ => {}
             }
         }
     }
