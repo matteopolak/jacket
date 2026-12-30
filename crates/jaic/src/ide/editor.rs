@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::interval::Interval;
 use super::owned::Owner;
 use super::recorder::ErrorMark;
+use super::recorder::Frame;
 use super::values::Narrowing;
 use super::{IdeFacts, Recorder};
 use crate::ast::{self, BinOp};
@@ -37,6 +38,8 @@ pub(crate) enum StmtRecovery {
 pub struct Editor {
     /// What the analysis has recorded so far; `None` outside the language server and linter.
     facts: Option<Box<IdeFacts>>,
+    /// The facts while a check that only asks a question runs (`set_aside`).
+    aside: Option<Box<IdeFacts>>,
     /// Lookups over `facts` and the compiler's tables, built on first use (see `span_index`).
     pub(super) index: RefCell<super::span_index::SpanIndex>,
     /// Contextual type probes may inspect signatures but must never execute code.
@@ -80,16 +83,26 @@ impl Editor {
     }
 
     /// Sets recording aside while a check that only asks a question runs, so the expressions it
-    /// checks under a guessed type leave no facts. Hand the result to `put_back`.
+    /// checks under a guessed type leave no facts. What it makes for good on the way (a struct
+    /// it lays out, a signature or a declaration it resolves) is not made again, so `enter`
+    /// records that. Whether there was a recording to set aside: a question in a question
+    /// leaves it to the outer one. Hand the answer to `put_back`.
     #[inline]
-    pub(crate) fn set_aside(&mut self) -> Option<Box<IdeFacts>> {
-        self.facts.take()
+    pub(crate) fn set_aside(&mut self) -> bool {
+        if self.facts.is_none() {
+            return false;
+        }
+
+        self.aside = self.facts.take();
+        true
     }
 
-    /// Continues the recording `set_aside` returned.
+    /// Continues the recording, if `set_aside` stopped it.
     #[inline]
-    pub(crate) fn put_back(&mut self, facts: Option<Box<IdeFacts>>) {
-        self.facts = facts;
+    pub(crate) fn put_back(&mut self, stopped: bool) {
+        if stopped {
+            self.facts = self.aside.take();
+        }
     }
 
     /// Records into `facts` again, after `stop`.
@@ -125,16 +138,27 @@ impl Editor {
 
 impl Recorder for Editor {
     #[inline]
-    fn enter(&mut self, owner: Owner) -> Owner {
-        self.facts.as_mut().map_or(Owner::Top, |facts| {
-            std::mem::replace(&mut facts.owner, owner)
-        })
+    fn enter(&mut self, owner: Owner) -> Frame {
+        let aside = self.aside.is_some();
+
+        self.put_back(aside);
+
+        Frame {
+            owner: self.facts.as_mut().map_or(Owner::Top, |facts| {
+                std::mem::replace(&mut facts.owner, owner)
+            }),
+            aside,
+        }
     }
 
     #[inline]
-    fn leave(&mut self, previous: Owner) {
+    fn leave(&mut self, frame: Frame) {
         if let Some(facts) = &mut self.facts {
-            facts.owner = previous;
+            facts.owner = frame.owner;
+        }
+
+        if frame.aside {
+            self.set_aside();
         }
     }
 

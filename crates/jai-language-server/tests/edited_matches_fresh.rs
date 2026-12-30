@@ -882,3 +882,39 @@ fn a_call_in_code_is_coloured_as_fresh_after_its_procedure_is_renamed() {
         format!("{:?}", open(&renamed).semantic_tokens(&uri()).unwrap())
     );
 }
+
+/// Asking which type a variable declared from an operator takes lays a struct out, or resolves a
+/// signature, for good: an edit that has it made again there leaves its facts.
+#[test]
+fn what_the_type_of_a_declaration_is_asked_from_keeps_its_facts_after_blank_lines() {
+    let laid_out = "Big :: struct {\n    x: int;\n}\n\nbase := 1;\n\nmain :: () {\n    r := base + Big.{ x = base }.x;\n}\n";
+    let resolved = "narrow :: () -> u8, float32 {\n    return 3, 0.5;\n}\n\nmain :: () {\n    n := 1 + narrow();\n}\n";
+
+    for source in [laid_out, resolved] {
+        assert_same(source);
+        // The first declaration alone, which makes the others that name it again.
+        assert_same_after(source, &source.replacen("\n    ", "\n\n    ", 1));
+    }
+}
+
+/// A session opened on `source` and edited into `text` answers like one opened on it.
+fn assert_same_after(source: &str, text: &str) {
+    let mut edited = open(source);
+    let _ = answers(&edited, source);
+
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: None,
+                range_length: None,
+                text: text.into(),
+            }],
+        )
+        .unwrap();
+
+    let _ = edited.diagnostics(&uri());
+
+    assert_eq!(answers(&edited, text), answers(&open(text), text));
+}

@@ -22,13 +22,21 @@ use crate::sema::{EntityId, ProcId, Result};
 use crate::source::{FileId, Span};
 use crate::types::TypeId;
 
+/// What ran before `Recorder::enter`, for `Recorder::leave`.
+#[must_use]
+pub(crate) struct Frame {
+    pub(super) owner: Owner,
+    /// Whether it was a question whose own facts are not recorded (`Editor::set_aside`).
+    pub(super) aside: bool,
+}
+
 pub(crate) trait Recorder {
     /// `owner` is the unit of checking that runs now: the facts recorded until `leave` are
-    /// its own. Returns the owner it replaces, to give back to `leave`.
-    fn enter(&mut self, owner: Owner) -> Owner;
+    /// its own. Returns what it replaces, to give back to `leave`.
+    fn enter(&mut self, owner: Owner) -> Frame;
 
-    /// The unit entered ends; `previous` (what `enter` returned) is running again.
-    fn leave(&mut self, previous: Owner);
+    /// The unit entered ends; `frame` (what `enter` returned) is running again.
+    fn leave(&mut self, frame: Frame);
 
     /// An expression was checked: a failed one is not checked again by the recovery of an
     /// enclosing expression until it succeeds.

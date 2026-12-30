@@ -511,7 +511,7 @@ impl Compiler {
         // The expression is looked at without making any code, reporting what it cannot decide or
         // recording the types it has under each guess.
         let type_with = |c: &mut Self, expected: Option<TypeId>| {
-            let recording = c.ed.set_aside();
+            let recorded = c.ed.set_aside();
             let ty = c.probing_types(|c| {
                 let mut scratch = c.scratch_ctx(scope);
                 let op = c.check_expr(&mut scratch, scope, e, expected).ok()?;
@@ -519,7 +519,7 @@ impl Compiler {
                 Some(c.settle_untyped(op, expected).ty())
             });
 
-            c.ed.put_back(recording);
+            c.ed.put_back(recorded);
             ty
         };
 
