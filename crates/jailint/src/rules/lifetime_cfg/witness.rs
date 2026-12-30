@@ -55,8 +55,7 @@ pub(super) fn strict_path(
             // A live pointer does not follow its place into new storage.
             if !node.bad
                 && let Op::Replace(place) = op
-                && (!matches!(sweep.renewal(*place), Renewal::Other)
-                    || sweep.model.places.unresolved(*place))
+                && !matches!(sweep.renewal(*place), Renewal::Other)
             {
                 continue;
             }

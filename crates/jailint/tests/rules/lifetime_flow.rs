@@ -56,3 +56,31 @@ fn lifetime_array_capacity_separates_possible_from_required_growth() {
 
     assert_eq!(strict.len(), 3, "{}", rendered(&strict, &text, &path));
 }
+
+#[test]
+fn lifetime_strict_path_goes_past_a_write_to_other_storage() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/path-past-write.jai");
+    let (lints, text) = lint_with(
+        &path,
+        &[("use_after_free", Level::Warn)],
+        Config {
+            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
+            ..Config::default()
+        },
+    );
+
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
+    assert!(
+        lints[0].message.contains("(0 other bad paths)"),
+        "{}",
+        lints[0].message
+    );
+    assert!(
+        lints[0]
+            .secondary
+            .iter()
+            .any(|l| l.message.contains("takes this condition as true")),
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+}

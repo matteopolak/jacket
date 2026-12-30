@@ -29,6 +29,10 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - FreeType, HarfBuzz, stb_image and stb_vorbis build for WebAssembly again.
 - WebAssembly programs link a library that also calls the functions they call.
 
+#### Tools and editors
+
+- With `--lifetime-mode strict`, more `use_after_free` and `double_free` findings show the path that leads to them.
+
 ## [0.48.1] - 2026-12-29
 
 Homebrew installs on macOS again, and five more of the shipped libraries link on every Linux.
