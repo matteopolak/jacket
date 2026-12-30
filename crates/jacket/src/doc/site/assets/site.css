@@ -564,13 +564,16 @@ html:not(.js) .js-only {
 }
 
 @media (width >= 900px) {
+  /* One row: the search field gives up its width before the links wrap out of the fixed height. */
   .top-in {
+    flex-wrap: nowrap;
     box-sizing: border-box;
     height: calc(var(--header-offset) - 1px);
   }
 }
 
 .logo {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1000,6 +1003,7 @@ html:not(.mac) .key-mac {
 }
 
 .site-nav {
+  flex: none;
   font-size: 14px;
   font-weight: 500;
 }
@@ -3150,13 +3154,7 @@ pre {
 
   /* Two fixed rows: the logo, the module button and the site links on the right, then search.
      The button's label changes from page to page, so it shrinks and cuts its label short rather
-     than pushing the links onto another row. */
-  .logo,
-  .site-nav {
-    flex-shrink: 0;
-  }
-
-  /* Its basis is zero so it never wraps the links; it grows back to its label's width. */
+     than pushing the links onto another row: its basis is zero, and it grows back to its label. */
   .modules-btn {
     flex: 1 1 0;
     max-width: max-content;

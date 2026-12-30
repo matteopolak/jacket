@@ -22,7 +22,7 @@
 // A page that reaches the screen in one shape and then rearranges itself is exactly what the
 // second check catches, including changes too small or too quick for the first.
 //
-// First of all it measures the header of a page and of the playground at phone and tablet widths.
+// First of all it measures the header of a page and of the playground from phone to desktop widths.
 import assert from 'node:assert/strict';
 import { pageStatus, waitForFrames } from './doc_samples.ts';
 import { closeChrome, launchChrome, waitForDevToolsPort } from './chrome_startup.ts';
@@ -518,6 +518,7 @@ const HEADER_PROBLEMS = `(() => {
     .map(e => ({ name: e.id || e.getAttribute('aria-label') || e.textContent.trim(), r: e.getBoundingClientRect() }));
   for (const { name, r } of items) {
     if (r.width < 20 || r.height < 20) out.push(name + ' is ' + Math.round(r.width) + ' by ' + Math.round(r.height) + 'px');
+    if (r.top < b.top - 0.6 || r.bottom > b.bottom + 0.6) out.push(name + ' leaves the header: down to ' + Math.round(r.bottom) + ', it ends at ' + Math.round(b.bottom));
     if (r.left < left - 0.6 || r.right > right + 0.6)
       out.push(name + ' leaves the row: ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ', the row is ' + left + ' to ' + right);
   }
@@ -529,7 +530,9 @@ const HEADER_PROBLEMS = `(() => {
   if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
   return out;
 })()`;
-const HEADER_WIDTHS = [320, 360, 375, 390, 402, 430, 480, 560, 599, 600, 667, 720, 768, 899];
+const HEADER_WIDTHS = [
+  320, 360, 375, 390, 402, 430, 480, 560, 599, 600, 667, 720, 768, 899, 900, 950, 1000, 1280,
+];
 
 /** Every width at which the header of `page` is wrong, and how. */
 async function headerProblems(tab: Tab, page: string): Promise<string[]> {

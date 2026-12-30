@@ -49,7 +49,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Tools and editors
 
 - With `--lifetime-mode strict`, every `use_after_free` and `double_free` finding shows a path that leads to it.
-- On a phone, the header of a `jacket doc` site no longer runs off the right side of the screen.
+- On phones and narrow windows, the header of a `jacket doc` site no longer runs out of its space.
 
 ## [0.48.1] - 2026-12-29
 
