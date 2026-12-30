@@ -46,6 +46,7 @@ fn dead(cx: &Cx, state: u8) -> bool {
 
 use build::{Built, Procedure};
 mod iteration;
+mod lower;
 mod table;
 mod tasks;
 mod witness;
@@ -208,11 +209,15 @@ fn resizable(cx: &Cx, places: &Places, p: usize) -> bool {
     })
 }
 
-fn inside(cx: &Cx, child: ScopeId, parent: ScopeId) -> bool {
-    std::iter::successors(Some(child), |s| {
+/// `scope` and every scope around it, from the inside out.
+fn enclosing(cx: &Cx, scope: ScopeId) -> impl Iterator<Item = ScopeId> {
+    std::iter::successors(Some(scope), |s| {
         cx.compiler.ns.scopes.get(s.0 as usize)?.parent
     })
-    .any(|scope| scope == parent)
+}
+
+fn inside(cx: &Cx, child: ScopeId, parent: ScopeId) -> bool {
+    enclosing(cx, child).any(|scope| scope == parent)
 }
 
 fn contains(outer: Span, inner: Span) -> bool {

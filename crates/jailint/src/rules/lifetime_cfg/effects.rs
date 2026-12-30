@@ -50,9 +50,6 @@ pub(super) enum What {
     Owned {
         region: usize,
         cells: Vec<usize>,
-        /// The callee frees this place and then replaces it, so the release is of what the place
-        /// held before the call and comes before the replacement.
-        first: bool,
     },
     /// All of temporary storage.
     Temporary,

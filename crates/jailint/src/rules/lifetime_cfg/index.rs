@@ -8,7 +8,7 @@ use jaic::source::Span;
 use super::effects::{Effect, Question, What, Who};
 use super::sweep::{Candidate, under};
 use super::table::Table;
-use super::{Block, Cells, Cx, Op, Origin, Places, tasks};
+use super::{Block, Cells, Cx, Op, Origin, Places, enclosing, tasks};
 
 #[derive(Default)]
 pub(super) struct Index {
@@ -213,14 +213,9 @@ impl Index {
             Origin::Heap | Origin::Incoming | Origin::Released => Box::new(std::iter::empty()),
             Origin::Temporary => Box::new(self.temporary.iter().copied()),
             // The ends of its scope and of every scope around it.
-            Origin::Stack(scope) => Box::new(
-                std::iter::successors(Some(scope), |s| {
-                    let scope = cx.compiler.ns.scopes.get(s.0 as usize)?;
-
-                    scope.parent
-                })
-                .flat_map(|s| self.scopes.get(s.0)),
-            ),
+            Origin::Stack(scope) => {
+                Box::new(enclosing(cx, scope).flat_map(|s| self.scopes.get(s.0)))
+            }
             Origin::Statement(_) => Box::new(self.statement.iter().copied()),
             Origin::Until(_) => Box::new(self.until.iter().copied()),
         }

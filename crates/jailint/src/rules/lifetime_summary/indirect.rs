@@ -178,10 +178,12 @@ pub(super) fn edges(
 }
 
 impl Resolver<'_> {
-    pub(crate) fn released_formals(
+    /// The arguments a call ends as a whole, by an effect of `kind`.
+    pub(crate) fn ended_formals(
         &self,
         event: &Event,
         all: &Procs,
+        kind: super::Kind,
         guaranteed: bool,
     ) -> HashSet<usize> {
         let (Event::Call {
@@ -222,7 +224,7 @@ impl Resolver<'_> {
                 super::Path {
                     root: super::Root::Parameter(n),
                     steps,
-                } if e.kind == super::Kind::Free && steps.is_empty() => Some(*n),
+                } if e.kind == kind && steps.is_empty() => Some(*n),
                 _ => None,
             })
             .collect();
@@ -237,7 +239,7 @@ impl Resolver<'_> {
                     &s.may
                 };
 
-                for e in effects.keys().filter(|e| e.kind == super::Kind::Free) {
+                for e in effects.keys().filter(|e| e.kind == kind) {
                     let holds = e.guard.is_none_or(|(n, c)| {
                         args.iter()
                             .find(|a| a.formal == n)
