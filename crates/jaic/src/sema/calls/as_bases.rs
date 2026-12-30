@@ -1,7 +1,8 @@
 //! Which struct types count as instances of a polymorphic struct or as having a given type as
 //! an `#as` or `using` base, for `$T/Struct` restrictions and bare polymorphic struct parameters.
 
-use super::{Compiler, E, Operand, Result, ScopeId, Span, TypeId, ast, value};
+use super::{Compiler, E, Result, ScopeId, Span, TypeId, ast, value};
+use crate::sema::scope::Resolved;
 
 impl Compiler {
     /// Whether struct `ty` is `want` or reaches it through `#as` and `using` members.
@@ -52,20 +53,31 @@ impl Compiler {
         let mut bases = Vec::new();
 
         for stmt in &lit.body {
-            if let ast::StmtKind::Decl(decl) = &stmt.kind
-                && decl.kind == ast::DeclKind::Const
-                && decl.using
-                && (decl.as_ || !as_only)
-                && let Some(value) = decl.value.get()
-                && let Ok(operand) = self.eval_const(scope, value, None)
-                && let Some(base) = match operand {
-                    Operand::Const {
-                        ty, ..
-                    } => Some(ty),
-                    _ => None,
+            let ast::StmtKind::Decl(decl) = &stmt.kind else {
+                continue;
+            };
+
+            if decl.kind != ast::DeclKind::Const || !decl.using || (as_only && !decl.as_) {
+                continue;
+            }
+
+            // The constant itself, not its value evaluated again: an enum or a struct written
+            // there would be made a second time, and compile-time code would run again.
+            for name in &decl.names {
+                let ids = self
+                    .scope_names(scope, name.name)
+                    .map_or_else(Vec::new, |ids| ids.to_vec());
+
+                for id in ids {
+                    if let Ok(Resolved::Const {
+                        value: held,
+                        ty,
+                    }) = self.resolve_entity(id)
+                        && !matches!(held, value::Value::Type(_))
+                    {
+                        bases.push(ty);
+                    }
                 }
-            {
-                bases.push(base);
             }
         }
 

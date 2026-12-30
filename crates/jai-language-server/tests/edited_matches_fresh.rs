@@ -918,3 +918,21 @@ fn assert_same_after(source: &str, text: &str) {
 
     assert_eq!(answers(&edited, text), answers(&open(text), text));
 }
+
+/// Completing the members of a struct that opens an enum it declares does not make the enum a
+/// second time.
+#[test]
+fn a_hover_on_an_opened_enum_member_does_not_change_when_members_were_completed() {
+    let text = "Lamp :: struct {\n    using State :: enum {\n        OFF;\n        ON;\n    }\n}\n\nmain :: () {\n    lamp: Lamp;\n    on := Lamp.ON;\n}\n";
+    let s = open(text);
+    let at = position(text, text.find("OFF").unwrap());
+    let hover = || s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
+    let before = hover();
+    let members = s
+        .completion(&uri(), position(text, text.find(".ON").unwrap() + 1))
+        .unwrap();
+
+    assert!(members.items.iter().any(|item| item.label == "OFF"));
+    assert_eq!(before.as_deref(), Some("OFF : State : 0"));
+    assert_eq!(hover(), before);
+}
