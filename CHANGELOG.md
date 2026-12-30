@@ -22,6 +22,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A parameter used at compile time in a declaration that reads as a struct suggests writing `struct`. (#125, @DeliciousLines)
 - A directive refuses a flag it doesn't take, such as `#code,bogus`, and suggests the closest one.
 - An `operator` on built-in types alone, such as two ints, is an error, since nothing calls it.
+- A program that never formats text builds without the formatter, with half the work for an empty program.
 
 #### Standard library
 
@@ -43,6 +44,8 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - On Windows, a bad memory access in `#run` is reported at its line instead of ending the compiler.
 - An `#asm` instruction written without the operands it needs is an error instead of a crash.
 - The help for a bare enum member names its enum even when nothing else uses that enum.
+- Code rebuilt from `compiler_get_code` keeps the procedures its constants hold.
+- C can call a procedure that the same `#run` completed with `add_build_string`.
 
 #### Bindings
 
