@@ -708,7 +708,7 @@ catalog! {
         ModuleStatementNotAllowed = "module-statement-not-allowed", Error,
             "this statement is not allowed at file scope";
         ModuleAlreadyLoaded = "module-already-loaded", Error,
-            "`<path>` is already loaded into this module";
+            "a file has two `#load`s of `<path>`";
         ModuleParameters = "module-parameters", Error,
             "#module_parameters can only be used at the top level of an imported module, not in a program file";
         ModuleMissingArgumentParameter = "module-missing-argument-parameter", Error,

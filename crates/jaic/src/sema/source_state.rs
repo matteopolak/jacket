@@ -46,6 +46,8 @@ pub struct SourceState {
     /// library's internal modules.
     pub(crate) generated: HashSet<FileId>,
     pub(in crate::sema) file_by_path: HashMap<(PathBuf, ModuleId), modules::FileLoadState>,
+    /// Each `#load` declared so far: the file it is in and the canonical path it names.
+    pub(in crate::sema) file_loads: HashSet<(FileId, PathBuf)>,
     /// The canonical folders that hold the library's files (`Compiler::library_roots`).
     pub(in crate::sema) library_roots: std::sync::OnceLock<Vec<PathBuf>>,
     /// Whether each source file is the stdlib's, for trap reports (a `#run` can trap often).
@@ -126,6 +128,7 @@ impl SourceState {
             origins: HashMap::default(),
             generated: HashSet::default(),
             file_by_path: HashMap::default(),
+            file_loads: HashSet::default(),
             library_roots: std::sync::OnceLock::new(),
             library_files: RefCell::default(),
             string_ranges: RefCell::default(),

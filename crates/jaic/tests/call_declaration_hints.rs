@@ -560,12 +560,9 @@ fn a_call_that_returns_fewer_values_than_names_says_how_many() {
 
 #[test]
 fn a_repeated_load_is_reported_in_the_style_of_the_other_messages() {
-    let out = rendered_file("#load \"main.jai\";\nmain :: () { }\n");
+    let out = rendered_file("#load \"main.jai\";\n#load \"main.jai\";\nmain :: () { }\n");
 
-    assert!(
-        out.contains("`main.jai` is already loaded into this module"),
-        "{out}"
-    );
+    assert!(out.contains("this file already loads `main.jai`"), "{out}");
     assert!(out.contains("help: remove this `#load`"), "{out}");
 }
 

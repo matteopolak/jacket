@@ -106,12 +106,6 @@ impl Compiler {
         )
     }
 
-    /// Whether `path` was already loaded (or is being loaded) into `module`.
-    pub fn file_is_loaded(&self, path: &Path, module: ModuleId) -> bool {
-        let path = self.src.canon(path);
-        self.src.file_by_path.contains_key(&(path, module))
-    }
-
     /// `#load` in code a procedure body inserts: the file joins the module, as it does at file
     /// scope, with its path relative to the file the code came from. Loading is idempotent, so a
     /// body checked again (once per instance, say) finds the file already loaded.
@@ -127,7 +121,8 @@ impl Compiler {
         self.load_file(&full, module, span)
     }
 
-    /// Load a file into `module`, declaring its top-level statements.
+    /// Load a file into `module`, declaring its top-level statements. A file the module already
+    /// loaded, or is loading, is skipped.
     pub fn load_file(&mut self, path: &Path, module: ModuleId, span: Span) -> Result<()> {
         self.check_source_access(path, span)?;
         let path = self.src.canon(path);

@@ -83,7 +83,7 @@ Import statements can be examined from within a metaprogram. Module source can b
 
 ### Load directive
 
-`#load` brings source files into the program, whereas `#import` brings in modules. The position of the directive in the file does not matter. Loading the same file twice into a module is an error. A quoted file path after `#load` brings that source file into the compilation.[45][46][12][47][48]
+`#load` brings source files into the program, whereas `#import` brings in modules. The position of the directive in the file does not matter. A file is loaded into a module once: when two files of the module both load it, the second `#load` is skipped.[45] Loading it twice from one file is an error. A quoted file path after `#load` brings that source file into the compilation.[46][47][12][48][49]
 
 ```jai
 #load "buffer.jai";
@@ -91,17 +91,17 @@ Import statements can be examined from within a metaprogram. Module source can b
 
 ## Namespaces
 
-A namespace is a named scope whose contents have global storage. When a struct instance is brought into a namespace with `using`, its members can be reached by name. Two procedures with identical names and parameters can occupy separate namespaces. Bringing both into a single namespace by import is an error, because calls would be ambiguous.[49][50][51]
+A namespace is a named scope whose contents have global storage. When a struct instance is brought into a namespace with `using`, its members can be reached by name. Two procedures with identical names and parameters can occupy separate namespaces. Bringing both into a single namespace by import is an error, because calls would be ambiguous.[50][51][52]
 
 A name that two imports declare as different types, constants or modules is ambiguous where it is used, not where it is imported; two names for the same type, constant or module are not. Write `M :: #import "M";` and `M.name` to say which one is meant.
 
-Every enum forms its own namespace. Members of two enums can therefore share a name, and an enum member does not clash with other names.[52][53][54]
+Every enum forms its own namespace. Members of two enums can therefore share a name, and an enum member does not clash with other names.[53][54][55]
 
 ## Errors
 
 ### Module and file errors
 
-A module that cannot be found in any module search directory is an error. Loading a file that does not exist is an error.[55][56]
+A module that cannot be found in any module search directory is an error. Loading a file that does not exist is an error.[56][57]
 
 ### Circular imports
 
@@ -151,15 +151,16 @@ Modules may import each other, directly or through a chain.
 [42]: @jblow-stream-2023-06-09-compilerrrrrr 0:42:32
 [43]: @jblow-stream-2019-01-29-christmastream-compiler-programming-2 0:02:42
 [44]: @jblow-stream-2019-01-29-late-night-compiler-work 0:14:26
-[45]: @jblow-stream-modern-c 5:47:50
-[46]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 4:35:04
-[47]: @cakez-2023-11-27-i-tried-jai-can-it-replace 0:11:51
-[48]: @jblow-2015-09-27-livestream-compressed-audio-usage-sample-program 0:59:33
-[49]: @jblow-stream-2019-01-29-compiler-work-using-improvements 2:17:00
-[50]: @jblow-2018-06-06-game-engine-programming-settable-starting-level 0:33:34
-[51]: @jblow-2018-05-29-wrong-turn-part-1 0:31:00
-[52]: @jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info 0:39:31
-[53]: @jblow-2014-11-12-namespaces-using-part-1 0:46:49
-[54]: @jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily 1:10:00
-[55]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 1:30:05
-[56]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 0:02:03
+[45]: @uncrumpled2/jai-system-hotkey jai_src/tests/register_test.jai:5
+[46]: @jblow-stream-modern-c 5:47:50
+[47]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 4:35:04
+[48]: @cakez-2023-11-27-i-tried-jai-can-it-replace 0:11:51
+[49]: @jblow-2015-09-27-livestream-compressed-audio-usage-sample-program 0:59:33
+[50]: @jblow-stream-2019-01-29-compiler-work-using-improvements 2:17:00
+[51]: @jblow-2018-06-06-game-engine-programming-settable-starting-level 0:33:34
+[52]: @jblow-2018-05-29-wrong-turn-part-1 0:31:00
+[53]: @jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info 0:39:31
+[54]: @jblow-2014-11-12-namespaces-using-part-1 0:46:49
+[55]: @jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily 1:10:00
+[56]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 1:30:05
+[57]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 0:02:03

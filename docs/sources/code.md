@@ -2636,6 +2636,12 @@ https://github.com/tsoding/voronoi-browser
 
 Commit: 2a686f67362e715ce865652c7cf2c2e3db267cec
 
+## uncrumpled2/jai-system-hotkey
+
+https://github.com/uncrumpled2/jai-system-hotkey
+
+Commit: ec114e35012ca607f242e4ada900af8d770695a1
+
 ## unnabbo/no_api
 
 https://github.com/unnabbo/no_api

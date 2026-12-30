@@ -509,12 +509,14 @@ impl Compiler {
                 let module = self.scope(scope).module;
                 let full = self.file_dir(file).join(&**path);
 
-                if self.file_is_loaded(&full, module) {
+                // Files of a module may each load what they need, so a file another one loaded is
+                // skipped (`load_file`). Loading it twice from one file is a mistake.
+                if !self.src.file_loads.insert((file, self.src.canon(&full))) {
                     return Err(Box::new(
                         crate::sema::Diagnostic::new(
                             Code::ModuleAlreadyLoaded,
                             *span,
-                            format!("`{path}` is already loaded into this module"),
+                            format!("this file already loads `{path}`"),
                         )
                         .with_help(
                             "remove this `#load`; the file's declarations are already there",

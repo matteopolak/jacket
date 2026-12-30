@@ -46,7 +46,9 @@ using,only(kept) Filtered;
 program_constant :: 9;
 
 // #load brings a source file into this file's namespace, in either direction.
-// (The parenthesised form above already loaded it; a file is loaded once.)
+// (The parenthesised form above already loaded it.) Another file of the module may load the same
+// file: it is loaded once.
+#load "support/imports_loads_again.jai";
 
 // Scope directives: they govern the code after them until another one replaces them.
 exported_here :: 1;
@@ -112,6 +114,7 @@ main :: () {
 
     // Loads share the namespace both ways.
     assert(loaded_answer() == 10);
+    assert(loaded_answer_again() == 10);
 
     // Scope directives.
     assert(exported_here == 1 && exported_again == 3 && reads_helper() == 20);
