@@ -107,7 +107,7 @@ impl Resolver<'_> {
                         allocator: false,
                         ..
                     } => {
-                        for (effect, witness) in self.call_effects(event, all, false) {
+                        for (effect, witness) in self.possible_effects(event, all) {
                             if effect.exported() {
                                 insert(&mut next.may, effect, chain(self.site(*span), &witness));
                             }

@@ -54,7 +54,7 @@ impl Summaries {
 
         if jacket_config::env::LIFETIME_STATS.is_set() {
             eprintln!(
-                "lifetime-summary-stats bodies={} sccs={} iterations={} may={} guaranteed={} field_computes={} wall_ms={:.3}",
+                "lifetime-summary-stats bodies={} sccs={} iterations={} may={} guaranteed={} searched={} wall_ms={:.3}",
                 valid.len(),
                 self.sccs,
                 self.iterations,
@@ -63,7 +63,7 @@ impl Summaries {
                     .values()
                     .map(|s| s.guaranteed.len())
                     .sum::<usize>(),
-                super::return_may::FIELD_MAY_COMPUTES.load(std::sync::atomic::Ordering::Relaxed),
+                super::possible::SEARCHED.load(std::sync::atomic::Ordering::Relaxed),
                 started.elapsed().as_secs_f64() * 1000.0
             );
         }

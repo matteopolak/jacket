@@ -1,7 +1,5 @@
 //! Stores through a caller-provided destination are checked in the caller's storage context.
-use super::{
-    Effect, Event, HashMap, HashSet, Kind, Path, Procs, Resolver, Root, Span, Step, value,
-};
+use super::{Effect, Event, HashSet, Kind, Path, Procs, Resolver, Root, Span, Step, value};
 use crate::rules::lifetime_summary::Seen;
 
 impl Resolver<'_> {
@@ -24,7 +22,7 @@ impl Resolver<'_> {
         if definite {
             paths.push((target, true));
         } else if matches!(self.compiler.ty.types.kind(ty), super::TypeKind::String) {
-            if self.string_may_temporary(source, ty, all) {
+            if self.may_be_temporary(source, ty, &[], all) {
                 paths.push((target, false));
             }
         } else {
@@ -34,7 +32,7 @@ impl Resolver<'_> {
                         .field_origin(source, ty, &projections, all, 0)
                         .is_some_and(|p| p.root == Root::Temporary);
 
-                    if !definite && !self.field_may_temporary(source, ty, &projections, all, 0) {
+                    if !definite && !self.may_be_temporary(source, ty, &projections, all) {
                         continue;
                     }
 
@@ -73,7 +71,7 @@ impl Resolver<'_> {
                         .get(&field)
                         .into_iter()
                         .flatten()
-                        .any(|v| self.may_temporary(*v, all, &mut HashMap::default(), 0))
+                        .any(|v| self.may_be_temporary(*v, ty, &[], all))
                     {
                         continue;
                     }
@@ -99,7 +97,7 @@ impl Resolver<'_> {
                 }
             }
 
-            if paths.is_empty() && self.may_temporary(source, all, &mut HashMap::default(), 0) {
+            if paths.is_empty() && self.may_be_temporary(source, ty, &[], all) {
                 paths.push((target, false));
             }
         }
@@ -108,28 +106,6 @@ impl Resolver<'_> {
             .into_iter()
             .map(|(target, definite)| (Effect::new(target, Kind::StoreTemporary), span, definite))
             .collect()
-    }
-
-    // A string is one view, including when its ABI rvalue is its header's address.
-    // Its pointed-to bytes are not additional fields copied into the destination.
-    fn string_may_temporary(&mut self, source: super::Val, ty: super::TypeId, all: &Procs) -> bool {
-        if self.may_temporary(source, all, &mut HashMap::default(), 0) {
-            return true;
-        }
-
-        let header = self.places.place(source, ty);
-        let data = self.places.projected(
-            header,
-            super::Projection::Field(jaic::intern::Sym::intern("data")),
-        );
-
-        std::iter::once(header).chain(data).any(|p| {
-            self.writes
-                .get(&p)
-                .into_iter()
-                .flatten()
-                .any(|v| self.may_temporary(*v, all, &mut HashMap::default(), 0))
-        })
     }
 
     fn temporary_source(
@@ -280,81 +256,5 @@ impl Resolver<'_> {
                 .filter_map(|(id, ty, steps)| self.global_destination(event, id, ty, &steps)),
         );
         out
-    }
-}
-
-impl Resolver<'_> {
-    // A join of temporary and non-temporary values is a may effect, never a guarantee.
-    pub(super) fn may_temporary(
-        &self,
-        v: super::Val,
-        all: &Procs,
-        memo: &mut HashMap<(super::Val, usize), bool>,
-        depth: usize,
-    ) -> bool {
-        // Shared value branches are one subproblem per remaining traversal depth. Keying only
-        // by value would incorrectly reuse a depth-limited answer from a longer route.
-        if depth > 24 {
-            return false;
-        }
-
-        if let Some(&answer) = memo.get(&(v, depth)) {
-            return answer;
-        }
-
-        let temporary = self
-            .value(v, all)
-            .is_some_and(|p| p.root == Root::Temporary)
-            || self
-                .values
-                .get(&v)
-                .into_iter()
-                .flatten()
-                .any(|def| match def {
-                    super::Def::Call(callee, _, index) => all
-                        .get(callee)
-                        .is_some_and(|s| s.may_returns.contains(index)),
-                    super::Def::Copy(source) => self.may_temporary(*source, all, memo, depth + 1),
-                    super::Def::Address(p)
-                        if !self.exposed.contains(p)
-                            && self
-                                .compiler
-                                .ir_ty(
-                                    self.places
-                                        .types
-                                        .get(p)
-                                        .copied()
-                                        .unwrap_or(self.places.paths[*p].0.1),
-                                )
-                                .is_none() =>
-                    {
-                        self.writes
-                            .get(p)
-                            .into_iter()
-                            .flatten()
-                            .any(|source| self.may_temporary(*source, all, memo, depth + 1))
-                    }
-                    super::Def::Load(p, _) | super::Def::Borrow(p) => {
-                        let (root, projections) = &self.places.paths[*p];
-
-                        self.writes
-                            .get(p)
-                            .into_iter()
-                            .flatten()
-                            .any(|source| self.may_temporary(*source, all, memo, depth + 1))
-                            || !projections.is_empty()
-                                && self.field_may_temporary(
-                                    root.0,
-                                    root.1,
-                                    projections,
-                                    all,
-                                    depth + 1,
-                                )
-                    }
-                    _ => false,
-                });
-
-        memo.insert((v, depth), temporary);
-        temporary
     }
 }

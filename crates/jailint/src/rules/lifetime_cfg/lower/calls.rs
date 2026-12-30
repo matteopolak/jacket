@@ -167,7 +167,7 @@ impl Lower<'_> {
         let strict = self.strict();
         let sure = self.resolver.call_effects(call.event, procs, true);
         let known: HashSet<Effect> = sure.iter().map(|(e, _)| e.clone()).collect();
-        let possible = self.resolver.call_effects(call.event, procs, false);
+        let possible = self.resolver.possible_effects(call.event, procs);
         let unknown = self.resolver.unknown_effects(call.event, procs);
         let mut resized = HashSet::default();
         let mut replaced = Vec::new();
@@ -573,7 +573,7 @@ impl Lower<'_> {
             let sure = root == Some(Root::Temporary);
             let origin = if self
                 .resolver
-                .field_may_temporary(value, ty, &projections, procs, 0)
+                .may_be_temporary(value, ty, &projections, procs)
             {
                 Origin::Temporary
             } else if matches!(root, Some(Root::Heap | Root::CallerAllocator)) {

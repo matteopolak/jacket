@@ -28,7 +28,7 @@ impl Resolver<'_> {
                 }
                 None => {
                     if let Some(value) = value(arg) {
-                        out.extend(self.potential(value));
+                        out.extend(self.potential(value, all));
                     }
                 }
                 _ => {}
@@ -172,7 +172,7 @@ impl Resolver<'_> {
                     {
                         writes.push((Effect::new(target, Kind::Write), vec![self.site(*span)]));
                     } else if self.places.unresolved(p) {
-                        unknown_write.extend(self.potential(self.places.paths[p].0.0));
+                        unknown_write.extend(self.potential(self.places.paths[p].0.0, all));
                     }
                 }
                 Event::Store {
@@ -192,7 +192,7 @@ impl Resolver<'_> {
                             .as_ref()
                             .is_none_or(|p| !matches!(p.root, Root::Parameter(_)))
                     {
-                        unknown_write.extend(self.potential(self.places.paths[p].0.0));
+                        unknown_write.extend(self.potential(self.places.paths[p].0.0, all));
                     }
 
                     let owned =

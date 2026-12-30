@@ -36,19 +36,24 @@ fn procedure(blocks: usize) -> String {
     text
 }
 
-/// The statistics lines jailint prints for `blocks` scopes.
-fn stats(blocks: usize) -> String {
-    let dir = TempDir::new("lifetime-scaling");
-
-    std::fs::write(dir.join("main.jai"), procedure(blocks)).unwrap();
+/// The statistics lines jailint prints for `main.jai` in `dir`.
+fn lint(dir: &TempDir) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
         .arg("main.jai")
-        .current_dir(&dir)
+        .current_dir(dir)
         .env("JAILINT_LIFETIME_STATS", "1")
         .env("NO_COLOR", "1")
         .output()
         .unwrap();
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The statistics of a procedure of `blocks` scopes.
+fn stats(blocks: usize) -> String {
+    let dir = TempDir::new("lifetime-scaling");
+
+    std::fs::write(dir.join("main.jai"), procedure(blocks)).unwrap();
+    lint(&dir)
 }
 
 fn field(line: &str, name: &str) -> usize {
@@ -169,22 +174,41 @@ fn each_procedure_is_lowered_once_for_all_the_lifetime_rules() {
     assert_eq!(built.len(), all, "{text}");
 }
 
-#[test]
-fn a_field_found_to_hold_no_temporary_is_not_searched_for_again_at_the_same_depth() {
-    let program = test_support::repo::root().join("examples").join("chat");
-    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
-        .arg(".")
-        .current_dir(&program)
-        .env("JAILINT_LIFETIME_STATS", "1")
-        .env("NO_COLOR", "1")
-        .output()
-        .unwrap();
-    let text = String::from_utf8_lossy(&output.stderr);
+/// Values looked at to find where others may come from, in a procedure that puts temporary text
+/// into its result at `stores` places.
+fn searched(stores: usize) -> usize {
+    let dir = TempDir::new("lifetime-search");
+    let mut text = String::from(
+        "#import \"Basic\";\n\
+         Reply :: struct { status: int; detail: string; }\n\
+         reply :: (k: int) -> Reply {\n\
+         \x20   r: Reply;\n",
+    );
+
+    for i in 0..stores {
+        text.push_str(&format!(
+            "    if k == {i} {{ detail := tprint(\"%\", k); r.detail = detail; }}\n"
+        ));
+    }
+
+    text.push_str("    return r;\n}\nmain :: () { r := reply(1); print(\"%\", r.detail); }\n");
+    std::fs::write(dir.join("main.jai"), text).unwrap();
+    let text = lint(&dir);
     let line = text
         .lines()
         .find(|l| l.starts_with("lifetime-summary-stats"))
         .unwrap_or_else(|| panic!("no summary statistics:\n{text}"));
 
-    // Searching each query anew took six times as many.
-    assert!(field(line, "field_computes") < 20_000, "{line}");
+    field(line, "searched")
+}
+
+#[test]
+fn four_times_the_stores_give_about_four_times_the_values_to_look_at() {
+    let (none, small, large) = (searched(0), searched(30), searched(120));
+
+    assert!(small > none, "nothing was looked for");
+    assert!(
+        large - none < (small - none) * 6,
+        "{none} values for no store, {small} for 30, {large} for 120"
+    );
 }

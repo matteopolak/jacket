@@ -558,13 +558,12 @@ impl super::Resolver<'_> {
     /// Forgets the origins found so far.
     pub(super) fn forget(&self) {
         self.field_origins.borrow_mut().clear();
-        self.may_field_origins.borrow_mut().clear();
-        self.may_field_negatives.borrow_mut().clear();
     }
 
     /// Reads the summaries of `all` again.
     pub(super) fn refresh_context(&mut self, all: &Procs) {
         self.forget();
+        self.meets_temporaries.take();
         self.context = Context::build(
             self.compiler,
             self.body,

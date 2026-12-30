@@ -87,6 +87,14 @@ impl Resolver<'_> {
         }
     }
 
+    /// What the declaration of an indirect call's type says, where its targets are unknown.
+    pub(super) fn interface(&self, event: &Event) -> Option<&super::Summary> {
+        self.call_targets(event)
+            .unknown
+            .then(|| self.interfaces.get(&std::ptr::from_ref(event)))
+            .flatten()
+    }
+
     pub(crate) fn call_effects(
         &self,
         event: &Event,
@@ -103,16 +111,7 @@ impl Resolver<'_> {
             return Vec::new();
         };
         let targets = self.call_targets(event);
-        let interface = if targets.unknown {
-            match event {
-                Event::IndirectCall {
-                    ..
-                } => self.interfaces.get(&std::ptr::from_ref(event)),
-                _ => None,
-            }
-        } else {
-            None
-        };
+        let interface = self.interface(event);
 
         if guaranteed && targets.unknown && interface.is_none() {
             return Vec::new();
@@ -192,16 +191,7 @@ impl Resolver<'_> {
             return HashSet::default();
         };
         let targets = self.call_targets(event);
-        let interface = if targets.unknown {
-            match event {
-                Event::IndirectCall {
-                    ..
-                } => self.interfaces.get(&std::ptr::from_ref(event)),
-                _ => None,
-            }
-        } else {
-            None
-        };
+        let interface = self.interface(event);
 
         if guaranteed && targets.unknown && interface.is_none() {
             return HashSet::default();

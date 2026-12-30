@@ -396,10 +396,7 @@ pub(super) struct Resolver<'a> {
     allocation_mode: std::cell::Cell<bool>,
     return_mode: std::cell::Cell<bool>,
     return_definitions: std::cell::OnceCell<(HashSet<usize>, HashSet<usize>)>,
-    may_field_origins: std::cell::RefCell<HashMap<FieldQuery, bool>>,
-    /// The shallowest traversal depth each query found no temporary at: asked again at that
-    /// depth or deeper, where fewer routes are left, it finds none either.
-    may_field_negatives: std::cell::RefCell<HashMap<FieldQuery, usize>>,
+    meets_temporaries: std::cell::OnceCell<bool>,
     field_origins: std::cell::RefCell<HashMap<FieldQuery, Path>>,
     observable_calls: observable::Calls<'a>,
     ordering_base: Option<Ordering>,
@@ -429,63 +426,6 @@ impl Resolver<'_> {
 
     pub(super) fn value(&self, v: Val, summaries: &Procs) -> Option<Path> {
         self.trace(v, summaries, &mut Seen::default(), 0)
-    }
-
-    fn potential(&self, input: Val) -> HashSet<usize> {
-        fn place(r: &Resolver<'_>, p: usize, seen: &mut HashSet<Val>, out: &mut HashSet<usize>) {
-            let (root, _) = &r.places.paths[p];
-            let id = r.places.root_of(p);
-
-            if let Some((formal, _)) = r.params.get(&id) {
-                out.insert(*formal);
-            }
-
-            for &value in r.writes.get(&id).into_iter().flatten() {
-                walk(r, value, seen, out);
-            }
-
-            walk(r, root.0, seen, out);
-        }
-
-        fn walk(r: &Resolver<'_>, value_: Val, seen: &mut HashSet<Val>, out: &mut HashSet<usize>) {
-            if !seen.insert(value_) {
-                return;
-            }
-
-            for def in r.values.get(&value_).into_iter().flatten() {
-                match def {
-                    Def::Parameter(formal) => {
-                        out.insert(*formal);
-                    }
-                    Def::Load(p, _) => {
-                        place(r, *p, seen, out);
-
-                        for &v in r.writes.get(p).into_iter().flatten() {
-                            walk(r, v, seen, out);
-                        }
-                    }
-                    Def::Address(p) | Def::Borrow(p) => place(r, *p, seen, out),
-                    Def::Copy(value) => walk(r, *value, seen, out),
-                    Def::Call(_, args, _) | Def::Indirect(_, args, _) => {
-                        for arg in *args {
-                            if let Some(v) = value(arg) {
-                                walk(r, v, seen, out);
-                            }
-                        }
-                    }
-                    Def::Resize(_, args) => {
-                        if let Some(v) = args.get(3).and_then(value) {
-                            walk(r, v, seen, out);
-                        }
-                    }
-                }
-            }
-        }
-
-        let mut out = HashSet::default();
-
-        walk(self, input, &mut HashSet::default(), &mut out);
-        out
     }
 
     pub(super) fn location(
@@ -704,8 +644,8 @@ impl Resolver<'_> {
         };
         // Where each argument leads is the same for every effect of the callee.
         let mut traces = HashMap::<usize, Option<Path>>::default();
-        let mut result: Vec<_> = map
-            .iter()
+
+        map.iter()
             .filter_map(|(effect, chain)| {
                 let mut guard = None;
 
@@ -770,13 +710,7 @@ impl Resolver<'_> {
                     chain.clone(),
                 ))
             })
-            .collect();
-
-        if !guaranteed {
-            result.extend(self.possible_effects(summary, args, all));
-        }
-
-        result
+            .collect()
     }
 
     fn allocator(&self, args: &[LifetimeArgument], all: &Procs) -> Vec<Effect> {
