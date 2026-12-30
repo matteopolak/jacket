@@ -2,7 +2,7 @@
 //! user index write repairs (or makes unknown) the cursor before its next advance.
 use std::ops::ControlFlow;
 
-use super::{BodyState, Cx, Finding, HashSet, Op, Procedure, Span, VecDeque, finding};
+use super::{Cx, Finding, HashSet, Op, Procedure, Span, VecDeque, finding};
 use crate::rules::lifetime_movement::Action;
 
 /// `remove_in_for` over the procedures of a file, one at a time (see [`super::findings`]).
@@ -11,13 +11,6 @@ pub(super) fn body<'a>(
     procedure: &Procedure<'a>,
     out: &mut Vec<Finding>,
 ) -> ControlFlow<()> {
-    let body = procedure.body;
-    let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
-
-    if proc.body_state != BodyState::Done || !std::sync::Arc::ptr_eq(&proc.lit, &body.syntax) {
-        return ControlFlow::Continue(());
-    }
-
     let blocks = &procedure.built(cx).blocks;
 
     if jaic::interrupt::fired() {
@@ -63,7 +56,7 @@ pub(super) fn body<'a>(
 
                     continue;
                 }
-                Op::IterationMutation(r, m, call)
+                Op::IterationMutation(r, ref m, call)
                     if r == region
                         && matches!(
                             m.action,

@@ -2,7 +2,7 @@
 //! crossed. BFS picks a shortest witness; a trimmed DAG counts alternatives, or a cycle
 //! establishes infinitely many walks. None of this memory is retained in the fixed point.
 use super::region::States;
-use super::resources::Op as Resource;
+use super::sweep::{Before, Renewal, Sweep};
 use super::{Cx, Finding, HashMap, HashSet, Model, Op, Span, VecDeque};
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
@@ -13,14 +13,13 @@ struct Node {
 }
 
 pub(super) fn strict_path(
-    model: &Model,
+    sweep: &Sweep<'_>,
     reachable: &States<'_>,
-    relevant: &HashMap<usize, usize>,
-    candidate: usize,
     at: usize,
     cell: usize,
     invalidators: &[Span],
 ) -> (Vec<(Span, bool)>, String) {
+    let blocks = &sweep.model.built.blocks;
     let start = Node {
         block: at,
         cell,
@@ -46,117 +45,28 @@ pub(super) fn strict_path(
             .iter()
             .filter(|&&p| reachable.get(p).is_some())
         {
-            let mut before = Node {
-                block: p,
-                ..node
+            let op = &blocks[p].op;
+            let (cell, origin) = match sweep.before(p, node.cell) {
+                Before::Cell(cell) => (cell, false),
+                Before::Start(_) => (node.cell, true),
+                Before::Nothing => continue,
             };
-            let mut origin = false;
 
-            match &model.blocks[p].op {
-                Op::Copy(pairs) => {
-                    if let Some((_, source)) = pairs
-                        .iter()
-                        .find(|(target, _)| relevant.get(target) == Some(&before.cell))
-                    {
-                        let Some(&source) = relevant.get(source) else {
-                            continue;
-                        };
-
-                        before.cell = source;
-                    }
-                }
-                Op::LogicalBorrow(target, ..)
-                    if matches!(model.blocks[candidate].op, Op::LogicalBorrow(..))
-                        && relevant.get(target) == Some(&before.cell) =>
-                {
-                    if p != candidate {
-                        continue;
-                    }
-
-                    origin = true;
-                }
-                Op::Borrow(target, ..)
-                | Op::ElementBorrow(target, ..)
-                | Op::Resource(Resource::Seed {
-                    cell: target, ..
-                }) if relevant.get(target) == Some(&before.cell) => {
-                    if p != candidate {
-                        continue;
-                    }
-
-                    origin = true;
-                }
-                Op::Resource(Resource::Inherit {
-                    target,
-                    source,
-                }) if relevant.get(target) == Some(&before.cell)
-                    && relevant.contains_key(source) =>
-                {
-                    before.cell = relevant[source];
-                }
-                Op::PointerLoad(target, source, ..)
-                    if relevant.get(target) == Some(&before.cell) =>
-                {
-                    if p == candidate {
-                        origin = true;
-                    } else if let Some(&source) = relevant.get(source) {
-                        before.cell = source;
-                    } else {
-                        continue;
-                    }
-                }
-                Op::Replace(region)
-                    if !node.bad
-                        && (borrowed_region(model, candidate)
-                            .is_some_and(|r| model.places.contains(*region, r))
-                            || model.places.unresolved(*region)) =>
-                {
-                    continue;
-                }
-                Op::Select(place)
-                    if super::resources::selected(model, *place)
-                        .any(|c| relevant.get(&c) == Some(&before.cell)) =>
-                {
-                    continue;
-                }
-                Op::Barrier => continue,
-                _ => {}
+            // A live pointer does not follow its place into new storage.
+            if !node.bad
+                && let Op::Replace(place) = op
+                && (!matches!(sweep.renewal(*place), Renewal::Other)
+                    || sweep.model.places.unresolved(*place))
+            {
+                continue;
             }
 
-            let invalidator = match model.blocks[p].op {
-                Op::Grow(_, s)
-                | Op::MayGrow(_, s)
-                | Op::MayReach(_, s)
-                | Op::Mutate(_, _, s)
-                | Op::MayMutate(_, _, s) => Some(s),
-                Op::Resource(
-                    Resource::Free {
-                        span, ..
-                    }
-                    | Resource::FreeRegion {
-                        span, ..
-                    }
-                    | Resource::MayFree {
-                        span, ..
-                    }
-                    | Resource::MayRegion {
-                        span, ..
-                    },
-                ) => Some(span),
-                Op::Resource(
-                    Resource::Reset(s)
-                    | Resource::MayReset(s)
-                    | Resource::Restore(_, s)
-                    | Resource::MayRestore(_, s)
-                    | Resource::Advance(_, s)
-                    | Resource::MayAdvance(_, s)
-                    | Resource::ScopeEnd(_, s)
-                    | Resource::StatementEnd(s),
-                ) => Some(s),
-                _ => None,
+            let ended = matches!(op, Op::End(end) if invalidators.contains(&end.span));
+            let before = Node {
+                block: p,
+                cell,
+                bad: node.bad || ended,
             };
-
-            before.bad |= invalidator.is_some_and(|s| invalidators.contains(&s));
 
             if origin && !before.bad {
                 continue;
@@ -197,7 +107,7 @@ pub(super) fn strict_path(
     let mut seen_decisions = HashSet::default();
     let decisions = path
         .windows(2)
-        .filter_map(|pair| match model.blocks[nodes[pair[0]].block].op {
+        .filter_map(|pair| match blocks[nodes[pair[0]].block].op {
             Op::Decision(span, yes, no, ..) => {
                 let next = nodes[pair[1]].block;
 
@@ -215,16 +125,6 @@ pub(super) fn strict_path(
         .collect();
 
     (decisions, alternatives(&edges, &terminal))
-}
-
-fn borrowed_region(model: &Model, candidate: usize) -> Option<usize> {
-    match model.blocks[candidate].op {
-        Op::Borrow(_, r, _)
-        | Op::ElementBorrow(_, r, ..)
-        | Op::LogicalBorrow(_, r, ..)
-        | Op::PointerLoad(_, _, r, _) => Some(r),
-        _ => None,
-    }
 }
 
 pub(super) fn alternatives(edges: &[Vec<usize>], terminal: &[bool]) -> String {
@@ -306,8 +206,8 @@ pub(super) fn alternatives(edges: &[Vec<usize>], terminal: &[bool]) -> String {
     )
 }
 
-pub(super) fn targets(cx: &Cx, model: &Model, invalidators: &[Span], report: &mut Finding) {
-    for block in model.blocks.iter() {
+pub(super) fn targets(cx: &Cx, model: &Model<'_>, invalidators: &[Span], report: &mut Finding) {
+    for block in &model.built.blocks {
         let Op::Indirect(set, span) = &block.op else {
             continue;
         };

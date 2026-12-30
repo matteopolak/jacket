@@ -27,6 +27,28 @@ pub(super) enum Op {
     MayEnd(Token),
 }
 
+impl Op {
+    pub(super) fn token(&self) -> Token {
+        match *self {
+            Self::Start {
+                token, ..
+            }
+            | Self::End(token)
+            | Self::MayEnd(token) => token,
+        }
+    }
+
+    /// The values a borrower is started with.
+    pub(super) fn borrowed(&self) -> &[usize] {
+        match self {
+            Self::Start {
+                cells, ..
+            } => cells,
+            Self::End(_) | Self::MayEnd(_) => &[],
+        }
+    }
+}
+
 struct Registration {
     sites: Vec<Site>,
     reads: Vec<Vec<crate::rules::lifetime_summary::Step>>,

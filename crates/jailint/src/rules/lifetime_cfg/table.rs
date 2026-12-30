@@ -12,10 +12,6 @@ impl<K: Ord + Copy> Table<K> {
         self.0.sort_unstable();
     }
 
-    pub(super) fn contains(&self, key: K) -> bool {
-        self.get(key).next().is_some()
-    }
-
     /// The blocks filed under `key`, in order.
     pub(super) fn get(&self, key: K) -> impl Iterator<Item = usize> + '_ {
         let from = self.0.partition_point(|entry| entry.0 < key);

@@ -2,7 +2,7 @@
 use std::collections::BTreeMap;
 
 use super::region::Graph;
-use super::{Block, Cx, Event, HashMap, LifetimeBody, Op, Span, VecDeque};
+use super::{Block, Cx, End, Event, HashMap, LifetimeBody, Op, Span, VecDeque, What};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Change {
@@ -54,7 +54,11 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
         .collect();
 
     for block in blocks.iter_mut() {
-        if let Op::Grow(region, span) = block.op
+        if let Op::End(End {
+            what: What::Buffer(region),
+            sure: true,
+            span,
+        }) = block.op
             && let Some(&change) = calls.get(&span)
         {
             block.op = Op::Capacity(region, change, span);
@@ -70,11 +74,10 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
         match block.op {
             Op::EmptyArray(r)
             | Op::Replace(r)
-            | Op::Grow(r, _)
-            | Op::MayGrow(r, _)
-            | Op::MayReach(r, _)
-            | Op::Mutate(r, ..)
-            | Op::MayMutate(r, ..) => own.entry(r).or_default().push(i),
+            | Op::End(End {
+                what: What::Buffer(r) | What::Reachable(r) | What::Elements(r, _),
+                ..
+            }) => own.entry(r).or_default().push(i),
             Op::Capacity(r, ..) => {
                 own.entry(r).or_default().push(i);
                 capacities.entry(r).or_default().push(i);
@@ -106,14 +109,18 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
 
             match blocks[i].op {
                 Op::EmptyArray(r) if r == region => state = Some((0, 0)),
-                Op::Replace(r) | Op::Grow(r, _) | Op::MayGrow(r, _) | Op::MayReach(r, _)
-                    if r == region =>
-                {
+                Op::Replace(r)
+                | Op::End(End {
+                    what: What::Buffer(r) | What::Reachable(r),
+                    ..
+                }) if r == region => {
                     state = None;
                 }
-                Op::Mutate(r, _, span) | Op::MayMutate(r, _, span)
-                    if r == region && !calls.contains_key(&span) =>
-                {
+                Op::End(End {
+                    what: What::Elements(r, _),
+                    span,
+                    ..
+                }) if r == region && !calls.contains_key(&span) => {
                     state = None;
                 }
                 Op::Barrier => state = None,
@@ -171,9 +178,9 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
                 );
 
             blocks[i].op = if room {
-                Op::MayGrow(r, span)
+                Op::may_end(What::Buffer(r), span)
             } else {
-                Op::Grow(r, span)
+                Op::ends(What::Buffer(r), span)
             };
         }
     }

@@ -1,20 +1,33 @@
 //! Lower selected events into common storage, resource and logical-element operations.
 use std::cell::OnceCell;
-use std::rc::Rc;
+
+use jaic::ir::Val;
 
 use super::super::lifetime_summary::Site as SummarySite;
+use super::effects::Effect;
+use super::index::{Index, covered_loads};
+use super::region::Graph;
 use super::{
-    Action, Block, Cell, Cells, Cx, Event, Facts, HashMap, HashSet, Kind, LifetimeBody,
-    LifetimeOperand, Mutation, Op, Places, Prepared, Projection, Resolver, Selector, Site, Span,
-    Summaries, TypeId, resizable, resources, view,
+    Action, Block, Borrow, Cell, Cells, Cx, End, Event, Facts, HashMap, HashSet, Kind,
+    LifetimeBody, LifetimeOperand, Mutation, Op, Part, Places, Prepared, Projection, Release,
+    Resolver, Selector, Site, Span, Summaries, TypeId, What, resizable, resources, view,
 };
 
-/// One procedure's lowered CFG with the places, cells and call chains its operations name.
+/// One procedure's lowered CFG with the places, cells and call chains its operations name, and
+/// what every candidate asks about it.
 pub(super) struct Built {
-    pub(super) blocks: Rc<Vec<Block>>,
+    pub(super) blocks: Vec<Block>,
     pub(super) places: Places,
     pub(super) cells: Cells,
     pub(super) chains: HashMap<(Span, usize), Vec<(Span, bool)>>,
+    pub(super) graph: Graph,
+    pub(super) index: Index,
+    /// `index.clearing` as the numbers of `graph`.
+    pub(super) clearing: Vec<usize>,
+    /// For each cell, the cells that receive a copy of it.
+    pub(super) forward: Vec<Vec<usize>>,
+    /// See [`covered_loads`].
+    pub(super) covered: Vec<bool>,
 }
 
 /// One procedure's prepared definitions and CFG, made when the first rule asks and read by
@@ -73,12 +86,38 @@ fn cfg(cx: &Cx, body: &LifetimeBody, prepared: &Prepared<'_>, summaries: &Summar
         );
     }
 
+    let graph = Graph::new(&blocks);
+    let index = Index::new(&blocks, &places, &cells);
+
     Built {
-        blocks: Rc::new(blocks),
+        clearing: graph.numbers(index.clearing.iter().copied()),
+        forward: copy_targets(cells.ids.len(), &blocks),
+        covered: covered_loads(&blocks),
+        blocks,
         places,
         cells,
         chains,
+        graph,
+        index,
     }
+}
+
+fn copy_targets(cells: usize, blocks: &[Block]) -> Vec<Vec<usize>> {
+    let mut forward = vec![Vec::new(); cells];
+
+    for (_, effect) in blocks.iter().flat_map(|b| b.op.effects()) {
+        match effect {
+            Effect::Loads(target, source) => forward[source].push(target),
+            Effect::Copies(pairs) => {
+                for &(target, source) in pairs {
+                    forward[source].push(target);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    forward
 }
 
 fn build(
@@ -171,7 +210,7 @@ fn build(
             let index = blocks.len();
 
             blocks.push(Block {
-                op: Op::Resource(resources::Op::Exit),
+                op: Op::Exit,
                 next: Vec::new(),
                 site: None,
             });
@@ -202,29 +241,46 @@ fn release_data(places: &mut Places, cells: &mut Cells, region: usize, span: Spa
     let cell = data_cell(places, cells, region);
 
     [
-        Op::Resource(resources::Op::Seed {
+        Op::Seed {
             possible: false,
             cell,
             origin: resources::Origin::Released,
             span,
-        }),
-        Op::Resource(resources::Op::Free {
-            cell,
+        },
+        Op::ends(
+            What::Value(Release {
+                cell,
+                callee: jaic::sema::ProcId(u32::MAX),
+                contents: false,
+                fields: None,
+                data: true,
+            }),
             span,
-            callee: jaic::sema::ProcId(u32::MAX),
-            contents: false,
-            fields: None,
-            data: true,
-        }),
+        ),
     ]
 }
 
 /// `target`, just borrowed from the array `region`, dangles if the array's storage was released.
 fn inherit_release(places: &mut Places, cells: &mut Cells, region: usize, target: usize) -> Op {
-    Op::Resource(resources::Op::Inherit {
-        target,
-        source: data_cell(places, cells, region),
-    })
+    Op::Inherit((target, data_cell(places, cells, region)))
+}
+
+/// `target` points at the element of an array that `value` does, when that is known.
+fn element_borrow(
+    places: &mut Places,
+    elements: &Facts<'_>,
+    (target, value): (usize, Val),
+    at: Site,
+    span: Span,
+) -> Option<Op> {
+    let position = elements.position(value, at).filter(|p| p.bounded)?;
+
+    Some(Op::Borrow(Box::new(Borrow {
+        cell: target,
+        region: places.import(&elements.places, position.region),
+        part: Part::Element(position.selector, elements.fixed_length(position.region)),
+        span,
+    })))
 }
 
 struct Builder<'a> {
@@ -279,11 +335,11 @@ impl Builder<'_> {
             if let Some(cell) = cell {
                 ops.insert(
                     0,
-                    Op::Resource(resources::Op::Read {
+                    Op::Read {
                         cell,
                         span: self.resources.member_read_span(*span),
                         members: None,
-                    }),
+                    },
                 );
             }
         }
@@ -334,74 +390,10 @@ impl Builder<'_> {
             .operations(event, self.places, self.cells, &mut self.resolver);
 
         if matches!(event, Event::Store { .. }) {
-            ops.splice(0..0, extra.into_iter().map(Op::Resource));
+            ops.splice(0..0, extra);
         } else {
             for op in extra {
-                if let resources::Op::FreeRegion {
-                    region,
-                    cell,
-                    span,
-                    ..
-                } = op
-                    && self.places.types.get(&region).is_some_and(|ty| {
-                        self.cx.compiler.ir_ty(*ty).is_some()
-                            && !self.cx.compiler.ty.types.is_pointer(*ty)
-                    })
-                {
-                    ops.push(Op::PointerLoad(cell, cell, region, span));
-                }
-
-                // A callee that frees a place and then stores a new value in it frees what the
-                // place held at entry: the release precedes the replacement. One that replaces
-                // first leaves the order as it is.
-                let before = match &op {
-                    resources::Op::FreeRegion {
-                        region,
-                        first: true,
-                        ..
-                    } => ops.iter().position(|o| {
-                        matches!(o, Op::Replace(p) if self.places.contains(*p, *region)
-                            || self.places.contains(*region, *p))
-                    }),
-                    _ => None,
-                };
-
-                // Releasing a dynamic array's storage also releases what a later load of
-                // its data reads.
-                let (released, freed) = match op {
-                    resources::Op::FreeRegion {
-                        region,
-                        span,
-                        ..
-                    } if resizable(self.cx, self.places, region) => (
-                        Some(release_data(self.places, self.cells, region, span)),
-                        None,
-                    ),
-                    resources::Op::Free {
-                        cell,
-                        span,
-                        contents: false,
-                        ..
-                    } => (
-                        None,
-                        self.array_data
-                            .get(&cell)
-                            .map(|&region| release_data(self.places, self.cells, region, span)),
-                    ),
-                    _ => (None, None),
-                };
-                let added = released
-                    .into_iter()
-                    .flatten()
-                    .chain([Op::Resource(op)])
-                    .chain(freed.into_iter().flatten());
-
-                match before {
-                    Some(at) => {
-                        ops.splice(at..at, added);
-                    }
-                    None => ops.extend(added),
-                }
+                self.release(op, &mut ops);
             }
         }
 
@@ -423,11 +415,12 @@ impl Builder<'_> {
 
                 // The escape observation precedes the copy it checks.
                 if !observed {
-                    ops.extend(
-                        self.resources
-                            .retention_escape(self.places, self.cells, region, (source, arg.span))
-                            .map(Op::Resource),
-                    );
+                    ops.extend(self.resources.retention_escape(
+                        self.places,
+                        self.cells,
+                        region,
+                        (source, arg.span),
+                    ));
                 }
 
                 ops.push(Op::Copy(vec![(self.cells.id(Cell::Place(region)), source)]));
@@ -435,6 +428,68 @@ impl Builder<'_> {
         }
 
         ops
+    }
+
+    /// Adds a resource operation of a call to `ops`, with what a release says of an array's data.
+    fn release(&mut self, op: Op, ops: &mut Vec<Op>) {
+        // Releasing a dynamic array's storage also releases what a later load of its data reads.
+        let (mut before, mut after) = (None, None);
+        let mut at = ops.len();
+
+        if let Op::End(End {
+            what,
+            sure: true,
+            span,
+        }) = &op
+        {
+            match what {
+                What::Owned {
+                    region,
+                    cells,
+                    first,
+                } => {
+                    if self.places.types.get(region).is_some_and(|ty| {
+                        self.cx.compiler.ir_ty(*ty).is_some()
+                            && !self.cx.compiler.ty.types.is_pointer(*ty)
+                    }) {
+                        ops.push(Op::PointerLoad(cells[0], cells[0], *region, *span));
+                        at += 1;
+                    }
+
+                    // A callee that frees a place and then stores a new value in it frees what
+                    // the place held at entry: the release precedes the replacement. One that
+                    // replaces first leaves the order as it is.
+                    if *first
+                        && let Some(replaced) = ops.iter().position(|o| {
+                            matches!(o, Op::Replace(p) if self.places.contains(*p, *region)
+                                || self.places.contains(*region, *p))
+                        })
+                    {
+                        at = replaced;
+                    }
+
+                    if resizable(self.cx, self.places, *region) {
+                        before = Some(release_data(self.places, self.cells, *region, *span));
+                    }
+                }
+                What::Value(Release {
+                    cell,
+                    contents: false,
+                    ..
+                }) => {
+                    after = (self.array_data.get(cell))
+                        .map(|&region| release_data(self.places, self.cells, region, *span));
+                }
+                _ => {}
+            }
+        }
+
+        ops.splice(
+            at..at,
+            (before.into_iter().flatten())
+                .chain([op])
+                .chain(after.into_iter().flatten()),
+        );
     }
 
     fn memory(&mut self, event: &Event, at: Site) -> Vec<Op> {
@@ -530,22 +585,19 @@ impl Builder<'_> {
                 let r = places.place(region, region_ty);
                 let target = cells.id(Cell::Value(value));
 
-                if let Some(position) = elements.position(value, at).filter(|p| p.bounded) {
-                    let region = places.import(&elements.places, position.region);
-
-                    ops.push(Op::ElementBorrow(
-                        target,
-                        region,
-                        position.selector,
-                        elements.fixed_length(position.region),
-                        span,
-                    ));
+                if let Some(borrow) = element_borrow(places, elements, (target, value), at, span) {
+                    ops.push(borrow);
 
                     if resizable(cx, places, r) {
                         ops.push(inherit_release(places, cells, r, target));
                     }
                 } else if resizable(cx, places, r) {
-                    ops.push(Op::Borrow(target, r, span));
+                    ops.push(Op::Borrow(Box::new(Borrow {
+                        cell: target,
+                        region: r,
+                        part: Part::Whole,
+                        span,
+                    })));
                     ops.push(inherit_release(places, cells, r, target));
                 } else {
                     ops.push(Op::Copy(vec![(target, cells.id(Cell::Place(r)))]));
@@ -562,7 +614,12 @@ impl Builder<'_> {
 
                 if let Some(&(r, at)) = places.data.get(&p) {
                     if resizable(cx, places, r) {
-                        ops.push(Op::Borrow(target, r, at));
+                        ops.push(Op::Borrow(Box::new(Borrow {
+                            cell: target,
+                            region: r,
+                            part: Part::Whole,
+                            span: at,
+                        })));
                         ops.push(inherit_release(places, cells, r, target));
                         array_data.insert(target, r);
                     } else {
@@ -593,9 +650,8 @@ impl Builder<'_> {
                     let region = places.import(&elements.places, parent);
                     let selector = elements.selector(value, Some(parent), at);
 
-                    ops.push(Op::Mutate(
-                        region,
-                        Mutation::new(Action::Count, selector),
+                    ops.push(Op::ends(
+                        What::Elements(region, Box::new(Mutation::new(Action::Count, selector))),
                         span,
                     ));
                 }
@@ -655,16 +711,8 @@ impl Builder<'_> {
                 ops.push(Op::Copy(vec![(target, cells.id(Cell::Value(source)))]));
                 ops.push(Op::ForgetElement(target));
 
-                if let Some(position) = elements.position(value, at).filter(|p| p.bounded) {
-                    let region = places.import(&elements.places, position.region);
-
-                    ops.push(Op::ElementBorrow(
-                        target,
-                        region,
-                        position.selector,
-                        elements.fixed_length(position.region),
-                        span,
-                    ));
+                if let Some(borrow) = element_borrow(places, elements, (target, value), at, span) {
+                    ops.push(borrow);
                 }
             }
             Event::View {
@@ -683,7 +731,12 @@ impl Builder<'_> {
                     // nothing of the source, and the source stays usable.
                     ops.push(Op::Define(target));
                 } else if resizable(cx, places, source) {
-                    ops.push(Op::Borrow(target, source, span));
+                    ops.push(Op::Borrow(Box::new(Borrow {
+                        cell: target,
+                        region: source,
+                        part: Part::Whole,
+                        span,
+                    })));
                 } else {
                     ops.push(Op::Copy(vec![(target, source_cell)]));
                 }
@@ -703,7 +756,7 @@ impl Builder<'_> {
                 let r = places.place(region, ty);
 
                 grown.insert(span, r);
-                ops.push(Op::Grow(r, span));
+                ops.push(Op::ends(What::Buffer(r), span));
             }
             Event::Barrier => ops.push(Op::Barrier),
             _ => {}
@@ -744,16 +797,16 @@ impl Builder<'_> {
 
         for arg in resolver.read_arguments(event, &summaries.procs, !strict) {
             if let LifetimeOperand::Value(v) = arg.operand {
-                ops.push(Op::Resource(resources::Op::Read {
+                ops.push(Op::Read {
                     cell: self.cells.id(Cell::Value(v)),
                     span: arg.span,
                     members: resolver.read_members(event, arg, &summaries.procs),
-                }));
+                });
             }
         }
 
         if direct.is_none() {
-            ops.push(Op::Indirect(resolver.call_targets(event), span));
+            ops.push(Op::Indirect(Box::new(resolver.call_targets(event)), span));
         }
 
         if direct.is_some_and(|callee| {
@@ -777,13 +830,15 @@ impl Builder<'_> {
             {
                 let region = places.import(&elements.places, a.region);
 
-                ops.push(Op::Mutate(
-                    region,
-                    Mutation {
-                        action: Action::Swap,
-                        first: a.selector,
-                        second: b.selector,
-                    },
+                ops.push(Op::ends(
+                    What::Elements(
+                        region,
+                        Box::new(Mutation {
+                            action: Action::Swap,
+                            first: a.selector,
+                            second: b.selector,
+                        }),
+                    ),
                     span,
                 ));
             }
@@ -815,8 +870,8 @@ impl Builder<'_> {
                 let region = places.import(&resolver.places, id);
 
                 match effect.kind {
-                    Kind::Resize => ops.push(Op::MayGrow(region, span)),
-                    Kind::Unknown => ops.push(Op::MayReach(region, span)),
+                    Kind::Resize => ops.push(Op::may_end(What::Buffer(region), span)),
+                    Kind::Unknown => ops.push(Op::may_end(What::Reachable(region), span)),
                     Kind::Mutation(mut m) => {
                         let p = elements.places.lookup(places, region);
                         let resolve = |s| {
@@ -829,7 +884,7 @@ impl Builder<'_> {
 
                         m.first = resolve(m.first);
                         m.second = resolve(m.second);
-                        ops.push(Op::MayMutate(region, m, span));
+                        ops.push(Op::may_end(What::Elements(region, Box::new(m)), span));
                     }
                     _ => {}
                 }
@@ -843,7 +898,7 @@ impl Builder<'_> {
             {
                 let region = places.import(&resolver.places, id);
 
-                ops.push(Op::IterationMutation(region, mutation, span));
+                ops.push(Op::IterationMutation(region, Box::new(mutation), span));
             }
 
             if effect.kind != Kind::Write {
@@ -873,7 +928,7 @@ impl Builder<'_> {
 
                 mutation.first = resolve(mutation.first);
                 mutation.second = resolve(mutation.second);
-                ops.push(Op::Mutate(region, mutation, span));
+                ops.push(Op::ends(What::Elements(region, Box::new(mutation)), span));
                 keep_shortest(chains, (span, region), chain.clone());
             }
 
@@ -885,7 +940,7 @@ impl Builder<'_> {
                 let r = places.import(&resolver.places, id);
 
                 if grown.get(&span) != Some(&r) {
-                    ops.push(Op::Grow(r, span));
+                    ops.push(Op::ends(What::Buffer(r), span));
                     keep_shortest(chains, (span, r), chain);
                 }
             }
@@ -976,7 +1031,12 @@ impl Builder<'_> {
                         span,
                     ));
                 } else {
-                    ops.push(Op::Borrow(target, region, span));
+                    ops.push(Op::Borrow(Box::new(Borrow {
+                        cell: target,
+                        region,
+                        part: Part::Whole,
+                        span,
+                    })));
                 }
             }
 
@@ -995,7 +1055,12 @@ impl Builder<'_> {
                     other => other,
                 };
 
-                ops.push(Op::LogicalBorrow(target, region, key, None, span));
+                ops.push(Op::Borrow(Box::new(Borrow {
+                    cell: target,
+                    region,
+                    part: Part::Entry(key),
+                    span,
+                })));
             }
         }
 

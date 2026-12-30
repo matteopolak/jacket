@@ -1,10 +1,10 @@
 //! Shortest path from a particular start to release, excluding completion edges.
 use super::super::tasks::{Op as Task, Token};
-use super::{CfgOp, HashMap, HashSet, Model, Span, VecDeque};
+use super::{HashMap, HashSet, Model, Op, Span, VecDeque};
 
 type Witness = (Vec<(Span, bool)>, String, usize);
 
-pub(super) fn path(model: &Model, start: usize, end: usize, token: Token) -> Option<Witness> {
+pub(super) fn path(model: &Model<'_>, start: usize, end: usize, token: Token) -> Option<Witness> {
     let mut ids = HashMap::from_iter([(start, 0)]);
     let mut nodes = vec![start];
     let mut edges = vec![Vec::new()];
@@ -23,12 +23,12 @@ pub(super) fn path(model: &Model, start: usize, end: usize, token: Token) -> Opt
             continue;
         }
 
-        if matches!(model.blocks[block].op, CfgOp::Task(Task::End(t)) if t == token) {
+        if matches!(model.built.blocks[block].op, Op::Task(Task::End(t)) if t == token) {
             continue;
         }
 
-        for &next in &model.blocks[block].next {
-            if matches!(model.blocks[block].op, CfgOp::Decision(_, yes, _, Some(t), _) if t == token && next == yes)
+        for &next in &model.built.blocks[block].next {
+            if matches!(model.built.blocks[block].op, Op::Decision(_, yes, _, Some(t), _) if t == token && next == yes)
             {
                 continue;
             }
@@ -63,8 +63,8 @@ pub(super) fn path(model: &Model, start: usize, end: usize, token: Token) -> Opt
     let mut seen_decisions = HashSet::default();
     let decisions = path
         .windows(2)
-        .filter_map(|pair| match model.blocks[pair[0]].op {
-            CfgOp::Decision(span, yes, no, ..) if pair[1] == yes || pair[1] == no => {
+        .filter_map(|pair| match model.built.blocks[pair[0]].op {
+            Op::Decision(span, yes, no, ..) if pair[1] == yes || pair[1] == no => {
                 Some((span, pair[1] == yes))
             }
             _ => None,

@@ -9,25 +9,31 @@ use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::IdeFacts;
 use jaic::ide::lifetimes::{LifetimeBody, LifetimeEvent as Event, LifetimeOperand};
 use jaic::ir::Val;
-use jaic::sema::procs::BodyState;
+use jaic::sema::{ScopeId, procs::BodyState};
 use jaic::source::Span;
 use jaic::types::{ArrayKind, TypeId, TypeKind};
 
 use super::{
     finding,
     lifetime_places::{Places, Projection},
-    lifetime_summary::{Kind, Prepared, Resolver, Root, Step, Summaries},
+    lifetime_summary::{Kind, Prepared, Resolver, Summaries},
 };
 use crate::{Finding, syntax::Cx};
 
 mod build;
 mod capacity;
 mod controls;
-mod diagnostics;
+mod effects;
+mod index;
+mod moved;
 mod paths;
 mod region;
-use region::{Graph, States};
 pub(super) mod resources;
+mod sweep;
+
+use effects::{End, Question, Release, What};
+use resources::Origin;
+use sweep::{Candidate, DEAD, LIVE, Outcome, Sweep};
 
 fn dead(cx: &Cx, state: u8) -> bool {
     if cx.lifetime_mode == jacket_config::LifetimeMode::Strict {
@@ -37,9 +43,8 @@ fn dead(cx: &Cx, state: u8) -> bool {
     }
 }
 
-use build::Procedure;
+use build::{Built, Procedure};
 mod iteration;
-mod observed;
 mod table;
 mod tasks;
 mod witness;
@@ -50,18 +55,16 @@ use super::lifetime_movement::{
 };
 
 
+/// Every block holds one, so what is large and rare is boxed.
 #[derive(Clone)]
 enum Op {
     Nop,
     Control(usize),
     Decision(Span, usize, usize, Option<tasks::Token>, Val),
-    Indirect(super::lifetime_targets::Set, Span),
+    Indirect(Box<super::lifetime_targets::Set>, Span),
     Use(usize, Span),
     ObserveValue(usize, Span),
-    Borrow(usize, usize, Span),
-    ElementBorrow(usize, usize, Selector, Option<i128>, Span),
-    LogicalBorrow(usize, usize, Selector, Option<i128>, Span),
-    Mutate(usize, Mutation, Span),
+    Borrow(Box<Borrow>),
     ForgetElement(usize),
     /// The place of a subscript that is evaluated again: it may name another element now.
     Select(usize),
@@ -74,22 +77,52 @@ enum Op {
         span: Span,
         advance: bool,
     },
-    IterationMutation(usize, Mutation, Span),
+    IterationMutation(usize, Box<Mutation>, Span),
     IndexWrite(usize),
     PointerLoad(usize, usize, usize, Span),
     Copy(Vec<(usize, usize)>),
     Define(usize),
     Replace(usize),
-    Grow(usize, Span),
     EmptyArray(usize),
     Capacity(usize, capacity::Change, Span),
-    MayGrow(usize, Span),
-    MayReach(usize, Span),
-    MayMutate(usize, Mutation, Span),
+    End(End),
     Barrier,
     Stop,
-    Resource(resources::Op),
     Task(tasks::Op),
+    /// A load of a dynamic array's data: released when the array's storage was (the second, the
+    /// array's data place, which the release kills).
+    Inherit((usize, usize)),
+    Read {
+        cell: usize,
+        span: Span,
+        /// For a read made by a callee, the member chains it may read through the value; `None`
+        /// means the whole pointee (a read in this body, or a callee that can't be narrowed).
+        members: Option<Vec<Vec<jaic::intern::Sym>>>,
+    },
+    /// The cell takes a pointer to storage of this origin.
+    Seed {
+        possible: bool,
+        cell: usize,
+        origin: Origin,
+        span: Span,
+    },
+    Return {
+        cell: usize,
+        span: Span,
+        result: usize,
+    },
+    Escape {
+        cell: usize,
+        span: Span,
+        pointer: bool,
+        target: usize,
+        store: bool,
+        temporary_target: bool,
+        parameter_target: bool,
+    },
+    /// The cell takes the watermark of temporary storage.
+    Mark(usize),
+    Exit,
 }
 
 #[derive(Clone)]
@@ -99,19 +132,53 @@ struct Block {
     site: Option<Span>,
 }
 
-struct Model {
-    places: Places,
-    cells: Cells,
-    exposed: HashSet<usize>,
-    blocks: Rc<Vec<Block>>,
-    forward: Vec<Vec<usize>>,
-    chains: HashMap<(Span, usize), Vec<(Span, bool)>>,
+/// A pointer taken into storage: `cell` points into the storage of the place `region`.
+#[derive(Clone, Copy)]
+struct Borrow {
+    cell: usize,
+    region: usize,
+    part: Part,
+    span: Span,
 }
 
-const UNKNOWN: u8 = 1;
-const LIVE: u8 = 2;
-const DEAD: u8 = 4;
-const POSITION_UNKNOWN: u8 = 8;
+/// What of a place a pointer borrows.
+#[derive(Clone, Copy)]
+enum Part {
+    /// Its storage.
+    Whole,
+    /// One element, of an array this long when that is known.
+    Element(Selector, Option<i128>),
+    /// An entry of a container that says so (`@BorrowsElement`), wherever it is stored.
+    Entry(Selector),
+}
+
+/// One procedure's CFG as one question sees it.
+struct Model<'a> {
+    built: &'a Built,
+    places: Places,
+    /// The places whose address went where the analysis cannot follow it.
+    exposures: HashSet<usize>,
+}
+
+impl Model<'_> {
+    /// Whether the address of `place`, or of a place holding it, was taken.
+    fn exposed(&self, place: usize) -> bool {
+        std::iter::once(place)
+            .chain(self.places.ancestors(place))
+            .any(|p| self.exposures.contains(&p))
+    }
+
+    /// Why the storage of `region` cannot be followed.
+    fn rejects(&self, region: usize) -> Option<&'static str> {
+        if self.places.unresolved(region) && !self.places.stable_projection(region) {
+            Some("indirect-region")
+        } else if self.exposed(region) {
+            Some("address-exposed")
+        } else {
+            None
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Cell {
@@ -136,29 +203,6 @@ impl Cells {
     }
 }
 
-/// For each cell, the cells that receive a copy of it.
-fn copy_targets(cells: usize, blocks: &[Block]) -> Vec<Vec<usize>> {
-    let mut forward = vec![Vec::new(); cells];
-
-    for block in blocks {
-        match &block.op {
-            Op::Copy(pairs) => {
-                for &(target, source) in pairs {
-                    forward[source].push(target);
-                }
-            }
-            Op::PointerLoad(target, source, ..)
-            | Op::Resource(resources::Op::Inherit {
-                target,
-                source,
-            }) => forward[*source].push(*target),
-            _ => {}
-        }
-    }
-
-    forward
-}
-
 fn resizable(cx: &Cx, places: &Places, p: usize) -> bool {
     places.types.get(&p).is_some_and(|&ty| {
         matches!(
@@ -169,6 +213,17 @@ fn resizable(cx: &Cx, places: &Places, p: usize) -> bool {
             }
         )
     })
+}
+
+fn inside(cx: &Cx, child: ScopeId, parent: ScopeId) -> bool {
+    std::iter::successors(Some(child), |s| {
+        cx.compiler.ns.scopes.get(s.0 as usize)?.parent
+    })
+    .any(|scope| scope == parent)
+}
+
+fn contains(outer: Span, inner: Span) -> bool {
+    outer.file == inner.file && outer.start <= inner.start && outer.end >= inner.end
 }
 
 fn view(cx: &Cx, ty: TypeId) -> bool {
@@ -182,30 +237,6 @@ fn view(cx: &Cx, ty: TypeId) -> bool {
     )
 }
 
-
-/// Places whose address is taken without a call that is known to keep it valid.
-fn unallowed_addresses(
-    body: &LifetimeBody,
-    places: &mut Places,
-    allowed: &HashSet<(Val, Span)>,
-    derived: &HashSet<(usize, Span)>,
-) -> HashSet<usize> {
-    body.blocks
-        .iter()
-        .flat_map(|b| &b.events)
-        .filter_map(|event| match event {
-            Event::Address {
-                place,
-                ty,
-                span,
-            } => {
-                let p = places.place(*place, *ty);
-                (!allowed.contains(&(*place, *span)) && !derived.contains(&(p, *span))).then_some(p)
-            }
-            _ => None,
-        })
-        .collect()
-}
 
 /// What the rules that read lifetime CFGs found in one file.
 #[derive(Default)]
@@ -248,70 +279,67 @@ fn pass(cx: &Cx) -> Findings {
     };
     let summaries = &*cx.run.summaries(cx.compiler);
     let started = jaic::memory_limit::tally();
-    // Hash iteration order must not affect the order of diagnostics.
-    let mut bodies: Vec<_> = facts
-        .lifetime_bodies_in(cx.file)
-        .filter(|b| cx.checks(b.syntax.header.span.start as usize))
-        .collect();
-
-    bodies.sort_by_key(|b| b.procedure.0);
+    let bodies = Bodies::new(cx, facts);
     let on = |rule: &super::RuleInfo| cx.rules.contains(&rule.name);
-    let mut resources = [
+    let released = [
         &super::use_after_free::INFO,
         &super::double_free::INFO,
         &super::returned_local_address::INFO,
         &super::temp_storage_escape::INFO,
+    ];
+    let mut asked: Vec<_> = [
+        (released.into_iter().any(on), Question::Released),
+        (
+            on(&super::pointer_lifetime::INFO),
+            Question::Moved {
+                elements: true,
+            },
+        ),
+        (
+            on(&super::pointer_into_resizable::INFO),
+            Question::Moved {
+                elements: false,
+            },
+        ),
     ]
     .into_iter()
-    .any(on)
-    .then(|| resources::Resources::new(cx, facts, &bodies));
-    let mut lifetimes =
-        on(&super::pointer_lifetime::INFO).then(|| Lifetimes::new(cx, facts, &bodies, false));
-    let mut resizable =
-        on(&super::pointer_into_resizable::INFO).then(|| Lifetimes::new(cx, facts, &bodies, true));
+    .filter(|&(on, _)| on)
+    .map(|(_, question)| Asked::new(question))
+    .collect();
     let iteration = on(&super::remove_in_for::INFO);
 
-    for body in bodies {
+    'bodies: for body in &bodies.checked {
         if jaic::interrupt::should_stop() {
             break;
         }
 
         let procedure = Procedure::new(body, summaries);
-        let mut read = || {
-            if let Some(resources) = &mut resources {
-                resources.body(cx, &procedure)?;
+
+        for asked in &mut asked {
+            if asked.body(cx, &procedure).is_break() {
+                break 'bodies;
             }
+        }
 
-            if let Some(lifetimes) = &mut lifetimes {
-                lifetimes.body(cx, &procedure)?;
-            }
-
-            if let Some(resizable) = &mut resizable {
-                resizable.body(cx, &procedure)?;
-            }
-
-            if iteration {
-                iteration::body(cx, &procedure, &mut found.remove_in_for)?;
-            }
-
-            ControlFlow::Continue(())
-        };
-
-        if read().is_break() {
+        if iteration && iteration::body(cx, &procedure, &mut found.remove_in_for).is_break() {
             break;
         }
     }
 
-    if let Some(resources) = resources {
-        found.resources = resources.finish(cx);
-    }
+    for asked in asked {
+        if jacket_config::env::LIFETIME_STATS.is_set() {
+            asked.print(cx, &bodies);
+        }
 
-    if let Some(lifetimes) = lifetimes {
-        found.pointer_lifetime = lifetimes.finish(cx);
-    }
-
-    if let Some(resizable) = resizable {
-        found.pointer_into_resizable = resizable.finish(cx);
+        match asked.question {
+            Question::Released => found.resources = asked.released.sorted(),
+            Question::Moved {
+                elements: true,
+            } => found.pointer_lifetime = asked.moved,
+            Question::Moved {
+                elements: false,
+            } => found.pointer_into_resizable = asked.moved,
+        }
     }
 
     ALLOCATIONS.fetch_add(
@@ -321,670 +349,234 @@ fn pass(cx: &Cx) -> Findings {
     found
 }
 
-/// `pointer_lifetime`, or with `resizable_only` `pointer_into_resizable`, over the procedures
-/// of a file, one at a time (see [`findings`]).
-struct Lifetimes {
-    resizable_only: bool,
-    out: Vec<Finding>,
-    bodies: usize,
-    contracts: usize,
+/// One question put to every candidate in the procedures of a file.
+struct Asked {
+    question: Question,
+    released: resources::Reports,
+    moved: Vec<Finding>,
     cfgs: usize,
-    solved: usize,
-    sweep_blocks: usize,
     bytes: usize,
+    candidates: usize,
+    /// Those proved quiet without a sweep, and the ends looked at for that.
+    quiet: usize,
+    checks: usize,
+    /// Blocks the sweeps visited, over every candidate.
+    visits: usize,
     rejected: BTreeMap<&'static str, usize>,
-    rejected_candidates: BTreeMap<&'static str, usize>,
 }
 
-impl Lifetimes {
-    fn new(cx: &Cx, facts: &IdeFacts, selected: &[&LifetimeBody], resizable_only: bool) -> Self {
-        let mut checked = HashSet::default();
-        let contracts = cx
-            .compiler
-            .pr
-            .procs
-            .iter()
-            .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
-            .count();
-        let mut rejected = BTreeMap::new();
-
-        for site in &cx.procs {
-            for &id in cx.compiler.ide_procs_with_header(site.header.span).iter() {
-                let proc = &cx.compiler.pr.procs[id.0 as usize];
-
-                if proc.is_poly || proc.is_macro {
-                    continue;
-                }
-
-                if !proc.lit.has_body() {
-                    continue;
-                }
-
-                if !checked.insert(id) {
-                    continue;
-                }
-
-                if !facts.lifetime_bodies.contains_key(&id) {
-                    let reason = if proc.body_state == BodyState::Done {
-                        "missing-sidecar"
-                    } else if proc.body_state == BodyState::NotNeeded && proc.bindings.is_some() {
-                        "unselected-overload-instance"
-                    } else {
-                        "failed-or-unchecked"
-                    };
-
-                    *rejected.entry(reason).or_default() += 1;
-                }
-            }
-        }
-
-        checked.extend(selected.iter().map(|body| body.procedure));
-
+impl Asked {
+    fn new(question: Question) -> Self {
         Self {
-            resizable_only,
-            out: Vec::new(),
-            bodies: checked.len(),
-            contracts,
+            question,
+            released: resources::Reports::default(),
+            moved: Vec::new(),
             cfgs: 0,
-            solved: 0,
-            sweep_blocks: 0,
             bytes: 0,
-            rejected,
-            rejected_candidates: BTreeMap::new(),
+            candidates: 0,
+            quiet: 0,
+            checks: 0,
+            visits: 0,
+            rejected: BTreeMap::new(),
         }
     }
 
     fn body<'a>(&mut self, cx: &Cx<'a>, procedure: &Procedure<'a>) -> ControlFlow<()> {
-        let Self {
-            resizable_only,
-            out,
-            cfgs,
-            solved,
-            sweep_blocks,
-            bytes,
-            rejected,
-            rejected_candidates,
-            ..
-        } = self;
-        let resizable_only = *resizable_only;
-        let (body, summaries) = (procedure.body, procedure.summaries);
-
-        let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
-        let Some(syntax) = body.syntax.body() else {
-            return ControlFlow::Continue(());
-        };
-
-        if syntax.span.file != cx.file {
-            return ControlFlow::Continue(());
-        }
-
-        if proc.body_state != BodyState::Done || !std::sync::Arc::ptr_eq(&proc.lit, &body.syntax) {
-            *rejected.entry("failed-or-obsolete").or_default() += 1;
-            return ControlFlow::Continue(());
-        }
-
-        *bytes += body.vector_bytes();
-        let defs = procedure.prepared(cx);
+        let body = procedure.body;
         let built = procedure.built(cx);
 
         if jaic::interrupt::fired() {
             return ControlFlow::Break(());
         }
 
+        self.cfgs += 1;
+        self.bytes += body.vector_bytes();
         let mut places = built.places.clone();
-        let cells = built.cells.clone();
-        let chains = built.chains.clone();
-        let blocks = built.blocks.clone();
-
-        let mut names = HashMap::default();
-        let mut allowed_addresses = HashSet::default();
-        let mut derived_addresses = HashSet::default();
-        let mut resolver = Resolver::for_prepared(cx.compiler, body, defs, summaries);
-
-        for event in body.blocks.iter().flat_map(|b| &b.events) {
-            match event {
-                Event::Expression {
-                    operand: LifetimeOperand::Place(place),
-                    entity: Some(id),
-                    ..
-                } => {
-                    names
-                        .entry(*place)
-                        .or_insert_with(|| cx.compiler.entity(*id).name.as_str());
-                }
-                Event::Call {
-                    args, ..
-                } if cx.lifetime_mode == jacket_config::LifetimeMode::Strict => {
-                    for arg in args {
-                        if let LifetimeOperand::Value(v) = arg.operand {
-                            allowed_addresses.insert((v, arg.span));
-                        }
-                    }
-                }
-                Event::Call {
-                    callee,
-                    args,
-                    ..
-                } if summaries.procs.contains_key(callee)
-                    && (cx.compiler.pr.procs[callee.0 as usize].lit.has_body()
-                        || summaries.procs[callee].memory.is_some()
-                        || cx.compiler.proc_has_note(*callee, "NoLifetimeEffects")
-                        || !summaries.procs[callee].may.is_empty()
-                        || !summaries.procs[callee].returns.is_empty()) =>
-                {
-                    let summary = &summaries.procs[callee];
-
-                    for arg in args.iter().filter(|a| {
-                        !summary.unknown_write.contains(&a.formal)
-                            && (summary.may.keys().any(|e| {
-                                matches!(e.kind, Kind::Resize | Kind::Mutation(_))
-                                    && e.target.root == Root::Parameter(a.formal)
-                            }) || summary.returns.values().any(|(p, _)| {
-                                p.root == Root::Parameter(a.formal)
-                                    && p.steps
-                                        .iter()
-                                        .any(|s| matches!(s, Step::Storage | Step::Deref))
-                            }) || !summary.escapes.contains(&a.formal)
-                                && !summary.may.keys().any(|e| {
-                                    e.kind == Kind::Unknown
-                                        && e.target.root == Root::Parameter(a.formal)
-                                }))
-                    }) {
-                        if let LifetimeOperand::Value(place) = arg.operand {
-                            allowed_addresses.insert((place, arg.span));
-
-                            if let Some(path) = resolver.value(place, &summaries.procs)
-                                && let Some(id) = resolver.materialize(&path)
-                            {
-                                derived_addresses
-                                    .insert((places.import(&resolver.places, id), arg.span));
-                            }
-                        }
-                    }
-                }
-                Event::IndirectCall {
-                    args,
-                    allocator: false,
-                    ..
-                } => {
-                    let targets = resolver.call_targets(event);
-
-                    for arg in args {
-                        if (cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                            || !targets.unknown
-                                && targets.procedures.iter().all(|p| {
-                                    summaries
-                                        .procs
-                                        .get(p)
-                                        .is_some_and(|s| !s.unknown_write.contains(&arg.formal))
-                                }))
-                            && let LifetimeOperand::Value(v) = arg.operand
-                        {
-                            allowed_addresses.insert((v, arg.span));
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        let exposed =
-            unallowed_addresses(body, &mut places, &allowed_addresses, &derived_addresses);
-
-        *cfgs += 1;
-        let forward = copy_targets(cells.ids.len(), &blocks);
-        let model = Model {
-            places,
-            cells,
-            exposed,
-            blocks,
-            forward,
-            chains,
+        let exposures = match self.question {
+            Question::Released => resources::exposed(
+                cx,
+                body,
+                procedure.prepared(cx),
+                procedure.summaries,
+                &mut places,
+            ),
+            Question::Moved {
+                ..
+            } => moved::exposed(cx, procedure, &mut places),
         };
-        let graph = Graph::new(&model.blocks);
-        let observed = observed::Observed::new(&model.blocks, &model.places);
-        let clearing = graph.numbers(observed.clearing.iter().copied());
+        let model = Model {
+            built,
+            places,
+            exposures,
+        };
 
-        for (origin, block) in model.blocks.iter().enumerate() {
+        for (i, block) in built.blocks.iter().enumerate() {
             if jaic::interrupt::should_stop() {
                 return ControlFlow::Break(());
             }
 
-            if let Op::Borrow(_, region, _)
-            | Op::ElementBorrow(_, region, ..)
-            | Op::LogicalBorrow(_, region, ..)
-            | Op::PointerLoad(_, _, region, _) = block.op
+            if let Some(candidate) = Candidate::new(i, &block.op, self.question)
+                && self.wants(cx, &model, &candidate)
             {
-                if resizable_only && !resizable(cx, &model.places, region) {
-                    continue;
-                }
-
-                if matches!(block.op, Op::PointerLoad(..)) && !observed.grown.contains(&region) {
-                    continue;
-                }
-
-                if model.places.unresolved(region) && !model.places.stable_projection(region) {
-                    *rejected_candidates.entry("indirect-region").or_default() += 1;
-                    continue;
-                }
-
-                if is_exposed(&model.places, &model.exposed, region) {
-                    *rejected_candidates.entry("address-exposed").or_default() += 1;
-                    continue;
-                }
-
-                let (root, path) = &model.places.paths[region];
-                let mut name = names.get(&root.0).copied().unwrap_or("storage").to_owned();
-
-                for projection in path {
-                    match projection {
-                        Projection::Field(name_) => {
-                            name.push('.');
-                            name.push_str(name_.as_str());
-                        }
-                        Projection::Element(index) => name.push_str(&format!("[{index}]")),
-                        Projection::DynamicElement(_) => name.push_str("[?]"),
-                        Projection::Deref => {}
-                    }
-                }
-
-                *solved += usize::from(solve(
-                    cx,
-                    &model,
-                    (&graph, &observed, &clearing),
-                    origin,
-                    &name,
-                    out,
-                    (resizable_only, sweep_blocks),
-                ));
+                self.follow(cx, body, &model, candidate);
             }
         }
 
         ControlFlow::Continue(())
     }
 
-    fn finish(self, cx: &Cx) -> Vec<Finding> {
-        if jacket_config::env::LIFETIME_STATS.is_set() {
-            let rank = |map: BTreeMap<&'static str, usize>| {
-                let mut pairs: Vec<_> = map.into_iter().collect();
+    /// Whether the question makes sense for `candidate` and its storage can be followed.
+    fn wants(&mut self, cx: &Cx, model: &Model<'_>, candidate: &Candidate) -> bool {
+        let Some(region) = candidate.region else {
+            return true;
+        };
+        let load = matches!(model.built.blocks[candidate.block].op, Op::PointerLoad(..));
+        let asked = match self.question {
+            Question::Released => !model.built.covered[candidate.block],
+            Question::Moved {
+                elements,
+            } => {
+                (elements || resizable(cx, &model.places, region))
+                    && (!load || model.built.index.grows(&model.built.blocks, region))
+            }
+        };
 
-                pairs.sort_by_key(|(reason, count)| (std::cmp::Reverse(*count), *reason));
-                pairs
-            };
-
-            eprintln!(
-                "lifetime-stats file={} bodies={} contracts={} cfgs={} candidates={} sweep_blocks={} sidecar_bytes={} rejected={:?} rejected_candidates={:?}",
-                cx.compiler.src.sources.get(cx.file).path,
-                self.bodies,
-                self.contracts,
-                self.cfgs,
-                self.solved,
-                self.sweep_blocks,
-                self.bytes,
-                rank(self.rejected),
-                rank(self.rejected_candidates)
-            );
+        if !asked {
+            return false;
         }
 
-        self.out
-    }
-}
-
-/// Whether the address of `place`, or of a place holding it, was taken.
-fn is_exposed(places: &Places, exposed: &HashSet<usize>, place: usize) -> bool {
-    std::iter::once(place)
-        .chain(places.ancestors(place))
-        .any(|p| exposed.contains(&p))
-}
-
-fn solve(
-    cx: &Cx,
-    model: &Model,
-    (graph, observed, clearing): (&Graph, &observed::Observed, &[usize]),
-    candidate: usize,
-    region_name: &str,
-    out: &mut Vec<Finding>,
-    (resizable_only, sweep_blocks): (bool, &mut usize),
-) -> bool {
-    let Model {
-        blocks,
-        places,
-        cells,
-        exposed,
-        forward,
-        chains: _,
-    } = model;
-    let (first, region, _origin, element) = match blocks[candidate].op {
-        Op::Borrow(first, region, origin) | Op::PointerLoad(first, _, region, origin) => {
-            (first, region, origin, None)
-        }
-        Op::ElementBorrow(first, region, index, length, origin)
-        | Op::LogicalBorrow(first, region, index, length, origin) => {
-            (first, region, origin, Some((index, length)))
-        }
-        _ => return false,
-    };
-    // Only retain cells reachable by copying this origin. Unrelated scalar loads/stores
-    // do not multiply per-candidate state memory.
-    let mut relevant = HashMap::default();
-    let mut queue = VecDeque::from([first]);
-
-    while let Some(cell) = queue.pop_front() {
-        if relevant.contains_key(&cell) {
-            continue;
+        if let Some(reason) = model.rejects(region) {
+            *self.rejected.entry(reason).or_default() += 1;
+            return false;
         }
 
-        relevant.insert(cell, relevant.len());
-        queue.extend(&forward[cell]);
+        true
     }
 
-    let reads: Vec<_> = relevant
-        .keys()
-        .flat_map(|&c| observed.reads.get(c))
-        .collect();
+    fn follow(&mut self, cx: &Cx, body: &LifetimeBody, model: &Model<'_>, candidate: Candidate) {
+        let mut sweep = Sweep::new(cx, model, candidate);
 
-    if reads.is_empty() {
-        return false;
+        match sweep.run(&mut self.visits, &mut self.checks) {
+            Outcome::Unread => return,
+            Outcome::Quiet => self.quiet += 1,
+            Outcome::Swept(states) => match self.question {
+                Question::Released => resources::emit(&sweep, body, &states, &mut self.released),
+                Question::Moved {
+                    ..
+                } => moved::emit(&sweep, body, &states, &mut self.moved),
+            },
+        }
+
+        self.candidates += 1;
     }
 
-    let exposed_cells: HashSet<_> = relevant
-        .iter()
-        .filter_map(|(&cell, &dense)| match cells.values[cell] {
-            Cell::Place(p) if places.unresolved(p) || is_exposed(places, exposed, p) => Some(dense),
-            _ => None,
-        })
-        .collect();
-    // Before the candidate every cell is unknown, which no operation changes, so the sweep
-    // starts at the candidate and stops past the last read of its cells.
-    let touched = observed.touched(places, &relevant, region, candidate);
-    let scope = graph.scope(blocks, candidate, reads, Some(touched));
-    let (mut states, mut queue) = scope.begin(graph, vec![UNKNOWN; relevant.len()]);
+    fn print(&self, cx: &Cx, bodies: &Bodies<'_>) {
+        let name = match self.question {
+            Question::Released => "lifetime-resource-stats",
+            Question::Moved {
+                ..
+            } => "lifetime-stats",
+        };
 
-    // The state of the block being visited, reused from one block to the next.
-    let mut state = Vec::new();
-    let mut values = Vec::new();
-
-    while let Some(i) = queue.pop_front() {
-        *sweep_blocks += 1;
-        state.clear();
-        state.extend_from_slice(states.visited(i).unwrap());
-
-        match &blocks[i].op {
-            Op::LogicalBorrow(target, ..)
-                if matches!(blocks[candidate].op, Op::LogicalBorrow(..)) =>
-            {
-                if let Some(&cell) = relevant.get(target) {
-                    state[cell] = if i == candidate {
-                        LIVE
-                    } else {
-                        UNKNOWN
-                    };
-                }
-            }
-            Op::Borrow(target, ..) | Op::ElementBorrow(target, ..) => {
-                if let Some(&cell) = relevant.get(target) {
-                    state[cell] = if i == candidate {
-                        LIVE
-                    } else {
-                        UNKNOWN
-                    };
-                }
-            }
-            Op::PointerLoad(target, source, ..) => {
-                if let Some(&cell) = relevant.get(target) {
-                    let source = relevant
-                        .get(source)
-                        .map_or(UNKNOWN, |&source| state[source]);
-
-                    state[cell] = if i == candidate {
-                        (source & !UNKNOWN)
-                            | if source & UNKNOWN != 0 {
-                                LIVE
-                            } else {
-                                0
-                            }
-                    } else {
-                        source
-                    };
-                }
-            }
-            Op::Define(target) => {
-                if let Some(&cell) = relevant.get(target) {
-                    state[cell] = UNKNOWN;
-                }
-            }
-            Op::Copy(pairs) => {
-                values.clear();
-                values.extend(pairs.iter().filter_map(|(target, source)| {
-                    let &target = relevant.get(target)?;
-                    let value = relevant
-                        .get(source)
-                        .map_or(UNKNOWN, |&source| state[source]);
-
-                    Some((target, value))
-                }));
-
-                for &(target, value) in &values {
-                    state[target] = value;
-                }
-            }
-            Op::Replace(p) if places.contains(*p, region) => {
-                for cell in &mut state {
-                    *cell = (*cell & DEAD)
-                        | if *cell & (LIVE | POSITION_UNKNOWN | UNKNOWN) != 0 {
-                            UNKNOWN
-                        } else {
-                            0
-                        };
-                }
-            }
-            Op::Mutate(r, mutation, _) if *r == region && element.is_some() && !resizable_only => {
-                move_element(&mut state, *mutation, element.unwrap());
-            }
-            Op::ForgetElement(target) if element.is_some() => {
-                if let Some(&cell) = relevant.get(target)
-                    && state[cell] & LIVE != 0
-                {
-                    state[cell] = (state[cell] & !LIVE) | POSITION_UNKNOWN;
-                }
-            }
-            Op::Replace(p)
-                if places.unresolved(*p) && places.paths[*p].0 != places.paths[region].0 =>
-            {
-                state.fill(UNKNOWN);
-            }
-            Op::MayGrow(r, _) | Op::MayReach(r, _)
-                if cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                    && (*r == region
-                        || matches!(blocks[i].op, Op::MayReach(..))
-                            && places.contains(*r, region)) =>
-            {
-                possibly_dead(&mut state);
-            }
-            Op::MayMutate(r, mutation, _)
-                if cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                    && !resizable_only
-                    && *r == region
-                    && element.is_some_and(|(s, len)| {
-                        super::lifetime_movement::possibly_invalidates(*mutation, s, len)
-                    }) =>
-            {
-                possibly_dead(&mut state);
-            }
-            Op::Barrier => state.fill(UNKNOWN),
-            Op::Grow(r, _) if *r == region => {
-                for cell in &mut state {
-                    if *cell & (LIVE | POSITION_UNKNOWN) != 0 {
-                        *cell = (*cell & !(LIVE | POSITION_UNKNOWN)) | DEAD;
-                    }
-                }
-            }
-            _ => {}
-        }
-
-        for &cell in &exposed_cells {
-            state[cell] = UNKNOWN;
-        }
-
-        let cleared = state.iter().all(|&v| v == UNKNOWN);
-
-        for &next in &blocks[i].next {
-            if let Some(to) = scope.step(
-                &mut states,
-                next,
-                if cleared {
-                    &[]
-                } else {
-                    clearing
-                },
-            ) && states.join(to, &state)
-            {
-                queue.push_back(to);
-            }
-        }
-    }
-
-    out.extend(diagnostics::emit(
-        cx,
-        model,
-        candidate,
-        &states,
-        &relevant,
-        region_name,
-        resizable_only,
-    ));
-    true
-}
-
-/// Follow the used value backwards through simultaneous copies. A later grow of a rebound
-/// descriptor cannot explain a pointer that was already dead: only LIVE -> DEAD transitions
-/// contribute invalidators. Witness storage is allocated on demand, outside the fixed point.
-fn invalidation_cut(
-    model: &Model,
-    states: &States<'_>,
-    relevant: &HashMap<usize, usize>,
-    use_at: usize,
-    use_cell: usize,
-    region: usize,
-    element: Option<(Selector, Option<i128>)>,
-) -> Vec<Span> {
-    let blocks = &model.blocks;
-    let mut seen = HashSet::default();
-    let mut queue = VecDeque::from([(use_at, use_cell)]);
-    let mut spans = Vec::new();
-
-    while let Some((i, mut cell)) = queue.pop_front() {
-        if !seen.insert((i, cell)) {
-            continue;
-        }
-
-        match &blocks[i].op {
-            Op::Grow(id, at)
-            | Op::MayGrow(id, at)
-            | Op::MayReach(id, at)
-            | Op::Mutate(id, _, at)
-            | Op::MayMutate(id, _, at)
-                if (*id == region
-                    || matches!(blocks[i].op, Op::MayReach(..))
-                        && model.places.contains(*id, region))
-                    && match blocks[i].op {
-                        Op::MayMutate(_, m, _) => element.is_some_and(|(s, len)| {
-                            super::lifetime_movement::possibly_invalidates(m, s, len)
-                        }),
-                        Op::Mutate(_, m, _) => element.is_some_and(|(s, len)| {
-                            super::lifetime_movement::invalidates(m, s, len)
-                        }),
-                        _ => true,
-                    } =>
-            {
-                let before = states.get(i).unwrap()[cell];
-                let live = if matches!(blocks[i].op, Op::Mutate(..)) {
-                    LIVE
-                } else {
-                    LIVE | POSITION_UNKNOWN
-                };
-
-                if before & live != 0 {
-                    spans.push(*at);
-                }
-
-                if before & DEAD == 0 {
-                    continue;
-                }
-            }
-            Op::Copy(pairs) => {
-                if let Some((_, source)) = pairs
-                    .iter()
-                    .find(|(target, _)| relevant.get(target) == Some(&cell))
-                {
-                    let Some(&source) = relevant.get(source) else {
-                        continue;
-                    };
-
-                    cell = source;
-                }
-            }
-            Op::PointerLoad(target, source, ..) if relevant.get(target) == Some(&cell) => {
-                let Some(&source) = relevant.get(source) else {
-                    continue;
-                };
-
-                cell = source;
-            }
-            Op::LogicalBorrow(target, ..)
-                if element.is_some() && relevant.get(target) == Some(&cell) =>
-            {
-                continue;
-            }
-            Op::Borrow(target, ..) | Op::ElementBorrow(target, ..)
-                if relevant.get(target) == Some(&cell) =>
-            {
-                continue;
-            }
-            Op::Barrier => continue,
-            _ => {}
-        }
-
-        queue.extend(
-            states
-                .predecessors(i)
-                .iter()
-                .filter(|&&p| states.get(p).is_some())
-                .map(|&p| (p, cell)),
+        eprintln!(
+            "{name} file={} bodies={} contracts={} cfgs={} candidates={} quiet={} quiet_checks={} sweep_blocks={} sidecar_bytes={} rejected={:?} rejected_candidates={:?}",
+            cx.compiler.src.sources.get(cx.file).path,
+            bodies.all,
+            bodies.contracts,
+            self.cfgs,
+            self.candidates,
+            self.quiet,
+            self.checks,
+            self.visits,
+            self.bytes,
+            rank(&bodies.rejected),
+            rank(&self.rejected),
         );
     }
-
-    spans.sort_unstable_by_key(|s| (s.file.0, s.start, s.end));
-    spans.dedup();
-    spans
 }
 
+/// The most frequent first.
+fn rank(counts: &BTreeMap<&'static str, usize>) -> Vec<(&'static str, usize)> {
+    let mut pairs: Vec<_> = counts
+        .iter()
+        .map(|(&reason, &count)| (reason, count))
+        .collect();
 
-fn possibly_dead(state: &mut [u8]) {
-    for cell in state {
-        if *cell & (LIVE | POSITION_UNKNOWN) != 0 {
-            *cell |= DEAD;
-        }
-    }
+    pairs.sort_by_key(|&(reason, count)| (std::cmp::Reverse(count), reason));
+    pairs
 }
 
+/// The procedures of a file that can be checked, and for the statistics, how many cannot.
+struct Bodies<'a> {
+    checked: Vec<&'a LifetimeBody>,
+    all: usize,
+    contracts: usize,
+    rejected: BTreeMap<&'static str, usize>,
+}
 
-fn move_element(
-    state: &mut [u8],
-    mutation: Mutation,
-    (selector, length): (Selector, Option<i128>),
-) {
-    let replacement = if super::lifetime_movement::invalidates(mutation, selector, length) {
-        DEAD
-    } else if matches!(selector, Selector::Last | Selector::CountDelta(_)) {
-        POSITION_UNKNOWN
-    } else {
-        return;
-    };
+impl<'a> Bodies<'a> {
+    fn new(cx: &Cx<'a>, facts: &'a IdeFacts) -> Self {
+        let procs = &cx.compiler.pr.procs;
+        let mut checked: Vec<_> = facts
+            .lifetime_bodies_in(cx.file)
+            .filter(|b| cx.checks(b.syntax.header.span.start as usize))
+            .collect();
+        let selected = checked.len();
 
-    for cell in state {
-        if *cell & LIVE != 0 {
-            *cell = (*cell & !LIVE) | replacement;
+        // Hash iteration order must not affect the order of diagnostics.
+        checked.sort_by_key(|b| b.procedure.0);
+        checked.retain(|body| {
+            let proc = &procs[body.procedure.0 as usize];
+
+            proc.body_state == BodyState::Done && std::sync::Arc::ptr_eq(&proc.lit, &body.syntax)
+        });
+        let mut out = Self {
+            all: selected,
+            contracts: 0,
+            rejected: BTreeMap::new(),
+            checked,
+        };
+
+        if !jacket_config::env::LIFETIME_STATS.is_set() {
+            return out;
         }
+
+        out.contracts = (procs.iter())
+            .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
+            .count();
+
+        if selected > out.checked.len() {
+            out.rejected
+                .insert("failed-or-obsolete", selected - out.checked.len());
+        }
+
+        let ids: HashSet<_> = (cx.procs.iter())
+            .flat_map(|site| cx.compiler.ide_procs_with_header(site.header.span).to_vec())
+            .collect();
+
+        for id in ids {
+            let proc = &procs[id.0 as usize];
+
+            if proc.is_poly
+                || proc.is_macro
+                || !proc.lit.has_body()
+                || facts.lifetime_bodies.contains_key(&id)
+            {
+                continue;
+            }
+
+            out.all += 1;
+            *(out.rejected)
+                .entry(match proc.body_state {
+                    BodyState::Done => "missing-sidecar",
+                    BodyState::NotNeeded if proc.bindings.is_some() => {
+                        "unselected-overload-instance"
+                    }
+                    _ => "failed-or-unchecked",
+                })
+                .or_default() += 1;
+        }
+
+        out
     }
 }

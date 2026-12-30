@@ -1,7 +1,7 @@
 //! Selected direct and finite-indirect resource contracts.
 use super::{
-    Builder, Call, Cell, Cells, EffectKind, LifetimeOperand, Op, Origin, Places, Root, TypeKind,
-    operand_cell, value_cell,
+    Builder, Call, Cell, Cells, EffectKind, LifetimeOperand, Op, Origin, Places, Release, Root,
+    TypeKind, What, operand_cell, value_cell,
 };
 use crate::rules::lifetime_summary::Resolver;
 
@@ -51,14 +51,7 @@ impl Builder<'_> {
         {
             // The note is read only on a declaration without a body, where it means the
             // argument itself is gone (`freeaddrinfo(info)`), whatever it points to.
-            ops.push(Op::Free {
-                cell,
-                span: *span,
-                callee: *callee,
-                contents: false,
-                data: false,
-                fields: None,
-            });
+            ops.push(Op::ends(Release::whole(cell, *callee), *span));
         }
 
         let guaranteed = resolver.call_effects(event, &summaries.procs, true);
@@ -68,14 +61,7 @@ impl Builder<'_> {
                 if let Some(arg) = args.iter().find(|a| a.formal == formal)
                     && let Some(cell) = operand_cell(cx, places, cells, arg)
                 {
-                    ops.push(Op::Free {
-                        cell,
-                        span: *span,
-                        callee: *callee,
-                        contents: false,
-                        data: false,
-                        fields: None,
-                    });
+                    ops.push(Op::ends(Release::whole(cell, *callee), *span));
                 }
             }
         }
@@ -97,14 +83,16 @@ impl Builder<'_> {
                     && points_to_struct(c, arg.ty)
                     && let Some(cell) = operand_cell(cx, places, cells, arg)
                 {
-                    ops.push(Op::Free {
-                        cell,
-                        span: *span,
-                        callee: *callee,
-                        contents: true,
-                        data: false,
-                        fields: contents.fields,
-                    });
+                    ops.push(Op::ends(
+                        What::Value(Release {
+                            cell,
+                            callee: *callee,
+                            contents: true,
+                            data: false,
+                            fields: contents.fields,
+                        }),
+                        *span,
+                    ));
                 }
             }
         }
@@ -119,10 +107,7 @@ impl Builder<'_> {
                 if let Some(arg) = args.iter().find(|a| a.formal == *formal)
                     && let Some(cell) = operand_cell(cx, places, cells, arg)
                 {
-                    ops.push(Op::MayFree {
-                        cell,
-                        span: *span,
-                    });
+                    ops.push(Op::may_end(Release::whole(cell, *callee), *span));
                 }
             }
 
@@ -141,11 +126,11 @@ impl Builder<'_> {
                 }
 
                 if let (EffectKind::Advance, Root::Until(p)) = (effect.kind, &effect.target.root) {
-                    ops.push(Op::MayAdvance(*p, *span));
+                    ops.push(Op::may_end(What::Until(*p), *span));
                 }
 
                 if effect.kind == EffectKind::ResetTemporary {
-                    ops.push(Op::MayReset(*span));
+                    ops.push(Op::may_end(What::Temporary, *span));
                 }
 
                 if matches!(
@@ -156,7 +141,10 @@ impl Builder<'_> {
                     let region = places.import(&resolver.places, p);
 
                     if effect.kind == EffectKind::RestoreTemporary {
-                        ops.push(Op::MayRestore(cells.id(Cell::Place(region)), *span));
+                        ops.push(Op::may_end(
+                            What::Since(cells.id(Cell::Place(region))),
+                            *span,
+                        ));
                     } else {
                         let mut ids: Vec<_> = places
                             .descendants(region)
@@ -165,11 +153,14 @@ impl Builder<'_> {
                             .collect();
 
                         ids.push(cells.id(Cell::Place(region)));
-                        ops.push(Op::MayRegion {
-                            region,
-                            cells: ids,
-                            span: *span,
-                        });
+                        ops.push(Op::may_end(
+                            What::Owned {
+                                region,
+                                cells: ids,
+                                first: false,
+                            },
+                            *span,
+                        ));
                     }
                 }
             }
@@ -181,10 +172,7 @@ impl Builder<'_> {
                     if let Some(cell) = operand_cell(cx, places, cells, arg)
                         && c.ty.types.is_pointer(arg.ty)
                     {
-                        ops.push(Op::MayFree {
-                            cell,
-                            span: *span,
-                        });
+                        ops.push(Op::may_end(Release::whole(cell, *callee), *span));
                     }
                 }
             }
@@ -192,11 +180,11 @@ impl Builder<'_> {
 
         for (effect, _) in guaranteed {
             if let (EffectKind::Advance, Root::Until(p)) = (effect.kind, &effect.target.root) {
-                ops.push(Op::Advance(*p, *span));
+                ops.push(Op::ends(What::Until(*p), *span));
             }
 
             if effect.kind == EffectKind::ResetTemporary && effect.guard.is_none() {
-                ops.push(Op::Reset(*span));
+                ops.push(Op::ends(What::Temporary, *span));
             }
 
             if effect.kind == EffectKind::RestoreTemporary
@@ -205,7 +193,7 @@ impl Builder<'_> {
             {
                 let p = places.import(&resolver.places, p);
 
-                ops.push(Op::Restore(cells.id(Cell::Place(p)), *span));
+                ops.push(Op::ends(What::Since(cells.id(Cell::Place(p))), *span));
             }
 
             if effect.kind == EffectKind::Free
@@ -221,26 +209,28 @@ impl Builder<'_> {
                         })
                     });
 
-                ops.push(Op::FreeRegion {
-                    region,
-                    cell: cells.id(Cell::Place(region)),
-                    span: *span,
-                    first,
-                });
+                ops.push(Op::ends(
+                    What::Owned {
+                        region,
+                        cells: vec![cells.id(Cell::Place(region))],
+                        first,
+                    },
+                    *span,
+                ));
             }
         }
 
         ops.extend(self.return_origins(call, places, cells, resolver));
 
         if noted("ResetsTemporaryStorage") {
-            ops.push(Op::Reset(*span));
+            ops.push(Op::ends(What::Temporary, *span));
         }
 
         if noted("RestoresTemporaryStorage")
             && let Some(arg) = args.iter().find(|a| a.formal == 0)
             && let Some(cell) = operand_cell(cx, places, cells, arg)
         {
-            ops.push(Op::Restore(cell, *span));
+            ops.push(Op::ends(What::Since(cell), *span));
         }
 
         if noted("AddsToArray") && args.len() >= 2 {
@@ -322,14 +312,10 @@ impl Builder<'_> {
             && let Some(arg) = args.iter().find(|a| a.formal == 3)
             && let Some(cell) = operand_cell(cx, places, cells, arg)
         {
-            ops.push(Op::Free {
-                cell,
-                span: *span,
-                callee: jaic::sema::ProcId(u32::MAX),
-                contents: false,
-                data: false,
-                fields: None,
-            });
+            ops.push(Op::ends(
+                Release::whole(cell, jaic::sema::ProcId(u32::MAX)),
+                *span,
+            ));
         }
 
         ops
