@@ -15,7 +15,8 @@ import json
 import tarfile
 import zipfile
 
-from toolkit import download, llvm, test_data
+from toolkit import download, github, llvm, test_data
+from toolkit.fake_github import paged
 from toolkit.lsp import FrameDecoder, FrameError, encode
 from toolkit.cli import add_jaic_argument, default_jaic
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -283,6 +284,33 @@ class GitHubTokenTests(unittest.TestCase):
         ):
             moved = handler.redirect_request(original, None, 302, "Found", {}, target)
             self.assertEqual(moved.get_header("Authorization") is not None, kept, target)
+
+
+class RunJobs(unittest.TestCase):
+    def pages(self, count):
+        """The paths `github.run_jobs` asks for when the run has `count` jobs, all of which it must list."""
+        jobs, asked = [{"name": f"j{i}"} for i in range(count)], []
+        with mock.patch.object(github, "get", side_effect=paged(jobs, asked)):
+            self.assertEqual(list(github.run_jobs("o/r", 7)), jobs)
+        return asked
+
+    def test_a_page_holds_no_more_jobs_than_github_can_list_in_time(self):
+        # GitHub takes about 45 ms for each job on a page and gives up after ten seconds, sooner when it is busy.
+        for path in self.pages(130):
+            route, _, query = path.partition("?")
+            self.assertEqual(route, "/repos/o/r/actions/runs/7/jobs")
+            self.assertLessEqual(int(dict(part.split("=") for part in query.split("&"))["per_page"]), 30)
+
+    def test_the_list_ends_when_every_job_is_there(self):
+        size = github.JOBS_PER_PAGE
+        for count, pages in ((0, 1), (size - 1, 1), (size, 1), (size + 1, 2), (3 * size, 3)):
+            self.assertEqual(len(self.pages(count)), pages, count)
+
+    def test_pages_after_the_job_looked_for_are_not_asked(self):
+        asked = []
+        with mock.patch.object(github, "get", side_effect=paged([{"name": f"j{i}"} for i in range(130)], asked)):
+            self.assertEqual(next(github.run_jobs("o/r", 7))["name"], "j0")
+        self.assertEqual(len(asked), 1)
 
 
 class Run(unittest.TestCase):

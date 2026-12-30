@@ -68,11 +68,13 @@ import tarfile
 import tempfile
 import time
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bindings import recipe_tests
 import toolchain_notices
+from toolkit import github
 from toolkit.download import fetch as http_fetch
 from toolkit.hashing import sha256_file
 from toolkit.host import exe_name
@@ -782,7 +784,7 @@ def vsix_store(tag: str, dest: Path) -> None:
     )
 
 
-def run_published(jobs: list[dict]) -> bool:
+def run_published(jobs: Iterable[dict]) -> bool:
     """Whether the jobs of a release run include a `publish` that succeeded: a forced tag update
     or a tag that is not the current version succeeds with `publish` skipped."""
     return any(
@@ -793,20 +795,7 @@ def run_published(jobs: list[dict]) -> bool:
 
 def release_published(run_id: str) -> bool:
     """`run_published` for the jobs of the release workflow run `run_id`."""
-    out = subprocess.run(
-        [
-            "gh",
-            "api",
-            "--paginate",
-            "--jq",
-            ".jobs[] | {name, conclusion}",
-            f"repos/matteopolak/jacket/actions/runs/{run_id}/jobs?per_page=100",
-        ],
-        check=True,
-        capture_output=True,
-        text=True, encoding="utf-8",
-    ).stdout
-    return run_published([json.loads(line) for line in out.splitlines() if line.strip()])
+    return run_published(github.run_jobs("matteopolak/jacket", run_id))
 
 
 def main() -> int:

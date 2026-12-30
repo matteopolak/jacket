@@ -5,10 +5,13 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 import check_pin_updates as pins
 from bindings import sources as header_sources
 import scheduled_report as report
+from toolkit import github
+from toolkit.fake_github import paged
 from toolkit.repo import ROOT
 
 NOW = datetime(2026, 12, 7, 12, 17, tzinfo=timezone.utc)
@@ -40,6 +43,21 @@ class ResultTests(unittest.TestCase):
         self.assertEqual(report.result_of({"status": "completed", "conclusion": "success"}), "passed")
         self.assertEqual(report.result_of({"status": "completed", "conclusion": "failure"}), "failed")
         self.assertEqual(report.result_of({"status": "in_progress", "conclusion": None}), "running")
+
+
+class LatestRunTests(unittest.TestCase):
+    def test_a_failed_job_past_the_first_page_is_named(self):
+        jobs = [{"name": f"j{i}", "conclusion": "success"} for i in range(40)]
+        jobs.append({"name": "last", "conclusion": "failure"})
+        latest = {"id": 7, "status": "completed", "conclusion": "failure", "created_at": "2026-12-07T00:00:00Z",
+                  "html_url": "https://example.test/7"}
+        listed = paged(jobs)
+
+        def answer(path):
+            return {"workflow_runs": [latest]} if "/workflows/" in path else listed(path)
+
+        with mock.patch.object(github, "get", side_effect=answer):
+            self.assertEqual(report.latest_run("o/r", FUZZ).failed, ("last",))
 
 
 class PageTests(unittest.TestCase):

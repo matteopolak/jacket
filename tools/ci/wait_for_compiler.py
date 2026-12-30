@@ -12,22 +12,21 @@ message when the job fails or is cancelled, or when `--timeout` seconds pass.
 """
 
 import argparse
-import json
 import os
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit import github
 
 
-def verdict(jobs, name):
-    """`success`, `failed` or `waiting` for the job called `name` among the run's `jobs`."""
-    for job in jobs:
-        if job["name"] != name:
-            continue
-        if job["status"] != "completed":
-            return "waiting"
-        return "success" if job["conclusion"] == "success" else "failed"
-    return "waiting"
+def verdict(job):
+    """`success`, `failed` or `waiting` for a job as GitHub gives it; None is a job it does not list yet."""
+    if job is None or job["status"] != "completed":
+        return "waiting"
+    return "success" if job["conclusion"] == "success" else "failed"
 
 
 def gh(*args):
@@ -37,15 +36,17 @@ def gh(*args):
     return done.stdout
 
 
-def look(repo, run, name):
-    """The `verdict` on the job now. GitHub not answering says nothing about the job, so it is still `waiting`:
-    the next look, before the same deadline, asks again."""
+def look(repo, run, name, job):
+    """The job called `name` as it is now, or None when the run does not list it yet. `job` is what the last look saw:
+    once it is found, GitHub is asked for that job alone. GitHub not answering says nothing about the job, so what is
+    known stays: the next look, before the same deadline, asks again."""
     try:
-        pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/actions/runs/{run}/jobs?per_page=100"))
-    except ChildProcessError as error:
+        if job is not None:
+            return github.get(f"/repos/{repo}/actions/jobs/{job['id']}")
+        return next((listed for listed in github.run_jobs(repo, run) if listed["name"] == name), None)
+    except github.LookupFailed as error:
         print(f"wait_for_compiler: {error}", flush=True)
-        return "waiting"
-    return verdict([job for page in pages for job in page["jobs"]], name)
+        return job
 
 
 def main():
@@ -59,9 +60,11 @@ def main():
     repo, run = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
     deadline = time.monotonic() + args.timeout
     polls = args.timeout // args.interval + 1
+    job = None
 
     for _ in range(polls):
-        state = look(repo, run, args.job)
+        job = look(repo, run, args.job, job)
+        state = verdict(job)
 
         if state == "success":
             gh("run", "download", run, "--repo", repo, "--name", args.artifact, "--dir", args.out)

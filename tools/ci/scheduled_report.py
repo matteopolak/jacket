@@ -104,8 +104,7 @@ def latest_run(repo: str, workflow: Workflow) -> Run | None:
     run = runs["workflow_runs"][0]
     failed: tuple[str, ...] = ()
     if run.get("conclusion") in ("failure", "timed_out"):
-        jobs = github.get(f"/repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
-        failed = tuple(j["name"] for j in jobs.get("jobs", []) if j.get("conclusion") in ("failure", "timed_out"))
+        failed = tuple(j["name"] for j in github.run_jobs(repo, run["id"]) if j.get("conclusion") in ("failure", "timed_out"))
     return Run(workflow, result_of(run), run["created_at"][:10], run["html_url"], failed)
 
 

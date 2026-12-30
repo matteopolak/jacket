@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 
 import release_smoke as smoke
+from toolkit import github
+from toolkit.fake_github import paged
 from toolkit.repo import ROOT
 
 
@@ -158,6 +160,12 @@ class Published(unittest.TestCase):
         ]
         self.assertFalse(smoke.run_published(jobs))
         self.assertFalse(smoke.run_published([]))
+
+    def test_a_publish_job_is_found_on_any_page(self):
+        jobs = [{"name": f"build {i}", "conclusion": "success"} for i in range(40)]
+        jobs.append({"name": "publish", "conclusion": "success"})
+        with mock.patch.object(github, "get", side_effect=paged(jobs)):
+            self.assertTrue(smoke.release_published("7"))
 
 
 class Metal(unittest.TestCase):
