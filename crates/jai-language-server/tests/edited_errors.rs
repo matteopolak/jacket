@@ -221,3 +221,13 @@ fn the_enum_named_for_a_bare_member_is_the_same_after_the_layout_changed() {
         "{shown:?}"
     );
 }
+
+/// What procedures that call each other read through a parameter is the same whichever of them
+/// the rest of the program calls first.
+#[test]
+fn what_mutually_calling_procedures_read_does_not_depend_on_which_is_called_first() {
+    assert_edits(
+        "main :: () {\n    p: Pair;\n    first(*p, 3);\n}\n\nPair :: struct { a: int; b: int; }\n\nfirst :: (p: *Pair, n: int) {\n    if p.a > n second(p, n - 1);\n}\n\nsecond :: (p: *Pair, n: int) {\n    copy := p.*;\n    if copy.b > n first(p, n - 1);\n}\n",
+        &[("    first(*p, 3)", "    second(*p, 3)")],
+    );
+}

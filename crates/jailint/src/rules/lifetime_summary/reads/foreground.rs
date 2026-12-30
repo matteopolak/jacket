@@ -22,6 +22,18 @@ fn leading_members(steps: &[super::super::Step]) -> (Vec<Sym>, bool) {
     (chain, complete)
 }
 
+/// Adds `chain` to the member chains read through a parameter, of which none starts with another:
+/// reading a member reads what it holds. So what a body reads does not depend on the order the
+/// procedures that call each other were solved in. Whether `chains` changed.
+fn read_chain(chains: &mut HashSet<Vec<Sym>>, chain: Vec<Sym>) -> bool {
+    if (0..=chain.len()).any(|n| chains.contains(&chain[..n])) {
+        return false;
+    }
+
+    chains.retain(|c| !c.starts_with(&chain));
+    chains.insert(chain)
+}
+
 impl Resolver<'_> {
     /// The parameter an event reads through, and the member chain it reads.
     fn foreground_direct(&self, event: &Event, all: &Procs) -> Option<(usize, Vec<Sym>)> {
@@ -75,7 +87,8 @@ impl Resolver<'_> {
     }
 
     /// The member chains a call may read through `arg`, from what its targets read; `None` when
-    /// any target is unknown or reads the whole pointee.
+    /// any target is unknown or reads the whole pointee. A target not yet found to read through
+    /// `arg` reads nothing: `solve` asks again when that changes.
     pub(in crate::rules) fn read_members(
         &self,
         event: &Event,
@@ -90,10 +103,16 @@ impl Resolver<'_> {
 
         let mut chains = Vec::new();
 
-        for proc in &targets.procedures {
-            let known = all.get(proc)?.read_members.get(&arg.formal)?;
+        for &proc in &targets.procedures {
+            let summary = all.get(proc)?;
 
-            chains.extend(known.iter().cloned());
+            if let Some(known) = summary.read_members.get(&arg.formal) {
+                chains.extend(known.iter().cloned());
+            } else if summary.memory.is_some()
+                || !self.compiler.pr.procs[proc.0 as usize].lit.has_body()
+            {
+                return None;
+            }
         }
 
         (!chains.iter().any(Vec::is_empty)).then_some(chains)
@@ -180,7 +199,7 @@ impl Resolver<'_> {
 
         for (formal, chain) in self.foreground_facts(all, false).into_iter().flatten() {
             formals.insert(formal);
-            members.entry(formal).or_default().insert(chain);
+            read_chain(members.entry(formal).or_default(), chain);
         }
 
         (formals, members)
@@ -222,22 +241,18 @@ pub(in crate::rules) fn solve<'a>(
                 let must = resolver.foreground_reads(&all.procs);
                 let (may, members) = resolver.foreground_may(&all.procs);
                 let summary = std::sync::Arc::make_mut(all.procs.get_mut(id).unwrap());
-                let size = |s: &Summary| {
-                    s.read_formals.len()
-                        + s.may_read_formals.len()
-                        + s.read_members.values().map(HashSet::len).sum::<usize>()
-                };
+                let size = |s: &Summary| s.read_formals.len() + s.may_read_formals.len();
                 let before = size(summary);
 
                 summary.read_formals.extend(must);
                 summary.may_read_formals.extend(may);
 
                 for (formal, chains) in members {
-                    summary
-                        .read_members
-                        .entry(formal)
-                        .or_default()
-                        .extend(chains);
+                    let known = summary.read_members.entry(formal).or_default();
+
+                    for chain in chains {
+                        changed |= read_chain(known, chain);
+                    }
                 }
 
                 changed |= before != size(summary);
