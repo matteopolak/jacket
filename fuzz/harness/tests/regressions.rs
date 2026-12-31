@@ -66,6 +66,11 @@ fn metaprogram() {
 }
 
 #[test]
+fn introspection() {
+    replay("introspection", jai_fuzz_harness::introspection);
+}
+
+#[test]
 fn lsp() {
     replay("lsp", jai_fuzz_harness::lsp);
 }

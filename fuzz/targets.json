@@ -33,6 +33,11 @@
     "timeout": 10,
     "seeds": null
   },
+  "introspection": {
+    "max_len": 1024,
+    "timeout": 10,
+    "seeds": null
+  },
   "lsp": {
     "max_len": 4096,
     "timeout": 20,

@@ -69,6 +69,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "introspection"
+path = "fuzz_targets/introspection.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "lsp"
 path = "fuzz_targets/lsp.rs"
 test = false
