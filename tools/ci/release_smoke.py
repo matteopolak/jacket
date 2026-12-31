@@ -647,7 +647,7 @@ def bindings(bin_dir: Path) -> None:
 
         def refused(result: subprocess.CompletedProcess, what: str) -> None:
             text = result.stdout + result.stderr
-            if result.returncode == 0 or "libclang of LLVM 21 or newer" not in text:
+            if result.returncode == 0 or "libclang of LLVM 18 or newer" not in text:
                 raise SystemExit(f"without libclang, {what} must say what to install ({result.returncode}):\n{text}")
 
         refused(generate(work, env=without), "generate_bindings under -interp")

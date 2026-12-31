@@ -60,7 +60,7 @@ WebAssembly has no C or C++ library. A build for it reads the headers in `tools/
 
 ## libclang
 
-The generator uses the libclang of this machine; jacket does not ship or download one. It must be of LLVM 21 or newer (Apple clang 21 or newer). It is:
+The generator uses the libclang of this machine; jacket does not ship or download one. It must be of LLVM 18 or newer (Apple clang 17 or newer). It is:
 
 | System | libclang | To install it |
 | --- | --- | --- |

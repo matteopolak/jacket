@@ -27,7 +27,7 @@ HELP :: #string END
 usage: jaibindgen REQUEST.json
 
 Writes a module's declarations from a request file, which `jacket dep add` and `jacket dep sync` write.
-It reads headers with this machine's libclang, of LLVM 21 or newer (Apple clang 21 or newer):
+It reads headers with this machine's libclang, of LLVM 18 or newer (Apple clang 17 or newer):
   LLVM_PREFIX       an LLVM install to take it from, instead of the place below
   macOS             the developer folder `xcode-select -p` prints
   Linux             the install the `clang` on PATH belongs to

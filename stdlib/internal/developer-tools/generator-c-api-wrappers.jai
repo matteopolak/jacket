@@ -141,23 +141,41 @@ gm_registered_name :: (cur: CXCursor, function: string) -> string {
     return slice(text, 1, text.count - 2);
 }
 
-gm_capture_base :: (cur: CXCursor, data: CXClientData) -> CXVisitorResult #c_call {
-    (cast(*CXCursor) data).* = cur;
-    return .Break;
-}
-
-// The record the first base class of `cur` names, or a null cursor. A base that is an instance of a template is found
-// through its own type, as the header writes no declaration for it.
+// The record the first base class of `cur` names, or a null cursor. The header writes no declaration for an instance of
+// a template, so its base is the template's, and one that is a parameter of the template is the instance's argument.
 gm_base_record :: (cur: CXCursor) -> CXCursor {
-    type := clang_getCanonicalType(clang_getCursorType(cur));
-    if type.kind != .Record || clang_Type_getSizeOf(type) < 0 return clang_getNullCursor();
+    // Only the definition names the base classes, and `cur` may be another declaration.
+    record := clang_getCursorDefinition(cur);
+    if clang_Cursor_isNull(record) != 0 return record;
 
-    base := clang_getNullCursor();
+    template := clang_getSpecializedCursorTemplate(record);
+    children := native_children(record);
 
-    clang_visitCXXBaseClasses(type, gm_capture_base, *base);
-    if clang_Cursor_isNull(base) != 0 return base;
+    defer array_free(children);
 
-    return clang_getTypeDeclaration(clang_getCanonicalType(clang_getCursorType(base)));
+    if !children.count && clang_Cursor_isNull(template) == 0 {
+        array_free(children);
+        children = native_children(template);
+    }
+
+    for child: children if child.kind == .CXXBaseSpecifier {
+        base := clang_getCursorType(child);
+        name := gm_native_text(clang_getTypeSpelling(base));
+        parameter := 0;
+
+        for children if it.kind == .TemplateTypeParameter || it.kind == .NonTypeTemplateParameter || it.kind == .TemplateTemplateParameter {
+            if it.kind == .TemplateTypeParameter && gm_native_text(clang_getCursorSpelling(it)) == name {
+                base = clang_Type_getTemplateArgumentAsType(clang_getCanonicalType(clang_getCursorType(record)), cast(u32) parameter);
+                break;
+            }
+
+            parameter += 1;
+        }
+
+        return clang_getTypeDeclaration(clang_getCanonicalType(base));
+    }
+
+    return clang_getNullCursor();
 }
 
 // Whether `cur` is a class whose objects are Objective-C objects: `objc_object` is the last of its base classes.

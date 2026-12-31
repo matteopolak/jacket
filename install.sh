@@ -190,7 +190,7 @@ $(requirement "$plat")"
 
     say "Installed jai $version into $target"
     say "Linked$linked into $bin_dir"
-    say "Generating C bindings also needs libclang, LLVM 21 or newer: https://github.com/$REPO/blob/main/docs/tools/recipes.md#libclang"
+    say "Generating C bindings also needs libclang, LLVM 18 or newer: https://github.com/$REPO/blob/main/docs/tools/recipes.md#libclang"
     case ":${PATH:-}:" in
         *":$bin_dir:"*) say "Try it: jaic hello.jai -interp" ;;
         *)

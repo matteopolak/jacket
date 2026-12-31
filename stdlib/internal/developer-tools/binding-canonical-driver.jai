@@ -223,66 +223,6 @@ binding_emit_static_wrappers :: (builder: *String_Builder, generator: *Generator
     append(builder, options.footer);
 }
 
-// Writes `type` as C spells it, with no `::` in front of the names of the global scope.
-append_native_c_type :: (builder: *String_Builder, type: CXType, policy: CXPrintingPolicy) {
-    spelling := clang_getFullyQualifiedName(type, policy, 0);
-
-    defer clang_disposeString(spelling);
-    text := to_string(clang_getCString(spelling));
-    if !text {
-        log_error("Bindings_Generator: could not format native C type\n");
-        builder.failed = true;
-        return;
-    }
-
-    append(builder, text);
-}
-
-// Writes the C declaration of `declarator`, a name or a function's name and parameters, with the type `type`.
-append_native_c_declaration :: (builder: *String_Builder, type: CXType, declarator: string, policy: CXPrintingPolicy) {
-    spelled: String_Builder;
-
-    append_native_c_type(*spelled, type, policy);
-
-    if spelled.failed {
-        builder.failed = true;
-        return;
-    }
-
-    text := builder_to_string(*spelled, allocator = temp);
-    at := declarator_place(text);
-    before := trim_right(slice(text, 0, at));
-
-    append(builder, before);
-    if !ends_with(before, "*") && !ends_with(before, "(") append(builder, " ");
-
-    append(builder, declarator);
-    append(builder, slice(text, at, text.count - at));
-}
-
-// Where the name goes in the C type `text`: after the pointers of the innermost `(*`, else in front of the brackets of an
-// array, else at the end.
-declarator_place :: (text: string) -> int {
-    at := find_index_from_left(text, "(*");
-
-    if at < 0 {
-        bracket := find_index_from_left(text, #char "[");
-        return ifx bracket < 0 then text.count else bracket;
-    }
-
-    // `int (*(*)(int))(char)` holds the name in its second `(*`.
-    while starts_with_at(text, at, "(*") {
-        at += 2;
-        while at < text.count && text[at] != #char "(" && text[at] != #char ")" && text[at] != #char "[" at += 1;
-    }
-
-    return at;
-}
-
-starts_with_at :: (text: string, at: int, prefix: string) -> bool {
-    return at + prefix.count <= text.count && slice(text, at, prefix.count) == prefix;
-}
-
 binding_static_wrapper :: (builder: *String_Builder, function: *Function, options: *Generate_Bindings_Options) -> bool {
     cursor := gm_declaration_cursor(cast(*Declaration) function);
     if clang_Cursor_isNull(cursor) != 0 {
@@ -292,10 +232,6 @@ binding_static_wrapper :: (builder: *String_Builder, function: *Function, option
     }
 
     native := clang_getCursorType(cursor);
-    policy := clang_getCursorPrintingPolicy(cursor);
-
-    defer if policy clang_PrintingPolicy_dispose(policy);
-
     count := clang_getNumArgTypes(native);
     result := clang_getResultType(native);
 
@@ -330,11 +266,11 @@ binding_static_wrapper :: (builder: *String_Builder, function: *Function, option
 
         if it append(*declarator, ", ");
 
-        append_native_c_declaration(*declarator, clang_getArgType(native, cast(u32) it), names[it], policy);
+        append_native_declaration(*declarator, clang_getArgType(native, cast(u32) it), names[it]);
     }
 
     append(*declarator, ")");
-    append_native_c_declaration(builder, result, builder_to_string(*declarator, allocator = temp), policy);
+    append_native_declaration(builder, result, builder_to_string(*declarator, allocator = temp));
 
     append(builder, " { ");
     if !(function.type.type_of_function.return_type.flags & .VOID) append(builder, "return ");
@@ -729,22 +665,18 @@ binding_inline_definition :: (builder: *String_Builder, function: *Function) -> 
     }
 
     native := clang_getCursorType(cursor);
-    policy := clang_getCursorPrintingPolicy(cursor);
-
-    defer if policy clang_PrintingPolicy_dispose(policy);
-
     parent := clang_getCursorSemanticParent(cursor);
     count := clang_getNumArgTypes(native);
 
     if cursor.kind == .Constructor {
         append(builder, "    ::new (Jai_Place{ at }) ");
-        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append_native_declaration(builder, clang_getCursorType(parent));
         append(builder, "(");
 
         for 0..count - 1 {
             if it append(builder, ", ");
             append(builder, "jai_value<");
-            append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+            append_native_declaration(builder, clang_getArgType(native, cast(u32) it));
             append(builder, ">(at)");
         }
 
@@ -755,7 +687,7 @@ binding_inline_definition :: (builder: *String_Builder, function: *Function) -> 
 
     if cursor.kind == .Destructor {
         append(builder, "    { using Jai_Class = ");
-        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append_native_declaration(builder, clang_getCursorType(parent));
         append(builder, "; static_cast<Jai_Class *>(at)->Jai_Class::~Jai_Class(); }\n");
 
         return !builder.failed;
@@ -766,15 +698,15 @@ binding_inline_definition :: (builder: *String_Builder, function: *Function) -> 
     append(builder, ifx is_method then "    Jai_Method<" else "    Jai_Function<");
 
     if is_method {
-        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append_native_declaration(builder, clang_getCursorType(parent));
         append(builder, ", ");
     }
 
-    append_native_c_type(builder, clang_getResultType(native), policy);
+    append_native_declaration(builder, clang_getResultType(native));
 
     for 0..count - 1 {
         append(builder, ", ");
-        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+        append_native_declaration(builder, clang_getArgType(native, cast(u32) it));
     }
 
     append(builder, ifx is_method && clang_CXXMethod_isConst(cursor) != 0 then ">::keep_const(&" else ">::keep(&");
@@ -787,18 +719,4 @@ binding_inline_definition :: (builder: *String_Builder, function: *Function) -> 
     append(builder, ");\n");
 
     return !builder.failed;
-}
-
-// The namespaces and classes around a name, as `Outer::Inner::`.
-append_native_scope :: (builder: *String_Builder, scope: CXCursor) {
-    if scope.kind == .TranslationUnit || clang_Cursor_isNull(scope) != 0 return;
-
-    append_native_scope(builder, clang_getCursorSemanticParent(scope));
-
-    spelling := clang_getCursorSpelling(scope);
-
-    defer clang_disposeString(spelling);
-    text := to_string(clang_getCString(spelling));
-    // `extern "C++" { ... }` is a scope without a name.
-    if (scope.kind == .Namespace || scope.kind == .StructDecl || scope.kind == .ClassDecl || scope.kind == .UnionDecl) && text print_to_builder(builder, "%::", text);
 }

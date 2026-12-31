@@ -553,21 +553,21 @@ fn libclang_note(os: Os, manager: Option<PackageManager>) -> &'static str {
         // The Command Line Tools carry libclang, and jacket looks nowhere else on a Mac.
         (Os::MacOs, _) => "install the Xcode command line tools with `xcode-select --install`",
         (_, Some(PackageManager::Winget)) => {
-            "install libclang, LLVM 21 or newer, with `winget install LLVM.LLVM`"
+            "install libclang, LLVM 18 or newer, with `winget install LLVM.LLVM`"
         }
         (_, Some(PackageManager::Apt)) => {
-            "install libclang, LLVM 21 or newer, with `apt install clang libclang-dev`; where that \
+            "install libclang, LLVM 18 or newer, with `apt install clang libclang-dev`; where that \
              is older, take `clang-21 libclang-21-dev` from https://apt.llvm.org and set \
              LLVM_PREFIX=/usr/lib/llvm-21"
         }
         (_, Some(PackageManager::Dnf)) => {
-            "install libclang, LLVM 21 or newer, with `dnf install clang clang-devel`"
+            "install libclang, LLVM 18 or newer, with `dnf install clang clang-devel`"
         }
         (_, Some(PackageManager::Pacman)) => {
-            "install libclang, LLVM 21 or newer, with `pacman -S clang`"
+            "install libclang, LLVM 18 or newer, with `pacman -S clang`"
         }
         (_, Some(PackageManager::Brew)) => {
-            "install libclang, LLVM 21 or newer, with `brew install llvm`"
+            "install libclang, LLVM 18 or newer, with `brew install llvm`"
         }
         (_, None) => "download LLVM from https://github.com/llvm/llvm-project/releases",
     }

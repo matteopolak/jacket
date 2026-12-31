@@ -35,7 +35,7 @@ On Linux the package holds no libclang: to generate bindings, [install the flake
 
 ## libclang
 
-No install holds libclang. Building a library at a version or for a target the release does not ship built, and calling `generate_bindings`, load the machine's own, LLVM 21 or newer; [library recipes](recipes.md#libclang) has where each system keeps it and how to install it. The Nix package depends on one on macOS only. Everything else runs without it.
+No install holds libclang. Building a library at a version or for a target the release does not ship built, and calling `generate_bindings`, load the machine's own, LLVM 18 or newer; [library recipes](recipes.md#libclang) has where each system keeps it and how to install it. The Nix package depends on one on macOS only. Everything else runs without it.
 
 ## Updating
 

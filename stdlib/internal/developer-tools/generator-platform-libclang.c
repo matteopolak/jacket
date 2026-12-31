@@ -6,8 +6,10 @@
  * Where it is looked for, and every message, are those of crates/jaic-toolchain/src/libclang.rs, which jacket
  * asks before it runs the generator. Included by generator-platform-native.c. */
 
-/* The oldest LLVM whose libclang has what the generator calls: `MINIMUM` of the file above. */
-#define GP_MINIMUM 21
+/* The oldest libclang the generator is tested with, LLVM's and Apple's: `MINIMUM` and `MINIMUM_APPLE` of the file
+ * above. */
+#define GP_MINIMUM 18
+#define GP_MINIMUM_APPLE 17
 #define GP_PATH 4096
 
 #if defined(_WIN32)
@@ -104,17 +106,17 @@ static const char *gp_install_note(void) {
 #endif
 #if defined(_WIN32)
     if (gp_on_path("winget", tool, sizeof tool))
-        return "install libclang, LLVM 21 or newer, with `winget install LLVM.LLVM`";
+        return "install libclang, LLVM 18 or newer, with `winget install LLVM.LLVM`";
 #else
     if (gp_on_path("apt-get", tool, sizeof tool))
-        return "install libclang, LLVM 21 or newer, with `apt install clang libclang-dev`; where that is older, "
+        return "install libclang, LLVM 18 or newer, with `apt install clang libclang-dev`; where that is older, "
                "take `clang-21 libclang-21-dev` from https://apt.llvm.org and set LLVM_PREFIX=/usr/lib/llvm-21";
     if (gp_on_path("dnf", tool, sizeof tool))
-        return "install libclang, LLVM 21 or newer, with `dnf install clang clang-devel`";
+        return "install libclang, LLVM 18 or newer, with `dnf install clang clang-devel`";
     if (gp_on_path("pacman", tool, sizeof tool))
-        return "install libclang, LLVM 21 or newer, with `pacman -S clang`";
+        return "install libclang, LLVM 18 or newer, with `pacman -S clang`";
     if (gp_on_path("brew", tool, sizeof tool))
-        return "install libclang, LLVM 21 or newer, with `brew install llvm`";
+        return "install libclang, LLVM 18 or newer, with `brew install llvm`";
 #endif
     return "download LLVM from https://github.com/llvm/llvm-project/releases";
 #endif
@@ -223,7 +225,7 @@ typedef void *GP_Library;
 static GP_Library gp_library;
 static char gp_loaded[GP_PATH];
 
-/* Refuses a libclang older than GP_MINIMUM, which it says in `Ubuntu clang version 23.1.0` and the like. */
+/* Refuses a libclang older than the minimum, which it says in `Ubuntu clang version 23.1.0` and the like. */
 static void gp_check_version(const char *folder) {
     GP_CXString (*version_of)(void) = (GP_CXString (*)(void))GP_SYMBOL(gp_library, "clang_getClangVersion");
     const char *(*cstring)(GP_CXString) = (const char *(*)(GP_CXString))GP_SYMBOL(gp_library, "clang_getCString");
@@ -241,10 +243,11 @@ static void gp_check_version(const char *folder) {
         }
         dispose(said);
     }
-    if (version >= GP_MINIMUM) return;
+    int minimum = apple ? GP_MINIMUM_APPLE : GP_MINIMUM;
+    if (version >= minimum) return;
     if (version)
         snprintf(what, sizeof what, "libclang in %s is %s %d, and %d or newer is needed", folder,
-                 apple ? "Apple clang" : "version", version, GP_MINIMUM);
+                 apple ? "Apple clang" : "version", version, minimum);
     else
         snprintf(what, sizeof what, "%s does not say its version", folder);
 #if defined(__APPLE__)

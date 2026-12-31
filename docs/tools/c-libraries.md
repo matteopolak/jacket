@@ -110,7 +110,7 @@ jacket dep add sdl3@=3.4.0   # exactly this one
 
 For the version Jacket ships, on the machine you're using, nothing: an installed Jacket holds each library already built.
 
-Another version, or a build for another system, is compiled by `jacket dep sync`, which needs a C and C++ compiler and [libclang](recipes.md#libclang) 21 or newer. A few libraries, SDL3 among them, are built with CMake, and on Linux the ones that open windows or play sound need development packages ([notes](#notes-on-some-of-them)). `sync` names whatever is missing, with the command that installs it. What it builds is kept in your user cache and shared between projects.
+Another version, or a build for another system, is compiled by `jacket dep sync`, which needs a C and C++ compiler and [libclang](recipes.md#libclang) 18 or newer. A few libraries, SDL3 among them, are built with CMake, and on Linux the ones that open windows or play sound need development packages ([notes](#notes-on-some-of-them)). `sync` names whatever is missing, with the command that installs it. What it builds is kept in your user cache and shared between projects.
 
 ## Web pages and other targets
 

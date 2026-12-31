@@ -45,6 +45,13 @@ helper = ctypes.CDLL(sys.argv[1])
 helper.gp_libclang_path.restype = ctypes.c_char_p
 print(helper.gp_libclang_path().decode())
 """
+# A libclang that says it is SAID and has nothing else.
+OLD = """
+typedef struct { const void *data; unsigned flags; } CXString;
+CXString clang_getClangVersion(void) { CXString said = {SAID, 0}; return said; }
+const char *clang_getCString(CXString text) { return text.data; }
+void clang_disposeString(CXString text) { (void)text; }
+"""
 
 
 class Loader(unittest.TestCase):
@@ -130,18 +137,23 @@ class Loader(unittest.TestCase):
             done = self.create_index(PATH=tools)
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertIn("there is no `clang` on PATH\nnote: install libclang", done.stderr)
-        self.assertIn("LLVM 21 or newer", done.stderr)
+        self.assertIn("LLVM 18 or newer", done.stderr)
 
-    @unittest.skipUnless(platform.system() == "Linux", "Linux looks on PATH")
+    @unittest.skipIf(platform.system() == "Windows", "the stand-in is built with a Unix command line")
     def test_an_old_one_says_which_version_is_needed(self):
-        old = Path("/usr/lib/llvm-20")
-        if not (old / "lib/libclang.so").is_file():
-            old = Path("/usr/lib/llvm-18")
-        if not (old / "lib/libclang.so").is_file():
-            self.skipTest("no older libclang installed")
-        done = self.create_index(LLVM_PREFIX=str(old))
-        self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertRegex(done.stderr, r"is version (18|20), and 21 or newer is needed")
+        for said, needed in (("Ubuntu clang version 17.0.6", "version 17, and 18"),
+                             ("Apple clang version 16.0.0 (clang-1600.0.26.6)", "Apple clang 16, and 17")):
+            with self.subTest(said), tempfile.TemporaryDirectory() as folder:
+                prefix = Path(folder)
+                (prefix / "bin").mkdir()
+                (prefix / "lib").mkdir()
+                (prefix / "bin/clang").write_text("", encoding="utf-8")
+                (prefix / "old.c").write_text(OLD, encoding="utf-8")
+                subprocess.run([self.clang, "-shared", "-fPIC", f'-DSAID="{said}"', str(prefix / "old.c"),
+                                "-o", str(prefix / f"lib/libclang.{SUFFIX}")], check=True)
+                done = self.create_index(LLVM_PREFIX=folder)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn(f"libclang in {folder}/lib is {needed} or newer is needed", done.stderr)
 
 
 if __name__ == "__main__":

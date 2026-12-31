@@ -19,7 +19,7 @@ binding_cpp_parameter_name :: (used: *[..] string, name: string) -> string {
     return result;
 }
 
-binding_cpp_boundary :: (builder: *String_Builder, type: *CType, native: CXType, policy: CXPrintingPolicy, has_native: bool, pointer_alias: string) -> bool {
+binding_cpp_boundary :: (builder: *String_Builder, type: *CType, native: CXType, has_native: bool, pointer_alias: string) -> bool {
     base := strip_type(type, typedefs = true);
     if !base return false;
 
@@ -29,9 +29,9 @@ binding_cpp_boundary :: (builder: *String_Builder, type: *CType, native: CXType,
     if matching {
         if base.flags & .REFERENCE {
             print_to_builder(builder, "%<", pointer_alias);
-            append_native_cpp_type(builder, clang_getPointeeType(native), policy);
+            append_native_declaration(builder, clang_getPointeeType(native), global = true);
             append(builder, ">");
-        } else append_native_cpp_type(builder, native, policy);
+        } else append_native_declaration(builder, native, global = true);
 
         return !builder.failed;
     }
@@ -68,18 +68,8 @@ binding_cpp_bridge :: (builder: *String_Builder, function: *Function) -> bool { 
     cursor := gm_declaration_cursor(cast(*Declaration) function);
     native := clang_getCursorType(cursor);
     has_native := clang_Cursor_isNull(cursor) == 0;
-    policy: CXPrintingPolicy;
-
-    if has_native {
-        policy = clang_getCursorPrintingPolicy(cursor);
-        if !policy return false;
-        clang_PrintingPolicy_setProperty(policy, .SuppressScope, 0);
-        clang_PrintingPolicy_setProperty(policy, .FullyQualifiedName, 1);
-    }
-
-    defer if policy clang_PrintingPolicy_dispose(policy);
-
     count := type.arguments.count;
+
     if count < 0 || (count && !type.arguments.data) return false;
 
     receiver := false;
@@ -145,7 +135,7 @@ binding_cpp_bridge :: (builder: *String_Builder, function: *Function) -> bool { 
 
     native_result: CXType;
     if has_native native_result = clang_getResultType(native);
-    if !binding_cpp_boundary(builder, type.return_type, native_result, policy, has_native, pointer_alias) return false;
+    if !binding_cpp_boundary(builder, type.return_type, native_result, has_native, pointer_alias) return false;
 
     append(builder, ";\n");
 
@@ -156,19 +146,19 @@ binding_cpp_bridge :: (builder: *String_Builder, function: *Function) -> bool { 
 
         if has_native && receiver && index == 0 {
             if clang_CXXMethod_isConst(cursor) != 0 append(builder, "const ");
-            append_native_cpp_type(builder, clang_getCursorType(clang_getCursorSemanticParent(cursor)), policy);
+            append_native_declaration(builder, clang_getCursorType(clang_getCursorSemanticParent(cursor)), global = true);
             append(builder, " *");
         } else if has_native && index >= start {
             parameter := clang_getArgType(clang_getCanonicalType(native), cast(u32) (index - start));
-            if !binding_cpp_boundary(builder, argument.type, parameter, policy, true, pointer_alias) return false;
-        } else if !binding_cpp_boundary(builder, argument.type, .{}, null, false, pointer_alias) return false;
+            if !binding_cpp_boundary(builder, argument.type, parameter, true, pointer_alias) return false;
+        } else if !binding_cpp_boundary(builder, argument.type, .{}, false, pointer_alias) return false;
 
         append(builder, ";\n");
     }
 
     if has_native && !receiver && !(type.flags & .CPP_METHOD) && !formatting {
         print_to_builder(builder, "using %_Signature = ", stem);
-        append_native_cpp_type(builder, native, policy);
+        append_native_declaration(builder, native, global = true);
         append(builder, ";\n");
     }
 
@@ -248,7 +238,7 @@ binding_cpp_bridge :: (builder: *String_Builder, function: *Function) -> bool { 
             append(builder, "static_cast<");
             canonical := clang_getCanonicalType(parameter);
             if canonical.kind == .ConstantArray || canonical.kind == .IncompleteArray || canonical.kind == .DependentSizedArray print_to_builder(builder, "decltype(%)", names[index]);
-            else append_native_cpp_type(builder, parameter, policy);
+            else append_native_declaration(builder, parameter, global = true);
 
             print_to_builder(builder, ">(%%)", ifx canonical.kind == .LValueReference then "*" else "", names[index]);
         } else print_to_builder(builder, "%%", ifx base.flags & .REFERENCE then "*" else "", names[index]);
@@ -376,18 +366,4 @@ native_cpp_shape_matches :: (type: *CType, native: CXType, depth := 0, inherited
     if native.kind == .Char_S || native.kind == .Char_U return view.size == 1;
 
     return ((view.number_flags & .SIGNED) != 0) == signed;
-}
-
-append_native_cpp_type :: (builder: *String_Builder, type: CXType, policy: CXPrintingPolicy) {
-    spelling := clang_getFullyQualifiedName(type, policy, 1);
-
-    defer clang_disposeString(spelling);
-    text := to_string(clang_getCString(spelling));
-    if !text {
-        log_error("Bindings_Generator: could not format qualified native C++ type\n");
-        builder.failed = true;
-        return;
-    }
-
-    append(builder, text);
 }

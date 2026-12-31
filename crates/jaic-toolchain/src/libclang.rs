@@ -1,7 +1,7 @@
 //! The machine's libclang, which the bindings generator loads, and the clang of the same install.
 //! Neither is shipped or downloaded.
 //!
-//! It has to be of LLVM [`MINIMUM`] or newer: the generator calls functions older ones do not have.
+//! It has to be of LLVM [`MINIMUM`] or newer, the oldest the generator is tested with.
 //!
 //! One place is looked in on each system, and the setting that names an LLVM install
 //! (`LLVM_PREFIX`) replaces it:
@@ -19,9 +19,11 @@ use crate::host::Os;
 use crate::lookup::Lookup;
 use crate::package::{Need, PackageManager};
 
-/// The oldest LLVM whose libclang the generator runs with; Apple's clang of the same number is
-/// new enough.
-pub const MINIMUM: u32 = 21;
+/// The oldest LLVM whose libclang the generator runs with, which Ubuntu 24.04 ships.
+pub const MINIMUM: u32 = 18;
+
+/// The oldest of Apple's, which Apple numbers itself: that of Xcode 16.3, made from LLVM 19.
+pub const MINIMUM_APPLE: u32 = 17;
 
 /// How a program of the Nix package gets a libclang (`nix/libclang.nix`). The generator's own
 /// loader says the same.
@@ -106,19 +108,19 @@ fn supported(lookup: &Lookup, found: Libclang) -> Result<Libclang, Missing> {
         .run(&found.clang, &["--version"])
         .unwrap_or_default();
 
+    let (name, minimum) = if said.starts_with("Apple ") {
+        ("Apple clang", MINIMUM_APPLE)
+    } else {
+        ("version", MINIMUM)
+    };
+
     match major(&said) {
-        Some(version) if version >= MINIMUM => Ok(found),
+        Some(version) if version >= minimum => Ok(found),
         version => {
             let what = match version {
                 Some(version) => format!(
-                    "libclang in {} is {} {version}, and {MINIMUM} or newer is needed",
+                    "libclang in {} is {name} {version}, and {minimum} or newer is needed",
                     found.dir.display(),
-                    // Apple numbers its clang itself, so the number says nothing without the name.
-                    if said.starts_with("Apple ") {
-                        "Apple clang"
-                    } else {
-                        "version"
-                    }
                 ),
                 None => format!("{} does not say its version", found.clang.display()),
             };
@@ -332,14 +334,14 @@ mod tests {
 
         host.file("/usr/bin/clang");
 
-        host.link("/usr/bin/clang", "/usr/lib/llvm-18/bin/clang");
-        host.file("/usr/lib/llvm-18/bin/clang");
-        host.file("/usr/lib/llvm-18/lib/libclang.so");
-        says(&mut host, "/usr/bin/clang", 18);
+        host.link("/usr/bin/clang", "/usr/lib/llvm-17/bin/clang");
+        host.file("/usr/lib/llvm-17/bin/clang");
+        host.file("/usr/lib/llvm-17/lib/libclang.so");
+        says(&mut host, "/usr/bin/clang", 17);
 
         let error = found(&host).unwrap_err().to_string();
 
-        assert!(error.contains("version 18, and 21 or newer"), "{error}");
+        assert!(error.contains("version 17, and 18 or newer"), "{error}");
         assert!(error.contains("LLVM_PREFIX"), "{error}");
     }
 
@@ -353,17 +355,47 @@ mod tests {
         host.prints(
             clang,
             &["--version"],
-            "Apple clang version 17.0.0 (clang-1700.0.13.5)\n",
+            "Apple clang version 16.0.0 (clang-1600.0.26.6)\n",
         );
 
         let error = found(&host).unwrap_err().to_string();
 
         assert!(
-            error.contains("is Apple clang 17, and 21 or newer"),
+            error.contains("is Apple clang 16, and 17 or newer"),
             "{error}"
         );
         assert!(error.contains("update Xcode"), "{error}");
         assert!(error.contains("brew --prefix llvm"), "{error}");
+    }
+
+    #[test]
+    fn the_oldest_ones_that_work_are_ubuntus_and_that_of_xcode_16() {
+        let mut ubuntu = FakeHost::debian();
+
+        ubuntu.file("/usr/bin/clang");
+
+        ubuntu.link("/usr/bin/clang", "/usr/lib/llvm-18/bin/clang");
+        ubuntu.file("/usr/lib/llvm-18/bin/clang");
+        ubuntu.file("/usr/lib/llvm-18/lib/libclang.so");
+        says(&mut ubuntu, "/usr/bin/clang", 18);
+
+        assert_eq!(
+            found(&ubuntu).unwrap().dir,
+            Path::new("/usr/lib/llvm-18/lib")
+        );
+
+        let mut mac = FakeHost::mac();
+        let clang = "/Library/Developer/CommandLineTools/usr/bin/clang";
+
+        mac.file("/Library/Developer/CommandLineTools/usr/lib/libclang.dylib");
+        mac.file(clang);
+        mac.prints(
+            clang,
+            &["--version"],
+            "Apple clang version 17.0.0 (clang-1700.0.13.5)\n",
+        );
+
+        assert_eq!(found(&mac).unwrap().clang, Path::new(clang));
     }
 
     #[test]
