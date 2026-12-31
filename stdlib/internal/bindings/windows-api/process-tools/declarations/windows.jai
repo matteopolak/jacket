@@ -354,6 +354,7 @@ HF32_SHARED :: 2;
 LF32_FIXED :: 0x00000001;
 LF32_FREE :: 0x00000002;
 LF32_MOVEABLE :: 0x00000004;
+__C_ASSERT__ :: (unknown0: *[1] s32) -> void #c_call #foreign kernel32;
 
 _SERVICE_DESCRIPTIONA :: struct {
     lpDescription: LPSTR #align 8;
@@ -411,8 +412,18 @@ SERVICE_FAILURE_ACTIONSW :: _SERVICE_FAILURE_ACTIONSW;
 LPSERVICE_FAILURE_ACTIONSW :: *_SERVICE_FAILURE_ACTIONSW;
 SERVICE_FAILURE_ACTIONS :: SERVICE_FAILURE_ACTIONSA;
 LPSERVICE_FAILURE_ACTIONS :: LPSERVICE_FAILURE_ACTIONSA;
+
+SC_HANDLE__ :: struct {
+    unused: s32 #align 4;
+}
+
 SC_HANDLE :: *SC_HANDLE__;
 LPSC_HANDLE :: *SC_HANDLE;
+
+SERVICE_STATUS_HANDLE__ :: struct {
+    unused: s32 #align 4;
+}
+
 SERVICE_STATUS_HANDLE :: *SERVICE_STATUS_HANDLE__;
 
 using _SC_STATUS_TYPE :: enum u32 {
@@ -2457,6 +2468,12 @@ Module32Next :: (hSnapshot: HANDLE, lpme: LPMODULEENTRY32) -> WINBOOL #c_call #f
 #assert(offset_of(_SERVICE_FAILURE_ACTIONSW, "lpCommand") == 16);
 #assert(offset_of(_SERVICE_FAILURE_ACTIONSW, "cActions") == 24);
 #assert(offset_of(_SERVICE_FAILURE_ACTIONSW, "lpsaActions") == 32);
+#assert(size_of(SC_HANDLE__) == 4);
+#assert(align_of(SC_HANDLE__) == 4);
+#assert(offset_of(SC_HANDLE__, "unused") == 0);
+#assert(size_of(SERVICE_STATUS_HANDLE__) == 4);
+#assert(align_of(SERVICE_STATUS_HANDLE__) == 4);
+#assert(offset_of(SERVICE_STATUS_HANDLE__, "unused") == 0);
 #assert(size_of(_SERVICE_STATUS) == 28);
 #assert(align_of(_SERVICE_STATUS) == 4);
 #assert(offset_of(_SERVICE_STATUS, "dwServiceType") == 0);

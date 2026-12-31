@@ -3755,6 +3755,32 @@ fhandle :: struct {
 }
 
 fhandle_t :: fhandle;
+
+graftdmg_type_t :: enum u32 {
+    BOOT :: cast(u32) (1);
+    GRAFTDMG_CRYPTEX_BOOT :: BOOT;
+    PREBOOT :: cast(u32) (2);
+    GRAFTDMG_CRYPTEX_PREBOOT :: PREBOOT;
+    DOWNLEVEL :: cast(u32) (3);
+    GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
+    PDI_NONCE :: cast(u32) (6);
+    GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
+    EFFECTIVE_AP :: cast(u32) (7);
+    GRAFTDMG_CRYPTEX_EFFECTIVE_AP :: EFFECTIVE_AP;
+    MOBILE_ASSET :: cast(u32) (8);
+    GRAFTDMG_CRYPTEX_MOBILE_ASSET :: MOBILE_ASSET;
+    MAX :: cast(u32) (8);
+    GRAFTDMG_CRYPTEX_MAX :: MAX;
+}
+
+cryptex_auth_type_t :: enum u32 {
+    CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
+    CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
+    CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
+    CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
+    CRYPTEX_AUTH_MAX :: cast(u32) (8);
+}
+
 fhopen :: (unknown0: *fhandle, unknown1: s32) -> s32 #c_call #foreign libc;
 getfh :: (unknown0: *u8, unknown1: *fhandle_t) -> s32 #c_call #foreign libc;
 mount_ :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: *void) -> s32 #c_call #foreign libc "mount";
@@ -4716,6 +4742,16 @@ removexattr :: (path: *u8, name: *u8, options: s32) -> s32 #c_call #foreign libc
 fremovexattr :: (fd: s32, name: *u8, options: s32) -> s32 #c_call #foreign libc;
 listxattr :: (path: *u8, namebuff: *u8, size: u64, options: s32) -> s64 #c_call #foreign libc;
 flistxattr :: (fd: s32, namebuff: *u8, size: u64, options: s32) -> s64 #c_call #foreign libc;
+
+panic_with_data_flags :: enum_flags u32 {
+    NONE :: cast(u32) (0);
+    PANIC_WITH_DATA_FLAGS_NONE :: NONE;
+    EXCLAVE_STACKSHOT :: cast(u32) (1);
+    PANIC_WITH_DATA_FLAGS_EXCLAVE_STACKSHOT :: EXCLAVE_STACKSHOT;
+    MAX :: cast(u32) (2);
+    PANIC_WITH_DATA_FLAGS_MAX :: MAX;
+}
+
 usrctl :: (flags: u32) -> s32 #c_call #foreign libc;
 reboot_np :: (howto: s32, message: *u8) -> s32 #c_call #foreign libc;
 panic_with_data :: (uuid: *uuid_t, addr: *void, len: u32, flags: u32, msg: *u8) -> s32 #c_call #foreign libc;

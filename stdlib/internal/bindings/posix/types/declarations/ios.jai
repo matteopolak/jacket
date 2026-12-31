@@ -1309,7 +1309,6 @@ pthread_t :: __darwin_pthread_t;
 pthread_key_t :: u64;
 fsblkcnt_t :: u32;
 fsfilcnt_t :: u32;
-qos_class_t :: u32;
 mach_port_t :: u32;
 
 timeval64 :: struct {
@@ -1467,29 +1466,6 @@ anon_enum :: enum u32 {
     OSUnknownByteOrder :: cast(u32) (0);
     OSLittleEndian :: cast(u32) (1);
     OSBigEndian :: cast(u32) (2);
-}
-
-virtual_memory_guard_exception_code_t :: enum u32 {
-    DEALLOC_GAP :: cast(u32) (1);
-    kGUARD_EXC_DEALLOC_GAP :: DEALLOC_GAP;
-    RECLAIM_COPYIO_FAILURE :: cast(u32) (2);
-    kGUARD_EXC_RECLAIM_COPYIO_FAILURE :: RECLAIM_COPYIO_FAILURE;
-    SEC_LOOKUP_DENIED :: cast(u32) (3);
-    kGUARD_EXC_SEC_LOOKUP_DENIED :: SEC_LOOKUP_DENIED;
-    RECLAIM_INDEX_FAILURE :: cast(u32) (4);
-    kGUARD_EXC_RECLAIM_INDEX_FAILURE :: RECLAIM_INDEX_FAILURE;
-    SEC_RANGE_DENIED :: cast(u32) (6);
-    kGUARD_EXC_SEC_RANGE_DENIED :: SEC_RANGE_DENIED;
-    SEC_ACCESS_FAULT :: cast(u32) (7);
-    kGUARD_EXC_SEC_ACCESS_FAULT :: SEC_ACCESS_FAULT;
-    RECLAIM_DEALLOCATE_FAILURE :: cast(u32) (8);
-    kGUARD_EXC_RECLAIM_DEALLOCATE_FAILURE :: RECLAIM_DEALLOCATE_FAILURE;
-    SEC_COPY_DENIED :: cast(u32) (16);
-    kGUARD_EXC_SEC_COPY_DENIED :: SEC_COPY_DENIED;
-    SEC_SHARING_DENIED :: cast(u32) (32);
-    kGUARD_EXC_SEC_SHARING_DENIED :: SEC_SHARING_DENIED;
-    SEC_ASYNC_ACCESS_FAULT :: cast(u32) (64);
-    kGUARD_EXC_SEC_ASYNC_ACCESS_FAULT :: SEC_ASYNC_ACCESS_FAULT;
 }
 
 pointer_t :: vm_offset_t;
@@ -1733,41 +1709,7 @@ graft_args :: union {
 graftdmg_args_un :: graft_args;
 mount :: struct {} // Native incomplete type; pointers only.
 mount_t :: *mount;
-
-graftdmg_type_t :: enum u32 {
-    BOOT :: cast(u32) (1);
-    GRAFTDMG_CRYPTEX_BOOT :: BOOT;
-    PREBOOT :: cast(u32) (2);
-    GRAFTDMG_CRYPTEX_PREBOOT :: PREBOOT;
-    DOWNLEVEL :: cast(u32) (3);
-    GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
-    PDI_NONCE :: cast(u32) (6);
-    GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
-    EFFECTIVE_AP :: cast(u32) (7);
-    GRAFTDMG_CRYPTEX_EFFECTIVE_AP :: EFFECTIVE_AP;
-    MOBILE_ASSET :: cast(u32) (8);
-    GRAFTDMG_CRYPTEX_MOBILE_ASSET :: MOBILE_ASSET;
-    MAX :: cast(u32) (8);
-    GRAFTDMG_CRYPTEX_MAX :: MAX;
-}
-
-cryptex_auth_type_t :: enum u32 {
-    CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
-    CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
-    CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
-    CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
-    CRYPTEX_AUTH_MAX :: cast(u32) (8);
-}
-
 nl_item :: s32;
-
-os_unfair_lock_flags_t :: enum u32 {
-    NONE :: cast(u32) (0);
-    OS_UNFAIR_LOCK_FLAG_NONE :: NONE;
-    ADAPTIVE_SPIN :: cast(u32) (262144);
-    OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN :: ADAPTIVE_SPIN;
-}
-
 OSAtomic_int64_aligned64_t :: s64;
 OSAtomicAdd32 :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;
 OSAtomicAdd32Barrier :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;

@@ -4888,6 +4888,11 @@ INPUT :: tagINPUT;
 PINPUT :: *tagINPUT;
 LPINPUT :: *tagINPUT;
 SendInput :: (cInputs: u32, pInputs: LPINPUT, cbSize: s32) -> u32 #c_call #foreign user32;
+
+HTOUCHINPUT__ :: struct {
+    unused: s32 #align 4;
+}
+
 HTOUCHINPUT :: *HTOUCHINPUT__;
 
 tagTOUCHINPUT :: struct {
@@ -5094,6 +5099,11 @@ PackTouchHitTestingProximityEvaluation :: (pHitTestingInput: *TOUCH_HIT_TESTING_
 GetWindowFeedbackSetting :: (hwnd: HWND, feedback: FEEDBACK_TYPE, dwFlags: u32, pSize: *u32, config: *void = null) -> WINBOOL #c_call #foreign user32;
 SetWindowFeedbackSetting :: (hwnd: HWND, feedback: FEEDBACK_TYPE, dwFlags: u32, size: u32, configuration: *void = null) -> WINBOOL #c_call #foreign user32;
 EnableMouseInPointerForThread :: () -> WINBOOL #c_call #foreign kernel32;
+
+HSYNTHETICPOINTERDEVICE__ :: struct {
+    unused: s32 #align 4;
+}
+
 HSYNTHETICPOINTERDEVICE :: *HSYNTHETICPOINTERDEVICE__;
 CreateSyntheticPointerDevice :: (pointerType: POINTER_INPUT_TYPE, maxCount: u32, mode: POINTER_FEEDBACK_MODE) -> HSYNTHETICPOINTERDEVICE #c_call #foreign user32;
 InjectSyntheticPointerInput :: (device: HSYNTHETICPOINTERDEVICE, pointerInfo: *POINTER_TYPE_INFO, count: u32) -> WINBOOL #c_call #foreign user32;
@@ -6240,6 +6250,11 @@ GetAltTabInfoW :: (hwnd: HWND = null, iItem: s32, pati: PALTTABINFO, pszItemText
 GetListBoxInfo :: (hwnd: HWND) -> u32 #c_call #foreign user32;
 LockWorkStation :: () -> WINBOOL #c_call #foreign user32;
 UserHandleGrantAccess :: (hUserHandle: HANDLE, hJob: HANDLE, bGrant: WINBOOL) -> WINBOOL #c_call #foreign user32;
+
+HRAWINPUT__ :: struct {
+    unused: s32 #align 4;
+}
+
 HRAWINPUT :: *HRAWINPUT__;
 
 tagRAWINPUTHEADER :: struct {
@@ -6450,6 +6465,11 @@ tagCHANGEFILTERSTRUCT :: struct {
 CHANGEFILTERSTRUCT :: tagCHANGEFILTERSTRUCT;
 PCHANGEFILTERSTRUCT :: *tagCHANGEFILTERSTRUCT;
 ChangeWindowMessageFilterEx :: (hwnd: HWND, message: u32, action: WINDOW_MESSAGE_FILTER_ACTION, pChangeFilterStruct: PCHANGEFILTERSTRUCT = null) -> WINBOOL #c_call #foreign user32;
+
+HGESTUREINFO__ :: struct {
+    unused: s32 #align 4;
+}
+
 HGESTUREINFO :: *HGESTUREINFO__;
 
 tagGESTUREINFO :: struct {
@@ -7057,8 +7077,26 @@ IPrintDialogCallback :: struct {
     lpVtbl: *IPrintDialogCallbackVtbl #align 8;
 }
 
+IPrintDialogCallbackVtbl :: struct {
+    QueryInterface: (This: *IPrintDialogCallback, riid: *IID, ppvObj: *LPVOID) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IPrintDialogCallback) -> u32 #c_call;
+    Release: (This: *IPrintDialogCallback) -> u32 #c_call;
+    InitDone: (This: *IPrintDialogCallback) -> HRESULT #c_call;
+    SelectionChange: (This: *IPrintDialogCallback) -> HRESULT #c_call;
+    HandleMessage: (This: *IPrintDialogCallback, hDlg: HWND, uMsg: u32, wParam: WPARAM, lParam: LPARAM, pResult: *LRESULT) -> HRESULT #c_call;
+}
+
 IPrintDialogServices :: struct {
     lpVtbl: *IPrintDialogServicesVtbl #align 8;
+}
+
+IPrintDialogServicesVtbl :: struct {
+    QueryInterface: (This: *IPrintDialogServices, riid: *IID, ppvObj: *LPVOID) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IPrintDialogServices) -> u32 #c_call;
+    Release: (This: *IPrintDialogServices) -> u32 #c_call;
+    GetCurrentDevMode: (This: *IPrintDialogServices, pDevMode: LPDEVMODE, pcbSize: *u32) -> HRESULT #c_call;
+    GetCurrentPrinterName: (This: *IPrintDialogServices, pPrinterName: LPTSTR, pcchSize: *u32) -> HRESULT #c_call;
+    GetCurrentPortName: (This: *IPrintDialogServices, pPortName: LPTSTR, pcchSize: *u32) -> HRESULT #c_call;
 }
 
 tagPRINTPAGERANGE :: struct {
@@ -7183,7 +7221,17 @@ PAGESETUPDLG :: PAGESETUPDLGA;
 LPPAGESETUPDLG :: LPPAGESETUPDLGA;
 PageSetupDlgA :: (unknown0: LPPAGESETUPDLGA) -> WINBOOL #c_call #foreign comdlg32;
 PageSetupDlgW :: (unknown0: LPPAGESETUPDLGW) -> WINBOOL #c_call #foreign comdlg32;
+
+HIMC__ :: struct {
+    unused: s32 #align 4;
+}
+
 HIMC :: *HIMC__;
+
+HIMCC__ :: struct {
+    unused: s32 #align 4;
+}
+
 HIMCC :: *HIMCC__;
 LPHKL :: *HKL;
 
@@ -8029,6 +8077,17 @@ IQueryAssociations :: struct {
     lpVtbl: *IQueryAssociationsVtbl #align 8;
 }
 
+IQueryAssociationsVtbl :: struct {
+    QueryInterface: (This: *IQueryAssociations, riid: *IID, ppv: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IQueryAssociations) -> u32 #c_call;
+    Release: (This: *IQueryAssociations) -> u32 #c_call;
+    Init: (This: *IQueryAssociations, flags: ASSOCF, pszAssoc: LPCWSTR, hkProgid: HKEY, hwnd: HWND) -> HRESULT #c_call;
+    GetString: (This: *IQueryAssociations, flags: ASSOCF, str: ASSOCSTR, pszExtra: LPCWSTR, pszOut: LPWSTR, pcchOut: *u32) -> HRESULT #c_call;
+    GetKey: (This: *IQueryAssociations, flags: ASSOCF, key: ASSOCKEY, pszExtra: LPCWSTR, phkeyOut: *HKEY) -> HRESULT #c_call;
+    GetData: (This: *IQueryAssociations, flags: ASSOCF, data: ASSOCDATA, pszExtra: LPCWSTR, pvOut: LPVOID, pcbOut: *u32) -> HRESULT #c_call;
+    GetEnum: (This: *IQueryAssociations, flags: ASSOCF, assocenum: ASSOCENUM, pszExtra: LPCWSTR, riid: *IID, ppvOut: *LPVOID) -> HRESULT #c_call;
+}
+
 AssocCreate :: (clsid: CLSID, riid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign shlwapi;
 SHGetAssocKeys :: (pqa: *IQueryAssociations, rgKeys: *HKEY, cKeys: u32) -> u32 #c_call #foreign kernel32;
 AssocQueryStringA :: (flags: ASSOCF, str: ASSOCSTR, pszAssoc: LPCSTR, pszExtra: LPCSTR = null, pszOut: LPSTR = null, pcchOut: *u32) -> HRESULT #c_call #foreign shlwapi;
@@ -8853,10 +8912,20 @@ IExtractIconA :: struct #no_padding {
     lpVtbl: *IExtractIconAVtbl #align 1;
 }
 
+IExtractIconAVtbl :: struct #no_padding {
+    GetIconLocation: (This: *IExtractIconA, uFlags: u32, pszIconFile: PSTR, cchMax: u32, piIndex: *s32, pwFlags: *u32) -> HRESULT #c_call #align 1;
+    Extract: (This: *IExtractIconA, pszFile: PCSTR, nIconIndex: u32, phiconLarge: *HICON, phiconSmall: *HICON, nIconSize: u32) -> HRESULT #c_call #align 1;
+}
+
 LPEXTRACTICONA :: *IExtractIconA;
 
 IExtractIconW :: struct #no_padding {
     lpVtbl: *IExtractIconWVtbl #align 1;
+}
+
+IExtractIconWVtbl :: struct #no_padding {
+    GetIconLocation: (This: *IExtractIconW, uFlags: u32, pszIconFile: PWSTR, cchMax: u32, piIndex: *s32, pwFlags: *u32) -> HRESULT #c_call #align 1;
+    Extract: (This: *IExtractIconW, pszFile: PCWSTR, nIconIndex: u32, phiconLarge: *HICON, phiconSmall: *HICON, nIconSize: u32) -> HRESULT #c_call #align 1;
 }
 
 LPEXTRACTICONW :: *IExtractIconW;
@@ -8865,12 +8934,31 @@ IShellIconOverlayIdentifier :: struct #no_padding {
     lpVtbl: *IShellIconOverlayIdentifierVtbl #align 1;
 }
 
+IShellIconOverlayIdentifierVtbl :: struct #no_padding {
+    IsMemberOf: (This: *IShellIconOverlayIdentifier, pwszPath: PCWSTR, dwAttrib: u32) -> HRESULT #c_call #align 1;
+    GetOverlayInfo: (This: *IShellIconOverlayIdentifier, pwszIconFile: PWSTR, cchMax: s32, pIndex: *s32, pdwFlags: *u32) -> HRESULT #c_call #align 1;
+    GetPriority: (This: *IShellIconOverlayIdentifier, pIPriority: *s32) -> HRESULT #c_call #align 1;
+}
+
 IShellIconOverlayManager :: struct #no_padding {
     lpVtbl: *IShellIconOverlayManagerVtbl #align 1;
 }
 
+IShellIconOverlayManagerVtbl :: struct #no_padding {
+    GetFileOverlayInfo: (This: *IShellIconOverlayManager, pwszPath: PCWSTR, dwAttrib: u32, pIndex: *s32, dwflags: u32) -> HRESULT #c_call #align 1;
+    GetReservedOverlayInfo: (This: *IShellIconOverlayManager, pwszPath: PCWSTR, dwAttrib: u32, pIndex: *s32, dwflags: u32, iReservedID: s32) -> HRESULT #c_call #align 1;
+    RefreshOverlayImages: (This: *IShellIconOverlayManager, dwFlags: u32) -> HRESULT #c_call #align 1;
+    LoadNonloadedOverlayIdentifiers: (This: *IShellIconOverlayManager) -> HRESULT #c_call #align 1;
+    OverlayIndexFromImageIndex: (This: *IShellIconOverlayManager, iImage: s32, piIndex: *s32, fAdd: WINBOOL) -> HRESULT #c_call #align 1;
+}
+
 IShellIconOverlay :: struct #no_padding {
     lpVtbl: *IShellIconOverlayVtbl #align 1;
+}
+
+IShellIconOverlayVtbl :: struct #no_padding {
+    GetOverlayIndex: (This: *IShellIconOverlay, pidl: LPCITEMIDLIST, pIndex: *s32) -> HRESULT #c_call #align 1;
+    GetOverlayIconIndex: (This: *IShellIconOverlay, pidl: LPCITEMIDLIST, pIconIndex: *s32) -> HRESULT #c_call #align 1;
 }
 
 SHGetIconOverlayIndexA :: (pszIconPath: LPCSTR = null, iIconIndex: s32) -> s32 #c_call #foreign shell32;
@@ -8997,38 +9085,92 @@ IShellExecuteHookA :: struct #no_padding {
     lpVtbl: *IShellExecuteHookAVtbl #align 1;
 }
 
+IShellExecuteHookAVtbl :: struct #no_padding {
+    Execute: (This: *IShellExecuteHookA, pei: LPSHELLEXECUTEINFOA) -> HRESULT #c_call #align 1;
+}
+
 IShellExecuteHookW :: struct #no_padding {
     lpVtbl: *IShellExecuteHookWVtbl #align 1;
+}
+
+IShellExecuteHookWVtbl :: struct #no_padding {
+    Execute: (This: *IShellExecuteHookW, pei: LPSHELLEXECUTEINFOW) -> HRESULT #c_call #align 1;
 }
 
 IURLSearchHook :: struct #no_padding {
     lpVtbl: *IURLSearchHookVtbl #align 1;
 }
 
+IURLSearchHookVtbl :: struct #no_padding {
+    Translate: (This: *IURLSearchHook, pwszSearchURL: PWSTR, cchBufferSize: u32) -> HRESULT #c_call #align 1;
+}
+
 ISearchContext :: struct #no_padding {
     lpVtbl: *ISearchContextVtbl #align 1;
+}
+
+ISearchContextVtbl :: struct #no_padding {
+    GetSearchUrl: (This: *ISearchContext, pbstrSearchUrl: *BSTR) -> HRESULT #c_call #align 1;
+    GetSearchText: (This: *ISearchContext, pbstrSearchText: *BSTR) -> HRESULT #c_call #align 1;
+    GetSearchStyle: (This: *ISearchContext, pdwSearchStyle: *u32) -> HRESULT #c_call #align 1;
 }
 
 IURLSearchHook2 :: struct #no_padding {
     lpVtbl: *IURLSearchHook2Vtbl #align 1;
 }
 
+IURLSearchHook2Vtbl :: struct #no_padding {
+    TranslateWithSearchContext: (This: *IURLSearchHook2, pwszSearchURL: PWSTR, cchBufferSize: u32, pSearchContext: *ISearchContext) -> HRESULT #c_call #align 1;
+}
+
 INewShortcutHookA :: struct #no_padding {
     lpVtbl: *INewShortcutHookAVtbl #align 1;
+}
+
+INewShortcutHookAVtbl :: struct #no_padding {
+    QueryInterface: (This: *INewShortcutHookA, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
+    AddRef: (This: *INewShortcutHookA) -> u32 #c_call #align 1;
+    Release: (This: *INewShortcutHookA) -> u32 #c_call #align 1;
+    SetReferent: (This: *INewShortcutHookA, pcszReferent: PCSTR, hwnd: HWND) -> HRESULT #c_call #align 1;
+    GetReferent: (This: *INewShortcutHookA, pszReferent: PSTR, cchReferent: s32) -> HRESULT #c_call #align 1;
+    SetFolder: (This: *INewShortcutHookA, pcszFolder: PCSTR) -> HRESULT #c_call #align 1;
+    GetFolder: (This: *INewShortcutHookA, pszFolder: PSTR, cchFolder: s32) -> HRESULT #c_call #align 1;
+    GetName: (This: *INewShortcutHookA, pszName: PSTR, cchName: s32) -> HRESULT #c_call #align 1;
+    GetExtension: (This: *INewShortcutHookA, pszExtension: PSTR, cchExtension: s32) -> HRESULT #c_call #align 1;
 }
 
 INewShortcutHookW :: struct #no_padding {
     lpVtbl: *INewShortcutHookWVtbl #align 1;
 }
 
+INewShortcutHookWVtbl :: struct #no_padding {
+    QueryInterface: (This: *INewShortcutHookW, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
+    AddRef: (This: *INewShortcutHookW) -> u32 #c_call #align 1;
+    Release: (This: *INewShortcutHookW) -> u32 #c_call #align 1;
+    SetReferent: (This: *INewShortcutHookW, pcszReferent: PCWSTR, hwnd: HWND) -> HRESULT #c_call #align 1;
+    GetReferent: (This: *INewShortcutHookW, pszReferent: PWSTR, cchReferent: s32) -> HRESULT #c_call #align 1;
+    SetFolder: (This: *INewShortcutHookW, pcszFolder: PCWSTR) -> HRESULT #c_call #align 1;
+    GetFolder: (This: *INewShortcutHookW, pszFolder: PWSTR, cchFolder: s32) -> HRESULT #c_call #align 1;
+    GetName: (This: *INewShortcutHookW, pszName: PWSTR, cchName: s32) -> HRESULT #c_call #align 1;
+    GetExtension: (This: *INewShortcutHookW, pszExtension: PWSTR, cchExtension: s32) -> HRESULT #c_call #align 1;
+}
+
 ICopyHookA :: struct #no_padding {
     lpVtbl: *ICopyHookAVtbl #align 1;
+}
+
+ICopyHookAVtbl :: struct #no_padding {
+    CopyCallback: (This: *ICopyHookA, hwnd: HWND, wFunc: u32, wFlags: u32, pszSrcFile: PCSTR, dwSrcAttribs: u32, pszDestFile: PCSTR, dwDestAttribs: u32) -> u32 #c_call #align 1;
 }
 
 LPCOPYHOOKA :: *ICopyHookA;
 
 ICopyHookW :: struct #no_padding {
     lpVtbl: *ICopyHookWVtbl #align 1;
+}
+
+ICopyHookWVtbl :: struct #no_padding {
+    CopyCallback: (This: *ICopyHookW, hwnd: HWND, wFunc: u32, wFlags: u32, pszSrcFile: PCWSTR, dwSrcAttribs: u32, pszDestFile: PCWSTR, dwDestAttribs: u32) -> u32 #c_call #align 1;
 }
 
 LPCOPYHOOKW :: *ICopyHookW;
@@ -9168,16 +9310,35 @@ IShellDetails :: struct #no_padding {
     lpVtbl: *IShellDetailsVtbl #align 1;
 }
 
+IShellDetailsVtbl :: struct #no_padding {
+    GetDetailsOf: (This: *IShellDetails, pidl: LPCITEMIDLIST, iColumn: u32, pDetails: *SHELLDETAILS) -> HRESULT #c_call #align 1;
+    ColumnClick: (This: *IShellDetails, iColumn: u32) -> HRESULT #c_call #align 1;
+}
+
 IObjMgr :: struct #no_padding {
     lpVtbl: *IObjMgrVtbl #align 1;
+}
+
+IObjMgrVtbl :: struct #no_padding {
+    Append: (This: *IObjMgr, punk: *IUnknown) -> HRESULT #c_call #align 1;
+    Remove: (This: *IObjMgr, punk: *IUnknown) -> HRESULT #c_call #align 1;
 }
 
 ICurrentWorkingDirectory :: struct #no_padding {
     lpVtbl: *ICurrentWorkingDirectoryVtbl #align 1;
 }
 
+ICurrentWorkingDirectoryVtbl :: struct #no_padding {
+    GetDirectory: (This: *ICurrentWorkingDirectory, pwzPath: PWSTR, cchSize: u32) -> HRESULT #c_call #align 1;
+    SetDirectory: (This: *ICurrentWorkingDirectory, pwzPath: PCWSTR) -> HRESULT #c_call #align 1;
+}
+
 IACList :: struct #no_padding {
     lpVtbl: *IACListVtbl #align 1;
+}
+
+IACListVtbl :: struct #no_padding {
+    Expand: (This: *IACList, pszExpand: PCWSTR) -> HRESULT #c_call #align 1;
 }
 
 using _tagAUTOCOMPLETELISTOPTIONS :: enum u32 {
@@ -9197,20 +9358,54 @@ IACList2 :: struct #no_padding {
     lpVtbl: *IACList2Vtbl #align 1;
 }
 
+IACList2Vtbl :: struct #no_padding {
+    SetOptions: (This: *IACList2, dwFlag: u32) -> HRESULT #c_call #align 1;
+    GetOptions: (This: *IACList2, pdwFlag: *u32) -> HRESULT #c_call #align 1;
+}
+
 IProgressDialog :: struct #no_padding {
     lpVtbl: *IProgressDialogVtbl #align 1;
+}
+
+IProgressDialogVtbl :: struct #no_padding {
+    StartProgressDialog: (This: *IProgressDialog, hwndParent: HWND, punkEnableModless: *IUnknown, dwFlags: u32, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
+    StopProgressDialog: (This: *IProgressDialog) -> HRESULT #c_call #align 1;
+    SetTitle: (This: *IProgressDialog, pwzTitle: PCWSTR) -> HRESULT #c_call #align 1;
+    SetAnimation: (This: *IProgressDialog, hInstAnimation: HINSTANCE, idAnimation: u32) -> HRESULT #c_call #align 1;
+    HasUserCancelled: (This: *IProgressDialog) -> WINBOOL #c_call #align 1;
+    SetProgress: (This: *IProgressDialog, dwCompleted: u32, dwTotal: u32) -> HRESULT #c_call #align 1;
+    SetProgress64: (This: *IProgressDialog, ullCompleted: u64, ullTotal: u64) -> HRESULT #c_call #align 1;
+    SetLine: (This: *IProgressDialog, dwLineNum: u32, pwzString: PCWSTR, fCompactPath: WINBOOL, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
+    SetCancelMsg: (This: *IProgressDialog, pwzCancelMsg: PCWSTR, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
+    Timer: (This: *IProgressDialog, dwTimerAction: u32, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
 }
 
 IDockingWindowSite :: struct #no_padding {
     lpVtbl: *IDockingWindowSiteVtbl #align 1;
 }
 
+IDockingWindowSiteVtbl :: struct #no_padding {
+    GetBorderDW: (This: *IDockingWindowSite, punkObj: *IUnknown, prcBorder: *RECT) -> HRESULT #c_call #align 1;
+    RequestBorderSpaceDW: (This: *IDockingWindowSite, punkObj: *IUnknown, pbw: LPCBORDERWIDTHS) -> HRESULT #c_call #align 1;
+    SetBorderSpaceDW: (This: *IDockingWindowSite, punkObj: *IUnknown, pbw: LPCBORDERWIDTHS) -> HRESULT #c_call #align 1;
+}
+
 IDockingWindowFrame :: struct #no_padding {
     lpVtbl: *IDockingWindowFrameVtbl #align 1;
 }
 
+IDockingWindowFrameVtbl :: struct #no_padding {
+    AddToolbar: (This: *IDockingWindowFrame, punkSrc: *IUnknown, pwszItem: PCWSTR, dwAddFlags: u32) -> HRESULT #c_call #align 1;
+    RemoveToolbar: (This: *IDockingWindowFrame, punkSrc: *IUnknown, dwRemoveFlags: u32) -> HRESULT #c_call #align 1;
+    FindToolbar: (This: *IDockingWindowFrame, pwszItem: PCWSTR, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
+}
+
 IThumbnailCapture :: struct #no_padding {
     lpVtbl: *IThumbnailCaptureVtbl #align 1;
+}
+
+IThumbnailCaptureVtbl :: struct #no_padding {
+    CaptureThumbnail: (This: *IThumbnailCapture, pMaxSize: *SIZE, pHTMLDoc2: *IUnknown, phbmThumbnail: *HBITMAP) -> HRESULT #c_call #align 1;
 }
 
 LPTHUMBNAILCAPTURE :: *IThumbnailCapture;
@@ -9234,12 +9429,25 @@ IShellFolderBand :: struct #no_padding {
     lpVtbl: *IShellFolderBandVtbl #align 1;
 }
 
+IShellFolderBandVtbl :: struct #no_padding {
+    InitializeSFB: (This: *IShellFolderBand, psf: *IShellFolder, pidl: LPCITEMIDLIST) -> HRESULT #c_call #align 1;
+    SetBandInfoSFB: (This: *IShellFolderBand, pbi: PBANDINFOSFB) -> HRESULT #c_call #align 1;
+    GetBandInfoSFB: (This: *IShellFolderBand, pbi: PBANDINFOSFB) -> HRESULT #c_call #align 1;
+}
+
 using anon_enum_2 :: enum u32 {
     SFBID_PIDLCHANGED :: cast(u32) (0);
 }
 
 IDeskBarClient :: struct #no_padding {
     lpVtbl: *IDeskBarClientVtbl #align 1;
+}
+
+IDeskBarClientVtbl :: struct #no_padding {
+    SetDeskBarSite: (This: *IDeskBarClient, punkSite: *IUnknown) -> HRESULT #c_call #align 1;
+    SetModeDBC: (This: *IDeskBarClient, dwMode: u32) -> HRESULT #c_call #align 1;
+    UIActivateDBC: (This: *IDeskBarClient, dwState: u32) -> HRESULT #c_call #align 1;
+    GetSize: (This: *IDeskBarClient, dwWhich: u32, prc: LPRECT) -> HRESULT #c_call #align 1;
 }
 
 using anon_enum_3 :: enum u32 {
@@ -9285,6 +9493,15 @@ LPCSHCOLUMNDATA :: *SHCOLUMNDATA;
 
 IColumnProvider :: struct #no_padding {
     lpVtbl: *IColumnProviderVtbl #align 1;
+}
+
+IColumnProviderVtbl :: struct #no_padding {
+    QueryInterface: (This: *IColumnProvider, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
+    AddRef: (This: *IColumnProvider) -> u32 #c_call #align 1;
+    Release: (This: *IColumnProvider) -> u32 #c_call #align 1;
+    Initialize: (This: *IColumnProvider, psci: LPCSHCOLUMNINIT) -> HRESULT #c_call #align 1;
+    GetColumnInfo: (This: *IColumnProvider, dwIndex: u32, psci: *SHCOLUMNINFO) -> HRESULT #c_call #align 1;
+    GetItemData: (This: *IColumnProvider, pscid: LPCSHCOLUMNID, pscd: LPCSHCOLUMNDATA, pvarData: *VARIANT) -> HRESULT #c_call #align 1;
 }
 
 _NRESARRAY :: struct {
@@ -9412,8 +9629,17 @@ IShellChangeNotify :: struct #no_padding {
     lpVtbl: *IShellChangeNotifyVtbl #align 1;
 }
 
+IShellChangeNotifyVtbl :: struct #no_padding {
+    OnChange: (This: *IShellChangeNotify, lEvent: s32, pidl1: LPCITEMIDLIST, pidl2: LPCITEMIDLIST) -> HRESULT #c_call #align 1;
+}
+
 IQueryInfo :: struct #no_padding {
     lpVtbl: *IQueryInfoVtbl #align 1;
+}
+
+IQueryInfoVtbl :: struct #no_padding {
+    GetInfoTip: (This: *IQueryInfo, dwFlags: u32, ppwszTip: *PWSTR) -> HRESULT #c_call #align 1;
+    GetInfoFlags: (This: *IQueryInfo, pdwFlags: *u32) -> HRESULT #c_call #align 1;
 }
 
 using SHARD :: enum u32 {
@@ -9561,6 +9787,11 @@ IsNetDrive :: (iDrive: s32) -> s32 #c_call #foreign shell32;
 Shell_MergeMenus :: (hmDst: HMENU, hmSrc: HMENU, uInsert: u32, uIDAdjust: u32, uIDAdjustMax: u32, uFlags: u32) -> u32 #c_call #foreign shell32;
 SHObjectProperties :: (hwnd: HWND = null, shopObjectType: u32, pszObjectName: PCWSTR, pszPropertyPage: PCWSTR = null) -> WINBOOL #c_call #foreign shell32;
 SHFormatDrive :: (hwnd: HWND, drive: u32, fmtID: SHFMT_ID, options: u32) -> u32 #c_call #foreign shell32;
+
+HPSXA__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HPSXA :: *HPSXA__;
 SHCreatePropSheetExtArray :: (hKey: HKEY, pszSubKey: PCWSTR = null, max_iface: u32) -> HPSXA #c_call #foreign shell32;
 SHDestroyPropSheetExtArray :: (hpsxa: HPSXA) -> void #c_call #foreign shell32;
@@ -9777,6 +10008,10 @@ IDocViewSite :: struct #no_padding {
     lpVtbl: *IDocViewSiteVtbl #align 1;
 }
 
+IDocViewSiteVtbl :: struct #no_padding {
+    OnSetTitle: (This: *IDocViewSite, pvTitle: *VARIANTARG) -> HRESULT #c_call #align 1;
+}
+
 SHValidateUNC :: (hwndOwner: HWND = null, pszFile: PWSTR, fConnect: u32) -> WINBOOL #c_call #foreign shell32;
 
 PROPPRG :: struct #no_padding {
@@ -9808,6 +10043,10 @@ IInitializeObject :: struct #no_padding {
     lpVtbl: *IInitializeObjectVtbl #align 1;
 }
 
+IInitializeObjectVtbl :: struct #no_padding {
+    Initialize: (This: *IInitializeObject) -> HRESULT #c_call #align 1;
+}
+
 using anon_enum_4 :: enum u32 {
     BMICON_LARGE :: cast(u32) (0);
     BMICON_SMALL :: cast(u32) (1);
@@ -9817,10 +10056,21 @@ IBanneredBar :: struct #no_padding {
     lpVtbl: *IBanneredBarVtbl #align 1;
 }
 
+IBanneredBarVtbl :: struct #no_padding {
+    SetIconSize: (This: *IBanneredBar, iIcon: u32) -> HRESULT #c_call #align 1;
+    GetIconSize: (This: *IBanneredBar, piIcon: *u32) -> HRESULT #c_call #align 1;
+    SetBitmap: (This: *IBanneredBar, hBitmap: HBITMAP) -> HRESULT #c_call #align 1;
+    GetBitmap: (This: *IBanneredBar, phBitmap: *HBITMAP) -> HRESULT #c_call #align 1;
+}
+
 SHShellFolderView_Message :: (hwndMain: HWND, uMsg: u32, lParam: LPARAM) -> LRESULT #c_call #foreign shell32;
 
 IShellFolderViewCB :: struct #no_padding {
     lpVtbl: *IShellFolderViewCBVtbl #align 1;
+}
+
+IShellFolderViewCBVtbl :: struct #no_padding {
+    MessageSFVCB: (This: *IShellFolderViewCB, uMsg: u32, wParam: WPARAM, lParam: LPARAM) -> HRESULT #c_call #align 1;
 }
 
 _QCMINFO_IDMAP_PLACEMENT :: struct {
@@ -9893,6 +10143,37 @@ ITEMSPACING :: _ITEMSPACING;
 
 IShellFolderView :: struct {
     lpVtbl: *IShellFolderViewVtbl #align 8;
+}
+
+IShellFolderViewVtbl :: struct {
+    Rearrange: (This: *IShellFolderView, lParamSort: LPARAM) -> HRESULT #c_call #align 8;
+    GetArrangeParam: (This: *IShellFolderView, plParamSort: *LPARAM) -> HRESULT #c_call;
+    ArrangeGrid: (This: *IShellFolderView) -> HRESULT #c_call;
+    AutoArrange: (This: *IShellFolderView) -> HRESULT #c_call;
+    GetAutoArrange: (This: *IShellFolderView) -> HRESULT #c_call;
+    AddObject: (This: *IShellFolderView, pidl: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
+    GetObjectA: (This: *IShellFolderView, ppidl: *LPITEMIDLIST, uItem: u32) -> HRESULT #c_call;
+    RemoveObject: (This: *IShellFolderView, pidl: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
+    GetObjectCount: (This: *IShellFolderView, puCount: *u32) -> HRESULT #c_call;
+    SetObjectCount: (This: *IShellFolderView, uCount: u32, dwFlags: u32) -> HRESULT #c_call;
+    UpdateObject: (This: *IShellFolderView, pidlOld: LPITEMIDLIST, pidlNew: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
+    RefreshObject: (This: *IShellFolderView, pidl: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
+    SetRedraw: (This: *IShellFolderView, bRedraw: WINBOOL) -> HRESULT #c_call;
+    GetSelectedCount: (This: *IShellFolderView, puSelected: *u32) -> HRESULT #c_call;
+    GetSelectedObjects: (This: *IShellFolderView, pppidl: **LPCITEMIDLIST, puItems: *u32) -> HRESULT #c_call;
+    IsDropOnSource: (This: *IShellFolderView, pDropTarget: *IDropTarget) -> HRESULT #c_call;
+    GetDragPoint: (This: *IShellFolderView, ppt: *POINT) -> HRESULT #c_call;
+    GetDropPoint: (This: *IShellFolderView, ppt: *POINT) -> HRESULT #c_call;
+    MoveIcons: (This: *IShellFolderView, pDataObject: *IDataObject) -> HRESULT #c_call;
+    SetItemPos: (This: *IShellFolderView, pidl: LPCITEMIDLIST, ppt: *POINT) -> HRESULT #c_call;
+    IsBkDropTarget: (This: *IShellFolderView, pDropTarget: *IDropTarget) -> HRESULT #c_call;
+    SetClipboard: (This: *IShellFolderView, bMove: WINBOOL) -> HRESULT #c_call;
+    SetPoints: (This: *IShellFolderView, pDataObject: *IDataObject) -> HRESULT #c_call;
+    GetItemSpacing: (This: *IShellFolderView, pSpacing: *ITEMSPACING) -> HRESULT #c_call;
+    SetCallback: (This: *IShellFolderView, pNewCB: *IShellFolderViewCB, ppOldCB: **IShellFolderViewCB) -> HRESULT #c_call;
+    Select: (This: *IShellFolderView, dwFlags: u32) -> HRESULT #c_call;
+    QuerySupport: (This: *IShellFolderView, pdwSupport: *u32) -> HRESULT #c_call;
+    SetAutomationObject: (This: *IShellFolderView, pdisp: *IDispatch) -> HRESULT #c_call;
 }
 
 _SFV_CREATE :: struct {
@@ -10080,6 +10361,12 @@ SHPathPrepareForWriteW :: (hwnd: HWND = null, punkEnableModless: *IUnknown = nul
 
 INamedPropertyBag :: struct #no_padding {
     lpVtbl: *INamedPropertyBagVtbl #align 1;
+}
+
+INamedPropertyBagVtbl :: struct #no_padding {
+    ReadPropertyNPB: (This: *INamedPropertyBag, pszBagname: PCWSTR, pszPropName: PCWSTR, pVar: *PROPVARIANT) -> HRESULT #c_call #align 1;
+    WritePropertyNPB: (This: *INamedPropertyBag, pszBagname: PCWSTR, pszPropName: PCWSTR, pVar: *PROPVARIANT) -> HRESULT #c_call #align 1;
+    RemovePropertyNPB: (This: *INamedPropertyBag, pszBagname: PCWSTR, pszPropName: PCWSTR) -> HRESULT #c_call #align 1;
 }
 
 SoftwareUpdateMessageBox :: (hWnd: HWND = null, pszDistUnit: PCWSTR, dwFlags: u32, psdi: LPSOFTDISTINFO = null) -> u32 #c_call #foreign kernel32;
@@ -10516,6 +10803,9 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(tagINPUT) == 40);
 #assert(align_of(tagINPUT) == 8);
 #assert(offset_of(tagINPUT, "type") == 0);
+#assert(size_of(HTOUCHINPUT__) == 4);
+#assert(align_of(HTOUCHINPUT__) == 4);
+#assert(offset_of(HTOUCHINPUT__, "unused") == 0);
 #assert(size_of(tagTOUCHINPUT) == 48);
 #assert(align_of(tagTOUCHINPUT) == 8);
 #assert(offset_of(tagTOUCHINPUT, "x") == 0);
@@ -10596,6 +10886,9 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(offset_of(tagTOUCH_HIT_TESTING_INPUT, "boundingBox") == 12);
 #assert(offset_of(tagTOUCH_HIT_TESTING_INPUT, "nonOccludedBoundingBox") == 28);
 #assert(offset_of(tagTOUCH_HIT_TESTING_INPUT, "orientation") == 44);
+#assert(size_of(HSYNTHETICPOINTERDEVICE__) == 4);
+#assert(align_of(HSYNTHETICPOINTERDEVICE__) == 4);
+#assert(offset_of(HSYNTHETICPOINTERDEVICE__, "unused") == 0);
 #assert(size_of(tagLASTINPUTINFO) == 8);
 #assert(align_of(tagLASTINPUTINFO) == 4);
 #assert(offset_of(tagLASTINPUTINFO, "cbSize") == 0);
@@ -11051,6 +11344,9 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(offset_of(tagALTTABINFO, "cxItem") == 24);
 #assert(offset_of(tagALTTABINFO, "cyItem") == 28);
 #assert(offset_of(tagALTTABINFO, "ptStart") == 32);
+#assert(size_of(HRAWINPUT__) == 4);
+#assert(align_of(HRAWINPUT__) == 4);
+#assert(offset_of(HRAWINPUT__, "unused") == 0);
 #assert(size_of(tagRAWINPUTHEADER) == 24);
 #assert(align_of(tagRAWINPUTHEADER) == 8);
 #assert(offset_of(tagRAWINPUTHEADER, "dwType") == 0);
@@ -11143,6 +11439,9 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(align_of(tagCHANGEFILTERSTRUCT) == 4);
 #assert(offset_of(tagCHANGEFILTERSTRUCT, "cbSize") == 0);
 #assert(offset_of(tagCHANGEFILTERSTRUCT, "ExtStatus") == 4);
+#assert(size_of(HGESTUREINFO__) == 4);
+#assert(align_of(HGESTUREINFO__) == 4);
+#assert(offset_of(HGESTUREINFO__, "unused") == 0);
 #assert(size_of(tagGESTUREINFO) == 56);
 #assert(align_of(tagGESTUREINFO) == 8);
 #assert(offset_of(tagGESTUREINFO, "cbSize") == 0);
@@ -11463,9 +11762,25 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IPrintDialogCallback) == 8);
 #assert(align_of(IPrintDialogCallback) == 8);
 #assert(offset_of(IPrintDialogCallback, "lpVtbl") == 0);
+#assert(size_of(IPrintDialogCallbackVtbl) == 48);
+#assert(align_of(IPrintDialogCallbackVtbl) == 8);
+#assert(offset_of(IPrintDialogCallbackVtbl, "QueryInterface") == 0);
+#assert(offset_of(IPrintDialogCallbackVtbl, "AddRef") == 8);
+#assert(offset_of(IPrintDialogCallbackVtbl, "Release") == 16);
+#assert(offset_of(IPrintDialogCallbackVtbl, "InitDone") == 24);
+#assert(offset_of(IPrintDialogCallbackVtbl, "SelectionChange") == 32);
+#assert(offset_of(IPrintDialogCallbackVtbl, "HandleMessage") == 40);
 #assert(size_of(IPrintDialogServices) == 8);
 #assert(align_of(IPrintDialogServices) == 8);
 #assert(offset_of(IPrintDialogServices, "lpVtbl") == 0);
+#assert(size_of(IPrintDialogServicesVtbl) == 48);
+#assert(align_of(IPrintDialogServicesVtbl) == 8);
+#assert(offset_of(IPrintDialogServicesVtbl, "QueryInterface") == 0);
+#assert(offset_of(IPrintDialogServicesVtbl, "AddRef") == 8);
+#assert(offset_of(IPrintDialogServicesVtbl, "Release") == 16);
+#assert(offset_of(IPrintDialogServicesVtbl, "GetCurrentDevMode") == 24);
+#assert(offset_of(IPrintDialogServicesVtbl, "GetCurrentPrinterName") == 32);
+#assert(offset_of(IPrintDialogServicesVtbl, "GetCurrentPortName") == 40);
 #assert(size_of(tagPRINTPAGERANGE) == 8);
 #assert(align_of(tagPRINTPAGERANGE) == 4);
 #assert(offset_of(tagPRINTPAGERANGE, "nFromPage") == 0);
@@ -11554,6 +11869,12 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(offset_of(tagPSDW, "lpfnPagePaintHook") == 104);
 #assert(offset_of(tagPSDW, "lpPageSetupTemplateName") == 112);
 #assert(offset_of(tagPSDW, "hPageSetupTemplate") == 120);
+#assert(size_of(HIMC__) == 4);
+#assert(align_of(HIMC__) == 4);
+#assert(offset_of(HIMC__, "unused") == 0);
+#assert(size_of(HIMCC__) == 4);
+#assert(align_of(HIMCC__) == 4);
+#assert(offset_of(HIMCC__, "unused") == 0);
 #assert(size_of(tagCOMPOSITIONFORM) == 28);
 #assert(align_of(tagCOMPOSITIONFORM) == 4);
 #assert(offset_of(tagCOMPOSITIONFORM, "dwStyle") == 0);
@@ -11667,6 +11988,16 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IQueryAssociations) == 8);
 #assert(align_of(IQueryAssociations) == 8);
 #assert(offset_of(IQueryAssociations, "lpVtbl") == 0);
+#assert(size_of(IQueryAssociationsVtbl) == 64);
+#assert(align_of(IQueryAssociationsVtbl) == 8);
+#assert(offset_of(IQueryAssociationsVtbl, "QueryInterface") == 0);
+#assert(offset_of(IQueryAssociationsVtbl, "AddRef") == 8);
+#assert(offset_of(IQueryAssociationsVtbl, "Release") == 16);
+#assert(offset_of(IQueryAssociationsVtbl, "Init") == 24);
+#assert(offset_of(IQueryAssociationsVtbl, "GetString") == 32);
+#assert(offset_of(IQueryAssociationsVtbl, "GetKey") == 40);
+#assert(offset_of(IQueryAssociationsVtbl, "GetData") == 48);
+#assert(offset_of(IQueryAssociationsVtbl, "GetEnum") == 56);
 #assert(size_of(QITAB) == 16);
 #assert(align_of(QITAB) == 8);
 #assert(offset_of(QITAB, "piid") == 0);
@@ -12032,18 +12363,42 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IExtractIconA) == 8);
 #assert(align_of(IExtractIconA) == 1);
 #assert(offset_of(IExtractIconA, "lpVtbl") == 0);
+#assert(size_of(IExtractIconAVtbl) == 16);
+#assert(align_of(IExtractIconAVtbl) == 1);
+#assert(offset_of(IExtractIconAVtbl, "GetIconLocation") == 0);
+#assert(offset_of(IExtractIconAVtbl, "Extract") == 8);
 #assert(size_of(IExtractIconW) == 8);
 #assert(align_of(IExtractIconW) == 1);
 #assert(offset_of(IExtractIconW, "lpVtbl") == 0);
+#assert(size_of(IExtractIconWVtbl) == 16);
+#assert(align_of(IExtractIconWVtbl) == 1);
+#assert(offset_of(IExtractIconWVtbl, "GetIconLocation") == 0);
+#assert(offset_of(IExtractIconWVtbl, "Extract") == 8);
 #assert(size_of(IShellIconOverlayIdentifier) == 8);
 #assert(align_of(IShellIconOverlayIdentifier) == 1);
 #assert(offset_of(IShellIconOverlayIdentifier, "lpVtbl") == 0);
+#assert(size_of(IShellIconOverlayIdentifierVtbl) == 24);
+#assert(align_of(IShellIconOverlayIdentifierVtbl) == 1);
+#assert(offset_of(IShellIconOverlayIdentifierVtbl, "IsMemberOf") == 0);
+#assert(offset_of(IShellIconOverlayIdentifierVtbl, "GetOverlayInfo") == 8);
+#assert(offset_of(IShellIconOverlayIdentifierVtbl, "GetPriority") == 16);
 #assert(size_of(IShellIconOverlayManager) == 8);
 #assert(align_of(IShellIconOverlayManager) == 1);
 #assert(offset_of(IShellIconOverlayManager, "lpVtbl") == 0);
+#assert(size_of(IShellIconOverlayManagerVtbl) == 40);
+#assert(align_of(IShellIconOverlayManagerVtbl) == 1);
+#assert(offset_of(IShellIconOverlayManagerVtbl, "GetFileOverlayInfo") == 0);
+#assert(offset_of(IShellIconOverlayManagerVtbl, "GetReservedOverlayInfo") == 8);
+#assert(offset_of(IShellIconOverlayManagerVtbl, "RefreshOverlayImages") == 16);
+#assert(offset_of(IShellIconOverlayManagerVtbl, "LoadNonloadedOverlayIdentifiers") == 24);
+#assert(offset_of(IShellIconOverlayManagerVtbl, "OverlayIndexFromImageIndex") == 32);
 #assert(size_of(IShellIconOverlay) == 8);
 #assert(align_of(IShellIconOverlay) == 1);
 #assert(offset_of(IShellIconOverlay, "lpVtbl") == 0);
+#assert(size_of(IShellIconOverlayVtbl) == 16);
+#assert(align_of(IShellIconOverlayVtbl) == 1);
+#assert(offset_of(IShellIconOverlayVtbl, "GetOverlayIndex") == 0);
+#assert(offset_of(IShellIconOverlayVtbl, "GetOverlayIconIndex") == 8);
 #assert(size_of(tagDATABLOCKHEADER) == 8);
 #assert(align_of(tagDATABLOCKHEADER) == 1);
 #assert(offset_of(tagDATABLOCKHEADER, "cbSize") == 0);
@@ -12097,30 +12452,75 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IShellExecuteHookA) == 8);
 #assert(align_of(IShellExecuteHookA) == 1);
 #assert(offset_of(IShellExecuteHookA, "lpVtbl") == 0);
+#assert(size_of(IShellExecuteHookAVtbl) == 8);
+#assert(align_of(IShellExecuteHookAVtbl) == 1);
+#assert(offset_of(IShellExecuteHookAVtbl, "Execute") == 0);
 #assert(size_of(IShellExecuteHookW) == 8);
 #assert(align_of(IShellExecuteHookW) == 1);
 #assert(offset_of(IShellExecuteHookW, "lpVtbl") == 0);
+#assert(size_of(IShellExecuteHookWVtbl) == 8);
+#assert(align_of(IShellExecuteHookWVtbl) == 1);
+#assert(offset_of(IShellExecuteHookWVtbl, "Execute") == 0);
 #assert(size_of(IURLSearchHook) == 8);
 #assert(align_of(IURLSearchHook) == 1);
 #assert(offset_of(IURLSearchHook, "lpVtbl") == 0);
+#assert(size_of(IURLSearchHookVtbl) == 8);
+#assert(align_of(IURLSearchHookVtbl) == 1);
+#assert(offset_of(IURLSearchHookVtbl, "Translate") == 0);
 #assert(size_of(ISearchContext) == 8);
 #assert(align_of(ISearchContext) == 1);
 #assert(offset_of(ISearchContext, "lpVtbl") == 0);
+#assert(size_of(ISearchContextVtbl) == 24);
+#assert(align_of(ISearchContextVtbl) == 1);
+#assert(offset_of(ISearchContextVtbl, "GetSearchUrl") == 0);
+#assert(offset_of(ISearchContextVtbl, "GetSearchText") == 8);
+#assert(offset_of(ISearchContextVtbl, "GetSearchStyle") == 16);
 #assert(size_of(IURLSearchHook2) == 8);
 #assert(align_of(IURLSearchHook2) == 1);
 #assert(offset_of(IURLSearchHook2, "lpVtbl") == 0);
+#assert(size_of(IURLSearchHook2Vtbl) == 8);
+#assert(align_of(IURLSearchHook2Vtbl) == 1);
+#assert(offset_of(IURLSearchHook2Vtbl, "TranslateWithSearchContext") == 0);
 #assert(size_of(INewShortcutHookA) == 8);
 #assert(align_of(INewShortcutHookA) == 1);
 #assert(offset_of(INewShortcutHookA, "lpVtbl") == 0);
+#assert(size_of(INewShortcutHookAVtbl) == 72);
+#assert(align_of(INewShortcutHookAVtbl) == 1);
+#assert(offset_of(INewShortcutHookAVtbl, "QueryInterface") == 0);
+#assert(offset_of(INewShortcutHookAVtbl, "AddRef") == 8);
+#assert(offset_of(INewShortcutHookAVtbl, "Release") == 16);
+#assert(offset_of(INewShortcutHookAVtbl, "SetReferent") == 24);
+#assert(offset_of(INewShortcutHookAVtbl, "GetReferent") == 32);
+#assert(offset_of(INewShortcutHookAVtbl, "SetFolder") == 40);
+#assert(offset_of(INewShortcutHookAVtbl, "GetFolder") == 48);
+#assert(offset_of(INewShortcutHookAVtbl, "GetName") == 56);
+#assert(offset_of(INewShortcutHookAVtbl, "GetExtension") == 64);
 #assert(size_of(INewShortcutHookW) == 8);
 #assert(align_of(INewShortcutHookW) == 1);
 #assert(offset_of(INewShortcutHookW, "lpVtbl") == 0);
+#assert(size_of(INewShortcutHookWVtbl) == 72);
+#assert(align_of(INewShortcutHookWVtbl) == 1);
+#assert(offset_of(INewShortcutHookWVtbl, "QueryInterface") == 0);
+#assert(offset_of(INewShortcutHookWVtbl, "AddRef") == 8);
+#assert(offset_of(INewShortcutHookWVtbl, "Release") == 16);
+#assert(offset_of(INewShortcutHookWVtbl, "SetReferent") == 24);
+#assert(offset_of(INewShortcutHookWVtbl, "GetReferent") == 32);
+#assert(offset_of(INewShortcutHookWVtbl, "SetFolder") == 40);
+#assert(offset_of(INewShortcutHookWVtbl, "GetFolder") == 48);
+#assert(offset_of(INewShortcutHookWVtbl, "GetName") == 56);
+#assert(offset_of(INewShortcutHookWVtbl, "GetExtension") == 64);
 #assert(size_of(ICopyHookA) == 8);
 #assert(align_of(ICopyHookA) == 1);
 #assert(offset_of(ICopyHookA, "lpVtbl") == 0);
+#assert(size_of(ICopyHookAVtbl) == 8);
+#assert(align_of(ICopyHookAVtbl) == 1);
+#assert(offset_of(ICopyHookAVtbl, "CopyCallback") == 0);
 #assert(size_of(ICopyHookW) == 8);
 #assert(align_of(ICopyHookW) == 1);
 #assert(offset_of(ICopyHookW, "lpVtbl") == 0);
+#assert(size_of(ICopyHookWVtbl) == 8);
+#assert(align_of(ICopyHookWVtbl) == 1);
+#assert(offset_of(ICopyHookWVtbl, "CopyCallback") == 0);
 #assert(size_of(SHFOLDERCUSTOMSETTINGS) == 104);
 #assert(align_of(SHFOLDERCUSTOMSETTINGS) == 8);
 #assert(offset_of(SHFOLDERCUSTOMSETTINGS, "dwSize") == 0);
@@ -12161,30 +12561,74 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IShellDetails) == 8);
 #assert(align_of(IShellDetails) == 1);
 #assert(offset_of(IShellDetails, "lpVtbl") == 0);
+#assert(size_of(IShellDetailsVtbl) == 16);
+#assert(align_of(IShellDetailsVtbl) == 1);
+#assert(offset_of(IShellDetailsVtbl, "GetDetailsOf") == 0);
+#assert(offset_of(IShellDetailsVtbl, "ColumnClick") == 8);
 #assert(size_of(IObjMgr) == 8);
 #assert(align_of(IObjMgr) == 1);
 #assert(offset_of(IObjMgr, "lpVtbl") == 0);
+#assert(size_of(IObjMgrVtbl) == 16);
+#assert(align_of(IObjMgrVtbl) == 1);
+#assert(offset_of(IObjMgrVtbl, "Append") == 0);
+#assert(offset_of(IObjMgrVtbl, "Remove") == 8);
 #assert(size_of(ICurrentWorkingDirectory) == 8);
 #assert(align_of(ICurrentWorkingDirectory) == 1);
 #assert(offset_of(ICurrentWorkingDirectory, "lpVtbl") == 0);
+#assert(size_of(ICurrentWorkingDirectoryVtbl) == 16);
+#assert(align_of(ICurrentWorkingDirectoryVtbl) == 1);
+#assert(offset_of(ICurrentWorkingDirectoryVtbl, "GetDirectory") == 0);
+#assert(offset_of(ICurrentWorkingDirectoryVtbl, "SetDirectory") == 8);
 #assert(size_of(IACList) == 8);
 #assert(align_of(IACList) == 1);
 #assert(offset_of(IACList, "lpVtbl") == 0);
+#assert(size_of(IACListVtbl) == 8);
+#assert(align_of(IACListVtbl) == 1);
+#assert(offset_of(IACListVtbl, "Expand") == 0);
 #assert(size_of(IACList2) == 8);
 #assert(align_of(IACList2) == 1);
 #assert(offset_of(IACList2, "lpVtbl") == 0);
+#assert(size_of(IACList2Vtbl) == 16);
+#assert(align_of(IACList2Vtbl) == 1);
+#assert(offset_of(IACList2Vtbl, "SetOptions") == 0);
+#assert(offset_of(IACList2Vtbl, "GetOptions") == 8);
 #assert(size_of(IProgressDialog) == 8);
 #assert(align_of(IProgressDialog) == 1);
 #assert(offset_of(IProgressDialog, "lpVtbl") == 0);
+#assert(size_of(IProgressDialogVtbl) == 80);
+#assert(align_of(IProgressDialogVtbl) == 1);
+#assert(offset_of(IProgressDialogVtbl, "StartProgressDialog") == 0);
+#assert(offset_of(IProgressDialogVtbl, "StopProgressDialog") == 8);
+#assert(offset_of(IProgressDialogVtbl, "SetTitle") == 16);
+#assert(offset_of(IProgressDialogVtbl, "SetAnimation") == 24);
+#assert(offset_of(IProgressDialogVtbl, "HasUserCancelled") == 32);
+#assert(offset_of(IProgressDialogVtbl, "SetProgress") == 40);
+#assert(offset_of(IProgressDialogVtbl, "SetProgress64") == 48);
+#assert(offset_of(IProgressDialogVtbl, "SetLine") == 56);
+#assert(offset_of(IProgressDialogVtbl, "SetCancelMsg") == 64);
+#assert(offset_of(IProgressDialogVtbl, "Timer") == 72);
 #assert(size_of(IDockingWindowSite) == 8);
 #assert(align_of(IDockingWindowSite) == 1);
 #assert(offset_of(IDockingWindowSite, "lpVtbl") == 0);
+#assert(size_of(IDockingWindowSiteVtbl) == 24);
+#assert(align_of(IDockingWindowSiteVtbl) == 1);
+#assert(offset_of(IDockingWindowSiteVtbl, "GetBorderDW") == 0);
+#assert(offset_of(IDockingWindowSiteVtbl, "RequestBorderSpaceDW") == 8);
+#assert(offset_of(IDockingWindowSiteVtbl, "SetBorderSpaceDW") == 16);
 #assert(size_of(IDockingWindowFrame) == 8);
 #assert(align_of(IDockingWindowFrame) == 1);
 #assert(offset_of(IDockingWindowFrame, "lpVtbl") == 0);
+#assert(size_of(IDockingWindowFrameVtbl) == 24);
+#assert(align_of(IDockingWindowFrameVtbl) == 1);
+#assert(offset_of(IDockingWindowFrameVtbl, "AddToolbar") == 0);
+#assert(offset_of(IDockingWindowFrameVtbl, "RemoveToolbar") == 8);
+#assert(offset_of(IDockingWindowFrameVtbl, "FindToolbar") == 16);
 #assert(size_of(IThumbnailCapture) == 8);
 #assert(align_of(IThumbnailCapture) == 1);
 #assert(offset_of(IThumbnailCapture, "lpVtbl") == 0);
+#assert(size_of(IThumbnailCaptureVtbl) == 8);
+#assert(align_of(IThumbnailCaptureVtbl) == 1);
+#assert(offset_of(IThumbnailCaptureVtbl, "CaptureThumbnail") == 0);
 #assert(size_of(BANDINFOSFB) == 48);
 #assert(align_of(BANDINFOSFB) == 8);
 #assert(offset_of(BANDINFOSFB, "dwMask") == 0);
@@ -12200,9 +12644,20 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IShellFolderBand) == 8);
 #assert(align_of(IShellFolderBand) == 1);
 #assert(offset_of(IShellFolderBand, "lpVtbl") == 0);
+#assert(size_of(IShellFolderBandVtbl) == 24);
+#assert(align_of(IShellFolderBandVtbl) == 1);
+#assert(offset_of(IShellFolderBandVtbl, "InitializeSFB") == 0);
+#assert(offset_of(IShellFolderBandVtbl, "SetBandInfoSFB") == 8);
+#assert(offset_of(IShellFolderBandVtbl, "GetBandInfoSFB") == 16);
 #assert(size_of(IDeskBarClient) == 8);
 #assert(align_of(IDeskBarClient) == 1);
 #assert(offset_of(IDeskBarClient, "lpVtbl") == 0);
+#assert(size_of(IDeskBarClientVtbl) == 32);
+#assert(align_of(IDeskBarClientVtbl) == 1);
+#assert(offset_of(IDeskBarClientVtbl, "SetDeskBarSite") == 0);
+#assert(offset_of(IDeskBarClientVtbl, "SetModeDBC") == 8);
+#assert(offset_of(IDeskBarClientVtbl, "UIActivateDBC") == 16);
+#assert(offset_of(IDeskBarClientVtbl, "GetSize") == 24);
 #assert(size_of(SHCOLUMNINFO) == 450);
 #assert(align_of(SHCOLUMNINFO) == 1);
 #assert(offset_of(SHCOLUMNINFO, "scid") == 0);
@@ -12227,6 +12682,14 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IColumnProvider) == 8);
 #assert(align_of(IColumnProvider) == 1);
 #assert(offset_of(IColumnProvider, "lpVtbl") == 0);
+#assert(size_of(IColumnProviderVtbl) == 48);
+#assert(align_of(IColumnProviderVtbl) == 1);
+#assert(offset_of(IColumnProviderVtbl, "QueryInterface") == 0);
+#assert(offset_of(IColumnProviderVtbl, "AddRef") == 8);
+#assert(offset_of(IColumnProviderVtbl, "Release") == 16);
+#assert(offset_of(IColumnProviderVtbl, "Initialize") == 24);
+#assert(offset_of(IColumnProviderVtbl, "GetColumnInfo") == 32);
+#assert(offset_of(IColumnProviderVtbl, "GetItemData") == 40);
 #assert(size_of(_NRESARRAY) == 56);
 #assert(align_of(_NRESARRAY) == 8);
 #assert(offset_of(_NRESARRAY, "cItems") == 0);
@@ -12293,9 +12756,16 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IShellChangeNotify) == 8);
 #assert(align_of(IShellChangeNotify) == 1);
 #assert(offset_of(IShellChangeNotify, "lpVtbl") == 0);
+#assert(size_of(IShellChangeNotifyVtbl) == 8);
+#assert(align_of(IShellChangeNotifyVtbl) == 1);
+#assert(offset_of(IShellChangeNotifyVtbl, "OnChange") == 0);
 #assert(size_of(IQueryInfo) == 8);
 #assert(align_of(IQueryInfo) == 1);
 #assert(offset_of(IQueryInfo, "lpVtbl") == 0);
+#assert(size_of(IQueryInfoVtbl) == 16);
+#assert(align_of(IQueryInfoVtbl) == 1);
+#assert(offset_of(IQueryInfoVtbl, "GetInfoTip") == 0);
+#assert(offset_of(IQueryInfoVtbl, "GetInfoFlags") == 8);
 #assert(size_of(SHARDAPPIDINFO) == 16);
 #assert(align_of(SHARDAPPIDINFO) == 1);
 #assert(offset_of(SHARDAPPIDINFO, "psi") == 0);
@@ -12345,6 +12815,9 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(offset_of(CABINETSTATE, "nVersion") == 2);
 #assert(offset_of(CABINETSTATE, "__bitfield") == 4);
 #assert(offset_of(CABINETSTATE, "fMenuEnumFilter") == 8);
+#assert(size_of(HPSXA__) == 4);
+#assert(align_of(HPSXA__) == 1);
+#assert(offset_of(HPSXA__, "unused") == 0);
 #assert(size_of(_openasinfo) == 24);
 #assert(align_of(_openasinfo) == 8);
 #assert(offset_of(_openasinfo, "pcszFile") == 0);
@@ -12353,6 +12826,9 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IDocViewSite) == 8);
 #assert(align_of(IDocViewSite) == 1);
 #assert(offset_of(IDocViewSite, "lpVtbl") == 0);
+#assert(size_of(IDocViewSiteVtbl) == 8);
+#assert(align_of(IDocViewSiteVtbl) == 1);
+#assert(offset_of(IDocViewSiteVtbl, "OnSetTitle") == 0);
 #assert(size_of(PROPPRG) == 658);
 #assert(align_of(PROPPRG) == 1);
 #assert(offset_of(PROPPRG, "flPrg") == 0);
@@ -12370,12 +12846,24 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IInitializeObject) == 8);
 #assert(align_of(IInitializeObject) == 1);
 #assert(offset_of(IInitializeObject, "lpVtbl") == 0);
+#assert(size_of(IInitializeObjectVtbl) == 8);
+#assert(align_of(IInitializeObjectVtbl) == 1);
+#assert(offset_of(IInitializeObjectVtbl, "Initialize") == 0);
 #assert(size_of(IBanneredBar) == 8);
 #assert(align_of(IBanneredBar) == 1);
 #assert(offset_of(IBanneredBar, "lpVtbl") == 0);
+#assert(size_of(IBanneredBarVtbl) == 32);
+#assert(align_of(IBanneredBarVtbl) == 1);
+#assert(offset_of(IBanneredBarVtbl, "SetIconSize") == 0);
+#assert(offset_of(IBanneredBarVtbl, "GetIconSize") == 8);
+#assert(offset_of(IBanneredBarVtbl, "SetBitmap") == 16);
+#assert(offset_of(IBanneredBarVtbl, "GetBitmap") == 24);
 #assert(size_of(IShellFolderViewCB) == 8);
 #assert(align_of(IShellFolderViewCB) == 1);
 #assert(offset_of(IShellFolderViewCB, "lpVtbl") == 0);
+#assert(size_of(IShellFolderViewCBVtbl) == 8);
+#assert(align_of(IShellFolderViewCBVtbl) == 1);
+#assert(offset_of(IShellFolderViewCBVtbl, "MessageSFVCB") == 0);
 #assert(size_of(_QCMINFO_IDMAP_PLACEMENT) == 8);
 #assert(align_of(_QCMINFO_IDMAP_PLACEMENT) == 4);
 #assert(offset_of(_QCMINFO_IDMAP_PLACEMENT, "id") == 0);
@@ -12420,6 +12908,36 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(IShellFolderView) == 8);
 #assert(align_of(IShellFolderView) == 8);
 #assert(offset_of(IShellFolderView, "lpVtbl") == 0);
+#assert(size_of(IShellFolderViewVtbl) == 224);
+#assert(align_of(IShellFolderViewVtbl) == 8);
+#assert(offset_of(IShellFolderViewVtbl, "Rearrange") == 0);
+#assert(offset_of(IShellFolderViewVtbl, "GetArrangeParam") == 8);
+#assert(offset_of(IShellFolderViewVtbl, "ArrangeGrid") == 16);
+#assert(offset_of(IShellFolderViewVtbl, "AutoArrange") == 24);
+#assert(offset_of(IShellFolderViewVtbl, "GetAutoArrange") == 32);
+#assert(offset_of(IShellFolderViewVtbl, "AddObject") == 40);
+#assert(offset_of(IShellFolderViewVtbl, "GetObjectA") == 48);
+#assert(offset_of(IShellFolderViewVtbl, "RemoveObject") == 56);
+#assert(offset_of(IShellFolderViewVtbl, "GetObjectCount") == 64);
+#assert(offset_of(IShellFolderViewVtbl, "SetObjectCount") == 72);
+#assert(offset_of(IShellFolderViewVtbl, "UpdateObject") == 80);
+#assert(offset_of(IShellFolderViewVtbl, "RefreshObject") == 88);
+#assert(offset_of(IShellFolderViewVtbl, "SetRedraw") == 96);
+#assert(offset_of(IShellFolderViewVtbl, "GetSelectedCount") == 104);
+#assert(offset_of(IShellFolderViewVtbl, "GetSelectedObjects") == 112);
+#assert(offset_of(IShellFolderViewVtbl, "IsDropOnSource") == 120);
+#assert(offset_of(IShellFolderViewVtbl, "GetDragPoint") == 128);
+#assert(offset_of(IShellFolderViewVtbl, "GetDropPoint") == 136);
+#assert(offset_of(IShellFolderViewVtbl, "MoveIcons") == 144);
+#assert(offset_of(IShellFolderViewVtbl, "SetItemPos") == 152);
+#assert(offset_of(IShellFolderViewVtbl, "IsBkDropTarget") == 160);
+#assert(offset_of(IShellFolderViewVtbl, "SetClipboard") == 168);
+#assert(offset_of(IShellFolderViewVtbl, "SetPoints") == 176);
+#assert(offset_of(IShellFolderViewVtbl, "GetItemSpacing") == 184);
+#assert(offset_of(IShellFolderViewVtbl, "SetCallback") == 192);
+#assert(offset_of(IShellFolderViewVtbl, "Select") == 200);
+#assert(offset_of(IShellFolderViewVtbl, "QuerySupport") == 208);
+#assert(offset_of(IShellFolderViewVtbl, "SetAutomationObject") == 216);
 #assert(size_of(_SFV_CREATE) == 32);
 #assert(align_of(_SFV_CREATE) == 8);
 #assert(offset_of(_SFV_CREATE, "cbSize") == 0);
@@ -12485,6 +13003,11 @@ GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #for
 #assert(size_of(INamedPropertyBag) == 8);
 #assert(align_of(INamedPropertyBag) == 1);
 #assert(offset_of(INamedPropertyBag, "lpVtbl") == 0);
+#assert(size_of(INamedPropertyBagVtbl) == 24);
+#assert(align_of(INamedPropertyBagVtbl) == 1);
+#assert(offset_of(INamedPropertyBagVtbl, "ReadPropertyNPB") == 0);
+#assert(offset_of(INamedPropertyBagVtbl, "WritePropertyNPB") == 8);
+#assert(offset_of(INamedPropertyBagVtbl, "RemovePropertyNPB") == 16);
 #assert(size_of(tagAAMENUFILENAME) == 16);
 #assert(align_of(tagAAMENUFILENAME) == 2);
 #assert(offset_of(tagAAMENUFILENAME, "cbTotal") == 0);
@@ -12979,471 +13502,3 @@ IShellItem_UUID :: "43826d1e-e718-42ee-bc55-a1e261c37bfe";
 IShellLinkA_UUID :: "000214ee-0000-0000-c000-000000000046";
 IContextMenuCB_UUID :: "3409e930-5a39-11d1-83fa-00a0c90dc849";
 IEnumPrivacyRecords_UUID :: "3050f844-98b5-11cf-bb82-00aa00bdce0b";
-
-IPrintDialogCallbackVtbl :: struct {
-    QueryInterface: (This: *IPrintDialogCallback, riid: *IID, ppvObj: *LPVOID) -> HRESULT #c_call #align 8;
-    AddRef: (This: *IPrintDialogCallback) -> u32 #c_call;
-    Release: (This: *IPrintDialogCallback) -> u32 #c_call;
-    InitDone: (This: *IPrintDialogCallback) -> HRESULT #c_call;
-    SelectionChange: (This: *IPrintDialogCallback) -> HRESULT #c_call;
-    HandleMessage: (This: *IPrintDialogCallback, hDlg: HWND, uMsg: u32, wParam: WPARAM, lParam: LPARAM, pResult: *LRESULT) -> HRESULT #c_call;
-}
-
-IPrintDialogServicesVtbl :: struct {
-    QueryInterface: (This: *IPrintDialogServices, riid: *IID, ppvObj: *LPVOID) -> HRESULT #c_call #align 8;
-    AddRef: (This: *IPrintDialogServices) -> u32 #c_call;
-    Release: (This: *IPrintDialogServices) -> u32 #c_call;
-    GetCurrentDevMode: (This: *IPrintDialogServices, pDevMode: LPDEVMODE, pcbSize: *u32) -> HRESULT #c_call;
-    GetCurrentPrinterName: (This: *IPrintDialogServices, pPrinterName: LPTSTR, pcchSize: *u32) -> HRESULT #c_call;
-    GetCurrentPortName: (This: *IPrintDialogServices, pPortName: LPTSTR, pcchSize: *u32) -> HRESULT #c_call;
-}
-
-IQueryAssociationsVtbl :: struct {
-    QueryInterface: (This: *IQueryAssociations, riid: *IID, ppv: **void) -> HRESULT #c_call #align 8;
-    AddRef: (This: *IQueryAssociations) -> u32 #c_call;
-    Release: (This: *IQueryAssociations) -> u32 #c_call;
-    Init: (This: *IQueryAssociations, flags: ASSOCF, pszAssoc: LPCWSTR, hkProgid: HKEY, hwnd: HWND) -> HRESULT #c_call;
-    GetString: (This: *IQueryAssociations, flags: ASSOCF, str: ASSOCSTR, pszExtra: LPCWSTR, pszOut: LPWSTR, pcchOut: *u32) -> HRESULT #c_call;
-    GetKey: (This: *IQueryAssociations, flags: ASSOCF, key: ASSOCKEY, pszExtra: LPCWSTR, phkeyOut: *HKEY) -> HRESULT #c_call;
-    GetData: (This: *IQueryAssociations, flags: ASSOCF, data: ASSOCDATA, pszExtra: LPCWSTR, pvOut: LPVOID, pcbOut: *u32) -> HRESULT #c_call;
-    GetEnum: (This: *IQueryAssociations, flags: ASSOCF, assocenum: ASSOCENUM, pszExtra: LPCWSTR, riid: *IID, ppvOut: *LPVOID) -> HRESULT #c_call;
-}
-
-IExtractIconAVtbl :: struct #no_padding {
-    GetIconLocation: (This: *IExtractIconA, uFlags: u32, pszIconFile: PSTR, cchMax: u32, piIndex: *s32, pwFlags: *u32) -> HRESULT #c_call #align 1;
-    Extract: (This: *IExtractIconA, pszFile: PCSTR, nIconIndex: u32, phiconLarge: *HICON, phiconSmall: *HICON, nIconSize: u32) -> HRESULT #c_call #align 1;
-}
-
-IExtractIconWVtbl :: struct #no_padding {
-    GetIconLocation: (This: *IExtractIconW, uFlags: u32, pszIconFile: PWSTR, cchMax: u32, piIndex: *s32, pwFlags: *u32) -> HRESULT #c_call #align 1;
-    Extract: (This: *IExtractIconW, pszFile: PCWSTR, nIconIndex: u32, phiconLarge: *HICON, phiconSmall: *HICON, nIconSize: u32) -> HRESULT #c_call #align 1;
-}
-
-IShellIconOverlayIdentifierVtbl :: struct #no_padding {
-    IsMemberOf: (This: *IShellIconOverlayIdentifier, pwszPath: PCWSTR, dwAttrib: u32) -> HRESULT #c_call #align 1;
-    GetOverlayInfo: (This: *IShellIconOverlayIdentifier, pwszIconFile: PWSTR, cchMax: s32, pIndex: *s32, pdwFlags: *u32) -> HRESULT #c_call #align 1;
-    GetPriority: (This: *IShellIconOverlayIdentifier, pIPriority: *s32) -> HRESULT #c_call #align 1;
-}
-
-IShellIconOverlayManagerVtbl :: struct #no_padding {
-    GetFileOverlayInfo: (This: *IShellIconOverlayManager, pwszPath: PCWSTR, dwAttrib: u32, pIndex: *s32, dwflags: u32) -> HRESULT #c_call #align 1;
-    GetReservedOverlayInfo: (This: *IShellIconOverlayManager, pwszPath: PCWSTR, dwAttrib: u32, pIndex: *s32, dwflags: u32, iReservedID: s32) -> HRESULT #c_call #align 1;
-    RefreshOverlayImages: (This: *IShellIconOverlayManager, dwFlags: u32) -> HRESULT #c_call #align 1;
-    LoadNonloadedOverlayIdentifiers: (This: *IShellIconOverlayManager) -> HRESULT #c_call #align 1;
-    OverlayIndexFromImageIndex: (This: *IShellIconOverlayManager, iImage: s32, piIndex: *s32, fAdd: WINBOOL) -> HRESULT #c_call #align 1;
-}
-
-IShellIconOverlayVtbl :: struct #no_padding {
-    GetOverlayIndex: (This: *IShellIconOverlay, pidl: LPCITEMIDLIST, pIndex: *s32) -> HRESULT #c_call #align 1;
-    GetOverlayIconIndex: (This: *IShellIconOverlay, pidl: LPCITEMIDLIST, pIconIndex: *s32) -> HRESULT #c_call #align 1;
-}
-
-IShellExecuteHookAVtbl :: struct #no_padding {
-    Execute: (This: *IShellExecuteHookA, pei: LPSHELLEXECUTEINFOA) -> HRESULT #c_call #align 1;
-}
-
-IShellExecuteHookWVtbl :: struct #no_padding {
-    Execute: (This: *IShellExecuteHookW, pei: LPSHELLEXECUTEINFOW) -> HRESULT #c_call #align 1;
-}
-
-IURLSearchHookVtbl :: struct #no_padding {
-    Translate: (This: *IURLSearchHook, pwszSearchURL: PWSTR, cchBufferSize: u32) -> HRESULT #c_call #align 1;
-}
-
-ISearchContextVtbl :: struct #no_padding {
-    GetSearchUrl: (This: *ISearchContext, pbstrSearchUrl: *BSTR) -> HRESULT #c_call #align 1;
-    GetSearchText: (This: *ISearchContext, pbstrSearchText: *BSTR) -> HRESULT #c_call #align 1;
-    GetSearchStyle: (This: *ISearchContext, pdwSearchStyle: *u32) -> HRESULT #c_call #align 1;
-}
-
-IURLSearchHook2Vtbl :: struct #no_padding {
-    TranslateWithSearchContext: (This: *IURLSearchHook2, pwszSearchURL: PWSTR, cchBufferSize: u32, pSearchContext: *ISearchContext) -> HRESULT #c_call #align 1;
-}
-
-INewShortcutHookAVtbl :: struct #no_padding {
-    QueryInterface: (This: *INewShortcutHookA, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
-    AddRef: (This: *INewShortcutHookA) -> u32 #c_call #align 1;
-    Release: (This: *INewShortcutHookA) -> u32 #c_call #align 1;
-    SetReferent: (This: *INewShortcutHookA, pcszReferent: PCSTR, hwnd: HWND) -> HRESULT #c_call #align 1;
-    GetReferent: (This: *INewShortcutHookA, pszReferent: PSTR, cchReferent: s32) -> HRESULT #c_call #align 1;
-    SetFolder: (This: *INewShortcutHookA, pcszFolder: PCSTR) -> HRESULT #c_call #align 1;
-    GetFolder: (This: *INewShortcutHookA, pszFolder: PSTR, cchFolder: s32) -> HRESULT #c_call #align 1;
-    GetName: (This: *INewShortcutHookA, pszName: PSTR, cchName: s32) -> HRESULT #c_call #align 1;
-    GetExtension: (This: *INewShortcutHookA, pszExtension: PSTR, cchExtension: s32) -> HRESULT #c_call #align 1;
-}
-
-INewShortcutHookWVtbl :: struct #no_padding {
-    QueryInterface: (This: *INewShortcutHookW, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
-    AddRef: (This: *INewShortcutHookW) -> u32 #c_call #align 1;
-    Release: (This: *INewShortcutHookW) -> u32 #c_call #align 1;
-    SetReferent: (This: *INewShortcutHookW, pcszReferent: PCWSTR, hwnd: HWND) -> HRESULT #c_call #align 1;
-    GetReferent: (This: *INewShortcutHookW, pszReferent: PWSTR, cchReferent: s32) -> HRESULT #c_call #align 1;
-    SetFolder: (This: *INewShortcutHookW, pcszFolder: PCWSTR) -> HRESULT #c_call #align 1;
-    GetFolder: (This: *INewShortcutHookW, pszFolder: PWSTR, cchFolder: s32) -> HRESULT #c_call #align 1;
-    GetName: (This: *INewShortcutHookW, pszName: PWSTR, cchName: s32) -> HRESULT #c_call #align 1;
-    GetExtension: (This: *INewShortcutHookW, pszExtension: PWSTR, cchExtension: s32) -> HRESULT #c_call #align 1;
-}
-
-ICopyHookAVtbl :: struct #no_padding {
-    CopyCallback: (This: *ICopyHookA, hwnd: HWND, wFunc: u32, wFlags: u32, pszSrcFile: PCSTR, dwSrcAttribs: u32, pszDestFile: PCSTR, dwDestAttribs: u32) -> u32 #c_call #align 1;
-}
-
-ICopyHookWVtbl :: struct #no_padding {
-    CopyCallback: (This: *ICopyHookW, hwnd: HWND, wFunc: u32, wFlags: u32, pszSrcFile: PCWSTR, dwSrcAttribs: u32, pszDestFile: PCWSTR, dwDestAttribs: u32) -> u32 #c_call #align 1;
-}
-
-IShellDetailsVtbl :: struct #no_padding {
-    GetDetailsOf: (This: *IShellDetails, pidl: LPCITEMIDLIST, iColumn: u32, pDetails: *SHELLDETAILS) -> HRESULT #c_call #align 1;
-    ColumnClick: (This: *IShellDetails, iColumn: u32) -> HRESULT #c_call #align 1;
-}
-
-IObjMgrVtbl :: struct #no_padding {
-    Append: (This: *IObjMgr, punk: *IUnknown) -> HRESULT #c_call #align 1;
-    Remove: (This: *IObjMgr, punk: *IUnknown) -> HRESULT #c_call #align 1;
-}
-
-ICurrentWorkingDirectoryVtbl :: struct #no_padding {
-    GetDirectory: (This: *ICurrentWorkingDirectory, pwzPath: PWSTR, cchSize: u32) -> HRESULT #c_call #align 1;
-    SetDirectory: (This: *ICurrentWorkingDirectory, pwzPath: PCWSTR) -> HRESULT #c_call #align 1;
-}
-
-IACListVtbl :: struct #no_padding {
-    Expand: (This: *IACList, pszExpand: PCWSTR) -> HRESULT #c_call #align 1;
-}
-
-IACList2Vtbl :: struct #no_padding {
-    SetOptions: (This: *IACList2, dwFlag: u32) -> HRESULT #c_call #align 1;
-    GetOptions: (This: *IACList2, pdwFlag: *u32) -> HRESULT #c_call #align 1;
-}
-
-IProgressDialogVtbl :: struct #no_padding {
-    StartProgressDialog: (This: *IProgressDialog, hwndParent: HWND, punkEnableModless: *IUnknown, dwFlags: u32, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
-    StopProgressDialog: (This: *IProgressDialog) -> HRESULT #c_call #align 1;
-    SetTitle: (This: *IProgressDialog, pwzTitle: PCWSTR) -> HRESULT #c_call #align 1;
-    SetAnimation: (This: *IProgressDialog, hInstAnimation: HINSTANCE, idAnimation: u32) -> HRESULT #c_call #align 1;
-    HasUserCancelled: (This: *IProgressDialog) -> WINBOOL #c_call #align 1;
-    SetProgress: (This: *IProgressDialog, dwCompleted: u32, dwTotal: u32) -> HRESULT #c_call #align 1;
-    SetProgress64: (This: *IProgressDialog, ullCompleted: u64, ullTotal: u64) -> HRESULT #c_call #align 1;
-    SetLine: (This: *IProgressDialog, dwLineNum: u32, pwzString: PCWSTR, fCompactPath: WINBOOL, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
-    SetCancelMsg: (This: *IProgressDialog, pwzCancelMsg: PCWSTR, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
-    Timer: (This: *IProgressDialog, dwTimerAction: u32, pvResevered: LPCVOID) -> HRESULT #c_call #align 1;
-}
-
-IDockingWindowSiteVtbl :: struct #no_padding {
-    GetBorderDW: (This: *IDockingWindowSite, punkObj: *IUnknown, prcBorder: *RECT) -> HRESULT #c_call #align 1;
-    RequestBorderSpaceDW: (This: *IDockingWindowSite, punkObj: *IUnknown, pbw: LPCBORDERWIDTHS) -> HRESULT #c_call #align 1;
-    SetBorderSpaceDW: (This: *IDockingWindowSite, punkObj: *IUnknown, pbw: LPCBORDERWIDTHS) -> HRESULT #c_call #align 1;
-}
-
-IDockingWindowFrameVtbl :: struct #no_padding {
-    AddToolbar: (This: *IDockingWindowFrame, punkSrc: *IUnknown, pwszItem: PCWSTR, dwAddFlags: u32) -> HRESULT #c_call #align 1;
-    RemoveToolbar: (This: *IDockingWindowFrame, punkSrc: *IUnknown, dwRemoveFlags: u32) -> HRESULT #c_call #align 1;
-    FindToolbar: (This: *IDockingWindowFrame, pwszItem: PCWSTR, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
-}
-
-IThumbnailCaptureVtbl :: struct #no_padding {
-    CaptureThumbnail: (This: *IThumbnailCapture, pMaxSize: *SIZE, pHTMLDoc2: *IUnknown, phbmThumbnail: *HBITMAP) -> HRESULT #c_call #align 1;
-}
-
-IShellFolderBandVtbl :: struct #no_padding {
-    InitializeSFB: (This: *IShellFolderBand, psf: *IShellFolder, pidl: LPCITEMIDLIST) -> HRESULT #c_call #align 1;
-    SetBandInfoSFB: (This: *IShellFolderBand, pbi: PBANDINFOSFB) -> HRESULT #c_call #align 1;
-    GetBandInfoSFB: (This: *IShellFolderBand, pbi: PBANDINFOSFB) -> HRESULT #c_call #align 1;
-}
-
-IDeskBarClientVtbl :: struct #no_padding {
-    SetDeskBarSite: (This: *IDeskBarClient, punkSite: *IUnknown) -> HRESULT #c_call #align 1;
-    SetModeDBC: (This: *IDeskBarClient, dwMode: u32) -> HRESULT #c_call #align 1;
-    UIActivateDBC: (This: *IDeskBarClient, dwState: u32) -> HRESULT #c_call #align 1;
-    GetSize: (This: *IDeskBarClient, dwWhich: u32, prc: LPRECT) -> HRESULT #c_call #align 1;
-}
-
-IColumnProviderVtbl :: struct #no_padding {
-    QueryInterface: (This: *IColumnProvider, riid: *IID, ppv: **void) -> HRESULT #c_call #align 1;
-    AddRef: (This: *IColumnProvider) -> u32 #c_call #align 1;
-    Release: (This: *IColumnProvider) -> u32 #c_call #align 1;
-    Initialize: (This: *IColumnProvider, psci: LPCSHCOLUMNINIT) -> HRESULT #c_call #align 1;
-    GetColumnInfo: (This: *IColumnProvider, dwIndex: u32, psci: *SHCOLUMNINFO) -> HRESULT #c_call #align 1;
-    GetItemData: (This: *IColumnProvider, pscid: LPCSHCOLUMNID, pscd: LPCSHCOLUMNDATA, pvarData: *VARIANT) -> HRESULT #c_call #align 1;
-}
-
-IShellChangeNotifyVtbl :: struct #no_padding {
-    OnChange: (This: *IShellChangeNotify, lEvent: s32, pidl1: LPCITEMIDLIST, pidl2: LPCITEMIDLIST) -> HRESULT #c_call #align 1;
-}
-
-IQueryInfoVtbl :: struct #no_padding {
-    GetInfoTip: (This: *IQueryInfo, dwFlags: u32, ppwszTip: *PWSTR) -> HRESULT #c_call #align 1;
-    GetInfoFlags: (This: *IQueryInfo, pdwFlags: *u32) -> HRESULT #c_call #align 1;
-}
-
-IDocViewSiteVtbl :: struct #no_padding {
-    OnSetTitle: (This: *IDocViewSite, pvTitle: *VARIANTARG) -> HRESULT #c_call #align 1;
-}
-
-IInitializeObjectVtbl :: struct #no_padding {
-    Initialize: (This: *IInitializeObject) -> HRESULT #c_call #align 1;
-}
-
-IBanneredBarVtbl :: struct #no_padding {
-    SetIconSize: (This: *IBanneredBar, iIcon: u32) -> HRESULT #c_call #align 1;
-    GetIconSize: (This: *IBanneredBar, piIcon: *u32) -> HRESULT #c_call #align 1;
-    SetBitmap: (This: *IBanneredBar, hBitmap: HBITMAP) -> HRESULT #c_call #align 1;
-    GetBitmap: (This: *IBanneredBar, phBitmap: *HBITMAP) -> HRESULT #c_call #align 1;
-}
-
-IShellFolderViewCBVtbl :: struct #no_padding {
-    MessageSFVCB: (This: *IShellFolderViewCB, uMsg: u32, wParam: WPARAM, lParam: LPARAM) -> HRESULT #c_call #align 1;
-}
-
-IShellFolderViewVtbl :: struct {
-    Rearrange: (This: *IShellFolderView, lParamSort: LPARAM) -> HRESULT #c_call #align 8;
-    GetArrangeParam: (This: *IShellFolderView, plParamSort: *LPARAM) -> HRESULT #c_call;
-    ArrangeGrid: (This: *IShellFolderView) -> HRESULT #c_call;
-    AutoArrange: (This: *IShellFolderView) -> HRESULT #c_call;
-    GetAutoArrange: (This: *IShellFolderView) -> HRESULT #c_call;
-    AddObject: (This: *IShellFolderView, pidl: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
-    GetObjectA: (This: *IShellFolderView, ppidl: *LPITEMIDLIST, uItem: u32) -> HRESULT #c_call;
-    RemoveObject: (This: *IShellFolderView, pidl: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
-    GetObjectCount: (This: *IShellFolderView, puCount: *u32) -> HRESULT #c_call;
-    SetObjectCount: (This: *IShellFolderView, uCount: u32, dwFlags: u32) -> HRESULT #c_call;
-    UpdateObject: (This: *IShellFolderView, pidlOld: LPITEMIDLIST, pidlNew: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
-    RefreshObject: (This: *IShellFolderView, pidl: LPITEMIDLIST, puItem: *u32) -> HRESULT #c_call;
-    SetRedraw: (This: *IShellFolderView, bRedraw: WINBOOL) -> HRESULT #c_call;
-    GetSelectedCount: (This: *IShellFolderView, puSelected: *u32) -> HRESULT #c_call;
-    GetSelectedObjects: (This: *IShellFolderView, pppidl: **LPCITEMIDLIST, puItems: *u32) -> HRESULT #c_call;
-    IsDropOnSource: (This: *IShellFolderView, pDropTarget: *IDropTarget) -> HRESULT #c_call;
-    GetDragPoint: (This: *IShellFolderView, ppt: *POINT) -> HRESULT #c_call;
-    GetDropPoint: (This: *IShellFolderView, ppt: *POINT) -> HRESULT #c_call;
-    MoveIcons: (This: *IShellFolderView, pDataObject: *IDataObject) -> HRESULT #c_call;
-    SetItemPos: (This: *IShellFolderView, pidl: LPCITEMIDLIST, ppt: *POINT) -> HRESULT #c_call;
-    IsBkDropTarget: (This: *IShellFolderView, pDropTarget: *IDropTarget) -> HRESULT #c_call;
-    SetClipboard: (This: *IShellFolderView, bMove: WINBOOL) -> HRESULT #c_call;
-    SetPoints: (This: *IShellFolderView, pDataObject: *IDataObject) -> HRESULT #c_call;
-    GetItemSpacing: (This: *IShellFolderView, pSpacing: *ITEMSPACING) -> HRESULT #c_call;
-    SetCallback: (This: *IShellFolderView, pNewCB: *IShellFolderViewCB, ppOldCB: **IShellFolderViewCB) -> HRESULT #c_call;
-    Select: (This: *IShellFolderView, dwFlags: u32) -> HRESULT #c_call;
-    QuerySupport: (This: *IShellFolderView, pdwSupport: *u32) -> HRESULT #c_call;
-    SetAutomationObject: (This: *IShellFolderView, pdisp: *IDispatch) -> HRESULT #c_call;
-}
-
-INamedPropertyBagVtbl :: struct #no_padding {
-    ReadPropertyNPB: (This: *INamedPropertyBag, pszBagname: PCWSTR, pszPropName: PCWSTR, pVar: *PROPVARIANT) -> HRESULT #c_call #align 1;
-    WritePropertyNPB: (This: *INamedPropertyBag, pszBagname: PCWSTR, pszPropName: PCWSTR, pVar: *PROPVARIANT) -> HRESULT #c_call #align 1;
-    RemovePropertyNPB: (This: *INamedPropertyBag, pszBagname: PCWSTR, pszPropName: PCWSTR) -> HRESULT #c_call #align 1;
-}
-
-#assert(size_of(IPrintDialogCallbackVtbl) == 48);
-#assert(align_of(IPrintDialogCallbackVtbl) == 8);
-#assert(offset_of(IPrintDialogCallbackVtbl, "QueryInterface") == 0);
-#assert(offset_of(IPrintDialogCallbackVtbl, "AddRef") == 8);
-#assert(offset_of(IPrintDialogCallbackVtbl, "Release") == 16);
-#assert(offset_of(IPrintDialogCallbackVtbl, "InitDone") == 24);
-#assert(offset_of(IPrintDialogCallbackVtbl, "SelectionChange") == 32);
-#assert(offset_of(IPrintDialogCallbackVtbl, "HandleMessage") == 40);
-#assert(size_of(IPrintDialogServicesVtbl) == 48);
-#assert(align_of(IPrintDialogServicesVtbl) == 8);
-#assert(offset_of(IPrintDialogServicesVtbl, "QueryInterface") == 0);
-#assert(offset_of(IPrintDialogServicesVtbl, "AddRef") == 8);
-#assert(offset_of(IPrintDialogServicesVtbl, "Release") == 16);
-#assert(offset_of(IPrintDialogServicesVtbl, "GetCurrentDevMode") == 24);
-#assert(offset_of(IPrintDialogServicesVtbl, "GetCurrentPrinterName") == 32);
-#assert(offset_of(IPrintDialogServicesVtbl, "GetCurrentPortName") == 40);
-#assert(size_of(IQueryAssociationsVtbl) == 64);
-#assert(align_of(IQueryAssociationsVtbl) == 8);
-#assert(offset_of(IQueryAssociationsVtbl, "QueryInterface") == 0);
-#assert(offset_of(IQueryAssociationsVtbl, "AddRef") == 8);
-#assert(offset_of(IQueryAssociationsVtbl, "Release") == 16);
-#assert(offset_of(IQueryAssociationsVtbl, "Init") == 24);
-#assert(offset_of(IQueryAssociationsVtbl, "GetString") == 32);
-#assert(offset_of(IQueryAssociationsVtbl, "GetKey") == 40);
-#assert(offset_of(IQueryAssociationsVtbl, "GetData") == 48);
-#assert(offset_of(IQueryAssociationsVtbl, "GetEnum") == 56);
-#assert(size_of(IExtractIconAVtbl) == 16);
-#assert(align_of(IExtractIconAVtbl) == 1);
-#assert(offset_of(IExtractIconAVtbl, "GetIconLocation") == 0);
-#assert(offset_of(IExtractIconAVtbl, "Extract") == 8);
-#assert(size_of(IExtractIconWVtbl) == 16);
-#assert(align_of(IExtractIconWVtbl) == 1);
-#assert(offset_of(IExtractIconWVtbl, "GetIconLocation") == 0);
-#assert(offset_of(IExtractIconWVtbl, "Extract") == 8);
-#assert(size_of(IShellIconOverlayIdentifierVtbl) == 24);
-#assert(align_of(IShellIconOverlayIdentifierVtbl) == 1);
-#assert(offset_of(IShellIconOverlayIdentifierVtbl, "IsMemberOf") == 0);
-#assert(offset_of(IShellIconOverlayIdentifierVtbl, "GetOverlayInfo") == 8);
-#assert(offset_of(IShellIconOverlayIdentifierVtbl, "GetPriority") == 16);
-#assert(size_of(IShellIconOverlayManagerVtbl) == 40);
-#assert(align_of(IShellIconOverlayManagerVtbl) == 1);
-#assert(offset_of(IShellIconOverlayManagerVtbl, "GetFileOverlayInfo") == 0);
-#assert(offset_of(IShellIconOverlayManagerVtbl, "GetReservedOverlayInfo") == 8);
-#assert(offset_of(IShellIconOverlayManagerVtbl, "RefreshOverlayImages") == 16);
-#assert(offset_of(IShellIconOverlayManagerVtbl, "LoadNonloadedOverlayIdentifiers") == 24);
-#assert(offset_of(IShellIconOverlayManagerVtbl, "OverlayIndexFromImageIndex") == 32);
-#assert(size_of(IShellIconOverlayVtbl) == 16);
-#assert(align_of(IShellIconOverlayVtbl) == 1);
-#assert(offset_of(IShellIconOverlayVtbl, "GetOverlayIndex") == 0);
-#assert(offset_of(IShellIconOverlayVtbl, "GetOverlayIconIndex") == 8);
-#assert(size_of(IShellExecuteHookAVtbl) == 8);
-#assert(align_of(IShellExecuteHookAVtbl) == 1);
-#assert(offset_of(IShellExecuteHookAVtbl, "Execute") == 0);
-#assert(size_of(IShellExecuteHookWVtbl) == 8);
-#assert(align_of(IShellExecuteHookWVtbl) == 1);
-#assert(offset_of(IShellExecuteHookWVtbl, "Execute") == 0);
-#assert(size_of(IURLSearchHookVtbl) == 8);
-#assert(align_of(IURLSearchHookVtbl) == 1);
-#assert(offset_of(IURLSearchHookVtbl, "Translate") == 0);
-#assert(size_of(ISearchContextVtbl) == 24);
-#assert(align_of(ISearchContextVtbl) == 1);
-#assert(offset_of(ISearchContextVtbl, "GetSearchUrl") == 0);
-#assert(offset_of(ISearchContextVtbl, "GetSearchText") == 8);
-#assert(offset_of(ISearchContextVtbl, "GetSearchStyle") == 16);
-#assert(size_of(IURLSearchHook2Vtbl) == 8);
-#assert(align_of(IURLSearchHook2Vtbl) == 1);
-#assert(offset_of(IURLSearchHook2Vtbl, "TranslateWithSearchContext") == 0);
-#assert(size_of(INewShortcutHookAVtbl) == 72);
-#assert(align_of(INewShortcutHookAVtbl) == 1);
-#assert(offset_of(INewShortcutHookAVtbl, "QueryInterface") == 0);
-#assert(offset_of(INewShortcutHookAVtbl, "AddRef") == 8);
-#assert(offset_of(INewShortcutHookAVtbl, "Release") == 16);
-#assert(offset_of(INewShortcutHookAVtbl, "SetReferent") == 24);
-#assert(offset_of(INewShortcutHookAVtbl, "GetReferent") == 32);
-#assert(offset_of(INewShortcutHookAVtbl, "SetFolder") == 40);
-#assert(offset_of(INewShortcutHookAVtbl, "GetFolder") == 48);
-#assert(offset_of(INewShortcutHookAVtbl, "GetName") == 56);
-#assert(offset_of(INewShortcutHookAVtbl, "GetExtension") == 64);
-#assert(size_of(INewShortcutHookWVtbl) == 72);
-#assert(align_of(INewShortcutHookWVtbl) == 1);
-#assert(offset_of(INewShortcutHookWVtbl, "QueryInterface") == 0);
-#assert(offset_of(INewShortcutHookWVtbl, "AddRef") == 8);
-#assert(offset_of(INewShortcutHookWVtbl, "Release") == 16);
-#assert(offset_of(INewShortcutHookWVtbl, "SetReferent") == 24);
-#assert(offset_of(INewShortcutHookWVtbl, "GetReferent") == 32);
-#assert(offset_of(INewShortcutHookWVtbl, "SetFolder") == 40);
-#assert(offset_of(INewShortcutHookWVtbl, "GetFolder") == 48);
-#assert(offset_of(INewShortcutHookWVtbl, "GetName") == 56);
-#assert(offset_of(INewShortcutHookWVtbl, "GetExtension") == 64);
-#assert(size_of(ICopyHookAVtbl) == 8);
-#assert(align_of(ICopyHookAVtbl) == 1);
-#assert(offset_of(ICopyHookAVtbl, "CopyCallback") == 0);
-#assert(size_of(ICopyHookWVtbl) == 8);
-#assert(align_of(ICopyHookWVtbl) == 1);
-#assert(offset_of(ICopyHookWVtbl, "CopyCallback") == 0);
-#assert(size_of(IShellDetailsVtbl) == 16);
-#assert(align_of(IShellDetailsVtbl) == 1);
-#assert(offset_of(IShellDetailsVtbl, "GetDetailsOf") == 0);
-#assert(offset_of(IShellDetailsVtbl, "ColumnClick") == 8);
-#assert(size_of(IObjMgrVtbl) == 16);
-#assert(align_of(IObjMgrVtbl) == 1);
-#assert(offset_of(IObjMgrVtbl, "Append") == 0);
-#assert(offset_of(IObjMgrVtbl, "Remove") == 8);
-#assert(size_of(ICurrentWorkingDirectoryVtbl) == 16);
-#assert(align_of(ICurrentWorkingDirectoryVtbl) == 1);
-#assert(offset_of(ICurrentWorkingDirectoryVtbl, "GetDirectory") == 0);
-#assert(offset_of(ICurrentWorkingDirectoryVtbl, "SetDirectory") == 8);
-#assert(size_of(IACListVtbl) == 8);
-#assert(align_of(IACListVtbl) == 1);
-#assert(offset_of(IACListVtbl, "Expand") == 0);
-#assert(size_of(IACList2Vtbl) == 16);
-#assert(align_of(IACList2Vtbl) == 1);
-#assert(offset_of(IACList2Vtbl, "SetOptions") == 0);
-#assert(offset_of(IACList2Vtbl, "GetOptions") == 8);
-#assert(size_of(IProgressDialogVtbl) == 80);
-#assert(align_of(IProgressDialogVtbl) == 1);
-#assert(offset_of(IProgressDialogVtbl, "StartProgressDialog") == 0);
-#assert(offset_of(IProgressDialogVtbl, "StopProgressDialog") == 8);
-#assert(offset_of(IProgressDialogVtbl, "SetTitle") == 16);
-#assert(offset_of(IProgressDialogVtbl, "SetAnimation") == 24);
-#assert(offset_of(IProgressDialogVtbl, "HasUserCancelled") == 32);
-#assert(offset_of(IProgressDialogVtbl, "SetProgress") == 40);
-#assert(offset_of(IProgressDialogVtbl, "SetProgress64") == 48);
-#assert(offset_of(IProgressDialogVtbl, "SetLine") == 56);
-#assert(offset_of(IProgressDialogVtbl, "SetCancelMsg") == 64);
-#assert(offset_of(IProgressDialogVtbl, "Timer") == 72);
-#assert(size_of(IDockingWindowSiteVtbl) == 24);
-#assert(align_of(IDockingWindowSiteVtbl) == 1);
-#assert(offset_of(IDockingWindowSiteVtbl, "GetBorderDW") == 0);
-#assert(offset_of(IDockingWindowSiteVtbl, "RequestBorderSpaceDW") == 8);
-#assert(offset_of(IDockingWindowSiteVtbl, "SetBorderSpaceDW") == 16);
-#assert(size_of(IDockingWindowFrameVtbl) == 24);
-#assert(align_of(IDockingWindowFrameVtbl) == 1);
-#assert(offset_of(IDockingWindowFrameVtbl, "AddToolbar") == 0);
-#assert(offset_of(IDockingWindowFrameVtbl, "RemoveToolbar") == 8);
-#assert(offset_of(IDockingWindowFrameVtbl, "FindToolbar") == 16);
-#assert(size_of(IThumbnailCaptureVtbl) == 8);
-#assert(align_of(IThumbnailCaptureVtbl) == 1);
-#assert(offset_of(IThumbnailCaptureVtbl, "CaptureThumbnail") == 0);
-#assert(size_of(IShellFolderBandVtbl) == 24);
-#assert(align_of(IShellFolderBandVtbl) == 1);
-#assert(offset_of(IShellFolderBandVtbl, "InitializeSFB") == 0);
-#assert(offset_of(IShellFolderBandVtbl, "SetBandInfoSFB") == 8);
-#assert(offset_of(IShellFolderBandVtbl, "GetBandInfoSFB") == 16);
-#assert(size_of(IDeskBarClientVtbl) == 32);
-#assert(align_of(IDeskBarClientVtbl) == 1);
-#assert(offset_of(IDeskBarClientVtbl, "SetDeskBarSite") == 0);
-#assert(offset_of(IDeskBarClientVtbl, "SetModeDBC") == 8);
-#assert(offset_of(IDeskBarClientVtbl, "UIActivateDBC") == 16);
-#assert(offset_of(IDeskBarClientVtbl, "GetSize") == 24);
-#assert(size_of(IColumnProviderVtbl) == 48);
-#assert(align_of(IColumnProviderVtbl) == 1);
-#assert(offset_of(IColumnProviderVtbl, "QueryInterface") == 0);
-#assert(offset_of(IColumnProviderVtbl, "AddRef") == 8);
-#assert(offset_of(IColumnProviderVtbl, "Release") == 16);
-#assert(offset_of(IColumnProviderVtbl, "Initialize") == 24);
-#assert(offset_of(IColumnProviderVtbl, "GetColumnInfo") == 32);
-#assert(offset_of(IColumnProviderVtbl, "GetItemData") == 40);
-#assert(size_of(IShellChangeNotifyVtbl) == 8);
-#assert(align_of(IShellChangeNotifyVtbl) == 1);
-#assert(offset_of(IShellChangeNotifyVtbl, "OnChange") == 0);
-#assert(size_of(IQueryInfoVtbl) == 16);
-#assert(align_of(IQueryInfoVtbl) == 1);
-#assert(offset_of(IQueryInfoVtbl, "GetInfoTip") == 0);
-#assert(offset_of(IQueryInfoVtbl, "GetInfoFlags") == 8);
-#assert(size_of(IDocViewSiteVtbl) == 8);
-#assert(align_of(IDocViewSiteVtbl) == 1);
-#assert(offset_of(IDocViewSiteVtbl, "OnSetTitle") == 0);
-#assert(size_of(IInitializeObjectVtbl) == 8);
-#assert(align_of(IInitializeObjectVtbl) == 1);
-#assert(offset_of(IInitializeObjectVtbl, "Initialize") == 0);
-#assert(size_of(IBanneredBarVtbl) == 32);
-#assert(align_of(IBanneredBarVtbl) == 1);
-#assert(offset_of(IBanneredBarVtbl, "SetIconSize") == 0);
-#assert(offset_of(IBanneredBarVtbl, "GetIconSize") == 8);
-#assert(offset_of(IBanneredBarVtbl, "SetBitmap") == 16);
-#assert(offset_of(IBanneredBarVtbl, "GetBitmap") == 24);
-#assert(size_of(IShellFolderViewCBVtbl) == 8);
-#assert(align_of(IShellFolderViewCBVtbl) == 1);
-#assert(offset_of(IShellFolderViewCBVtbl, "MessageSFVCB") == 0);
-#assert(size_of(IShellFolderViewVtbl) == 224);
-#assert(align_of(IShellFolderViewVtbl) == 8);
-#assert(offset_of(IShellFolderViewVtbl, "Rearrange") == 0);
-#assert(offset_of(IShellFolderViewVtbl, "GetArrangeParam") == 8);
-#assert(offset_of(IShellFolderViewVtbl, "ArrangeGrid") == 16);
-#assert(offset_of(IShellFolderViewVtbl, "AutoArrange") == 24);
-#assert(offset_of(IShellFolderViewVtbl, "GetAutoArrange") == 32);
-#assert(offset_of(IShellFolderViewVtbl, "AddObject") == 40);
-#assert(offset_of(IShellFolderViewVtbl, "GetObjectA") == 48);
-#assert(offset_of(IShellFolderViewVtbl, "RemoveObject") == 56);
-#assert(offset_of(IShellFolderViewVtbl, "GetObjectCount") == 64);
-#assert(offset_of(IShellFolderViewVtbl, "SetObjectCount") == 72);
-#assert(offset_of(IShellFolderViewVtbl, "UpdateObject") == 80);
-#assert(offset_of(IShellFolderViewVtbl, "RefreshObject") == 88);
-#assert(offset_of(IShellFolderViewVtbl, "SetRedraw") == 96);
-#assert(offset_of(IShellFolderViewVtbl, "GetSelectedCount") == 104);
-#assert(offset_of(IShellFolderViewVtbl, "GetSelectedObjects") == 112);
-#assert(offset_of(IShellFolderViewVtbl, "IsDropOnSource") == 120);
-#assert(offset_of(IShellFolderViewVtbl, "GetDragPoint") == 128);
-#assert(offset_of(IShellFolderViewVtbl, "GetDropPoint") == 136);
-#assert(offset_of(IShellFolderViewVtbl, "MoveIcons") == 144);
-#assert(offset_of(IShellFolderViewVtbl, "SetItemPos") == 152);
-#assert(offset_of(IShellFolderViewVtbl, "IsBkDropTarget") == 160);
-#assert(offset_of(IShellFolderViewVtbl, "SetClipboard") == 168);
-#assert(offset_of(IShellFolderViewVtbl, "SetPoints") == 176);
-#assert(offset_of(IShellFolderViewVtbl, "GetItemSpacing") == 184);
-#assert(offset_of(IShellFolderViewVtbl, "SetCallback") == 192);
-#assert(offset_of(IShellFolderViewVtbl, "Select") == 200);
-#assert(offset_of(IShellFolderViewVtbl, "QuerySupport") == 208);
-#assert(offset_of(IShellFolderViewVtbl, "SetAutomationObject") == 216);
-#assert(size_of(INamedPropertyBagVtbl) == 24);
-#assert(align_of(INamedPropertyBagVtbl) == 1);
-#assert(offset_of(INamedPropertyBagVtbl, "ReadPropertyNPB") == 0);
-#assert(offset_of(INamedPropertyBagVtbl, "WritePropertyNPB") == 8);
-#assert(offset_of(INamedPropertyBagVtbl, "RemovePropertyNPB") == 16);

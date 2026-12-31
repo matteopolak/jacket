@@ -4871,6 +4871,7 @@ dn_expand :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknow
 __res_randomid :: () -> u32 #c_call #foreign libc;
 __res_nameinquery :: (unknown0: *u8, unknown1: s32, unknown2: s32, unknown3: *u8, unknown4: *u8) -> s32 #c_call #foreign libc;
 __res_queriesmatch :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8) -> s32 #c_call #foreign libc;
+// Things involving a resolver context.
 __res_ninit :: (unknown0: res_state) -> s32 #c_call #foreign libc;
 __fp_resstat :: (unknown0: res_state, unknown1: *FILE) -> void #c_call #foreign libc;
 res_nquery :: (unknown0: res_state, unknown1: *u8, unknown2: s32, unknown3: s32, unknown4: *u8, unknown5: s32) -> s32 #c_call #foreign libc;

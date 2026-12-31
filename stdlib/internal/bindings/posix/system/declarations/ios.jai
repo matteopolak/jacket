@@ -2101,6 +2101,32 @@ fhandle :: struct {
 }
 
 fhandle_t :: fhandle;
+
+graftdmg_type_t :: enum u32 {
+    BOOT :: cast(u32) (1);
+    GRAFTDMG_CRYPTEX_BOOT :: BOOT;
+    PREBOOT :: cast(u32) (2);
+    GRAFTDMG_CRYPTEX_PREBOOT :: PREBOOT;
+    DOWNLEVEL :: cast(u32) (3);
+    GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
+    PDI_NONCE :: cast(u32) (6);
+    GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
+    EFFECTIVE_AP :: cast(u32) (7);
+    GRAFTDMG_CRYPTEX_EFFECTIVE_AP :: EFFECTIVE_AP;
+    MOBILE_ASSET :: cast(u32) (8);
+    GRAFTDMG_CRYPTEX_MOBILE_ASSET :: MOBILE_ASSET;
+    MAX :: cast(u32) (8);
+    GRAFTDMG_CRYPTEX_MAX :: MAX;
+}
+
+cryptex_auth_type_t :: enum u32 {
+    CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
+    CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
+    CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
+    CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
+    CRYPTEX_AUTH_MAX :: cast(u32) (8);
+}
+
 fhopen :: (unknown0: *fhandle, unknown1: s32) -> s32 #c_call #foreign libc;
 getfh :: (unknown0: *u8, unknown1: *fhandle_t) -> s32 #c_call #foreign libc;
 mount_ :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: *void) -> s32 #c_call #foreign libc "mount";

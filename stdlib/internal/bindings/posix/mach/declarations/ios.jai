@@ -2648,6 +2648,29 @@ vm_purgeable_info :: struct {
 
 vm_purgeable_info_t :: *vm_purgeable_info;
 
+virtual_memory_guard_exception_code_t :: enum u32 {
+    DEALLOC_GAP :: cast(u32) (1);
+    kGUARD_EXC_DEALLOC_GAP :: DEALLOC_GAP;
+    RECLAIM_COPYIO_FAILURE :: cast(u32) (2);
+    kGUARD_EXC_RECLAIM_COPYIO_FAILURE :: RECLAIM_COPYIO_FAILURE;
+    SEC_LOOKUP_DENIED :: cast(u32) (3);
+    kGUARD_EXC_SEC_LOOKUP_DENIED :: SEC_LOOKUP_DENIED;
+    RECLAIM_INDEX_FAILURE :: cast(u32) (4);
+    kGUARD_EXC_RECLAIM_INDEX_FAILURE :: RECLAIM_INDEX_FAILURE;
+    SEC_RANGE_DENIED :: cast(u32) (6);
+    kGUARD_EXC_SEC_RANGE_DENIED :: SEC_RANGE_DENIED;
+    SEC_ACCESS_FAULT :: cast(u32) (7);
+    kGUARD_EXC_SEC_ACCESS_FAULT :: SEC_ACCESS_FAULT;
+    RECLAIM_DEALLOCATE_FAILURE :: cast(u32) (8);
+    kGUARD_EXC_RECLAIM_DEALLOCATE_FAILURE :: RECLAIM_DEALLOCATE_FAILURE;
+    SEC_COPY_DENIED :: cast(u32) (16);
+    kGUARD_EXC_SEC_COPY_DENIED :: SEC_COPY_DENIED;
+    SEC_SHARING_DENIED :: cast(u32) (32);
+    kGUARD_EXC_SEC_SHARING_DENIED :: SEC_SHARING_DENIED;
+    SEC_ASYNC_ACCESS_FAULT :: cast(u32) (64);
+    kGUARD_EXC_SEC_ASYNC_ACCESS_FAULT :: SEC_ASYNC_ACCESS_FAULT;
+}
+
 time_value :: struct {
     seconds: s32 #align 4;
     microseconds: s32;

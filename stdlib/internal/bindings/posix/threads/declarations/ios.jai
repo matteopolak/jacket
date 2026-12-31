@@ -76,6 +76,7 @@ QOS_CLASS :: enum u32 {
     QOS_CLASS_UNSPECIFIED :: UNSPECIFIED;
 }
 
+qos_class_t :: u32;
 qos_class_self :: () -> qos_class_t #c_call #foreign libc;
 qos_class_main :: () -> qos_class_t #c_call #foreign libc;
 pthread_attr_set_qos_class_np :: (__attr: *pthread_attr_t, __qos_class: qos_class_t, __relative_priority: s32) -> s32 #c_call #foreign libc;
@@ -216,6 +217,14 @@ os_unfair_lock_trylock :: (lock: os_unfair_lock_t) -> bool #c_call #foreign libc
 os_unfair_lock_unlock :: (lock: os_unfair_lock_t) -> void #c_call #foreign libc;
 os_unfair_lock_assert_owner :: (lock: *os_unfair_lock) -> void #c_call #foreign libc;
 os_unfair_lock_assert_not_owner :: (lock: *os_unfair_lock) -> void #c_call #foreign libc;
+
+os_unfair_lock_flags_t :: enum u32 {
+    NONE :: cast(u32) (0);
+    OS_UNFAIR_LOCK_FLAG_NONE :: NONE;
+    ADAPTIVE_SPIN :: cast(u32) (262144);
+    OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN :: ADAPTIVE_SPIN;
+}
+
 os_unfair_lock_lock_with_flags :: (lock: os_unfair_lock_t, flags: os_unfair_lock_flags_t) -> void #c_call #foreign libc;
 
 #scope_file

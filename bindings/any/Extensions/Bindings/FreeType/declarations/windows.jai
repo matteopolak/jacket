@@ -1817,12 +1817,14 @@ FT_Mod_Err :: enum s32 {
  FT_Mod_Err_Sdf :: Sdf;
  HVF :: cast(s32) (0);
  FT_Mod_Err_HVF :: HVF;
+
  Max :: cast(s32) (1);
  FT_Mod_Err_Max :: Max;
 }
 FT_Err :: enum s32 {
  Ok :: cast(s32) (0);
  FT_Err_Ok :: Ok;
+
  Cannot_Open_Resource :: cast(s32) (1);
  FT_Err_Cannot_Open_Resource :: Cannot_Open_Resource;
  Unknown_File_Format :: cast(s32) (2);
@@ -1849,6 +1851,7 @@ FT_Err :: enum s32 {
  FT_Err_Missing_Property :: Missing_Property;
  Too_Many_References :: cast(s32) (13);
  FT_Err_Too_Many_References :: Too_Many_References;
+
  Invalid_Glyph_Index :: cast(s32) (16);
  FT_Err_Invalid_Glyph_Index :: Invalid_Glyph_Index;
  Invalid_Character_Code :: cast(s32) (17);
@@ -1867,6 +1870,7 @@ FT_Err :: enum s32 {
  FT_Err_Invalid_Pixel_Size :: Invalid_Pixel_Size;
  Invalid_SVG_Document :: cast(s32) (24);
  FT_Err_Invalid_SVG_Document :: Invalid_SVG_Document;
+
  Invalid_Handle :: cast(s32) (32);
  FT_Err_Invalid_Handle :: Invalid_Handle;
  Invalid_Library_Handle :: cast(s32) (33);
@@ -1885,14 +1889,17 @@ FT_Err :: enum s32 {
  FT_Err_Invalid_Cache_Handle :: Invalid_Cache_Handle;
  Invalid_Stream_Handle :: cast(s32) (40);
  FT_Err_Invalid_Stream_Handle :: Invalid_Stream_Handle;
+
  Too_Many_Drivers :: cast(s32) (48);
  FT_Err_Too_Many_Drivers :: Too_Many_Drivers;
  Too_Many_Extensions :: cast(s32) (49);
  FT_Err_Too_Many_Extensions :: Too_Many_Extensions;
+
  Out_Of_Memory :: cast(s32) (64);
  FT_Err_Out_Of_Memory :: Out_Of_Memory;
  Unlisted_Object :: cast(s32) (65);
  FT_Err_Unlisted_Object :: Unlisted_Object;
+
  Cannot_Open_Stream :: cast(s32) (81);
  FT_Err_Cannot_Open_Stream :: Cannot_Open_Stream;
  Invalid_Stream_Seek :: cast(s32) (82);
@@ -1909,6 +1916,7 @@ FT_Err :: enum s32 {
  FT_Err_Nested_Frame_Access :: Nested_Frame_Access;
  Invalid_Frame_Read :: cast(s32) (88);
  FT_Err_Invalid_Frame_Read :: Invalid_Frame_Read;
+
  Raster_Uninitialized :: cast(s32) (96);
  FT_Err_Raster_Uninitialized :: Raster_Uninitialized;
  Raster_Corrupted :: cast(s32) (97);
@@ -1917,8 +1925,10 @@ FT_Err :: enum s32 {
  FT_Err_Raster_Overflow :: Raster_Overflow;
  Raster_Negative_Height :: cast(s32) (99);
  FT_Err_Raster_Negative_Height :: Raster_Negative_Height;
+
  Too_Many_Caches :: cast(s32) (112);
  FT_Err_Too_Many_Caches :: Too_Many_Caches;
+
  Invalid_Opcode :: cast(s32) (128);
  FT_Err_Invalid_Opcode :: Invalid_Opcode;
  Too_Few_Arguments :: cast(s32) (129);
@@ -1981,6 +1991,7 @@ FT_Err :: enum s32 {
  FT_Err_Missing_Bitmap :: Missing_Bitmap;
  Missing_SVG_Hooks :: cast(s32) (158);
  FT_Err_Missing_SVG_Hooks :: Missing_SVG_Hooks;
+
  Syntax_Error :: cast(s32) (160);
  FT_Err_Syntax_Error :: Syntax_Error;
  Stack_Underflow :: cast(s32) (161);
@@ -1991,6 +2002,7 @@ FT_Err :: enum s32 {
  FT_Err_No_Unicode_Glyph_Name :: No_Unicode_Glyph_Name;
  Glyph_Too_Big :: cast(s32) (164);
  FT_Err_Glyph_Too_Big :: Glyph_Too_Big;
+
  Missing_Startfont_Field :: cast(s32) (176);
  FT_Err_Missing_Startfont_Field :: Missing_Startfont_Field;
  Missing_Font_Field :: cast(s32) (177);

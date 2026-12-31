@@ -4938,9 +4938,6 @@ __ftw_func_t :: #type (__filename: *u8, __status: *stat_t, __flag: s32) -> s32 #
 __ftw64_func_t :: #type (__filename: *u8, __status: *stat64_t, __flag: s32) -> s32 #c_call;
 __nftw_func_t :: #type (__filename: *u8, __status: *stat_t, __flag: s32, __info: *FTW_3) -> s32 #c_call;
 __nftw64_func_t :: #type (__filename: *u8, __status: *stat64_t, __flag: s32, __info: *FTW_3) -> s32 #c_call;
-gnu_dev_major :: (__dev: u64) -> u32 #c_call #foreign libc;
-gnu_dev_minor :: (__dev: u64) -> u32 #c_call #foreign libc;
-gnu_dev_makedev :: (__major: u32, __minor: u32) -> u64 #c_call #foreign libc;
 // Type of a printf specifier-handler function. STREAM is the FILE on which to write output. INFO
 // gives information about the format specification. ARGS is a vector of pointers to the argument
 // data; the number of pointers will be the number returned by the associated arginfo function for

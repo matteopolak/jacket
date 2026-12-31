@@ -1,11 +1,11 @@
 #scope_module
 
-// Sets `location` to the file, line and column where the cursor `cur` is spelled.
+// Sets `location` to the file, line and column of the cursor `cur`. A name that a macro makes is where the macro is used.
 //
 // Clears `location` first.
 fill_location :: (location: *Location, cur: CXCursor) {
     location.* = .{};
-    clang_getSpellingLocation(clang_getCursorLocation(cur), *location.file, *location.line, *location.column, null);
+    clang_getFileLocation(clang_getCursorLocation(cur), *location.file, *location.line, *location.column, null);
 }
 
 // Returns the alignment in bytes of `ty` as libclang reports it.

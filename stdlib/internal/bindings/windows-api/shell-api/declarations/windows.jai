@@ -195,6 +195,11 @@ NCM_GETADDRESS :: WM_USER + 1;
 NCM_SETALLOWTYPE :: WM_USER + 2;
 NCM_GETALLOWTYPE :: WM_USER + 3;
 NCM_DISPLAYERRORTIP :: WM_USER + 4;
+
+HDROP__ :: struct {
+    unused: s32 #align 4;
+}
+
 HDROP :: *HDROP__;
 DragQueryFileA :: (hDrop: HDROP, iFile: u32, lpszFile: LPSTR = null, cch: u32) -> u32 #c_call #foreign shell32;
 DragQueryFileW :: (hDrop: HDROP, iFile: u32, lpszFile: LPWSTR = null, cch: u32) -> u32 #c_call #foreign shell32;
@@ -695,6 +700,9 @@ SHGetDriveMedia :: (pszDrive: PCWSTR, pdwMediaContent: *u32) -> HRESULT #c_call 
 NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
+#assert(size_of(HDROP__) == 4);
+#assert(align_of(HDROP__) == 4);
+#assert(offset_of(HDROP__, "unused") == 0);
 #assert(size_of(_DRAGINFOA) == 32);
 #assert(align_of(_DRAGINFOA) == 8);
 #assert(offset_of(_DRAGINFOA, "uSize") == 0);

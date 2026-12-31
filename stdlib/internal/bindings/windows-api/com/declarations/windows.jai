@@ -458,6 +458,11 @@ tagServerInformation :: struct {
 
 ServerInformation :: tagServerInformation;
 PServerInformation :: *tagServerInformation;
+
+CO_MTA_USAGE_COOKIE__ :: struct {
+    unused: s32 #align 4;
+}
+
 CO_MTA_USAGE_COOKIE :: *CO_MTA_USAGE_COOKIE__;
 CreateStreamOnHGlobal :: (hGlobal: HGLOBAL = null, fDeleteOnRelease: WINBOOL, ppstm: *LPSTREAM) -> HRESULT #c_call #foreign ole32;
 GetHGlobalFromStream :: (pstm: LPSTREAM, phglobal: *HGLOBAL) -> HRESULT #c_call #foreign ole32;
@@ -3060,6 +3065,9 @@ DeriveAppContainerSidFromAppContainerName :: (pszAppContainerName: PCWSTR, ppsid
 #assert(offset_of(tagServerInformation, "dwServerPid") == 0);
 #assert(offset_of(tagServerInformation, "dwServerTid") == 4);
 #assert(offset_of(tagServerInformation, "ui64ServerAddress") == 8);
+#assert(size_of(CO_MTA_USAGE_COOKIE__) == 4);
+#assert(align_of(CO_MTA_USAGE_COOKIE__) == 4);
+#assert(offset_of(CO_MTA_USAGE_COOKIE__, "unused") == 0);
 #assert(size_of(tagPROPVARIANT) == 24);
 #assert(align_of(tagPROPVARIANT) == 8);
 #assert(size_of(IMallocSpy) == 8);

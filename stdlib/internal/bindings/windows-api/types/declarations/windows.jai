@@ -307,11 +307,6 @@ ARM_CACHE_ALIGNMENT_SIZE :: 128;
 
     PRTL_UMS_SCHEDULER_ENTRY_POINT :: #type (unknown0: RTL_UMS_SCHEDULER_REASON, unknown1: u64, unknown2: PVOID) -> void #c_call;
     GetFiberData :: () -> PVOID #c_call #foreign kernel32;
-
-    LPCONTEXT :: PCONTEXT;
-    _InterlockedAnd :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedOr :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
-    _InterlockedXor :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
 } else {
     SYSTEM_CACHE_ALIGNMENT_SIZE :: ARM_CACHE_ALIGNMENT_SIZE;
     PF_TEMPORAL_LEVEL_1 :: 0x0;
@@ -413,8 +408,6 @@ ARM_CACHE_ALIGNMENT_SIZE :: 128;
     PRTL_UMS_SCHEDULER_ENTRY_POINT :: #type RTL_UMS_SCHEDULER_ENTRY_POINT;
     GetFiberData :: () -> PVOID #c_call #foreign kernel32;
     __mingw_current_teb: *_TEB #elsewhere kernel32;
-
-    LPCONTEXT :: PCONTEXT;
 }
 
 PRAGMA_DEPRECATED_DDK :: 0x0;
@@ -5950,8 +5943,6 @@ using JOB_OBJECT_NET_RATE_CONTROL_FLAGS :: enum u32 {
     JOB_OBJECT_NET_RATE_CONTROL_VALID_FLAGS :: cast(u32) (7);
 }
 
-__C_ASSERT__ :: (unknown0: *[1] s32) -> void #c_call #foreign kernel32;
-
 JOBOBJECT_NET_RATE_CONTROL_INFORMATION :: struct {
     MaxBandwidth: DWORD64 #align 8;
     ControlFlags: JOB_OBJECT_NET_RATE_CONTROL_FLAGS;
@@ -10539,6 +10530,7 @@ _DEBUG_EVENT :: struct {
 
 DEBUG_EVENT :: _DEBUG_EVENT;
 LPDEBUG_EVENT :: *_DEBUG_EVENT;
+LPCONTEXT :: PCONTEXT;
 
 tagMSG :: struct {
     hwnd: HWND #align 8;
@@ -10553,91 +10545,6 @@ MSG :: tagMSG;
 PMSG :: *tagMSG;
 NPMSG :: *tagMSG;
 LPMSG :: *tagMSG;
-
-HTOUCHINPUT__ :: struct {
-    unused: s32 #align 4;
-}
-
-HSYNTHETICPOINTERDEVICE__ :: struct {
-    unused: s32 #align 4;
-}
-
-HRAWINPUT__ :: struct {
-    unused: s32 #align 4;
-}
-
-HGESTUREINFO__ :: struct {
-    unused: s32 #align 4;
-}
-
-HSAVEDUILANGUAGES__ :: struct {
-    unused: s32 #align 4;
-}
-
-HDRVR__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HWAVE__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HWAVEIN__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HWAVEOUT__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HMIDI__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HMIDIIN__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HMIDIOUT__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HMIDISTRM__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HMIXEROBJ__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HMIXER__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
-
-HDROP__ :: struct {
-    unused: s32 #align 4;
-}
-
-CO_MTA_USAGE_COOKIE__ :: struct {
-    unused: s32 #align 4;
-}
-
-SC_HANDLE__ :: struct {
-    unused: s32 #align 4;
-}
-
-SERVICE_STATUS_HANDLE__ :: struct {
-    unused: s32 #align 4;
-}
-
-HIMC__ :: struct {
-    unused: s32 #align 4;
-}
-
-HIMCC__ :: struct {
-    unused: s32 #align 4;
-}
-
 DEVPROPGUID :: GUID;
 DEVPROPID :: u32;
 
@@ -10647,10 +10554,6 @@ _DEVPROPKEY :: struct {
 }
 
 DEVPROPKEY :: _DEVPROPKEY;
-
-HPSXA__ :: struct #no_padding {
-    unused: s32 #align 1;
-}
 
 _PROFILEINFOA :: struct {
     dwSize: u32 #align 8;
@@ -13721,80 +13624,10 @@ _ACTIVATION_CONTEXT :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(tagMSG, "lParam") == 24);
 #assert(offset_of(tagMSG, "time") == 32);
 #assert(offset_of(tagMSG, "pt") == 36);
-#assert(size_of(HTOUCHINPUT__) == 4);
-#assert(align_of(HTOUCHINPUT__) == 4);
-#assert(offset_of(HTOUCHINPUT__, "unused") == 0);
-#assert(size_of(HSYNTHETICPOINTERDEVICE__) == 4);
-#assert(align_of(HSYNTHETICPOINTERDEVICE__) == 4);
-#assert(offset_of(HSYNTHETICPOINTERDEVICE__, "unused") == 0);
-#assert(size_of(HRAWINPUT__) == 4);
-#assert(align_of(HRAWINPUT__) == 4);
-#assert(offset_of(HRAWINPUT__, "unused") == 0);
-#assert(size_of(HGESTUREINFO__) == 4);
-#assert(align_of(HGESTUREINFO__) == 4);
-#assert(offset_of(HGESTUREINFO__, "unused") == 0);
-#assert(size_of(HSAVEDUILANGUAGES__) == 4);
-#assert(align_of(HSAVEDUILANGUAGES__) == 4);
-#assert(offset_of(HSAVEDUILANGUAGES__, "unused") == 0);
-#assert(size_of(HDRVR__) == 4);
-#assert(align_of(HDRVR__) == 1);
-#assert(offset_of(HDRVR__, "unused") == 0);
-#assert(size_of(HWAVE__) == 4);
-#assert(align_of(HWAVE__) == 1);
-#assert(offset_of(HWAVE__, "unused") == 0);
-#assert(size_of(HWAVEIN__) == 4);
-#assert(align_of(HWAVEIN__) == 1);
-#assert(offset_of(HWAVEIN__, "unused") == 0);
-#assert(size_of(HWAVEOUT__) == 4);
-#assert(align_of(HWAVEOUT__) == 1);
-#assert(offset_of(HWAVEOUT__, "unused") == 0);
-#assert(size_of(HMIDI__) == 4);
-#assert(align_of(HMIDI__) == 1);
-#assert(offset_of(HMIDI__, "unused") == 0);
-#assert(size_of(HMIDIIN__) == 4);
-#assert(align_of(HMIDIIN__) == 1);
-#assert(offset_of(HMIDIIN__, "unused") == 0);
-#assert(size_of(HMIDIOUT__) == 4);
-#assert(align_of(HMIDIOUT__) == 1);
-#assert(offset_of(HMIDIOUT__, "unused") == 0);
-#assert(size_of(HMIDISTRM__) == 4);
-#assert(align_of(HMIDISTRM__) == 1);
-#assert(offset_of(HMIDISTRM__, "unused") == 0);
-#assert(size_of(HMIXEROBJ__) == 4);
-#assert(align_of(HMIXEROBJ__) == 1);
-#assert(offset_of(HMIXEROBJ__, "unused") == 0);
-#assert(size_of(HMIXER__) == 4);
-#assert(align_of(HMIXER__) == 1);
-#assert(offset_of(HMIXER__, "unused") == 0);
-#assert(size_of(HDROP__) == 4);
-#assert(align_of(HDROP__) == 4);
-#assert(offset_of(HDROP__, "unused") == 0);
-#assert(size_of(CO_MTA_USAGE_COOKIE__) == 4);
-#assert(align_of(CO_MTA_USAGE_COOKIE__) == 4);
-#assert(offset_of(CO_MTA_USAGE_COOKIE__, "unused") == 0);
-
-#assert(size_of(SC_HANDLE__) == 4);
-#assert(align_of(SC_HANDLE__) == 4);
-#assert(offset_of(SC_HANDLE__, "unused") == 0);
-#assert(size_of(SERVICE_STATUS_HANDLE__) == 4);
-#assert(align_of(SERVICE_STATUS_HANDLE__) == 4);
-#assert(offset_of(SERVICE_STATUS_HANDLE__, "unused") == 0);
-#assert(size_of(HIMC__) == 4);
-#assert(align_of(HIMC__) == 4);
-#assert(offset_of(HIMC__, "unused") == 0);
-#assert(size_of(HIMCC__) == 4);
-#assert(align_of(HIMCC__) == 4);
-#assert(offset_of(HIMCC__, "unused") == 0);
-
 #assert(size_of(_DEVPROPKEY) == 20);
 #assert(align_of(_DEVPROPKEY) == 4);
 #assert(offset_of(_DEVPROPKEY, "fmtid") == 0);
 #assert(offset_of(_DEVPROPKEY, "pid") == 16);
-
-#assert(size_of(HPSXA__) == 4);
-#assert(align_of(HPSXA__) == 1);
-#assert(offset_of(HPSXA__, "unused") == 0);
-
 #assert(size_of(_PROFILEINFOA) == 56);
 #assert(align_of(_PROFILEINFOA) == 8);
 #assert(offset_of(_PROFILEINFOA, "dwSize") == 0);

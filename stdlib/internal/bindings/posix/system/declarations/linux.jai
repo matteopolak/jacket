@@ -6042,6 +6042,9 @@ __bb_head: *__bb #elsewhere libc;
 
 // Clean up profiling and write out gmon.out.
 _mcleanup :: () -> void #c_call #foreign libc;
+gnu_dev_major :: (__dev: u64) -> u32 #c_call #foreign libc;
+gnu_dev_minor :: (__dev: u64) -> u32 #c_call #foreign libc;
+gnu_dev_makedev :: (__major: u32, __minor: u32) -> u64 #c_call #foreign libc;
 tss_t :: u32;
 tss_dtor_t :: #type (unknown0: *void) -> void #c_call;
 thrd_start_t :: #type (unknown0: *void) -> s32 #c_call;

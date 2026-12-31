@@ -3680,6 +3680,9 @@ LPOFSTRUCT :: *_OFSTRUCT;
 POFSTRUCT :: *_OFSTRUCT;
 
 #if CPU == .X64 {
+    _InterlockedAnd :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedOr :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
+    _InterlockedXor :: (Destination: *s32, Value: s32) -> s32 #c_call #foreign kernel32;
     _InterlockedAnd8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
     _InterlockedOr8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
     _InterlockedXor8 :: (Destination: *u8, Value: u8) -> u8 #c_call #foreign kernel32;
@@ -5256,6 +5259,11 @@ GetFileMUIPath :: (dwFlags: u32, pcwszFilePath: PCWSTR, pwszLanguage: PWSTR = nu
 GetUILanguageInfo :: (dwFlags: u32, pwmszLanguage: PCZZWSTR, pwszFallbackLanguages: PZZWSTR = null, pcchFallbackLanguages: PDWORD = null, pAttributes: PDWORD) -> WINBOOL #c_call #foreign kernel32;
 NotifyUILanguageChange :: (dwFlags: u32, pcwstrNewLanguage: PCWSTR = null, pcwstrPreviousLanguage: PCWSTR = null, dwReserved: u32, pdwStatusRtrn: PDWORD = null) -> WINBOOL #c_call #foreign kernel32;
 EnumSystemGeoNames :: (geoClass: GEOCLASS, geoEnumProc: GEO_ENUMNAMEPROC, data: LPARAM) -> WINBOOL #c_call #foreign kernel32;
+
+HSAVEDUILANGUAGES__ :: struct {
+    unused: s32 #align 4;
+}
+
 HSAVEDUILANGUAGES :: *HSAVEDUILANGUAGES__;
 SetThreadPreferredUILanguages2 :: (flags: u32, languages: PCZZWSTR = null, numLanguagesSet: PULONG = null, snapshot: *HSAVEDUILANGUAGES = null) -> WINBOOL #c_call #foreign kernel32;
 RestoreThreadPreferredUILanguages :: (snapshot: HSAVEDUILANGUAGES) -> void #c_call #foreign kernel32;
@@ -9259,6 +9267,9 @@ ConvertSecurityDescriptorToStringSecurityDescriptorW :: (SecurityDescriptor: PSE
 #assert(offset_of(_FILEMUIINFO, "dwTypeIDMUIOffset") == 64);
 #assert(offset_of(_FILEMUIINFO, "dwTypeNameMUIOffset") == 68);
 #assert(offset_of(_FILEMUIINFO, "abBuffer") == 72);
+#assert(size_of(HSAVEDUILANGUAGES__) == 4);
+#assert(align_of(HSAVEDUILANGUAGES__) == 4);
+#assert(offset_of(HSAVEDUILANGUAGES__, "unused") == 0);
 #assert(size_of(_COORD) == 4);
 #assert(align_of(_COORD) == 2);
 #assert(offset_of(_COORD, "X") == 0);

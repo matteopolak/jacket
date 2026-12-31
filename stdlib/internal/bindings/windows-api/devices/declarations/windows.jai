@@ -1266,13 +1266,33 @@ mmtime_tag :: struct #no_padding {
 }
 
 LPMMTIME :: *mmtime_tag;
+
+HDRVR__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HDRVR :: *HDRVR__;
 sndPlaySoundA :: (pszSound: LPCSTR = null, fuSound: u32) -> WINBOOL #c_call #foreign winmm;
 sndPlaySoundW :: (pszSound: LPCWSTR = null, fuSound: u32) -> WINBOOL #c_call #foreign winmm;
 PlaySoundA :: (pszSound: LPCSTR = null, hmod: HMODULE = null, fdwSound: u32) -> WINBOOL #c_call #foreign winmm;
 PlaySoundW :: (pszSound: LPCWSTR = null, hmod: HMODULE = null, fdwSound: u32) -> WINBOOL #c_call #foreign winmm;
+
+HWAVE__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HWAVE :: *HWAVE__;
+
+HWAVEIN__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HWAVEIN :: *HWAVEIN__;
+
+HWAVEOUT__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HWAVEOUT :: *HWAVEOUT__;
 LPHWAVEIN :: *HWAVEIN;
 LPHWAVEOUT :: *HWAVEOUT;
@@ -1524,9 +1544,29 @@ waveInReset :: (hwi: HWAVEIN) -> MMRESULT #c_call #foreign winmm;
 waveInGetPosition :: (hwi: HWAVEIN, pmmt: LPMMTIME, cbmmt: u32) -> MMRESULT #c_call #foreign winmm;
 waveInGetID :: (hwi: HWAVEIN, puDeviceID: LPUINT) -> MMRESULT #c_call #foreign winmm;
 waveInMessage :: (hwi: HWAVEIN = null, uMsg: u32, dw1: u64, dw2: u64) -> MMRESULT #c_call #foreign winmm;
+
+HMIDI__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HMIDI :: *HMIDI__;
+
+HMIDIIN__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HMIDIIN :: *HMIDIIN__;
+
+HMIDIOUT__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HMIDIOUT :: *HMIDIOUT__;
+
+HMIDISTRM__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HMIDISTRM :: *HMIDISTRM__;
 LPHMIDI :: *HMIDI;
 LPHMIDIIN :: *HMIDIIN;
@@ -1859,8 +1899,18 @@ auxGetDevCapsW :: (uDeviceID: u64, pac: LPAUXCAPSW, cbac: u32) -> MMRESULT #c_ca
 auxSetVolume :: (uDeviceID: u32, dwVolume: u32) -> MMRESULT #c_call #foreign winmm;
 auxGetVolume :: (uDeviceID: u32, pdwVolume: LPDWORD) -> MMRESULT #c_call #foreign winmm;
 auxOutMessage :: (uDeviceID: u32, uMsg: u32, dw1: u64, dw2: u64) -> MMRESULT #c_call #foreign winmm;
+
+HMIXEROBJ__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HMIXEROBJ :: *HMIXEROBJ__;
 LPHMIXEROBJ :: *HMIXEROBJ;
+
+HMIXER__ :: struct #no_padding {
+    unused: s32 #align 1;
+}
+
 HMIXER :: *HMIXER__;
 LPHMIXER :: *HMIXER;
 mixerGetNumDevs :: () -> u32 #c_call #foreign winmm;
@@ -3605,6 +3655,18 @@ XInputGetStateEx :: (unknown0: u32, unknown1: *XINPUT_STATE) -> u32 #c_call #for
 #assert(align_of(mmtime_tag) == 1);
 #assert(offset_of(mmtime_tag, "wType") == 0);
 #assert(offset_of(mmtime_tag, "u") == 4);
+#assert(size_of(HDRVR__) == 4);
+#assert(align_of(HDRVR__) == 1);
+#assert(offset_of(HDRVR__, "unused") == 0);
+#assert(size_of(HWAVE__) == 4);
+#assert(align_of(HWAVE__) == 1);
+#assert(offset_of(HWAVE__, "unused") == 0);
+#assert(size_of(HWAVEIN__) == 4);
+#assert(align_of(HWAVEIN__) == 1);
+#assert(offset_of(HWAVEIN__, "unused") == 0);
+#assert(size_of(HWAVEOUT__) == 4);
+#assert(align_of(HWAVEOUT__) == 1);
+#assert(offset_of(HWAVEOUT__, "unused") == 0);
 #assert(size_of(wavehdr_tag) == 48);
 #assert(align_of(wavehdr_tag) == 1);
 #assert(offset_of(wavehdr_tag, "lpData") == 0);
@@ -3723,6 +3785,18 @@ XInputGetStateEx :: (unknown0: u32, unknown1: *XINPUT_STATE) -> u32 #c_call #for
 #assert(offset_of(tWAVEFORMATEX, "nBlockAlign") == 12);
 #assert(offset_of(tWAVEFORMATEX, "wBitsPerSample") == 14);
 #assert(offset_of(tWAVEFORMATEX, "cbSize") == 16);
+#assert(size_of(HMIDI__) == 4);
+#assert(align_of(HMIDI__) == 1);
+#assert(offset_of(HMIDI__, "unused") == 0);
+#assert(size_of(HMIDIIN__) == 4);
+#assert(align_of(HMIDIIN__) == 1);
+#assert(offset_of(HMIDIIN__, "unused") == 0);
+#assert(size_of(HMIDIOUT__) == 4);
+#assert(align_of(HMIDIOUT__) == 1);
+#assert(offset_of(HMIDIOUT__, "unused") == 0);
+#assert(size_of(HMIDISTRM__) == 4);
+#assert(align_of(HMIDISTRM__) == 1);
+#assert(offset_of(HMIDISTRM__, "unused") == 0);
 #assert(size_of(tagMIDIOUTCAPSA) == 52);
 #assert(align_of(tagMIDIOUTCAPSA) == 1);
 #assert(offset_of(tagMIDIOUTCAPSA, "wMid") == 0);
@@ -3879,6 +3953,12 @@ XInputGetStateEx :: (unknown0: u32, unknown1: *XINPUT_STATE) -> u32 #c_call #for
 #assert(offset_of(tagAUXCAPS2W, "ManufacturerGuid") == 80);
 #assert(offset_of(tagAUXCAPS2W, "ProductGuid") == 96);
 #assert(offset_of(tagAUXCAPS2W, "NameGuid") == 112);
+#assert(size_of(HMIXEROBJ__) == 4);
+#assert(align_of(HMIXEROBJ__) == 1);
+#assert(offset_of(HMIXEROBJ__, "unused") == 0);
+#assert(size_of(HMIXER__) == 4);
+#assert(align_of(HMIXER__) == 1);
+#assert(offset_of(HMIXER__, "unused") == 0);
 #assert(size_of(tagMIXERCAPSA) == 48);
 #assert(align_of(tagMIXERCAPSA) == 1);
 #assert(offset_of(tagMIXERCAPSA, "wMid") == 0);

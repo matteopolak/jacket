@@ -113,18 +113,31 @@ rpmalloc_interface_t :: struct {
     error_callback: (message: *u8) -> void #c_call;
 }
 
+// Initialize allocator
 rpmalloc_initialize :: (memory_interface: *rpmalloc_interface_t) -> s32 #c_call #foreign librpmalloc2 "rp2_rpmalloc_initialize";
+// Finalize allocator
 rpmalloc_finalize :: () -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_finalize";
+// Initialize allocator for calling thread
 rpmalloc_thread_initialize :: () -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_thread_initialize";
+// Finalize allocator for calling thread
 rpmalloc_thread_finalize :: () -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_thread_finalize";
+// Perform deferred deallocations pending for the calling thread heap
 rpmalloc_thread_collect :: () -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_thread_collect";
+// Query if allocator is initialized for calling thread
 rpmalloc_is_thread_initialized :: () -> s32 #c_call #foreign librpmalloc2 "rp2_rpmalloc_is_thread_initialized";
+// Get per-thread statistics
 rpmalloc_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_thread_statistics";
+// Get global statistics
 rpmalloc_global_statistics :: (stats: *rpmalloc_global_statistics_t) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_global_statistics";
+// Dump all statistics in human readable format to file (should be a FILE*)
 rpmalloc_dump_statistics :: (file: *void) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_dump_statistics";
+// Allocate a memory block of at least the given size
 rpmalloc :: (size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rpmalloc";
+// Allocate a zero initialized memory block of at least the given size
 rpzalloc :: (size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rpzalloc";
+// Allocate a memory block of at least the given size and zero initialize it
 rpcalloc :: (num: u64, size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rpcalloc";
+// Reallocate the given block to at least the given size
 rprealloc :: (ptr: *void, size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rprealloc";
 // Reallocate the given block to at least the given size and alignment, with optional control flags
 // (see [RPMALLOC_NO_PRESERVE]). Alignment must be a power of two and a multiple of sizeof(void*),
@@ -146,8 +159,11 @@ rpmemalign :: (alignment: u64, size: u64) -> *void #c_call #foreign librpmalloc2
 // Allocate a memory block of at least the given size and alignment. Alignment must be a power of
 // two and a multiple of sizeof(void*), and should ideally be less than memory page size.
 rpposix_memalign :: (memptr: **void, alignment: u64, size: u64) -> s32 #c_call #foreign librpmalloc2 "rp2_rpposix_memalign";
+// Free the given memory block
 rpfree :: (ptr: *void) -> void #c_call #foreign librpmalloc2 "rp2_rpfree";
+// Query the usable size of the given memory block (from given pointer to the end of block)
 rpmalloc_usable_size :: (ptr: *void) -> u64 #c_call #foreign librpmalloc2 "rp2_rpmalloc_usable_size";
+// Dummy empty function for forcing linker symbol inclusion
 rpmalloc_linker_reference :: () -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_linker_reference";
 heap_t :: struct {} // Native incomplete type; pointers only.
 // Heap type
@@ -160,6 +176,7 @@ rpmalloc_heap_acquire :: () -> *rpmalloc_heap_t #c_call #foreign librpmalloc2 "r
 // before destroying the heap). Releasing a heap will enable it to be reused by other threads. Safe
 // to pass a null pointer.
 rpmalloc_heap_release :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_release";
+// Allocate a memory block of at least the given size using the given heap.
 rpmalloc_heap_alloc :: (heap: *rpmalloc_heap_t, size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_alloc";
 // Allocate a memory block of at least the given size using the given heap. The returned block will
 // have the requested alignment. Alignment must be a power of two and a multiple of sizeof(void*),
@@ -169,6 +186,7 @@ rpmalloc_heap_aligned_alloc :: (heap: *rpmalloc_heap_t, alignment: u64, size: u6
 // returned block will have the requested alignment. Alignment must be a power of two and a multiple
 // of sizeof(void*), and should ideally be less than memory page size.
 rpmalloc_heap_aligned_zalloc :: (heap: *rpmalloc_heap_t, alignment: u64, size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_aligned_zalloc";
+// Allocate a memory block of at least the given size using the given heap and zero initialize it.
 rpmalloc_heap_calloc :: (heap: *rpmalloc_heap_t, num: u64, size: u64) -> *void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_calloc";
 // Allocate a memory block of at least the given size using the given heap and zero initialize it.
 // The returned block will have the requested alignment. Alignment must either be zero, or a power
@@ -185,6 +203,7 @@ rpmalloc_heap_aligned_realloc :: (heap: *rpmalloc_heap_t, ptr: *void, alignment:
 // Free the given memory block from the given heap. The memory block MUST be allocated by the same
 // heap given to this function.
 rpmalloc_heap_free :: (heap: *rpmalloc_heap_t, ptr: *void) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_free";
+// Free all memory allocated by the heap
 rpmalloc_heap_free_all :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_free_all";
 
 rpmalloc_heap_statistics_t :: struct {
@@ -196,11 +215,13 @@ rpmalloc_heap_statistics_t :: struct {
     mapped_size: u64;
 }
 
+// Get heap statistics (if enabled in build)
 rpmalloc_heap_statistics :: (heap: *rpmalloc_heap_t) -> rpmalloc_heap_statistics_t #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_statistics";
 // Set the given heap as the current heap for the calling thread. A heap MUST only be current heap
 // for a single thread, a heap can never be shared between multiple threads. The previous current
 // heap for the calling thread is released to be reused by other threads.
 rpmalloc_heap_thread_set_current :: (heap: *rpmalloc_heap_t) -> void #c_call #foreign librpmalloc2 "rp2_rpmalloc_heap_thread_set_current";
+// Returns which heap the given pointer is allocated on
 rpmalloc_get_heap_for_ptr :: (ptr: *void) -> *rpmalloc_heap_t #c_call #foreign librpmalloc2 "rp2_rpmalloc_get_heap_for_ptr";
 
 #scope_file
