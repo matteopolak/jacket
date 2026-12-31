@@ -448,10 +448,15 @@ impl Search<'_, '_> {
                 }
             };
 
+            let ty = resolver.place_type(here);
+            // The pointer itself is stored here, or the string or the array that has it.
+            let last = member.is_none()
+                || matches!(rest[1..], [Step::Deref, ..])
+                    && ty.is_some_and(|ty| resolver.is_descriptor(ty));
+
             // Of a variable that is stored to as a whole and in part, nothing here says which
             // came last. Only the last member counts besides the whole.
-            if member.is_none() || here == root || !whole {
-                let ty = resolver.place_type(here);
+            if last || here == root || !whole {
                 let to = &rest[usize::from(member.is_none())..];
 
                 for source in resolver.writes.get(&here).into_iter().flatten() {

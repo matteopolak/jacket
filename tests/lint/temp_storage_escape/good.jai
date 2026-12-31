@@ -65,11 +65,30 @@ checked :: (id: int) -> Check {
     return check;
 }
 
+first_check :: (id: int) -> bool, Check {
+    return id > 0, .{ status = id };
+}
+
+// So does one that is changed after a call returned it.
+rechecked :: (id: int) -> bool, Check {
+    ok, check := first_check(id);
+
+    if !ok {
+        check.detail = describe(id);
+
+        return false, check;
+    }
+
+    return true, check;
+}
+
 main :: () {
     entry: Entry;
 
     set_label(1);
     rename(*entry, 2);
     register(3);
-    print("% % % % % % %\n", current_label, entry.name, registry.count, describe(4), owned(5), local_only(6), checked(7));
+    ok, check := rechecked(8);
+
+    print("% % % % % % % % %\n", current_label, entry.name, registry.count, describe(4), owned(5), local_only(6), checked(7), ok, check);
 }
