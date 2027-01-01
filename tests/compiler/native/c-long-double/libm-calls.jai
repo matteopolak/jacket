@@ -61,11 +61,11 @@ main :: () {
 
     // jailint: allow(neg_cmp_float): NaN unordered comparisons are the behavior under test.
     assert(nan != nan && !(nan == nan) && !(nan < one) && !(nan >= one));
-    // Implicit conversions follow float64's: small integers, float32 and literals.
+    // Conversions follow float64's: an integer operand, float32 and literals convert by themselves.
     small_int: s8 = -5;
     unsigned32: u32 = 7;
     single: float32 = 1.5;
-    sum: Long_Double = small_int;
+    sum := cast(Long_Double) small_int;
     sum += unsigned32;
     sum += single;
     assert(sum == 3.5 && cast(s16) sum == 3 && cast(float32) sum == 3.5);

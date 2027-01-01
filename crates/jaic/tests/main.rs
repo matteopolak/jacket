@@ -160,6 +160,8 @@ mod insert_site;
 mod inserted_float_locals;
 #[path = "integer_constant_arithmetic.rs"]
 mod integer_constant_arithmetic;
+#[path = "integer_to_float.rs"]
+mod integer_to_float;
 #[path = "interception.rs"]
 mod interception;
 #[path = "interfaces.rs"]

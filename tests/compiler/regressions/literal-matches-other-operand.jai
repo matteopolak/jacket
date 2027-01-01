@@ -8,15 +8,15 @@ take :: (x: float32) -> float32 {
 
 main :: () {
     w: u16 = 15;
-    f: float32 = 0 - w;
+    f := cast(float32) (0 - w);
 
     assert(f == 65521);
-    assert(take(0 - w) == 65521);
-    d: float64 = 1 - w;
+    assert(take(cast(float32) (0 - w)) == 65521);
+    d := cast(float64) (1 - w);
 
     assert(d == 65522);
     // A typed left operand gives its type to a literal on the right as before.
-    e: float32 = w - 16;
+    e := cast(float32) (w - 16);
 
     assert(e == 65535);
     // Both untyped: folded, then matched to the declaration.

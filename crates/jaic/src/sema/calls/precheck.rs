@@ -359,7 +359,7 @@ impl Compiler {
                         let header = &self.proc(c.proc).lit.header;
                         let plain = super::slots::header_poly_names(header).is_empty();
                         let written = (plain || super::slots::header_shapes_polymorphs(header))
-                            && c.cost < crate::sema::convert::INT_TO_FLOAT;
+                            && c.cost < crate::sema::convert::DECAY;
 
                         (
                             c.mixed_spread,

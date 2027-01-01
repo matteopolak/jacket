@@ -104,7 +104,7 @@ next_token :: (lexer: *Lexer) -> Token {
 
     if !is_digit(c) return .{ kind = .UNKNOWN };
 
-    value: float64 = c - #char "0";
+    value := cast(float64) (c - #char "0");
 
     while pos < source.count && is_digit(source[pos]) {
         value = value * 10 + (source[pos] - #char "0");

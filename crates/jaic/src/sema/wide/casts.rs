@@ -394,10 +394,9 @@ impl Compiler {
     ///
     /// - `s128`/`u128` take the integers every value of which they hold, as the narrower
     ///   integers widen: `s64` and `u64` into `s128`, unsigned ones into `u128`.
-    /// - `float128` takes `float32`, `float64` and integers of up to 64 bits, which it holds
-    ///   exactly. The x87 `long double` takes integers of up to 32 bits only, as `float64` does,
-    ///   so code written for one target still compiles where it is `float64`.
-    /// - `float16` goes to every wider float, and takes only integers of up to 8 bits.
+    /// - `float128` and the x87 `long double` take `float32` and `float64`.
+    /// - `float16` goes to every wider float.
+    /// - An integer needs a cast to become a float, as it does for the narrower ones.
     /// - Untyped literals convert to any of them.
     pub(in crate::sema) fn wide_conversion(
         &self,
@@ -439,17 +438,6 @@ impl Compiler {
                 if fmt != WideFloat::Binary16 && self.ty.types.is_float(from) =>
             {
                 Some(Conversion::Widen)
-            }
-            (None, Some(Wide::Float(fmt))) => {
-                let limit = match fmt {
-                    WideFloat::Binary128 | WideFloat::LongBinary128 => 64,
-                    WideFloat::X87 => 32,
-                    WideFloat::Binary16 => 8,
-                };
-
-                int_info
-                    .is_some_and(|(bits, _)| bits <= limit)
-                    .then_some(Conversion::IntToFloat)
             }
             _ => None,
         }

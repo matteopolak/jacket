@@ -4,7 +4,7 @@
 //! whether) one converts to the other. Overload ranking reads [`Conversion::cost`], `coerce`
 //! emits the code for the variant, and the constant conversions ask whether one exists, so a
 //! new conversion is written here and nowhere else.
-use super::{BORROW_VIEW, EXACT, INT_TO_FLOAT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN};
+use super::{BORROW_VIEW, DECAY, EXACT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN};
 use crate::sema::{Compiler, TypeId};
 use crate::types::{ArrayKind, TypeKind};
 
@@ -59,8 +59,6 @@ pub(in crate::sema) enum Conversion {
     /// A wider integer of the same signedness, an unsigned one to a wider signed one,
     /// `float32` to `float64`, and the loose enum or integer a loose enum stands for.
     Widen,
-    /// An integer every value of which a float holds.
-    IntToFloat,
     /// A 128-bit integer or `float16`, `float128`, `long double` value, or a literal for one
     /// (`literal`: after the narrower types, so an `s64` overload wins over `s128` for `f(1)`).
     WideLiteral,
@@ -105,7 +103,7 @@ impl Conversion {
                 to_f64,
             } => WIDEN + u32::from(*to_f64),
             Conversion::Widen => WIDEN,
-            Conversion::IntToFloat | Conversion::Decay => INT_TO_FLOAT,
+            Conversion::Decay => DECAY,
             Conversion::WideLiteral => LITERAL + 1,
             Conversion::VoidPointer | Conversion::View => POINTER,
             Conversion::PointerSubtype | Conversion::StructSubtype | Conversion::ArgumentDeref => {
@@ -217,23 +215,6 @@ impl Compiler {
                     bits: 64,
                 },
             ) => Some(Conversion::Widen),
-            // Integers convert to a float only when every value is exactly representable.
-            (
-                TypeKind::Int {
-                    bits: fb, ..
-                },
-                TypeKind::Float {
-                    bits: tb,
-                },
-            ) if *fb
-                <= if *tb == 64 {
-                    32
-                } else {
-                    16
-                } =>
-            {
-                Some(Conversion::IntToFloat)
-            }
             (TypeKind::Pointer(_), TypeKind::Pointer(t)) if *t == TypeId::VOID => {
                 Some(Conversion::VoidPointer)
             }
@@ -357,9 +338,7 @@ impl Compiler {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{
-        BORROW_VIEW, EXACT, INT_TO_FLOAT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN,
-    };
+    use super::super::{BORROW_VIEW, DECAY, EXACT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN};
     use super::Conversion::*;
 
     /// The ranks overload resolution has always used, one per conversion.
@@ -403,8 +382,7 @@ mod tests {
             (Deref, SUBTYPE + 1),
             (PointerMember, SUBTYPE + 1),
             (PointerMemberBase, SUBTYPE + 2),
-            (IntToFloat, INT_TO_FLOAT),
-            (Decay, INT_TO_FLOAT),
+            (Decay, DECAY),
             (WideLiteral, LITERAL + 1),
             (Any, TO_ANY),
             (StandIn, TO_ANY),

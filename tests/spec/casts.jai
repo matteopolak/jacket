@@ -261,10 +261,10 @@ main :: () {
 
     #assert type_of(mixed) == float;
     assert(mixed == 0, "then-value converted to float");
-    other: s16 = 4;
-    then_wins := ifx yes then some_float else other;
+    other: float64 = 4;
+    wider_wins := ifx yes then some_float else other;
 
-    #assert type_of(then_wins) == float;
+    #assert type_of(wider_wins) == float64;
 
     // cast.21: pointer & | ^ integer keep the pointer type.
     words: [4] u64;

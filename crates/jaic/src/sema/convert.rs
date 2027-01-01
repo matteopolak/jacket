@@ -22,7 +22,7 @@ pub(super) const LITERAL: u32 = 1;
 pub(super) const WIDEN: u32 = 2;
 pub(super) const POINTER: u32 = 3;
 pub(super) const SUBTYPE: u32 = 4;
-pub(super) const INT_TO_FLOAT: u32 = 5;
+pub(super) const DECAY: u32 = 5;
 pub(super) const TO_ANY: u32 = 6;
 
 /// A view borrowed as a resizable array: ranked after every other conversion, so no overload

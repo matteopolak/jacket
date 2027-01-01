@@ -211,7 +211,19 @@ impl Compiler {
         };
         // An integer value meeting a float converts like `cast(float) x`.
         let int_to_float = |s: &Self, o: &Operand| {
-            !is_shift && s.ty.types.is_float(ty) && s.ty.types.is_integer(o.ty())
+            let types = &s.ty.types;
+            let float = types.is_float(ty) || types.wide_float(ty).is_some();
+            // A literal takes the float's type instead, which checks that it fits.
+            let integer = (types.is_integer(o.ty()) || types.wide_int(o.ty()).is_some())
+                && !matches!(
+                    o,
+                    Operand::Const {
+                        untyped: true,
+                        ..
+                    }
+                );
+
+            !is_shift && float && integer
         };
 
         if int_to_float(self, &lhs) {
