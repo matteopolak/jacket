@@ -18,5 +18,12 @@ main :: () {
 
     #if USE_ARENA push_allocator(arena.proc, arena.data);
 
+    #if OS == {
+        case .LINUX;
+            push_allocator(arena);
+        case;
+            push_allocator(arena);
+    }
+
     print("%\n", USE_ARENA);
 }

@@ -13,9 +13,9 @@
 //! Fires on a call of a macro inferred to change the context (a macro that
 //! changes the context and restores it with a backtick `defer`: the library's
 //! `push_allocator` has this effect; the body of a program's own macro is checked too), and on
-//! `push_context,defer_pop`, when it is a direct statement of an `#if` or `#else` arm. A
-//! push in a nested `{ }` block of the arm is scoped by the block and stays quiet, as does a
-//! push outside any `#if`.
+//! `push_context,defer_pop`, when it is a direct statement of an `#if` or `#else` arm, or of a
+//! `case` of an `#if ==`. A push in a nested `{ }` block of the arm is scoped by the block and
+//! stays quiet, as does a push outside any `#if`.
 use jaic::ast::walk::Node;
 use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
 
@@ -41,22 +41,26 @@ impl Rule for PushInStaticIf {
 
     fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
         let cx = at.cx;
+        let arms: Vec<&Stmt> = match node.stmt().map(|s| &s.kind) {
+            Some(S::StaticIf(arm)) => arm.then_branch.iter().chain(&arm.else_branch).collect(),
+            // Each `case` of an `#if ==` is an arm.
+            Some(S::StaticSwitch(switch)) => switch.cases.iter().flat_map(|c| &c.body).collect(),
+            _ => return,
+        };
 
-        if let Some(S::StaticIf(arm)) = node.stmt().map(|s| &s.kind) {
-            for s in arm.then_branch.iter().chain(&arm.else_branch) {
-                if at.checked(s.span) && pushes(cx, s) {
-                    out.push(Finding {
-                        start: s.span.start as usize,
-                        end: s.span.end as usize,
-                        message: "this push lasts until the end of the enclosing procedure, not the end of the `#if` arm"
+        for s in arms {
+            if at.checked(s.span) && pushes(cx, s) {
+                out.push(Finding {
+                    start: s.span.start as usize,
+                    end: s.span.end as usize,
+                    message: "this push lasts until the end of the enclosing procedure, not the end of the `#if` arm"
+                        .into(),
+                    help: Some(
+                        "wrap it and the code it covers in a `{ }` block, or move it out of the `#if`"
                             .into(),
-                        help: Some(
-                            "wrap it and the code it covers in a `{ }` block, or move it out of the `#if`"
-                                .into(),
-                        ),
-                        ..Finding::default()
-                    });
-                }
+                    ),
+                    ..Finding::default()
+                });
             }
         }
     }
