@@ -3,9 +3,10 @@
 //!
 //! [`follow`] knows how control moves: statements in sequence, blocks, both sides of an `if`,
 //! the bodies of loops, `switch` cases and `#if` branches, `return`, and a `break` or
-//! `continue` that leaves the statements it was given. A rule implements [`Follow`] to say what
+//! `continue` that leaves the statements it was given. Nothing follows a `while true` that no
+//! `break` leaves. A rule implements [`Follow`] to say what
 //! a statement does to its state and what to make of an exit.
-use jaic::ast::{Expr, Stmt, StmtKind as S};
+use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 
 /// The state a path reaches a compound statement with, and the one its parts start from.
@@ -124,6 +125,11 @@ impl<'a, F: Follow<'a>> Walker<'_, F> {
                 };
 
                 self.parts(s, enter.inside);
+
+                if endless(s) {
+                    return None;
+                }
+
                 Some(self.rule.after(s, enter.before))
             }
             _ => Some(self.rule.step(s, state)),
@@ -164,5 +170,44 @@ impl<'a, F: Follow<'a>> Walker<'_, F> {
         self.loops.push(name);
         self.statement(body, state);
         self.loops.pop();
+    }
+}
+
+/// `s` is a `while true` that nothing breaks out of, so no path goes past it.
+fn endless(s: &Stmt) -> bool {
+    let S::While(w) = &s.kind else {
+        return false;
+    };
+
+    matches!(w.cond.kind, E::Bool(true)) && !breaks_out(&w.body, w.label.map(|l| l.name), false)
+}
+
+/// Some `break` under `s` leaves the loop `s` is the body of: a bare one outside any loop
+/// nested in it, or one naming it.
+fn breaks_out(s: &Stmt, name: Option<Sym>, nested: bool) -> bool {
+    let list = |stmts: &[Stmt]| stmts.iter().any(|s| breaks_out(s, name, nested));
+
+    match &s.kind {
+        S::Break(None) => !nested,
+        S::Break(Some(label)) => name == Some(label.name),
+        S::Block(b) => list(&b.stmts),
+        S::If {
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            breaks_out(then_branch, name, nested)
+                || else_branch
+                    .as_ref()
+                    .is_some_and(|e| breaks_out(e, name, nested))
+        }
+        S::While(w) => breaks_out(&w.body, name, true),
+        S::For(f) => breaks_out(&f.body, name, true),
+        S::Switch(switch) | S::StaticSwitch(switch) => {
+            switch.cases.iter().any(|case| list(&case.body))
+        }
+        S::StaticIf(branches) => list(&branches.then_branch) || list(&branches.else_branch),
+        S::PushContext(push) => breaks_out(&push.body, name, nested),
+        _ => false,
     }
 }

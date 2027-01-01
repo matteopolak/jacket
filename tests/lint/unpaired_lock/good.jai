@@ -20,6 +20,15 @@ deferred :: (state: *State) -> bool {
     return true;
 }
 
+// Never ends, so it never leaves the lock behind.
+serve :: (state: *State) {
+    lock(*state.mutex);
+
+    while true {
+        state.count += 1;
+    }
+}
+
 // Released before each return.
 explicit :: (state: *State) -> bool {
     lock(*state.mutex);
