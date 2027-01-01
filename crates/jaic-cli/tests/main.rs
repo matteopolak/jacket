@@ -130,6 +130,8 @@ mod llvm_pointer_facts;
 mod loaded_import_scope;
 #[path = "meaning_rules.rs"]
 mod meaning_rules;
+#[path = "message_order.rs"]
+mod message_order;
 mod message_reads;
 #[path = "missing_prerequisites.rs"]
 mod missing_prerequisites;
