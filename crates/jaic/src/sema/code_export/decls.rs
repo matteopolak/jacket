@@ -161,7 +161,7 @@ impl Exporter<'_> {
     }
 
     /// The type the constant `name` of the scope being exported stands for.
-    fn constant_type(&mut self, name: Sym) -> Option<TypeId> {
+    pub(super) fn constant_type(&mut self, name: Sym) -> Option<TypeId> {
         match self.constant(name)? {
             (Value::Type(ty), _) => Some(ty),
             _ => None,
@@ -268,7 +268,19 @@ impl Exporter<'_> {
         }
 
         let alignment = self.opt_expr(d.align());
-        let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, d.span);
+        // Notes after a struct's or an enum's `}` are outside the declaration, as outside the
+        // struct or enum.
+        let mut span = d.span;
+
+        if !d.notes.is_empty() {
+            match d.value.get().map(|v| &v.kind) {
+                Some(ast::ExprKind::Struct(lit)) => span.end = lit.span.end,
+                Some(ast::ExprKind::Enum(lit)) => span.end = lit.span.end,
+                _ => {}
+            }
+        }
+
+        let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, span);
 
         rec.str("name", name.as_str().as_bytes())
             .ptr("type", ty)

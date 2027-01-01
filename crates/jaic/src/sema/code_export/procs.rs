@@ -7,7 +7,7 @@ use super::{Exporter, Typechecked};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, RecordTag, Records};
 use crate::sema::typed::{Place, Unit};
-use crate::sema::{Compiler, ProcId, ScopeId, Span, Sym, ast, procs};
+use crate::sema::{Compiler, ProcId, ScopeId, Span, Sym, TypeId, ast, procs};
 
 /// The directives reported to metaprograms as text in `Code_Procedure_Header.flags`.
 const REPORTED_DIRECTIVES: [ast::ProcBits; 5] = [
@@ -306,7 +306,16 @@ impl Exporter<'_> {
         let mut runtime_index = 0;
 
         for param in &h.params {
-            let ty = self.parameter_type(procedure, param, sig, &mut runtime_index);
+            let mut ty = self.parameter_type(procedure, param, sig, &mut runtime_index);
+
+            // A polymorphic procedure as written has no signature; a parameter whose type is
+            // a plain name that the header does not bind has that type all the same.
+            if ty.is_none() && sig.is_none() {
+                let written = param.ty.as_ref().filter(|_| !param.variadic);
+
+                ty = written.and_then(|written| self.unbound_type(h, written));
+            }
+
             let decl = ast::Decl {
                 id: h.id,
                 names: param.name.into_iter().collect(),
@@ -401,12 +410,40 @@ impl Exporter<'_> {
         (arguments, usings)
     }
 
+    /// The type `written` in the header `h` names, when it is a plain name the header does
+    /// not bind.
+    fn unbound_type(&mut self, h: &ast::ProcHeader, written: &ast::Expr) -> Option<TypeId> {
+        let ast::ExprKind::Ident(name) = written.kind else {
+            return None;
+        };
+        let mut bound = h
+            .params
+            .iter()
+            .any(|p| p.baked && p.name.is_some_and(|n| n.name == name));
+
+        for ty in h.params.iter().filter_map(|p| p.ty.as_ref()) {
+            procs::for_poly_binders(ty, &mut |binder| bound |= binder == name);
+        }
+
+        if bound {
+            None
+        } else {
+            self.constant_type(name)
+        }
+    }
+
     /// The reported return declarations of a header.
     fn proc_returns(&mut self, h: &ast::ProcHeader, sig: Option<&procs::Signature>) -> Vec<i64> {
         let mut returns = Vec::new();
 
         for (i, ret) in h.returns.iter().enumerate() {
-            let ty = sig.and_then(|s| s.returns.get(i)).copied();
+            let ty = match sig {
+                Some(sig) => sig.returns.get(i).copied(),
+                None => ret
+                    .ty
+                    .as_ref()
+                    .and_then(|written| self.unbound_type(h, written)),
+            };
             let decl = ast::Decl {
                 id: h.id,
                 names: ret.name.into_iter().collect(),

@@ -16,7 +16,7 @@ What the fields of a syntax node hold where no public source says. These are `ja
 - A statement's range leaves out its `;`, for every kind of statement.
 - An enum member's declaration runs from its name to the end of its value.
 - A `name = value` member of a struct literal runs from the name to the end of the value.
-- An enum node starts at the word `enum`, as a struct node starts at `struct`, and ends after its `}`. Notes written after it are outside the range.
+- An enum node starts at the word `enum`, as a struct node starts at `struct`, and ends after its `}`. Notes written after it are outside the range, and outside the range of the declaration that names the struct or enum.
 - The block of an `#if` branch runs from its `{` to after its `}`. A branch written without braces has a block with the range of its one statement.
 - A procedure with a `$$` parameter is reported as polymorphic (`Code_Procedure_Header.procedure_flags`), like one with a `$` parameter.
 - The type node of a variadic parameter, as in `values: ..int`, starts at the `..`.
