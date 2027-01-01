@@ -26,8 +26,11 @@
 //! Running with libFuzzer:
 //!   cd fuzz && cargo +nightly fuzz run introspection
 
+pub mod check;
 pub mod coverage;
 pub mod export;
+pub mod generate;
+pub mod model;
 pub mod tree;
 
 use std::collections::BTreeSet;
@@ -1057,6 +1060,18 @@ pub fn check_introspection(data: &[u8]) -> Vec<Violation> {
 
 /// libFuzzer entry point: panics on any introspection invariant violation.
 pub fn introspection(data: &[u8]) {
+    let differences = check_generated(data);
+    assert!(
+        differences.found.is_empty(),
+        "the export differs from what was written:\n{}",
+        differences
+            .found
+            .values()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+
     let violations = check_introspection(data);
     if !violations.is_empty() {
         let spec = ProgramSpec::from_bytes(data);
@@ -1073,6 +1088,15 @@ pub fn coverage(seeds: &[Vec<u8>]) -> coverage::Coverage {
     let mut out = coverage::Coverage::default();
     let sources = std::iter::once(ProgramSpec::default_full())
         .chain(seeds.iter().map(|s| ProgramSpec::from_bytes(s)));
+
+    for seed in seeds {
+        let program = generate::program(seed);
+        let files = export::Files::from([("main.jai".to_string(), program.main)]);
+
+        if let Ok(export) = export::export(&files) {
+            out.add(&export.records);
+        }
+    }
 
     for spec in sources {
         let files = std::iter::once(("main.jai".to_string(), spec.render(false))).collect();
@@ -1111,4 +1135,24 @@ fn directive_programs() -> Vec<(&'static str, export::Files)> {
         ]
         .into(),
     )]
+}
+
+/// Generate the program for `data`, compile it, run it and compare everything the compiler says
+/// about it.
+pub fn check_generated(data: &[u8]) -> check::Differences {
+    let program = generate::program(data);
+    let files = export::Files::from([("main.jai".to_string(), program.main.clone())]);
+    let listing = check::listing(&files);
+    let export = match export::export(&files) {
+        Ok(export) => export,
+        Err(error) => panic!("a generated program does not compile: {error}\n{listing}"),
+    };
+    let ran = export::run(&files);
+
+    assert!(
+        ran.ok(),
+        "a generated program does not run: {}\n{listing}",
+        ran.errors
+    );
+    check::compare(&program, &export, &ran.stdout, &listing)
 }
