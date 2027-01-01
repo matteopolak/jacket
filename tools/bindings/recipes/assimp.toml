@@ -1,0 +1,94 @@
+# Assimp, which imports 3D model files, through its C API. docs/tools/recipes.md describes the format.
+description = "3D model import and export (FBX, glTF, OBJ and more)"
+module = "Assimp"
+default = "6.0.6"
+
+[source]
+repository = "https://github.com/assimp/assimp"
+tag = "v{version}"
+url = "https://github.com/assimp/assimp/archive/refs/tags/{tag}.tar.gz"
+root = "assimp-{version}"
+# The headers include it, and CMake writes it from its `.in`.
+configured = ["include/assimp/config.h"]
+license = [
+    "LICENSE",
+    "contrib/clipper/License.txt",
+    "contrib/earcut-hpp/LICENSE",
+    "contrib/openddlparser/LICENSE",
+    "contrib/poly2tri/LICENSE",
+    "contrib/pugixml/LICENSE.md",
+    "contrib/rapidjson/license.txt",
+    "contrib/utf8cpp/doc/LICENSE",
+    "contrib/zip/UNLICENSE",
+    "contrib/zlib/LICENSE",
+]
+# What the bundled sources say in comments beyond those files.
+notices = [
+    "code/AssetLib/Assjson/json_exporter.cpp",
+    "code/AssetLib/IFC/IFCReaderGen_4.h",
+    "code/AssetLib/MDC/MDCNormalTable.h",
+    "code/Common/CreateAnimMesh.cpp",
+    "contrib/Open3DGC/o3dgcArithmeticCodec.cpp",
+    "contrib/Open3DGC/o3dgcTools.cpp",
+    "contrib/pugixml/src/pugixml.hpp",
+    "contrib/rapidjson/include/rapidjson/schema.h",
+    "contrib/rapidjson/include/rapidjson/uri.h",
+    "contrib/utf8cpp/source/utf8.h",
+    "contrib/zip/src/miniz.h",
+    "include/assimp/Compiler/pstdint.h",
+]
+
+[versions]
+"6.0.6" = "5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c"
+
+[bindings]
+folder = "include"
+headers = [
+    "assimp/config.h",
+    "assimp/defs.h",
+    "assimp/types.h",
+    "assimp/vector2.h",
+    "assimp/vector3.h",
+    "assimp/color4.h",
+    "assimp/matrix3x3.h",
+    "assimp/matrix4x4.h",
+    "assimp/quaternion.h",
+    "assimp/aabb.h",
+    "assimp/metadata.h",
+    "assimp/texture.h",
+    "assimp/mesh.h",
+    "assimp/light.h",
+    "assimp/camera.h",
+    "assimp/material.h",
+    "assimp/anim.h",
+    "assimp/scene.h",
+    "assimp/importerdesc.h",
+    "assimp/cimport.h",
+    "assimp/cfileio.h",
+    "assimp/cexport.h",
+    "assimp/postprocess.h",
+    "assimp/version.h",
+    "assimp/GltfMaterial.h",
+]
+includes = ["include"]
+library = "libassimp"
+
+[build.cmake]
+static = "assimp"
+shared = "jacket_assimp_shared"
+script = "assimp.cmake"
+# The bundled zlib everywhere: Windows has none.
+options = [
+    "-DBUILD_SHARED_LIBS=OFF",
+    "-DASSIMP_BUILD_ZLIB=ON",
+    "-DASSIMP_BUILD_TESTS=OFF",
+    "-DASSIMP_BUILD_ASSIMP_TOOLS=OFF",
+    "-DASSIMP_INSTALL=OFF",
+    "-DASSIMP_WARNINGS_AS_ERRORS=OFF",
+]
+
+[build.linux]
+libraries = ["stdc++", "m"]
+
+[build.macos]
+libraries = ["c++"]

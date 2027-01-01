@@ -40,6 +40,7 @@ Two commands sound alike:
 
 | Library | Import name | What it is | Builds for |
 | --- | --- | --- | --- |
+| [`assimp`](https://github.com/assimp/assimp) | `Assimp` | 3D model import and export (FBX, glTF, OBJ and more) | macOS, Linux, Windows |
 | [`basis-universal`](https://github.com/BinomialLLC/basis_universal) | `BasisUniversal` | Basis Universal texture compression and transcoding | macOS, Linux, Windows |
 | [`box2d`](https://github.com/erincatto/box2d) | `Box2D` | 2D rigid body physics | macOS, Linux, Windows, Web |
 | [`box3d`](https://github.com/erincatto/box3d) | `Box3D` | 3D rigid body physics | macOS, Linux, Windows |
@@ -110,7 +111,7 @@ jacket dep add sdl3@=3.4.0   # exactly this one
 
 For the version Jacket ships, on the machine you're using, nothing: an installed Jacket holds each library already built.
 
-Another version, or a build for another system, is compiled by `jacket dep sync`, which needs a C and C++ compiler and [libclang](recipes.md#libclang) 18 or newer. A few libraries, SDL3 among them, are built with CMake, and on Linux the ones that open windows or play sound need development packages ([notes](#notes-on-some-of-them)). `sync` names whatever is missing, with the command that installs it. What it builds is kept in your user cache and shared between projects.
+Another version, or a build for another system, is compiled by `jacket dep sync`, which needs a C and C++ compiler and [libclang](recipes.md#libclang) 18 or newer. A few libraries, Assimp and SDL3 among them, are built with CMake, and on Linux the ones that open windows or play sound need development packages ([notes](#notes-on-some-of-them)). `sync` names whatever is missing, with the command that installs it. What it builds is kept in your user cache and shared between projects.
 
 ## Web pages and other targets
 
@@ -169,6 +170,8 @@ Stb's module is the stb libraries that no standard library module binds: rectang
 Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS, and plays audio through ALSA on Linux. Building it there needs the X11, OpenGL and ALSA development files (on Debian and Ubuntu: `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev` and `libasound2-dev`). The program calls `sapp_run` from its own `main`. sokol publishes no releases, so its versions are commits. Android, iOS and the web are not built.
 
 Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
+
+Assimp's module is its C API, and it is built with CMake. A material key that the headers give as a macro of three values, such as `AI_MATKEY_COLOR_DIFFUSE`, is not bound: pass the three, here `"$clr.diffuse", 0, 0`, as `material.h` gives them. The importers that Assimp leaves off by default (M3D, USD, VRML) are off.
 
 ## A library that isn't here
 
