@@ -345,6 +345,12 @@ impl Asm {
         self.buf.put_u8(enc.op);
     }
 
+    /// A `/digit` instruction on a 64-bit `rm`: an indirect call or jump.
+    #[inline(always)]
+    fn group_rm(&mut self, enc: Enc, rm: Rm<'_>) {
+        self.raw(&[], false, &[enc.op], enc.ext, rm, 0, false);
+    }
+
     /// The operation `op` with an immediate on `rm`.
     fn alu_imm(&mut self, op: Alu, size: Size, rm: Rm<'_>, imm: i32) {
         let acc = matches!(rm, Rm::Reg(0));
@@ -614,7 +620,7 @@ impl Emit for Asm {
     }
 
     fn jmp(&mut self, to: Label) {
-        self.buf.put_u8(0xe9);
+        self.buf.put_u8(isa::JMP_REL.op);
 
         let at = self.buf.pos();
 
@@ -623,7 +629,7 @@ impl Emit for Asm {
     }
 
     fn jcc(&mut self, cond: Cond, to: Label) {
-        self.buf.put(&[0x0f, 0x80 | cond as u8]);
+        self.buf.put(&[0x0f, isa::JCC_REL.op | cond as u8]);
 
         let at = self.buf.pos();
 
@@ -632,16 +638,16 @@ impl Emit for Asm {
     }
 
     fn jmp_r(&mut self, r: Gpr) {
-        self.raw(&[], false, &[0xff], 4, Rm::Reg(r.0), 0, false);
+        self.group_rm(isa::JMP_RM, Rm::Reg(r.0));
     }
 
     fn jmp_m(&mut self, m: &Mem) {
-        self.raw(&[], false, &[0xff], 4, Rm::Mem(m), 0, false);
+        self.group_rm(isa::JMP_RM, Rm::Mem(m));
     }
 
     fn call_sym(&mut self, sym: SymId, kind: RelocKind) {
         debug_assert!(matches!(kind, RelocKind::X64Pc32 | RelocKind::X64Plt32));
-        self.buf.put_u8(0xe8);
+        self.buf.put_u8(isa::CALL_REL.op);
 
         let at = self.buf.pos();
 
@@ -650,23 +656,23 @@ impl Emit for Asm {
     }
 
     fn call_r(&mut self, r: Gpr) {
-        self.raw(&[], false, &[0xff], 2, Rm::Reg(r.0), 0, false);
+        self.group_rm(isa::CALL_RM, Rm::Reg(r.0));
     }
 
     fn call_m(&mut self, m: &Mem) {
-        self.raw(&[], false, &[0xff], 2, Rm::Mem(m), 0, false);
+        self.group_rm(isa::CALL_RM, Rm::Mem(m));
     }
 
     fn ret(&mut self) {
-        self.buf.put_u8(0xc3);
+        self.buf.put_u8(isa::RET.op);
     }
 
     fn push(&mut self, r: Gpr) {
-        self.plus_r(&[], false, 0x50, r.0, false);
+        self.plus_r(&[], false, isa::PUSH.op, r.0, false);
     }
 
     fn pop(&mut self, r: Gpr) {
-        self.plus_r(&[], false, 0x58, r.0, false);
+        self.plus_r(&[], false, isa::POP.op, r.0, false);
     }
 
     fn verbatim(&mut self, bytes: &[u8]) {
@@ -674,11 +680,11 @@ impl Emit for Asm {
     }
 
     fn ud2(&mut self) {
-        self.buf.put(&[0x0f, 0x0b]);
+        self.buf.put(&[0x0f, isa::UD2.op]);
     }
 
     fn int3(&mut self) {
-        self.buf.put_u8(0xcc);
+        self.buf.put_u8(isa::INT3.op);
     }
 
     fn nop(&mut self, bytes: u8) {
@@ -713,7 +719,11 @@ impl Emit for Asm {
     }
 
     fn sub_rsp_patchable(&mut self) -> u32 {
-        self.buf.put(&[0x48, 0x81, 0xec]);
+        // `sub rsp, imm32`, whatever the size turns out to be.
+        let sub = Alu::Sub.imm();
+
+        self.buf
+            .put(&[0x48, sub.op, 0xc0 | (Alu::Sub.digit() << 3) | Gpr::RSP.0]);
 
         let at = self.buf.pos();
 
@@ -727,7 +737,7 @@ impl Emit for Asm {
 
     fn mov_got(&mut self, dst: Gpr, sym: SymId) {
         self.buf.put_u8(0x48 | (dst.0 >> 3) << 2);
-        self.buf.put(&[0x8b, 0x05 | ((dst.0 & 7) << 3)]);
+        self.buf.put(&[isa::MOV_RM.op, 0x05 | ((dst.0 & 7) << 3)]);
 
         let at = self.buf.pos();
 

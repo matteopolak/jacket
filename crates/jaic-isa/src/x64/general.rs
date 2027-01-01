@@ -186,7 +186,7 @@ fn core(out: &mut Vec<Row>) {
             vec![x("SSE", M0F, 0xae).ext(0xf8).lay(Zo)],
         ),
         row("pause", Op::Pause, vec![px("SSE2", F3, One, 0x90).lay(Zo)]),
-        zero("int3", Op::Int3, BASE, One, 0xcc),
+        zero("int3", Op::Int3, BASE, One, int::INT3.op),
         zero("clc", Op::SetCarry(Some(false)), BASE, One, 0xf8),
         zero("stc", Op::SetCarry(Some(true)), BASE, One, 0xf9),
         zero("cmc", Op::SetCarry(None), BASE, One, 0xf5),

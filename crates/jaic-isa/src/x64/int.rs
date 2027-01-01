@@ -1,5 +1,5 @@
-//! The integer instructions the code generator also emits: arithmetic, compares, shifts, moves
-//! and conditions. Each is described here once; the `#asm` rows ([`super::table`]) are built from
+//! The integer instructions the code generator also emits: arithmetic, compares, shifts, moves,
+//! conditions and control transfers. Each is described here once; the `#asm` rows ([`super::table`]) are built from
 //! these, and the encoder and printer of `jaic-asm` take their bytes and names from them.
 //!
 //! An opcode is the 16/32/64-bit one; [`Enc::byte`] says the 8-bit form is one below it. The
@@ -237,6 +237,23 @@ pub const IMUL_RMI: Enc = base(One, 0x69).imm(4);
 pub const BSF: Enc = base(M0F, 0xbc);
 pub const BSR: Enc = base(M0F, 0xbd);
 pub const BSWAP: Enc = base(M0F, 0xc8).lay(O);
+
+// Control transfers and the stack. `#asm` has none of them; `int3` is the exception.
+/// `jmp rel32`.
+pub const JMP_REL: Enc = base(One, 0xe9).lay(Zo).imm(4);
+/// `jcc rel32`: the condition is the opcode's low four bits.
+pub const JCC_REL: Enc = base(M0F, 0x80).lay(Zo).imm(4);
+pub const CALL_REL: Enc = base(One, 0xe8).lay(Zo).imm(4);
+/// `call r/m64`.
+pub const CALL_RM: Enc = base(One, 0xff).ext(2).lay(M);
+/// `jmp r/m64`.
+pub const JMP_RM: Enc = base(One, 0xff).ext(4).lay(M);
+pub const RET: Enc = base(One, 0xc3).lay(Zo);
+/// `push r64`, the register in the opcode.
+pub const PUSH: Enc = base(One, 0x50).lay(O);
+pub const POP: Enc = base(One, 0x58).lay(O);
+pub const UD2: Enc = base(M0F, 0x0b).lay(Zo);
+pub const INT3: Enc = base(One, 0xcc).lay(Zo);
 
 const fn fixed(pp: Pp, op: u8, w: W) -> Enc {
     Enc::new(Legacy, BASE, pp, One, op).w(w).lay(Zo)
