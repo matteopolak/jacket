@@ -56,6 +56,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `compiler_set_workspace_status` can set a failed build back to OK, and `COMPLETE` reports the status.
 - A metaprogram's resolved calls name the overload chosen, not the first that fits. (#126, @max3a3)
 - Each polymorphic instance and macro expansion reports its own calls to a metaprogram. (#127, @max3a3)
+- `procedure_bodies` no longer lists the bodies of macros.
 
 #### Bindings
 

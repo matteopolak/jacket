@@ -606,9 +606,14 @@ impl Exporter<'_> {
             self.out.headers.push((header_id, header_sub));
         }
 
-        // A polymorphic procedure's body is reported only as its instances' bodies.
+        // A macro's body is not checked without a call, and a polymorphic procedure's is reported
+        // only as its instances' bodies: both are reached through their header's `body_or_null`.
+        let expanded = matches!(
+            (resolved.as_ref(), self.c.as_deref()),
+            (Some((p, _)), Some(c)) if c.proc(*p).is_macro
+        );
         let first_body = match (resolved.as_ref(), self.c.as_deref_mut()) {
-            (_, Some(_)) if !own && polymorphic => false,
+            (_, Some(_)) if !own && (polymorphic || expanded) => false,
             (Some((p, _)), Some(c)) if !own && body_id != 0 => {
                 c.meta.export.scheduled_bodies.insert(*p);
                 c.meta.export.reported_bodies.insert(*p)
