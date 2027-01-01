@@ -207,7 +207,7 @@
     },
     "libclang": {
       "repository": "llvm/llvm-project",
-      "revision": "llvmorg-23.1.5",
+      "revision": "392dfff97d29b59d77e5cac6d4b6ef2585fe7117",
       "files": {
         "clang/include/clang-c/Index.h": "c3568d06272605871718f54f367ed061109e3082d5b8087a6dd99bfb96c24259",
         "clang/include/clang-c/BuildSystem.h": "d2881516aa13442a5e139eac3f83d7413b5044514b91ba85d7f0e3a3ed881fba",
@@ -222,7 +222,7 @@
       },
       "license": ["clang/LICENSE.TXT"],
       "latest": null,
-      "why": "held: the LLVM that `.github/pins.json` pins; `Bindings_Generator` declares the libclang of that release"
+      "why": "held: the commit of the LLVM release that `.github/pins.json` pins, whose libclang `Bindings_Generator` declares"
     },
     "vulkan_headers": {
       "repository": "KhronosGroup/Vulkan-Headers",
