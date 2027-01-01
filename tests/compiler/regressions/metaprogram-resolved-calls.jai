@@ -137,6 +137,8 @@ note_calls :: (lines: *[..] string, caller: string, node: *Code_Node) {
             } else {
                 note_calls(lines, caller, expression);
             }
+        // Nothing else the program declares holds a call.
+        case;
     }
 }
 
