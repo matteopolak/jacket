@@ -24,7 +24,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
@@ -34,6 +33,7 @@ from repo_output import output_dir  # noqa: E402
 from toolkit import rust  # noqa: E402
 from toolkit.hashing import sha256_file  # noqa: E402
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir  # noqa: E402
+import tomllib  # noqa: E402
 
 RUSTUP = "https://rustup.rs"
 ZERO = "0" * 40
