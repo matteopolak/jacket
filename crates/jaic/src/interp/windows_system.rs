@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use super::clock::Clock;
 use super::clock::host::HostClock;
+use super::environment::host_variable;
 use super::foreign::SystemCall;
 use super::processors;
 use super::sandbox::guest::{fill, read_uint, write_uint};
@@ -103,7 +104,7 @@ fn variable(name: u64, utf16: bool) -> u64 {
     } else {
         String::from_utf8_lossy(&narrow(name)).into_owned()
     };
-    let Some(value) = jacket_config::env::for_program_bytes(&name) else {
+    let Some(value) = host_variable(&name) else {
         return 0;
     };
 

@@ -1,6 +1,24 @@
 //! Output, exiting, and process-level procedures.
 
 use super::{Errno, Host, LibcFn, SandboxHost, read_bytes};
+use crate::interp::environment::Environment;
+
+/// Unset, unless the embedder handed over a reader of the real environment (read-only, so
+/// asking twice gives the same answer while the variable is unchanged).
+impl Environment for SandboxHost {
+    fn variable(&mut self, name: &str) -> Option<Vec<u8>> {
+        if let Some(value) = self.extra_environment.get(name) {
+            return Some(value.clone().into_bytes());
+        }
+
+        if let Some(read) = self.environment {
+            return read(name);
+        }
+
+        self.effects.environment += 1;
+        None
+    }
+}
 
 impl SandboxHost {
     /// Program output, exiting, and the process-level procedures a sandboxed run answers with
@@ -87,25 +105,9 @@ impl SandboxHost {
 }
 
 impl SandboxHost {
-    /// `getenv`: unset unless the embedder allows the real environment (read-only, so asking
-    /// twice gives the same answer while the variable is unchanged).
-    /// The value the program sees for the environment variable `name`.
-    pub(super) fn environment_value(&mut self, name: &str) -> Option<Vec<u8>> {
-        if let Some(value) = self.extra_environment.get(name) {
-            return Some(value.clone().into_bytes());
-        }
-
-        if self.real_environment {
-            return jacket_config::env::for_program_bytes(name);
-        }
-
-        self.effects.environment += 1;
-        None
-    }
-
     fn getenv(&mut self, name: u64) -> u64 {
         let name = super::cstr(name);
-        let Some(value) = self.environment_value(&name) else {
+        let Some(value) = self.variable(&name) else {
             return 0;
         };
         let key = (name, value);

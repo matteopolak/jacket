@@ -53,7 +53,14 @@ pub struct StandIn(SandboxCall);
 
 /// What a `SandboxHost` offers that reaches outside it: services, the real environment and
 /// real programs.
-type Outside = (Option<Arc<dyn crate::service::ServiceProvider>>, bool, bool);
+type Outside = (
+    Option<Arc<dyn crate::service::ServiceProvider>>,
+    Option<EnvironmentReader>,
+    bool,
+);
+
+/// Reads a variable of the environment the sandbox's code is to see.
+type EnvironmentReader = fn(&str) -> Option<Vec<u8>>;
 
 /// Collects output in memory and implements a small libc for sandboxed runs.
 #[derive(Default)]
@@ -81,7 +88,7 @@ pub struct SandboxHost {
     library: CLibrary,
     /// Pre-opened listeners and the connections they accepted, by descriptor (`-os wasm` runs).
     sockets: HashMap<i64, sockets::Socket>,
-    /// Variables the program sees whatever `real_environment` says (`LISTEN_FDS`).
+    /// Variables the program sees whatever `environment` says (`LISTEN_FDS`).
     extra_environment: HashMap<String, String>,
     /// Darwin POSIX layouts and configuration query numbers for host-target metaprograms.
     darwin_files: bool,
@@ -102,9 +109,9 @@ pub struct SandboxHost {
     pub services: Option<Arc<dyn crate::service::ServiceProvider>>,
     /// Said when the code calls a foreign procedure nothing here stands in for.
     pub foreign_refusal: Option<&'static str>,
-    /// `getenv` reads the process's real environment (the language server in a trusted
-    /// workspace); otherwise every variable is unset.
-    pub real_environment: bool,
+    /// The embedder's reader of the real environment, for `getenv` (the language server in a
+    /// trusted workspace hands over the machine's). `None`: every variable is unset.
+    pub environment: Option<EnvironmentReader>,
     /// The embedder's wall clock, in nanoseconds since 1970 (the language server hands over
     /// the machine's, the playground the page's). It answers the readings that are not steady,
     /// with the time slept added. `None`: the virtual clock, which starts at a fixed time.
@@ -123,7 +130,7 @@ pub struct SandboxHost {
     win: win_children::WinChildren,
     /// What compile-time code asked that this host fakes or refuses (see `Effects`).
     effects: super::host::Effects,
-    /// `services`, `real_environment` and `run_processes` as they were, while confined.
+    /// `services`, `environment` and `run_processes` as they were, while confined.
     confined: Option<Outside>,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
     environment_texts: HashMap<(String, Vec<u8>), u64>,
@@ -463,14 +470,14 @@ impl Host for SandboxHost {
         if on {
             let outside = (
                 self.services.take(),
-                std::mem::take(&mut self.real_environment),
+                self.environment.take(),
                 std::mem::take(&mut self.run_processes),
             );
 
             self.confined.get_or_insert(outside);
         } else if let Some((services, environment, processes)) = self.confined.take() {
             self.services = services;
-            self.real_environment = environment;
+            self.environment = environment;
             self.run_processes = processes;
         }
     }

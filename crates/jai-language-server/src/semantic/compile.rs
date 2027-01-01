@@ -364,7 +364,7 @@ pub(super) fn compile(
         let mut host = host.borrow_mut();
 
         host.services.clone_from(&env.services);
-        host.real_environment = true;
+        host.environment = Some(jaic::interp::host_variable);
         // Programs the code starts run for real, on the host's own descriptors and with a time
         // limit and an output cap (`sandbox/children.rs`).
         host.run_processes = true;

@@ -196,7 +196,8 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     // Only the memory is emulated: compile-time code of such a native target reads the
     // variables the compiler was started with, as it does in a build for the host. A wasm
     // target keeps the sandbox's empty environment.
-    shared_sandbox.borrow_mut().real_environment = narrow && options.os != TargetOs::Wasm;
+    shared_sandbox.borrow_mut().environment = (narrow && options.os != TargetOs::Wasm)
+        .then_some(jaic::interp::host_variable as fn(&str) -> Option<Vec<u8>>);
     // Programs it starts are started for real too, as a native build's compile-time code does.
     shared_sandbox.borrow_mut().run_processes = narrow && options.os != TargetOs::Wasm;
 

@@ -81,6 +81,8 @@
 //!
 //! Which number names which clock is the program's system's (`posix.rs`). The Win32 time calls read the same `Clock` (`windows.rs`). Once a program has threads, its sleeps block in the scheduler instead (`threads`).
 //!
+//! The environment is the same shape and smaller: `environment.rs` has the interface every `getenv` reads, on either side.
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
@@ -230,6 +232,8 @@ mod contention_tests;
 mod debug;
 mod debug_inspect;
 mod debug_threads;
+mod environment;
+pub use environment::host_variable;
 mod executable_path;
 mod fibers;
 mod foreign;

@@ -52,10 +52,6 @@ impl WindowsBackend for SandboxHost {
         &mut self.files
     }
 
-    fn variable(&mut self, name: &str) -> Option<Vec<u8>> {
-        self.environment_value(name)
-    }
-
     fn random(&mut self, len: usize) -> Option<Vec<u8>> {
         super::host_entropy(len)
     }

@@ -2,6 +2,7 @@
 
 use super::clock::Clock;
 use super::clock::host::HostClock;
+use super::environment::{Environment, host_variable};
 use super::files::host_files::HostFiles;
 #[cfg(unix)]
 use super::foreign::SystemCall;
@@ -72,15 +73,17 @@ struct NativeBackend {
     clock: HostClock,
 }
 
+impl Environment for NativeBackend {
+    fn variable(&mut self, name: &str) -> Option<Vec<u8>> {
+        host_variable(name)
+    }
+}
+
 impl WindowsBackend for NativeBackend {
     type Files = HostFiles;
 
     fn files(&mut self) -> &mut HostFiles {
         &mut self.files
-    }
-
-    fn variable(&mut self, name: &str) -> Option<Vec<u8>> {
-        jacket_config::env::for_program_bytes(name)
     }
 
     fn random(&mut self, len: usize) -> Option<Vec<u8>> {

@@ -15,11 +15,12 @@ use super::windows_memory::VirtualMemory;
 use crate::fxhash::HashMap;
 use crate::interp::calendar::{DateTime, SECONDS_PER_DAY};
 use crate::interp::clock::{Clock, ClockKind};
+use crate::interp::environment::Environment;
 use crate::interp::windows_types::{Handle, WinError};
 use crate::interp::word_or_zero;
 
 /// What a Win32 call needs of the machine or sandbox it is answered by.
-pub(super) trait WindowsBackend {
+pub(super) trait WindowsBackend: Environment {
     type Files: Files;
 
     fn files(&mut self) -> &mut Self::Files;
@@ -27,9 +28,6 @@ pub(super) trait WindowsBackend {
 
     /// The time of this world.
     fn clock(&mut self) -> &mut impl Clock;
-
-    /// The program's environment variable `name`.
-    fn variable(&mut self, name: &str) -> Option<Vec<u8>>;
 
     /// `len` bytes from a secure random source, when this backend has one.
     fn random(&mut self, len: usize) -> Option<Vec<u8>>;
