@@ -14,37 +14,37 @@
 //! the loop's variable, `dst` and `src` different names or member paths, and the same element
 //! type. `memcpy` assumes the two do not overlap, which two different arrays do not, but a
 //! pointer or slice can alias: that is for the author to check, so there is no fix.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
 use crate::Finding;
 use crate::syntax::{Cx, is_path, only_statement};
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "manual_memcpy",
-    check,
+    check: super::Check::nodes::<ManualMemcpy>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct ManualMemcpy;
+
+impl Rule for ManualMemcpy {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::For];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        if let Some(s) = node.stmt()
+            && let S::For(f) = &s.kind
+            && let Some(found) = examine(at.cx, s, f)
+        {
+            out.push(found);
         }
-
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(s) = n.stmt()
-                && let S::For(f) = &s.kind
-                && let Some(found) = examine(cx, s, f)
-            {
-                out.push(found);
-            }
-
-            true
-        });
     }
 }
 

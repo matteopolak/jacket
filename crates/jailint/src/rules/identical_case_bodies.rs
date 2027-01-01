@@ -17,23 +17,34 @@
 //! switches (which usually differ by platform) are left alone. The editor offers the merge:
 //! the later case's values join the earlier one's list, and the later case goes. `--fix`
 //! leaves it.
+use jaic::ast::walk::Node;
 use jaic::ast::{Case, Stmt, StmtKind as S};
 use jaic::source::Span;
 
 use super::suggesting;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "identical_case_bodies",
-    check,
+    check: super::Check::nodes::<IdenticalCaseBodies>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::walk_code(cx, &mut |n, _| {
-        let Some(s) = n.stmt() else {
+#[derive(Default)]
+struct IdenticalCaseBodies;
+
+impl Rule for IdenticalCaseBodies {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Switch];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(s) = node.stmt() else {
             return;
         };
         let S::Switch(sw) = &s.kind else {
@@ -94,7 +105,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
             out.push(finding);
         }
-    });
+    }
 }
 
 /// The statements of a case that can be merged, as one span: the case has values, no

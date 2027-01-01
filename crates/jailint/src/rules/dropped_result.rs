@@ -18,83 +18,85 @@
 //!   procedure type the compiler did not record (overload sets, unchecked code).
 //!
 //! Calls through procedure values count when their type is known.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::types::{TypeId, TypeKind};
 
 use super::{callee_procs, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Checked, Kind, Rule};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "dropped_result",
-    check,
+    check: super::Check::nodes::<DroppedResult>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
+#[derive(Default)]
+struct DroppedResult;
+
+impl Rule for DroppedResult {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::Decl, Kind::Assign];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
+
+        if !at.checked(s.span) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
+        match &s.kind {
+            S::Decl(d) => {
+                if d.rare.is_none()
+                    && !d.names.is_empty()
+                    && let Some(value) = d.value.get()
+                {
+                    let discard = d.names.len() == 1 && d.names[0].name.as_str() == "_";
 
-            if !p.checked(s.span) {
-                return true;
-            }
+                    if !discard {
+                        let last = d.names.last().map(|n| n.span.end as usize);
 
-            match &s.kind {
-                S::Decl(d) => {
-                    if d.rare.is_none()
-                        && !d.names.is_empty()
-                        && let Some(value) = d.value.get()
-                    {
-                        let discard = d.names.len() == 1 && d.names[0].name.as_str() == "_";
-
-                        if !discard {
-                            let last = d.names.last().map(|n| n.span.end as usize);
-
-                            // `x: T = f();` stays: where the `_` goes there is not settled.
-                            examine(
-                                cx,
-                                value,
-                                d.names.len(),
-                                last.filter(|_| d.ty.is_none()),
-                                out,
-                            );
-                        }
-                    }
-                }
-                S::Assign {
-                    op: AssignOp::Assign,
-                    lhs,
-                    rhs,
-                } => {
-                    let discard = lhs.len() == 1
-                        && matches!(lhs[0].kind, E::Ident(n, _) if n.as_str() == "_");
-
-                    if let [value] = rhs.as_slice()
-                        && !discard
-                    {
+                        // `x: T = f();` stays: where the `_` goes there is not settled.
                         examine(
                             cx,
                             value,
-                            lhs.len(),
-                            Some(lhs[lhs.len() - 1].span.end as usize),
+                            d.names.len(),
+                            last.filter(|_| d.ty.is_none()),
                             out,
                         );
                     }
                 }
-                _ => {}
             }
+            S::Assign {
+                op: AssignOp::Assign,
+                lhs,
+                rhs,
+            } => {
+                let discard =
+                    lhs.len() == 1 && matches!(lhs[0].kind, E::Ident(n, _) if n.as_str() == "_");
 
-            true
-        });
+                if let [value] = rhs.as_slice()
+                    && !discard
+                {
+                    examine(
+                        cx,
+                        value,
+                        lhs.len(),
+                        Some(lhs[lhs.len() - 1].span.end as usize),
+                        out,
+                    );
+                }
+            }
+            _ => {}
+        }
     }
 }
 

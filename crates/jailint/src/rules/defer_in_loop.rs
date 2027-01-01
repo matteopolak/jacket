@@ -20,72 +20,74 @@
 //! pairs (`lock(*m); defer unlock(*m);`, `f := open(it); defer close(f);`), whose resource is
 //! taken in the same iteration, and loop steps such as `while i < n { defer i += 1; ... }`,
 //! whose variable the loop's header reads.
-use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::scope::EntityKind;
 
 use super::effects::{self, Effect};
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Checked, Kind, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "defer_in_loop",
-    check,
+    check: super::Check::nodes::<DeferInLoop>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
+#[derive(Default)]
+struct DeferInLoop;
+
+impl Rule for DeferInLoop {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::While, Kind::For];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(loop_stmt) = node.stmt() else {
+            return;
+        };
+
+        if !at.checked(loop_stmt.span) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(loop_stmt) = n.stmt() else {
-                return true;
-            };
-
-            if !p.checked(loop_stmt.span) {
-                return true;
+        let body = match &loop_stmt.kind {
+            S::For(f) => &*f.body,
+            S::While(boxed) => {
+                let jaic::ast::WhileStmt {
+                    body, ..
+                } = &**boxed;
+                &**body
             }
+            _ => return,
+        };
+        let list: &[Stmt] = match &body.kind {
+            S::Block(b) => &b.stmts,
+            _ => std::slice::from_ref(body),
+        };
 
-            let body = match &loop_stmt.kind {
-                S::For(f) => &*f.body,
-                S::While(boxed) => {
-                    let jaic::ast::WhileStmt {
-                        body, ..
-                    } = &**boxed;
-                    &**body
-                }
-                _ => return true,
+        for (k, s) in list.iter().enumerate() {
+            let S::Defer {
+                body: deferred,
+                backtick: false,
+                scope: None,
+            } = &s.kind
+            else {
+                continue;
             };
-            let list: &[Stmt] = match &body.kind {
-                S::Block(b) => &b.stmts,
-                _ => std::slice::from_ref(body),
-            };
 
-            for (k, s) in list.iter().enumerate() {
-                let S::Defer {
-                    body: deferred,
-                    backtick: false,
-                    scope: None,
-                } = &s.kind
-                else {
-                    continue;
-                };
-
-                if let Some(f) = examine(cx, loop_stmt, body, &list[..k], deferred) {
-                    out.push(Finding {
-                        start: s.span.start as usize,
-                        end: deferred.span.end as usize,
-                        ..f
-                    });
-                }
+            if let Some(f) = examine(cx, loop_stmt, body, &list[..k], deferred) {
+                out.push(Finding {
+                    start: s.span.start as usize,
+                    end: deferred.span.end as usize,
+                    ..f
+                });
             }
-
-            true
-        });
+        }
     }
 }
 

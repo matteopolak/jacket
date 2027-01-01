@@ -20,37 +20,37 @@
 //! or the index to variables outside the loop, followed by `break`. Loops over a pointer, in
 //! reverse, or with a custom iterator are left alone, as are searches that compare a member
 //! (`it.id == key`), which need a comparison function. No fix.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
 use crate::Finding;
 use crate::syntax::{Cx, only_statement};
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "manual_array_find",
-    check,
+    check: super::Check::nodes::<ManualArrayFind>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct ManualArrayFind;
+
+impl Rule for ManualArrayFind {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::For];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        if let Some(s) = node.stmt()
+            && let S::For(f) = &s.kind
+            && let Some(found) = examine(at.cx, s, f)
+        {
+            out.push(found);
         }
-
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(s) = n.stmt()
-                && let S::For(f) = &s.kind
-                && let Some(found) = examine(cx, s, f)
-            {
-                out.push(found);
-            }
-
-            true
-        });
     }
 }
 
@@ -160,7 +160,7 @@ fn mentions(e: &Expr, value: Sym, index: Sym) -> bool {
     let mut found = false;
     let mut stack = Vec::new();
 
-    jaic::ast::walk::walk_node(jaic::ast::walk::Node::Expr(e), &mut stack, &mut |n, _| {
+    jaic::ast::walk::walk_node(Node::Expr(e), &mut stack, &mut |n, _| {
         if let Some(x) = n.expr()
             && matches!(x.kind, E::Ident(name, _) if name == value || name == index)
         {

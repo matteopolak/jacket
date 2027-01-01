@@ -9,7 +9,7 @@
 //! in the loop's body. Quiet when a `break` or `return` comes after the assignment, or after the
 //! statement holding it, in the same block: the loop is over, so the variable is being given a
 //! result (`n = it; break;`, `if found n = it; break;`).
-use jaic::ast::walk::walk;
+use jaic::ast::walk::{Node, walk};
 use jaic::ast::{Expr, ExprKind as E, ForOver, Stmt, StmtKind as S, UnOp};
 use jaic::fxhash::HashSet;
 use jaic::sema::EntityId;
@@ -18,24 +18,31 @@ use jaic::source::Span;
 
 use super::{finding, statement_lists};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Checked, Kind, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "modified_range_bound",
-    check,
+    check: super::Check::nodes::<ModifiedRangeBound>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
-        }
+#[derive(Default)]
+struct ModifiedRangeBound {
+    /// Statements of the procedure with a `break` or `return` after them in the same block.
+    stopping: HashSet<Span>,
+}
 
-        // Statements with a `break` or `return` after them in the same block.
-        let mut stopping: HashSet<Span> = HashSet::default();
+impl Rule for ModifiedRangeBound {
+    type Code = Checked;
 
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::For];
+
+    fn procedure<'a>(&mut self, _cx: &Cx<'a>, p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+        let stopping = &mut self.stopping;
+
+        stopping.clear();
         statement_lists(&p.body.stmts, &mut |list: &[Stmt]| {
             let last_stop = list
                 .iter()
@@ -45,72 +52,75 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 stopping.extend(list[..at].iter().map(|s| s.span));
             }
         });
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(for_stmt) = n.stmt() else {
-                return true;
-            };
-            let S::For(f) = &for_stmt.kind else {
-                return true;
-            };
+    }
 
-            if !p.checked(for_stmt.span) {
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let stopping = &self.stopping;
+
+        let Some(for_stmt) = node.stmt() else {
+            return;
+        };
+        let S::For(f) = &for_stmt.kind else {
+            return;
+        };
+
+        if !at.checked(for_stmt.span) {
+            return;
+        }
+
+        let ForOver::Range(lo, hi) = &f.over else {
+            return;
+        };
+        let mut bounds: Vec<(EntityId, &str)> = Vec::new();
+
+        for end in [lo, hi] {
+            named_locals(cx, end, &mut bounds);
+        }
+
+        if bounds.is_empty() {
+            return;
+        }
+
+        walk(std::slice::from_ref(&*f.body), &mut |m, inside| {
+            let Some(s) = m.stmt() else {
+                return true;
+            };
+            let S::Assign {
+                lhs, ..
+            } = &s.kind
+            else {
+                return true;
+            };
+            let stops = |t: &Stmt| stopping.contains(&t.span);
+
+            if stops(s) || inside.iter().filter_map(|a| a.stmt()).any(stops) {
                 return true;
             }
 
-            let ForOver::Range(lo, hi) = &f.over else {
-                return true;
-            };
-            let mut bounds: Vec<(EntityId, &str)> = Vec::new();
-
-            for end in [lo, hi] {
-                named_locals(cx, end, &mut bounds);
-            }
-
-            if bounds.is_empty() {
-                return true;
-            }
-
-            walk(std::slice::from_ref(&*f.body), &mut |m, inside| {
-                let Some(s) = m.stmt() else {
-                    return true;
-                };
-                let S::Assign {
-                    lhs, ..
-                } = &s.kind
-                else {
-                    return true;
-                };
-                let stops = |t: &Stmt| stopping.contains(&t.span);
-
-                if stops(s) || inside.iter().filter_map(|a| a.stmt()).any(stops) {
-                    return true;
+            for target in lhs {
+                if !matches!(target.kind, E::Ident(..)) {
+                    continue;
                 }
 
-                for target in lhs {
-                    if !matches!(target.kind, E::Ident(_, _)) {
-                        continue;
-                    }
+                let ents = cx.entities(target.span);
 
-                    let ents = cx.entities(target.span);
-
-                    if let Some((_, name)) = bounds.iter().find(|(b, _)| ents.contains(b)) {
-                        out.push(finding(
-                            target.span,
-                            format!(
-                                "`{name}` bounds this loop's range, which was fixed before the \
-                                 first iteration: changing it here does not change the loop"
-                            ),
-                            Some(
-                                "use a `while` loop if the bound should follow the change, or \
-                                 a separate variable if it should not"
-                                    .into(),
-                            ),
-                        ));
-                    }
+                if let Some((_, name)) = bounds.iter().find(|(b, _)| ents.contains(b)) {
+                    out.push(finding(
+                        target.span,
+                        format!(
+                            "`{name}` bounds this loop's range, which was fixed before the \
+                             first iteration: changing it here does not change the loop"
+                        ),
+                        Some(
+                            "use a `while` loop if the bound should follow the change, or \
+                             a separate variable if it should not"
+                                .into(),
+                        ),
+                    ));
                 }
+            }
 
-                true
-            });
             true
         });
     }

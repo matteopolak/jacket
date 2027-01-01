@@ -6,22 +6,32 @@
 //! Fires on `cast(*T) 0` (and `0x0`, `0b0`), with no cast modifier. `null` converts to every
 //! pointer type, so the editor offers it; `--fix` leaves it, since in `p := cast(*u8) 0;` the
 //! cast also gives `p` its type. Macros and generated files are left alone.
+use jaic::ast::walk::Node;
 use jaic::ast::{CastFlags, ExprKind as E, UnOp};
 
-use super::{suggesting, walk_code};
-use crate::syntax::Cx;
+use super::suggesting;
+use crate::walk::{At, Kind, OwnCode, Rule};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "zero_ptr",
-    check,
+    check: super::Check::nodes::<ZeroPtr>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    walk_code(cx, &mut |n, _| {
-        let Some(e) = n.expr() else {
+#[derive(Default)]
+struct ZeroPtr;
+
+impl Rule for ZeroPtr {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Expr];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(e) = node.expr() else {
             return;
         };
 
@@ -46,5 +56,5 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 }],
             ));
         }
-    });
+    }
 }

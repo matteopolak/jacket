@@ -8,120 +8,123 @@
 //! body indexes `xs` with the loop variable directly (`xs[i]`). Loops that mention `xs.count`
 //! in their body (they may guard the last index) are left alone. The suggested fix ends the
 //! range at `xs.count - 1`; it changes what the loop does, so it is not applied by `--fix`.
-use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{ExprKind as E, ForOver, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
 use super::finding;
-use crate::syntax::{Cx, is_path};
+use crate::syntax::is_path;
+use crate::walk::{At, Checked, Kind, Rule};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "range_past_count",
-    check,
+    check: super::Check::nodes::<RangePastCount>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
+#[derive(Default)]
+struct RangePastCount;
+
+impl Rule for RangePastCount {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::For];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
+        let S::For(f) = &s.kind else {
+            return;
+        };
+
+        if !at.checked(s.span) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
-            let S::For(f) = &s.kind else {
-                return true;
-            };
+        let ForOver::Range(_, hi) = &f.over else {
+            return;
+        };
+        let E::Member(arr, member, _) = &hi.kind else {
+            return;
+        };
 
-            if !p.checked(s.span) {
-                return true;
-            }
+        if member.name.as_str() != "count" || !is_path(arr) || f.iterator.is_some() {
+            return;
+        }
 
-            let ForOver::Range(_, hi) = &f.over else {
-                return true;
-            };
-            let E::Member(arr, member, _) = &hi.kind else {
-                return true;
-            };
+        let Some(ty) = cx.ty(arr) else {
+            return;
+        };
 
-            if member.name.as_str() != "count" || !is_path(arr) || f.iterator.is_some() {
-                return true;
-            }
+        if !matches!(
+            cx.compiler.ty.types.kind(ty),
+            TypeKind::Array { .. } | TypeKind::String
+        ) {
+            return;
+        }
 
-            let Some(ty) = cx.ty(arr) else {
-                return true;
-            };
+        let var = f.it.map_or_else(|| Sym::intern("it"), |i| i.name);
+        let mut indexed = None;
+        let mut guarded = false;
+        let mut stack = Vec::new();
 
-            if !matches!(
-                cx.compiler.ty.types.kind(ty),
-                TypeKind::Array { .. } | TypeKind::String
-            ) {
-                return true;
-            }
-
-            let var = f.it.map_or_else(|| Sym::intern("it"), |i| i.name);
-            let mut indexed = None;
-            let mut guarded = false;
-            let mut stack = Vec::new();
-
-            walk_node(Node::Stmt(&f.body), &mut stack, &mut |n, _| {
-                if let Some(e) = n.expr() {
-                    match &e.kind {
-                        E::Index(base, index)
-                            if matches!(index.kind, E::Ident(v, _) if v == var)
-                                && cx.same_tokens(base, arr) =>
-                        {
-                            indexed.get_or_insert(e.span);
-                        }
-                        E::Member(base, member, _)
-                            if member.name.as_str() == "count" && cx.same_tokens(base, arr) =>
-                        {
-                            guarded = true;
-                        }
-                        _ => {}
+        walk_node(Node::Stmt(&f.body), &mut stack, &mut |n, _| {
+            if let Some(e) = n.expr() {
+                match &e.kind {
+                    E::Index(base, index)
+                        if matches!(index.kind, E::Ident(v, _) if v == var)
+                            && cx.same_tokens(base, arr) =>
+                    {
+                        indexed.get_or_insert(e.span);
                     }
+                    E::Member(base, member, _)
+                        if member.name.as_str() == "count" && cx.same_tokens(base, arr) =>
+                    {
+                        guarded = true;
+                    }
+                    _ => {}
                 }
-
-                true
-            });
-            let Some(_) = indexed else {
-                return true;
-            };
-
-            if guarded {
-                return true;
             }
 
-            let (_, end) = cx.whole(hi);
-            let mut found = finding(
-                hi.span,
-                format!(
-                    "`{}` is one past the last index of `{}`",
-                    cx.src(hi.span),
-                    cx.src(arr.span)
-                ),
-                Some(format!(
-                    "ranges include their end: write `{}.count - 1`",
-                    cx.src(arr.span)
-                )),
-            );
-
-            found.fix = Some(Fix {
-                title: format!("end the range at `{}.count - 1`", cx.src(arr.span)),
-                edits: vec![Edit {
-                    start: end,
-                    end,
-                    text: " - 1".into(),
-                }],
-                machine_applicable: false,
-            });
-            out.push(found);
             true
         });
+        let Some(_) = indexed else {
+            return;
+        };
+
+        if guarded {
+            return;
+        }
+
+        let (_, end) = cx.whole(hi);
+        let mut found = finding(
+            hi.span,
+            format!(
+                "`{}` is one past the last index of `{}`",
+                cx.src(hi.span),
+                cx.src(arr.span)
+            ),
+            Some(format!(
+                "ranges include their end: write `{}.count - 1`",
+                cx.src(arr.span)
+            )),
+        );
+
+        found.fix = Some(Fix {
+            title: format!("end the range at `{}.count - 1`", cx.src(arr.span)),
+            edits: vec![Edit {
+                start: end,
+                end,
+                text: " - 1".into(),
+            }],
+            machine_applicable: false,
+        });
+        out.push(found);
     }
 }

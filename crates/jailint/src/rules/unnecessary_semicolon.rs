@@ -18,18 +18,27 @@ use jaic::ast::walk::Node;
 
 use super::replacing;
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "unnecessary_semicolon",
-    check,
+    check: super::Check::nodes::<UnnecessarySemicolon>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::walk_code(cx, &mut |n, _| {
-        let Node::Stmt(s) = n else {
+#[derive(Default)]
+struct UnnecessarySemicolon;
+
+impl Rule for UnnecessarySemicolon {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Stmt];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Node::Stmt(s) = node else {
             return;
         };
 
@@ -49,5 +58,5 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             String::new(),
             true,
         ));
-    });
+    }
 }

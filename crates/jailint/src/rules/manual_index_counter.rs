@@ -15,52 +15,60 @@
 //! `for` over an array or string, nothing mentions `n` in between or after the loop, and the loop body
 //! ends with `n += 1` (with no `continue` that could skip it) or starts with `defer n += 1;`.
 //! Every other mention of `n` in the body must read it.
-use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{AssignOp, BinOp, Decl, DeclKind, ExprKind as E, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::{TypeId, TypeKind};
 
 use super::{PlaceUse, place_use};
 use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Checked, Kind, Rule};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "manual_index_counter",
-    check,
+    check: super::Check::nodes::<ManualIndexCounter>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
-        }
+#[derive(Default)]
+struct ManualIndexCounter;
 
+impl Rule for ManualIndexCounter {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::Stmt];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         examine_block(cx, p, &p.body.stmts, p.body.span.end, out);
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(s) = n.stmt() {
-                match &s.kind {
-                    S::Block(b) => examine_block(cx, p, &b.stmts, b.span.end, out),
-                    // A `case` body and the arms of a `#if` are statement lists of their own.
-                    S::Switch(sw) | S::StaticSwitch(sw) => {
-                        for c in &sw.cases {
-                            examine_block(cx, p, &c.body, c.span.end, out);
-                        }
-                    }
-                    S::StaticIf(si) => {
-                        examine_block(cx, p, &si.then_branch, si.then_arm.end, out);
+    }
 
-                        if let Some(arm) = si.else_arm {
-                            examine_block(cx, p, &si.else_branch, arm.end, out);
-                        }
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(p) = at.procedure else {
+            return;
+        };
+
+        if let Some(s) = node.stmt() {
+            match &s.kind {
+                S::Block(b) => examine_block(cx, p, &b.stmts, b.span.end, out),
+                // A `case` body and the arms of a `#if` are statement lists of their own.
+                S::Switch(sw) | S::StaticSwitch(sw) => {
+                    for c in &sw.cases {
+                        examine_block(cx, p, &c.body, c.span.end, out);
                     }
-                    _ => {}
                 }
-            }
+                S::StaticIf(si) => {
+                    examine_block(cx, p, &si.then_branch, si.then_arm.end, out);
 
-            true
-        });
+                    if let Some(arm) = si.else_arm {
+                        examine_block(cx, p, &si.else_branch, arm.end, out);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 }
 

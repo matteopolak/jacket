@@ -18,30 +18,32 @@ use jaic::ast::{AssignOp, DeclKind, ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::scope::EntityKind;
 use jaic::types::TypeKind;
 
-use super::{statement_lists, statement_range, suggesting};
+use super::{statement_range, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "field_reassign_with_default",
-    check,
+    check: super::Check::nodes::<FieldReassignWithDefault>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct FieldReassignWithDefault;
 
-        statement_lists(&p.body.stmts, &mut |list| {
-            for (i, s) in list.iter().enumerate() {
-                if let Some(found) = examine(cx, list, i, s) {
-                    out.push(found);
-                }
+impl Rule for FieldReassignWithDefault {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::List];
+
+    fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>) {
+        for (i, s) in list.iter().enumerate() {
+            if let Some(found) = examine(at.cx, list, i, s) {
+                out.push(found);
             }
-        });
+        }
     }
 }
 

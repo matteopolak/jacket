@@ -521,49 +521,31 @@ pub(crate) fn in_builtin(cx: &Cx, chain: &[Node<'_>]) -> bool {
     })
 }
 
-/// Visit every statement and expression the file's own code holds: its top-level statements
-/// and the bodies of its procedures, macros left out. For rules that read only syntax, which a
-/// macro's expansion site may write differently.
-pub(crate) fn walk_code<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node<'a>])) {
-    jaic::ast::walk::walk(cx.stmts, &mut |n, up| {
-        visit(n, up);
-        true
-    });
-
-    for p in cx.checked_procs().filter(|p| !p.is_macro) {
-        jaic::ast::walk::walk(&p.body.stmts, &mut |n, up| {
-            visit(n, up);
-            true
-        });
-    }
+/// A call, in a file that belongs to a module, with the inferred `effect`: for rules about what
+/// a library should leave to the program that uses it.
+#[derive(Default)]
+struct ModuleCalls {
+    /// Whether the file is part of a module, asked of the file system once.
+    in_module: Option<bool>,
 }
 
-/// Report each call, in a file that belongs to a module, with the inferred `effect`.
-/// For rules about what a library should leave to the program that uses it.
-fn calls_in_module(
-    cx: &Cx,
-    out: &mut Vec<Finding>,
-    effect: effects::Effect,
-    message: &str,
-    help: &str,
-) {
-    if cx.generated() || !cx.in_module() {
-        return;
-    }
-
-    walk_code(cx, &mut |n, _| {
-        let Node::Expr(e) = n else {
-            return;
+impl ModuleCalls {
+    fn find(&mut self, cx: &Cx, node: Node<'_>, effect: effects::Effect) -> Option<Span> {
+        let Node::Expr(e) = node else {
+            return None;
         };
-
-        if let E::Call {
+        let E::Call {
             callee, ..
         } = &e.kind
-            && effects::calls(cx, callee, effect)
-        {
-            out.push(finding(e.span, message.into(), Some(help.into())));
-        }
-    });
+        else {
+            return None;
+        };
+        let applies = *self
+            .in_module
+            .get_or_insert_with(|| !cx.generated() && cx.in_module());
+
+        (applies && effects::calls(cx, callee, effect)).then_some(e.span)
+    }
 }
 
 /// Where a finding about a procedure goes, and how its message names it: the declared name,

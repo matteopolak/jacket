@@ -34,71 +34,83 @@ use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
 use jaic::types::TypeId;
 
-use super::{callee_procs, statement_lists};
-use crate::syntax::Cx;
+use super::callee_procs;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Checked, Kind, Rule};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "redundant_alias",
-    check,
+    check: super::Check::nodes::<RedundantAlias>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
-        }
+#[derive(Default)]
+struct RedundantAlias {
+    /// [`return_types`] of the procedure whose lists are being read.
+    return_tys: Option<Vec<TypeId>>,
+}
 
-        let return_tys = return_types(cx, p.header.span);
+impl Rule for RedundantAlias {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::List];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+        self.return_tys = return_types(cx, p.header.span);
+    }
+
+    fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(p) = at.procedure else {
+            return;
+        };
         let body = p.body.span;
 
-        statement_lists(&p.body.stmts, &mut |list| {
-            for pair in list.windows(2) {
-                let (first, next) = (&pair[0], &pair[1]);
+        for pair in list.windows(2) {
+            let (first, next) = (&pair[0], &pair[1]);
 
-                if !p.checked(next.span)
-                    || cx.in_code_operand(first.span)
-                    || cx.in_code_operand(next.span)
-                {
-                    continue;
-                }
-
-                let S::Decl(a) = &first.kind else {
-                    continue;
-                };
-
-                // Only a use of the name right after the declaration is worth the search of
-                // the body for its other uses.
-                if !a.names.first().is_some_and(|n| reads_first(next, n.name)) {
-                    continue;
-                }
-
-                let Some(a) = alias_candidate(cx, first, a, next, body) else {
-                    continue;
-                };
-
-                match &next.kind {
-                    S::Decl(b) => copy(cx, a, b, out),
-                    S::Return {
-                        values,
-                        backtick: false,
-                        ..
-                    } => {
-                        if let [v] = values.as_slice()
-                            && v.name.is_none()
-                            && v.target.is_none()
-                            && !v.spread
-                            && !v.context
-                        {
-                            returned(cx, a, &v.value, return_tys.as_deref(), out);
-                        }
-                    }
-                    _ => {}
-                }
+            if !at.checked(next.span)
+                || cx.in_code_operand(first.span)
+                || cx.in_code_operand(next.span)
+            {
+                continue;
             }
-        });
+
+            let S::Decl(a) = &first.kind else {
+                continue;
+            };
+
+            // Only a use of the name right after the declaration is worth the search of
+            // the body for its other uses.
+            if !a.names.first().is_some_and(|n| reads_first(next, n.name)) {
+                continue;
+            }
+
+            let Some(a) = alias_candidate(cx, first, a, next, body) else {
+                continue;
+            };
+
+            match &next.kind {
+                S::Decl(b) => copy(cx, a, b, out),
+                S::Return {
+                    values,
+                    backtick: false,
+                    ..
+                } => {
+                    if let [v] = values.as_slice()
+                        && v.name.is_none()
+                        && v.target.is_none()
+                        && !v.spread
+                        && !v.context
+                    {
+                        returned(cx, a, &v.value, self.return_tys.as_deref(), out);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 }
 

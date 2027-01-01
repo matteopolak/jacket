@@ -25,32 +25,32 @@ use jaic::types::TypeKind;
 
 use super::{PlaceUse, is_call_argument, place_use};
 use crate::syntax::{Cx, is_path, root_ident};
+use crate::walk::{At, Checked, Kind, Rule};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "index_only_loop",
-    check,
+    check: super::Check::nodes::<IndexOnlyLoop>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
+#[derive(Default)]
+struct IndexOnlyLoop;
+
+impl Rule for IndexOnlyLoop {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::For];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        if let Some(s) = node.stmt()
+            && let S::For(f) = &s.kind
+            && at.checked(s.span)
+            && let Some(found) = examine(at.cx, s, f)
+        {
+            out.push(found);
         }
-
-        jaic::ast::walk::walk(&p.body.stmts, &mut |n, _| {
-            if let Some(s) = n.stmt()
-                && let S::For(f) = &s.kind
-                && p.checked(s.span)
-                && let Some(found) = examine(cx, s, f)
-            {
-                out.push(found);
-            }
-
-            true
-        });
     }
 }
 

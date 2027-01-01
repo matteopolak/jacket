@@ -23,25 +23,33 @@ use jaic::ast::{DeclKind, EnumItem, ExprKind as E, StmtKind as S};
 
 use super::finding;
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "enum_member_prefix",
-    check,
+    check: super::Check::nodes::<EnumMemberPrefix>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::walk_code(cx, &mut |n, up| {
-        let Node::Expr(e) = n else {
+#[derive(Default)]
+struct EnumMemberPrefix;
+
+impl Rule for EnumMemberPrefix {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Expr];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let Node::Expr(e) = node else {
             return;
         };
         let E::Enum(lit) = &e.kind else {
             return;
         };
         // The declaration that names the enum.
-        let Some(Node::Stmt(parent)) = up.last() else {
+        let Some(Node::Stmt(parent)) = at.up.last() else {
             return;
         };
         let S::Decl(decl) = &parent.kind else {
@@ -85,7 +93,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 name.name.as_str()
             )),
         ));
-    });
+    }
 }
 
 /// The member names of `items`; false when some are inserted by code the linter cannot see.

@@ -16,79 +16,82 @@ use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::intern::Sym;
 
 use super::frees::opaque;
-use super::{statement_lists, suggesting};
-use crate::syntax::{Cx, root_ident};
+use super::suggesting;
+use crate::syntax::root_ident;
+use crate::walk::{At, Kind, OwnCode, Rule};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "string_literal_write",
-    check,
+    check: super::Check::nodes::<StringLiteralWrite>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro {
-            continue;
-        }
+#[derive(Default)]
+struct StringLiteralWrite;
 
-        statement_lists(&p.body.stmts, &mut |list: &[Stmt]| {
-            // Locals in this list that still hold a literal.
-            let mut literals: Vec<(Sym, &Expr)> = Vec::new();
+impl Rule for StringLiteralWrite {
+    type Code = OwnCode;
 
-            for s in list {
-                if let S::Assign {
-                    lhs, ..
-                } = &s.kind
-                {
-                    for l in lhs {
-                        let shown = cx.whole_src(l).trim();
+    const ON: &'static [Kind] = &[Kind::List];
 
-                        if let Some((name, literal)) = written_local(l)
-                            .and_then(|n| literals.iter().find(|(held, _)| *held == n).copied())
-                        {
-                            let literal_text = cx.whole_src(literal).trim();
+    fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        // Locals in this list that still hold a literal.
+        let mut literals: Vec<(Sym, &Expr)> = Vec::new();
 
-                            out.push(suggesting(
-                                l.span,
-                                format!(
-                                    "`{shown}` writes into a string literal: `{}` still holds one, and literals are read-only",
-                                    name.as_str()
-                                ),
-                                format!(
-                                    "copy it where `{}` is declared: `copy_string({})` (free the copy when done)",
-                                    name.as_str(),
-                                    literal_text
-                                ),
-                                "copy the literal where it is declared",
-                                vec![Edit {
-                                    start: cx.whole(literal).0,
-                                    end: cx.whole(literal).1,
-                                    text: format!("copy_string({literal_text})"),
-                                }],
-                            ));
-                        }
+        for s in list {
+            if let S::Assign {
+                lhs, ..
+            } = &s.kind
+            {
+                for l in lhs {
+                    let shown = cx.whole_src(l).trim();
+
+                    if let Some((name, literal)) = written_local(l)
+                        .and_then(|n| literals.iter().find(|(held, _)| *held == n).copied())
+                    {
+                        let literal_text = cx.whole_src(literal).trim();
+
+                        out.push(suggesting(
+                            l.span,
+                            format!(
+                                "`{shown}` writes into a string literal: `{}` still holds one, and literals are read-only",
+                                name.as_str()
+                            ),
+                            format!(
+                                "copy it where `{}` is declared: `copy_string({})` (free the copy when done)",
+                                name.as_str(),
+                                literal_text
+                            ),
+                            "copy the literal where it is declared",
+                            vec![Edit {
+                                start: cx.whole(literal).0,
+                                end: cx.whole(literal).1,
+                                text: format!("copy_string({literal_text})"),
+                            }],
+                        ));
                     }
                 }
-
-                literals.retain(|(name, _)| !opaque(cx, s) && !changes(s, *name));
-
-                if let S::Decl(d) = &s.kind
-                    && let [name] = d.names.as_slice()
-                    && d.rare.is_none()
-                    && !d.using
-                    && !d.backtick
-                    && let Some(value) = d.value.get()
-                    && matches!(value.kind, E::Str(_))
-                    && d.ty
-                        .as_ref()
-                        .is_none_or(|t| matches!(t.kind, E::Ident(n, _) if n.as_str() == "string"))
-                {
-                    literals.push((name.name, value));
-                }
             }
-        });
+
+            literals.retain(|(name, _)| !opaque(cx, s) && !changes(s, *name));
+
+            if let S::Decl(d) = &s.kind
+                && let [name] = d.names.as_slice()
+                && d.rare.is_none()
+                && !d.using
+                && !d.backtick
+                && let Some(value) = d.value.get()
+                && matches!(value.kind, E::Str(_))
+                && d.ty
+                    .as_ref()
+                    .is_none_or(|t| matches!(t.kind, E::Ident(n, _) if n.as_str() == "string"))
+            {
+                literals.push((name.name, value));
+            }
+        }
     }
 }
 

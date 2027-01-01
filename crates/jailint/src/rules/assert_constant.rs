@@ -13,22 +13,32 @@
 //! The call must be to a procedure declared with the note `@AssertsArgument` (the library's
 //! `assert`), whatever it is called where it is used. Macros and generated files are left alone. The fix removes the
 //! statement when it stands in a block and its other arguments have no side effects.
+use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E, StmtKind as S};
 
-use super::{calls_noted, finding, pure, replacing, walk_code};
+use super::{calls_noted, finding, pure, replacing};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "assert_constant",
-    check,
+    check: super::Check::nodes::<AssertConstant>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    walk_code(cx, &mut |n, up| {
-        let Some(s) = n.stmt() else {
+#[derive(Default)]
+struct AssertConstant;
+
+impl Rule for AssertConstant {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Stmt];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(s) = node.stmt() else {
             return;
         };
         let (what, spent): (&str, Vec<&Expr>) = match &s.kind {
@@ -54,7 +64,8 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             }
             _ => return,
         };
-        let in_block = up
+        let in_block = at
+            .up
             .last()
             .is_none_or(|p| matches!(p.stmt().map(|p| &p.kind), Some(S::Block(_))));
         let (start, end) = cx.tidy_removal(s.span);
@@ -73,5 +84,5 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         } else {
             out.push(finding(s.span, message, Some(help)));
         }
-    });
+    }
 }

@@ -15,89 +15,91 @@
 //! (`!c` becomes `c`, a comparison of numbers, pointers or enums turns into the opposite one) and
 //! removes the `if`; it is machine-applicable unless a comment sits inside the `if` or before it in the loop. Macros are
 //! left alone.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 
 use super::needless_bool::condition;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "loop_with_break_condition",
-    check,
+    check: super::Check::nodes::<LoopWithBreakCondition>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro {
-            continue;
+#[derive(Default)]
+struct LoopWithBreakCondition;
+
+impl Rule for LoopWithBreakCondition {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::While];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
+        let S::While(w) = &s.kind else {
+            return;
+        };
+
+        if w.bind_label || !matches!(w.cond.kind, E::Bool(true)) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
-            let S::While(w) = &s.kind else {
-                return true;
-            };
+        let S::Block(body) = &w.body.kind else {
+            return;
+        };
+        let Some(first) = body.stmts.iter().find(|s| !matches!(s.kind, S::Empty)) else {
+            return;
+        };
+        let S::If {
+            cond,
+            then_branch,
+            else_branch: None,
+        } = &first.kind
+        else {
+            return;
+        };
 
-            if w.bind_label || !matches!(w.cond.kind, E::Bool(true)) {
-                return true;
-            }
+        if !only_break(then_branch) {
+            return;
+        }
 
-            let S::Block(body) = &w.body.kind else {
-                return true;
-            };
-            let Some(first) = body.stmts.iter().find(|s| !matches!(s.kind, S::Empty)) else {
-                return true;
-            };
-            let S::If {
-                cond,
-                then_branch,
-                else_branch: None,
-            } = &first.kind
-            else {
-                return true;
-            };
+        let keep = negated(cx, cond);
+        let (start, end) = cx.tidy_removal(first.span);
+        let commented = cx.has_comment_between(body.span.start as usize, first.span.end as usize);
 
-            if !only_break(then_branch) {
-                return true;
-            }
-
-            let keep = negated(cx, cond);
-            let (start, end) = cx.tidy_removal(first.span);
-            let commented =
-                cx.has_comment_between(body.span.start as usize, first.span.end as usize);
-
-            out.push(Finding {
-                secondary: Vec::new(),
-                start: w.cond.span.start as usize,
-                end: w.cond.span.end as usize,
-                message: "this loop leaves on its first statement; the test belongs in the `while`"
-                    .to_string(),
-                label: None,
-                help: Some(format!("write `while {keep}` and drop the `if`")),
-                fix: Some(Fix {
-                    title: format!("loop `while {keep}`"),
-                    edits: vec![
-                        Edit {
-                            start: w.cond.span.start as usize,
-                            end: w.cond.span.end as usize,
-                            text: keep,
-                        },
-                        Edit {
-                            start,
-                            end,
-                            text: String::new(),
-                        },
-                    ],
-                    machine_applicable: !commented,
-                }),
-                strict: false,
-            });
-            true
+        out.push(Finding {
+            secondary: Vec::new(),
+            start: w.cond.span.start as usize,
+            end: w.cond.span.end as usize,
+            message: "this loop leaves on its first statement; the test belongs in the `while`"
+                .to_string(),
+            label: None,
+            help: Some(format!("write `while {keep}` and drop the `if`")),
+            fix: Some(Fix {
+                title: format!("loop `while {keep}`"),
+                edits: vec![
+                    Edit {
+                        start: w.cond.span.start as usize,
+                        end: w.cond.span.end as usize,
+                        text: keep,
+                    },
+                    Edit {
+                        start,
+                        end,
+                        text: String::new(),
+                    },
+                ],
+                machine_applicable: !commented,
+            }),
+            strict: false,
         });
     }
 }

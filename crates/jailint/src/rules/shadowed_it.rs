@@ -27,7 +27,7 @@
 //! ```
 //!
 //! That index only repeats the counter, so the outer one was meant (`for row, y: rows`).
-use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{For, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::sema::EntityId;
@@ -35,85 +35,87 @@ use jaic::sema::EntityId;
 use super::int_literal;
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Checked, Kind, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "shadowed_it",
-    check,
+    check: super::Check::nodes::<ShadowedIt>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let it = Sym::intern("it");
+#[derive(Default)]
+struct ShadowedIt;
 
-    for p in cx.checked_procs() {
-        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
-            continue;
+impl Rule for ShadowedIt {
+    type Code = Checked;
+
+    const ON: &'static [Kind] = &[Kind::For];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let it = Sym::intern("it");
+
+        let Some(outer) = node.stmt() else {
+            return;
+        };
+        let S::For(f) = &outer.kind else {
+            return;
+        };
+
+        if !at.checked(outer.span) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(outer) = n.stmt() else {
+        hidden_index(cx, outer, f, out);
+
+        if !binds_it(f, it) {
+            return;
+        }
+
+        let outer_vars = loop_vars(cx, outer, it);
+
+        if outer_vars.is_empty() {
+            return;
+        }
+
+        // Inner loops binding `it` too (the first level of them).
+        let mut stack = Vec::new();
+
+        walk_node(Node::Stmt(&f.body), &mut stack, &mut |m, _| {
+            let Some(inner) = m.stmt() else {
                 return true;
             };
-            let S::For(f) = &outer.kind else {
+            let S::For(g) = &inner.kind else {
                 return true;
             };
 
-            if !p.checked(outer.span) {
+            if !binds_it(g, it) {
                 return true;
             }
 
-            hidden_index(cx, outer, f, out);
+            let inner_vars = loop_vars(cx, inner, it);
 
-            if !binds_it(f, it) {
-                return true;
+            // The outer `it` is read again after the inner loop: `it` changes meaning
+            // and back. (Copying it to a name before the inner loop is the usual idiom.)
+            if !inner_vars.is_empty()
+                && uses(cx, &g.body, &inner_vars)
+                && uses_after(cx, &f.body, &outer_vars, inner.span.end)
+            {
+                let (line, _) = cx.lines.line_col(cx.text, outer.span.start as usize);
+
+                report(
+                    out,
+                    inner,
+                    g,
+                    format!(
+                        "this loop's `it` hides the `it` of the loop on line {line}, which is also used"
+                    ),
+                    "name one of the iterators: `for name: ...`",
+                );
             }
 
-            let outer_vars = loop_vars(cx, outer, it);
-
-            if outer_vars.is_empty() {
-                return true;
-            }
-
-            // Inner loops binding `it` too (the first level of them).
-            let mut stack = Vec::new();
-
-            walk_node(Node::Stmt(&f.body), &mut stack, &mut |m, _| {
-                let Some(inner) = m.stmt() else {
-                    return true;
-                };
-                let S::For(g) = &inner.kind else {
-                    return true;
-                };
-
-                if !binds_it(g, it) {
-                    return true;
-                }
-
-                let inner_vars = loop_vars(cx, inner, it);
-
-                // The outer `it` is read again after the inner loop: `it` changes meaning
-                // and back. (Copying it to a name before the inner loop is the usual idiom.)
-                if !inner_vars.is_empty()
-                    && uses(cx, &g.body, &inner_vars)
-                    && uses_after(cx, &f.body, &outer_vars, inner.span.end)
-                {
-                    let (line, _) = cx.lines.line_col(cx.text, outer.span.start as usize);
-
-                    report(
-                        out,
-                        inner,
-                        g,
-                        format!(
-                            "this loop's `it` hides the `it` of the loop on line {line}, which is also used"
-                        ),
-                        "name one of the iterators: `for name: ...`",
-                    );
-                }
-
-                false
-            });
-            true
+            false
         });
     }
 }

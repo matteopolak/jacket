@@ -15,42 +15,45 @@
 //!
 //! The fixes are machine-applicable. Comments inside a rewritten `if` keep it from being
 //! offered, so nothing written there is lost.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::types::{TypeId, TypeKind};
 
 use super::{op_text, pure, replacing, statement_range};
 use crate::Finding;
-use crate::syntax::{Cx, is_atom};
+use crate::syntax::{Cx, ProcSite, is_atom};
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "needless_bool",
-    check,
+    check: super::Check::nodes::<NeedlessBool>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct NeedlessBool;
 
-        walk(&p.body.stmts, &mut |n, chain| {
-            match n {
-                Node::Expr(e) => ifx(cx, e, chain, out),
-                Node::Stmt(s) => {
-                    if let S::Block(b) = &s.kind {
-                        sequence(cx, &b.stmts, out);
-                    }
+impl Rule for NeedlessBool {
+    type Code = Typed;
 
-                    branches(cx, s, chain, out);
-                }
-            }
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::Ifx, Kind::Stmt];
 
-            true
-        });
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         sequence(cx, &p.body.stmts, out);
+    }
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        match node {
+            Node::Expr(e) => ifx(at.cx, e, at.up, out),
+            Node::Stmt(s) => {
+                if let S::Block(b) = &s.kind {
+                    sequence(at.cx, &b.stmts, out);
+                }
+
+                branches(at.cx, s, at.up, out);
+            }
+        }
     }
 }
 

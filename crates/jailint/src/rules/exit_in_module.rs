@@ -14,23 +14,35 @@
 //! `tests` folder lies between them. A call is
 //! reported when its checked body always ends the process (the library's `exit`),
 //! whatever it is called where it is used. Macros and generated files are left alone. No fix.
-use super::{calls_in_module, effects::Effect};
+use jaic::ast::walk::Node;
+
+use super::{ModuleCalls, effects::Effect, finding};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "exit_in_module",
-    check,
+    check: super::Check::nodes::<ExitInModule>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    calls_in_module(
-        cx,
-        out,
-        Effect::Exit,
-        "a module should not end the process",
-        "return an error and let the program decide whether to exit",
-    );
+#[derive(Default)]
+struct ExitInModule(ModuleCalls);
+
+impl Rule for ExitInModule {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Call];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        if let Some(span) = self.0.find(at.cx, node, Effect::Exit) {
+            out.push(finding(
+                span,
+                "a module should not end the process".into(),
+                Some("return an error and let the program decide whether to exit".into()),
+            ));
+        }
+    }
 }
