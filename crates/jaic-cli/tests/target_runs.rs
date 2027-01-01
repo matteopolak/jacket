@@ -58,6 +58,12 @@ fn a_finished_sleep() {
     run_for("sleep-remaining.jai", &["linux", "macos", "android"]);
 }
 
+/// A mapping of no bytes fails with `EINVAL`, whoever answers it.
+#[test]
+fn a_refused_mapping() {
+    run_for("memory-refused.jai", &["linux", "macos", "android"]);
+}
+
 /// A Windows host answers only part of a POSIX target's calls, so these run on Linux and macOS.
 #[cfg(unix)]
 mod posix {

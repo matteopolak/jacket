@@ -131,6 +131,9 @@ impl NativePosix {
     ) -> Option<u64> {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
+        // A call that fails writes `errno`, whether or not the program has asked for it yet.
+        self.errno_address(window)?;
+
         Some(match fun {
             PosixFn::Time(call) => {
                 // None of these returns the shared `struct tm`.
