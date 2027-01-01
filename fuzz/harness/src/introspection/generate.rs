@@ -3,7 +3,12 @@
 //! Each procedure prints which it is, and the types of its arguments, when it runs; each call passes
 //! a number of its own. So what a run prints says which procedure every call reached.
 
+use super::export::Files;
 use super::model::{Expect, Id, Part, Tree};
+
+/// The program's files, in the order they are written: a file sees what the ones before it
+/// declare. A file's index is its nodes' `Span::file`.
+pub const FILES: [&str; 3] = ["modules/Lib/module.jai", "more.jai", "main.jai"];
 
 /// Bytes read one at a time, zero past the end, so a shorter input is a smaller program.
 struct Bytes<'a> {
@@ -92,7 +97,7 @@ struct Struct {
 /// A generated program and what is known about it.
 pub struct Program {
     pub tree: Tree,
-    pub main: String,
+    pub files: Files,
     /// The top-level declarations, compared with the ones the compiler lists.
     pub top: Vec<Id>,
     /// Each procedure: the number it prints, its header's node, and its body's.
@@ -101,10 +106,22 @@ pub struct Program {
     pub traces: Vec<(usize, Id)>,
 }
 
+/// (declaration, name, members by name and declaration)
+type Enum = (Id, String, Vec<(String, Id)>);
+
 struct Gen<'a> {
     bytes: Bytes<'a>,
     tree: Tree,
-    top_parts: Vec<Part>,
+    /// The parts of each of `FILES`, and which one is being written.
+    parts: [Vec<Part>; 3],
+    file: usize,
+    /// Macros taking a `Code`, by declaration and name.
+    macros: Vec<(Id, String)>,
+    /// Constants inside a namespace: (namespace declaration, name, member declaration).
+    spaced: Vec<(Id, String, Id, String, Id)>,
+    enums: Vec<Enum>,
+    /// Structs with an `operator +`.
+    operators: Vec<usize>,
     top: Vec<Id>,
     procs: Vec<Proc>,
     bodies: Vec<(usize, Id, Id)>,
@@ -124,7 +141,12 @@ pub fn program(data: &[u8]) -> Program {
             at: 0,
         },
         tree: Tree::default(),
-        top_parts: vec!["#import \"Basic\";\n".into()],
+        parts: Default::default(),
+        file: 0,
+        macros: Vec::new(),
+        spaced: Vec::new(),
+        enums: Vec::new(),
+        operators: Vec::new(),
         top: Vec::new(),
         procs: Vec::new(),
         bodies: Vec::new(),
@@ -139,11 +161,16 @@ pub fn program(data: &[u8]) -> Program {
 
     g.program();
 
-    let parts = std::mem::take(&mut g.top_parts);
-    let main = g.tree.render(0, &parts);
+    let parts = std::mem::take(&mut g.parts);
+    let files = FILES
+        .iter()
+        .zip(parts)
+        .enumerate()
+        .map(|(file, (name, parts))| (name.to_string(), g.tree.render(file, &parts)))
+        .collect();
 
     Program {
-        main,
+        files,
         tree: g.tree,
         top: g.top,
         procs: g.bodies,
@@ -153,24 +180,54 @@ pub fn program(data: &[u8]) -> Program {
 
 impl Gen<'_> {
     fn program(&mut self) {
+        self.write("#import \"Basic\";\n");
+        self.declarations();
+        self.file = 1;
+        self.declarations();
+        self.file = 2;
+        self.write("#import \"Basic\";\n#import \"Lib\";\n#load \"more.jai\";\n");
+        self.declarations();
+        self.main();
+    }
+
+    fn write(&mut self, part: impl Into<Part>) {
+        self.parts[self.file].push(part.into());
+    }
+
+    /// Some of each kind of top-level declaration, in the current file.
+    fn declarations(&mut self) {
         for _ in 0..self.bytes.below(3) {
             self.constant();
         }
 
-        for _ in 0..1 + self.bytes.below(2) {
+        for _ in 0..self.bytes.below(2) {
+            self.enumeration();
+        }
+
+        for _ in 0..usize::from(self.file == 2) + self.bytes.below(2) {
             self.structure();
         }
 
-        for _ in 0..1 + self.bytes.below(4) {
+        if self.bytes.below(3) == 2 {
+            self.operator_overload();
+        }
+
+        if self.bytes.below(3) == 2 {
+            self.namespace();
+        }
+
+        if self.bytes.below(3) == 2 {
+            self.macro_with_code();
+        }
+
+        for _ in 0..self.bytes.below(3) {
             let overloaded = self.bytes.below(4) == 3;
             self.procedure(false, overloaded);
         }
 
-        for _ in 0..self.bytes.below(3) {
+        for _ in 0..self.bytes.below(2) {
             self.procedure(true, false);
         }
-
-        self.main();
     }
 
     fn name(&mut self, prefix: &str) -> String {
@@ -180,8 +237,27 @@ impl Gen<'_> {
 
     fn top_level(&mut self, decl: Id) {
         self.top.push(decl);
-        self.top_parts.push(decl.into());
-        self.top_parts.push("\n".into());
+        self.write(decl);
+        self.write("\n");
+    }
+
+    /// `@text`, after a declaration.
+    fn note(&mut self) -> Id {
+        let text = self.name("note");
+        let node = self.tree.add("Code_Note", vec![format!("@{text}").into()]);
+        self.tree.field(node, "text", Expect::Str(text));
+        node
+    }
+
+    /// Maybe a note on `holder`, which is written after it.
+    fn notes(&mut self, holder: Id) -> Option<Id> {
+        if self.bytes.below(4) != 3 {
+            return None;
+        }
+
+        let note = self.note();
+        self.tree.field(holder, "notes", Expect::Nodes(vec![note]));
+        Some(note)
     }
 
     fn scalar(&mut self) -> Ty {
@@ -221,6 +297,16 @@ impl Gen<'_> {
         self.tree.field(node, field, value);
         self.tree.field(node, "value_flags", Expect::Int(flags));
         self.tree.typed(node, ty.name())
+    }
+
+    /// An integer literal below `limit`.
+    fn small(&mut self, limit: usize) -> Id {
+        let v = self.bytes.below(limit) as i64;
+        let node = self.tree.add("Code_Literal", vec![v.to_string().into()]);
+        self.tree.field(node, "value_type", Expect::Int(1));
+        self.tree.field(node, "_s64", Expect::Int(v));
+        self.tree.field(node, "value_flags", Expect::Int(1));
+        self.tree.typed(node, "s64")
     }
 
     /// A use of a name.
@@ -319,25 +405,144 @@ impl Gen<'_> {
             assignable: false,
         });
         self.top.push(node);
-        self.top_parts.extend([node.into(), ";\n".into()]);
+        self.write(node);
+        self.write(";\n");
     }
 
     fn structure(&mut self) {
         let index = self.structs.len();
+        let base = (!self.structs.is_empty() && self.bytes.below(3) == 2)
+            .then(|| self.bytes.below(self.structs.len()));
         let name = format!("S{index}");
         let mut members = Vec::new();
         let mut decls = Vec::new();
         let mut inner: Vec<Part> = vec!["struct {\n".into()];
 
+        if let Some(base) = base {
+            let ty = Ty::Struct(base);
+            let node = self.declaration("base", &ty, true, None, false);
+            self.tree.field(node, "flags", Expect::Int(0));
+            decls.push(node);
+            inner.extend(["    using ".into(), node.into(), ";\n".into()]);
+        }
+
         for i in 0..1 + self.bytes.below(3) {
-            let member = format!("m{i}");
+            let member = format!("m{index}_{i}");
             let ty = self.scalar();
             let value = self.bytes.flag().then(|| self.literal(&ty));
             let node = self.declaration(&member, &ty, true, value, false);
             self.tree.field(node, "flags", Expect::Int(0));
+            let note = self.notes(node);
             members.push((member, ty, node));
             decls.push(node);
+            inner.extend(["    ".into(), node.into(), ";".into()]);
+
+            if let Some(note) = note {
+                inner.extend([" ".into(), note.into()]);
+            }
+
+            inner.push("\n".into());
+        }
+
+        inner.push("}".into());
+
+        let block = self.tree.add("Code_Block", inner);
+        self.tree.field(block, "block_type", Expect::Int(2));
+        let listed = match base {
+            // The block also lists what `using` brings in.
+            Some(_) => Expect::Skip,
+            None => Expect::Nodes(decls.clone()),
+        };
+        self.tree.field(block, "members", listed);
+        self.tree.field(block, "statements", Expect::Nodes(decls));
+        self.tree.field(block, "belongs_to_struct", Expect::Skip);
+
+        // The struct and its block are one stretch of source.
+        let node = self.tree.add("Code_Struct", vec![block.into()]);
+        self.tree.field(node, "block", Expect::Node(block));
+        self.tree.field(node, "defined_type", Expect::Skip);
+
+        let note = self.notes(node);
+        let decl = self.named(&name, node);
+
+        if note.is_some() {
+            self.tree.field(decl, "notes", Expect::Skip);
+        }
+
+        if let Some(base) = base {
+            members.extend(self.structs[base].members.clone());
+        }
+
+        self.structs.push(Struct {
+            decl,
+            members,
+        });
+        self.top.push(decl);
+        self.write(decl);
+
+        if let Some(note) = note {
+            self.write(" ");
+            self.write(note);
+        }
+
+        self.write("\n");
+    }
+
+    /// `name :: value`, at the top level.
+    fn named(&mut self, name: &str, value: Id) -> Id {
+        let decl = self.tree.add(
+            "Code_Declaration",
+            vec![format!("{name} :: ").into(), value.into()],
+        );
+        self.tree.nodes[decl].name = name.into();
+        self.tree.field(decl, "name", Expect::Str(name.into()));
+        self.tree.field(decl, "expression", Expect::Node(value));
+        self.tree.field(decl, "flags", Expect::Int(0x100001));
+        decl
+    }
+
+    fn enumeration(&mut self) {
+        let name = self.name("E");
+        let backing = self.ident("u8", None, None);
+        let type_inst = self
+            .tree
+            .add("Code_Type_Instantiation", vec![backing.into()]);
+        self.tree
+            .field(type_inst, "type_valued_expression", Expect::Node(backing));
+        self.tree.field(type_inst, "result", Expect::Skip);
+
+        let mut inner: Vec<Part> = vec!["{\n".into()];
+        let mut decls = Vec::new();
+        let mut members = Vec::new();
+
+        for i in 0..1 + self.bytes.below(3) {
+            let member = format!("{name}_{i}");
+            let value = (self.bytes.below(3) == 2).then(|| {
+                let v = 10 * (i as i64 + 1);
+                let node = self.tree.add("Code_Literal", vec![v.to_string().into()]);
+                self.tree.field(node, "value_type", Expect::Int(1));
+                self.tree.field(node, "_s64", Expect::Int(v));
+                self.tree.field(node, "value_flags", Expect::Int(1));
+                node
+            });
+            let mut parts: Vec<Part> = vec![member.clone().into()];
+
+            if let Some(value) = value {
+                parts.extend([" :: ".into(), value.into()]);
+            }
+
+            let node = self.tree.add("Code_Declaration", parts);
+            self.tree.nodes[node].name = member.clone();
+            self.tree.field(node, "name", Expect::Str(member.clone()));
+            self.tree.field(node, "flags", Expect::Int(1));
+
+            if let Some(value) = value {
+                self.tree.field(node, "expression", Expect::Node(value));
+            }
+
             inner.extend(["    ".into(), node.into(), ";\n".into()]);
+            decls.push(node);
+            members.push((member, node));
         }
 
         inner.push("}".into());
@@ -347,25 +552,178 @@ impl Gen<'_> {
         self.tree
             .field(block, "members", Expect::Nodes(decls.clone()));
         self.tree.field(block, "statements", Expect::Nodes(decls));
+
+        let node = self.tree.add(
+            "Code_Enum",
+            vec!["enum ".into(), type_inst.into(), " ".into(), block.into()],
+        );
+        self.tree.field(node, "block", Expect::Node(block));
+        self.tree
+            .field(node, "internal_type_inst", Expect::Node(type_inst));
+        self.tree.field(node, "external_type", Expect::Skip);
+
+        let note = self.notes(node);
+        let decl = self.named(&name, node);
+
+        if note.is_some() {
+            self.tree.field(decl, "notes", Expect::Skip);
+        }
+
+        self.enums.push((decl, name, members));
+        self.top.push(decl);
+        self.write(decl);
+
+        if let Some(note) = note {
+            self.write(" ");
+            self.write(note);
+        }
+
+        self.write("\n");
+    }
+
+    /// `operator + :: (a: S, b: S) -> S`, for a struct of the current file that has none.
+    fn operator_overload(&mut self) {
+        let Some(index) = (0..self.structs.len()).find(|i| !self.operators.contains(i)) else {
+            return;
+        };
+        let ty = Ty::Struct(index);
+        let a = self.declaration("a", &ty, true, None, false);
+        let b = self.declaration("b", &ty, true, None, false);
+        let ret_inst = self.type_inst(&ty);
+        let ret = self.tree.add("Code_Declaration", vec![ret_inst.into()]);
+        self.tree.field(ret, "name", Expect::Str(String::new()));
+        self.tree.field(ret, "type_inst", Expect::Node(ret_inst));
+        self.tree.typed(ret, ty.name());
+
+        let value = self.ident("a", Some(a), Some(ty.name()));
+        let statement = self
+            .tree
+            .add("Code_Return", vec!["return ".into(), value.into()]);
+        let argument = self.argument(value, None);
+        self.tree.nodes[argument].fields[0].1 = Expect::Node(value);
+        self.tree.field(
+            statement,
+            "arguments_unsorted",
+            Expect::Nodes(vec![argument]),
+        );
+        let body = self.tree.add(
+            "Code_Block",
+            vec!["{ ".into(), statement.into(), "; }".into()],
+        );
+        self.tree.field(body, "block_type", Expect::Int(1));
+        self.tree
+            .field(body, "statements", Expect::Nodes(vec![statement]));
+
+        let header = self.tree.add(
+            "Code_Procedure_Header",
+            vec![
+                "operator + :: (".into(),
+                a.into(),
+                ", ".into(),
+                b.into(),
+                ") -> ".into(),
+                ret.into(),
+                " ".into(),
+                body.into(),
+            ],
+        );
+        self.tree.field(header, "name", Expect::Skip);
+        self.tree
+            .field(header, "arguments", Expect::Nodes(vec![a, b]));
+        self.tree.field(header, "returns", Expect::Nodes(vec![ret]));
+        self.tree.field(header, "body_or_null", Expect::Skip);
+
+        let decl = self.tree.add("Code_Declaration", vec![header.into()]);
+        self.tree.nodes[decl].name = "operator+".into();
+        self.tree
+            .field(decl, "name", Expect::Str("operator+".into()));
+        self.tree.field(decl, "expression", Expect::Node(header));
+        self.tree.field(decl, "flags", Expect::Int(0x100001));
+
+        self.bodies.push((self.bodies.len(), header, body));
+        self.operators.push(index);
+        self.top_level(decl);
+    }
+
+    /// `N :: struct { K :: value; }`, read elsewhere as `N.K`.
+    fn namespace(&mut self) {
+        let name = self.name("N");
+        let constant = self.name("C");
+        let value = self.literal(&Ty::Int);
+        let member = self.declaration(&constant, &Ty::Int, false, Some(value), true);
+        self.tree.field(member, "flags", Expect::Int(1));
+        let block = self.tree.add(
+            "Code_Block",
+            vec!["struct { ".into(), member.into(), "; }".into()],
+        );
+        self.tree.field(block, "block_type", Expect::Int(2));
+        self.tree
+            .field(block, "members", Expect::Nodes(vec![member]));
+        self.tree
+            .field(block, "statements", Expect::Nodes(vec![member]));
         self.tree.field(block, "belongs_to_struct", Expect::Skip);
 
-        // The struct and its block are one stretch of source.
         let node = self.tree.add("Code_Struct", vec![block.into()]);
         self.tree.field(node, "block", Expect::Node(block));
         self.tree.field(node, "defined_type", Expect::Skip);
+        let decl = self.named(&name, node);
+        self.spaced.push((decl, name, value, constant, member));
+        self.top_level(decl);
+    }
 
-        let decl = self.tree.add(
-            "Code_Declaration",
-            vec![format!("{name} :: ").into(), node.into()],
+    /// `m :: (c: Code) #expand { #insert c; }`.
+    fn macro_with_code(&mut self) {
+        let name = self.name("mac");
+        let code = self.ident("Code", None, None);
+        let type_inst = self.tree.add("Code_Type_Instantiation", vec![code.into()]);
+        self.tree
+            .field(type_inst, "type_valued_expression", Expect::Node(code));
+        self.tree.field(type_inst, "result", Expect::Skip);
+        let param = self
+            .tree
+            .add("Code_Declaration", vec!["c: ".into(), type_inst.into()]);
+        self.tree.nodes[param].name = "c".into();
+        self.tree.field(param, "name", Expect::Str("c".into()));
+        self.tree.field(param, "type_inst", Expect::Node(type_inst));
+
+        let used = self.ident("c", Some(param), None);
+        let insert = self.tree.add(
+            "Code_Directive_Insert",
+            vec!["#insert ".into(), used.into()],
         );
+        self.tree.field(insert, "expression", Expect::Node(used));
+        let body = self
+            .tree
+            .add("Code_Block", vec!["{ ".into(), insert.into(), "; }".into()]);
+        self.tree.field(body, "block_type", Expect::Int(1));
+        self.tree
+            .field(body, "statements", Expect::Nodes(vec![insert]));
+
+        let header = self.tree.add(
+            "Code_Procedure_Header",
+            vec![
+                format!("{name} :: (").into(),
+                param.into(),
+                ") #expand ".into(),
+                body.into(),
+            ],
+        );
+        self.tree.field(header, "name", Expect::Str(name.clone()));
+        self.tree
+            .field(header, "arguments", Expect::Nodes(vec![param]));
+        self.tree.field(header, "body_or_null", Expect::Skip);
+        // A macro.
+        self.tree
+            .field(header, "procedure_flags", Expect::Int(0x4000));
+
+        let decl = self.tree.add("Code_Declaration", vec![header.into()]);
         self.tree.nodes[decl].name = name.clone();
-        self.tree.field(decl, "name", Expect::Str(name));
-        self.tree.field(decl, "expression", Expect::Node(node));
+        self.tree.field(decl, "name", Expect::Str(name.clone()));
+        self.tree.field(decl, "expression", Expect::Node(header));
         self.tree.field(decl, "flags", Expect::Int(0x100001));
-        self.structs.push(Struct {
-            decl,
-            members,
-        });
+
+        self.bodies.push((self.bodies.len(), header, body));
+        self.macros.push((decl, name));
         self.top_level(decl);
     }
 
@@ -1058,6 +1416,54 @@ impl Gen<'_> {
         node
     }
 
+    /// `x = value` or `x += value` on a local.
+    fn assignment(&mut self, vars: &[Var]) -> Option<Id> {
+        let targets: Vec<Var> = vars
+            .iter()
+            .filter(|v| v.assignable && !matches!(v.ty, Ty::Struct(_)))
+            .cloned()
+            .collect();
+
+        if targets.is_empty() {
+            return None;
+        }
+
+        let var = targets[self.bytes.below(targets.len())].clone();
+        let (op, code) = if var.ty == Ty::Int && self.bytes.flag() {
+            [(" += ", 145), (" -= ", 146)][self.bytes.below(2)]
+        } else {
+            (" = ", 61)
+        };
+        let left = self.ident(&var.name, Some(var.decl), Some(var.ty.name()));
+        // Strings are written into a string literal, so an inserted one has no quotes.
+        let value = if var.ty == Ty::Str {
+            let found: Vec<Var> = vars.iter().filter(|v| v.ty == Ty::Str).cloned().collect();
+            let from = found[self.bytes.below(found.len())].clone();
+            self.ident(&from.name, Some(from.decl), Some("string".into()))
+        } else {
+            self.expr(&var.ty, vars).node
+        };
+        let node = self.tree.add(
+            "Code_Binary_Operator",
+            vec![left.into(), op.into(), value.into()],
+        );
+        self.tree.field(node, "operator_type", Expect::Int(code));
+        self.tree.field(node, "left", Expect::Node(left));
+        self.tree.field(node, "right", Expect::Node(value));
+        Some(node)
+    }
+
+    /// Leave `node` out of the tree: its text is used, and it is no node of the program.
+    fn forget(&mut self, node: Id) {
+        self.tree.nodes[node].forgotten = true;
+
+        for i in 0..self.tree.nodes[node].parts.len() {
+            if let Part::Node(child) = self.tree.nodes[node].parts[i] {
+                self.forget(child);
+            }
+        }
+    }
+
     /// One statement, and what ends it. Lines before it (a trace) go into `before`.
     fn statement(
         &mut self,
@@ -1068,32 +1474,185 @@ impl Gen<'_> {
         let choice = if indent > 3 {
             self.bytes.below(3)
         } else {
-            self.bytes.below(9)
+            self.bytes.below(15)
         };
 
         match choice {
-            1 => {
-                let targets: Vec<Var> = vars
+            8 => {
+                if let Some(node) = self.assignment(vars) {
+                    let written = self.tree.text(node);
+                    // A call written in a string has no node, so it would run unreported.
+                    let as_code = self.bytes.flag() || written.contains(['"', '(']);
+                    let expression = if as_code {
+                        let code = self
+                            .tree
+                            .add("Code_Directive_Code", vec!["#code ".into(), node.into()]);
+                        self.tree.field(code, "expression", Expect::Node(node));
+                        code
+                    } else {
+                        // Text inserted as a string has its own positions: only the string is here.
+                        let written = format!("{};", self.tree.text(node));
+                        self.forget(node);
+                        let string = self
+                            .tree
+                            .add("Code_Literal", vec![format!("\"{written}\"").into()]);
+                        self.tree.field(string, "value_type", Expect::Int(2));
+                        self.tree.field(string, "_string", Expect::Str(written));
+                        self.tree.typed(string, "string")
+                    };
+                    let insert = self.tree.add(
+                        "Code_Directive_Insert",
+                        vec!["#insert ".into(), expression.into()],
+                    );
+                    self.tree
+                        .field(insert, "expression", Expect::Node(expression));
+                    self.tree.field(insert, "expansion", Expect::Skip);
+                    return (insert, ";\n");
+                }
+            }
+            9 if !self.macros.is_empty() => {
+                if let Some(node) = self.assignment(vars) {
+                    let (decl, name) = self.macros[self.bytes.below(self.macros.len())].clone();
+                    let callee = self.ident(&name, Some(decl), None);
+                    let code = self
+                        .tree
+                        .add("Code_Directive_Code", vec!["#code ".into(), node.into()]);
+                    self.tree.field(code, "expression", Expect::Node(node));
+                    let argument = self.argument(code, None);
+                    self.tree.nodes[argument].fields[0].1 = Expect::Node(code);
+                    let call = self.tree.add(
+                        "Code_Procedure_Call",
+                        vec![callee.into(), "(".into(), code.into(), ")".into()],
+                    );
+                    self.tree
+                        .field(call, "procedure_expression", Expect::Node(callee));
+                    self.tree
+                        .field(call, "arguments_unsorted", Expect::Nodes(vec![argument]));
+                    self.tree
+                        .field(call, "arguments_sorted", Expect::Nodes(vec![code]));
+                    self.tree.field(
+                        call,
+                        "resolved_procedure_expression",
+                        Expect::Tag("Code_Procedure_Header"),
+                    );
+                    self.tree.field(call, "macro_expansion_block", Expect::Skip);
+                    return (call, ";\n");
+                }
+            }
+            10 => {
+                let value = self.bytes.flag();
+                let condition = self
+                    .tree
+                    .add("Code_Literal", vec![value.to_string().into()]);
+                self.tree.field(condition, "value_type", Expect::Int(3));
+                self.tree
+                    .field(condition, "_s64", Expect::Int(value.into()));
+                self.tree.typed(condition, "bool");
+                let then_block = self.block_if(!value, vars, indent + 1);
+                let else_block = self.block_if(value, vars, indent + 1);
+                let node = self.tree.add(
+                    "Code_If",
+                    vec![
+                        "#if ".into(),
+                        condition.into(),
+                        " ".into(),
+                        then_block.into(),
+                        " else ".into(),
+                        else_block.into(),
+                    ],
+                );
+                self.tree.field(node, "condition", Expect::Node(condition));
+                self.tree
+                    .field(node, "then_block", Expect::Node(then_block));
+                self.tree
+                    .field(node, "else_block", Expect::Node(else_block));
+                // `IS_STATIC`, and `EVALUATED_AS_TRUE`.
+                self.tree.field(node, "if_flags", Expect::Int(0x4));
+                self.tree
+                    .field(node, "static_if_flags", Expect::Int(value.into()));
+                return (node, "\n");
+            }
+            11 => {
+                let name = self.name("l");
+                let parameter = self.declaration("q", &Ty::Int, true, None, false);
+                let header = self.tree.add(
+                    "Code_Procedure_Header",
+                    vec!["(".into(), parameter.into(), ") => q".into()],
+                );
+                self.tree.nodes[header].opaque = true;
+                let node = self.tree.add(
+                    "Code_Declaration",
+                    vec![format!("{name} := ").into(), header.into()],
+                );
+                self.tree.nodes[node].name = name.clone();
+                self.tree.field(node, "name", Expect::Str(name));
+                self.tree.field(node, "expression", Expect::Node(header));
+                self.forget(parameter);
+                return (node, ";\n");
+            }
+            12 => {
+                // A member of an enum or of a namespace.
+                let enums = self.enums.len();
+                let total = enums + self.spaced.len();
+
+                if total > 0 {
+                    let picked = self.bytes.below(total);
+                    let (owner, owner_name, member, member_name, ty) = if picked < enums {
+                        let (decl, name, members) = self.enums[picked].clone();
+                        let (member, id) = members[self.bytes.below(members.len())].clone();
+                        (decl, name.clone(), id, member, name)
+                    } else {
+                        let (decl, name, _, member, id) = self.spaced[picked - enums].clone();
+                        (decl, name, id, member, "s64".to_string())
+                    };
+                    let left = self.ident(&owner_name, Some(owner), None);
+                    let right = self.ident(&member_name, Some(member), Some(ty.clone()));
+                    let value = self.binary_node(left, ".", 46, right, None);
+                    self.tree.typed(value, ty.clone());
+                    let name = self.name("e");
+                    let node = self.tree.add(
+                        "Code_Declaration",
+                        vec![format!("{name} := ").into(), value.into()],
+                    );
+                    self.tree.nodes[node].name = name.clone();
+                    self.tree.field(node, "name", Expect::Str(name));
+                    self.tree.field(node, "expression", Expect::Node(value));
+                    self.tree.typed(node, ty);
+                    return (node, ";\n");
+                }
+            }
+            13 => {
+                let found: Vec<Var> = vars
                     .iter()
-                    .filter(|v| v.assignable && !matches!(v.ty, Ty::Struct(_)))
+                    .filter(|v| matches!(v.ty, Ty::Struct(i) if self.operators.contains(&i)))
                     .cloned()
                     .collect();
 
-                if !targets.is_empty() {
-                    let var = targets[self.bytes.below(targets.len())].clone();
-                    let (op, code) = if var.ty == Ty::Int && self.bytes.flag() {
-                        [(" += ", 145), (" -= ", 146)][self.bytes.below(2)]
-                    } else {
-                        (" = ", 61)
-                    };
-                    let left = self.ident(&var.name, Some(var.decl), Some(var.ty.name()));
-                    let value = self.expr(&var.ty, vars);
-                    let mut parts: Vec<Part> = vec![left.into(), op.into()];
-                    parts.push(value.node.into());
-                    let node = self.tree.add("Code_Binary_Operator", parts);
-                    self.tree.field(node, "operator_type", Expect::Int(code));
-                    self.tree.field(node, "left", Expect::Node(left));
-                    self.tree.field(node, "right", Expect::Node(value.node));
+                if !found.is_empty() {
+                    let var = found[self.bytes.below(found.len())].clone();
+                    let ty = var.ty.clone();
+                    let left = self.ident(&var.name, Some(var.decl), Some(ty.name()));
+                    let right = self.ident(&var.name, Some(var.decl), Some(ty.name()));
+                    let value = self.binary_node(left, " + ", 43, right, Some(&ty));
+                    let name = self.name("o");
+                    let node = self.declaration(&name, &ty, false, Some(value), false);
+                    self.tree.field(node, "flags", Expect::Int(0));
+                    vars.push(Var {
+                        name,
+                        ty,
+                        decl: node,
+                        assignable: true,
+                    });
+                    return (node, ";\n");
+                }
+            }
+            14 => {
+                if let Some(node) = self.assignment(vars) {
+                    return (node, ";\n");
+                }
+            }
+            1 => {
+                if let Some(node) = self.assignment(vars) {
                     return (node, ";\n");
                 }
             }
@@ -1150,8 +1709,9 @@ impl Gen<'_> {
                 return (node, "\n");
             }
             5 => {
-                let low = self.literal(&Ty::Int);
-                let high = self.literal(&Ty::Int);
+                // Few turns, so that calls inside nested loops stay quick to run.
+                let low = self.small(2);
+                let high = self.small(3);
                 let reverse = self.bytes.below(4) == 3;
                 let head = if reverse {
                     "for < "

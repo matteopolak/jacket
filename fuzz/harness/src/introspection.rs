@@ -32,6 +32,7 @@ pub mod export;
 pub mod generate;
 pub mod model;
 pub mod tree;
+pub mod whole;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -1091,9 +1092,7 @@ pub fn coverage(seeds: &[Vec<u8>]) -> coverage::Coverage {
 
     for seed in seeds {
         let program = generate::program(seed);
-        let files = export::Files::from([("main.jai".to_string(), program.main)]);
-
-        if let Ok(export) = export::export(&files) {
+        if let Ok(export) = export::export(&program.files) {
             out.add(&export.records);
         }
     }
@@ -1141,18 +1140,20 @@ fn directive_programs() -> Vec<(&'static str, export::Files)> {
 /// about it.
 pub fn check_generated(data: &[u8]) -> check::Differences {
     let program = generate::program(data);
-    let files = export::Files::from([("main.jai".to_string(), program.main.clone())]);
-    let listing = check::listing(&files);
-    let export = match export::export(&files) {
+    let files = &program.files;
+    let listing = check::listing(files);
+    let export = match export::export(files) {
         Ok(export) => export,
         Err(error) => panic!("a generated program does not compile: {error}\n{listing}"),
     };
-    let ran = export::run(&files);
+    let ran = export::run(files);
 
     assert!(
         ran.ok(),
         "a generated program does not run: {}\n{listing}",
         ran.errors
     );
-    check::compare(&program, &export, &ran.stdout, &listing)
+    let mut differences = check::compare(&program, &export, &ran.stdout, &listing);
+    whole::check(&export, &listing, &mut differences);
+    differences
 }
