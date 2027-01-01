@@ -6,6 +6,11 @@ pub(super) mod node_flags {
     pub(crate) const IS_PARENTHESIZED: i64 = 0x10;
 }
 
+/// `Code_Return.return_flags`.
+pub(super) mod return_flags {
+    pub(crate) const AUTO_INSERTED_FOR_QUICK_LAMBDA: i64 = 0x2;
+}
+
 /// `Code_Type_Instantiation.inst_flags`.
 pub(super) mod inst_flags {
     pub(crate) const VARARGS: i64 = 0x1;

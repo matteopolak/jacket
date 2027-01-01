@@ -1,13 +1,18 @@
 //! Exporting expressions.
+use std::sync::Arc;
+
 use jaic_syntax::ast::walk::{Node, body_extent};
 
 use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::node;
-use super::flags::{cast_flags as cast, code_flags, ident_flags, if_flags, value_flags};
+use super::flags::{
+    cast_flags as cast, code_flags, ident_flags, if_flags, return_flags, value_flags,
+};
 use super::{Exporter, bin_op};
 use crate::builtin_keys::SyntaxKey;
-use crate::records::{Field, FieldRef, Item, Record, RecordTag};
-use crate::sema::{Sym, ast};
+use crate::records::{Field, FieldRef, Item, Record, RecordTag, Records};
+use crate::sema::typed::Recorded;
+use crate::sema::{Span, Sym, ast};
 
 impl Exporter<'_> {
     pub(super) fn expr_inner(&mut self, e: &ast::Expr) -> i64 {
@@ -528,15 +533,7 @@ impl Exporter<'_> {
             E::Lambda {
                 header,
                 body,
-            } => {
-                let lit = ast::ProcLit::new(header.clone(), None);
-                let id = self.proc(&lit, &[], None, span);
-                let body = self.expr(body);
-
-                self.r.get_mut(id).unwrap().ptr(SyntaxKey::LambdaBody, body);
-
-                return Err(id);
-            }
+            } => return Err(self.lambda(e.id, header, body, span)),
             E::Block(block) => return Err(self.syntax_block(block)),
             E::Struct(lit) => return Err(self.struct_lit(lit, None, Sym::intern(""), &[])),
             E::Enum(lit) => return Err(self.enum_lit(lit, None, &[])),
@@ -794,6 +791,68 @@ impl Exporter<'_> {
             }
             _ => unreachable!("dispatched only for this group's operations"),
         })
+    }
+
+    /// The header of a quick lambda. One that checking made an instance of carries that
+    /// instance's body, whose `return` value is also what the lambda is written back from.
+    fn lambda(
+        &mut self,
+        node: ast::AstId,
+        header: &Arc<ast::ProcHeader>,
+        body: &ast::Expr,
+        span: Span,
+    ) -> i64 {
+        let instance = if let Some(Some(Recorded::Procedure(p))) = self.typed_type(node) {
+            Some(p)
+        } else {
+            None
+        };
+        let checked = instance.and_then(|p| {
+            let block = self.c.as_deref()?.proc(p).lit.body()?.clone();
+
+            Some((p, ast::ProcLit::new(header.clone(), Some(block))))
+        });
+        let id = if let Some((p, lit)) = &checked {
+            self.literal_proc(lit, &[], None, Some(*p), span)
+        } else {
+            let lit = ast::ProcLit::new(header.clone(), None);
+
+            self.proc(&lit, &[], None, span)
+        };
+        let written = match self.returned_by_quick_lambda(id) {
+            Some(value) if !matches!(body.kind, ast::ExprKind::Block(_)) => value,
+            _ => self.expr(body),
+        };
+
+        self.r
+            .get_mut(id)
+            .unwrap()
+            .ptr(SyntaxKey::LambdaBody, written);
+        id
+    }
+
+    /// The value record of the `return` that an expression lambda's body consists of, which is
+    /// marked as the inserted one.
+    fn returned_by_quick_lambda(&mut self, header: i64) -> Option<i64> {
+        let reference = |r: &Records, record, field| match r.field(record, field) {
+            Some(FieldRef::Ref(to)) if to != 0 => Some(to),
+            _ => None,
+        };
+        let first = |r: &Records, record, field| match r.item(record, field, Some(0)) {
+            Some(Item::Ref(to)) => Some(to),
+            _ => None,
+        };
+        let body = reference(self.r, header, "body_or_null")?;
+        let block = reference(self.r, body, "block")?;
+        let statement = first(self.r, block, "statements")?;
+        let argument = first(self.r, statement, "arguments_unsorted")?;
+        let value = reference(self.r, argument, "expression")?;
+
+        self.r.get_mut(statement)?.set(
+            "return_flags",
+            Field::Item(Item::Int(return_flags::AUTO_INSERTED_FOR_QUICK_LAMBDA)),
+        );
+        Some(value)
     }
 
     /// `Code_Argument` records and the argument values.
