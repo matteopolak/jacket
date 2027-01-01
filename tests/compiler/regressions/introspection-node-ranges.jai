@@ -12,11 +12,40 @@ SOURCE :: #string JAI
 main :: () {
     s := "é"; x := 1;
     y := (x + 2) * 3;
+    v: Pair;
+    using v;
+    y += 1;
+    #insert "y = 3;";
+    if y y = 5;
+    while y > 100 y -= 1;
+    for 0..1 y += it;
+    defer y = 0;
+    if !y return;
+}
+Pair :: struct {
+    a: int;
 }
 JAI
 
 // The text of `node`, cut out of SOURCE by its lines and columns: both count from 1, columns count
 // bytes, and the end column is one past the last byte.
+check_statements :: (body: Typechecked(Code_Procedure_Body)) {
+    wanted := string.[
+        "using v", "y += 1", "#insert \"y = 3;\"", "if y y = 5", "while y > 100 y -= 1", "for 0..1 y += it",
+        "defer y = 0", "if !y return",
+    ];
+
+    for wanted {
+        found := false;
+
+        for statement: body.subexpressions {
+            if written(statement) == it found = true;
+        }
+
+        assert(found, "no statement is written `%`", it);
+    }
+}
+
 written :: (node: *Code_Node) -> string {
     offset :: (line: int, column: int) -> int {
         at := 0;
@@ -65,6 +94,9 @@ check :: () {
     }
 
     assert(found == 2, "% of the two operators are written as expected", found);
+
+    // A statement leaves out its `;`.
+    check_statements(body);
 }
 
 #run check();

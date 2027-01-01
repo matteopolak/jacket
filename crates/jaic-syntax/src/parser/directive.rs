@@ -371,7 +371,7 @@ impl Parser<'_> {
 
                 Stmt {
                     kind: make(label),
-                    span: start.to(self.prev_span()),
+                    span: self.written_to(start),
                     notes: Notes::default(),
                 }
             } else if ["if", "while", "for", "return", "defer", "using"]

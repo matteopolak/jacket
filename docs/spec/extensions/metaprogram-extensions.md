@@ -13,6 +13,7 @@ Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](.
 What the fields of a syntax node hold where no public source says. These are `jaic`'s choices and may change; [Node locations](../macros/syntax-trees.md#node-locations) has the parts public code relies on.
 
 - A node's range leaves out the parentheses written around it. The expression around it covers them, so `(a + 2) * (a - 3)` runs from the first `(` to the last `)`, and its operands are `a + 2` and `a - 3`.
+- A statement's range leaves out its `;`, for every kind of statement.
 
 ## Empty code and blocks
 
