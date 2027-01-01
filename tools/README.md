@@ -74,7 +74,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `build_dependencies.py` | Fetch hash-pinned official native C sources and build real host libraries. | tools |
+| `build_dependencies.py` | Fetch hash-pinned official native C sources and build real host libraries. | CI, tools |
 | `build_rpmalloc.py` | Compile all real allocator domains from prepared pinned SDK/owned adapters. | tools |
 | `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | - |
 | `prepare_rpmalloc.py` | Build-only, hash-checked fixes to official pinned C sources. Never edit vendor. | tools |
