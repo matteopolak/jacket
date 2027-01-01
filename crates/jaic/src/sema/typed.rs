@@ -211,6 +211,11 @@ impl TypedTrees {
         self.trees.entry(unit).or_default().nested.push(proc);
     }
 
+    /// The procedures written inside `unit`.
+    pub(in crate::sema) fn nested(&self, unit: Unit) -> &[ProcId] {
+        self.trees.get(&unit).map_or(&[], |tree| &tree.nested)
+    }
+
     /// Forgets `unit`'s tree.
     pub(in crate::sema) fn remove(&mut self, unit: Unit) {
         self.trees.remove(&unit);
@@ -352,6 +357,25 @@ impl Compiler {
         }
 
         None
+    }
+
+    /// The procedure checking made of the literal with the header `header`, written in the body
+    /// `place` is part of. `None` when it made none, or one for each of several expansions.
+    pub(in crate::sema) fn literal_proc(&self, place: Place, header: AstId) -> Option<ProcId> {
+        let mut made = self
+            .meta
+            .typed
+            .nested(place.unit)
+            .iter()
+            .copied()
+            .filter(|&proc| {
+                let info = self.proc(proc);
+
+                info.generic.is_none() && info.lit.header.id == header
+            });
+        let first = made.next()?;
+
+        made.next().is_none().then_some(first)
     }
 
     /// Records the variable the `index`th name of the declaration `decl` declares, if anything

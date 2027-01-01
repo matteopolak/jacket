@@ -235,6 +235,31 @@ impl Exporter<'_> {
         self.proc_flagged(lit, decl_notes, resolved, span, 0)
     }
 
+    /// A procedure written as a value in the code being exported, `name :: (...) { ... }` or an
+    /// anonymous one, typed as checking made it.
+    pub(super) fn literal_proc(
+        &mut self,
+        lit: &ast::ProcLit,
+        decl_notes: &[ast::Note],
+        name: Option<Sym>,
+        span: Span,
+    ) -> i64 {
+        let id = self.proc_flagged(lit, decl_notes, None, span, 0);
+
+        // A literal nothing resolved is named by its declaration; an anonymous one has no name.
+        if let Some(name) = name
+            && let Some(record) = self.r.get_mut(id)
+            && matches!(record.field("name"), Some(FieldRef::Str(written)) if written.is_empty())
+        {
+            record.set(
+                "name",
+                Field::Item(Item::Str(name.as_str().as_bytes().into())),
+            );
+        }
+
+        id
+    }
+
     /// The header of a procedure type written in a type position (`(int) -> int`): it has no
     /// body and no name, and its `procedure_flags` carry [`TYPE_ONLY`].
     pub(super) fn proc_type(&mut self, lit: &ast::ProcLit, span: Span) -> i64 {
@@ -391,8 +416,28 @@ impl Exporter<'_> {
     ) -> i64 {
         let start = self.sub.len();
         let h = &lit.header;
-        let sig = resolved.as_ref().and_then(|(_, s)| s.clone());
-        let procedure = resolved.as_ref().map(|(p, _)| *p);
+        // A literal nobody resolved for us may still be a procedure checking made.
+        let literal = match &resolved {
+            Some(_) => None,
+            None => self
+                .c
+                .as_deref()
+                .zip(self.place())
+                .and_then(|(c, place)| c.literal_proc(place, h.id)),
+        };
+        let sig = match &resolved {
+            Some((_, sig)) => sig.clone(),
+            None => literal.and_then(|p| {
+                let c = self.c.as_deref_mut()?;
+
+                if c.proc(p).is_poly {
+                    return None;
+                }
+
+                c.signature(p, span).ok()
+            }),
+        };
+        let procedure = resolved.as_ref().map(|(p, _)| *p).or(literal);
         // A procedure's body is reported once, by `export_ready_bodies`, when it is lowered; a
         // header that is reached first carries none.
         let deferred = match (&resolved, self.c.as_deref()) {
@@ -751,7 +796,18 @@ pub(super) fn export_code_in(
         sources,
         out: &mut out,
     };
+    // `code_of(f)`: the literal is `f`'s.
+    let named = ex.c.as_deref().and_then(|c| {
+        let p = *c.pr.code_procs.get(&code?)?;
+
+        Some((c.proc(p).name, p))
+    });
     let root = match body {
+        ast::CodeBody::Expr(e)
+            if let (Some((name, _)), ast::ExprKind::Proc(lit)) = (named, &e.kind) =>
+        {
+            ex.literal_proc(lit, &[], Some(name), e.span)
+        }
         ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => ex.expr(e),
         ast::CodeBody::Stmt(stmt) => match ex.stmt(stmt) {
             Some(id) => id,

@@ -19,6 +19,8 @@ members :: () {
     items: [] int;
     n := items.count;
     for items { d := it; }
+    local :: (amount: int) {}
+    local(1);
 }
 main :: () { held(true); held("s"); members(); }
 JAI
@@ -57,6 +59,14 @@ check :: () {
     }
 
     for found assert(it, "no use of `%`", wanted[it_index]);
+
+    local := local_named(body, "local");
+
+    assert(local.type != null, "the local procedure has no type");
+
+    header := cast(*Code_Procedure_Header) local.expression;
+
+    assert(header.name == "local" && header.arguments[0].type == type_info(int), "header `%`", header.name);
 }
 
 #run check();

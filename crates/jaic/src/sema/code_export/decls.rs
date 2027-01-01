@@ -188,7 +188,11 @@ impl Exporter<'_> {
                     0
                 }
                 Some(v) => match &v.kind {
-                    ast::ExprKind::Proc(lit) => self.proc(lit, &d.notes, None, v.span),
+                    ast::ExprKind::Proc(lit) => {
+                        let declared = (d.kind == ast::DeclKind::Const).then_some(name);
+
+                        self.literal_proc(lit, &d.notes, declared, v.span)
+                    }
                     // `Name :: struct { ... }` inside a body or a struct: the literal is the
                     // type the name stands for.
                     ast::ExprKind::Struct(lit) if d.kind == ast::DeclKind::Const => {
@@ -235,7 +239,16 @@ impl Exporter<'_> {
             flags |= 0x0020_0000; // HAS_SCOPE_MODIFIER
         }
 
-        let ty = self.node_type(ty);
+        let mut ty = self.node_type(ty);
+
+        // `name :: (...) { ... }` has the type of its procedure.
+        if ty == 0
+            && matches!(d.value.get(), Some(v) if matches!(v.kind, ast::ExprKind::Proc(_)))
+            && let Some(FieldRef::Ref(header)) = self.r.field(expression, "type")
+        {
+            ty = header;
+        }
+
         let alignment = self.opt_expr(d.align());
         let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, d.span);
 
