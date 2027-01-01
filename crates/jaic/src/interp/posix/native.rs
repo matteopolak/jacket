@@ -19,7 +19,7 @@ use crate::fxhash::HashMap;
 use crate::interp::Window;
 use crate::interp::errno::EINVAL;
 use crate::interp::files::Fd;
-use crate::interp::files::calls::{self, FileCall};
+use crate::interp::files::calls::{self, FileCall, FileRequest};
 use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
@@ -230,23 +230,28 @@ impl NativePosix {
         call: FileCall,
         args: &[u64],
     ) -> Option<u64> {
-        let flags = match call {
-            FileCall::Open => args.get(1),
-            FileCall::OpenUnder => args.get(2),
+        let request = call.read(libraries.target, args)?;
+        let opens = match request {
+            FileRequest::Open {
+                flags, ..
+            }
+            | FileRequest::OpenUnder {
+                flags, ..
+            } => Some(flags),
             _ => None,
         };
 
         // A flag the program's library gives no meaning to is not passed on as another.
-        if flags.is_some_and(|&flags| libraries.target.decode_open(flags as u32 as u64).1 != 0) {
+        if opens.is_some_and(|flags| libraries.target.decode_open(u64::from(flags.0)).1 != 0) {
             return Some(self.fail(libraries, libraries.host.errno(EINVAL)));
         }
 
         let mut world = HostWorld::new(&mut self.files, libraries.target, window);
 
-        match calls::answer(&mut world, call, args)? {
+        match calls::serve(&mut world, call, request)? {
             Ok(value) => {
                 // The program reads, writes and closes it through the host's library.
-                if flags.is_some() {
+                if opens.is_some() {
                     self.files.files.hand_over(Fd(value as i32));
                 }
 

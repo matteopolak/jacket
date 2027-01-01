@@ -1,11 +1,12 @@
 //! The file, stream and directory calls of a POSIX C library, over any [`Files`].
 //!
-//! The table below describes each call once: the operation, the names the program's libraries
-//! give it (Darwin's `$INODE64` ending is dropped before a name is looked up) and what it returns
-//! when it fails. [`answer`] reads each one's arguments and performs it. What a call keeps above
+//! The table below describes each call once: the operation, its parameters, the names the
+//! program's libraries give it and what it returns when it fails. [`answer`] turns the arguments
+//! into the row's typed request and performs it. What a call keeps above
 //! the descriptors, `FILE` streams and open directory streams, is here too, in [`CLibrary`].
+use super::super::params::{AtFolder, GuestAddr, Mode, OpenFlags, Text, calls};
 use super::super::posix::{Open, PosixAbi, StatSyscall, records};
-use super::super::sandbox::guest::{read_bytes, read_u8, read_uint, write_bytes, write_uint};
+use super::super::sandbox::guest::{read_bytes, read_uint, write_bytes, write_uint};
 use super::{Errno, Failure, Fd, Files, Lock, Stamp, Standard, Whence};
 use crate::fxhash::HashMap;
 
@@ -18,81 +19,79 @@ enum Fails {
     Zero,
 }
 
-macro_rules! file_calls {
-    ($($call:ident = $($name:literal)|+ => $fails:ident,)+) => {
-        /// A file procedure of a POSIX C library.
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub(in crate::interp) enum FileCall {
-            $($call,)+
-        }
-
-        impl FileCall {
-            pub(in crate::interp) fn from_name(symbol: &str) -> Option<FileCall> {
-                let symbol = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
-
-                Some(match symbol {
-                    $($($name)|+ => FileCall::$call,)+
-                    _ => return None,
-                })
-            }
-
-            fn fails(self) -> Fails {
-                match self {
-                    $(FileCall::$call => Fails::$fails,)+
-                }
-            }
-        }
-    };
+calls! {
+    /// A file procedure of a POSIX C library.
+    pub(in crate::interp) enum FileCall => FileRequest, fails: Fails;
+    StreamOpen(path: Text, mode: Text) = "fopen" | "fopen64" => Fails::Zero,
+    StreamOverDescriptor(fd: Fd) = "fdopen" => Fails::Zero,
+    StreamClose(stream: GuestAddr) = "fclose" => Fails::MinusOne,
+    StreamRead(out: GuestAddr, size: u64, items: u64, stream: GuestAddr) = "fread" => Fails::Zero,
+    StreamWrite(from: GuestAddr, size: u64, items: u64, stream: GuestAddr) = "fwrite" => Fails::Zero,
+    StreamFlush(stream: GuestAddr) = "fflush" => Fails::MinusOne,
+    StreamFailed(stream: GuestAddr) = "ferror" => Fails::Zero,
+    StreamAtEnd(stream: GuestAddr) = "feof" => Fails::Zero,
+    StreamSeek(stream: GuestAddr, offset: i64, whence: i32) = "fseek" | "fseeko" | "fseeko64" => Fails::MinusOne,
+    StreamTell(stream: GuestAddr) = "ftell" | "ftello" | "ftello64" => Fails::MinusOne,
+    StreamRewind(stream: GuestAddr) = "rewind" => Fails::Zero,
+    StreamDescriptor(stream: GuestAddr) = "fileno" => Fails::MinusOne,
+    Open(path: Text, flags: OpenFlags, mode: Mode) = "open" | "open64" => Fails::MinusOne,
+    OpenUnder(folder: AtFolder, path: Text, flags: OpenFlags, mode: Mode) = "openat" | "openat64" => Fails::MinusOne,
+    Close(fd: Fd) = "close" => Fails::MinusOne,
+    Read(fd: Fd, out: GuestAddr, count: u64) = "read" => Fails::MinusOne,
+    Write(fd: Fd, from: GuestAddr, count: u64) = "write" => Fails::MinusOne,
+    Seek(fd: Fd, offset: i64, whence: i32) = "lseek" | "lseek64" => Fails::MinusOne,
+    Sync(fd: Fd) = "fsync" | "fdatasync" => Fails::MinusOne,
+    Truncate(fd: Fd, length: i64) = "ftruncate" | "ftruncate64" => Fails::MinusOne,
+    Lock(fd: Fd, operation: i32) = "flock" => Fails::MinusOne,
+    Stat(path: Text, out: GuestAddr) = "stat" | "stat64" | "__stat64_time64" => Fails::MinusOne,
+    LinkStat(path: Text, out: GuestAddr) = "lstat" | "lstat64" | "__lstat64_time64" => Fails::MinusOne,
+    StatUnder(folder: AtFolder, path: Text, out: GuestAddr, flags: u64) = "fstatat" | "fstatat64" | "__fstatat64_time64" => Fails::MinusOne,
+    DescriptorStat(fd: Fd, out: GuestAddr) = "fstat" | "fstat64" | "__fstat64_time64" => Fails::MinusOne,
+    // The one call whose arguments do not follow from its row: the number picks the row the
+    // rest belong to (`FileCall::read`).
+    SystemCall() = "syscall" => Fails::MinusOne,
+    Access(path: Text) = "access" => Fails::MinusOne,
+    MakeDirectory(path: Text, mode: Mode) = "mkdir" => Fails::MinusOne,
+    MakeTemporaryDirectory(template: Text) = "mkdtemp" => Fails::Zero,
+    RemoveDirectory(path: Text) = "rmdir" => Fails::MinusOne,
+    Unlink(path: Text) = "unlink" => Fails::MinusOne,
+    Remove(path: Text) = "remove" => Fails::MinusOne,
+    Rename(from: Text, to: Text) = "rename" => Fails::MinusOne,
+    Link(from: Text, to: Text) = "link" => Fails::MinusOne,
+    SymbolicLink(target: Text, path: Text) = "symlink" => Fails::MinusOne,
+    ReadLink(path: Text, out: GuestAddr, size: u64) = "readlink" => Fails::MinusOne,
+    ChangeMode(path: Text, mode: Mode) = "chmod" => Fails::MinusOne,
+    ChangeDescriptorMode(fd: Fd, mode: Mode) = "fchmod" => Fails::MinusOne,
+    SetTimes(folder: AtFolder, path: Text, times: GuestAddr, flags: i32) = "utimensat" => Fails::MinusOne,
+    ChangeDirectory(path: Text) = "chdir" => Fails::MinusOne,
+    WorkingDirectory(buffer: GuestAddr, size: u64) = "getcwd" => Fails::Zero,
+    RealPath(path: Text, buffer: GuestAddr) = "realpath" | "realpath$DARWIN_EXTSN" => Fails::Zero,
+    OpenDirectory(path: Text) = "opendir" => Fails::Zero,
+    ReadDirectory(directory: GuestAddr) = "readdir" | "readdir64" => Fails::Zero,
+    CloseDirectory(directory: GuestAddr) = "closedir" => Fails::MinusOne,
+    Volume(path: Text, out: GuestAddr) = "statvfs" | "statvfs64" => Fails::MinusOne,
+    DescriptorVolume(fd: Fd, out: GuestAddr) = "fstatvfs" | "fstatvfs64" => Fails::MinusOne,
 }
 
-file_calls! {
-    StreamOpen = "fopen" | "fopen64" => Zero,
-    StreamOverDescriptor = "fdopen" => Zero,
-    StreamClose = "fclose" => MinusOne,
-    StreamRead = "fread" => Zero,
-    StreamWrite = "fwrite" => Zero,
-    StreamFlush = "fflush" => MinusOne,
-    StreamFailed = "ferror" => Zero,
-    StreamAtEnd = "feof" => Zero,
-    StreamSeek = "fseek" | "fseeko" | "fseeko64" => MinusOne,
-    StreamTell = "ftell" | "ftello" | "ftello64" => MinusOne,
-    StreamRewind = "rewind" => Zero,
-    StreamDescriptor = "fileno" => MinusOne,
-    Open = "open" | "open64" => MinusOne,
-    OpenUnder = "openat" | "openat64" => MinusOne,
-    Close = "close" => MinusOne,
-    Read = "read" => MinusOne,
-    Write = "write" => MinusOne,
-    Seek = "lseek" | "lseek64" => MinusOne,
-    Sync = "fsync" | "fdatasync" => MinusOne,
-    Truncate = "ftruncate" | "ftruncate64" => MinusOne,
-    Lock = "flock" => MinusOne,
-    Stat = "stat" | "stat64" | "__stat64_time64" => MinusOne,
-    LinkStat = "lstat" | "lstat64" | "__lstat64_time64" => MinusOne,
-    StatUnder = "fstatat" | "fstatat64" | "__fstatat64_time64" => MinusOne,
-    DescriptorStat = "fstat" | "fstat64" | "__fstat64_time64" => MinusOne,
-    SystemCall = "syscall" => MinusOne,
-    Access = "access" => MinusOne,
-    MakeDirectory = "mkdir" => MinusOne,
-    MakeTemporaryDirectory = "mkdtemp" => Zero,
-    RemoveDirectory = "rmdir" => MinusOne,
-    Unlink = "unlink" => MinusOne,
-    Remove = "remove" => MinusOne,
-    Rename = "rename" => MinusOne,
-    Link = "link" => MinusOne,
-    SymbolicLink = "symlink" => MinusOne,
-    ReadLink = "readlink" => MinusOne,
-    ChangeMode = "chmod" => MinusOne,
-    ChangeDescriptorMode = "fchmod" => MinusOne,
-    SetTimes = "utimensat" => MinusOne,
-    ChangeDirectory = "chdir" => MinusOne,
-    WorkingDirectory = "getcwd" => Zero,
-    RealPath = "realpath" | "realpath$DARWIN_EXTSN" => Zero,
-    OpenDirectory = "opendir" => Zero,
-    ReadDirectory = "readdir" | "readdir64" => Zero,
-    CloseDirectory = "closedir" => MinusOne,
-    Volume = "statvfs" | "statvfs64" => MinusOne,
-    DescriptorVolume = "fstatvfs" | "fstatvfs64" => MinusOne,
+impl FileCall {
+    /// The request `args` make of this call. `None` for a `syscall` number that is not a file
+    /// call.
+    pub(in crate::interp) fn read(self, abi: PosixAbi, args: &[u64]) -> Option<FileRequest> {
+        if self != FileCall::SystemCall {
+            return Some(self.request(args));
+        }
+
+        // The stdlib reaches `struct stat` this way on arm64.
+        let (&number, rest) = args.split_first()?;
+        let call = match abi.stat_syscall(number)? {
+            StatSyscall::Stat => FileCall::Stat,
+            StatSyscall::Lstat => FileCall::LinkStat,
+            StatSyscall::Fstat => FileCall::DescriptorStat,
+            StatSyscall::Fstatat => FileCall::StatUnder,
+        };
+
+        Some(call.request(rest))
+    }
 }
 
 /// A failed call: what it returns, and the `errno` the program then reads.
@@ -161,51 +160,14 @@ pub(in crate::interp) trait World {
     fn output(&mut self, bytes: &[u8], error: bool);
 }
 
-/// The arguments of one call, read as the C types its parameters have.
-struct Args<'a>(&'a [u64]);
-
-impl Args<'_> {
-    fn word(&self, index: usize) -> u64 {
-        self.0.get(index).copied().unwrap_or(0)
-    }
-
-    fn int(&self, index: usize) -> i32 {
-        self.word(index) as u32 as i32
-    }
-
-    fn fd(&self, index: usize) -> Fd {
-        Fd::from_arg(self.word(index))
-    }
-
-    fn mode(&self, index: usize) -> u32 {
-        self.word(index) as u32 & 0o7777
-    }
-
-    /// A zero-terminated string; no system takes a null one.
-    fn text(&self, index: usize) -> super::Result<Vec<u8>> {
-        match self.word(index) {
-            0 => Err(Errno::INVAL.into()),
-            address => Ok(text_at(address)),
-        }
-    }
+/// The string at `text`; no system takes a null one.
+fn path(text: Text) -> super::Result<Vec<u8>> {
+    text.bytes().ok_or_else(|| Errno::INVAL.into())
 }
 
 /// Whether the `*at` call's `path` is relative to the open folder `dir`, not to the working one.
-fn under_directory(abi: PosixAbi, dir: i32, path: &[u8]) -> bool {
-    !path.starts_with(b"/") && i64::from(dir) != abi.at_working_directory()
-}
-
-fn text_at(address: u64) -> Vec<u8> {
-    let mut bytes = Vec::new();
-
-    loop {
-        match read_u8(address + bytes.len() as u64) {
-            0 => break,
-            byte => bytes.push(byte),
-        }
-    }
-
-    bytes
+fn under_directory(abi: PosixAbi, folder: AtFolder, path: &[u8]) -> bool {
+    !path.starts_with(b"/") && i64::from(folder.0) != abi.at_working_directory()
 }
 
 /// Writes `text` and its terminator at `address`.
@@ -365,7 +327,18 @@ pub(in crate::interp) fn answer<W: World>(
     call: FileCall,
     args: &[u64],
 ) -> Option<std::result::Result<u64, Failed>> {
-    match perform(world, call, &Args(args)) {
+    let request = call.read(world.abi(), args)?;
+
+    serve(world, call, request)
+}
+
+/// Performs `request`, read from the arguments of `call`.
+pub(in crate::interp) fn serve<W: World>(
+    world: &mut W,
+    call: FileCall,
+    request: FileRequest,
+) -> Option<std::result::Result<u64, Failed>> {
+    match perform(world, request) {
         Ok(value) => Some(Ok(value)),
         Err(Failure::Errno(errno)) => Some(Err(Failed {
             returns: match call.fails() {
@@ -378,248 +351,168 @@ pub(in crate::interp) fn answer<W: World>(
     }
 }
 
-/// The C library's streams, over the descriptors.
-fn stream_call<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Result<u64> {
-    let done = |result: super::Result<()>| result.map(|()| 0);
+fn done(result: super::Result<()>) -> super::Result<u64> {
+    result.map(|()| 0)
+}
 
-    match call {
-        FileCall::StreamOpen => {
-            let open = stream_mode(&args.text(1)?)?;
-            let fd = world.files().open(&args.text(0)?, open, 0o666)?;
+/// `fread` or `fwrite`: `size * items` bytes between the program's memory and the stream.
+fn transfer<W: World>(
+    world: &mut W,
+    reading: bool,
+    memory: GuestAddr,
+    size: u64,
+    items: u64,
+    handle: GuestAddr,
+) -> super::Result<u64> {
+    let count = size.checked_mul(items).ok_or(Errno::INVAL)?;
+
+    if count == 0 {
+        return Ok(0);
+    }
+
+    let fd = descriptor_of(world, handle.0)?;
+    let moved = if reading {
+        read_to(world, fd, memory.0, count)
+    } else {
+        write_from(world, fd, memory.0, count)
+    };
+    let stream = stream(world, handle.0)?;
+
+    match moved {
+        Ok(moved) => {
+            stream.at_end |= reading && moved < count;
+            Ok(moved / size)
+        }
+        Err(failure) => {
+            stream.failed = true;
+            Err(failure)
+        }
+    }
+}
+
+/// The C library's streams, over the descriptors.
+fn stream_call<W: World>(world: &mut W, request: FileRequest) -> super::Result<u64> {
+    use FileRequest as R;
+
+    match request {
+        R::StreamOpen {
+            path: name,
+            mode,
+        } => {
+            let open = stream_mode(&path(mode)?)?;
+            let fd = world.files().open(&path(name)?, open, 0o666)?;
 
             new_stream(world, fd)
         }
         // The descriptor keeps the access it was opened with, whatever the mode says.
-        FileCall::StreamOverDescriptor => {
-            let fd = args.fd(0);
-
+        R::StreamOverDescriptor {
+            fd,
+        } => {
             if !world.files().is_open(fd) {
                 return Err(Errno::BADF.into());
             }
 
             new_stream(world, fd)
         }
-        FileCall::StreamClose => {
-            let handle = args.word(0);
-            let fd = descriptor_of(world, handle)?;
+        R::StreamClose {
+            stream: handle,
+        } => {
+            let fd = descriptor_of(world, handle.0)?;
 
-            world.library().streams.remove(&handle);
-            world.release(handle);
+            world.library().streams.remove(&handle.0);
+            world.release(handle.0);
             done(world.files().close(fd))
         }
-        FileCall::StreamRead | FileCall::StreamWrite => {
-            let (size, items, handle) = (args.word(1), args.word(2), args.word(3));
-            let count = size.checked_mul(items).ok_or(Errno::INVAL)?;
-
-            if count == 0 {
-                return Ok(0);
-            }
-
-            let fd = descriptor_of(world, handle)?;
-            let moved = if call == FileCall::StreamRead {
-                read_to(world, fd, args.word(0), count)
-            } else {
-                write_from(world, fd, args.word(0), count)
-            };
-            let stream = stream(world, handle)?;
-
-            match moved {
-                Ok(moved) => {
-                    stream.at_end |= call == FileCall::StreamRead && moved < count;
-                    Ok(moved / size)
-                }
-                Err(failure) => {
-                    stream.failed = true;
-                    Err(failure)
-                }
-            }
-        }
+        R::StreamRead {
+            out,
+            size,
+            items,
+            stream,
+        } => transfer(world, true, out, size, items, stream),
+        R::StreamWrite {
+            from,
+            size,
+            items,
+            stream,
+        } => transfer(world, false, from, size, items, stream),
         // Writes go to the file at once.
-        FileCall::StreamFlush => match args.word(0) {
+        R::StreamFlush {
+            stream: handle,
+        } => match handle.0 {
             0 => Ok(0),
             handle => done(stream(world, handle).map(|_| ())),
         },
-        FileCall::StreamFailed => Ok(u64::from(stream(world, args.word(0))?.failed)),
-        FileCall::StreamAtEnd => Ok(u64::from(stream(world, args.word(0))?.at_end)),
-        FileCall::StreamSeek => {
-            let from = whence(args.int(2))?;
-
-            done(seek_stream(world, args.word(0), args.word(1) as i64, from))
-        }
-        FileCall::StreamRewind => {
-            let handle = args.word(0);
-
-            seek_stream(world, handle, 0, Whence::Start)?;
-            stream(world, handle)?.failed = false;
+        R::StreamFailed {
+            stream: handle,
+        } => Ok(u64::from(stream(world, handle.0)?.failed)),
+        R::StreamAtEnd {
+            stream: handle,
+        } => Ok(u64::from(stream(world, handle.0)?.at_end)),
+        R::StreamSeek {
+            stream,
+            offset,
+            whence: from,
+        } => done(seek_stream(world, stream.0, offset, whence(from)?)),
+        R::StreamRewind {
+            stream: handle,
+        } => {
+            seek_stream(world, handle.0, 0, Whence::Start)?;
+            stream(world, handle.0)?.failed = false;
             Ok(0)
         }
-        FileCall::StreamTell => {
-            let fd = descriptor_of(world, args.word(0))?;
+        R::StreamTell {
+            stream,
+        } => {
+            let fd = descriptor_of(world, stream.0)?;
 
             world.files().seek(fd, 0, Whence::Current)
         }
-        FileCall::StreamDescriptor => Ok(descriptor_of(world, args.word(0))?.0 as u64),
+        R::StreamDescriptor {
+            stream,
+        } => Ok(descriptor_of(world, stream.0)?.0 as u64),
         _ => Err(Failure::Refused),
     }
 }
 
-fn perform<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Result<u64> {
-    let done = |result: super::Result<()>| result.map(|()| 0);
+fn open_file<W: World>(
+    world: &mut W,
+    name: &[u8],
+    flags: OpenFlags,
+    mode: Mode,
+) -> super::Result<u64> {
+    let (open, _) = world.abi().decode_open(u64::from(flags.0));
+    let fd = world.files().open(name, open, mode.0)?;
 
-    match call {
-        FileCall::StreamOpen
-        | FileCall::StreamOverDescriptor
-        | FileCall::StreamClose
-        | FileCall::StreamRead
-        | FileCall::StreamWrite
-        | FileCall::StreamFlush
-        | FileCall::StreamFailed
-        | FileCall::StreamAtEnd
-        | FileCall::StreamSeek
-        | FileCall::StreamRewind
-        | FileCall::StreamTell
-        | FileCall::StreamDescriptor => stream_call(world, call, args),
-        FileCall::Open => {
-            let (open, _) = world.abi().decode_open(u64::from(args.int(1) as u32));
-            let fd = world.files().open(&args.text(0)?, open, args.mode(2))?;
+    Ok(fd.0 as u64)
+}
 
-            Ok(fd.0 as u64)
-        }
-        // `openat(dir, path, flags, mode)`: only a relative path depends on `dir`.
-        FileCall::OpenUnder => {
-            let rest = Args(args.0.get(1..).unwrap_or_default());
-            let path = rest.text(0)?;
+fn stat_path<W: World>(
+    world: &mut W,
+    name: Text,
+    follow: bool,
+    out: GuestAddr,
+) -> super::Result<u64> {
+    let record = world.files().stat(&path(name)?, follow);
 
-            if !under_directory(world.abi(), args.int(0), &path) {
-                return perform(world, FileCall::Open, &rest);
-            }
+    fill_stat(world, record, out.0)
+}
 
-            let (open, _) = world.abi().decode_open(u64::from(rest.int(1) as u32));
-            let fd = world
-                .files()
-                .open_under(args.fd(0), &path, open, rest.mode(2))?;
+/// The working folder, folder listings and volumes.
+fn folder_call<W: World>(world: &mut W, request: FileRequest) -> super::Result<u64> {
+    use FileRequest as R;
 
-            Ok(fd.0 as u64)
-        }
-        FileCall::StatUnder => {
-            let path = args.text(1)?;
-            let follow = args.word(3) & world.abi().at_no_follow() == 0;
-            let record = if under_directory(world.abi(), args.int(0), &path) {
-                world.files().stat_under(args.fd(0), &path, follow)
-            } else {
-                world.files().stat(&path, follow)
-            };
-
-            fill_stat(world, record, args.word(2))
-        }
-        FileCall::Close => done(world.files().close(args.fd(0))),
-        FileCall::Read => read_to(world, args.fd(0), args.word(1), args.word(2)),
-        FileCall::Write => write_from(world, args.fd(0), args.word(1), args.word(2)),
-        FileCall::Seek => {
-            let from = whence(args.int(2))?;
-
-            world.files().seek(args.fd(0), args.word(1) as i64, from)
-        }
-        FileCall::Sync => done(world.files().sync(args.fd(0))),
-        FileCall::Truncate => done(world.files().set_length(args.fd(0), args.word(1) as i64)),
-        // `LOCK_SH` 1, `LOCK_EX` 2, `LOCK_NB` 4 and `LOCK_UN` 8, on Linux and macOS alike.
-        FileCall::Lock => {
-            let operation = args.int(1);
-            let lock = match operation & !4 {
-                1 => Lock::Shared,
-                2 => Lock::Exclusive,
-                8 => Lock::Unlock,
-                _ => return Err(Errno::INVAL.into()),
-            };
-
-            done(world.files().lock(args.fd(0), lock, operation & 4 == 0))
-        }
-        FileCall::Stat | FileCall::LinkStat => {
-            let record = world.files().stat(&args.text(0)?, call == FileCall::Stat);
-
-            fill_stat(world, record, args.word(1))
-        }
-        FileCall::DescriptorStat => {
-            let record = world.files().descriptor_stat(args.fd(0));
-
-            fill_stat(world, record, args.word(1))
-        }
-        // The stdlib reaches `struct stat` this way on arm64.
-        FileCall::SystemCall => {
-            let abi = world.abi();
-            let stat = abi.stat_syscall(args.word(0)).ok_or(Failure::Refused)?;
-            let rest = Args(args.0.get(1..).unwrap_or_default());
-
-            match stat {
-                StatSyscall::Stat => perform(world, FileCall::Stat, &rest),
-                StatSyscall::Lstat => perform(world, FileCall::LinkStat, &rest),
-                StatSyscall::Fstat => perform(world, FileCall::DescriptorStat, &rest),
-                StatSyscall::Fstatat => perform(world, FileCall::StatUnder, &rest),
-            }
-        }
-        // Every file the program can name it may also use.
-        FileCall::Access => done(world.files().stat(&args.text(0)?, true).map(|_| ())),
-        FileCall::MakeDirectory => done(world.files().make_directory(&args.text(0)?, args.mode(1))),
-        FileCall::MakeTemporaryDirectory => {
-            let template = args.text(0)?;
-            let name = world.files().make_temporary_directory(&template)?;
-
-            write_bytes(args.word(0) + (template.len() - name.len()) as u64, &name);
-            Ok(args.word(0))
-        }
-        FileCall::RemoveDirectory => done(world.files().remove_directory(&args.text(0)?)),
-        // Darwin forbids what Linux says is the wrong kind of file.
-        FileCall::Unlink => match world.files().unlink(&args.text(0)?) {
-            Err(Failure::Errno(Errno::ISDIR)) if world.abi().darwin() => Err(Errno::PERM.into()),
-            result => done(result),
-        },
-        FileCall::Remove => {
-            let path = args.text(0)?;
-            let folder = world
-                .files()
-                .stat(&path, false)
-                .is_ok_and(|record| record.mode & records::S_IFMT == records::S_IFDIR);
-
-            done(if folder {
-                world.files().remove_directory(&path)
-            } else {
-                world.files().unlink(&path)
-            })
-        }
-        FileCall::Rename => done(world.files().rename(&args.text(0)?, &args.text(1)?)),
-        FileCall::Link => done(world.files().hard_link(&args.text(0)?, &args.text(1)?)),
-        FileCall::SymbolicLink => done(world.files().symbolic_link(&args.text(0)?, &args.text(1)?)),
-        // The text cut to the buffer's size, with no terminator.
-        FileCall::ReadLink => {
-            let text = world.files().read_link(&args.text(0)?)?;
-            let bytes = &text[..text.len().min(args.word(2) as usize)];
-
-            write_bytes(args.word(1), bytes);
-            Ok(bytes.len() as u64)
-        }
-        FileCall::ChangeMode => done(world.files().set_mode(&args.text(0)?, args.mode(1))),
-        FileCall::ChangeDescriptorMode => {
-            done(world.files().set_descriptor_mode(args.fd(0), args.mode(1)))
-        }
-        // Relative to the working directory, and following a link, only.
-        FileCall::SetTimes => {
-            let abi = world.abi();
-
-            if i64::from(args.int(0)) != abi.at_working_directory() || args.int(3) != 0 {
-                return Err(Failure::Refused);
-            }
-
-            let [accessed, modified] = stamps(abi, args.word(2))?;
-
-            done(world.files().set_times(&args.text(1)?, accessed, modified))
-        }
-        FileCall::ChangeDirectory => done(world.files().set_working_directory(&args.text(0)?)),
-        FileCall::WorkingDirectory => {
+    match request {
+        R::ChangeDirectory {
+            path: name,
+        } => done(world.files().set_working_directory(&path(name)?)),
+        R::WorkingDirectory {
+            buffer,
+            size,
+        } => {
             let folder = world.files().working_directory()?;
-            let (buffer, size) = (args.word(0), args.word(1));
             let length = folder.len() + 1;
 
-            if buffer != 0 && size == 0 {
+            if buffer.0 != 0 && size == 0 {
                 return Err(Errno::INVAL.into());
             }
 
@@ -628,7 +521,7 @@ fn perform<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Resul
             }
 
             // With no buffer, the C library allocates one.
-            let out = match buffer {
+            let out = match buffer.0 {
                 0 => world.allocation(length).ok_or(Failure::Refused)?,
                 buffer => buffer,
             };
@@ -636,10 +529,13 @@ fn perform<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Resul
             put_text(out, &folder);
             Ok(out)
         }
-        FileCall::RealPath => {
-            let full = world.files().real_path(&args.text(0)?)?;
+        R::RealPath {
+            path: name,
+            buffer,
+        } => {
+            let full = world.files().real_path(&path(name)?)?;
             // The caller's buffer holds `PATH_MAX` bytes.
-            let out = match args.word(1) {
+            let out = match buffer.0 {
                 0 => world.allocation(full.len() + 1).ok_or(Failure::Refused)?,
                 buffer => buffer,
             };
@@ -647,8 +543,10 @@ fn perform<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Resul
             put_text(out, &full);
             Ok(out)
         }
-        FileCall::OpenDirectory => {
-            let entries = world.files().read_directory(&args.text(0)?)?;
+        R::OpenDirectory {
+            path: name,
+        } => {
+            let entries = world.files().read_directory(&path(name)?)?;
             let handle = world.block(16).ok_or(Errno::NOSPC)?;
             let size = records::dirent_size(world.abi());
             let entry = world.block(size).ok_or(Errno::NOSPC)?;
@@ -663,12 +561,14 @@ fn perform<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Resul
             );
             Ok(handle)
         }
-        FileCall::ReadDirectory => {
+        R::ReadDirectory {
+            directory: handle,
+        } => {
             let abi = world.abi();
             let directory = world
                 .library()
                 .directories
-                .get_mut(&args.word(0))
+                .get_mut(&handle.0)
                 .ok_or(Errno::BADF)?;
             let Some(entry) = directory.entries.get(directory.next) else {
                 return Ok(0);
@@ -687,31 +587,299 @@ fn perform<W: World>(world: &mut W, call: FileCall, args: &Args) -> super::Resul
             );
             Ok(directory.entry)
         }
-        FileCall::CloseDirectory => {
-            let handle = args.word(0);
+        R::CloseDirectory {
+            directory: handle,
+        } => {
             let directory = world
                 .library()
                 .directories
-                .remove(&handle)
+                .remove(&handle.0)
                 .ok_or(Errno::BADF)?;
 
             world.release(directory.entry);
-            world.release(handle);
+            world.release(handle.0);
             Ok(0)
         }
-        FileCall::Volume => {
-            let volume = world.files().volume(&args.text(0)?)?;
+        R::Volume {
+            path: name,
+            out,
+        } => {
+            let volume = world.files().volume(&path(name)?)?;
 
-            records::fill_volume(world.abi(), args.word(1), &volume);
+            records::fill_volume(world.abi(), out.0, &volume);
             Ok(0)
         }
-        FileCall::DescriptorVolume => {
-            let path = world.files().descriptor_path(args.fd(0))?;
+        R::DescriptorVolume {
+            fd,
+            out,
+        } => {
+            let path = world.files().descriptor_path(fd)?;
             let volume = world.files().volume(&path)?;
 
-            records::fill_volume(world.abi(), args.word(1), &volume);
+            records::fill_volume(world.abi(), out.0, &volume);
             Ok(0)
         }
+        _ => Err(Failure::Refused),
+    }
+}
+
+fn perform<W: World>(world: &mut W, request: FileRequest) -> super::Result<u64> {
+    use FileRequest as R;
+
+    match request {
+        R::StreamOpen {
+            ..
+        }
+        | R::StreamOverDescriptor {
+            ..
+        }
+        | R::StreamClose {
+            ..
+        }
+        | R::StreamRead {
+            ..
+        }
+        | R::StreamWrite {
+            ..
+        }
+        | R::StreamFlush {
+            ..
+        }
+        | R::StreamFailed {
+            ..
+        }
+        | R::StreamAtEnd {
+            ..
+        }
+        | R::StreamSeek {
+            ..
+        }
+        | R::StreamRewind {
+            ..
+        }
+        | R::StreamTell {
+            ..
+        }
+        | R::StreamDescriptor {
+            ..
+        } => stream_call(world, request),
+        R::Open {
+            path: name,
+            flags,
+            mode,
+        } => open_file(world, &path(name)?, flags, mode),
+        // Only a relative path depends on the folder.
+        R::OpenUnder {
+            folder,
+            path: name,
+            flags,
+            mode,
+        } => {
+            let name = path(name)?;
+
+            if !under_directory(world.abi(), folder, &name) {
+                return open_file(world, &name, flags, mode);
+            }
+
+            let (open, _) = world.abi().decode_open(u64::from(flags.0));
+            let folder = Fd(folder.0);
+            let fd = world.files().open_under(folder, &name, open, mode.0)?;
+
+            Ok(fd.0 as u64)
+        }
+        R::StatUnder {
+            folder,
+            path: name,
+            out,
+            flags,
+        } => {
+            let name = path(name)?;
+            let follow = flags & world.abi().at_no_follow() == 0;
+            let record = if under_directory(world.abi(), folder, &name) {
+                world.files().stat_under(Fd(folder.0), &name, follow)
+            } else {
+                world.files().stat(&name, follow)
+            };
+
+            fill_stat(world, record, out.0)
+        }
+        R::Close {
+            fd,
+        } => done(world.files().close(fd)),
+        R::Read {
+            fd,
+            out,
+            count,
+        } => read_to(world, fd, out.0, count),
+        R::Write {
+            fd,
+            from,
+            count,
+        } => write_from(world, fd, from.0, count),
+        R::Seek {
+            fd,
+            offset,
+            whence: from,
+        } => {
+            let from = whence(from)?;
+
+            world.files().seek(fd, offset, from)
+        }
+        R::Sync {
+            fd,
+        } => done(world.files().sync(fd)),
+        R::Truncate {
+            fd,
+            length,
+        } => done(world.files().set_length(fd, length)),
+        // `LOCK_SH` 1, `LOCK_EX` 2, `LOCK_NB` 4 and `LOCK_UN` 8, on Linux and macOS alike.
+        R::Lock {
+            fd,
+            operation,
+        } => {
+            let lock = match operation & !4 {
+                1 => Lock::Shared,
+                2 => Lock::Exclusive,
+                8 => Lock::Unlock,
+                _ => return Err(Errno::INVAL.into()),
+            };
+
+            done(world.files().lock(fd, lock, operation & 4 == 0))
+        }
+        R::Stat {
+            path,
+            out,
+        } => stat_path(world, path, true, out),
+        R::LinkStat {
+            path,
+            out,
+        } => stat_path(world, path, false, out),
+        R::DescriptorStat {
+            fd,
+            out,
+        } => {
+            let record = world.files().descriptor_stat(fd);
+
+            fill_stat(world, record, out.0)
+        }
+        // `FileCall::read` made it the call its number names.
+        R::SystemCall {} => Err(Failure::Refused),
+        // Every file the program can name it may also use.
+        R::Access {
+            path: name,
+        } => done(world.files().stat(&path(name)?, true).map(|_| ())),
+        R::MakeDirectory {
+            path: name,
+            mode,
+        } => done(world.files().make_directory(&path(name)?, mode.0)),
+        R::MakeTemporaryDirectory {
+            template,
+        } => {
+            let text = path(template)?;
+            let name = world.files().make_temporary_directory(&text)?;
+            let GuestAddr(at) = template.0;
+
+            write_bytes(at + (text.len() - name.len()) as u64, &name);
+            Ok(at)
+        }
+        R::RemoveDirectory {
+            path: name,
+        } => done(world.files().remove_directory(&path(name)?)),
+        // Darwin forbids what Linux says is the wrong kind of file.
+        R::Unlink {
+            path: name,
+        } => match world.files().unlink(&path(name)?) {
+            Err(Failure::Errno(Errno::ISDIR)) if world.abi().darwin() => Err(Errno::PERM.into()),
+            result => done(result),
+        },
+        R::Remove {
+            path: name,
+        } => {
+            let name = path(name)?;
+            let folder = world
+                .files()
+                .stat(&name, false)
+                .is_ok_and(|record| record.mode & records::S_IFMT == records::S_IFDIR);
+
+            done(if folder {
+                world.files().remove_directory(&name)
+            } else {
+                world.files().unlink(&name)
+            })
+        }
+        R::Rename {
+            from,
+            to,
+        } => done(world.files().rename(&path(from)?, &path(to)?)),
+        R::Link {
+            from,
+            to,
+        } => done(world.files().hard_link(&path(from)?, &path(to)?)),
+        R::SymbolicLink {
+            target,
+            path: name,
+        } => done(world.files().symbolic_link(&path(target)?, &path(name)?)),
+        // The text cut to the buffer's size, with no terminator.
+        R::ReadLink {
+            path: name,
+            out,
+            size,
+        } => {
+            let text = world.files().read_link(&path(name)?)?;
+            let bytes = &text[..text.len().min(size as usize)];
+
+            write_bytes(out.0, bytes);
+            Ok(bytes.len() as u64)
+        }
+        R::ChangeMode {
+            path: name,
+            mode,
+        } => done(world.files().set_mode(&path(name)?, mode.0)),
+        R::ChangeDescriptorMode {
+            fd,
+            mode,
+        } => done(world.files().set_descriptor_mode(fd, mode.0)),
+        // Relative to the working directory, and following a link, only.
+        R::SetTimes {
+            folder,
+            path: name,
+            times,
+            flags,
+        } => {
+            let abi = world.abi();
+
+            if i64::from(folder.0) != abi.at_working_directory() || flags != 0 {
+                return Err(Failure::Refused);
+            }
+
+            let [accessed, modified] = stamps(abi, times.0)?;
+
+            done(world.files().set_times(&path(name)?, accessed, modified))
+        }
+        R::ChangeDirectory {
+            ..
+        }
+        | R::WorkingDirectory {
+            ..
+        }
+        | R::RealPath {
+            ..
+        }
+        | R::OpenDirectory {
+            ..
+        }
+        | R::ReadDirectory {
+            ..
+        }
+        | R::CloseDirectory {
+            ..
+        }
+        | R::Volume {
+            ..
+        }
+        | R::DescriptorVolume {
+            ..
+        } => folder_call(world, request),
     }
 }
 

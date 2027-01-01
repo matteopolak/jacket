@@ -249,6 +249,7 @@ mod native;
 pub(crate) use native::archive_has_no_dll;
 pub mod note_watch;
 pub(crate) mod opened;
+mod params;
 mod platform;
 pub mod portability;
 mod posix;
