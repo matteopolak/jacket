@@ -171,7 +171,7 @@ fn a_module_that_does_something_is_loaded_however_it_is_laid_out() {
         "f :: () { } #add_context odd_member: int = 5;",
         "        #add_context odd_member: int = 5;",
         "S :: struct { a: string = \"}\"; } #add_context odd_member: int = 5;",
-        "#if OS == .WINDOWS { } else { #add_context odd_member: int = 5; }",
+        "#if OS == .NONE { } else { #add_context odd_member: int = 5; }",
         "FLAG :: true; #if FLAG { f :: () { } #add_context odd_member: int = 5; }",
     ] {
         let modules = [
@@ -189,7 +189,7 @@ fn a_module_that_does_something_is_loaded_however_it_is_laid_out() {
     for text in [
         "f :: () { } #run f();",
         "f :: () {\n        } x: int; #insert \"inserted :: 1;\";",
-        "#if OS == .WINDOWS { #run g(); } else { f :: () { } #run f(); }",
+        "#if OS == .NONE { #run g(); } else { f :: () { } #run f(); }",
         "#program_export f :: () { }",
         "f :: ()\n#program_export\n{ }",
     ] {
@@ -413,7 +413,7 @@ fn operators_and_conditional_declarations_of_a_waiting_module_are_found() {
             ("Shape", "Shape :: struct { x: int; }"),
             (
                 "Odd",
-                "#import \"Shape\"; f :: () { } operator + :: (a: Shape, b: Shape) -> Shape { return .{a.x + b.x}; } #if OS == .WINDOWS { CHOSEN :: 100; } else { #if true { CHOSEN :: 1; } }",
+                "#import \"Shape\"; f :: () { } operator + :: (a: Shape, b: Shape) -> Shape { return .{a.x + b.x}; } #if OS == .NONE { CHOSEN :: 100; } else { #if true { CHOSEN :: 1; } }",
             ),
         ],
     );
