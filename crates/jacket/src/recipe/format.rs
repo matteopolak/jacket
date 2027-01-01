@@ -166,6 +166,8 @@ pub struct CMake {
     pub shared_target: String,
     /// Arguments of the configure step.
     pub options: Vec<String>,
+    /// The folder of the source with the project's `CMakeLists.txt`, when that is not the source's own.
+    pub folder: Option<String>,
     /// A `CMake` file beside the recipe, included before the source's own, for what its configure step looks for.
     pub prelude: Option<String>,
     /// A `CMake` file beside the recipe, included after the source's targets.

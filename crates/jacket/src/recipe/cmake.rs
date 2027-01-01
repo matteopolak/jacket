@@ -97,7 +97,11 @@ fn project(
         let _ = writeln!(text, "include(\"{}\")", quoted(prelude));
     }
 
-    let _ = writeln!(text, "add_subdirectory(\"{}\" library)", quoted(tree));
+    let added = match &cmake.folder {
+        Some(folder) => tree.join(folder),
+        None => tree.clone(),
+    };
+    let _ = writeln!(text, "add_subdirectory(\"{}\" library)", quoted(&added));
 
     if !sources.is_empty() {
         let files: Vec<String> = sources
@@ -364,11 +368,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_project_in_a_folder_of_the_source_is_the_one_added() {
+        let cmake = CMake {
+            folder: Some("core".into()),
+            ..CMake::default()
+        };
+        let source = Fetched {
+            tree: "/src/x".into(),
+            sha256: String::new(),
+            others: Vec::new(),
+            crates: None,
+        };
+        let text = project(&cmake, &source, &[], None, None, None);
+
+        for expected in [
+            "set(JACKET_SOURCE \"/src/x\")",
+            "add_subdirectory(\"/src/x/core\" library)",
+        ] {
+            assert!(text.contains(expected), "{expected}\n{text}");
+        }
+    }
+
+    #[test]
     fn the_project_adds_the_source_and_puts_the_c_files_into_both_libraries() {
         let cmake = CMake {
             static_target: "X-static".into(),
             shared_target: "X-shared".into(),
             options: Vec::new(),
+            folder: None,
             prelude: None,
             script: None,
         };
