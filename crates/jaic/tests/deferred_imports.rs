@@ -221,7 +221,7 @@ fn a_module_that_runs_code_to_be_loaded_is_loaded() {
         "#module_parameters(N := #run one()); one :: () -> int { return 1; }",
         "#module_parameters(N := one()); one :: () -> int { return 1; }",
         "#import \"Takes\"(N = #run one()); one :: () -> int { return 1; }",
-        "#assert size_of(*void) == 8; a :: 1;",
+        "#assert size_of(*void) == 4 || size_of(*void) == 8; a :: 1;",
         "using,map(same) E :: enum { V; } same :: (name: string) -> string { return name; }",
     ] {
         let modules = [
