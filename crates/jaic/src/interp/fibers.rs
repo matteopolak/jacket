@@ -20,6 +20,11 @@
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
+use super::host_pages::{Committed, Reserved};
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
 use super::threads_inline::SuspFrame;
 use super::trap::TrapKind;
 #[cfg(all(
@@ -43,20 +48,20 @@ use crate::fiber::Context;
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const NATIVE_STACK: usize = if cfg!(debug_assertions) && cfg!(windows) {
+const NATIVE_STACK: Reserved = Reserved(if cfg!(debug_assertions) && cfg!(windows) {
     2 << 20
 } else if cfg!(debug_assertions) {
     32 << 20
 } else {
     4 << 20
-};
+});
 
 /// Bytes at the low end of a native stack that fault when touched: a multiple of every page size.
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const GUARD: usize = 64 << 10;
+const GUARD: Reserved = Reserved(64 << 10);
 
 /// Native stack one interpreted call can use, at the very most: a tiny recursive call takes about
 /// 800 bytes in a release build, and the paths through foreign calls and `#c_call` thunks more.
@@ -75,21 +80,21 @@ pub(super) const BYTES_PER_CALL: usize = if cfg!(debug_assertions) {
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const FIBER_DEPTH: usize = (NATIVE_STACK - GUARD) / BYTES_PER_CALL;
+const FIBER_DEPTH: usize = (NATIVE_STACK.0 - GUARD.0) / BYTES_PER_CALL;
 
 /// Native stack committed when a fiber starts, where the host charges for committed memory.
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const INITIAL_NATIVE: usize = 128 << 10;
+const INITIAL_NATIVE: Committed = Committed(128 << 10);
 
 /// Native stack committed each time a fiber's calls get past the committed part.
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const GROW_STEP: usize = 512 << 10;
+const GROW_STEP: Committed = Committed(512 << 10);
 
 /// Value stack committed when a fiber starts, where the host charges for committed memory; the
 /// frames that reach past it commit more.
@@ -97,18 +102,18 @@ const GROW_STEP: usize = 512 << 10;
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const INITIAL_VALUE: usize = if cfg!(windows) {
+const INITIAL_VALUE: Committed = Committed(if cfg!(windows) {
     16 << 10
 } else {
-    VALUE_STACK
-};
+    VALUE_STACK.0
+});
 
 /// Value stack for interpreted frames, in the same mapping as the native stack.
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const VALUE_STACK: usize = 512 << 10;
+const VALUE_STACK: Reserved = Reserved(512 << 10);
 
 #[cfg(all(
     any(unix, windows),
@@ -206,19 +211,21 @@ impl Region {
 impl Region {
     /// `len` bytes of fresh stack whose lowest `GUARD` bytes stay inaccessible, so running
     /// off the end faults instead of writing into a neighbour.
-    fn new(len: usize) -> Option<Self> {
+    fn new(size: Reserved) -> Option<Self> {
+        let len = size.0;
+
         use super::host_pages::{self, Access};
         let base = host_pages::reserve(len)?;
         // Windows charges committed memory against the system limit whether or not it is touched,
         // so only the top of the native stack is committed up front there and `grow` does the rest
         // as calls get deeper. Other hosts back pages when they are first used.
         let committed_low = if cfg!(windows) {
-            (base + len - VALUE_STACK - INITIAL_NATIVE).max(base + GUARD)
+            (base + len - VALUE_STACK.0 - INITIAL_NATIVE.0).max(base + GUARD.0)
         } else {
-            base + GUARD
+            base + GUARD.0
         };
 
-        let committed_high = base + len - VALUE_STACK + INITIAL_VALUE;
+        let committed_high = base + len - VALUE_STACK.0 + INITIAL_VALUE.0;
 
         if !host_pages::commit(
             committed_low,
@@ -248,18 +255,19 @@ impl Region {
 
     /// Lowest address the native stack may grow to: just above the guard.
     fn floor(&self) -> usize {
-        self.base as usize + GUARD
+        self.base as usize + GUARD.0
     }
 
     /// Address the native stack grows down from: where the value stack starts.
     fn top(&self) -> usize {
-        self.base as usize + self.len - VALUE_STACK
+        self.base as usize + self.len - VALUE_STACK.0
     }
 
     /// How many interpreted calls fit in the committed native stack, with `GUARD` bytes spare, as
     /// `FIBER_DEPTH` counts them. A fully committed stack gives `FIBER_DEPTH`.
     fn capacity(&self) -> usize {
-        ((self.top() - self.committed_low).saturating_sub(GUARD) / BYTES_PER_CALL).min(FIBER_DEPTH)
+        ((self.top() - self.committed_low).saturating_sub(GUARD.0) / BYTES_PER_CALL)
+            .min(FIBER_DEPTH)
     }
 
     /// Commits `GROW_STEP` more bytes of native stack, or all that is left. `false` when there is
@@ -272,7 +280,7 @@ impl Region {
             return false;
         }
 
-        let low = self.committed_low.saturating_sub(GROW_STEP).max(floor);
+        let low = self.committed_low.saturating_sub(GROW_STEP.0).max(floor);
 
         if !host_pages::commit(low, self.committed_low - low, Access::ReadWrite) {
             return false;
@@ -397,7 +405,7 @@ impl Interp {
             Some(mut old) if old.native.len > 0 => {
                 std::mem::replace(&mut old.native, Region::empty())
             }
-            _ => match Region::new(GUARD + NATIVE_STACK + VALUE_STACK) {
+            _ => match Region::new(Reserved(GUARD.0 + NATIVE_STACK.0 + VALUE_STACK.0)) {
                 Some(region) => region,
                 None => return self.trap("fiber_init: could not map a stack for the interpreter"),
             },
@@ -406,11 +414,11 @@ impl Interp {
         native.forget_frames();
         // The region is the guard, the native stack and, above them, the value stack.
         let low = native.base as u64;
-        let top = low + (GUARD + NATIVE_STACK) as u64;
+        let top = low + (GUARD.0 + NATIVE_STACK.0) as u64;
         let value_stack = ValueStack::borrowed(
             crate::program_memory::HostAddr(top),
-            INITIAL_VALUE / 8,
-            VALUE_STACK / 8,
+            INITIAL_VALUE,
+            VALUE_STACK,
         );
         let mut rec = Box::new(FiberRec {
             ctx: Context::default(),
@@ -692,7 +700,7 @@ mod tests {
     /// and a fully grown stack holds `FIBER_DEPTH` calls.
     #[test]
     fn a_native_stack_grows_to_its_full_depth() {
-        let mut region = Region::new(GUARD + NATIVE_STACK + VALUE_STACK).unwrap();
+        let mut region = Region::new(Reserved(GUARD.0 + NATIVE_STACK.0 + VALUE_STACK.0)).unwrap();
         let initial = region.capacity();
 
         assert!(initial > 0, "a new fiber must be able to call");
@@ -729,16 +737,17 @@ mod tests {
         let base = host_pages::reserve(BYTES).unwrap();
 
         assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
-        let mut stack = ValueStack::borrowed(HostAddr(base as u64), (16 << 10) / 8, BYTES / 8);
+        let mut stack =
+            ValueStack::borrowed(HostAddr(base as u64), Committed(16 << 10), Reserved(BYTES));
 
-        assert!(stack.grow_to(40 << 10, (16 << 10) / 8));
+        assert!(stack.grow_to(40 << 10, Committed(16 << 10)));
         assert_eq!(stack.len() * 8, 48 << 10);
         // SAFETY: the words up to `len` are committed.
         unsafe { (base as *mut u8).add((48 << 10) - 1).write(1) };
 
-        assert!(stack.grow_to(BYTES as u64, (16 << 10) / 8));
+        assert!(stack.grow_to(BYTES as u64, Committed(16 << 10)));
         assert_eq!(stack.len() * 8, BYTES);
-        assert!(!stack.grow_to(BYTES as u64 + 1, (16 << 10) / 8));
+        assert!(!stack.grow_to(BYTES as u64 + 1, Committed(16 << 10)));
         host_pages::release(base, BYTES);
     }
 
@@ -754,11 +763,12 @@ mod tests {
         assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
         let mut interp = Interp::native(crate::layout::DataLayout::host());
 
-        interp.stack = ValueStack::borrowed(HostAddr(base as u64), (16 << 10) / 8, BYTES / 8);
+        interp.stack =
+            ValueStack::borrowed(HostAddr(base as u64), Committed(16 << 10), Reserved(BYTES));
         interp.sp = 64;
         let checks = interp.frame_checks();
 
-        assert!(interp.stack.grow_to(20 << 10, (16 << 10) / 8));
+        assert!(interp.stack.grow_to(20 << 10, Committed(16 << 10)));
         interp.assert_frame_checks(&checks);
         assert!(interp.dead_stack(HostAddr((base + BYTES - 8) as u64)));
         assert!(!interp.dead_stack(HostAddr((base + BYTES) as u64)));

@@ -149,7 +149,7 @@ pub(in crate::interp::threads) fn spawn_worker(
     let handle = unsafe {
         _beginthreadex(
             std::ptr::null_mut(),
-            NATIVE_STACK as u32,
+            NATIVE_STACK.0 as u32,
             worker_entry,
             argument,
             STACK_SIZE_PARAM_IS_A_RESERVATION,

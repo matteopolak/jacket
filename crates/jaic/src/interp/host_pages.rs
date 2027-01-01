@@ -14,6 +14,15 @@ pub(super) enum Access {
     ReadWrite,
 }
 
+/// Bytes of address space a stack sets aside. Only its committed part may be touched.
+#[cfg(any(unix, windows))]
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Reserved(pub usize);
+
+/// Bytes of a stack that can be read and written.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Committed(pub usize);
+
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 pub(super) use sys::make_executable;
 pub(super) use sys::{commit, decommit, page_size, protect, release, reserve};

@@ -349,7 +349,7 @@ impl Interp {
         let spawned = win32::spawn_worker(thread_shared, program, id, func, argument);
         #[cfg(not(windows))]
         let spawned = std::thread::Builder::new()
-            .stack_size(NATIVE_STACK)
+            .stack_size(NATIVE_STACK.0)
             .spawn(move || run_worker(&thread_shared, program, id, func, argument));
         let worker = match spawned {
             Ok(worker) => worker,

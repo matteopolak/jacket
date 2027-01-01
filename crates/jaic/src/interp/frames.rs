@@ -1,5 +1,6 @@
 //! Call frames, the value stack and the saved execution state of a suspended run.
 use super::calls::packed_widths;
+use super::host_pages::Committed;
 use super::inline::{Inlined, Reach, inline_calls};
 use super::{Call, Interp, Res, code, last_error, profile};
 use crate::ir::{self, FuncId, Program};
@@ -152,17 +153,21 @@ impl ValueStack {
         })
     }
 
-    /// `len` words of memory that outlives the stack and is zeroed, in a reservation with room
-    /// for `reserved` words: the rest is committed as frames reach it.
+    /// `committed` bytes of memory that outlives the stack and is zeroed, at the start of a
+    /// reservation of `reserved` bytes: the rest is committed as frames reach it.
     #[cfg(all(
         any(unix, windows),
         any(target_arch = "x86_64", target_arch = "aarch64")
     ))]
-    pub(super) fn borrowed(words: HostAddr, len: usize, reserved: usize) -> Self {
+    pub(super) fn borrowed(
+        words: HostAddr,
+        committed: Committed,
+        reserved: super::host_pages::Reserved,
+    ) -> Self {
         ValueStack {
             words,
-            len,
-            reserved,
+            len: committed.0 / 8,
+            reserved: reserved.0 / 8,
             owner: Owner::Borrowed,
         }
     }
@@ -187,10 +192,10 @@ impl ValueStack {
         self.reserved
     }
 
-    /// Commits words until the first `bytes` are usable, a `step` of words at a time. `false`
+    /// Commits words until the first `bytes` are usable, `step` bytes at a time. `false`
     /// when the reservation has no room for them or the system refuses.
     #[cold]
-    pub(super) fn grow_to(&mut self, bytes: u64, step: usize) -> bool {
+    pub(super) fn grow_to(&mut self, bytes: u64, step: Committed) -> bool {
         use super::host_pages::{self, Access};
         let Ok(wanted) = usize::try_from(bytes.div_ceil(8)) else {
             return false;
@@ -200,7 +205,7 @@ impl ValueStack {
             return false;
         }
 
-        let len = wanted.next_multiple_of(step).min(self.reserved);
+        let len = wanted.next_multiple_of(step.0 / 8).min(self.reserved);
         let from = self.words.0 as usize + self.len * 8;
 
         if !host_pages::commit(from, (len - self.len) * 8, Access::ReadWrite) {

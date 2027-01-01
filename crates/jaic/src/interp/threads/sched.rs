@@ -7,13 +7,14 @@ use std::time::{Duration, Instant};
 use super::rwlocks::RwLocks;
 use super::{pthread, win32};
 use crate::interp::ExecState;
+use crate::interp::host_pages::Reserved;
 use crate::interp::thread_sync::{CondQueues, Mutexes, Slots};
 
 /// Interpreter value stack of a thread other than the first.
 pub(super) const THREAD_STACK: usize = 8 << 20;
 
 /// Native stack reserved for each OS thread that runs interpreted code.
-pub(super) const NATIVE_STACK: usize = 256 << 20;
+pub(super) const NATIVE_STACK: Reserved = Reserved(256 << 20);
 
 /// Block transitions between preemption checks.
 pub(super) const PREEMPT_TICKS: u64 = 20_000;

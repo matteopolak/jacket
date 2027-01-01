@@ -327,8 +327,8 @@ const TAG_MASK: u64 = 0xFFFF_0000_0000_0000;
 
 const STACK_SIZE: usize = 32 << 20;
 
-/// Words a partly committed value stack commits at a time.
-const VALUE_STEP_WORDS: usize = (16 << 10) / 8;
+/// What a partly committed value stack commits at a time.
+const VALUE_STEP: host_pages::Committed = host_pages::Committed(16 << 10);
 const MAX_DEPTH: usize = 20_000;
 
 /// How many calls of a browser build may be on the host's stack before they are unwound into
