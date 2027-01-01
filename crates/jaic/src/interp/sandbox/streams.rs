@@ -15,7 +15,13 @@ impl SandboxHost {
     pub(super) fn stream_call(&mut self, fun: LibcFn, arg: impl Fn(usize) -> u64) -> Option<u64> {
         Some(match fun {
             LibcFn::Fopen | LibcFn::Fopen64 => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => {
+                        self.set_errno(code);
+                        return Some(0);
+                    }
+                };
                 let mode = cstr(arg(1));
                 let plus = mode.contains('+');
                 let first = mode.chars().next();

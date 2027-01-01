@@ -24,7 +24,10 @@ impl SandboxHost {
                 }
             }
             LibcFn::Access => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 if self.fs.is_dir(&path) || self.fs.exists_file(&path) {
                     0
@@ -33,14 +36,20 @@ impl SandboxHost {
                 }
             }
             LibcFn::Chmod => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 self.set_mode(&path, arg(1))
             }
             // `utimensat(dirfd, path, times, flags)` with the working directory as `dirfd`: only
             // the modification time (`times[1]`) is kept, to the nanosecond.
             LibcFn::Utimensat => {
-                let path = self.path(arg(1));
+                let path = match self.path(arg(1)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 self.set_times(&path, arg(2))
             }
@@ -58,7 +67,7 @@ impl SandboxHost {
                 self.libc_result(result)
             }
             LibcFn::Statvfs | LibcFn::Statvfs64 => {
-                let path = match self.path_checked(arg(0)) {
+                let path = match self.path(arg(0)) {
                     Ok(path) => path,
                     Err(code) => return Some(self.set_errno(code)),
                 };
@@ -82,13 +91,14 @@ impl SandboxHost {
             }
             LibcFn::Stat | LibcFn::Lstat | LibcFn::StatTime64 | LibcFn::LstatTime64 => {
                 let follow = matches!(fun, LibcFn::Stat | LibcFn::StatTime64);
-                let path = if follow {
-                    match self.path_checked(arg(0)) {
-                        Ok(path) => path,
-                        Err(code) => return Some(self.set_errno(code)),
-                    }
+                let named = if follow {
+                    self.path(arg(0))
                 } else {
                     self.path_nofollow(arg(0))
+                };
+                let path = match named {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
                 };
                 let result = self.fill_stat(&path, arg(1)).map(|()| 0);
 
@@ -106,7 +116,18 @@ impl SandboxHost {
                 }
             }
             LibcFn::Open | LibcFn::Open64 => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
+
+                // Only a folder's name ends in a slash, and `open` makes none.
+                if self.abi().decode_open(arg(1) as u32 as u64).0.create
+                    && super::cstr(arg(0)).ends_with('/')
+                {
+                    return Some(self.set_errno(EISDIR));
+                }
+
                 // Flags the sandbox has no use for (`O_CLOEXEC`, `O_NONBLOCK`) change nothing.
                 let (mut open, _) = self.abi().decode_open(arg(1) as u32 as u64);
 
@@ -150,7 +171,10 @@ impl SandboxHost {
                 }
             }
             LibcFn::Unlink | LibcFn::Remove => {
-                let path = self.path_nofollow(arg(0));
+                let path = match self.path_nofollow(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 if self.fs.symlinks.remove(&path).is_some() {
                     return Some(0);
@@ -170,7 +194,14 @@ impl SandboxHost {
                 }
             }
             LibcFn::Rename => {
-                let (from, to) = (self.path_nofollow(arg(0)), self.path_nofollow(arg(1)));
+                let from = match self.path_nofollow(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
+                let to = match self.path_nofollow(arg(1)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
                 let result = self.rename_file(&from, &to).map(|()| 0);
 
                 self.libc_result(result)
@@ -178,7 +209,10 @@ impl SandboxHost {
             // `symlink(text, path)`: the text is kept as given, and need not name anything.
             LibcFn::Symlink => {
                 let text = super::cstr(arg(0));
-                let path = self.path_nofollow(arg(1));
+                let path = match self.path_nofollow(arg(1)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 if self.fs.symlinks.contains_key(&path)
                     || self.fs.is_dir(&path)
@@ -194,7 +228,10 @@ impl SandboxHost {
             }
             // `readlink(path, buffer, size)`: the text cut to `size`, with no terminator.
             LibcFn::Readlink => {
-                let path = self.path_nofollow(arg(0));
+                let path = match self.path_nofollow(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 match self.fs.symlinks.get(&path) {
                     Some(text) => {
@@ -210,7 +247,14 @@ impl SandboxHost {
                 }
             }
             LibcFn::Link => {
-                let (from, to) = (self.path(arg(0)), self.path(arg(1)));
+                let from = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
+                let to = match self.path(arg(1)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 if !self.fs.exists_file(&from) {
                     self.set_errno(ENOENT)

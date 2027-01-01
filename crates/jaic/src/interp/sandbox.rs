@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
 use super::{HashMap, Host, ZeroedBlock, ir};
@@ -151,7 +151,9 @@ impl SandboxFs {
 
         let prefix = format!("{}/", path.trim_end_matches('/'));
 
-        if self.files.keys().any(|k| k.starts_with(&prefix)) {
+        let inside = self.files.range(prefix.clone()..).next();
+
+        if inside.is_some_and(|(file, _)| file.starts_with(&prefix)) {
             return true;
         }
 
@@ -238,47 +240,90 @@ impl SandboxFs {
         out.into_iter().collect()
     }
 
-    /// `path` with the symbolic links on the way replaced by what they point at; the last part
-    /// too when `follow_last`. The error is `ELOOP` after 40 links.
-    fn resolve(&self, path: &str, follow_last: bool) -> Result<String, u64> {
-        if self.symlinks.is_empty() {
-            return Ok(path.to_string());
+    /// The file or folder `path` names when a program in `cwd` asks for it, as Linux and macOS
+    /// look it up: part by part, so that every part but the last must be a folder (`ENOTDIR` under
+    /// a file, `ENOENT` under nothing), also before a `..`. Links on the way are followed, and one
+    /// at the end when `follow` (`ELOOP` after 40). The last part need not exist.
+    fn lookup(&self, cwd: &str, path: &str, follow: bool) -> Result<String, u64> {
+        if path.is_empty() {
+            return Err(ENOENT);
         }
 
-        let mut current = path.to_string();
+        // A Windows host names its drives' files `/C:/...` here, and `C:/...` names them too.
+        let drive = from_windows(path).filter(|_| cfg!(windows));
+        let path = drive.as_deref().unwrap_or(path);
+        let from = if path.starts_with('/') {
+            ""
+        } else {
+            cwd
+        };
+        let mut found: Vec<String> = from
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .map(String::from)
+            .collect();
+        let mut ahead: VecDeque<String> = path
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .map(String::from)
+            .collect();
+        // A trailing slash says the name is a folder's.
+        let folder = path.ends_with('/');
         let mut hops = 0;
 
-        'again: loop {
-            let parts: Vec<&str> = current.split('/').filter(|c| !c.is_empty()).collect();
-            let mut prefix = String::new();
+        while let Some(part) = ahead.pop_front() {
+            let here = format!("/{}", found.join("/"));
 
-            for (index, part) in parts.iter().enumerate() {
-                let here = format!("{prefix}/{part}");
-                let last = index + 1 == parts.len();
-
-                if let Some(text) = self.symlinks.get(&here).filter(|_| !last || follow_last) {
-                    hops += 1;
-
-                    if hops > 40 {
-                        return Err(ELOOP);
-                    }
-
-                    let base = if text.starts_with('/') {
-                        text.clone()
-                    } else {
-                        format!("{prefix}/{text}")
-                    };
-
-                    current = absolute("/", &format!("{base}/{}", parts[index + 1..].join("/")));
-
-                    continue 'again;
-                }
-
-                prefix = here;
+            if !self.is_dir(&here) {
+                return Err(if self.exists_file(&here) {
+                    ENOTDIR
+                } else {
+                    ENOENT
+                });
             }
 
-            return Ok(current);
+            match part.as_str() {
+                "." => {}
+                ".." => {
+                    let parts: Vec<&str> = found.iter().map(String::as_str).collect();
+
+                    if found.len() > windows_root(&parts) {
+                        found.pop();
+                    }
+                }
+                _ => {
+                    let next = join(&here, &part);
+                    let last = ahead.is_empty() && !folder;
+
+                    match self.symlinks.get(&next).filter(|_| follow || !last) {
+                        Some(text) => {
+                            hops += 1;
+
+                            if hops > 40 {
+                                return Err(ELOOP);
+                            }
+
+                            if text.starts_with('/') {
+                                found.clear();
+                            }
+
+                            for part in text.split('/').rev().filter(|part| !part.is_empty()) {
+                                ahead.push_front(part.to_string());
+                            }
+                        }
+                        None => found.push(part),
+                    }
+                }
+            }
         }
+
+        let found = format!("/{}", found.join("/"));
+
+        if folder && self.exists_file(&found) {
+            return Err(ENOTDIR);
+        }
+
+        Ok(found)
     }
 }
 
@@ -629,36 +674,16 @@ impl SandboxHost {
         u64::MAX
     }
 
-    /// The absolute path `ptr` names, with every link on the way followed. A loop of links is
-    /// left as it is (use `path_checked` to learn of it).
-    fn path(&self, ptr: u64) -> String {
-        let raw = self.raw_path(ptr);
-
-        self.fs.resolve(&raw, true).unwrap_or(raw)
+    /// The file or folder the string at `ptr` names, following links (`SandboxFs::lookup`).
+    /// The error is an errno.
+    fn path(&self, ptr: u64) -> Result<String, u64> {
+        self.fs.lookup(&self.cwd, &cstr(ptr), true)
     }
 
-    /// Like `path`, but the error of a loop of links is returned.
-    fn path_checked(&self, ptr: u64) -> Result<String, u64> {
-        self.fs.resolve(&self.raw_path(ptr), true)
-    }
-
-    /// The absolute path `ptr` names, following the links on the way but not one at the end: for
-    /// the calls that work on a link itself (`lstat`, `unlink`, `rename`, `symlink`).
-    fn path_nofollow(&self, ptr: u64) -> String {
-        let raw = self.raw_path(ptr);
-
-        self.fs.resolve(&raw, false).unwrap_or(raw)
-    }
-
-    fn raw_path(&self, ptr: u64) -> String {
-        absolute(
-            if self.cwd.is_empty() {
-                "/"
-            } else {
-                &self.cwd
-            },
-            &cstr(ptr),
-        )
+    /// Like `path`, but not following a link at the end: for the calls that work on the link
+    /// itself (`lstat`, `unlink`, `rename`, `symlink`).
+    fn path_nofollow(&self, ptr: u64) -> Result<String, u64> {
+        self.fs.lookup(&self.cwd, &cstr(ptr), false)
     }
 
     fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64> {

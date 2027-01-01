@@ -26,7 +26,10 @@ impl SandboxHost {
                 }
             }
             LibcFn::Chdir => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 if self.fs.is_dir(&path) {
                     self.cwd = path;
@@ -36,7 +39,13 @@ impl SandboxHost {
                 }
             }
             LibcFn::Realpath | LibcFn::RealpathDarwin => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => {
+                        self.set_errno(code);
+                        return Some(0);
+                    }
+                };
 
                 if !self.fs.is_dir(&path) && !self.fs.exists_file(&path) {
                     self.set_errno(ENOENT);
@@ -54,7 +63,10 @@ impl SandboxHost {
                 }
             }
             LibcFn::Mkdir => {
-                let path = self.path_nofollow(arg(0));
+                let path = match self.path_nofollow(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
 
                 if self.fs.is_dir(&path)
                     || self.fs.exists_file(&path)
@@ -114,11 +126,20 @@ impl SandboxHost {
                 arg(0)
             }
             LibcFn::Rmdir => {
-                let path = self.path_nofollow(arg(0));
+                let path = match self.path_nofollow(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
                 return Some(self.rmdir(&path));
             }
             LibcFn::Opendir => {
-                let path = self.path(arg(0));
+                let path = match self.path(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => {
+                        self.set_errno(code);
+                        return Some(0);
+                    }
+                };
 
                 if self.fs.is_dir(&path) {
                     let mut entries = vec![(".".to_string(), true), ("..".to_string(), true)];

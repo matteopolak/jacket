@@ -98,6 +98,8 @@ mod exit_paths;
 mod exported_variables;
 #[path = "failed_run_not_replayed.rs"]
 mod failed_run_not_replayed;
+#[path = "file_calls.rs"]
+mod file_calls;
 #[path = "framework_dlopen.rs"]
 mod framework_dlopen;
 #[path = "freestanding.rs"]
