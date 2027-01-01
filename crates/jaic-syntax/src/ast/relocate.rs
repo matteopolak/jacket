@@ -848,6 +848,14 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 self.expr(&mut s.cond);
                 self.stmts(&mut s.then_branch);
                 self.stmts(&mut s.else_branch);
+
+                for braces in [&mut s.then_braces, &mut s.else_braces]
+                    .into_iter()
+                    .flatten()
+                {
+                    self.span(braces);
+                }
+
                 self.span(&mut s.then_arm);
 
                 if let Some(arm) = &mut s.else_arm {

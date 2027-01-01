@@ -300,8 +300,19 @@ impl Exporter<'_> {
                     cond,
                     then_branch,
                     else_branch,
+                    then_braces,
+                    else_braces,
                     ..
                 } = &**boxed;
+                // A branch's block runs over its braces; without them, over its statement.
+                let written = |braces: &Option<Span>, branch: &[ast::Stmt]| {
+                    braces.unwrap_or_else(|| {
+                        branch
+                            .first()
+                            .zip(branch.last())
+                            .map_or(span, |(first, last)| first.span.to(last.span))
+                    })
+                };
                 // Which branch the compiler took, where the condition is known here (it is in
                 // a procedure or a polymorph instance: `#if async` with `async` baked in).
                 let scope = self.scope;
@@ -318,14 +329,14 @@ impl Exporter<'_> {
                 // The branch not taken was never checked: it stays in the tree but not among
                 // the body's subexpressions, whose nodes all have types.
                 let start = self.sub.len();
-                let then_block = self.block(then_branch, 1, span);
+                let then_block = self.block(then_branch, 1, written(then_braces, then_branch));
 
                 if taken == Some(false) {
                     self.sub.truncate(start);
                 }
 
                 let start = self.sub.len();
-                let else_block = self.block(else_branch, 1, span);
+                let else_block = self.block(else_branch, 1, written(else_braces, else_branch));
 
                 if taken == Some(true) {
                     self.sub.truncate(start);

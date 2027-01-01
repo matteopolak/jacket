@@ -351,6 +351,8 @@ impl Convert<'_, '_> {
                 then_branch,
                 else_branch,
                 then_arm,
+                then_braces: None,
+                else_braces: None,
                 else_arm,
             })));
         }

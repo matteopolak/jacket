@@ -42,6 +42,9 @@ fn mark_program_export(decl: &mut Decl, name: Option<Arc<[u8]>>) {
     }
 }
 
+/// The statements of an `#if` branch, and the span of its braces when it has them.
+type StaticBranch = (Vec<Stmt>, Option<Span>);
+
 impl Parser<'_> {
     // -- directive statements -------------------------------------------------
 
@@ -147,7 +150,7 @@ impl Parser<'_> {
             self.file_level_depth += 1;
         }
 
-        let then_branch = if known == Some(false) {
+        let (then_branch, then_braces) = if known == Some(false) {
             self.skip_static_branch()?
         } else {
             self.parse_static_branch()?
@@ -155,12 +158,13 @@ impl Parser<'_> {
         let then_arm = start.to(self.prev_span());
         let else_start = self.span();
         let mut else_arm = None;
+        let mut else_braces = None;
         let else_branch = if self.eat_kw("else") {
             // At file level nothing runs, so `else if` continues the chain as `else #if` does.
             let file_level_if = file_level && self.at_kw("if");
             let chained = file_level_if || self.at_directive("if");
-            let mut branch = if file_level_if {
-                vec![self.nested(Self::parse_static_if)?]
+            let (mut branch, braces) = if file_level_if {
+                (vec![self.nested(Self::parse_static_if)?], None)
             } else if known == Some(true) {
                 self.skip_static_branch()?
             } else {
@@ -175,6 +179,7 @@ impl Parser<'_> {
                 inner.then_arm = else_start.to(inner.then_arm);
             }
 
+            else_braces = braces;
             else_arm = Some(else_start.to(self.prev_span()));
             branch
         } else {
@@ -199,6 +204,8 @@ impl Parser<'_> {
                 else_branch,
                 then_arm,
                 else_arm,
+                then_braces,
+                else_braces,
             })),
             start.to(self.prev_span()),
         ))
@@ -233,7 +240,7 @@ impl Parser<'_> {
 
     /// Steps over a `{ ... }` branch without building statements. A branch that is not a
     /// brace list is parsed (and kept) like any statement.
-    fn skip_static_branch(&mut self) -> PResult<Vec<Stmt>> {
+    fn skip_static_branch(&mut self) -> PResult<StaticBranch> {
         if !self.at(P::LBrace) {
             return self.parse_static_branch();
         }
@@ -252,11 +259,13 @@ impl Parser<'_> {
             self.paren_closes.take();
             self.pos = at + 2;
             self.fill_ahead();
+            let braces = self.toks[at].span.to(self.prev_span());
 
-            return Ok(Vec::new());
+            return Ok((Vec::new(), Some(braces)));
         }
 
         let mut open = 0usize;
+        let start = self.span();
 
         loop {
             match self.tok() {
@@ -269,13 +278,13 @@ impl Parser<'_> {
             self.bump();
 
             if open == 0 {
-                return Ok(Vec::new());
+                return Ok((Vec::new(), Some(start.to(self.prev_span()))));
             }
         }
     }
 
     /// A `{ ... }` list (no new scope) or a single statement.
-    fn parse_static_branch(&mut self) -> PResult<Vec<Stmt>> {
+    fn parse_static_branch(&mut self) -> PResult<StaticBranch> {
         if !self.at(P::LBrace) {
             let first = self.parse_stmt()?;
 
@@ -283,17 +292,18 @@ impl Parser<'_> {
             // the branch too.
             if matches!(first.kind, StmtKind::Overlay(_)) && !self.at(P::RBrace) {
                 let member = self.parse_stmt()?;
-                return Ok(vec![first, member]);
+                return Ok((vec![first, member], None));
             }
 
-            return Ok(vec![first]);
+            return Ok((vec![first], None));
         }
 
         let open = self.bump();
         let stmts = self.parse_stmts_until_close()?;
 
-        self.ide_close_block(open, "to end the `#if` body")?;
-        Ok(stmts)
+        let close = self.ide_close_block(open, "to end the `#if` body")?;
+
+        Ok((stmts, Some(open.to(close))))
     }
 
     /// `#import "Module"`, `#import,file "x.jai"`, with optional `(PARAM = value)`.

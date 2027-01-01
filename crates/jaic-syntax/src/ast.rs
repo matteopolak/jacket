@@ -1136,6 +1136,9 @@ pub struct StaticIfStmt {
     pub then_arm: Span,
     /// From `else` to the end of the statement, when there is an else branch.
     pub else_arm: Option<Span>,
+    /// From the `{` of a branch to after its `}`, for a branch written with braces.
+    pub then_braces: Option<Span>,
+    pub else_braces: Option<Span>,
 }
 
 #[derive(Clone, Debug, StructEq)]
