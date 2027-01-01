@@ -11,6 +11,8 @@ use jaic::target::TargetOs;
 
 use crate::tmp::TempDir;
 
+pub mod server;
+
 fn stdlib_dir() -> PathBuf {
     crate::repo::root().join("stdlib")
 }

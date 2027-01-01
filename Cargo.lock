@@ -1026,6 +1026,7 @@ dependencies = [
  "jaic-syntax",
  "jaic-toolchain",
  "rustix",
+ "serde",
  "serde_json",
  "windows-sys",
 ]
