@@ -10,6 +10,7 @@
 
 SOURCE :: #string JAI
 E :: enum u8 { A; B :: 5; } @e
+twice :: ($$n: int) -> int { return n * 2; }
 main :: () {
     s := "é"; x := 1;
     y := (x + 2) * 3;
@@ -21,6 +22,7 @@ main :: () {
     while y > 100 y -= 1;
     for 0..1 y += it;
     defer y = 0;
+    y = twice(y);
     if !y return;
     #if true { y = 6; }
     #if true y = 7; else { y = 8; }
@@ -73,7 +75,7 @@ check :: () {
     // `é` is two bytes: the declaration after it starts at column 16.
     x := local_named(body, "x");
 
-    assert(x.l0 == 3 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
+    assert(x.l0 == 4 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
     assert(written(x) == "x := 1", "`x` is `%`", written(x));
 
     flagged := 0;
@@ -100,6 +102,17 @@ check :: () {
 
     // A statement leaves out its `;`.
     check_statements(body);
+
+    // A procedure with a `$$` parameter is polymorphic.
+    for program.declarations {
+        declaration := it.expression;
+
+        if declaration.name != "twice" continue;
+
+        header := cast(*Code_Procedure_Header) declaration.expression;
+
+        assert(!!(header.procedure_flags & .POLYMORPHIC), "`twice` is not polymorphic");
+    }
 
     // The block of an `#if` branch runs over its braces; without them, over its statement.
     blocks := string.["{ y = 6; }", "y = 7", "{ y = 8; }"];

@@ -530,6 +530,9 @@ impl Exporter<'_> {
                 .iter()
                 .any(|p| p.baked || p.ty.as_ref().is_some_and(procs::has_poly)),
         };
+        // A `$$` parameter is baked for the calls that pass a constant, so the header is no
+        // one procedure's.
+        let polymorphic = polymorphic || h.params.iter().any(|p| p.auto_bake);
         let flags = procedure_flags(h, polymorphic) | extra;
         // One header record per procedure: calls that resolved to it before it was reported
         // (`resolved_header`) and later ones see the reported header, body included.
