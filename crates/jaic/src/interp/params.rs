@@ -29,6 +29,12 @@ pub(in crate::interp) struct OpenFlags(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::interp) struct Mode(pub u32);
 
+impl Param for crate::interp::windows_types::Handle {
+    fn read(word: u64) -> Self {
+        Self(word)
+    }
+}
+
 impl Param for GuestAddr {
     fn read(word: u64) -> Self {
         GuestAddr(word)

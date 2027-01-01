@@ -5,9 +5,9 @@ use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, GetThreadId, THREAD_SUSPEND_RESUME,
 };
 
-use super::super::Win32Fn;
 use super::*;
 use crate::interp::native;
+use crate::interp::thread_calls::Win32Call;
 use crate::interp::threads::Ty;
 use crate::interp::windows_types::WinError;
 
@@ -26,7 +26,7 @@ fn emulated_errors_survive_the_next_native_foreign_call() {
     // Seed the FFI cache with an unrelated error, as an earlier successful call can leave.
     native::set_last_error(1234);
     let result = interp
-        .win32_sync_foreign(Win32Fn::CreateSemaphoreW, &[0, 0, 0, 0])
+        .win32_sync_foreign(Win32Call::CreateSemaphoreWide.read(&[0, 0, 0, 0]))
         .unwrap()
         .unwrap();
 

@@ -1,9 +1,9 @@
 //! What is worked out about a foreign procedure by its name, once, on its first call.
 use super::answers;
 use super::reach::{Reach, reach};
-use super::{COVERAGE_MARK, ends_process, win32_handles};
+use super::{COVERAGE_MARK, ends_process};
 use crate::interp::memory::MemoryCheck;
-use crate::interp::thread_calls::ThreadCall;
+use crate::interp::thread_calls::Emulated;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::interp::windows_native::WindowsCall;
 use crate::interp::{Interp, StandIn};
@@ -88,8 +88,8 @@ pub(in crate::interp) struct ForeignTarget {
     /// The host's own stand-in for it.
     pub(super) stand_in: Option<StandIn>,
     pub(super) check: Option<MemoryCheck>,
-    /// The `pthread` call the thread schedulers answer.
-    pub(super) thread: Option<ThreadCall>,
+    /// The procedure the thread schedulers answer.
+    pub(super) thread: Option<Emulated>,
     /// What the machine does for a program of another system that calls it.
     #[cfg_attr(
         target_arch = "wasm32",
@@ -137,8 +137,12 @@ pub(super) const TRANSLATES_ERRNO: u8 = 128;
 /// crash the process?
 pub(super) fn is_special(symbol: &str) -> bool {
     crate::interp::executable_path::handles(symbol)
-        || ThreadCall::from_name(symbol).is_some()
-        || win32_handles(symbol)
+        // The browser has no Win32 scheduler.
+        || match Emulated::from_name(symbol) {
+            Some(Emulated::Posix(_)) => true,
+            Some(Emulated::Win32(_)) => cfg!(not(target_arch = "wasm32")),
+            None => false,
+        }
         || ends_process(symbol)
         || matches!(symbol, "abort" | "atexit" | COVERAGE_MARK)
 }
@@ -201,7 +205,7 @@ impl Interp {
             stand_in: self.host.stand_in(symbol),
             check: MemoryCheck::of(symbol),
             answered: answers::Answered::from_name(symbol),
-            thread: ThreadCall::from_name(symbol),
+            thread: Emulated::from_name(symbol),
             #[cfg(not(target_arch = "wasm32"))]
             windows: WindowsCall::from_name(symbol),
         };

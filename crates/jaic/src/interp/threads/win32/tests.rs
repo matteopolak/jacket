@@ -1,4 +1,5 @@
 use super::*;
+use crate::interp::thread_calls::Win32Call;
 use crate::interp::windows_types::Handle;
 
 #[test]
@@ -13,12 +14,13 @@ fn waiting_on_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
         count: 1,
         max: 1,
     });
-    let result = interp.win32_foreign(&program, "CloseHandle", &[closed.0]);
+    let result = interp.win32_foreign(&program, Win32Call::CloseHandle, &[closed.0]);
 
     assert_eq!(result.unwrap().unwrap(), vec![1]);
 
     for symbol in ["WaitForSingleObject", "WaitForSingleObjectEx"] {
-        let result = interp.win32_foreign(&program, symbol, &[closed.0, INFINITE.into(), 0]);
+        let call = Win32Call::from_name(symbol).unwrap();
+        let result = interp.win32_foreign(&program, call, &[closed.0, INFINITE.into(), 0]);
 
         assert_eq!(
             result
@@ -30,7 +32,7 @@ fn waiting_on_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
     }
 
     // Live handles are unaffected.
-    let result = interp.win32_foreign(&program, "WaitForSingleObject", &[live.0, 0]);
+    let result = interp.win32_foreign(&program, Win32Call::Wait, &[live.0, 0]);
 
     assert_eq!(result.unwrap().unwrap(), vec![WAIT_OBJECT_0]);
 }
@@ -43,10 +45,10 @@ fn closing_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
         count: 0,
         max: 1,
     });
-    let result = interp.win32_foreign(&program, "CloseHandle", &[handle.0]);
+    let result = interp.win32_foreign(&program, Win32Call::CloseHandle, &[handle.0]);
 
     assert_eq!(result.unwrap().unwrap(), vec![1]);
-    let result = interp.win32_foreign(&program, "CloseHandle", &[handle.0]);
+    let result = interp.win32_foreign(&program, Win32Call::CloseHandle, &[handle.0]);
 
     assert_eq!(
         result

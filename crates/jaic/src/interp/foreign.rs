@@ -1,9 +1,10 @@
 //! Calls out to foreign symbols and native code, and the thunks that let C call back in.
-use platform::{CallGuard, before_abort, win32_handles};
+use platform::{CallGuard, before_abort};
 use reach::{Reach, reach};
 
 use super::ForeignCall;
 use super::rets::Rets;
+use super::thread_calls::Emulated;
 use super::trap::{Trap, TrapKind};
 use super::{Interp, Res, native, probe, proc_addr, sandbox};
 use crate::ir::{self, ForeignId, FuncId, Program};
@@ -455,14 +456,16 @@ impl Interp {
             let thread = self.foreign_target(id).thread;
 
             if self.host.cooperative_threads() {
-                if let Some(result) =
-                    thread.and_then(|call| self.inline_thread_foreign(program, call, args))
+                if let Some(Emulated::Posix(call)) = thread
+                    && let Some(result) = self.inline_thread_foreign(program, call, args)
                 {
                     return result.map(Rets::from);
                 }
             } else {
                 #[cfg(not(target_arch = "wasm32"))]
-                if let Some(result) = self.thread_foreign(program, symbol, thread, args) {
+                if let Some(call) = thread
+                    && let Some(result) = self.thread_foreign(program, call, args)
+                {
                     return result.map(Rets::from);
                 }
             }

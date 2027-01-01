@@ -49,7 +49,6 @@ mod worker;
 pub use self::sched::DEADLOCK_GRACE;
 pub(super) use self::sched::Shared;
 use self::sched::{Block, GThread, Worker};
-pub(super) use self::win32::handles as win32_handles;
 #[cfg(windows)]
 pub(super) use self::win32::release_own_windows;
 use super::{Interp, Program, Res, Trap, TrapKind, Ty};
@@ -57,7 +56,7 @@ use super::{Interp, Program, Res, Trap, TrapKind, Ty};
 #[cfg(test)]
 mod pthread_name_tests {
     use super::*;
-    use crate::interp::thread_calls::ThreadCall;
+    use crate::interp::thread_calls::{Emulated, ThreadCall};
 
     #[test]
     fn invalid_pthread_name_handles_never_fall_through_to_native() {
@@ -71,8 +70,7 @@ mod pthread_name_tests {
             let result = interp
                 .thread_foreign(
                     &Program::default(),
-                    symbol,
-                    ThreadCall::from_name(symbol),
+                    Emulated::from_name(symbol).unwrap(),
                     &args,
                 )
                 .expect("scheduler-owned pthread naming must be intercepted");
@@ -112,8 +110,7 @@ mod pthread_name_tests {
                 interp
                     .thread_foreign(
                         &Program::default(),
-                        symbol,
-                        ThreadCall::from_name(symbol),
+                        Emulated::from_name(symbol).unwrap(),
                         &[]
                     )
                     .unwrap()
@@ -124,7 +121,7 @@ mod pthread_name_tests {
                 ..Program::default()
             };
             let error = interp
-                .thread_foreign(&program, symbol, ThreadCall::from_name(symbol), &[1, 0, 16])
+                .thread_foreign(&program, Emulated::from_name(symbol).unwrap(), &[1, 0, 16])
                 .unwrap()
                 .unwrap_err();
 
@@ -147,8 +144,7 @@ mod pthread_name_tests {
                 interp
                     .thread_foreign(
                         &Program::default(),
-                        "pthread_getname_np",
-                        ThreadCall::from_name("pthread_getname_np"),
+                        Emulated::from_name("pthread_getname_np").unwrap(),
                         &[handle, 0, 64]
                     )
                     .unwrap()
@@ -159,19 +155,7 @@ mod pthread_name_tests {
 
     #[test]
     fn unrelated_foreigns_keep_their_existing_route() {
-        let mut interp = Interp::native(crate::layout::DataLayout::host());
-
-        assert!(
-            interp
-                .thread_foreign(
-                    &Program::default(),
-                    "unrelated_symbol",
-                    ThreadCall::from_name("unrelated_symbol"),
-                    &[]
-                )
-                .is_none()
-        );
-        assert!(ThreadCall::from_name("unrelated_symbol").is_none());
+        assert_eq!(Emulated::from_name("unrelated_symbol"), None);
     }
 }
 

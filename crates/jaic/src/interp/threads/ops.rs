@@ -13,7 +13,7 @@ use super::worker::run_worker;
 use super::worker::{absolute_deadline, join_ended_worker};
 use crate::interp::errno::Errno;
 use crate::interp::posix::PosixAbi;
-use crate::interp::thread_calls::{self, Scheduler, ThreadCall};
+use crate::interp::thread_calls::{self, Emulated, Scheduler};
 use crate::interp::{ExecState, Interp, Program, Res, Trap, Ty, ir};
 
 impl crate::interp::platform::NativeState {
@@ -129,17 +129,16 @@ impl Interp {
     pub(in crate::interp) fn thread_foreign(
         &mut self,
         program: &Program,
-        symbol: &str,
-        call: Option<ThreadCall>,
+        call: Emulated,
         args: &[u64],
     ) -> Option<Res<Vec<u64>>> {
-        let Some(call) = call else {
-            return self.win32_foreign(program, symbol, args);
-        };
+        match call {
+            Emulated::Posix(call) => {
+                let result = thread_calls::answer(&mut OsThreads(self), program, call, args)?;
 
-        match thread_calls::answer(&mut OsThreads(self), program, call, args) {
-            Some(result) => Some(result.map(|v| vec![v])),
-            None => self.win32_foreign(program, symbol, args),
+                Some(result.map(|v| vec![v]))
+            }
+            Emulated::Win32(call) => self.win32_foreign(program, call, args),
         }
     }
 

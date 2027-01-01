@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use super::errno::Errno;
 use super::params::{GuestAddr, calls};
+use super::windows_types::Handle;
 use super::{Program, Res};
 
 calls! {
@@ -100,6 +101,68 @@ impl SyncCall {
     /// The call with `args`, and how it fails.
     pub(super) fn read(self, args: &[u64]) -> (SyncRequest, Fails) {
         (self.request(args), self.fails())
+    }
+}
+
+calls! {
+    /// The Win32 thread and synchronisation procedures the OS-thread scheduler emulates
+    /// (`threads/win32.rs`). Each reports failure through its result and the last error. A call
+    /// on a handle the scheduler did not make goes to the real procedure.
+    pub(super) enum Win32Call => Win32Request;
+    CreateThread(attributes: GuestAddr, stack: u64, start: GuestAddr, parameter: u64, flags: u32, id: GuestAddr) = "CreateThread" | "_beginthreadex",
+    ExitThread(code: u32) = "ExitThread" | "_endthreadex",
+    GetThreadId(thread: Handle) = "GetThreadId",
+    ResumeThread(thread: Handle) = "ResumeThread",
+    SuspendThread(thread: Handle) = "SuspendThread",
+    GetExitCodeThread(thread: Handle, code: GuestAddr) = "GetExitCodeThread",
+    CloseHandle(handle: Handle) = "CloseHandle",
+    Wait(handle: Handle, milliseconds: u32) = "WaitForSingleObject" | "WaitForSingleObjectEx",
+    WaitMany(count: u32, handles: GuestAddr, all: u32, milliseconds: u32) = "WaitForMultipleObjects" | "WaitForMultipleObjectsEx",
+    ResetCriticalSection(section: u64) = "InitializeCriticalSection" | "InitializeCriticalSectionAndSpinCount" | "InitializeCriticalSectionEx" | "DeleteCriticalSection",
+    EnterCriticalSection(section: u64) = "EnterCriticalSection",
+    TryEnterCriticalSection(section: u64) = "TryEnterCriticalSection",
+    LeaveCriticalSection(section: u64) = "LeaveCriticalSection",
+    InitializeSrw(lock: u64) = "InitializeSRWLock",
+    AcquireExclusive(lock: u64) = "AcquireSRWLockExclusive",
+    AcquireShared(lock: u64) = "AcquireSRWLockShared",
+    TryAcquireExclusive(lock: u64) = "TryAcquireSRWLockExclusive",
+    TryAcquireShared(lock: u64) = "TryAcquireSRWLockShared",
+    ReleaseSrw(lock: u64) = "ReleaseSRWLockExclusive" | "ReleaseSRWLockShared",
+    InitializeCondition(condition: u64) = "InitializeConditionVariable",
+    WakeCondition(condition: u64) = "WakeConditionVariable",
+    WakeAllConditions(condition: u64) = "WakeAllConditionVariable",
+    SleepOnSection(condition: u64, section: u64, milliseconds: u32) = "SleepConditionVariableCS",
+    SleepOnSrw(condition: u64, lock: u64, milliseconds: u32, flags: u32) = "SleepConditionVariableSRW",
+    CreateSemaphore(attributes: u64, initial: u32, maximum: u32, name: GuestAddr) = "CreateSemaphoreA" | "CreateSemaphoreExA",
+    CreateSemaphoreWide(attributes: u64, initial: u32, maximum: u32, name: GuestAddr) = "CreateSemaphoreW" | "CreateSemaphoreExW",
+    ReleaseSemaphore(semaphore: Handle, count: u32, previous: GuestAddr) = "ReleaseSemaphore",
+    CreateEvent(attributes: u64, manual: u32, set: u32, name: GuestAddr) = "CreateEventA",
+    CreateEventWide(attributes: u64, manual: u32, set: u32, name: GuestAddr) = "CreateEventW",
+    SetEvent(event: Handle) = "SetEvent",
+    ResetEvent(event: Handle) = "ResetEvent",
+    Sleep(milliseconds: u32) = "Sleep" | "SleepEx",
+    SwitchToThread() = "SwitchToThread",
+}
+
+impl Win32Call {
+    /// The call with `args`.
+    pub(super) fn read(self, args: &[u64]) -> Win32Request {
+        self.request(args)
+    }
+}
+
+/// A procedure the thread schedulers answer, found by its name once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Emulated {
+    Posix(ThreadCall),
+    Win32(Win32Call),
+}
+
+impl Emulated {
+    pub(super) fn from_name(symbol: &str) -> Option<Emulated> {
+        ThreadCall::from_name(symbol)
+            .map(Emulated::Posix)
+            .or_else(|| Win32Call::from_name(symbol).map(Emulated::Win32))
     }
 }
 

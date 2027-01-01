@@ -24,9 +24,8 @@ use std::time::{Duration, Instant};
 use super::worker::join_ended_worker;
 use super::{Block, GThread, Interp, Program, Res, Trap, TrapKind, Ty};
 use crate::interp::errno::Errno;
+use crate::interp::thread_calls::{Win32Call, Win32Request};
 use crate::interp::windows_types::{Handle, WinError};
-use crate::interp::word_or_zero;
-use crate::macros::raw_enum;
 
 const INFINITE: u32 = u32::MAX;
 const WAIT_OBJECT_0: u64 = 0;
@@ -158,95 +157,54 @@ pub(super) use self::sys::{
     creation_error, join_worker, release_thread_handle, spawn_worker, worker_ended,
 };
 
-raw_enum! {
-    /// A Win32 procedure the scheduler emulates (threads, waits, locks, semaphores, events).
-    enum Win32Fn by name {
-        AcquireSRWLockExclusive = "AcquireSRWLockExclusive",
-        AcquireSRWLockShared = "AcquireSRWLockShared",
-        CloseHandle = "CloseHandle",
-        CreateEventA = "CreateEventA",
-        CreateEventW = "CreateEventW",
-        CreateSemaphoreA = "CreateSemaphoreA",
-        CreateSemaphoreExA = "CreateSemaphoreExA",
-        CreateSemaphoreExW = "CreateSemaphoreExW",
-        CreateSemaphoreW = "CreateSemaphoreW",
-        CreateThread = "CreateThread",
-        DeleteCriticalSection = "DeleteCriticalSection",
-        EnterCriticalSection = "EnterCriticalSection",
-        ExitThread = "ExitThread",
-        GetExitCodeThread = "GetExitCodeThread",
-        GetThreadId = "GetThreadId",
-        InitializeConditionVariable = "InitializeConditionVariable",
-        InitializeCriticalSection = "InitializeCriticalSection",
-        InitializeCriticalSectionAndSpinCount = "InitializeCriticalSectionAndSpinCount",
-        InitializeCriticalSectionEx = "InitializeCriticalSectionEx",
-        InitializeSRWLock = "InitializeSRWLock",
-        LeaveCriticalSection = "LeaveCriticalSection",
-        ReleaseSRWLockExclusive = "ReleaseSRWLockExclusive",
-        ReleaseSRWLockShared = "ReleaseSRWLockShared",
-        ReleaseSemaphore = "ReleaseSemaphore",
-        ResetEvent = "ResetEvent",
-        ResumeThread = "ResumeThread",
-        SetEvent = "SetEvent",
-        Sleep = "Sleep",
-        SleepConditionVariableCS = "SleepConditionVariableCS",
-        SleepConditionVariableSRW = "SleepConditionVariableSRW",
-        SleepEx = "SleepEx",
-        SuspendThread = "SuspendThread",
-        SwitchToThread = "SwitchToThread",
-        TryAcquireSRWLockExclusive = "TryAcquireSRWLockExclusive",
-        TryAcquireSRWLockShared = "TryAcquireSRWLockShared",
-        TryEnterCriticalSection = "TryEnterCriticalSection",
-        WaitForMultipleObjects = "WaitForMultipleObjects",
-        WaitForMultipleObjectsEx = "WaitForMultipleObjectsEx",
-        WaitForSingleObject = "WaitForSingleObject",
-        WaitForSingleObjectEx = "WaitForSingleObjectEx",
-        WakeAllConditionVariable = "WakeAllConditionVariable",
-        WakeConditionVariable = "WakeConditionVariable",
-        Beginthreadex = "_beginthreadex",
-        Endthreadex = "_endthreadex",
-    }
-}
-
 impl Interp {
-    /// The Win32 counterpart of `thread_foreign`. `None`: not one of them (or a handle the
-    /// scheduler does not own), so the real procedure runs.
+    /// The Win32 counterpart of the `pthread` calls. `None`: a handle the scheduler does not
+    /// own, or nothing to emulate, so the real procedure runs.
     pub(super) fn win32_foreign(
         &mut self,
         program: &Program,
-        symbol: &str,
+        call: Win32Call,
         args: &[u64],
     ) -> Option<Res<Vec<u64>>> {
-        let symbol = Win32Fn::from_name(symbol)?;
+        let request = call.read(args);
 
-        self.win32_thread_foreign(program, symbol, args)
-            .or_else(|| self.win32_sync_foreign(symbol, args))
+        self.win32_thread_foreign(program, request)
+            .or_else(|| self.win32_sync_foreign(request))
     }
 
     /// Thread creation, suspension, waiting and handles.
     fn win32_thread_foreign(
         &mut self,
         program: &Program,
-        symbol: Win32Fn,
-        args: &[u64],
+        request: Win32Request,
     ) -> Option<Res<Vec<u64>>> {
-        let arg = |i: usize| word_or_zero(args, i);
+        use Win32Request as R;
+
         let started = self.multi;
-        let result: Res<u64> = match symbol {
-            Win32Fn::CreateThread | Win32Fn::Beginthreadex => {
-                if arg(0) != 0 {
+        let result: Res<u64> = match request {
+            R::CreateThread {
+                attributes,
+                stack: _,
+                start,
+                parameter,
+                flags,
+                id,
+            } => {
+                if attributes.0 != 0 {
                     return Some(self.trap("custom thread security attributes are unsupported by the managed interpreter"));
                 }
 
                 // The stack size is a request for the native stack; the interpreter gives a managed
                 // thread its own stack, as it does for `pthread_attr_setstacksize`.
-                if arg(4) & !(4 | 0x10000) != 0 {
+                if flags & !(4 | 0x10000) != 0 {
                     return Some(self.trap("unsupported managed thread creation flags"));
                 }
 
-                self.create_thread(program, arg(2), arg(3), arg(4), arg(5))
+                self.create_thread(program, start.0, parameter, flags, id.0)
             }
-            Win32Fn::ExitThread | Win32Fn::Endthreadex => {
+            R::ExitThread {
+                code,
+            } => {
                 let me = self.me();
 
                 if !started || me == 0 || self.with_sched(|s| s.threads[me].adopted) {
@@ -255,11 +213,14 @@ impl Interp {
                     ));
                 }
 
-                return Some(Err(Trap::new("managed thread exited")
-                    .of_kind(Some(TrapKind::ThreadExit(arg(0) as u32)))));
+                return Some(Err(
+                    Trap::new("managed thread exited").of_kind(Some(TrapKind::ThreadExit(code)))
+                ));
             }
-            Win32Fn::GetThreadId if self.owns(Handle(arg(0))) => {
-                let id = self.with_sched(|s| match s.objects.get(Handle(arg(0))) {
+            R::GetThreadId {
+                thread,
+            } if self.owns(thread) => {
+                let id = self.with_sched(|s| match s.objects.get(thread) {
                     Some(&Object::Thread(id)) => Some(s.threads[id].native_id),
                     _ => None,
                 });
@@ -271,9 +232,11 @@ impl Interp {
                     Ok(0)
                 }
             }
-            Win32Fn::ResumeThread if self.owns(Handle(arg(0))) => {
+            R::ResumeThread {
+                thread,
+            } if self.owns(thread) => {
                 let previous = self.with_sched(|s| {
-                    let &Object::Thread(id) = s.objects.get(Handle(arg(0)))? else {
+                    let &Object::Thread(id) = s.objects.get(thread)? else {
                         return None;
                     };
                     let thread = &mut s.threads[id];
@@ -295,9 +258,11 @@ impl Interp {
                     Ok(u32::MAX as u64)
                 }
             }
-            Win32Fn::SuspendThread if self.owns(Handle(arg(0))) => {
+            R::SuspendThread {
+                thread,
+            } if self.owns(thread) => {
                 let previous = self.with_sched(|s| {
-                    let Some(&Object::Thread(id)) = s.objects.get(Handle(arg(0))) else {
+                    let Some(&Object::Thread(id)) = s.objects.get(thread) else {
                         return Ok(None);
                     };
 
@@ -339,23 +304,34 @@ impl Interp {
                     }
                 }
             }
-            Win32Fn::SuspendThread | Win32Fn::ResumeThread => {
-                return self.suspend_unowned(arg(0));
+            R::SuspendThread {
+                thread,
             }
-            Win32Fn::WaitForSingleObject | Win32Fn::WaitForSingleObjectEx
-                if self.owns(Handle(arg(0))) || self.was_closed(Handle(arg(0))) =>
-            {
-                self.wait_objects(&[Handle(arg(0))], false, arg(1) as u32)
+            | R::ResumeThread {
+                thread,
+            } => {
+                return self.suspend_unowned(thread.0);
             }
-            Win32Fn::WaitForMultipleObjects | Win32Fn::WaitForMultipleObjectsEx => {
-                let count = arg(0) as u32 as u64;
+            R::Wait {
+                handle,
+                milliseconds,
+            } if self.owns(handle) || self.was_closed(handle) => {
+                self.wait_objects(&[handle], false, milliseconds)
+            }
+            R::WaitMany {
+                count,
+                handles: list,
+                all,
+                milliseconds,
+            } => {
+                let count = u64::from(count);
 
                 if count == 0 || count > MAXIMUM_WAIT_OBJECTS {
                     return None;
                 }
 
                 let handles: Res<Vec<Handle>> = (0..count)
-                    .map(|i| self.fetch_u64(arg(1) + i * 8).map(Handle))
+                    .map(|i| self.fetch_u64(list.0 + i * 8).map(Handle))
                     .collect();
                 let handles = match handles {
                     Ok(handles) => handles,
@@ -366,24 +342,31 @@ impl Interp {
                     return None;
                 }
 
-                self.wait_objects(&handles, arg(2) as u32 != 0, arg(3) as u32)
+                self.wait_objects(&handles, all != 0, milliseconds)
             }
-            Win32Fn::GetExitCodeThread if self.owns(Handle(arg(0))) => {
-                return self.thread_exit_code(arg(0), arg(1));
+            R::GetExitCodeThread {
+                thread,
+                code,
+            } if self.owns(thread) => {
+                return self.thread_exit_code(thread.0, code.0);
             }
             // Closed already: fail as Windows does for an invalid handle, instead of asking the
             // host about a number it never issued.
-            Win32Fn::CloseHandle if self.was_closed(Handle(arg(0))) => {
+            R::CloseHandle {
+                handle,
+            } if self.was_closed(handle) => {
                 self.set_last_error(WinError::INVALID_HANDLE);
                 Ok(0)
             }
-            Win32Fn::CloseHandle if self.owns(Handle(arg(0))) => {
-                if let Some(result) = self.close_thread_handle(arg(0)) {
+            R::CloseHandle {
+                handle,
+            } if self.owns(handle) => {
+                if let Some(result) = self.close_thread_handle(handle.0) {
                     return Some(result);
                 }
 
                 let (removed, worker) = self.with_sched(|s| {
-                    let removed = s.objects.remove(Handle(arg(0)));
+                    let removed = s.objects.remove(handle);
                     // The last handle to a thread frees its slot once the thread has ended.
                     let worker = match removed {
                         Some(Object::Thread(id)) => s.release_handle(id),
@@ -397,15 +380,15 @@ impl Interp {
 
                 // A handle the scheduler did not number is a kernel event's. A named event also
                 // has one no handle of the program is, closed with the last of them.
-                if !self.numbered(Handle(arg(0))) {
-                    real_event_close(arg(0));
+                if !self.numbered(handle) {
+                    real_event_close(handle.0);
                 }
 
                 if let Some(Object::Event {
                     real, ..
                 }) = removed
                     && real != 0
-                    && real != arg(0)
+                    && real != handle.0
                 {
                     real_event_close(real);
                 }
@@ -420,107 +403,130 @@ impl Interp {
     }
 
     /// Locks, condition variables, semaphores, events and sleeping.
-    fn win32_sync_foreign(&mut self, symbol: Win32Fn, args: &[u64]) -> Option<Res<Vec<u64>>> {
-        let arg = |i: usize| word_or_zero(args, i);
+    fn win32_sync_foreign(&mut self, request: Win32Request) -> Option<Res<Vec<u64>>> {
+        use Win32Request as R;
+
         let started = self.multi;
-        let result: Res<u64> = match symbol {
+        let result: Res<u64> = match request {
             // Critical sections and SRW locks. Initialization also runs the real procedure, so
             // the memory holds a valid lock should C code ever take it directly.
-            Win32Fn::InitializeCriticalSection
-            | Win32Fn::InitializeCriticalSectionAndSpinCount
-            | Win32Fn::InitializeCriticalSectionEx
-            | Win32Fn::DeleteCriticalSection => {
-                self.with_sched(|s| s.mutexes.destroy(arg(0)));
+            R::ResetCriticalSection {
+                section,
+            } => {
+                self.with_sched(|s| s.mutexes.destroy(section));
                 return None;
             }
-            Win32Fn::InitializeSRWLock => {
-                self.with_sched(|s| s.rwlocks.init(arg(0)));
+            R::InitializeSrw {
+                lock,
+            } => {
+                self.with_sched(|s| s.rwlocks.init(lock));
                 return None;
             }
-            Win32Fn::EnterCriticalSection => self.lock_mutex(arg(0), 1).map(|()| 0),
-            Win32Fn::TryEnterCriticalSection => Ok(self.try_lock_mutex(arg(0)) as u64),
-            Win32Fn::LeaveCriticalSection => {
-                let _ = self.unlock_mutex(arg(0));
+            R::EnterCriticalSection {
+                section,
+            } => self.lock_mutex(section, 1).map(|()| 0),
+            R::TryEnterCriticalSection {
+                section,
+            } => Ok(u64::from(self.try_lock_mutex(section))),
+            R::LeaveCriticalSection {
+                section,
+            } => {
+                let _ = self.unlock_mutex(section);
                 Ok(0)
             }
-            Win32Fn::AcquireSRWLockExclusive | Win32Fn::AcquireSRWLockShared => self
-                .lock_srw(arg(0), symbol == Win32Fn::AcquireSRWLockExclusive)
-                .map(|()| 0),
-            Win32Fn::TryAcquireSRWLockExclusive | Win32Fn::TryAcquireSRWLockShared => {
-                let write = symbol == Win32Fn::TryAcquireSRWLockExclusive;
-
-                Ok(self.with_sched(|s| s.rwlocks.try_lock(arg(0), write)) as u64)
-            }
-            Win32Fn::ReleaseSRWLockExclusive | Win32Fn::ReleaseSRWLockShared => {
-                self.unlock_srw(arg(0));
+            R::AcquireExclusive {
+                lock,
+            } => self.lock_srw(lock, true).map(|()| 0),
+            R::AcquireShared {
+                lock,
+            } => self.lock_srw(lock, false).map(|()| 0),
+            R::TryAcquireExclusive {
+                lock,
+            } => Ok(u64::from(
+                self.with_sched(|s| s.rwlocks.try_lock(lock, true)),
+            )),
+            R::TryAcquireShared {
+                lock,
+            } => Ok(u64::from(
+                self.with_sched(|s| s.rwlocks.try_lock(lock, false)),
+            )),
+            R::ReleaseSrw {
+                lock,
+            } => {
+                self.unlock_srw(lock);
                 Ok(0)
             }
 
             // Condition variables.
-            Win32Fn::InitializeConditionVariable => {
-                self.with_sched(|s| s.cond_waiters.clear(arg(0)));
+            R::InitializeCondition {
+                condition,
+            } => {
+                self.with_sched(|s| s.cond_waiters.clear(condition));
                 Ok(0)
             }
-            Win32Fn::WakeConditionVariable => {
-                self.wake_cond(arg(0), false);
+            R::WakeCondition {
+                condition,
+            } => {
+                self.wake_cond(condition, false);
                 Ok(0)
             }
-            Win32Fn::WakeAllConditionVariable => {
-                self.wake_cond(arg(0), true);
+            R::WakeAllConditions {
+                condition,
+            } => {
+                self.wake_cond(condition, true);
                 Ok(0)
             }
-            Win32Fn::SleepConditionVariableCS | Win32Fn::SleepConditionVariableSRW => {
-                let deadline = deadline_after(arg(2) as u32);
-                let waited = if symbol == Win32Fn::SleepConditionVariableCS {
-                    self.cond_wait(arg(0), arg(1), deadline)
-                } else {
-                    let write = arg(3) as u32 & CONDITION_VARIABLE_LOCKMODE_SHARED == 0;
+            R::SleepOnSection {
+                condition,
+                section,
+                milliseconds,
+            } => {
+                let waited = self.cond_wait(condition, section, deadline_after(milliseconds));
 
-                    self.unlock_srw(arg(1));
-                    self.queue_on_cond(arg(0), deadline)
-                        .and_then(|code| self.lock_srw(arg(1), write).map(|()| code))
-                };
+                self.timed_sleep_result(waited)
+            }
+            R::SleepOnSrw {
+                condition,
+                lock,
+                milliseconds,
+                flags,
+            } => {
+                let deadline = deadline_after(milliseconds);
+                let write = flags & CONDITION_VARIABLE_LOCKMODE_SHARED == 0;
 
-                match waited {
-                    Ok(code) if code == Errno::TIMEDOUT.returned() => {
-                        self.set_last_error(WinError::TIMEOUT);
-                        Ok(0)
-                    }
-                    other => other.map(|_| 1),
-                }
+                self.unlock_srw(lock);
+                let waited = self
+                    .queue_on_cond(condition, deadline)
+                    .and_then(|code| self.lock_srw(lock, write).map(|()| code));
+
+                self.timed_sleep_result(waited)
             }
 
             // Semaphores and events: (attributes, initial, maximum, name) and
             // (attributes, manual reset, initially set, name).
-            Win32Fn::CreateSemaphoreA
-            | Win32Fn::CreateSemaphoreW
-            | Win32Fn::CreateSemaphoreExA
-            | Win32Fn::CreateSemaphoreExW => {
-                let (initial, max) = (arg(1) as u32 as i32, arg(2) as u32 as i32);
-
-                if max <= 0 || initial < 0 || initial > max {
-                    self.set_last_error(WinError::INVALID_PARAMETER);
-                    Ok(0)
-                } else {
-                    let object = Object::Semaphore {
-                        count: initial as u32,
-                        max: max as u32,
-                    };
-                    let wide = matches!(
-                        symbol,
-                        Win32Fn::CreateSemaphoreW | Win32Fn::CreateSemaphoreExW
-                    );
-
-                    self.create_object(object, arg(3), wide)
-                }
-            }
-            Win32Fn::ReleaseSemaphore if self.owns(Handle(arg(0))) => {
-                let release = arg(1) as u32 as i32;
+            R::CreateSemaphore {
+                attributes: _,
+                initial,
+                maximum,
+                name,
+            } => self.create_semaphore(initial, maximum, name.0, false),
+            R::CreateSemaphoreWide {
+                attributes: _,
+                initial,
+                maximum,
+                name,
+            } => self.create_semaphore(initial, maximum, name.0, true),
+            R::ReleaseSemaphore {
+                semaphore,
+                count: release,
+                previous: out,
+            } if self.owns(semaphore) => {
+                let release = release as i32;
                 let released = self.with_sched(|s| {
                     let Some(Object::Semaphore {
                         count,
                         max,
-                    }) = s.objects.get_mut(Handle(arg(0)))
+                    }) = s.objects.get_mut(semaphore)
                     else {
                         return Err(WinError::INVALID_PARAMETER);
                     };
@@ -542,31 +548,39 @@ impl Interp {
                     }
                 };
 
-                if arg(2) != 0
-                    && let Err(trap) = self.put(arg(2), &previous.to_le_bytes())
+                if out.0 != 0
+                    && let Err(trap) = self.put(out.0, &previous.to_le_bytes())
                 {
                     return Some(Err(trap));
                 }
 
                 Ok(1)
             }
-            Win32Fn::CreateEventA | Win32Fn::CreateEventW => {
-                let object = Object::Event {
-                    manual: arg(1) as u32 != 0,
-                    set: arg(2) as u32 != 0,
-                    real: 0,
-                };
-
-                self.create_object(object, arg(3), symbol == Win32Fn::CreateEventW)
+            R::CreateEvent {
+                attributes: _,
+                manual,
+                set,
+                name,
+            } => self.create_event(manual != 0, set != 0, name.0, false),
+            R::CreateEventWide {
+                attributes: _,
+                manual,
+                set,
+                name,
+            } => self.create_event(manual != 0, set != 0, name.0, true),
+            R::SetEvent {
+                event,
             }
-            Win32Fn::SetEvent | Win32Fn::ResetEvent if self.owns(Handle(arg(0))) => {
-                let now_set = symbol == Win32Fn::SetEvent;
+            | R::ResetEvent {
+                event,
+            } if self.owns(event) => {
+                let now_set = matches!(request, R::SetEvent { .. });
                 let found = self.with_sched(|s| {
                     let Some(Object::Event {
                         set,
                         real,
                         ..
-                    }) = s.objects.get_mut(Handle(arg(0)))
+                    }) = s.objects.get_mut(event)
                     else {
                         return false;
                     };
@@ -593,16 +607,55 @@ impl Interp {
             }
 
             // Sleeping and yielding only matter once another thread exists.
-            Win32Fn::Sleep | Win32Fn::SleepEx if started => match arg(0) as u32 {
+            R::Sleep {
+                milliseconds,
+            } if started => match milliseconds {
                 0 => self.yield_now(),
                 ms => self.sleep_for(Duration::from_millis(ms as u64)).map(|_| ()),
             }
             .map(|()| 0),
-            Win32Fn::SwitchToThread if started => self.yield_now().map(|()| 1),
+            R::SwitchToThread {} if started => self.yield_now().map(|()| 1),
             _ => return None,
         };
 
         Some(result.map(|v| vec![v]))
+    }
+
+    /// What `SleepConditionVariable*` returns for how its wait ended.
+    fn timed_sleep_result(&mut self, waited: Res<u64>) -> Res<u64> {
+        match waited {
+            Ok(code) if code == Errno::TIMEDOUT.returned() => {
+                self.set_last_error(WinError::TIMEOUT);
+                Ok(0)
+            }
+            other => other.map(|_| 1),
+        }
+    }
+
+    fn create_semaphore(&mut self, initial: u32, maximum: u32, name: u64, wide: bool) -> Res<u64> {
+        let (initial, max) = (initial as i32, maximum as i32);
+
+        if max <= 0 || initial < 0 || initial > max {
+            self.set_last_error(WinError::INVALID_PARAMETER);
+            return Ok(0);
+        }
+
+        let object = Object::Semaphore {
+            count: initial as u32,
+            max: max as u32,
+        };
+
+        self.create_object(object, name, wide)
+    }
+
+    fn create_event(&mut self, manual: bool, set: bool, name: u64, wide: bool) -> Res<u64> {
+        let object = Object::Event {
+            manual,
+            set,
+            real: 0,
+        };
+
+        self.create_object(object, name, wide)
     }
 
     fn owns(&self, handle: Handle) -> bool {
@@ -727,10 +780,10 @@ impl Interp {
         program: &Program,
         start: u64,
         parameter: u64,
-        flags: u64,
+        flags: u32,
         id_out: u64,
     ) -> Res<u64> {
-        const CREATE_SUSPENDED: u64 = 4;
+        const CREATE_SUSPENDED: u32 = 4;
         let valid_entry = self.thread_entry_abi(program, start, Ty::I32);
 
         if !valid_entry {
@@ -857,8 +910,3 @@ fn deadline_after(milliseconds: u32) -> Option<Instant> {
 
 #[cfg(test)]
 mod tests;
-
-/// Is `symbol` a Win32 thread or synchronisation procedure `win32_foreign` implements?
-pub(in crate::interp) fn handles(symbol: &str) -> bool {
-    Win32Fn::from_name(symbol).is_some()
-}

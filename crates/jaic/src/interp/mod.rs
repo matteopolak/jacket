@@ -97,7 +97,7 @@
 //!
 //! ### Thread calls
 //!
-//! `thread_calls.rs` describes each `pthread` call once (`ThreadCall`) and has the typed interface, [`Scheduler`](thread_calls::Scheduler), and each synchronisation call (`SyncCall`). `threads/ops.rs` implements it with an OS thread per program thread, which blocks, and `threads_inline.rs` with all of them on one, which suspends. The calls only another C library needs (semaphores, read-write locks, keys, attributes) are in `threads/posix_sync.rs` and the Win32 ones in `threads/win32.rs`, both on the OS-thread scheduler only.
+//! `thread_calls.rs` describes each `pthread` call once (`ThreadCall`) and has the typed interface, [`Scheduler`](thread_calls::Scheduler), and each synchronisation call (`SyncCall`). `threads/ops.rs` implements it with an OS thread per program thread, which blocks, and `threads_inline.rs` with all of them on one, which suspends. The calls only another C library needs (semaphores, read-write locks, keys, attributes) are in `threads/posix_sync.rs` and the Win32 ones (`Win32Call`) in `threads/win32.rs`, both on the OS-thread scheduler only.
 //!
 //! ### Compile-time code for another target
 //!

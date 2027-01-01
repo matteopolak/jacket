@@ -16,7 +16,6 @@ use crate::ir::{self, FuncId, Program};
 #[cfg(not(target_arch = "wasm32"))]
 mod native_host {
     use super::{FuncId, Interp, NativeScheduling, Program, Res, Rets, ir, native};
-    pub(in crate::interp) use crate::interp::threads::win32_handles;
     use crate::interp::{crash, proc_addr};
 
     /// Names the foreign procedure a crash in C happened in, for as long as it is held.
@@ -190,10 +189,6 @@ mod native_host {
 #[cfg(target_arch = "wasm32")]
 mod wasm_host {
     use super::{FuncId, Interp, NativeScheduling, Program, Res, Rets, ir, native};
-
-    pub(in crate::interp) fn win32_handles(_symbol: &str) -> bool {
-        false
-    }
 
     pub(in crate::interp) struct CallGuard;
 
