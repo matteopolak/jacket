@@ -391,9 +391,9 @@ get :: (result: *Pg.Result, column: s64, $T: Type, location := #caller_location)
 
 Settings :: struct {
     theme: string;
-    font_size := 14; @json(default)
+    font_size := 14; @Json(default)
     beta: Json_Field(bool);
-    tags: [..] string; @json(default)
+    tags: [..] string; @Json(default)
 }
 
 test_json :: (format: Pg.Format) {

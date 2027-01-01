@@ -59,7 +59,7 @@ Holder :: struct {
 }
 
 Nothing :: struct {
-    a: int; @toml(skip_serializing)
+    a: int; @Toml(skip_serializing)
 }
 
 Stamped :: struct {

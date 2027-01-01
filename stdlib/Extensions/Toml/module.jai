@@ -124,7 +124,7 @@ Toml_Options :: struct {
     max_output_bytes: int = 32 << 20;
 
     // Typed decoding only: a key the target type does not declare is an error, as if every
-    // struct had `@toml(deny_unknown_fields)`.
+    // struct had `@Toml(deny_unknown_fields)`.
     deny_unknown_fields: bool;
 }
 
@@ -135,7 +135,7 @@ Toml_Datetime :: struct {
     value: Toml_Temporal;
 }
 
-// One key a typed decode had no field for, collected into a struct's `@toml(unknown)` list.
+// One key a typed decode had no field for, collected into a struct's `@Toml(unknown)` list.
 // `path` is the dotted key below that table (`a.b` for `a.b = 1` or `[x.a.b]` under `x`);
 // start and end are the half-open source bytes of the statement and value is where an
 // assignment's value begins (-1 for headers), so the value text is `source[value:end]`.
@@ -279,13 +279,13 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 // takes its strings, arrays and pointers from context.allocator; `free_toml(*value)`
 // releases them. After a failure everything was freed already and the value is a default `T`.
 //
-// Fields are matched by name (after `@toml(rename=...)` and `rename_all=`), and TOML's rules
+// Fields are matched by name (after `@Toml(rename="...")` and `rename_all`), and TOML's rules
 // are enforced as `parse_toml` does: duplicate keys, redefined tables, syntax, UTF-8 and the
-// limits in `options`. The notes are `rename=`, `alias=`, `rename_all=` (also for enum names,
-// default snake_case), `skip`, `skip_serializing`, `skip_deserializing`,
-// `skip_serializing_if=empty|zero|null`, `default`, `flatten`, `as_number`, `range=lo..hi`,
-// `message="..."` (the text of the type and range errors of the field; `~` is a space), `unknown` (a
-// `[..] Toml_Unknown` field that collects ignored keys) and, on the struct, `rename_all=`,
+// limits in `options`. `@Toml(...)` takes `rename="..."`, `alias("...")`, `rename_all="..."` (also
+// for enum names, default snake_case), `skip`, `skip_serializing`, `skip_deserializing`,
+// `skip_serializing_if="empty"` (or "zero", "null"), `default`, `flatten`, `as_number`,
+// `range(lo, hi)`, `message="..."` (the text of the type and range errors of the field), `unknown` (a
+// `[..] Toml_Unknown` field that collects ignored keys) and, on the struct, `rename_all="..."`,
 // `default` and `deny_unknown_fields`. A field without `default` and without an initializer
 // of its own is required, except a pointer, which stays null when its key is absent.
 //
@@ -297,8 +297,8 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 // ```jai
 // Server :: struct {
 //     host: string;
-//     port: int; @toml(default)
-//     tags: [..] string; @toml(default)
+//     port: int; @Toml(default)
+//     tags: [..] string; @Toml(default)
 // }
 //
 // server, error := from_toml(Server, "host = 'a'\nport = 80\n");
@@ -454,6 +454,7 @@ toml_encode_inline :: (w: *Toml_Writer, value: *$T, $notes := Value_Notes.{}) {
 #import "Basic";
 #import "String";
 #import "Compiler";
+Reflect :: #import "Extensions/Reflect";
 #import "Hash_Table";
 Text :: #import "Extensions/Text";
 #load "build.jai";

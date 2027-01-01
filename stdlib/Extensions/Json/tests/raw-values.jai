@@ -10,7 +10,7 @@ CT :: #import "Extensions/Testing";
 raw: string;
 
 Holder :: struct {
-    v: int; @json(with=written)
+    v: int; @Json(with="written")
 
     written_encode :: (w: *Json_Writer, value: *int) {
         json_write_raw(w, raw);

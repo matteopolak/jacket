@@ -2,7 +2,11 @@
 
 FORMAT_NAME :: "Csv";
 
-SYNTAX :: Note_Syntax.{ note = "csv" };
+// What `@Csv(...)` takes on a field.
+Csv_Note :: struct {
+    name: string; @Example("user id")
+    skip: bool;
+} @Note("Csv")
 
 Csv_Generation :: enum {
     DECODE;
@@ -30,16 +34,13 @@ generate_csv :: (T: Type, mode: Csv_Generation) -> string {
     for member: (cast(*Type_Info_Struct) info).members {
         if member.flags & .CONSTANT continue;
 
+        reading, _ := read_format_note(member.notes, (cast(*Type_Info_Struct) info).name, member.name, Csv_Note);
+
+        if reading.value.skip continue;
+
         name := member.name;
-        skip := false;
 
-        for option: read_options(member.notes, SYNTAX) {
-            if option.name == "skip" && !option.has_value skip = true;
-            else if option.name == "name" && option.has_value name = option.value;
-            else compiler_report(tprint("Csv: unknown note on %", member.name));
-        }
-
-        if skip continue;
+        if given(reading.given, "name") name = reading.value.name;
 
         leaf := member.type;
         if leaf.type == .POINTER leaf = (cast(*Type_Info_Pointer) leaf).pointer_to;

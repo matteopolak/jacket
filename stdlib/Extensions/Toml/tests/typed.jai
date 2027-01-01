@@ -15,55 +15,55 @@ Point :: struct {
 Limits :: struct {
     cpu: s32;
     memory: u64;
-    ratio: float32; @toml(default)
+    ratio: float32; @Toml(default)
 }
 
 Server :: struct {
     host: string;
     port: int;
-    tags: [..] string; @toml(default)
-    limits: Limits; @toml(default)
+    tags: [..] string; @Toml(default)
+    limits: Limits; @Toml(default)
 }
 
 Item :: struct {
     name: string;
-    points: [..] Point; @toml(default)
+    points: [..] Point; @Toml(default)
 }
 
 Config :: struct {
     title: string;
-    enabled: bool; @toml(default)
-    retries: s8 = 3; @toml(default)
-    mode: Mode; @toml(default,rename=run_mode)
-    nickname: *string; @toml(default)
-    ratios: [] float64; @toml(default)
-    when: Toml_Datetime; @toml(default)
-    server: Server; @toml(default)
-    items: [..] Item; @toml(default)
-    secret: string; @toml(skip)
-    renamed_field: string; @toml(default,rename="fancy~key")
-    extra: [..] Toml_Unknown; @toml(unknown)
+    enabled: bool; @Toml(default)
+    retries: s8 = 3; @Toml(default)
+    mode: Mode; @Toml(default, rename="run_mode")
+    nickname: *string; @Toml(default)
+    ratios: [] float64; @Toml(default)
+    when: Toml_Datetime; @Toml(default)
+    server: Server; @Toml(default)
+    items: [..] Item; @Toml(default)
+    secret: string; @Toml(skip)
+    renamed_field: string; @Toml(default, rename="fancy key")
+    extra: [..] Toml_Unknown; @Toml(unknown)
 }
 
-Strict :: struct @toml(deny_unknown_fields) {
+Strict :: struct @Toml(deny_unknown_fields) {
     a: int;
-    b: int; @toml(default)
+    b: int; @Toml(default)
 }
 
-Kebab :: struct @toml(rename_all=kebab-case) {
+Kebab :: struct @Toml(rename_all="kebab-case") {
     max_width: int;
-    tab_size: int; @toml(default)
+    tab_size: int; @Toml(default)
 }
 
 Ranged :: struct {
-    width: int; @toml(range=1..16,message="width~must~be~an~integer~from~1~to~16")
+    width: int; @Toml(range(1, 16), message="width must be an integer from 1 to 16")
 }
 
 Wrapper :: struct {
-    inner: Ranged; @toml(default)
+    inner: Ranged; @Toml(default)
 }
 
-Defaults :: struct @toml(default) {
+Defaults :: struct @Toml(default) {
     name := "guest";
     count := 7;
 }

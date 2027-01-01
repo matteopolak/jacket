@@ -124,7 +124,7 @@ Meeting :: struct {
     time_json_decode :: Time.time_json_decode;
 
     title: string;
-    at: Timestamp; @json(with=time_json)
+    at: Timestamp; @Json(with="time_json")
 }
 
 main :: () {

@@ -3,7 +3,7 @@
 
 // A table of many keys the type does not know is still checked for duplicates, at any size.
 Config :: struct {
-    name: string; @toml(default)
+    name: string; @Toml(default)
 }
 
 wide :: (count: int, repeat: int) -> string {

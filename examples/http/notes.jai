@@ -16,12 +16,12 @@ Note :: struct {
 
 New_Note :: struct {
     title: string;
-    done: bool; @json(default)
+    done: bool; @Json(default)
 }
 
 // Query parameters are read into a struct; a field marked `default` may be left out.
 Filter :: struct {
-    status := "all"; @json(default) // all, open or done
+    status := "all"; @Json(default) // all, open or done
 }
 
 // The shared state. One thread serves all requests (config.threads below), so no lock is needed.

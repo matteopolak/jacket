@@ -23,7 +23,7 @@
         }
     }
 
-    Widget :: struct @json(default) {
+    Widget :: struct @Json(default) {
         id: string;
         kind: string;
         label: string;
@@ -33,7 +33,7 @@
         flags: [] string;
     }
 
-    Window_Entry :: struct @json(default) {
+    Window_Entry :: struct @Json(default) {
         handle: int;
         width: int;
         height: int;
@@ -41,7 +41,7 @@
         widgets: [] Widget;
     }
 
-    Report :: struct @json(default) {
+    Report :: struct @Json(default) {
         version: int;
         events: int;
         windows: [] Window_Entry;

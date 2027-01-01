@@ -3,12 +3,12 @@
 #import "Extensions/Testing";
 
 Person :: struct {
-    name: string; @csv(name=full-name)
+    name: string; @Csv(name="full-name")
     age: s8;
     score: float64;
     active: bool;
     nick: *string;
-    ignored: int; @csv(skip)
+    ignored: int; @Csv(skip)
 }
 
 typed_rows :: () {
@@ -184,8 +184,8 @@ optional_number_ownership :: () {
 } @test
 
 Named :: struct {
-    value: string; @csv(name="first,last")
-    ignored: int; @csv(skip)
+    value: string; @Csv(name="first,last")
+    ignored: int; @Csv(skip)
 }
 
 quoted_note :: () {
@@ -210,7 +210,7 @@ quoted_note :: () {
 } @test
 
 Escaped :: struct {
-    value: string; @"csv(name=\"say \\\"hi\\\"\\tthen\")"
+    value: string; @Csv(name="say \"hi\"\tthen")
 }
 
 escaped_note_name :: () {

@@ -293,7 +293,7 @@ END;
     expect(contains(output, "hello :: struct"));
     expect(contains(output, "world :: struct"));
     expect(contains(output, "type_: proto_r.Protobuf_Optional(string)"));
-    expect(contains(output, "json(rename="));
+    expect(contains(output, "Json(rename="));
     expect(contains(output, "OK :: 1"));
     item: Resolved.a.b.Outer;
 

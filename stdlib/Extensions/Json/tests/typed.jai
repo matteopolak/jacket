@@ -1,4 +1,4 @@
-// Typed encoding and decoding: every type and every @json attribute, round trips, and errors
+// Typed encoding and decoding: every type and every @Json attribute, round trips, and errors
 // with their path, line and column.
 //
 //     jaic stdlib/Extensions/Json/tests/typed.jai -interp
@@ -43,16 +43,16 @@ Money :: struct {
     cents: s64;
 }
 
-User :: struct @json(rename_all=camelCase) {
+User :: struct @Json(rename_all="camelCase") {
     id: int;
     display_name: string;
-    email: string; @json(skip_serializing_if=empty,default)
-    password_hash: string; @json(skip)
-    created_at: string; @json(rename=created,alias=createdAt)
-    role := Role.MEMBER; @json(default,rename_all=lowercase)
-    address: Address; @json(flatten)
+    email: string; @Json(skip_serializing_if="empty", default)
+    password_hash: string; @Json(skip)
+    created_at: string; @Json(rename="created", alias("createdAt"))
+    role := Role.MEMBER; @Json(default, rename_all="lowercase")
+    address: Address; @Json(flatten)
     tags: [..] string;
-    spent: Money; @json(with=money)
+    spent: Money; @Json(with="money")
 
     money_encode :: (w: *Json_Writer, value: *Money) {
         json_write_float64(w, cast(float64) value.cents / 100.0);
@@ -67,28 +67,28 @@ User :: struct @json(rename_all=camelCase) {
     }
 }
 
-Signup :: struct @json(deny_unknown_fields) {
+Signup :: struct @Json(deny_unknown_fields) {
     name: string;
     email: string;
 }
 
-Defaults :: struct @json(default) {
+Defaults :: struct @Json(default) {
     a := 5;
     b := "x";
 }
 
-Wrapper :: struct @json(transparent) {
+Wrapper :: struct @Json(transparent) {
     inner: [] int;
 }
 
 Skips :: struct {
-    both: int; @json(skip)
-    only_out: int; @json(skip_deserializing)
-    only_in: int; @json(skip_serializing)
-    zero: int; @json(skip_serializing_if=zero)
-    maybe: *int; @json(skip_serializing_if=null)
-    flag: bool; @json(skip_serializing_if=zero)
-    items: [..] int; @json(skip_serializing_if=empty)
+    both: int; @Json(skip)
+    only_out: int; @Json(skip_deserializing)
+    only_in: int; @Json(skip_serializing)
+    zero: int; @Json(skip_serializing_if="zero")
+    maybe: *int; @Json(skip_serializing_if="null")
+    flag: bool; @Json(skip_serializing_if="zero")
+    items: [..] int; @Json(skip_serializing_if="empty")
     visible: int;
 }
 
@@ -106,7 +106,7 @@ Everything :: struct {
     k: bool;
     l: string;
     m: Role;
-    n: Level; @json(as_number)
+    n: Level; @Json(as_number)
     o: Perms;
     p: [3] int;
     q: [] string;
@@ -114,7 +114,7 @@ Everything :: struct {
     s: Table(string, int);
     t: *Address;
     u: Json_Value;
-    v: [..] Role; @json(rename_all=SCREAMING-KEBAB-CASE)
+    v: [..] Role; @Json(rename_all="SCREAMING-KEBAB-CASE")
     w: Table(string, [..] Address);
 }
 
@@ -282,38 +282,38 @@ attributes :: () {
     check(error8.kind == .MISSING_FIELD || error8.kind == .NONE, "skipped fields are not required");
 }
 
-Camel :: struct @json(rename_all=camelCase) {
+Camel :: struct @Json(rename_all="camelCase") {
     display_name: int;
     http_server: int;
 }
 
-Pascal :: struct @json(rename_all=PascalCase) {
+Pascal :: struct @Json(rename_all="PascalCase") {
     display_name: int;
 }
 
-Snake :: struct @json(rename_all=snake_case) {
+Snake :: struct @Json(rename_all="snake_case") {
     DisplayName: int;
     HTTPServer: int;
     parse2Json: int;
 }
 
-Kebab :: struct @json(rename_all=kebab-case) {
+Kebab :: struct @Json(rename_all="kebab-case") {
     display_name: int;
 }
 
-Screaming :: struct @json(rename_all=SCREAMING_SNAKE_CASE) {
+Screaming :: struct @Json(rename_all="SCREAMING_SNAKE_CASE") {
     display_name: int;
 }
 
-Screaming_Kebab :: struct @json(rename_all=SCREAMING-KEBAB-CASE) {
+Screaming_Kebab :: struct @Json(rename_all="SCREAMING-KEBAB-CASE") {
     display_name: int;
 }
 
-Lower :: struct @json(rename_all=lowercase) {
+Lower :: struct @Json(rename_all="lowercase") {
     Display_Name: int;
 }
 
-Upper :: struct @json(rename_all=UPPERCASE) {
+Upper :: struct @Json(rename_all="UPPERCASE") {
     display_name: int;
 }
 

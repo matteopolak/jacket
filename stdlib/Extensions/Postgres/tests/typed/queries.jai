@@ -13,7 +13,7 @@ using Pg;
 
 Settings :: struct {
     theme: string;
-    font_size := 14; @json(default)
+    font_size := 14; @Json(default)
 }
 
 Theme_Only :: struct {

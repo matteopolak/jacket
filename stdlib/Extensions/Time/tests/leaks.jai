@@ -27,7 +27,7 @@ time_zone_allocation_balance :: () {
 Leak_Json :: #import "Extensions/Json";
 
 Leak_Record :: struct {
-    day: Leak_Time.Date; @json(with=time_json)
+    day: Leak_Time.Date; @Json(with="time_json")
     time_json_encode :: Leak_Time.time_json_encode;
     time_json_decode :: Leak_Time.time_json_decode;
 }

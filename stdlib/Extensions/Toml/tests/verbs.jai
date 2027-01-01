@@ -6,7 +6,7 @@
 
 Host :: struct {
     name: string;
-    port: int; @toml(default)
+    port: int; @Toml(default)
 }
 
 #scope_export

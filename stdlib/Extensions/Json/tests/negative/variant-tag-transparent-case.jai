@@ -12,12 +12,12 @@ Rect :: struct {
     height: int;
 }
 
-Wrapper :: struct @json(transparent) {
+Wrapper :: struct @Json(transparent) {
     inner: int;
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Wrapper); @json(tag=kind)
+    shape: Variant(Circle, Wrapper); @Json(tag="kind")
 }
 
 main :: () {

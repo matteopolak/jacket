@@ -1,5 +1,5 @@
 // Shared by the compile-time halves of Json and Toml: reading a struct's members and their
-// `@json(...)`/`@toml(...)` notes into a plan, the checks on that plan, the generator state, the
+// `@Json(...)`/`@Toml(...)` notes into a plan, the checks on that plan, the generator state, the
 // integer limits of generated reads, and the free code of the types both formats own memory
 // for. `#load`ed into each module after derive-notes, so it adds no public names.
 //
@@ -11,86 +11,47 @@
 
 #scope_module
 
-// ---- options ----
+// ---- notes ----
 
-// One `name` or `name=value` of a `@json(...)`-style note.
-Option :: struct {
-    name: string;
-    value: string;
-    has_value: bool;
-    quoted: bool;
+// What `@Json(...)` and `@Toml(...)` both take on a field. Each format's note struct holds these
+// with `using`.
+Member_Options :: struct {
+    rename: string; @Example("userId")
+    alias: [] string; @Example("userId")
+    rename_all: string; @Example("camelCase")
+    skip: bool;
+    skip_serializing: bool;
+    skip_deserializing: bool;
+    skip_serializing_if: string; @OneOf("empty", "zero", "null") @Example("empty")
+    default: bool;
+    flatten: bool;
 }
 
-// How a format writes its notes.
-Note_Syntax :: struct {
-    note: string; // the note's name: `json` for `@json(...)`
-    list_options: [] string; // options whose value is a list, so its commas do not split the note
-    space_mark: string; // a byte that stands for a space in an unquoted value, or ""
+// What both take on a struct.
+Struct_Options :: struct {
+    rename_all: string; @Example("camelCase")
+    default: bool;
+    deny_unknown_fields: bool;
 }
 
-// The options inside the `syntax.note(...)` notes of a member or struct.
-read_options :: (notes: [] string, syntax: Note_Syntax) -> [..] Option {
-    options: [..] Option;
-    opening := tprint("%(", syntax.note);
+// The `N` note of `notes`, with what is wrong with it reported for `type_name.field`.
+read_format_note :: (notes: [] string, type_name: string, field: string, $N: Type) -> Reflect.Reading(N), ok: bool {
+    reading := Reflect.read_note(notes, N,, temp);
 
-    for note: notes {
-        if !begins_with(note, opening) || !ends_with(note, ")") continue;
-
-        rest := slice(note, opening.count, note.count - opening.count - ")".count);
-
-        while rest.count {
-            found, piece, after := split_note_option(rest);
-
-            if !found {
-                piece = rest;
-                after = "";
-            }
-
-            // Spaces after commas and around `=` are allowed: `@json(skip, rename = "id")`.
-            piece = trim(piece);
-
-            option: Option;
-            equals := find_index_from_left(piece, #char "=");
-
-            if equals >= 0 {
-                option.name = trim(slice(piece, 0, equals));
-                option.value = trim(slice(piece, equals + 1, piece.count - equals - 1));
-                option.has_value = true;
-
-                if begins_with(option.value, "\"") {
-                    option.quoted = true;
-                    decoded, ok := unquote(option.value);
-                    if !ok compiler_report(tprint("%: invalid escape in a quoted @% option value", FORMAT_NAME, syntax.note));
-
-                    option.value = decoded;
-                }
-
-                // A note ends at the first space, so the mark stands for one in a value.
-                if syntax.space_mark.count {
-                    option.value = copy_string(option.value,, temp);
-                    replace_chars(option.value, syntax.space_mark, #char " ");
-                }
-            } else {
-                option.name = piece;
-            }
-
-            listed := false;
-            for syntax.list_options if options.count && options[options.count - 1].name == it listed = true;
-
-            // `tags=circle,rect` is one option whose value has commas.
-            if !option.has_value && listed {
-                // Widen the value to the end of this name; the spaces between are trimmed per name.
-                names := *options[options.count - 1].value;
-                names.* = string.{ piece.data + piece.count - names.data, names.data };
-            } else if option.name.count {
-                array_add(*options, option);
-            }
-
-            rest = after;
-        }
+    if reading.similar {
+        compiler_report(tprint("%: %: `@%` is not read; did you mean `@%`?", FORMAT_NAME, type_name, reading.similar, FORMAT_NAME), mode = .WARNING);
     }
 
-    return options;
+    for reading.problems complain(type_name, field, tprint("`@%`: %", FORMAT_NAME, it.message));
+
+    return reading, reading.problems.count == 0;
+}
+
+// Whether the note set `argument`.
+given :: (names: [] string, argument: string) -> bool {
+    for names if it == argument return true;
+
+    return false;
 }
 
 // ---- diagnostics ----
@@ -161,27 +122,17 @@ Plan_Of :: struct(Leaf_Extra: Type, Plan_Extra: Type) {
     using extra: Plan_Extra;
 }
 
-// What a format adds to the shared reading of notes.
-Hooks :: struct(Leaf_Extra: Type, Plan_Extra: Type) {
-    syntax: Note_Syntax;
-
-    // For the messages about an option that needs a value: `needs a <key_noun>, as in
-    // `@json(rename=<key_example>)``.
-    key_noun: string;
-    key_example: string;
-
-    // The lists the message about an unknown option ends with.
-    member_options: string;
-    struct_options: string;
-
-    // A member's option that is the format's own. Says whether it was one, and whether it was valid.
-    read_option: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), leaf: *Leaf_Of(Leaf_Extra, Plan_Extra), member: *Type_Info_Struct_Member, option: Option) -> handled: bool, ok: bool;
+// What a format adds to the shared reading of notes. `Member_Note` and `Struct_Note` are what its
+// note takes on a field and on a struct; each holds the shared options with `using`.
+Hooks :: struct(Leaf_Extra: Type, Plan_Extra: Type, Member_Note: Type, Struct_Note: Type) {
+    // The format's own options of a member, after the shared ones were read. Says whether all were valid.
+    read_member: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), leaf: *Leaf_Of(Leaf_Extra, Plan_Extra), member: *Type_Info_Struct_Member, note: Member_Note, names: [] string) -> bool;
 
     // After every option of a member was read; says whether the member is fine.
     finish_leaf: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), leaf: *Leaf_Of(Leaf_Extra, Plan_Extra), member: *Type_Info_Struct_Member, struct_rule: Rename_Rule) -> bool;
 
-    // A struct's option that is the format's own; `top` is whether the struct is the one coded.
-    read_struct_option: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), option: Option, top: bool) -> bool;
+    // The format's own options of a struct; `top` is whether the struct is the one coded.
+    read_struct: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), note: Struct_Note, top: bool);
 
     // Whether a member of this type can be flattened into the struct that holds it.
     can_flatten: (info: *Type_Info) -> bool;
@@ -190,63 +141,45 @@ Hooks :: struct(Leaf_Extra: Type, Plan_Extra: Type) {
     check_plan: (plan: *Plan_Of(Leaf_Extra, Plan_Extra));
 }
 
-// Reads the options of one member. Reports bad ones and says whether all were fine.
-read_leaf :: (plan: *Plan_Of($L, $P), leaf: *Leaf_Of(L, P), member: *Type_Info_Struct_Member, struct_rule: Rename_Rule, optional_from_struct: bool, flatten: *bool, hooks: Hooks(L, P)) -> bool {
-    ok := true;
-    renamed := false;
+// The rule `rename_all` names, or `.NONE` after complaining that it names none.
+rename_rule :: (type_name: string, field: string, text: string) -> Rename_Rule, bool {
+    rule, valid := parse_rule(text);
 
+    if !valid complain(type_name, field, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", text));
+
+    return rule, valid;
+}
+
+// Reads the note of one member. Reports what is wrong and says whether all was fine.
+read_leaf :: (plan: *Plan_Of($L, $P), leaf: *Leaf_Of(L, P), member: *Type_Info_Struct_Member, struct_rule: Rename_Rule, optional_from_struct: bool, flatten: *bool, hooks: Hooks(L, P, $M, $S)) -> bool {
     leaf.member = member.name;
     leaf.info = member.type;
     leaf.optional = optional_from_struct;
 
-    for option: read_options(member.notes, hooks.syntax) {
-        name := option.name;
+    reading, ok := read_format_note(member.notes, plan.type_name, member.name, M);
+    note := reading.value;
+    renamed := given(reading.given, "rename");
 
-        if name == "rename" {
-            if !option.has_value || (!option.value.count && !option.quoted) {
-                complain(plan.type_name, member.name, tprint("`rename=` needs a %, as in `@%(rename=%)`", hooks.key_noun, hooks.syntax.note, hooks.key_example));
-                ok = false;
-            } else {
-                leaf.key = copy_string(option.value,, temp);
-                renamed = true;
-            }
-        } else if name == "alias" {
-            if !option.has_value || !option.value.count {
-                complain(plan.type_name, member.name, tprint("`alias=` needs a %, as in `@%(alias=%)`", hooks.key_noun, hooks.syntax.note, hooks.key_example));
-                ok = false;
-            } else {
-                array_add(*leaf.aliases, copy_string(option.value,, temp));
-            }
-        } else if name == "skip" {
-            leaf.skip_serializing = true;
-            leaf.skip_deserializing = true;
-        } else if name == "skip_serializing" {
-            leaf.skip_serializing = true;
-        } else if name == "skip_deserializing" {
-            leaf.skip_deserializing = true;
-        } else if name == "skip_serializing_if" {
-            if option.value != "empty" && option.value != "zero" && option.value != "null" {
-                complain(plan.type_name, member.name, "`skip_serializing_if=` takes `empty`, `zero` or `null`");
-                ok = false;
-            } else {
-                leaf.skip_if = copy_string(option.value,, temp);
-            }
-        } else if name == "default" {
-            leaf.optional = true;
-        } else if name == "flatten" {
-            flatten.* = true;
-        } else {
-            handled, valid := hooks.read_option(plan, leaf, member, option);
+    if renamed leaf.key = note.rename;
 
-            if !handled {
-                complain(plan.type_name, member.name, tprint("unknown option `%` in @%. The options are %", name, hooks.syntax.note, hooks.member_options));
-                ok = false;
-            } else if !valid {
-                ok = false;
-            }
+    for note.alias {
+        if !it.count {
+            complain(plan.type_name, member.name, "`alias` needs a key, not an empty string");
+            ok = false;
         }
+
+        array_add(*leaf.aliases, it);
     }
 
+    leaf.skip_serializing = note.skip || note.skip_serializing;
+    leaf.skip_deserializing = note.skip || note.skip_deserializing;
+    leaf.skip_if = note.skip_serializing_if;
+
+    if note.default leaf.optional = true;
+
+    flatten.* = note.flatten;
+
+    if !hooks.read_member(plan, leaf, member, note, reading.given) ok = false;
     if !hooks.finish_leaf(plan, leaf, member, struct_rule) ok = false;
 
     if !renamed leaf.key = apply_rule(member.name, struct_rule);
@@ -255,7 +188,7 @@ read_leaf :: (plan: *Plan_Of($L, $P), leaf: *Leaf_Of(L, P), member: *Type_Info_S
 }
 
 // Adds the members of `info` to the plan; a flattened struct's members are added in place.
-collect_leaves :: (plan: *Plan_Of($L, $P), info: *Type_Info_Struct, path_prefix: string, struct_rule: Rename_Rule, optional: bool, top: bool, hooks: Hooks(L, P)) {
+collect_leaves :: (plan: *Plan_Of($L, $P), info: *Type_Info_Struct, path_prefix: string, struct_rule: Rename_Rule, optional: bool, top: bool, hooks: Hooks(L, P, $M, $S)) {
     if info.textual_flags & .UNION {
         complain(plan.type_name, "", tprint("%: unions cannot be coded", info.name));
         plan.ok = false;
@@ -263,33 +196,22 @@ collect_leaves :: (plan: *Plan_Of($L, $P), info: *Type_Info_Struct, path_prefix:
         return;
     }
 
-    deny := false;
-    default_all := false;
+    reading, fine := read_format_note(info.notes, plan.type_name, "", S);
+    note := reading.value;
     rule := Rename_Rule.NONE;
 
-    for option: read_options(info.notes, hooks.syntax) {
-        name := option.name;
+    if !fine plan.ok = false;
 
-        if name == "rename_all" {
-            parsed, valid := parse_rule(option.value);
+    if given(reading.given, "rename_all") {
+        parsed, valid := rename_rule(plan.type_name, "", note.rename_all);
 
-            if !valid {
-                complain(plan.type_name, "", tprint("unknown rename rule `%`", option.value));
-                plan.ok = false;
-            } else {
-                rule = parsed;
-            }
-        } else if name == "default" {
-            default_all = true;
-        } else if name == "deny_unknown_fields" {
-            deny = true;
-        } else if !hooks.read_struct_option(plan, option, top) {
-            complain(plan.type_name, "", tprint("unknown option `%` in @% on a struct. The options are %", name, hooks.syntax.note, hooks.struct_options));
-            plan.ok = false;
-        }
+        if valid rule = parsed;
+        else plan.ok = false;
     }
 
-    if top plan.deny_unknown = deny;
+    hooks.read_struct(plan, note, top);
+
+    if top plan.deny_unknown = note.deny_unknown_fields;
 
     for *member: info.members {
         if member.flags & .CONSTANT continue;
@@ -297,7 +219,7 @@ collect_leaves :: (plan: *Plan_Of($L, $P), info: *Type_Info_Struct, path_prefix:
         leaf: Leaf_Of(L, P);
         flatten := false;
 
-        if !read_leaf(plan, *leaf, member, rule, default_all || optional, *flatten, hooks) plan.ok = false;
+        if !read_leaf(plan, *leaf, member, rule, note.default || optional, *flatten, hooks) plan.ok = false;
 
         path := ifx path_prefix.count then tprint("%.%", path_prefix, member.name) else member.name;
 
@@ -324,7 +246,7 @@ collect_leaves :: (plan: *Plan_Of($L, $P), info: *Type_Info_Struct, path_prefix:
 }
 
 // The plan of a struct, with the members that claim the same key reported.
-analyze_info :: (info: *Type_Info_Struct, $L: Type, $P: Type, hooks: Hooks(L, P)) -> Plan_Of(L, P) {
+analyze_info :: (info: *Type_Info_Struct, $L: Type, $P: Type, hooks: Hooks(L, P, $M, $S)) -> Plan_Of(L, P) {
     plan: Plan_Of(L, P);
 
     plan.type_name = info.name;

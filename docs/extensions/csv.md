@@ -7,7 +7,7 @@
 #import "Extensions/Csv";
 
 Person :: struct {
-    name: string; @csv(name=full-name)
+    name: string; @Csv(name="full-name")
     age: int;
     nickname: *string;
 }
@@ -62,7 +62,7 @@ Tokens may be split at any byte. The reader reads into a window of its own, 8192
 
 ## Typed rows
 
-`csv_reader(Person, input_or_source, options)` makes a `Csv_Reader(Person)` whose `next` returns a `Person`, and `from_csv` and `write_csv(*builder, rows, options)` use the same mapping. Without a header, fields follow declaration order, skipping constants and `@csv(skip)` members. With one, each member is found by name (or `@csv(name=...)`) on the first row and later rows read by column number, so a missing column fails with `HEADER` on the first row rather than on a document with only a header, and extra columns are allowed.
+`csv_reader(Person, input_or_source, options)` makes a `Csv_Reader(Person)` whose `next` returns a `Person`, and `from_csv` and `write_csv(*builder, rows, options)` use the same mapping. Without a header, fields follow declaration order, skipping constants and `@Csv(skip)` members. With one, each member is found by name (or `@Csv(name="...")`) on the first row and later rows read by column number, so a missing column fails with `HEADER` on the first row rather than on a document with only a header, and extra columns are allowed.
 
 Integers are range-checked, floats keep round-trip precision when written, booleans are `true` and `false` and strings are owned. A pointer to one of these is optional, an empty cell becoming null, while an empty cell for a plain number fails. Declared initializers survive a failure before their field is read. `free_csv(*row)` releases decoded values and optional pointers and leaves skipped fields to you.
 

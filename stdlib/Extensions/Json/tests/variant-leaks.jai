@@ -49,9 +49,9 @@ Scalars :: Variant(s64, string, bool);
 Plain :: struct {
     label: string;
     external: Payload;
-    internal: Variant(Named, Listed); @json(tag=kind)
-    adjacent: Payload; @json(tag=t,content=c)
-    loose: Variant(Named, Listed); @json(untagged)
+    internal: Variant(Named, Listed); @Json(tag="kind")
+    adjacent: Payload; @Json(tag="t", content="c")
+    loose: Variant(Named, Listed); @Json(untagged)
     scalar: Scalars;
     many: [..] Payload;
     maybe: Json_Field(Payload);

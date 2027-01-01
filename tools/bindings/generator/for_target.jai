@@ -18,7 +18,7 @@ B :: #import "Bindings_Generator"(TARGET_OS = xx TARGET);
 #load "engine.jai";
 
 // What one run generates.
-Request :: struct @json(default, deny_unknown_fields) {
+Request :: struct @Json(default, deny_unknown_fields) {
     // The system the declarations are for, which chose this instance.
     os: string;
     module: Module;

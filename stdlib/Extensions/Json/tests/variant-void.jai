@@ -41,9 +41,9 @@ Late :: Variant(struct {
 
 Holder :: struct {
     external: Shape;
-    internal: Shape; @json(tag=kind)
-    adjacent: Shape; @json(tag=t,content=c)
-    loose: Shape; @json(untagged)
+    internal: Shape; @Json(tag="kind")
+    adjacent: Shape; @Json(tag="t", content="c")
+    loose: Shape; @Json(untagged)
 }
 
 encode :: (value: $T) -> string {

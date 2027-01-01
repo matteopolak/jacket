@@ -11,12 +11,10 @@ fn a_note_read_by_a_generic_instance_in_a_skipped_body_leads_to_its_reader() {
         notes.to_str().unwrap(),
         &std::fs::read_to_string(&notes).unwrap(),
     );
-    let found = server.definition(&doc, "done: bool; @|json(default)");
+    let found = server.definition(&doc, "done: bool; @|Json(default)");
 
     assert!(
-        found
-            .iter()
-            .any(|l| l.uri.contains("internal/derive-core/core.jai")),
+        found.iter().any(|l| l.uri.contains("Extensions/Reflect/")),
         "{found:?}"
     );
 }

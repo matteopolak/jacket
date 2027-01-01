@@ -160,7 +160,7 @@ uuid_v3 :: #bake_arguments name_uuid(sha = false);
 // SHA-1 name UUID; e.g. `id := uuid_v5(namespace, "name")`. Names are exact bytes.
 uuid_v5 :: #bake_arguments name_uuid(sha = true);
 
-// Json with=uuid_json encoder; e.g. `id: Uuid; @json(with=uuid_json)` with aliases in the struct.
+// Json with=uuid_json encoder; e.g. `id: Uuid; @Json(with="uuid_json")` with aliases in the struct.
 uuid_json_encode :: (writer: *Json.Json_Writer, value: *Uuid) {
     bytes: [36] u8;
     format_into(bytes.data, value.*);

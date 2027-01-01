@@ -37,18 +37,18 @@ Money :: struct {
     cents: s64;
 }
 
-Inner :: struct @json(rename_all=kebab-case) {
+Inner :: struct @Json(rename_all="kebab-case") {
     first_name: string;
-    last_name: string; @json(skip_serializing_if=empty)
+    last_name: string; @Json(skip_serializing_if="empty")
     big: u64;
 }
 
 Flat :: struct {
     fx: int;
-    fy: string; @json(rename=why)
+    fy: string; @Json(rename="why")
 }
 
-Wide :: struct @json(rename_all=SCREAMING_SNAKE_CASE) {
+Wide :: struct @Json(rename_all="SCREAMING_SNAKE_CASE") {
     ident: int;
     plain_name: string;
     small: s8;
@@ -64,17 +64,17 @@ Wide :: struct @json(rename_all=SCREAMING_SNAKE_CASE) {
     flag: bool;
     text: string;
     role: Role;
-    level: Level; @json(as_number)
-    renamed: int; @json(rename=Custom-Key)
-    skipped: int; @json(skip)
-    zero_hidden: int; @json(skip_serializing_if=zero)
-    zero_shown: int; @json(skip_serializing_if=zero)
-    empty_hidden: string; @json(skip_serializing_if=empty)
-    null_hidden: *int; @json(skip_serializing_if=null)
+    level: Level; @Json(as_number)
+    renamed: int; @Json(rename="Custom-Key")
+    skipped: int; @Json(skip)
+    zero_hidden: int; @Json(skip_serializing_if="zero")
+    zero_shown: int; @Json(skip_serializing_if="zero")
+    empty_hidden: string; @Json(skip_serializing_if="empty")
+    null_hidden: *int; @Json(skip_serializing_if="null")
     null_shown: *int;
     pointer: *Point;
-    flat: Flat; @json(flatten)
-    money: Money; @json(with=money)
+    flat: Flat; @Json(flatten)
+    money: Money; @Json(with="money")
     fixed: [3] int;
     view: [] string;
     list: [..] Point;

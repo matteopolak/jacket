@@ -13,7 +13,7 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(s64, Circle); @json(tag=kind)
+    shape: Variant(s64, Circle); @Json(tag="kind")
 }
 
 main :: () {

@@ -1,4 +1,4 @@
-// Compile-time half of Json: reads a type's members and their @json notes, rejects bad
+// Compile-time half of Json: reads a type's members and their @Json notes, rejects bad
 // declarations with a message naming the field, and writes the Jai source of the encoder and
 // decoder for it. json_encode and json_decode `#insert` that source, so every type gets
 // straight-line code with its field names, keys and types baked in.
@@ -71,91 +71,68 @@ Json_Plan :: struct {
 Leaf :: Leaf_Of(Json_Leaf, Json_Plan);
 Plan :: Plan_Of(Json_Leaf, Json_Plan);
 
-HOOKS :: Hooks(Json_Leaf, Json_Plan).{
-    syntax = .{ note = "json", list_options = string.["tags"] },
-    key_noun = "name",
-    key_example = "userId",
-    member_options = "rename=, alias=, rename_all=, skip, skip_serializing, skip_deserializing, skip_serializing_if=, default, flatten, with=, as_number, tag=, content=, untagged and tags=",
-    struct_options = "rename_all=, default, deny_unknown_fields and transparent",
-    read_option = json_read_option,
+// What `@Json(...)` takes on a field.
+Json_Member_Note :: struct {
+    using shared: Member_Options;
+    with: string; @Example("uuid")
+    as_number: bool;
+    tag: string; @Example("kind")
+    content: string; @Example("value")
+    untagged: bool;
+    tags: [] string; @Example("circle")
+} @Note("Json")
+
+// What `@Json(...)` takes on a struct.
+Json_Struct_Note :: struct {
+    using shared: Struct_Options;
+    transparent: bool;
+} @Note("Json")
+
+HOOKS :: Hooks(Json_Leaf, Json_Plan, Json_Member_Note, Json_Struct_Note).{
+    read_member = json_read_member,
     finish_leaf = json_finish_leaf,
-    read_struct_option = json_read_struct_option,
+    read_struct = json_read_struct,
     can_flatten = json_can_flatten,
     check_plan = json_check_plan,
 };
 
-json_read_option :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, option: Option) -> bool, bool {
-    name := option.name;
+json_read_member :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, note: Json_Member_Note, names: [] string) -> bool {
+    ok := true;
 
-    if name == "rename_all" {
-        rule, valid := parse_rule(option.value);
+    if given(names, "rename_all") {
+        rule, valid := rename_rule(plan.type_name, member.name, note.rename_all);
 
-        if !valid {
-            complain(plan.type_name, member.name, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", option.value));
-
-            return true, false;
-        }
-
-        leaf.style.rule = rule;
-    } else if name == "with" {
-        if !option.has_value || !option.value.count {
-            complain(plan.type_name, member.name, "`with=` needs a name; the struct must declare `<name>_encode` and `<name>_decode`");
-
-            return true, false;
-        }
-
-        leaf.with = copy_string(option.value,, temp);
-    } else if name == "as_number" {
-        leaf.style.as_number = true;
-    } else if name == "tag" || name == "content" {
-        if !option.has_value || !option.value.count {
-            complain(plan.type_name, member.name, tprint("`%=` needs a key name, as in `@json(tag=kind)`", name));
-
-            return true, false;
-        }
-
-        if name == "tag" leaf.style.tag = copy_string(option.value,, temp);
-        else leaf.style.content = copy_string(option.value,, temp);
-    } else if name == "untagged" {
-        leaf.style.untagged = true;
-    } else if name == "tags" {
-        if !option.has_value || !option.value.count {
-            complain(plan.type_name, member.name, "`tags=` needs the tag of each case, as in `@json(tags=circle,rect)`");
-
-            return true, false;
-        }
-
-        ok := true;
-        names: [..] string;
-        rest := option.value;
-
-        while true {
-            found, piece, after := split_from_left(rest, #char ",");
-
-            if !found piece = rest;
-
-            piece = trim(piece);
-
-            if !piece.count {
-                complain(plan.type_name, member.name, "`tags=` has an empty tag name");
-                ok = false;
-            }
-
-            array_add(*names, copy_string(piece,, temp));
-
-            if !found break;
-
-            rest = after;
-        }
-
-        leaf.style.tags = names;
-
-        return true, ok;
-    } else {
-        return false, false;
+        if valid leaf.style.rule = rule;
+        else ok = false;
     }
 
-    return true, true;
+    if given(names, "with") && !note.with.count {
+        complain(plan.type_name, member.name, "`with` needs a name; the struct must declare `<name>_encode` and `<name>_decode`");
+        ok = false;
+    }
+
+    if (given(names, "tag") && !note.tag.count) || (given(names, "content") && !note.content.count) {
+        complain(plan.type_name, member.name, "`tag` and `content` need a key name, as in `@Json(tag=\"kind\")`");
+        ok = false;
+    }
+
+    empty := given(names, "tags") && !note.tags.count;
+    for note.tags if !it.count empty = true;
+
+    if empty {
+        complain(plan.type_name, member.name, "`tags` needs the tag of each case, as in `@Json(tags(\"circle\", \"rect\"))`");
+        ok = false;
+    }
+
+    leaf.with = note.with;
+    leaf.style.as_number = note.as_number;
+    leaf.style.tag = note.tag;
+    leaf.style.content = note.content;
+    leaf.style.untagged = note.untagged;
+
+    leaf.style.tags = note.tags;
+
+    return ok;
 }
 
 json_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct_rule: Rename_Rule) -> bool {
@@ -169,12 +146,8 @@ json_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member,
     return ok;
 }
 
-json_read_struct_option :: (plan: *Plan, option: Option, top: bool) -> bool {
-    if option.name != "transparent" return false;
-
-    if top plan.transparent = true;
-
-    return true;
+json_read_struct :: (plan: *Plan, note: Json_Struct_Note, top: bool) {
+    if top plan.transparent = note.transparent;
 }
 
 json_can_flatten :: (info: *Type_Info) -> bool {

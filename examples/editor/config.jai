@@ -5,13 +5,13 @@
 // made while the editor is not running.
 
 // The documents one editor group had open: paths relative to the folder the editor was on (a path outside it is absolute), in tab order.
-Group_Files :: struct @json(default) {
+Group_Files :: struct @Json(default) {
     group: int; // the group's number in `Config.groups`
     files: [] string;
     active: string; // the file the group showed; empty for none
 }
 
-Config :: struct @json(default) {
+Config :: struct @Json(default) {
     font_size: float; // points; 0 is the theme's code size
     theme: string = DEFAULT_THEME_ID; // the id of a bundled theme; "dark" and "light" from earlier versions still work
     tab_width: int = 4;

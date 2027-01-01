@@ -12,26 +12,26 @@ resolved_case_body_indent :: (config: Format_Config) -> int {
 }
 
 // The tables of a jacket.toml this module reads. Other tables are validated as TOML and
-// ignored; the settings and their messages are the `@toml` notes of Format_Config.
+// ignored; the settings and their messages are the `@Toml` notes of Format_Config.
 Config_File :: struct {
-    format: Config_Section; @toml(default,message="format~must~be~a~table")
-    doc: Config_Doc; @toml(default,message="doc~must~be~a~table")
+    format: Config_Section; @Toml(default, message="format must be a table")
+    doc: Config_Doc; @Toml(default, message="doc must be a table")
 }
 
 Config_Doc :: struct {
-    format: Config_Doc_Section; @toml(default,message="doc.format~must~be~a~table")
+    format: Config_Doc_Section; @Toml(default, message="doc.format must be a table")
 }
 
 // `[format]`: the settings plus every key the formatter does not know, in file order.
 Config_Section :: struct {
-    settings: Format_Config; @toml(flatten,default)
-    unknown: [..] Toml.Toml_Unknown; @toml(unknown)
+    settings: Format_Config; @Toml(flatten, default)
+    unknown: [..] Toml.Toml_Unknown; @Toml(unknown)
 }
 
 // `[doc.format]` keeps each key with its text as written; only the keys of DOC_FORMAT_KEYS are
 // settings, and they are checked below against the same schema as `[format]`.
 Config_Doc_Section :: struct {
-    unknown: [..] Toml.Toml_Unknown; @toml(unknown)
+    unknown: [..] Toml.Toml_Unknown; @Toml(unknown)
 }
 
 // Validates the whole file once and reads `[format]` and `[doc.format]`. `[doc.format]` values
@@ -290,7 +290,7 @@ match_glob :: (pattern: string, text: string) -> bool {
 
 // The source of `move_setting` for the plain settings of `T`, written while compiling: one
 // `if key == "name" { config.name = from.name; return; }` per member. A member that a file
-// cannot set (`@toml(skip)`) and the lists, which own memory, are left out. Add a setting to
+// cannot set (`@Toml(skip)`) and the lists, which own memory, are left out. Add a setting to
 // Format_Config and it is moved with no change here; a setting that owns memory needs its own
 // case in `move_setting`.
 setting_moves :: (T: Type) -> string {
@@ -303,7 +303,13 @@ setting_moves :: (T: Type) -> string {
 
         skipped := false;
 
-        for member.notes if it == "toml(skip)" skipped = true;
+        for member.notes {
+            note, _ := Reflect.parse_note(it,, temp);
+
+            if !Reflect.same_name(note.name, "Toml") continue;
+
+            for note.arguments if it.form == .VALUE && Reflect.same_name(it.value, "skip") skipped = true;
+        }
 
         if skipped continue;
 

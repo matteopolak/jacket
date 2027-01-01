@@ -5,15 +5,15 @@
 Json :: #import "Extensions/Json";
 
 Named :: struct {
-    value: string; @"json(rename=\"a,b) \\\"\\n\")"
+    value: string; @Json(rename="a,b) \"\n")
 }
 
 Empty_Key :: struct {
-    value: string; @"json(rename=\"\")"
+    value: string; @Json(rename="")
 }
 
 Escaped :: struct {
-    value: string; @"json(rename=\"x\\u000ay\\u0041\")"
+    value: string; @Json(rename="x\u000ay\u0041")
 }
 
 #scope_export

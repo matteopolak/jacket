@@ -4,7 +4,7 @@
 // A quoted empty name is a key, as TOML allows (`"" = 1`), and Json allows too. Without the
 // quotes `rename=` still has no name.
 Doc :: struct {
-    value: string; @toml(rename="")
+    value: string; @Toml(rename="")
     count: int;
 }
 

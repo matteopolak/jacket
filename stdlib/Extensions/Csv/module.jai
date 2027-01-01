@@ -197,7 +197,7 @@ csv_reader :: (source: Csv_Source, options := Csv_Options.{}) -> Csv_Reader {
 }
 
 // Creates a reader that decodes each record into a `Row` struct, matching header names (or
-// declaration order without a header; see `@csv(name=...)` and `@csv(skip)`). It maps the columns
+// declaration order without a header; see `@Csv(name="...")` and `@Csv(skip)`). It maps the columns
 // once, when the first row is read. Release it with `free`.
 //
 // ```jai
@@ -390,7 +390,7 @@ free :: (r: *Csv_Reader) {
 }
 
 // Decodes every record of `text` into a `Row`, matching header names (or declaration order
-// without a header; see `@csv(name=...)` and `@csv(skip)`). The rows own their strings: release
+// without a header; see `@Csv(name="...")` and `@Csv(skip)`). The rows own their strings: release
 // them with `free_csv(*rows)`. On a failure nothing is kept: the result is empty and the
 // error has the kind, position and column.
 //
@@ -563,6 +563,7 @@ free_strings :: (fields: [] string) {
 #import "Basic";
 #import "String";
 #import "Compiler";
+Reflect :: #import "Extensions/Reflect";
 Simd :: #import "Extensions/SIMD";
 Hash_Map :: #import "Extensions/Hash_Map";
 Memory :: #import "Memory";

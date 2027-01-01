@@ -14,7 +14,7 @@ Mood :: enum {
 
 Settings :: struct {
     theme: string;
-    font_size := 14; @json(default)
+    font_size := 14; @Json(default)
     beta: Json_Field(bool);
 }
 

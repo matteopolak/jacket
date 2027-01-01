@@ -54,7 +54,7 @@ Map :: #import "Extensions/Hash_Map";
 U :: #import "Extensions/Uuid";
 
 Item :: struct {
-    id: U.Uuid; @json(with=uuid_json)
+    id: U.Uuid; @Json(with="uuid_json")
     uuid_json_encode :: U.uuid_json_encode;
     uuid_json_decode :: U.uuid_json_decode;
 }

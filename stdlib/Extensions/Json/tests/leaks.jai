@@ -34,7 +34,7 @@ Node :: struct {
 
 Config :: struct {
     title: string;
-    nick := "guest"; @json(default) // absent from the document: free must leave the literal alone
+    nick := "guest"; @Json(default) // absent from the document: free must leave the literal alone
     tags: [..] string;
     view: [] string;
     fixed: [2] string;
@@ -48,7 +48,7 @@ Config :: struct {
     count: int;
 }
 
-Wrapped :: struct @json(transparent) {
+Wrapped :: struct @Json(transparent) {
     items: [] Leaf;
 }
 

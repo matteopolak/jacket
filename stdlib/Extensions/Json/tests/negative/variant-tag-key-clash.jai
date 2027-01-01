@@ -17,7 +17,7 @@ Tagged :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Tagged); @json(tag=kind)
+    shape: Variant(Circle, Tagged); @Json(tag="kind")
 }
 
 main :: () {

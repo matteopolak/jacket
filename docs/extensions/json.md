@@ -6,10 +6,10 @@
 #import "Basic";
 #import "Extensions/Json";
 
-User :: struct @json(rename_all=camelCase) {
+User :: struct @Json(rename_all="camelCase") {
     id: int;
     display_name: string;
-    email: string; @json(default,skip_serializing_if=empty)
+    email: string; @Json(default, skip_serializing_if="empty")
     tags: [..] string;
 }
 
@@ -37,7 +37,7 @@ NONE Ada ["admin"]
 #import "Basic";
 #import "Extensions/Json";
 
-Server :: struct @json(deny_unknown_fields) {
+Server :: struct @Json(deny_unknown_fields) {
     host: string;
     port: u16;
 }
@@ -62,17 +62,17 @@ The error has `message`, `offset`, `line`, `column` and `path`, and it owns noth
 
 ## Notes
 
-`@json(...)` after a member's `;`, or before a struct's `{`, changes how it's coded. A note that makes no sense is a compile error, and a value containing commas or quotes can be written as a quoted JSON string, as in `@json(rename="a,b")`.
+`@Json(...)` after a member's `;`, or before a struct's `{`, changes how it's coded. It is one [`Reflect`](reflect.md#the-note-format) note: flags, `name="value"` and `name(values)`, as in `@Json(rename="userId", alias("uid"), default)`. A note that makes no sense is a compile error.
 
 | Note | On | Effect |
 | --- | --- | --- |
-| `rename=x`, `alias=y` | member | the key's name; an extra key that's accepted |
-| `rename_all=RULE` | struct | a case rule such as `camelCase`, `snake_case` or `kebab-case` |
+| `rename="x"`, `alias("y")` | member | the key's name; extra keys that are accepted |
+| `rename_all="RULE"` | struct | a case rule such as `camelCase`, `snake_case` or `kebab-case` |
 | `default` | member, struct | a missing field keeps its initializer |
 | `skip`, `skip_serializing`, `skip_deserializing` | member | leave it out in both or one direction |
-| `skip_serializing_if=empty` (or `zero`, `null`) | member | leave it out when it is |
+| `skip_serializing_if="empty"` (or `"zero"`, `"null"`) | member | leave it out when it is |
 | `flatten` | member | a struct member's fields become the outer object's |
-| `with=name` | member | code it with `T.name_encode(w, *field)` and `T.name_decode(r, *field)`, declared in the struct |
+| `with="name"` | member | code it with `T.name_encode(w, *field)` and `T.name_decode(r, *field)`, declared in the struct |
 | `as_number` | enum member | write the enum as a number |
 | `deny_unknown_fields` | struct | unknown keys are errors |
 | `transparent` | struct | a struct with one field is coded as that field |
@@ -178,11 +178,11 @@ A [`Variant`](variant.md) is written as its live case, tagged with the case's na
 | Form | Note | A `Circle` with radius 1 |
 | --- | --- | --- |
 | externally tagged (default) | none | `{"circle":{"radius":1.0}}` |
-| internally tagged | `@json(tag=kind)`, all cases structs | `{"kind":"circle","radius":1.0}` |
-| adjacently tagged | `@json(tag=t,content=c)` | `{"t":"circle","c":{"radius":1.0}}` |
-| untagged | `@json(untagged)`, or by default when every case is a scalar or enum of a different type, or `void` | `{"radius":1.0}` |
+| internally tagged | `@Json(tag="kind")`, all cases structs | `{"kind":"circle","radius":1.0}` |
+| adjacently tagged | `@Json(tag="t", content="c")` | `{"t":"circle","c":{"radius":1.0}}` |
+| untagged | `@Json(untagged)`, or by default when every case is a scalar or enum of a different type, or `void` | `{"radius":1.0}` |
 
-`@json(tags=circle,rect)` names the tags in case order, and an internal tag may appear anywhere in the object. A `void` case is `null` when untagged and otherwise the bare tag (`"none"`, `{"kind":"none"}` or `{"t":"none"}`), and `null` decodes to the `void` case in every form, while a variant without one rejects it. An unset variant holds its first case, so a missing field decodes as that. An unknown tag is `.UNKNOWN_VARIANT`, with the choices in the message, and a missing tag is `.MISSING_FIELD`. An untagged variant tries its cases in order and the first that decodes wins, so two cases of one type must be tagged. Variants may hold pointers to themselves.
+`@Json(tags("circle", "rect"))` names the tags in case order, and an internal tag may appear anywhere in the object. A `void` case is `null` when untagged and otherwise the bare tag (`"none"`, `{"kind":"none"}` or `{"t":"none"}`), and `null` decodes to the `void` case in every form, while a variant without one rejects it. An unset variant holds its first case, so a missing field decodes as that. An unknown tag is `.UNKNOWN_VARIANT`, with the choices in the message, and a missing tag is `.MISSING_FIELD`. An untagged variant tries its cases in order and the first that decodes wins, so two cases of one type must be tagged. Variants may hold pointers to themselves.
 
 ## Query strings and forms
 
@@ -192,7 +192,7 @@ The same notes and errors apply to URL query and form text. `from_query($T, pair
 #import "Basic";
 #import "Extensions/Json";
 
-Search :: struct @json(default) {
+Search :: struct @Json(default) {
     q: string;
     limit := 20;
     tags: [..] string;

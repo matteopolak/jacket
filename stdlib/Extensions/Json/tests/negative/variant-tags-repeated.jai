@@ -13,7 +13,7 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Rect); @json(tags=same,same)
+    shape: Variant(Circle, Rect); @Json(tags("same", "same"))
 }
 
 main :: () {

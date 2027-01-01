@@ -9,22 +9,22 @@
 #import "Extensions/Variant";
 CT :: #import "Extensions/Testing";
 
-A :: struct @json(default) {
+A :: struct @Json(default) {
     x: int;
     name: string;
 }
 
-B :: struct @json(default) {
+B :: struct @Json(default) {
     y: int;
     name: string;
 }
 
 Internal :: struct {
-    v: Variant(A, B, void); @json(tag=kind)
+    v: Variant(A, B, void); @Json(tag="kind")
 }
 
 Adjacent :: struct {
-    v: Variant(A, B, void); @json(tag=t,content=c)
+    v: Variant(A, B, void); @Json(tag="t", content="c")
 }
 
 refused :: ($T: Type, text: string, loc := #caller_location) {

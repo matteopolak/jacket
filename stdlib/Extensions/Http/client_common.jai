@@ -884,7 +884,7 @@ send_with_json :: (client: *Client, method: Method, url: string, value: $V, head
     return send(client, request);
 }
 
-Problem_Body :: struct @json(default) {
+Problem_Body :: struct @Json(default) {
     title: string;
     detail: string;
 }

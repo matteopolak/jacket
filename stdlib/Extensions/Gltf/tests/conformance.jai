@@ -32,7 +32,7 @@
     }
 
     Issues :: struct {
-        num_errors: s64; @json(rename=numErrors)
+        num_errors: s64; @Json(rename="numErrors")
     }
 
     Cross_Check :: struct {

@@ -7,7 +7,7 @@ Map :: #import "Extensions/Hash_Map";
 CT :: #import "Extensions/Testing";
 
 Record :: struct {
-    id: Uuid; @json(with=uuid_json)
+    id: Uuid; @Json(with="uuid_json")
     uuid_json_encode :: U.uuid_json_encode;
     uuid_json_decode :: U.uuid_json_decode;
 }

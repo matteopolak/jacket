@@ -48,7 +48,7 @@
 //     assert(problem.instance == "/missing");
 // }
 // ```
-Problem :: struct @json(default) {
+Problem :: struct @Json(default) {
     type: string;
     title: string;
     status: int;

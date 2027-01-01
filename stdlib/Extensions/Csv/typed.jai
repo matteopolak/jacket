@@ -52,8 +52,8 @@ free_csv :: (reader: *Csv_Reader($Row), value: *Row) {
     } else free_csv(value);
 }
 
-// Writes a header record and then one record per element of `rows`, honoring `@csv(name=...)`
-// and `@csv(skip)`. Fails like [write_csv]; records before the failing one stay written.
+// Writes a header record and then one record per element of `rows`, honoring `@Csv(name="...")`
+// and `@Csv(skip)`. Fails like [write_csv]; records before the failing one stay written.
 //
 // ```jai
 // User :: struct {

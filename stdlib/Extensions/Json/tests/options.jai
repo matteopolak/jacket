@@ -23,7 +23,7 @@ Plain :: struct {
     a: int;
 }
 
-Strict :: struct @json(deny_unknown_fields) {
+Strict :: struct @Json(deny_unknown_fields) {
     a: int;
 }
 
@@ -33,7 +33,7 @@ Defaults :: struct {
     flag := true;
 }
 
-Owner :: struct @json(default) {
+Owner :: struct @Json(default) {
     name: string;
     tags: [..] string;
     inner: Plain;
@@ -57,8 +57,8 @@ Holder :: struct {
 
 // Notes may put spaces after commas and around `=`.
 Spaced :: struct {
-    secret := 7; @json(skip_serializing,default)
-    name: string; @json(rename="n",alias=full_name)
+    secret := 7; @Json(skip_serializing, default)
+    name: string; @Json(rename="n", alias("full_name"))
 }
 
 within :: (inner: string, text: string) -> bool {

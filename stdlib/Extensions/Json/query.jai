@@ -47,7 +47,7 @@ Pair_Kind :: enum u8 {
 // is released by `free`, as for `from_json`.
 //
 // ```jai
-// Search :: struct @json(default) {
+// Search :: struct @Json(default) {
 //     q: string;
 //     limit := 20;
 //     tags: [..] string;

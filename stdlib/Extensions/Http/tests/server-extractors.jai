@@ -15,26 +15,26 @@ Point :: struct {
     y: int;
 }
 
-Search :: struct @json(rename_all=camelCase) {
+Search :: struct @Json(rename_all="camelCase") {
     q: string;
-    page_size := 20; @json(default)
-    tags: [..] string; @json(default)
-    color := Color.red; @json(default)
+    page_size := 20; @Json(default)
+    tags: [..] string; @Json(default)
+    color := Color.red; @Json(default)
 }
 
-Strict :: struct @json(deny_unknown_fields) {
+Strict :: struct @Json(deny_unknown_fields) {
     a: int;
 }
 
 New_Item :: struct {
     name: string;
-    tags: [..] string; @json(default)
-    point: Point; @json(default)
+    tags: [..] string; @Json(default)
+    point: Point; @Json(default)
 }
 
 Login :: struct {
     user: string;
-    remember: bool; @json(default)
+    remember: bool; @Json(default)
 }
 
 Key :: struct {

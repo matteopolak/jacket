@@ -112,7 +112,7 @@ Rest :: struct(NAME: string) {
 // ```jai,skip_on(wasm)
 // Search :: struct {
 //     term: string;
-//     page: int; @json(default)
+//     page: int; @Json(default)
 // }
 //
 // search :: (query: Query(Search)) -> string {

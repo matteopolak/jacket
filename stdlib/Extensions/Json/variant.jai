@@ -3,12 +3,12 @@
 //
 // ```
 // externally tagged   {"Circle": {"r": 1}}                  the default, unless every case is a scalar
-// internally tagged   {"kind": "Circle", "r": 1}            @json(tag=kind), every case a struct
-// adjacently tagged   {"t": "Circle", "c": {"r": 1}}        @json(tag=t, content=c)
-// untagged            {"r": 1}                              @json(untagged); the default for scalar cases
+// internally tagged   {"kind": "Circle", "r": 1}            @Json(tag="kind"), every case a struct
+// adjacently tagged   {"t": "Circle", "c": {"r": 1}}        @Json(tag="t", content="c")
+// untagged            {"r": 1}                              @Json(untagged); the default for scalar cases
 // ```
 //
-// `@json(tags=circle,rect)` names the tags instead of using the case types' names.
+// `@Json(tags("circle", "rect"))` names the tags instead of using the case types' names.
 //
 // A `void` case has no payload. It is `null` when the variant is untagged and the tag alone
 // otherwise: `"none"`, `{"kind": "none"}`, `{"t": "none"}`. Decoding also takes `null` for it in
@@ -128,25 +128,25 @@ check_variant_notes :: (plan: *Plan, member: *Type_Info_Struct_Member, style: En
     if !named return true;
 
     if !reaches_variant(member.type) {
-        complain(plan.type_name, member.name, "`tag=`, `content=`, `untagged` and `tags=` are for a field that holds a Variant");
+        complain(plan.type_name, member.name, "`tag`, `content`, `untagged` and `tags` are for a field that holds a Variant");
 
         return false;
     }
 
     if style.untagged && (style.tag.count > 0 || style.content.count > 0) {
-        complain(plan.type_name, member.name, "`untagged` cannot be combined with `tag=` or `content=`");
+        complain(plan.type_name, member.name, "`untagged` cannot be combined with `tag` or `content`");
 
         return false;
     }
 
     if style.content.count > 0 && style.tag.count == 0 {
-        complain(plan.type_name, member.name, "`content=` needs `tag=`, as in `@json(tag=t,content=c)`");
+        complain(plan.type_name, member.name, "`content` needs `tag`, as in `@Json(tag=\"t\", content=\"c\")`");
 
         return false;
     }
 
     if style.content.count > 0 && style.content == style.tag {
-        complain(plan.type_name, member.name, "`tag=` and `content=` must be different keys");
+        complain(plan.type_name, member.name, "`tag` and `content` must be different keys");
 
         return false;
     }
@@ -225,7 +225,7 @@ variant_tags :: (g: *Gen, info: *Type_Info, cases: [] *Type_Info, style: Enum_St
 
     if style.tags.count {
         if style.tags.count != cases.count {
-            fail(g, tprint("`tags=` must give one tag per case: it has % and the Variant has % cases", style.tags.count, cases.count));
+            fail(g, tprint("`tags` must give one tag per case: it has % and the Variant has % cases", style.tags.count, cases.count));
 
             return tags;
         }

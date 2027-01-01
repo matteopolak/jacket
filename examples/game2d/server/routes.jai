@@ -189,7 +189,7 @@ get_match :: (id: Path("id", s64), server: *State(Game_Server)) -> Match, Http_E
 }
 
 Leaderboard_Query :: struct {
-    limit := DEFAULT_LEADERBOARD; @json(default)
+    limit := DEFAULT_LEADERBOARD; @Json(default)
 }
 
 leaderboard :: (query: Query(Leaderboard_Query), server: *State(Game_Server)) -> [] Leaderboard_Entry, Http_Error {

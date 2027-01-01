@@ -30,7 +30,7 @@ Shape :: struct {
 
 Chain :: struct {
     value: s32;
-    next: *Chain; @json(default,skip_serializing_if=null)
+    next: *Chain; @Json(default, skip_serializing_if="null")
 }
 
 // The blocks the trees themselves take: their keys and their arrays and objects as they grow.

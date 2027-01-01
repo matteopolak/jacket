@@ -623,7 +623,7 @@ fn a_procedure_written_over_several_leaves_every_unknown_name_in_the_errors() {
 /// note, at a line the note no longer has.
 #[test]
 fn constants_and_a_copied_struct_added_and_taken_away_leave_the_definitions() {
-    let cli = "Cli :: struct {\n    rom: string; @positional @required\n    preset: string = \"modern\";\n    seed: u32 = 1;\n    cycles_per_frame: int = 12; @range(1,10000)\n    cycles: int = 1200; @range(1,100000000)\n    scale: int = 6; @range(1,16)\n    foreground: string = \"A8FF60\";\n    background: string = \"101820\";\n    no_audio: bool;\n    smoke: bool;\n    window_frames: int; @range(0,100000)\n}\n";
+    let cli = "Cli :: struct {\n    rom: string; @Arg(positional, required)\n    preset: string = \"modern\";\n    seed: u32 = 1;\n    cycles_per_frame: int = 12; @Arg(range(1, 10000))\n    cycles: int = 1200; @Arg(range(1, 100000000))\n    scale: int = 6; @Arg(range(1, 16))\n    foreground: string = \"A8FF60\";\n    background: string = \"101820\";\n    no_audio: bool;\n    smoke: bool;\n    window_frames: int; @Arg(range(0, 100000))\n}\n";
     let difference = replay_with(
         "examples/chip8/main.jai",
         vec![
@@ -675,7 +675,7 @@ fn constants_and_a_struct_added_and_taken_away_leave_the_definitions() {
                 edits: vec![edit(
                     (6, 0),
                     (6, 0),
-                    "Cli :: struct {\n    target: string = \".\"; @positional\n    smoke: bool;\n}\n",
+                    "Cli :: struct {\n    target: string = \".\"; @Arg(positional)\n    smoke: bool;\n}\n",
                 )],
             }),
             step(Op::Observe),
@@ -804,7 +804,7 @@ fn declarations_added_written_over_and_renamed_leave_the_definitions() {
                 edits: vec![edit(
                     (6, 0),
                     (6, 0),
-                    "Bot_Args :: struct {\n    address: string = \"127.0.0.1:7979\";\n    roots: string;\n    nick: string = \"bot\";\n    room: string = \"lobby\";\n    duration: s64 = -1; @value=MS\n}\n",
+                    "Bot_Args :: struct {\n    address: string = \"127.0.0.1:7979\";\n    roots: string;\n    nick: string = \"bot\";\n    room: string = \"lobby\";\n    duration: s64 = -1; @Arg(value=\"MS\")\n}\n",
                 )],
             }),
             step(Op::Observe),
@@ -831,7 +831,7 @@ fn declarations_added_written_over_and_renamed_leave_the_definitions() {
                 edits: vec![edit(
                     (6, 0),
                     (14, 0),
-                    "Command :: struct {\n    port: s64 = 2525; @range(1,65535)\n    file: string = \"digest.eml\";\n}\n",
+                    "Command :: struct {\n    port: s64 = 2525; @Arg(range(1, 65535))\n    file: string = \"digest.eml\";\n}\n",
                 )],
             }),
             step(Op::Observe),
@@ -849,7 +849,7 @@ fn declarations_added_written_over_and_renamed_leave_the_definitions() {
                 edits: vec![edit(
                     (79, 0),
                     (91, 0),
-                    "main :: struct {\n    address: string = \"127.0.0.1:7979\";\n    roots: string;\n    clients: s64 = 4; @range(1,64)\n    rounds: s64 = 10; @range(1,10000)\n}\n",
+                    "main :: struct {\n    address: string = \"127.0.0.1:7979\";\n    roots: string;\n    clients: s64 = 4; @Arg(range(1, 64))\n    rounds: s64 = 10; @Arg(range(1, 10000))\n}\n",
                 )],
             }),
             step(Op::Observe),

@@ -113,7 +113,7 @@ show_tags :: (db: *Pg.Connection) {
     rows, error := Pg.query_as(Tagged, db, "select title, details from books order by id");
 ```
 
-The stored documents have a `pages` key too, which `Book_Tags` leaves out. Whether that's acceptable is up to `Pg.Json_Options`, with settings for unknown fields, missing fields and duplicate keys. You can set them on the connection (`Config.json_options`), on the column's type (`Sql_Json(T, OPTIONS)`) or on one call (`json = .{ unknown_fields = .DENY }`), each overriding the one before where it says something, and a struct's own `@json` notes override all three.
+The stored documents have a `pages` key too, which `Book_Tags` leaves out. Whether that's acceptable is up to `Pg.Json_Options`, with settings for unknown fields, missing fields and duplicate keys. You can set them on the connection (`Config.json_options`), on the column's type (`Sql_Json(T, OPTIONS)`) or on one call (`json = .{ unknown_fields = .DENY }`), each overriding the one before where it says something, and a struct's own `@Json` notes override all three.
 
 ## Running it
 

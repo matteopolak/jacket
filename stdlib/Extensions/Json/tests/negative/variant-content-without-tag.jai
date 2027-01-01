@@ -1,4 +1,4 @@
-// test: compile_fail("Json: Doc.shape: `content=` needs `tag=`, as in `@json(tag=t,content=c)`")
+// test: compile_fail("Json: Doc.shape: `content` needs `tag`, as in `@Json(tag="t", content="c")`")
 #import "Basic";
 #import "Extensions/Json";
 #import "Extensions/Variant";
@@ -13,7 +13,7 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Rect); @json(content=c)
+    shape: Variant(Circle, Rect); @Json(content="c")
 }
 
 main :: () {

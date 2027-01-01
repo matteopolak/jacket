@@ -4,31 +4,31 @@
 #import "Extensions/Testing";
 
 Inner :: struct {
-    name := "guest"; @json(default)
-    number: s32; @json(default)
+    name := "guest"; @Json(default)
+    number: s32; @Json(default)
 }
 
 Names :: struct {
-    names: [2] string = .["x", "y"]; @json(default)
+    names: [2] string = .["x", "y"]; @Json(default)
 }
 
 Grid :: struct {
-    grid: [2][2] string = .[.["a", "b"], .["c", "d"]]; @json(default)
+    grid: [2][2] string = .[.["a", "b"], .["c", "d"]]; @Json(default)
 }
 
 People :: struct {
-    people: [2] Inner = .[.{ name = "q" }, .{ name = "r" }]; @json(default)
-    number: s32; @json(default)
+    people: [2] Inner = .[.{ name = "q" }, .{ name = "r" }]; @Json(default)
+    number: s32; @Json(default)
 }
 
 Holder :: struct {
-    inner := Inner.{ name = "zed" }; @json(default)
-    number: s32; @json(default)
+    inner := Inner.{ name = "zed" }; @Json(default)
+    number: s32; @Json(default)
 }
 
 Deep :: struct {
-    holder := Holder.{ inner = .{ name = "deep" } }; @json(default)
-    number: s32; @json(default)
+    holder := Holder.{ inner = .{ name = "deep" } }; @Json(default)
+    number: s32; @Json(default)
 }
 
 // Decodes, releases, and checks the message and that the defaults are back. The runner's allocator reports a bad free or a leak.

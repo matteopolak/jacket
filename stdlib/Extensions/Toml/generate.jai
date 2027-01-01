@@ -1,4 +1,4 @@
-// Compile-time half of typed TOML: reads a struct's members and their `@toml(...)` notes,
+// Compile-time half of typed TOML: reads a struct's members and their `@Toml(...)` notes,
 // reports bad declarations by field name, and writes the Jai source of the key dispatch, the
 // reader, the required-key check, the encoder and the freer for it. `toml_descend` and its
 // siblings (module.jai) `#insert` that source, so each type gets straight-line code with its
@@ -10,7 +10,7 @@
 // ---- analysis ----
 
 // The notes of a `Table(string, V)` member that describe its values, handed to the table's code
-// as a compile-time argument: `@toml(range=1..16)` on a `Table(string, int)` limits every value.
+// as a compile-time argument: `@Toml(range(1, 16))` on a `Table(string, int)` limits every value.
 Value_Notes :: struct {
     as_number: bool;
     enum_rule := Rename_Rule.SNAKE;
@@ -33,7 +33,7 @@ apply_notes :: (leaf: *Leaf, notes: Value_Notes) {
     leaf.notes = notes;
 }
 
-// The type that `range=` limits: the integer a table of integers, or a table of such tables, holds.
+// The type that `range` limits: the integer a table of integers, or a table of such tables, holds.
 range_target :: (info: *Type_Info) -> *Type_Info {
     while is_hash_table(info) {
         _, info = hash_table_types(info);
@@ -113,23 +113,6 @@ table_shape :: (info: *Type_Info, reading := false) -> Table_Shape {
     return .NONE;
 }
 
-parse_range :: (text: string) -> bool, s64, s64 {
-    split := find_index_from_left(text, "..");
-
-    if split < 0 return false, 0, 0;
-
-    low, low_ok := parse_int(slice(text, 0, split));
-    high, high_ok := parse_int(slice(text, split + 2, text.count - split - 2));
-
-    return low_ok && high_ok && low <= high, low, high;
-}
-
-parse_int :: (text: string) -> s64, bool {
-    value, ok, remainder := string_to_int(trim(text));
-
-    return value, ok && !remainder.count;
-}
-
 FORMAT_NAME :: "Toml";
 
 // What a member says that only TOML has: the list of ignored keys, and how its values are read.
@@ -144,61 +127,65 @@ Toml_Plan :: struct {}
 Leaf :: Leaf_Of(Toml_Leaf, Toml_Plan);
 Plan :: Plan_Of(Toml_Leaf, Toml_Plan);
 
-HOOKS :: Hooks(Toml_Leaf, Toml_Plan).{
-    syntax = .{ note = "toml", space_mark = "~" },
-    key_noun = "key",
-    key_example = "user-id",
-    member_options = "rename=, alias=, rename_all=, skip, skip_serializing, skip_deserializing, skip_serializing_if=, default, flatten, unknown, as_number, range= and message=",
-    struct_options = "rename_all=, default and deny_unknown_fields",
-    read_option = toml_read_option,
+// What `@Toml(...)` takes on a field.
+Toml_Member_Note :: struct {
+    using shared: Member_Options;
+    unknown: bool;
+    as_number: bool;
+    range: Toml_Range;
+    message: string; @Example("must be 1 to 16")
+} @Note("Toml")
+
+// `range(1, 16)`: the limits of an integer.
+Toml_Range :: struct {
+    low: s64; @Required @Positional
+    high: s64; @Required @Positional
+}
+
+// What `@Toml(...)` takes on a struct.
+Toml_Struct_Note :: struct {
+    using shared: Struct_Options;
+} @Note("Toml")
+
+HOOKS :: Hooks(Toml_Leaf, Toml_Plan, Toml_Member_Note, Toml_Struct_Note).{
+    read_member = toml_read_member,
     finish_leaf = toml_finish_leaf,
-    read_struct_option = toml_read_struct_option,
+    read_struct = toml_read_struct,
     can_flatten = is_plain_struct,
     check_plan = toml_check_plan,
 };
 
-toml_read_option :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, option: Option) -> bool, bool {
-    name := option.name;
+toml_read_member :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, note: Toml_Member_Note, names: [] string) -> bool {
+    ok := true;
 
-    if name == "rename_all" {
-        rule, valid := parse_rule(option.value);
+    if given(names, "rename_all") {
+        rule, valid := rename_rule(plan.type_name, member.name, note.rename_all);
 
-        if !valid {
-            complain(plan.type_name, member.name, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", option.value));
+        if valid leaf.enum_rule = rule;
+        else ok = false;
+    }
 
-            return true, false;
-        }
-
-        leaf.enum_rule = rule;
-    } else if name == "unknown" {
-        leaf.unknown = true;
-    } else if name == "as_number" {
-        leaf.as_number = true;
-    } else if name == "range" {
-        valid, low, high := parse_range(option.value);
-
-        if !valid {
-            complain(plan.type_name, member.name, "`range=` takes integers, as in `@toml(range=1..16)`");
-
-            return true, false;
+    if given(names, "range") {
+        if note.range.low > note.range.high {
+            complain(plan.type_name, member.name, "`range` goes from the lower limit to the higher, as in `@Toml(range(1, 16))`");
+            ok = false;
         }
 
         leaf.has_range = true;
-        leaf.low = low;
-        leaf.high = high;
-    } else if name == "message" {
-        if !option.value.count {
-            complain(plan.type_name, member.name, "`message=` needs text, as in `@toml(message=\"must~be~1~to~16\")`");
-
-            return true, false;
-        }
-
-        leaf.message = copy_string(option.value,, temp);
-    } else {
-        return false, false;
+        leaf.low = note.range.low;
+        leaf.high = note.range.high;
     }
 
-    return true, true;
+    if given(names, "message") && !note.message.count {
+        complain(plan.type_name, member.name, "`message` needs text, as in `@Toml(message=\"must be 1 to 16\")`");
+        ok = false;
+    }
+
+    leaf.unknown = note.unknown;
+    leaf.as_number = note.as_number;
+    leaf.message = note.message;
+
+    return ok;
 }
 
 toml_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct_rule: Rename_Rule) -> bool {
@@ -215,7 +202,7 @@ toml_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member,
     }
 
     if leaf.has_range && range_target(member.type).type != .INTEGER {
-        complain(plan.type_name, member.name, "`range=` needs an integer field, or a table of integers");
+        complain(plan.type_name, member.name, "`range` needs an integer field, or a table of integers");
         ok = false;
     }
 
@@ -225,9 +212,7 @@ toml_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member,
     return ok;
 }
 
-toml_read_struct_option :: (plan: *Plan, option: Option, top: bool) -> bool {
-    return false;
-}
+toml_read_struct :: (plan: *Plan, note: Toml_Struct_Note, top: bool) {}
 
 toml_check_plan :: (plan: *Plan) {}
 

@@ -27,7 +27,7 @@ interop_basic :: () {
 } @test
 
 Time_Record :: struct {
-    day: IT.Date; @json(with=time_json)
+    day: IT.Date; @Json(with="time_json")
     time_json_encode :: IT.time_json_encode;
     time_json_decode :: IT.time_json_decode;
 }

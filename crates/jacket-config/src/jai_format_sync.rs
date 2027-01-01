@@ -7,9 +7,9 @@ const MODULE: &str = include_str!("../../../stdlib/Extensions/Jai_Format/module.
 const CONFIG: &str = include_str!("../../../stdlib/Extensions/Jai_Format/config.jai");
 
 /// Each field of `Format_Config`: its key (the member name with `_` written `-`, as the
-/// struct's `rename_all=kebab-case` reads it; the skipped members keep their names), its
+/// struct's `rename_all="kebab-case"` reads it; the skipped members keep their names), its
 /// declaration (type or default, without the
-/// trailing comment) and the text of its `@toml(...)` note.
+/// trailing comment) and the text of its `@Toml(...)` note.
 fn fields() -> Vec<(String, String, String)> {
     let body = MODULE
         .split("Format_Config :: struct")
@@ -25,7 +25,7 @@ fn fields() -> Vec<(String, String, String)> {
             let (declaration, rest) = line.split_once(';').expect("field ends with `;`");
             let note = rest
                 .trim()
-                .strip_prefix("@toml(")
+                .strip_prefix("@Toml(")
                 .and_then(|n| n.rsplit_once(')'))
                 .map_or("", |(n, _)| n);
             let at = declaration.find([':', ' ']).unwrap();
@@ -41,8 +41,7 @@ fn fields() -> Vec<(String, String, String)> {
                 declaration[at..]
                     .trim_start_matches([':', ' ', '='])
                     .to_string(),
-                // A note ends at whitespace, so `~` stands for a space in its text.
-                note.replace('~', " "),
+                note.to_string(),
             )
         })
         .collect()
@@ -107,7 +106,7 @@ fn notes_are_the_schema_types() {
                 max,
             } => {
                 assert!(
-                    note.contains(&format!("range={min}..{max}")),
+                    note.contains(&format!("range({min}, {max})")),
                     "{} range: {note}",
                     setting.name
                 );

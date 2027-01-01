@@ -18,12 +18,12 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    internal: Variant(Circle, Rect); @json(tag=kind)
-    adjacent: Variant(Circle, Rect); @json(tag=t,content=c)
-    untagged: Variant(Circle, Rect); @json(untagged)
-    named: Variant(Circle, Rect); @json(tags=a,b)
-    list: [..] Variant(Circle, Rect); @json(tag=kind)
-    by_name: Table(string, Variant(Circle, Rect)); @json(tags=c,r)
+    internal: Variant(Circle, Rect); @Json(tag="kind")
+    adjacent: Variant(Circle, Rect); @Json(tag="t", content="c")
+    untagged: Variant(Circle, Rect); @Json(untagged)
+    named: Variant(Circle, Rect); @Json(tags("a", "b"))
+    list: [..] Variant(Circle, Rect); @Json(tag="kind")
+    by_name: Table(string, Variant(Circle, Rect)); @Json(tags("c", "r"))
 }
 
 main :: () {

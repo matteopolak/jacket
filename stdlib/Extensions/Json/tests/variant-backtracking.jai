@@ -14,7 +14,7 @@ decodes: int;
 
 // `L` is tried first and reads `next` before it finds that it has no `a`.
 Node :: struct {
-    v: Variant(L, R); @json(untagged)
+    v: Variant(L, R); @Json(untagged)
 }
 
 L :: struct {
@@ -24,7 +24,7 @@ L :: struct {
 
 R :: struct {
     next: *Node;
-    b: int; @json(with=counted)
+    b: int; @Json(with="counted")
 
     counted_encode :: (w: *Json_Writer, value: *int) {
         json_write_int(w, value.*);
@@ -48,7 +48,7 @@ Deeper :: struct {
 }
 
 Either :: struct {
-    v: Variant(s64, Deeper); @json(untagged)
+    v: Variant(s64, Deeper); @Json(untagged)
 }
 
 DEPTH :: 16;
@@ -82,7 +82,7 @@ check_depth :: (value: Node) {
 
 // The cases have the same keys, and differ in the kind of a value that comes after `next`.
 Chain :: struct {
-    v: Variant(Numbered, Named); @json(untagged)
+    v: Variant(Numbered, Named); @Json(untagged)
 }
 
 Numbered :: struct {
@@ -92,7 +92,7 @@ Numbered :: struct {
 
 Named :: struct {
     next: *Chain;
-    x: string; @json(with=seen)
+    x: string; @Json(with="seen")
 
     seen_encode :: (w: *Json_Writer, value: *string) {
         json_write_string(w, value.*);
@@ -139,11 +139,11 @@ Inner :: struct {
 // Every way a member can be read: looking at keys and kinds first must not turn any of them away.
 Wide :: struct {
     level: Level;
-    numbered: Level; @json(as_number)
-    ratio: float64; @json(alias=r)
+    numbered: Level; @Json(as_number)
+    ratio: float64; @Json(alias("r"))
     flag: bool;
     list: [] int;
-    extra: Inner; @json(flatten)
+    extra: Inner; @Json(flatten)
     maybe: *int;
 }
 
@@ -152,7 +152,7 @@ Other :: struct {
 }
 
 Choice :: struct {
-    v: Variant(Wide, Other); @json(untagged)
+    v: Variant(Wide, Other); @Json(untagged)
 }
 
 check_accepted :: () {

@@ -9,17 +9,17 @@ Color :: enum {
     blue;
 }
 
-Search :: struct @json(rename_all=camelCase) {
+Search :: struct @Json(rename_all="camelCase") {
     q: string;
-    page_size := 20; @json(default)
-    tags: [..] string; @json(default)
-    ratio: float64; @json(default)
-    exact: bool; @json(default)
-    color := Color.green; @json(default,alias=colour)
-    ids: [..] int; @json(default)
+    page_size := 20; @Json(default)
+    tags: [..] string; @Json(default)
+    ratio: float64; @Json(default)
+    exact: bool; @Json(default)
+    color := Color.green; @Json(default, alias("colour"))
+    ids: [..] int; @Json(default)
 }
 
-Strict :: struct @json(deny_unknown_fields) {
+Strict :: struct @Json(deny_unknown_fields) {
     name: string;
 }
 

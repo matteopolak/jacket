@@ -19,7 +19,7 @@ ANDROID :: #import,file "for_target.jai"(TARGET = .ANDROID);
 WASM :: #import,file "for_target.jai"(TARGET = .WASM);
 
 // The part of a request that chooses the instance that reads the rest.
-Chosen :: struct @json(default) {
+Chosen :: struct @Json(default) {
     os: string;
 }
 

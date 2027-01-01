@@ -5,22 +5,22 @@
 // headers like a `[..] T`.
 Point :: struct {
     x: int;
-    y: int; @toml(default)
+    y: int; @Toml(default)
 }
 
 Item :: struct {
     name: string;
-    points: [] Point; @toml(default)
+    points: [] Point; @Toml(default)
 }
 
 Shapes :: struct {
-    rgb: [3] u8; @toml(default)
-    names: [2] string; @toml(default)
-    items: [] Item; @toml(default)
+    rgb: [3] u8; @Toml(default)
+    names: [2] string; @Toml(default)
+    items: [] Item; @Toml(default)
 }
 
 Defaults :: struct {
-    items: [] Item = Item.[.{ name = "default" }, .{ name = "other" }]; @toml(default)
+    items: [] Item = Item.[.{ name = "default" }, .{ name = "other" }]; @Toml(default)
 }
 
 Stats :: struct {

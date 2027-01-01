@@ -580,7 +580,7 @@ toml_unknown_step :: (r: *Toml_Reader, frame: *Toml_Frame, keys: [] string, inde
     return toml_unknown_step(r, entry.decl.child, keys, index + 1, op, nav);
 }
 
-// Notes one ignored key for a struct's `@toml(unknown)` list: its path below this table.
+// Notes one ignored key for a struct's `@Toml(unknown)` list: its path below this table.
 toml_record_unknown :: (r: *Toml_Reader, list: *[..] Toml_Unknown, keys: [] string, index: int, header: bool) {
     path: String_Builder;
 

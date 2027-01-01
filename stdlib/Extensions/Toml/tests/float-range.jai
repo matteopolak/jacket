@@ -6,7 +6,7 @@
 #import "Basic";
 #import "Extensions/Toml";
 
-Single :: struct @toml(default) {
+Single :: struct @Toml(default) {
     x: float32;
     list: [..] float32;
     pointer: *float32;

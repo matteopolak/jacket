@@ -159,7 +159,7 @@ Gltf_Camera_Type :: enum u8 {
 }
 
 // The glTF root object: every array of scene data, which refer to each other by index. Decoded from
-// and encoded to JSON through the `@json` notes; an optional index is a `Json_Field` so that
+// and encoded to JSON through the `@Json` notes; an optional index is a `Json_Field` so that
 // omission differs from index 0. `extensions` and `extras` keep unknown data as `Json_Value`.
 //
 // ```jai
@@ -170,27 +170,27 @@ Gltf_Camera_Type :: enum u8 {
 // assert(document.scene.state == .SET && document.scene.value == 0);
 // assert(document.nodes.count == 1 && document.meshes.count == 1);
 // ```
-Gltf_Document :: struct @json(rename_all=camelCase) {
+Gltf_Document :: struct @Json(rename_all="camelCase") {
     asset: Gltf_Metadata;
     scene: Json_Field(u32);
-    scenes: [] Gltf_Scene; @json(default,skip_serializing_if=empty)
-    nodes: [] Gltf_Node; @json(default,skip_serializing_if=empty)
-    meshes: [] Gltf_Mesh; @json(default,skip_serializing_if=empty)
-    accessors: [] Gltf_Accessor; @json(default,skip_serializing_if=empty)
-    buffer_views: [] Gltf_Buffer_View; @json(default,skip_serializing_if=empty)
-    buffers: [] Gltf_Buffer; @json(default,skip_serializing_if=empty)
-    materials: [] Gltf_Material; @json(default,skip_serializing_if=empty)
-    textures: [] Gltf_Texture; @json(default,skip_serializing_if=empty)
-    images: [] Gltf_Image; @json(default,skip_serializing_if=empty)
-    samplers: [] Gltf_Sampler; @json(default,skip_serializing_if=empty)
-    skins: [] Gltf_Skin; @json(default,skip_serializing_if=empty)
-    animations: [] Gltf_Animation; @json(default,skip_serializing_if=empty)
-    cameras: [] Gltf_Camera; @json(default,skip_serializing_if=empty)
-    extensions_used: [] string; @json(default,skip_serializing_if=empty)
-    extensions_required: [] string; @json(default,skip_serializing_if=empty)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    scenes: [] Gltf_Scene; @Json(default, skip_serializing_if="empty")
+    nodes: [] Gltf_Node; @Json(default, skip_serializing_if="empty")
+    meshes: [] Gltf_Mesh; @Json(default, skip_serializing_if="empty")
+    accessors: [] Gltf_Accessor; @Json(default, skip_serializing_if="empty")
+    buffer_views: [] Gltf_Buffer_View; @Json(default, skip_serializing_if="empty")
+    buffers: [] Gltf_Buffer; @Json(default, skip_serializing_if="empty")
+    materials: [] Gltf_Material; @Json(default, skip_serializing_if="empty")
+    textures: [] Gltf_Texture; @Json(default, skip_serializing_if="empty")
+    images: [] Gltf_Image; @Json(default, skip_serializing_if="empty")
+    samplers: [] Gltf_Sampler; @Json(default, skip_serializing_if="empty")
+    skins: [] Gltf_Skin; @Json(default, skip_serializing_if="empty")
+    animations: [] Gltf_Animation; @Json(default, skip_serializing_if="empty")
+    cameras: [] Gltf_Camera; @Json(default, skip_serializing_if="empty")
+    extensions_used: [] string; @Json(default, skip_serializing_if="empty")
+    extensions_required: [] string; @Json(default, skip_serializing_if="empty")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // The `asset` object: the glTF `version` the file targets plus optional authoring details.
@@ -202,14 +202,14 @@ Gltf_Document :: struct @json(rename_all=camelCase) {
 // assert(asset.document.asset.version == "2.0");
 // assert(asset.document.asset.generator == "jacket");
 // ```
-Gltf_Metadata :: struct @json(rename_all=camelCase) {
+Gltf_Metadata :: struct @Json(rename_all="camelCase") {
     version: string;
-    min_version: string; @json(default,skip_serializing_if=empty)
-    generator: string; @json(default,skip_serializing_if=empty)
-    copyright: string; @json(default,skip_serializing_if=empty)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    min_version: string; @Json(default, skip_serializing_if="empty")
+    generator: string; @Json(default, skip_serializing_if="empty")
+    copyright: string; @Json(default, skip_serializing_if="empty")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A set of root nodes, by index into `nodes`.
@@ -221,11 +221,11 @@ Gltf_Metadata :: struct @json(rename_all=camelCase) {
 // scene := asset.document.scenes[0];
 // assert(scene.name == "main" && scene.nodes.count == 1 && scene.nodes[0] == 0);
 // ```
-Gltf_Scene :: struct @json(rename_all=camelCase) {
-    nodes: [] u32; @json(default,skip_serializing_if=empty)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+Gltf_Scene :: struct @Json(rename_all="camelCase") {
+    nodes: [] u32; @Json(default, skip_serializing_if="empty")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A node in the scene hierarchy: it may place a mesh, skin or camera and has either a `matrix` or
@@ -239,19 +239,19 @@ Gltf_Scene :: struct @json(rename_all=camelCase) {
 // assert(parent.translation[1] == 2 && parent.children[0] == 1);
 // assert(parent.mesh.state == .MISSING);
 // ```
-Gltf_Node :: struct @json(rename_all=camelCase) {
-    children: [] u32; @json(default,skip_serializing_if=empty)
+Gltf_Node :: struct @Json(rename_all="camelCase") {
+    children: [] u32; @Json(default, skip_serializing_if="empty")
     mesh: Json_Field(u32);
     skin: Json_Field(u32);
     camera: Json_Field(u32);
-    matrix: [] float32; @json(default,skip_serializing_if=empty)
-    rotation: [] float32; @json(default,skip_serializing_if=empty)
-    scale: [] float32; @json(default,skip_serializing_if=empty)
-    translation: [] float32; @json(default,skip_serializing_if=empty)
-    weights: [] float32; @json(default,skip_serializing_if=empty)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    matrix: [] float32; @Json(default, skip_serializing_if="empty")
+    rotation: [] float32; @Json(default, skip_serializing_if="empty")
+    scale: [] float32; @Json(default, skip_serializing_if="empty")
+    translation: [] float32; @Json(default, skip_serializing_if="empty")
+    weights: [] float32; @Json(default, skip_serializing_if="empty")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A list of primitives drawn together, with optional default morph target `weights`.
@@ -262,12 +262,12 @@ Gltf_Node :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // assert(asset.document.meshes[0].primitives.count == 1);
 // ```
-Gltf_Mesh :: struct @json(rename_all=camelCase) {
+Gltf_Mesh :: struct @Json(rename_all="camelCase") {
     primitives: [] Gltf_Primitive;
-    weights: [] float32; @json(default,skip_serializing_if=empty)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    weights: [] float32; @Json(default, skip_serializing_if="empty")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // One draw call of a mesh: vertex `attributes` by name (such as `POSITION`) to accessor index,
@@ -283,15 +283,15 @@ Gltf_Mesh :: struct @json(rename_all=camelCase) {
 // assert(found && position == 0);
 // assert(primitive.indices.state == .SET && primitive.indices.value == 1);
 // ```
-Gltf_Primitive :: struct @json(rename_all=camelCase) {
+Gltf_Primitive :: struct @Json(rename_all="camelCase") {
     attributes: Table(string, u32);
     indices: Json_Field(u32);
     material: Json_Field(u32);
-    mode: Gltf_Mode = .TRIANGLES; @json(default,as_number)
-    targets: [] Table(string, u32); @json(default,skip_serializing_if=empty)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    mode: Gltf_Mode = .TRIANGLES; @Json(default, as_number)
+    targets: [] Table(string, u32); @Json(default, skip_serializing_if="empty")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A block of binary data: `byte_length` bytes, from `uri` or from the GLB binary chunk when `uri` is
@@ -304,12 +304,12 @@ Gltf_Primitive :: struct @json(rename_all=camelCase) {
 // buffer := asset.document.buffers[0];
 // assert(buffer.byte_length == 4 && asset.buffers[0].count == 4);
 // ```
-Gltf_Buffer :: struct @json(rename_all=camelCase) {
-    uri: string; @json(default,skip_serializing_if=empty)
+Gltf_Buffer :: struct @Json(rename_all="camelCase") {
+    uri: string; @Json(default, skip_serializing_if="empty")
     byte_length: u32;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A byte range of a [Gltf_Buffer], optionally strided and tagged with its GPU `target`.
@@ -321,15 +321,15 @@ Gltf_Buffer :: struct @json(rename_all=camelCase) {
 // indices := asset.document.buffer_views[1];
 // assert(indices.byte_offset == 36 && indices.byte_length == 6);
 // ```
-Gltf_Buffer_View :: struct @json(rename_all=camelCase) {
+Gltf_Buffer_View :: struct @Json(rename_all="camelCase") {
     buffer: u32;
-    byte_offset: u32 = 0; @json(default,skip_serializing_if=zero)
+    byte_offset: u32 = 0; @Json(default, skip_serializing_if="zero")
     byte_length: u32;
     byte_stride: Json_Field(u32);
-    target: Json_Field(Gltf_Target); @json(as_number)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    target: Json_Field(Gltf_Target); @Json(as_number)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A typed view onto a buffer view: `count` elements of `type` made of `component_type`, with
@@ -342,19 +342,19 @@ Gltf_Buffer_View :: struct @json(rename_all=camelCase) {
 // accessor := asset.document.accessors[0];
 // assert(accessor.component_type == .FLOAT && accessor.type == .VEC3 && accessor.count == 3);
 // ```
-Gltf_Accessor :: struct @json(rename_all=camelCase) {
+Gltf_Accessor :: struct @Json(rename_all="camelCase") {
     buffer_view: Json_Field(u32);
-    byte_offset: u32 = 0; @json(default,skip_serializing_if=zero)
-    component_type: Gltf_Component; @json(as_number)
-    normalized: bool = false; @json(default)
+    byte_offset: u32 = 0; @Json(default, skip_serializing_if="zero")
+    component_type: Gltf_Component; @Json(as_number)
+    normalized: bool = false; @Json(default)
     count: u32;
     type: Gltf_Accessor_Type;
-    min: [] float64; @json(default,skip_serializing_if=empty)
-    max: [] float64; @json(default,skip_serializing_if=empty)
-    sparse: *Gltf_Sparse; @json(default,skip_serializing_if=null)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    min: [] float64; @Json(default, skip_serializing_if="empty")
+    max: [] float64; @Json(default, skip_serializing_if="empty")
+    sparse: *Gltf_Sparse; @Json(default, skip_serializing_if="null")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // An accessor's sparse storage: `count` replaced elements, their `indices` and new `values`.
@@ -366,13 +366,13 @@ Gltf_Accessor :: struct @json(rename_all=camelCase) {
 // sparse := asset.document.accessors[0].sparse;
 // assert(sparse != null && sparse.count == 1);
 // ```
-Gltf_Sparse :: struct @json(rename_all=camelCase) {
+Gltf_Sparse :: struct @Json(rename_all="camelCase") {
     count: u32;
     indices: Gltf_Sparse_Indices;
     values: Gltf_Sparse_Values;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // The positions replaced by a [Gltf_Sparse] accessor, read from a buffer view.
@@ -384,13 +384,13 @@ Gltf_Sparse :: struct @json(rename_all=camelCase) {
 // indices := asset.document.accessors[0].sparse.indices;
 // assert(indices.buffer_view == 0 && indices.component_type == .UNSIGNED_BYTE);
 // ```
-Gltf_Sparse_Indices :: struct @json(rename_all=camelCase) {
+Gltf_Sparse_Indices :: struct @Json(rename_all="camelCase") {
     buffer_view: u32;
-    byte_offset: u32 = 0; @json(default,skip_serializing_if=zero)
-    component_type: Gltf_Component; @json(as_number)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    byte_offset: u32 = 0; @Json(default, skip_serializing_if="zero")
+    component_type: Gltf_Component; @Json(as_number)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // The replacement elements of a [Gltf_Sparse] accessor, read from a buffer view.
@@ -402,12 +402,12 @@ Gltf_Sparse_Indices :: struct @json(rename_all=camelCase) {
 // values := asset.document.accessors[0].sparse.values;
 // assert(values.buffer_view == 1);
 // ```
-Gltf_Sparse_Values :: struct @json(rename_all=camelCase) {
+Gltf_Sparse_Values :: struct @Json(rename_all="camelCase") {
     buffer_view: u32;
-    byte_offset: u32 = 0; @json(default,skip_serializing_if=zero)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    byte_offset: u32 = 0; @Json(default, skip_serializing_if="zero")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A sampler and an image `source`, by index.
@@ -419,12 +419,12 @@ Gltf_Sparse_Values :: struct @json(rename_all=camelCase) {
 // texture := asset.document.textures[0];
 // assert(texture.sampler.state == .SET && texture.source.value == 0);
 // ```
-Gltf_Texture :: struct @json(rename_all=camelCase) {
+Gltf_Texture :: struct @Json(rename_all="camelCase") {
     sampler: Json_Field(u32);
     source: Json_Field(u32);
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // Image data from a `uri` or from a buffer view, in which case `mime_type` must be `image/png` or
@@ -437,13 +437,13 @@ Gltf_Texture :: struct @json(rename_all=camelCase) {
 // image := asset.document.images[0];
 // assert(image.uri == "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="); // URIs are kept as written
 // ```
-Gltf_Image :: struct @json(rename_all=camelCase) {
-    uri: string; @json(default,skip_serializing_if=empty)
-    mime_type: string; @json(default,skip_serializing_if=empty)
+Gltf_Image :: struct @Json(rename_all="camelCase") {
+    uri: string; @Json(default, skip_serializing_if="empty")
+    mime_type: string; @Json(default, skip_serializing_if="empty")
     buffer_view: Json_Field(u32);
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // How a texture is filtered and wrapped.
@@ -455,14 +455,14 @@ Gltf_Image :: struct @json(rename_all=camelCase) {
 // sampler := asset.document.samplers[0];
 // assert(sampler.wrap_s == .CLAMP_TO_EDGE);
 // ```
-Gltf_Sampler :: struct @json(rename_all=camelCase) {
-    mag_filter: Json_Field(Gltf_Filter); @json(as_number)
-    min_filter: Json_Field(Gltf_Filter); @json(as_number)
-    wrap_s: Gltf_Wrap = .REPEAT; @json(default,as_number)
-    wrap_t: Gltf_Wrap = .REPEAT; @json(default,as_number)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+Gltf_Sampler :: struct @Json(rename_all="camelCase") {
+    mag_filter: Json_Field(Gltf_Filter); @Json(as_number)
+    min_filter: Json_Field(Gltf_Filter); @Json(as_number)
+    wrap_s: Gltf_Wrap = .REPEAT; @Json(default, as_number)
+    wrap_t: Gltf_Wrap = .REPEAT; @Json(default, as_number)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A texture reference from a material: the texture `index`, the UV set `tex_coord`, and the `scale`
@@ -475,14 +475,14 @@ Gltf_Sampler :: struct @json(rename_all=camelCase) {
 // info := asset.document.materials[0].pbr_metallic_roughness.base_color_texture;
 // assert(info.index == 0 && info.tex_coord == 0);
 // ```
-Gltf_Texture_Info :: struct @json(rename_all=camelCase) {
+Gltf_Texture_Info :: struct @Json(rename_all="camelCase") {
     index: u32;
-    tex_coord: u32 = 0; @json(default)
-    scale: float32 = 1.0; @json(default)
-    strength: float32 = 1.0; @json(default)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    tex_coord: u32 = 0; @Json(default)
+    scale: float32 = 1.0; @Json(default)
+    strength: float32 = 1.0; @Json(default)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // The metallic-roughness parameters of a [Gltf_Material]: base color, metalness and roughness, with
@@ -495,15 +495,15 @@ Gltf_Texture_Info :: struct @json(rename_all=camelCase) {
 // pbr := asset.document.materials[0].pbr_metallic_roughness;
 // assert(pbr.metallic_factor == 0.5 && pbr.roughness_factor == 1.0);
 // ```
-Gltf_Pbr :: struct @json(rename_all=camelCase) {
-    base_color_factor: [4] float32 = .[1, 1, 1, 1]; @json(default)
-    base_color_texture: *Gltf_Texture_Info; @json(default,skip_serializing_if=null)
-    metallic_factor: float32 = 1.0; @json(default)
-    roughness_factor: float32 = 1.0; @json(default)
-    metallic_roughness_texture: *Gltf_Texture_Info; @json(default,skip_serializing_if=null)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+Gltf_Pbr :: struct @Json(rename_all="camelCase") {
+    base_color_factor: [4] float32 = .[1, 1, 1, 1]; @Json(default)
+    base_color_texture: *Gltf_Texture_Info; @Json(default, skip_serializing_if="null")
+    metallic_factor: float32 = 1.0; @Json(default)
+    roughness_factor: float32 = 1.0; @Json(default)
+    metallic_roughness_texture: *Gltf_Texture_Info; @Json(default, skip_serializing_if="null")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // How a surface looks: PBR parameters, normal, occlusion and emissive inputs, and alpha handling.
@@ -515,18 +515,18 @@ Gltf_Pbr :: struct @json(rename_all=camelCase) {
 // material := asset.document.materials[0];
 // assert(material.alpha_mode == .BLEND && !material.double_sided);
 // ```
-Gltf_Material :: struct @json(rename_all=camelCase) {
-    pbr_metallic_roughness: *Gltf_Pbr; @json(default,skip_serializing_if=null)
-    normal_texture: *Gltf_Texture_Info; @json(default,skip_serializing_if=null)
-    occlusion_texture: *Gltf_Texture_Info; @json(default,skip_serializing_if=null)
-    emissive_texture: *Gltf_Texture_Info; @json(default,skip_serializing_if=null)
-    emissive_factor: [3] float32 = .[0, 0, 0]; @json(default)
-    alpha_mode: Gltf_Alpha_Mode = .OPAQUE; @json(default)
-    alpha_cutoff: float32 = 0.5; @json(default)
-    double_sided: bool = false; @json(default)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+Gltf_Material :: struct @Json(rename_all="camelCase") {
+    pbr_metallic_roughness: *Gltf_Pbr; @Json(default, skip_serializing_if="null")
+    normal_texture: *Gltf_Texture_Info; @Json(default, skip_serializing_if="null")
+    occlusion_texture: *Gltf_Texture_Info; @Json(default, skip_serializing_if="null")
+    emissive_texture: *Gltf_Texture_Info; @Json(default, skip_serializing_if="null")
+    emissive_factor: [3] float32 = .[0, 0, 0]; @Json(default)
+    alpha_mode: Gltf_Alpha_Mode = .OPAQUE; @Json(default)
+    alpha_cutoff: float32 = 0.5; @Json(default)
+    double_sided: bool = false; @Json(default)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // The joints that deform a mesh: the joint node indices, the optional `skeleton` root and inverse
@@ -539,13 +539,13 @@ Gltf_Material :: struct @json(rename_all=camelCase) {
 // skin := asset.document.skins[0];
 // assert(skin.joints.count == 1 && skin.joints[0] == 1);
 // ```
-Gltf_Skin :: struct @json(rename_all=camelCase) {
+Gltf_Skin :: struct @Json(rename_all="camelCase") {
     inverse_bind_matrices: Json_Field(u32);
     skeleton: Json_Field(u32);
     joints: [] u32;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // Keyframed motion: `channels` that connect `samplers` to node properties.
@@ -557,12 +557,12 @@ Gltf_Skin :: struct @json(rename_all=camelCase) {
 // animation := asset.document.animations[0];
 // assert(animation.channels.count == 1 && animation.samplers.count == 1);
 // ```
-Gltf_Animation :: struct @json(rename_all=camelCase) {
+Gltf_Animation :: struct @Json(rename_all="camelCase") {
     channels: [] Gltf_Channel;
     samplers: [] Gltf_Animation_Sampler;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // Connects the animation sampler at index `sampler` to the property in `target`.
@@ -574,12 +574,12 @@ Gltf_Animation :: struct @json(rename_all=camelCase) {
 // channel := asset.document.animations[0].channels[0];
 // assert(channel.sampler == 0 && channel.target.node.value == 0);
 // ```
-Gltf_Channel :: struct @json(rename_all=camelCase) {
+Gltf_Channel :: struct @Json(rename_all="camelCase") {
     sampler: u32;
     target: Gltf_Animation_Target;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // The node and property (`path`) an animation channel writes.
@@ -591,12 +591,12 @@ Gltf_Channel :: struct @json(rename_all=camelCase) {
 // target := asset.document.animations[0].channels[0].target;
 // assert(target.path == .TRANSLATION);
 // ```
-Gltf_Animation_Target :: struct @json(rename_all=camelCase) {
+Gltf_Animation_Target :: struct @Json(rename_all="camelCase") {
     node: Json_Field(u32);
-    path: Gltf_Path; @json(rename_all=lowercase)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    path: Gltf_Path; @Json(rename_all="lowercase")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // Keyframes: the accessor of times (`input`), the accessor of values (`output`) and the
@@ -609,13 +609,13 @@ Gltf_Animation_Target :: struct @json(rename_all=camelCase) {
 // sampler := asset.document.animations[0].samplers[0];
 // assert(sampler.input == 0 && sampler.output == 1);
 // ```
-Gltf_Animation_Sampler :: struct @json(rename_all=camelCase) {
+Gltf_Animation_Sampler :: struct @Json(rename_all="camelCase") {
     input: u32;
     output: u32;
-    interpolation: Gltf_Interpolation = .LINEAR; @json(default)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    interpolation: Gltf_Interpolation = .LINEAR; @Json(default)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A camera, with the projection for its `type` filled in.
@@ -627,13 +627,13 @@ Gltf_Animation_Sampler :: struct @json(rename_all=camelCase) {
 // camera := asset.document.cameras[0];
 // assert(camera.type == .PERSPECTIVE && camera.perspective != null);
 // ```
-Gltf_Camera :: struct @json(rename_all=camelCase) {
-    type: Gltf_Camera_Type; @json(rename_all=lowercase)
-    perspective: *Gltf_Perspective; @json(default,skip_serializing_if=null)
-    orthographic: *Gltf_Orthographic; @json(default,skip_serializing_if=null)
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+Gltf_Camera :: struct @Json(rename_all="camelCase") {
+    type: Gltf_Camera_Type; @Json(rename_all="lowercase")
+    perspective: *Gltf_Perspective; @Json(default, skip_serializing_if="null")
+    orthographic: *Gltf_Orthographic; @Json(default, skip_serializing_if="null")
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // A perspective projection; a missing `zfar` means an infinite far plane.
@@ -645,14 +645,14 @@ Gltf_Camera :: struct @json(rename_all=camelCase) {
 // perspective := asset.document.cameras[0].perspective;
 // assert(perspective.yfov == 0.8 && perspective.zfar.state == .MISSING); // an infinite far plane
 // ```
-Gltf_Perspective :: struct @json(rename_all=camelCase) {
+Gltf_Perspective :: struct @Json(rename_all="camelCase") {
     aspect_ratio: Json_Field(float32);
     yfov: float32;
     zfar: Json_Field(float32);
     znear: float32;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }
 
 // An orthographic projection with half-widths `xmag` and `ymag`.
@@ -664,12 +664,12 @@ Gltf_Perspective :: struct @json(rename_all=camelCase) {
 // box := asset.document.cameras[0].orthographic;
 // assert(box.xmag == 2 && box.zfar == 10);
 // ```
-Gltf_Orthographic :: struct @json(rename_all=camelCase) {
+Gltf_Orthographic :: struct @Json(rename_all="camelCase") {
     xmag: float32;
     ymag: float32;
     zfar: float32;
     znear: float32;
-    name: string; @json(default,skip_serializing_if=empty)
-    extensions: Json_Value; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    name: string; @Json(default, skip_serializing_if="empty")
+    extensions: Json_Value; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 }

@@ -1,9 +1,9 @@
-// test: compile_fail("Csv: invalid escape in a quoted @csv option value")
+// test: compile_fail("unknown string escape")
 #import "Basic";
 #import "Extensions/Csv";
 
 Row :: struct {
-    name: string; @csv(name="a\q")
+    name: string; @Csv(name="a\q")
 }
 
 main :: () {

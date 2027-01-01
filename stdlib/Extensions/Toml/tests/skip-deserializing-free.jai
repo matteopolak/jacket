@@ -6,9 +6,9 @@
 // is not decoded either, yet the decoder fills it and `free_toml` still releases it.
 Doc :: struct {
     name: string;
-    cache: string; @toml(skip_deserializing)
-    kept: [..] int; @toml(skip)
-    extra: [..] Toml_Unknown; @toml(unknown)
+    cache: string; @Toml(skip_deserializing)
+    kept: [..] int; @Toml(skip)
+    extra: [..] Toml_Unknown; @Toml(unknown)
 }
 
 main :: () {

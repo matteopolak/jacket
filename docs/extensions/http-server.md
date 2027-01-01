@@ -73,7 +73,7 @@ Middleware is a procedure `(request, next) -> Response` added with `use`, which 
 #import "Basic";
 #import "Extensions/Http";
 
-Search :: struct @json(default) { q: string; limit := 10; }
+Search :: struct @Json(default) { q: string; limit := 10; }
 
 require_token :: (request: *Request, next: Next) -> Response {
     token, found := header(request, "Authorization");

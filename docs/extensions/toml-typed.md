@@ -9,8 +9,8 @@
 
 Server :: struct {
     host: string;
-    port: int; @toml(default)
-    tags: [..] string; @toml(default)
+    port: int; @Toml(default)
+    tags: [..] string; @Toml(default)
 }
 
 Config :: struct {
@@ -58,24 +58,24 @@ TYPE $["port"]
 
 Integers are range-checked and floats accept integers; `bool`, `string`, `Toml_Datetime`, structs, pointers (null when the key is absent) and `[..] T`, `[] T` and `[N] T` work, enums by name (or `as_number`), and unions don't. An array of tables goes into a `[..]`, `[]` or `[N]` of structs, a `[]` being grown in place so it must start empty and an `[N]` needing exactly `N` headers or an inline array of `N`.
 
-`Table(string, V)` from `Hash_Table` takes a table, its keys coming from inline tables, dotted keys and `[a.key]` headers, with `V` anything listed here including structs, arrays of tables (`[[a.key]]`) and tables; keys are copied and freed with it. `as_number`, `range=`, `message=` and `rename_all=` apply to every value, nested ones included, other options to the field, and the values' own struct notes still apply.
+`Table(string, V)` from `Hash_Table` takes a table, its keys coming from inline tables, dotted keys and `[a.key]` headers, with `V` anything listed here including structs, arrays of tables (`[[a.key]]`) and tables; keys are copied and freed with it. `as_number`, `range`, `message` and `rename_all` apply to every value, nested ones included, other options to the field, and the values' own struct notes still apply.
 
 `Toml_Value` takes any value of any shape, such as `extra = { a = 1, b = [1, 'x'] }` or a table made of `[extra.sub]` and `[[extra.list]]` headers, as an untyped tree the target owns and nothing points into the input; `get` and `to_toml` work on it and `free_toml(*value)` releases it. `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` work for a whole document, `[..] Toml_Value` also takes `[[x]]` headers (written back as an inline array) and `*Toml_Value` reads all of the same, headers included, staying null when the key is absent.
 
 ## Field options
 
-`@toml(...)` follows a member (`port: int; @toml(default)`) or a struct (`struct @toml(default) {`).
+`@Toml(...)` follows a member (`port: int; @Toml(default)`) or a struct (`struct @Toml(default) {`). It is one [`Reflect`](reflect.md#the-note-format) note, as in `@Toml(default, range(1, 16))`.
 
 | Option | Where | Effect |
 | --- | --- | --- |
-| `rename=key`, `alias=key` | field | key in the file; extra accepted keys |
-| `rename_all=rule` | struct, enum field | `lowercase`, `UPPERCASE`, `camelCase`, `PascalCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `kebab-case`, `SCREAMING-KEBAB-CASE`; enum names are `snake_case` otherwise |
+| `rename="key"`, `alias("key")` | field | key in the file; extra accepted keys |
+| `rename_all="rule"` | struct, enum field | `lowercase`, `UPPERCASE`, `camelCase`, `PascalCase`, `snake_case`, `SCREAMING_SNAKE_CASE`, `kebab-case`, `SCREAMING-KEBAB-CASE`; enum names are `snake_case` otherwise |
 | `default` | field, struct | not required, the declared initializer stays |
 | `skip`, `skip_serializing`, `skip_deserializing` | field | ignored in both or one direction |
-| `skip_serializing_if=empty\|zero\|null` | field | omitted when true |
+| `skip_serializing_if="empty"` (or `"zero"`, `"null"`) | field | omitted when true |
 | `flatten` | struct field | its keys appear in the parent table |
-| `range=lo..hi` | integer field or table of integers | narrower bounds than the type |
-| `message="..."` | field | static text for type and range errors, `~` standing for a space |
+| `range(lo, hi)` | integer field or table of integers | narrower bounds than the type |
+| `message="..."` | field | static text for type and range errors |
 | `as_number` | enum field | read and written as the integer |
 | `unknown` | `[..] Toml_Unknown` field | collects ignored keys: dotted `path`, statement `start`/`end`, assignment `value` offset and `header` |
 | `deny_unknown_fields` | struct | unknown keys are `.TYPE` errors (`Toml_Options.deny_unknown_fields` for every struct) |

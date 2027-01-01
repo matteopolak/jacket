@@ -11,7 +11,7 @@
 //| #scope_export
 //| Ping :: struct {
 //| id: u64;
-//| proto_extra: *proto_r.Message_Extra; @json(skip)
+//| proto_extra: *proto_r.Message_Extra; @Json(skip)
 //| proto_size :: (v: *Ping, c: *[..] u32) -> s64 {
 //| slot := c.count;
 //| proto_b.array_add(c, 0);

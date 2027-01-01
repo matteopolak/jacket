@@ -15,14 +15,14 @@ Site_View :: struct {
     groups: [] string;
     nav: [] Nav_Category;
     index: Page_View;
-    not_found: *Page_View; @json(default)
-    css_url: string; @json(default)
-    script_url: string; @json(default)
-    categories_url: string; @json(default)
-    early_js: string; @json(default)
-    playground_css_url: string; @json(default)
-    playground_script_url: string; @json(default)
-    icons_url: string; @json(default)
+    not_found: *Page_View; @Json(default)
+    css_url: string; @Json(default)
+    script_url: string; @Json(default)
+    categories_url: string; @Json(default)
+    early_js: string; @Json(default)
+    playground_css_url: string; @Json(default)
+    playground_script_url: string; @Json(default)
+    icons_url: string; @Json(default)
     footer_version: string;
     module_files: [] string;
     guide_files: [] string;
@@ -72,13 +72,13 @@ Page_Head :: struct {
 Page_View :: struct {
     title: string;
     head: Page_Head;
-    not_found: bool; @json(default)
+    not_found: bool; @Json(default)
     description: string;
     path: string;
     side_label: string;
-    sidebar: Sidebar; @json(tag=kind,tags=modules,item)
-    outline: [] Outline; @json(tag=kind,tags=heading,items)
-    content: Content; @json(tag=kind,tags=index,module,item,guide,playground)
+    sidebar: Sidebar; @Json(tag="kind", tags("modules", "item"))
+    outline: [] Outline; @Json(tag="kind", tags("heading", "items"))
+    content: Content; @Json(tag="kind", tags("index", "module", "item", "guide", "playground"))
 }
 
 Sidebar_Modules :: struct {
@@ -116,7 +116,7 @@ Nav_Link :: struct {
     depth: int;
     current: bool;
     experimental: bool;
-    generated: bool; @json(default)
+    generated: bool; @Json(default)
 }
 
 Platform :: struct {
@@ -134,7 +134,7 @@ Content_Module :: struct {
     since: string;
     import: string;
     implicit: bool;
-    docs: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
+    docs: [] Doc_Segment; @Json(tag="kind", tags("html", "example", "code", "group", "compare"))
     parameters: [] Definition;
     sections: [] Section;
 }
@@ -144,7 +144,7 @@ Content_Item :: struct {
     platforms: [] Platform;
     title: Title;
     summary_html: string;
-    docs: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
+    docs: [] Doc_Segment; @Json(tag="kind", tags("html", "example", "code", "group", "compare"))
     overloads: [] Overload_View;
     private: bool;
     declaration_html: string;
@@ -160,14 +160,14 @@ Variant_View :: struct {
     label: string;
     declaration_html: string;
     value_html: string;
-    docs: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
+    docs: [] Doc_Segment; @Json(tag="kind", tags("html", "example", "code", "group", "compare"))
     members_label: string;
     members: [] Definition;
 }
 
 Content_Guide :: struct {
     crumbs: [] Crumb;
-    segments: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
+    segments: [] Doc_Segment; @Json(tag="kind", tags("html", "example", "code", "group", "compare"))
     prev: *Link;
     next: *Link;
 }
@@ -197,7 +197,7 @@ Title :: struct {
     kind: string;
     procedure: bool;
     foreign: bool;
-    generated: bool; @json(default)
+    generated: bool; @Json(default)
     category: *Badge;
     experimental: bool;
     overloads: *int;
@@ -231,7 +231,7 @@ Row :: struct {
     href: string;
     kind_badge: string;
     foreign: bool;
-    generated: bool; @json(default)
+    generated: bool; @Json(default)
     experimental: bool;
     overloads: *int;
     platforms: [] string;
@@ -257,9 +257,9 @@ Overload_View :: struct {
     label: *string;
     card: bool;
     signature_html: string;
-    prose: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
+    prose: [] Doc_Segment; @Json(tag="kind", tags("html", "example", "code", "group", "compare"))
     notes: [] Definition;
-    examples: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
+    examples: [] Doc_Segment; @Json(tag="kind", tags("html", "example", "code", "group", "compare"))
 }
 
 DocSegment_Html :: struct {
@@ -300,15 +300,15 @@ Example :: struct {
     id: *string;
     note: *string;
     playground_url: *string;
-    output_label: string; @json(default)
-    output_html: string; @json(default)
-    output_failed: bool; @json(default)
-    gutter: string; @json(default)
-    lone: bool; @json(default)
-    marks: string; @json(default)
-    first: int; @json(default)
-    above: int; @json(default)
-    below: int; @json(default)
+    output_label: string; @Json(default)
+    output_html: string; @Json(default)
+    output_failed: bool; @Json(default)
+    gutter: string; @Json(default)
+    lone: bool; @Json(default)
+    marks: string; @Json(default)
+    first: int; @Json(default)
+    above: int; @Json(default)
+    below: int; @Json(default)
 }
 
 Outline_Heading :: struct {

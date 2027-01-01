@@ -28,34 +28,34 @@ Shape :: Variant(Circle, Rect);
 
 Scalar :: Variant(s64, string, Color);
 
-Strict :: struct @json(deny_unknown_fields) {
+Strict :: struct @Json(deny_unknown_fields) {
     id: s32;
 }
 
-Doc :: struct @json(rename_all=camelCase) {
+Doc :: struct @Json(rename_all="camelCase") {
     id: u8;
-    ratio: float32 = 1; @json(default)
+    ratio: float32 = 1; @Json(default)
     name: string;
-    flag: bool; @json(default)
-    color: Color; @json(default)
-    point: Point; @json(default)
-    tags: [] string; @json(default)
-    coords: [3] float32; @json(default)
-    list: [..] Point; @json(default)
-    note: *Point; @json(default,skip_serializing_if=null)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+    flag: bool; @Json(default)
+    color: Color; @Json(default)
+    point: Point; @Json(default)
+    tags: [] string; @Json(default)
+    coords: [3] float32; @Json(default)
+    list: [..] Point; @Json(default)
+    note: *Point; @Json(default, skip_serializing_if="null")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
     maybe: Json_Field(s32);
-    counts: Table(string, s32); @json(default)
-    shape: Shape; @json(default)
-    scalar: Scalar; @json(default)
-    strict: Strict; @json(default)
-    start_index: s32 = 4; @json(default,alias=first)
+    counts: Table(string, s32); @Json(default)
+    shape: Shape; @Json(default)
+    scalar: Scalar; @Json(default)
+    strict: Strict; @Json(default)
+    start_index: s32 = 4; @Json(default, alias("first"))
 }
 
 // A list of nodes that nests as deep as its text does.
 Chain :: struct {
     value: s32;
-    next: *Chain; @json(default,skip_serializing_if=null)
+    next: *Chain; @Json(default, skip_serializing_if="null")
 }
 
 Flags :: enum_flags u8 {
@@ -64,12 +64,12 @@ Flags :: enum_flags u8 {
     C;
 }
 
-Notes :: struct @json(rename_all=camelCase) {
-    tags: [] string; @json(default,skip_serializing_if=empty)
-    flags: Flags; @json(default)
-    odd_name: s32; @json(default,rename=strange)
-    price: s64; @json(with=dollars)
-    extras: Json_Value; @json(default,skip_serializing_if=null)
+Notes :: struct @Json(rename_all="camelCase") {
+    tags: [] string; @Json(default, skip_serializing_if="empty")
+    flags: Flags; @Json(default)
+    odd_name: s32; @Json(default, rename="strange")
+    price: s64; @Json(with="dollars")
+    extras: Json_Value; @Json(default, skip_serializing_if="null")
 
     dollars_encode :: (w: *Json_Writer, value: *s64) {
         json_write_float64(w, cast(float64) value.* / 100.0);

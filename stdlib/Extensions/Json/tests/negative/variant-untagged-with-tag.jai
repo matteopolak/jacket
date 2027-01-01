@@ -1,4 +1,4 @@
-// test: compile_fail("Json: Doc.shape: `untagged` cannot be combined with `tag=` or `content=`")
+// test: compile_fail("Json: Doc.shape: `untagged` cannot be combined with `tag` or `content`")
 #import "Basic";
 #import "Extensions/Json";
 #import "Extensions/Variant";
@@ -13,7 +13,7 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Rect); @json(untagged,tag=kind)
+    shape: Variant(Circle, Rect); @Json(untagged, tag="kind")
 }
 
 main :: () {

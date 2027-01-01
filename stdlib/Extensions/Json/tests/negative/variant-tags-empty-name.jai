@@ -1,4 +1,4 @@
-// test: compile_fail("Json: Doc.shape: `tags=` has an empty tag name")
+// test: compile_fail("Json: Doc.shape: `tags` needs the tag of each case")
 #import "Basic";
 #import "Extensions/Json";
 #import "Extensions/Variant";
@@ -13,7 +13,7 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Rect); @json(tags=a,,b)
+    shape: Variant(Circle, Rect); @Json(tags("a", "", "b"))
 }
 
 main :: () {

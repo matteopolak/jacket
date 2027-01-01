@@ -6,18 +6,18 @@
 // value, and arrays of tables, fixed-size or of Toml_Value, take `[[x]]` headers. Every path frees what it allocated.
 Server :: struct {
     host: string;
-    port: int; @toml(default)
+    port: int; @Toml(default)
 }
 
 Config :: struct {
-    scores: Table(string, int); @toml(default)
-    inline: Table(string, int); @toml(default)
-    servers: Table(string, Server); @toml(default)
-    groups: Table(string, [..] Server); @toml(default)
-    nested: Table(string, Table(string, string)); @toml(default)
-    extra: Toml_Value; @toml(default)
-    pair: [2] Server; @toml(default)
-    rows: [..] Toml_Value; @toml(default)
+    scores: Table(string, int); @Toml(default)
+    inline: Table(string, int); @Toml(default)
+    servers: Table(string, Server); @Toml(default)
+    groups: Table(string, [..] Server); @Toml(default)
+    nested: Table(string, Table(string, string)); @Toml(default)
+    extra: Toml_Value; @Toml(default)
+    pair: [2] Server; @Toml(default)
+    rows: [..] Toml_Value; @Toml(default)
 }
 
 Stats :: struct {
@@ -225,9 +225,9 @@ value_arrays :: () {
 // An untyped field, map entry or optional value is whatever the document says it is, so a
 // header can also make it an array of tables.
 Untyped :: struct {
-    extra: Toml_Value; @toml(default)
+    extra: Toml_Value; @Toml(default)
     maybe: *Toml_Value;
-    others: Table(string, Toml_Value); @toml(default)
+    others: Table(string, Toml_Value); @Toml(default)
 }
 
 untyped_tables :: () {

@@ -3,7 +3,7 @@
 // generator's import, and `BINDINGS_OS`, the system the declarations are for.
 
 // How one module is generated. A path starts with the name of the pin it is in: `lz4/lib/lz4.h`.
-Module :: struct @json(default, deny_unknown_fields) {
+Module :: struct @Json(default, deny_unknown_fields) {
     name: string;
     headers: [] string;
     includes: [] string;
@@ -199,31 +199,31 @@ Module :: struct @json(default, deny_unknown_fields) {
 }
 
 // The methods of one Objective-C class that a module binds (`Module.objc_methods`).
-Objc_Methods :: struct @json(default, deny_unknown_fields) {
+Objc_Methods :: struct @Json(default, deny_unknown_fields) {
     class: string;
     selectors: [] string;
 }
 
 // One struct of the functions a program looks up (`procedure_tables`).
-Procedure_Table :: struct @json(default, deny_unknown_fields) {
+Procedure_Table :: struct @Json(default, deny_unknown_fields) {
     name: string;
     sections: [] string;
 }
 
 // The types of one function-like macro, as `function_like_macro_types` takes them.
-Macro_Types :: struct @json(default, deny_unknown_fields) {
+Macro_Types :: struct @Json(default, deny_unknown_fields) {
     name: string;
     parameters: [] string;
     result: string;
 }
 
 // A set of top-level declarations that are written to a file of their own.
-Typedef_From :: struct @json(default, deny_unknown_fields) {
+Typedef_From :: struct @Json(default, deny_unknown_fields) {
     name: string;
     from: [] string;
 }
 
-Output_Group :: struct @json(default, deny_unknown_fields) {
+Output_Group :: struct @Json(default, deny_unknown_fields) {
     name: string;
     // Selects the functions declared at file scope.
     functions: bool;

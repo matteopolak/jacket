@@ -161,7 +161,7 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         append(b, "];\n");
     }
 
-    append(b, "proto_extra: *proto_r.Message_Extra; @json(skip)\n");
+    append(b, "proto_extra: *proto_r.Message_Extra; @Json(skip)\n");
     proto_emit_json_support(s, b, node);
     proto_emit_size(s, b, node);
     proto_emit_encode(s, b, node);
@@ -642,7 +642,7 @@ proto_emit_field_notes :: (b: *String_Builder, f: *proto_Field) {
 
     if f.has_json_name {
         // Quote the whole note so arbitrary json_name text cannot become Jai source.
-        note := proto_schema_format("json(rename=%)", proto_quote(f.json_name, true));
+        note := proto_schema_format("Json(rename=%)", proto_quote(f.json_name, true));
         proto_emit(b, " @%", proto_quote(note));
     }
 }

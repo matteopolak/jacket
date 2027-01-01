@@ -8,7 +8,7 @@ Doc :: struct {
     contact: Variant(struct {
         email: string;
         phone: string;
-    }); @json(untagged)
+    }); @Json(untagged)
 }
 
 main :: () {

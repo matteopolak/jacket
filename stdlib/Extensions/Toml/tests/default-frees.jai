@@ -8,26 +8,26 @@
 #import "Extensions/Toml";
 CT :: #import "Extensions/Testing";
 
-Fixed :: struct @toml(default) {
+Fixed :: struct @Toml(default) {
     names: [2] string = .["a", "b"];
     n: int;
 }
 
 Required :: struct {
     names: [2] string = .["a", "b"];
-    @toml(default) n: int;
+    @Toml(default) n: int;
 }
 
-Inner :: struct @toml(default) {
+Inner :: struct @Toml(default) {
     name := "guest";
 }
 
-Elements :: struct @toml(default) {
+Elements :: struct @Toml(default) {
     inners: [2] Inner = .[.{ name = "x" }, .{ name = "y" }];
     n: int;
 }
 
-Tree :: struct @toml(default) {
+Tree :: struct @Toml(default) {
     extra: Toml_Value = .{ kind = .STRING, text = "literal" };
     n: int;
 }

@@ -8,7 +8,7 @@
 #import "Extensions/Json";
 CT :: #import "Extensions/Testing";
 
-Fixed :: struct @json(default) {
+Fixed :: struct @Json(default) {
     names: [2] string = .["a", "b"];
     n: int;
 }
@@ -17,37 +17,37 @@ Required :: struct {
     names: [2] string = .["a", "b"];
 }
 
-Inner :: struct @json(default) {
+Inner :: struct @Json(default) {
     name := "guest";
 }
 
-Outer :: struct @json(default) {
+Outer :: struct @Json(default) {
     inner: Inner = .{ name = "other" };
     n: int;
 }
 
-Elements :: struct @json(default) {
+Elements :: struct @Json(default) {
     inners: [2] Inner = .[.{ name = "x" }, .{ name = "y" }];
     n: int;
 }
 
-Middle :: struct @json(default) {
+Middle :: struct @Json(default) {
     deeper: Inner;
     n: int;
 }
 
 // Only the outer struct knows that `middle.deeper.name` starts as "deep".
-Deep :: struct @json(default) {
+Deep :: struct @Json(default) {
     middle: Middle = .{ deeper = .{ name = "deep" } };
     n: int;
 }
 
-Field :: struct @json(default) {
+Field :: struct @Json(default) {
     nick: Json_Field(string) = .{ state = .SET, value = "anon" };
     n: int;
 }
 
-Tree :: struct @json(default) {
+Tree :: struct @Json(default) {
     extra: Json_Value = .{ kind = .STRING, text = "literal" };
     n: int;
 }

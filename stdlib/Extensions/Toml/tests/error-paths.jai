@@ -4,16 +4,16 @@
 // An error inside `[[x]]` names the element: `$["items"][1]["name"]`.
 Point :: struct {
     x: int;
-    y: int; @toml(default)
+    y: int; @Toml(default)
 }
 
 Item :: struct {
     name: string;
-    points: [..] Point; @toml(default)
+    points: [..] Point; @Toml(default)
 }
 
 Config :: struct {
-    items: [..] Item; @toml(default)
+    items: [..] Item; @Toml(default)
 }
 
 check :: (text: string, kind: Toml_Error_Kind, path: string) {

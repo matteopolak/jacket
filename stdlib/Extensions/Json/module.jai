@@ -1,14 +1,14 @@
 // JSON to and from your own types. [to_json] encodes a value and [from_json] decodes text into a
 // type; both are generated from the type at compile time. When the shape is not known, decode
-// into a [Json_Value] instead. Behaviour per field is set with `@json(...)` notes.
+// into a [Json_Value] instead. Behaviour per field is set with `@Json(...)` notes.
 //
 // ```jai
 // #import "Extensions/Json";
 //
-// User :: struct @json(rename_all=camelCase) {
+// User :: struct @Json(rename_all="camelCase") {
 //     id: int;
 //     display_name: string; // "displayName"
-//     email: string; @json(skip_serializing_if=empty)
+//     email: string; @Json(skip_serializing_if="empty")
 //     tags: [..] string;
 // }
 //
@@ -97,7 +97,7 @@ Json_Options :: struct {
     max_depth := 256; // nesting of arrays and objects
     max_size := 1 << 30; // bytes of text
 
-    // Every struct denies unknown keys, as if it had `@json(deny_unknown_fields)`. A struct's own
+    // Every struct denies unknown keys, as if it had `@Json(deny_unknown_fields)`. A struct's own
     // note still denies when this is false.
     deny_unknown_fields := false;
 
@@ -575,7 +575,7 @@ free_json :: (value: *$T) {
 //
 // ```jai
 // Price :: struct {
-//     cents: s64; @json(with=dollars)
+//     cents: s64; @Json(with="dollars")
 //
 //     dollars_encode :: (w: *Json_Writer, value: *s64) {
 //         json_write_float64(w, cast(float64) value.* / 100.0);
@@ -603,7 +603,7 @@ json_encode :: (w: *Json_Writer, value: *$T) {
 //
 // ```jai
 // Price :: struct {
-//     cents: s64; @json(with=dollars)
+//     cents: s64; @Json(with="dollars")
 //
 //     dollars_encode :: (w: *Json_Writer, value: *s64) {
 //         json_write_float64(w, cast(float64) value.* / 100.0);
@@ -692,6 +692,7 @@ index_counters: Json_Index_Stats;
 #import "Basic";
 #import "String";
 #import "Compiler";
+Reflect :: #import "Extensions/Reflect";
 #import "Hash_Table";
 #import "Extensions/SIMD";
 Text :: #import "Extensions/Text";

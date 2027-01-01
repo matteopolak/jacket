@@ -184,6 +184,7 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf
 #scope_module
 
 Json :: #import "Extensions/Json";
+Reflect :: #import "Extensions/Reflect";
 
 // The first required field missing from a message read as JSON or text, or no error.
 check_required :: (value: *$T) -> Protobuf_Error {
@@ -1816,6 +1817,11 @@ json_jai_literal :: (text: string, quoted: bool) -> string {
     return builder_to_string(*b);
 }
 
+// The one argument of `@Json(...)` a protobuf type reads.
+Proto_Json_Note :: struct {
+    rename: string;
+} @Note("Json")
+
 json_plan_member :: (plan: *[..] Json_Plan, member: *Type_Info_Struct_Member, access: string) {
     p: Json_Plan;
     p.access = access;
@@ -1845,11 +1851,13 @@ json_plan_member :: (plan: *[..] Json_Plan, member: *Type_Info_Struct_Member, ac
 
             append(*b, "]");
             p.names = builder_to_string(*b);
-        } else if begins_with(it, "json(rename=") && ends_with(it, ")") {
-            decoded, error := Json.from_json(string, slice(it, 12, it.count - 13));
-            if error.kind == .NONE rename = decoded;
         }
     }
+
+    // A schema's `json_name` arrives as `@Json(rename="...")`.
+    json_note := Reflect.read_note(member.notes, Proto_Json_Note,, temp);
+
+    for json_note.given if it == "rename" rename = json_note.value.rename;
 
     if flags.count p.flags = tprint("Json_Flags%", join(..flags, " | ",, temp));
 

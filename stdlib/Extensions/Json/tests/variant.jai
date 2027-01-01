@@ -129,10 +129,10 @@ scalars :: () {
 }
 
 Holder :: struct {
-    internal: Shape; @json(tag=kind)
-    adjacent: Shape; @json(tag=t,content=c)
-    untagged: Shape; @json(untagged)
-    named: Shape; @json(tags=circle,rect,none)
+    internal: Shape; @Json(tag="kind")
+    adjacent: Shape; @Json(tag="t", content="c")
+    untagged: Shape; @Json(untagged)
+    named: Shape; @Json(tags("circle", "rect", "none"))
     plain: Shape;
 }
 
@@ -178,21 +178,21 @@ orders :: () {
 }
 
 Holder_Internal :: struct {
-    shape: Shape; @json(tag=kind)
+    shape: Shape; @Json(tag="kind")
 }
 
 Holder_Adjacent :: struct {
-    shape: Shape; @json(tag=t,content=c)
+    shape: Shape; @Json(tag="t", content="c")
 }
 
 Holder_Untagged :: struct {
-    shape: Shape; @json(untagged)
+    shape: Shape; @Json(untagged)
 }
 
-Snake_Holder :: struct @json(rename_all=snake_case) {
+Snake_Holder :: struct @Json(rename_all="snake_case") {
     first_shape: Shape;
-    second_shape: Shape; @json(tag=kind)
-    third_shape: Shape; @json(rename_all=SCREAMING_SNAKE_CASE)
+    second_shape: Shape; @Json(tag="kind")
+    third_shape: Shape; @Json(rename_all="SCREAMING_SNAKE_CASE")
 }
 
 rules :: () {
@@ -239,7 +239,7 @@ untagged :: () {
 }
 
 Holder_Pair :: struct {
-    value: Variant(Rect, Pair); @json(untagged)
+    value: Variant(Rect, Pair); @Json(untagged)
 }
 
 Pair :: struct {
@@ -286,8 +286,8 @@ containers :: () {
 
     // The notes reach the variants inside arrays and the like.
     Tagged :: struct {
-        list: [..] Shape; @json(tag=kind)
-        by_name: Table(string, Shape); @json(tag=t,content=c)
+        list: [..] Shape; @Json(tag="kind")
+        by_name: Table(string, Shape); @Json(tag="t", content="c")
     }
 
     tagged := decode(Tagged, "{\"list\":[{\"kind\":\"circle\",\"radius\":1},{\"kind\":\"empty\"}],\"by_name\":{\"x\":{\"t\":\"rect\",\"c\":{\"width\":1,\"height\":1}}}}");
@@ -435,7 +435,7 @@ errors :: () {
 }
 
 defaults :: () {
-    Config :: struct @json(default) {
+    Config :: struct @Json(default) {
         name: string;
         shape: Shape;
         count: int;
@@ -478,7 +478,7 @@ freeing :: () {
     free_json(*owner);
 
     // A variant holding its declared default is not freed: it may be a literal.
-    Defaulted :: struct @json(default) {
+    Defaulted :: struct @Json(default) {
         text := Number_Or_Text.{};
         other: Number_Or_Text;
     }

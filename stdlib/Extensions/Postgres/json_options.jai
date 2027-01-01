@@ -10,7 +10,7 @@
 //
 // Every option has an INHERIT value, which is the default: it takes the layer below, and the
 // bottom layer's INHERIT is the built-in default (IGNORE, ERROR, LAST). A struct's own
-// `@json(deny_unknown_fields)` and `@json(default)` notes win over all of them (the Json module).
+// `@Json(deny_unknown_fields)` and `@Json(default)` notes win over all of them (the Json module).
 // See docs/postgres/typed-queries.md.
 
 #scope_export

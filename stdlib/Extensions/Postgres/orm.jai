@@ -2471,7 +2471,7 @@ orm_json_document_notes :: (T: Type, column: string, field: string) -> [] string
     return .[];
 }
 
-// A field's initial value in a fresh `Document`, for a field `@json(default)` leaves unset.
+// A field's initial value in a fresh `Document`, for a field `@Json(default)` leaves unset.
 orm_initial_value :: ($Document: Type, field: string, $Field: Type) -> Field {
     document: Document;
     value: Field;

@@ -3,16 +3,16 @@
 #import "Hash_Table";
 #import "Extensions/Toml";
 
-// `@toml(range=, message=, as_number)` on a `Table(string, V)` member applies to every value.
+// `@Toml(range(...), message=..., as_number)` on a `Table(string, V)` member applies to every value.
 Level :: enum u8 {
     LOW :: 1;
     HIGH :: 2;
 }
 
 Config :: struct {
-    ports: Table(string, int); @toml(default,range=1..9,message="a~port~from~1~to~9")
-    levels: Table(string, Level); @toml(default,as_number)
-    nested: Table(string, Table(string, int)); @toml(default,range=0..3)
+    ports: Table(string, int); @Toml(default, range(1, 9), message="a port from 1 to 9")
+    levels: Table(string, Level); @Toml(default, as_number)
+    nested: Table(string, Table(string, int)); @Toml(default, range(0, 3))
 }
 
 main :: () {

@@ -1,4 +1,4 @@
-// test: compile_fail("Json: Doc.shape: `tag=` and `content=` must be different keys")
+// test: compile_fail("Json: Doc.shape: `tag` and `content` must be different keys")
 #import "Basic";
 #import "Extensions/Json";
 #import "Extensions/Variant";
@@ -13,7 +13,7 @@ Rect :: struct {
 }
 
 Doc :: struct {
-    shape: Variant(Circle, Rect); @json(tag=x,content=x)
+    shape: Variant(Circle, Rect); @Json(tag="x", content="x")
 }
 
 main :: () {

@@ -108,7 +108,7 @@ fn note_readers_survive_a_completion_in_a_struct_literal() {
     let doc = server.open(path.to_str().unwrap(), &source);
     let readers = |server: &mut Server| -> Vec<String> {
         let mut found: Vec<String> = server
-            .definition(&doc, "@json(rename_all=UPPERCASE)")
+            .definition(&doc, "@Json(rename_all=\"UPPERCASE\")")
             .iter()
             .map(|l| format!("{}:{}", l.uri, l.range.start.line))
             .collect();

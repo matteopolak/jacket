@@ -13,7 +13,7 @@ Rect :: struct {
 
 Doc :: struct {
     count: int;
-    shape: Variant(Circle, Rect); @json(flatten)
+    shape: Variant(Circle, Rect); @Json(flatten)
 }
 
 main :: () {
