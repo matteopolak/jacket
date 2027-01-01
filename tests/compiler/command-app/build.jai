@@ -203,6 +203,8 @@ build_app :: () -> bool {
 }
 
 // Compiles a second program from what the first one declared: it runs each command of the first.
+// This is the runner of docs/spec/compile-time/plugins.md, "Test runner": one executable that starts
+// a separately compiled one.
 build_runner :: () {
     builder: String_Builder;
 

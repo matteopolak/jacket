@@ -180,6 +180,17 @@ generated :: () -> Code {
     return compiler_get_code(sum);
 }
 
+// Typechecking, "Type member": for a `Code` value that is not constant, `get_root_type` gives the
+// type.
+check_root_type :: () {
+    code := #code "text";
+    status, type := get_root_type(code);
+
+    assert(status == .SUCCESS && type == string, "the type of a Code variable: % %", status, type);
+}
+
+#run check_root_type();
+
 check_built_from_nodes :: () {
     call :: #run assembled();
     sum :: #run generated();
