@@ -4,10 +4,20 @@ use super::constants::node;
 use super::flags::{decl_flags, inst_flags};
 use super::procs::procedure_flags;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
-use crate::sema::scope::{EntityId, EntityKind, Resolved};
+use crate::sema::scope::{Entity, EntityId, EntityKind, Resolved};
 use crate::sema::typed::Recorded;
 use crate::sema::typed::{Declared, Place, Target, TypedCall};
 use crate::sema::{ProcId, Span, Sym, TypeId, Value, ast, procs};
+
+/// A constant's declaration runs from its name to the end of its value.
+pub(super) fn declaration_span(entity: &Entity) -> Span {
+    match &entity.kind {
+        EntityKind::Decl {
+            decl, ..
+        } => decl.span,
+        _ => entity.span,
+    }
+}
 
 impl Exporter<'_> {
     /// The declaration record `name` refers to here: a parameter or local of the tree being
@@ -124,13 +134,7 @@ impl Exporter<'_> {
         }
 
         let entity = c.entity(id);
-        // A constant's declaration runs from its name to the end of its value.
-        let span = match &entity.kind {
-            EntityKind::Decl {
-                decl, ..
-            } => decl.span,
-            _ => entity.span,
-        };
+        let span = declaration_span(entity);
         // A constant of a file or a module.
         let constant = decl_flags::IS_CONSTANT | decl_flags::IS_GLOBAL;
         let (ty, header, flags) = match entity.kind.clone() {

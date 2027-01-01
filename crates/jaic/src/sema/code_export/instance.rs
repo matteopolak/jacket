@@ -2,6 +2,7 @@
 use super::Exporter;
 use super::constants::node;
 use super::flags::{decl_flags, value_flags};
+use super::names::declaration_span;
 use crate::records::{Field, FieldRef, Item, RecordTag};
 use crate::sema::scope::Resolved;
 use crate::sema::value::Value;
@@ -29,6 +30,7 @@ impl Exporter<'_> {
             else {
                 continue;
             };
+            let at = declaration_span(c.entity(id));
             let Some(declaration) = self.entity_declaration(name, id) else {
                 continue;
             };
@@ -38,7 +40,7 @@ impl Exporter<'_> {
             );
 
             if !written {
-                let expression = self.bound_value(&value, span);
+                let expression = self.bound_value(&value, at);
 
                 if let Some(record) = self.r.get_mut(declaration) {
                     record.set("expression", Field::Item(Item::Ref(expression)));

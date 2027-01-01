@@ -24,6 +24,13 @@ constants :: (header: *Code_Procedure_Header) -> string {
     if header.constants_block {
         for header.constants_block.members {
             declaration := cast(*Code_Declaration) it;
+            made := declaration.expression;
+
+            // A made-up literal or type stands where the declaration does.
+            if made && (made.kind == .LITERAL || made.kind == .TYPE_INSTANTIATION) {
+                assert(made.l0 == declaration.l0 && made.c0 == declaration.c0);
+                assert(made.l1 == declaration.l1 && made.c1 == declaration.c1);
+            }
             if declaration.expression && declaration.expression.kind == .TYPE_INSTANTIATION {
                 bound := (cast(*Code_Type_Instantiation) declaration.expression).result;
 
