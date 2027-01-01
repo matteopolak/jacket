@@ -23,6 +23,26 @@ Bits :: union {
 
 late :: () {}
 
+// An `#if` at the top level holds declarations of the file, in both branches, and a scope
+// directive in a branch ends with it.
+
+#if OS == .NONE {
+    bare_metal :: () {}
+} else {
+    hosted :: () {}
+
+    #scope_file
+
+    private_in_branch :: () {}
+}
+
+#if CPU == {
+    case .X64;
+        on_x64 :: () {}
+    case;
+        elsewhere :: () {}
+}
+
 main :: () {
     print("% %\n", parse("a"), Point.{ 1, 2 });
 }

@@ -45,3 +45,39 @@ warning[missing_doc]: the exported procedure `late` has no doc comment
    |
    = help: describe it in a `//` comment on the lines above
    = note: see https://jacket.matteopolak.com/lint-rules/missing_doc
+
+warning[missing_doc]: the exported procedure `bare_metal` has no doc comment
+  --> tests/lint/missing_doc/bad.jai:30:5
+   |
+30 |     bare_metal :: () {}
+   |     ^^^^^^^^^^
+   |
+   = help: describe it in a `//` comment on the lines above
+   = note: see https://jacket.matteopolak.com/lint-rules/missing_doc
+
+warning[missing_doc]: the exported procedure `hosted` has no doc comment
+  --> tests/lint/missing_doc/bad.jai:32:5
+   |
+32 |     hosted :: () {}
+   |     ^^^^^^
+   |
+   = help: describe it in a `//` comment on the lines above
+   = note: see https://jacket.matteopolak.com/lint-rules/missing_doc
+
+warning[missing_doc]: the exported procedure `on_x64` has no doc comment
+  --> tests/lint/missing_doc/bad.jai:41:9
+   |
+41 |         on_x64 :: () {}
+   |         ^^^^^^
+   |
+   = help: describe it in a `//` comment on the lines above
+   = note: see https://jacket.matteopolak.com/lint-rules/missing_doc
+
+warning[missing_doc]: the exported procedure `elsewhere` has no doc comment
+  --> tests/lint/missing_doc/bad.jai:43:9
+   |
+43 |         elsewhere :: () {}
+   |         ^^^^^^^^^
+   |
+   = help: describe it in a `//` comment on the lines above
+   = note: see https://jacket.matteopolak.com/lint-rules/missing_doc
