@@ -3,6 +3,7 @@ use super::symbols::WinFn;
 use super::{Host, SandboxHost};
 use crate::interp::files::virtual_files::VirtualFiles;
 use crate::interp::windows::WindowsBackend;
+use crate::interp::windows_types::WinError;
 
 impl SandboxHost {
     pub(super) fn windows_foreign(
@@ -20,7 +21,7 @@ impl SandboxHost {
         match fun {
             WinFn::CreateNamedPipeW => {
                 self.effects.process += 1;
-                self.windows.last_error = 5;
+                self.windows.last_error = WinError::ACCESS_DENIED;
 
                 return Some(u64::MAX);
             }
@@ -28,7 +29,7 @@ impl SandboxHost {
             WinFn::GetCurrentProcessId => return Some(1),
             WinFn::CreateProcessW | WinFn::CreateProcessA => {
                 self.effects.process += 1;
-                self.windows.last_error = 5;
+                self.windows.last_error = WinError::ACCESS_DENIED;
 
                 return Some(0);
             }

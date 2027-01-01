@@ -5,10 +5,11 @@ use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, GetThreadId, THREAD_SUSPEND_RESUME,
 };
 
-use super::super::{ERROR_INVALID_PARAMETER, Win32Fn};
+use super::super::Win32Fn;
 use super::*;
 use crate::interp::native;
 use crate::interp::threads::Ty;
+use crate::interp::windows_types::WinError;
 
 #[test]
 fn emulated_errors_survive_the_next_native_foreign_call() {
@@ -35,7 +36,10 @@ fn emulated_errors_survive_the_next_native_foreign_call() {
     unsafe { SetLastError(5678) };
     let result = native::call(GetLastError as *const () as u64, &[], &sig).unwrap();
 
-    assert_eq!(result.first(), Some(&u64::from(ERROR_INVALID_PARAMETER)));
+    assert_eq!(
+        result.first(),
+        Some(&u64::from(WinError::INVALID_PARAMETER.0))
+    );
 }
 
 #[test]

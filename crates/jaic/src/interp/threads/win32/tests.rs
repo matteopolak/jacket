@@ -1,4 +1,5 @@
 use super::*;
+use crate::interp::windows_types::Handle;
 
 #[test]
 fn waiting_on_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
@@ -12,12 +13,12 @@ fn waiting_on_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
         count: 1,
         max: 1,
     });
-    let result = interp.win32_foreign(&program, "CloseHandle", &[closed]);
+    let result = interp.win32_foreign(&program, "CloseHandle", &[closed.0]);
 
     assert_eq!(result.unwrap().unwrap(), vec![1]);
 
     for symbol in ["WaitForSingleObject", "WaitForSingleObjectEx"] {
-        let result = interp.win32_foreign(&program, symbol, &[closed, INFINITE.into(), 0]);
+        let result = interp.win32_foreign(&program, symbol, &[closed.0, INFINITE.into(), 0]);
 
         assert_eq!(
             result
@@ -29,7 +30,7 @@ fn waiting_on_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
     }
 
     // Live handles are unaffected.
-    let result = interp.win32_foreign(&program, "WaitForSingleObject", &[live, 0]);
+    let result = interp.win32_foreign(&program, "WaitForSingleObject", &[live.0, 0]);
 
     assert_eq!(result.unwrap().unwrap(), vec![WAIT_OBJECT_0]);
 }
@@ -42,10 +43,10 @@ fn closing_a_closed_scheduler_handle_fails_instead_of_reaching_native() {
         count: 0,
         max: 1,
     });
-    let result = interp.win32_foreign(&program, "CloseHandle", &[handle]);
+    let result = interp.win32_foreign(&program, "CloseHandle", &[handle.0]);
 
     assert_eq!(result.unwrap().unwrap(), vec![1]);
-    let result = interp.win32_foreign(&program, "CloseHandle", &[handle]);
+    let result = interp.win32_foreign(&program, "CloseHandle", &[handle.0]);
 
     assert_eq!(
         result
@@ -60,13 +61,13 @@ fn managed_thread_lookup_accepts_native_handle_range_without_events() {
     let mut interp = Interp::native(crate::layout::DataLayout::host());
 
     // Registry-only test: no OS call or ownership of this numeric fixture handle.
-    interp.new_object_at(4, Object::Thread(0));
+    interp.new_object_at(Handle(4), Object::Thread(0));
     assert!(
-        interp.owns(4),
+        interp.owns(Handle(4)),
         "real thread handles must not depend on event creation"
     );
     interp.with_sched(|s| {
-        s.objects.remove(4);
+        s.objects.remove(Handle(4));
     });
-    assert!(!interp.owns(4));
+    assert!(!interp.owns(Handle(4)));
 }

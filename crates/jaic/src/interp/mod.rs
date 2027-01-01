@@ -277,6 +277,7 @@ mod windows_memory;
 mod windows_native;
 #[cfg(unix)]
 mod windows_system;
+mod windows_types;
 use std::collections::BTreeMap;
 
 pub use foreign::checkout_build_hint;

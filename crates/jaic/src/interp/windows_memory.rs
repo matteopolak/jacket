@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use super::host_pages::{self, Access};
 use super::sandbox::guest::{fill, write_u16, write_u32, write_u64};
+use crate::interp::windows_types::WinError;
 
 pub(super) const MEM_COMMIT: u64 = 0x1000;
 pub(super) const MEM_RESERVE: u64 = 0x2000;
@@ -17,10 +18,6 @@ pub(super) const PAGE_NOACCESS: u32 = 0x01;
 pub(super) const PAGE_READONLY: u32 = 0x02;
 pub(super) const PAGE_READWRITE: u32 = 0x04;
 
-const ERROR_NOT_ENOUGH_MEMORY: u64 = 8;
-const ERROR_INVALID_PARAMETER: u64 = 87;
-const ERROR_INVALID_ADDRESS: u64 = 487;
-const ERROR_NOACCESS: u64 = 998;
 
 /// The most address space one program reserves in total, as for the sandbox's `mmap`.
 pub(super) const MAX_RESERVED_BYTES: u64 = 1 << 30;
@@ -51,13 +48,13 @@ pub(super) struct VirtualMemory {
     reserved_bytes: u64,
 }
 
-fn access(protection: u64) -> Result<Access, u64> {
+fn access(protection: u64) -> Result<Access, WinError> {
     match protection as u32 {
         PAGE_NOACCESS => Ok(Access::None),
         PAGE_READONLY => Ok(Access::Read),
         PAGE_READWRITE => Ok(Access::ReadWrite),
         // Executable, guard and caching variants.
-        _ => Err(ERROR_INVALID_PARAMETER),
+        _ => Err(WinError::INVALID_PARAMETER),
     }
 }
 
@@ -85,18 +82,18 @@ impl VirtualMemory {
         size: u64,
         kind: u64,
         protection: u64,
-    ) -> Result<u64, u64> {
+    ) -> Result<u64, WinError> {
         let access = access(protection)?;
 
         if size == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 || kind == 0 {
-            return Err(ERROR_INVALID_PARAMETER);
+            return Err(WinError::INVALID_PARAMETER);
         }
 
         // Committing with no address reserves too, as on Windows.
         if kind & MEM_RESERVE != 0 || address == 0 {
             if address != 0 {
                 // Reserving at a chosen address is not offered.
-                return Err(ERROR_INVALID_ADDRESS);
+                return Err(WinError::INVALID_ADDRESS);
             }
 
             return self.reserve(size, (kind & MEM_COMMIT != 0).then_some(access));
@@ -108,20 +105,20 @@ impl VirtualMemory {
         let len = (end - start) as u64 * page();
 
         if !host_pages::commit(from as usize, len as usize, access) {
-            return Err(ERROR_NOT_ENOUGH_MEMORY);
+            return Err(WinError::NOT_ENOUGH_MEMORY);
         }
 
         reservation.pages[start..end].fill(Some(protection as u32));
         Ok(from)
     }
 
-    fn reserve(&mut self, size: u64, commit: Option<Access>) -> Result<u64, u64> {
+    fn reserve(&mut self, size: u64, commit: Option<Access>) -> Result<u64, WinError> {
         let granule = host_pages::granularity() as u64;
         let len = size
             .checked_next_multiple_of(granule)
             .filter(|&len| self.reserved_bytes.saturating_add(len) <= MAX_RESERVED_BYTES)
-            .ok_or(ERROR_NOT_ENOUGH_MEMORY)?;
-        let base = host_pages::reserve(len as usize).ok_or(ERROR_NOT_ENOUGH_MEMORY)? as u64;
+            .ok_or(WinError::NOT_ENOUGH_MEMORY)?;
+        let base = host_pages::reserve(len as usize).ok_or(WinError::NOT_ENOUGH_MEMORY)? as u64;
         let mut reservation = Reservation {
             base,
             len,
@@ -130,7 +127,7 @@ impl VirtualMemory {
 
         if let Some(access) = commit {
             if !host_pages::commit(base as usize, len as usize, access) {
-                return Err(ERROR_NOT_ENOUGH_MEMORY);
+                return Err(WinError::NOT_ENOUGH_MEMORY);
             }
 
             let protection = match access {
@@ -154,29 +151,29 @@ impl VirtualMemory {
         size: u64,
         protection: u64,
         old: u64,
-    ) -> Result<u64, u64> {
+    ) -> Result<u64, WinError> {
         let access = access(protection)?;
 
         if old == 0 {
-            return Err(ERROR_NOACCESS);
+            return Err(WinError::NOACCESS);
         }
 
         let (base, start, end) = self.pages(address, size)?;
         let reservation = self.reservations.get_mut(&base).expect("found");
         let pages = &mut reservation.pages[start..end];
         let Some(Some(previous)) = pages.first().copied() else {
-            return Err(ERROR_INVALID_ADDRESS);
+            return Err(WinError::INVALID_ADDRESS);
         };
 
         if pages.contains(&None) {
-            return Err(ERROR_INVALID_ADDRESS);
+            return Err(WinError::INVALID_ADDRESS);
         }
 
         let from = base + start as u64 * page();
         let len = (end - start) as u64 * page();
 
         if !host_pages::protect(from as usize, len as usize, access) {
-            return Err(ERROR_INVALID_ADDRESS);
+            return Err(WinError::INVALID_ADDRESS);
         }
 
         pages.fill(Some(protection as u32));
@@ -185,36 +182,36 @@ impl VirtualMemory {
     }
 
     /// `VirtualFree(address, size, kind)`: only `MEM_RELEASE` of a whole reservation.
-    pub(super) fn free(&mut self, address: u64, size: u64, kind: u64) -> Result<u64, u64> {
+    pub(super) fn free(&mut self, address: u64, size: u64, kind: u64) -> Result<u64, WinError> {
         if kind != MEM_RELEASE || size != 0 {
-            return Err(ERROR_INVALID_PARAMETER);
+            return Err(WinError::INVALID_PARAMETER);
         }
 
         let reservation = self
             .reservations
             .remove(&address)
-            .ok_or(ERROR_INVALID_ADDRESS)?;
+            .ok_or(WinError::INVALID_ADDRESS)?;
 
         self.reserved_bytes -= reservation.len;
         Ok(1)
     }
 
     /// The reservation holding `address..address + size` and the page indexes it covers.
-    fn pages(&self, address: u64, size: u64) -> Result<(u64, usize, usize), u64> {
+    fn pages(&self, address: u64, size: u64) -> Result<(u64, usize, usize), WinError> {
         let page = page();
         let end = address
             .checked_add(size.max(1))
             .and_then(|end| end.checked_next_multiple_of(page))
-            .ok_or(ERROR_INVALID_ADDRESS)?;
+            .ok_or(WinError::INVALID_ADDRESS)?;
         let start = address / page * page;
         let (&base, reservation) = self
             .reservations
             .range(..=start)
             .next_back()
-            .ok_or(ERROR_INVALID_ADDRESS)?;
+            .ok_or(WinError::INVALID_ADDRESS)?;
 
         if end > base + reservation.len {
-            return Err(ERROR_INVALID_ADDRESS);
+            return Err(WinError::INVALID_ADDRESS);
         }
 
         Ok((

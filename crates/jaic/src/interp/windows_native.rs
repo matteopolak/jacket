@@ -39,8 +39,8 @@ pub(super) struct NativeWindows {
 impl NativeWindows {
     /// The code `GetLastError` answers next: a call answered elsewhere failed with it.
     #[cfg(not(any(windows, target_arch = "wasm32")))]
-    pub(super) fn set_last_error(&mut self, code: u32) {
-        self.calls.last_error = u64::from(code);
+    pub(super) fn set_last_error(&mut self, code: super::windows_types::WinError) {
+        self.calls.last_error = code;
     }
 
     pub(super) fn foreign(
@@ -55,7 +55,7 @@ impl NativeWindows {
                 let answer = super::windows_system::answer(call, args)?;
 
                 if let Some(error) = answer.error {
-                    self.calls.last_error = u64::from(error);
+                    self.calls.last_error = error;
                 }
 
                 Some(answer.value)

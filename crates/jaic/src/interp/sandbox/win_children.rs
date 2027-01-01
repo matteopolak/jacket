@@ -35,17 +35,9 @@ use super::SandboxHost;
 use super::guest::{read_bytes, read_u64, read_uint, write_bytes, write_u32, write_u64};
 use super::symbols::WinFn;
 use crate::fxhash::HashMap;
+use crate::interp::windows_types::{Handle, WinError};
 use crate::interp::word_or_zero;
 
-const ERROR_BROKEN_PIPE: u64 = 109;
-const ERROR_INSUFFICIENT_BUFFER: u64 = 122;
-const ERROR_OPERATION_ABORTED: u64 = 995;
-const ERROR_IO_INCOMPLETE: u64 = 996;
-const ERROR_IO_PENDING: u64 = 997;
-const ERROR_NOT_FOUND: u64 = 1168;
-const ERROR_PIPE_CONNECTED: u64 = 535;
-const ERROR_INVALID_HANDLE: u64 = 6;
-const ERROR_FILE_NOT_FOUND: u64 = 2;
 
 const WAIT_TIMEOUT: u64 = 258;
 const WAIT_FAILED: u64 = 0xffff_ffff;
@@ -164,8 +156,8 @@ enum Object {
 
 /// A read that has not finished: where its bytes go when they come.
 struct Pending {
-    event: u64,
-    pipe: u64,
+    event: Handle,
+    pipe: Handle,
     buffer: u64,
     length: usize,
     cancelled: bool,
@@ -175,8 +167,8 @@ struct Pending {
 #[derive(Default)]
 pub(super) struct WinChildren {
     next: u64,
-    objects: HashMap<u64, Object>,
-    names: HashMap<String, u64>,
+    objects: HashMap<Handle, Object>,
+    names: HashMap<String, Handle>,
     reads: HashMap<u64, Pending>,
     /// Bytes an overlapped write took, by the address of its `OVERLAPPED`.
     written: HashMap<u64, usize>,
@@ -188,10 +180,10 @@ pub(super) struct WinChildren {
 }
 
 impl WinChildren {
-    fn add(&mut self, object: Object) -> u64 {
+    fn add(&mut self, object: Object) -> Handle {
         self.next = self.next.max(FIRST_HANDLE) + 4;
-        self.objects.insert(self.next, object);
-        self.next
+        self.objects.insert(Handle(self.next), object);
+        Handle(self.next)
     }
 
     fn end(proc: &mut Proc) {
@@ -266,7 +258,7 @@ impl SandboxHost {
         }
 
         let arg = |i: usize| word_or_zero(args, i);
-        let handle = arg(0);
+        let handle = Handle(arg(0));
 
         Some(match fun {
             WinFn::CreateNamedPipeW => self.win_named_pipe(arg(0), arg(1) as u32),
@@ -283,16 +275,16 @@ impl SandboxHost {
                     _ => return None,
                 };
 
-                self.win.add(Object::Client(client))
+                self.win.add(Object::Client(client)).0
             }
             WinFn::ConnectNamedPipe if self.win.objects.contains_key(&handle) => {
-                self.win_error(ERROR_PIPE_CONNECTED);
+                self.win_error(WinError::PIPE_CONNECTED);
                 0
             }
             WinFn::CreateEventW => {
                 let set = arg(2) != 0;
 
-                self.win.add(Object::Event(set))
+                self.win.add(Object::Event(set)).0
             }
             WinFn::ResetEvent => match self.win.objects.get_mut(&handle) {
                 Some(Object::Event(set)) => {
@@ -328,7 +320,7 @@ impl SandboxHost {
                     read.cancelled = true;
                     1
                 } else {
-                    self.win_error(ERROR_NOT_FOUND);
+                    self.win_error(WinError::NOT_FOUND);
                     0
                 }
             }
@@ -337,7 +329,7 @@ impl SandboxHost {
                 // the child is given the three handles of the startup record.
                 if arg(0) == 0 {
                     write_u64(arg(3), 64);
-                    self.win_error(ERROR_INSUFFICIENT_BUFFER);
+                    self.win_error(WinError::INSUFFICIENT_BUFFER);
                     0
                 } else {
                     1
@@ -356,7 +348,7 @@ impl SandboxHost {
                 // SAFETY: the call returned a handle this host owns.
                 let job = unsafe { OwnedHandle::from_raw_handle(job) };
 
-                self.win.add(Object::Job(job))
+                self.win.add(Object::Job(job)).0
             }
             WinFn::SetInformationJobObject => match self.win.objects.get(&handle) {
                 Some(Object::Job(job)) => {
@@ -375,7 +367,7 @@ impl SandboxHost {
                 _ => return None,
             },
             WinFn::AssignProcessToJobObject => match self.win.objects.get(&handle) {
-                Some(Object::Job(job)) => match self.win.objects.get(&arg(1)) {
+                Some(Object::Job(job)) => match self.win.objects.get(&Handle(arg(1))) {
                     Some(Object::Process(proc)) => {
                         // SAFETY: both handles are open and owned.
                         u64::from(
@@ -421,8 +413,8 @@ impl SandboxHost {
             }
             WinFn::WaitForMultipleObjects => {
                 let count = arg(0) as u32 as usize;
-                let handles: Vec<u64> = (0..count)
-                    .map(|i| read_u64(arg(1) + 8 * i as u64))
+                let handles: Vec<Handle> = (0..count)
+                    .map(|i| Handle(read_u64(arg(1) + 8 * i as u64)))
                     .collect();
 
                 if !handles.iter().all(|h| self.win.objects.contains_key(h)) {
@@ -440,13 +432,13 @@ impl SandboxHost {
         self.win.last.clone()
     }
 
-    fn win_error(&mut self, code: u64) {
+    fn win_error(&mut self, code: WinError) {
         self.windows.last_error = code;
     }
 
     fn win_named_pipe(&mut self, name: u64, mode: u32) -> u64 {
         let Ok((reader, writer)) = std::io::pipe() else {
-            self.win_error(ERROR_FILE_NOT_FOUND);
+            self.win_error(WinError::FILE_NOT_FOUND);
             return u64::MAX;
         };
         let name = wide(name);
@@ -468,12 +460,12 @@ impl SandboxHost {
         };
 
         self.win.names.insert(name, handle);
-        handle
+        handle.0
     }
 
     fn win_read(
         &mut self,
-        handle: u64,
+        handle: Handle,
         buffer: u64,
         length: usize,
         done: u64,
@@ -483,7 +475,7 @@ impl SandboxHost {
             pump, ..
         }) = self.win.objects.get(&handle)
         else {
-            self.win_error(ERROR_INVALID_HANDLE);
+            self.win_error(WinError::INVALID_HANDLE);
             return 0;
         };
         let pump = pump.clone();
@@ -500,14 +492,14 @@ impl SandboxHost {
                 1
             }
             Taken::Ended => {
-                self.win_error(ERROR_BROKEN_PIPE);
+                self.win_error(WinError::BROKEN_PIPE);
                 0
             }
             Taken::Nothing => {
                 let event = if overlapped == 0 {
-                    0
+                    Handle::default()
                 } else {
-                    read_u64(overlapped + 24)
+                    Handle(read_u64(overlapped + 24))
                 };
 
                 if let Some(Object::Event(set)) = self.win.objects.get_mut(&event) {
@@ -524,7 +516,7 @@ impl SandboxHost {
                         cancelled: false,
                     },
                 );
-                self.win_error(ERROR_IO_PENDING);
+                self.win_error(WinError::IO_PENDING);
                 0
             }
         }
@@ -532,7 +524,7 @@ impl SandboxHost {
 
     fn win_write(
         &mut self,
-        handle: u64,
+        handle: Handle,
         from: u64,
         length: usize,
         done: u64,
@@ -543,12 +535,12 @@ impl SandboxHost {
             writer, ..
         }) = self.win.objects.get_mut(&handle)
         else {
-            self.win_error(ERROR_INVALID_HANDLE);
+            self.win_error(WinError::INVALID_HANDLE);
             return 0;
         };
 
         if writer.write_all(&bytes).is_err() {
-            self.win_error(ERROR_BROKEN_PIPE);
+            self.win_error(WinError::BROKEN_PIPE);
             return 0;
         }
 
@@ -570,7 +562,7 @@ impl SandboxHost {
         loop {
             let stopped = self.win_enforce();
             let Some(read) = self.win.reads.get(&overlapped) else {
-                self.win_error(ERROR_NOT_FOUND);
+                self.win_error(WinError::NOT_FOUND);
                 return 0;
             };
             let (pipe, buffer, length, cancelled, event) = (
@@ -585,7 +577,7 @@ impl SandboxHost {
             }) = self.win.objects.get(&pipe)
             else {
                 self.win.reads.remove(&overlapped);
-                self.win_error(ERROR_INVALID_HANDLE);
+                self.win_error(WinError::INVALID_HANDLE);
 
                 return 0;
             };
@@ -602,19 +594,19 @@ impl SandboxHost {
                 Taken::Ended => {
                     self.win.reads.remove(&overlapped);
                     self.win_signal(event);
-                    self.win_error(ERROR_BROKEN_PIPE);
+                    self.win_error(WinError::BROKEN_PIPE);
 
                     return 0;
                 }
                 Taken::Nothing if cancelled || stopped => {
                     self.win.reads.remove(&overlapped);
                     self.win_signal(event);
-                    self.win_error(ERROR_OPERATION_ABORTED);
+                    self.win_error(WinError::OPERATION_ABORTED);
 
                     return 0;
                 }
                 Taken::Nothing if !wait => {
-                    self.win_error(ERROR_IO_INCOMPLETE);
+                    self.win_error(WinError::IO_INCOMPLETE);
                     return 0;
                 }
                 Taken::Nothing => {
@@ -631,13 +623,13 @@ impl SandboxHost {
         }
     }
 
-    fn win_signal(&mut self, event: u64) {
+    fn win_signal(&mut self, event: Handle) {
         if let Some(Object::Event(set)) = self.win.objects.get_mut(&event) {
             *set = true;
         }
     }
 
-    fn win_ready(&mut self, handle: u64) -> bool {
+    fn win_ready(&mut self, handle: Handle) -> bool {
         match self.win.objects.get_mut(&handle) {
             Some(Object::Process(proc)) => matches!(proc.child.try_wait(), Ok(Some(_))),
             Some(Object::Event(set)) if *set => true,
@@ -653,7 +645,7 @@ impl SandboxHost {
         }
     }
 
-    fn win_wait(&mut self, handles: &[u64], milliseconds: u64) -> u64 {
+    fn win_wait(&mut self, handles: &[Handle], milliseconds: u64) -> u64 {
         let started = Instant::now();
 
         loop {
@@ -738,7 +730,7 @@ impl SandboxHost {
                 return Stdio::null();
             }
 
-            match host.win.objects.get(&read_u64(info + offset)) {
+            match host.win.objects.get(&Handle(read_u64(info + offset))) {
                 Some(Object::Client(client)) => client.stdio(),
                 _ => Stdio::null(),
             }
@@ -752,7 +744,10 @@ impl SandboxHost {
         let child = match command.spawn() {
             Ok(child) => child,
             Err(e) => {
-                self.win_error(e.raw_os_error().map_or(ERROR_FILE_NOT_FOUND, |c| c as u64));
+                self.win_error(
+                    e.raw_os_error()
+                        .map_or(WinError::FILE_NOT_FOUND, |c| WinError(c as u32)),
+                );
                 return 0;
             }
         };
@@ -794,8 +789,8 @@ impl SandboxHost {
         let thread = self.win.add(Object::Thread);
         let out = arg(9);
 
-        write_u64(out, process);
-        write_u64(out + 8, thread);
+        write_u64(out, process.0);
+        write_u64(out + 8, thread.0);
         write_u32(out + 16, id);
         write_u32(out + 20, id);
         1

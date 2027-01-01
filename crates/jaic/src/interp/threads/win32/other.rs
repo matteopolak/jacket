@@ -2,7 +2,8 @@
 //! run by the interpreter, and the host-independent scheduler tests): no kernel objects, so a
 //! thread's state and exit code are the scheduler's own.
 use super::super::{GThread, Interp, Res};
-use super::{ERROR_INVALID_PARAMETER, Object};
+use super::Object;
+use crate::interp::windows_types::{Handle, WinError};
 
 /// `GetExitCodeThread`'s code for a thread that is still running.
 const STILL_ACTIVE: u32 = 259;
@@ -43,7 +44,7 @@ pub(super) fn real_event_signaled(_handle: u64) -> bool {
 
 impl Interp {
     /// What the program's `GetLastError` answers next (`windows_native`).
-    pub(super) fn set_last_error(&mut self, code: u32) {
+    pub(super) fn set_last_error(&mut self, code: WinError) {
         self.windows.set_last_error(code);
     }
 
@@ -59,7 +60,7 @@ impl Interp {
 
     /// `GetExitCodeThread(handle, code out)` on a handle the scheduler owns.
     pub(super) fn thread_exit_code(&mut self, handle: u64, out: u64) -> Option<Res<Vec<u64>>> {
-        let code = self.with_sched(|s| match s.objects.get(handle) {
+        let code = self.with_sched(|s| match s.objects.get(Handle(handle)) {
             Some(&Object::Thread(id)) if s.threads[id].finished => {
                 Some(s.threads[id].result as u32)
             }
@@ -67,7 +68,7 @@ impl Interp {
             _ => None,
         });
         let Some(code) = code else {
-            self.set_last_error(ERROR_INVALID_PARAMETER);
+            self.set_last_error(WinError::INVALID_PARAMETER);
             return Some(Ok(vec![0]));
         };
 
@@ -91,6 +92,6 @@ impl Interp {
 
     /// The handle a new thread is known by: one the scheduler issues.
     pub(super) fn thread_object(&mut self, id: usize) -> u64 {
-        self.new_object(Object::Thread(id))
+        self.new_object(Object::Thread(id)).0
     }
 }

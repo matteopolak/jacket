@@ -21,6 +21,7 @@ use super::super::worker::{join_ended_worker, run_worker};
 use super::super::{GThread, Interp, Res, Shared, Worker};
 use super::Object;
 use crate::interp::ir::FuncId;
+use crate::interp::windows_types::{Handle, WinError};
 
 // The C runtime's thread start, which `windows-sys` does not declare. These symbols belong to
 // the same CRT that Rust std selects (crt-static or dynamic); an explicit ucrt import library
@@ -49,14 +50,14 @@ pub(in crate::interp::threads) fn native_thread_id(_scheduler_id: usize) -> u32 
 }
 
 /// The calling thread's last error.
-fn last_error() -> u32 {
+fn last_error() -> WinError {
     // SAFETY: GetLastError reads the calling thread's error slot.
-    unsafe { GetLastError() }
+    unsafe { WinError(GetLastError()) }
 }
 
 /// Publish errors from scheduler-emulated calls to both the OS and the native FFI's saved slot.
-pub(super) fn set_last_error(code: u32) {
-    crate::interp::native::set_last_error(code);
+pub(super) fn set_last_error(code: WinError) {
+    crate::interp::native::set_last_error(code.0);
 }
 
 /// Give the windows the calling thread owns to Windows' default handling.
@@ -181,7 +182,7 @@ pub(in crate::interp::threads) fn spawn_worker(
 /// Report a failed thread start through the calling thread's last error.
 pub(in crate::interp::threads) fn creation_error(error: &std::io::Error) {
     if let Some(error) = error.raw_os_error() {
-        set_last_error(error as u32);
+        set_last_error(WinError(error as u32));
     }
 }
 
@@ -203,7 +204,7 @@ pub(in crate::interp::threads) fn worker_ended(worker: &Worker) -> bool {
 }
 
 /// `GetExitCodeThread` on a kernel thread handle: the call's result and the code, or its error.
-pub(in crate::interp::threads) fn native_exit_code(handle: u64) -> Result<(u64, u32), u32> {
+pub(in crate::interp::threads) fn native_exit_code(handle: u64) -> Result<(u64, u32), WinError> {
     let mut code = 0;
     // SAFETY: Windows validates the handle and writes to one local DWORD.
     let success = unsafe { GetExitCodeThread(handle as HANDLE, &raw mut code) };
@@ -307,7 +308,7 @@ impl Interp {
         clippy::unused_self,
         reason = "the same method as on the other hosts, where the interpreter keeps the code"
     )]
-    pub(super) fn set_last_error(&mut self, code: u32) {
+    pub(super) fn set_last_error(&mut self, code: WinError) {
         set_last_error(code);
     }
 
@@ -323,7 +324,7 @@ impl Interp {
     /// the code (the CRT entry returns the Jai procedure's result).
     pub(super) fn thread_exit_code(&mut self, handle: u64, out: u64) -> Option<Res<Vec<u64>>> {
         let is_thread =
-            self.with_sched(|s| matches!(s.objects.get(handle), Some(Object::Thread(_))));
+            self.with_sched(|s| matches!(s.objects.get(Handle(handle)), Some(Object::Thread(_))));
 
         if !is_thread {
             return None;
@@ -348,7 +349,7 @@ impl Interp {
     /// thread: closed for real, so a failure (a protected handle) is the kernel's. `None`: not a
     /// thread.
     pub(super) fn close_thread_handle(&mut self, handle: u64) -> Option<Res<Vec<u64>>> {
-        let id = self.with_sched(|s| match s.objects.get(handle) {
+        let id = self.with_sched(|s| match s.objects.get(Handle(handle)) {
             Some(&Object::Thread(id)) => Some(id),
             _ => None,
         })?;
@@ -371,7 +372,7 @@ impl Interp {
             set_last_error(error);
         } else {
             let worker = self.with_sched(|s| {
-                s.objects.remove(handle);
+                s.objects.remove(Handle(handle));
                 s.release_handle(id)
             });
 
@@ -392,7 +393,7 @@ impl Interp {
                 .as_raw_handle() as u64
         });
 
-        self.new_object_at(handle, Object::Thread(id))
+        self.new_object_at(Handle(handle), Object::Thread(id)).0
     }
 
     /// Whether `handle` is another handle to one of the scheduler's running threads.
@@ -415,7 +416,7 @@ impl Interp {
             });
 
         // SAFETY: SetLastError writes the calling thread's error slot.
-        unsafe { SetLastError(saved_error) };
+        unsafe { SetLastError(saved_error.0) };
         result
     }
 }

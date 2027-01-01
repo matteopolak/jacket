@@ -12,11 +12,12 @@ use super::foreign::SystemCall;
 use super::processors;
 use super::sandbox::guest::{fill, read_uint, write_uint};
 use super::windows_memory::VirtualMemory;
+use crate::interp::windows_types::WinError;
 
 /// A call's result, and the last error it leaves when it fails.
 pub(super) struct Answer {
     pub value: u64,
-    pub error: Option<u32>,
+    pub error: Option<WinError>,
 }
 
 fn done(value: u64) -> Option<Answer> {
@@ -124,8 +125,6 @@ fn variable(name: u64, utf16: bool) -> u64 {
 /// Answer `call`, or `None` when it has no answer for these arguments. Runs inside
 /// `guest::with_memory`.
 pub(super) fn answer(call: SystemCall, args: &[u64]) -> Option<Answer> {
-    const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
-
     let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
     match call {
@@ -146,7 +145,7 @@ pub(super) fn answer(call: SystemCall, args: &[u64]) -> Option<Answer> {
             } else {
                 Some(Answer {
                     value: 0,
-                    error: Some(ERROR_INSUFFICIENT_BUFFER),
+                    error: Some(WinError::INSUFFICIENT_BUFFER),
                 })
             }
         }

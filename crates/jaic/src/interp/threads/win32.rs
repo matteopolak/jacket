@@ -11,7 +11,7 @@
 //!   waits for itself.
 //! - Events and semaphores made under one name are one object, within the program (`Objects`).
 //! - Condition variables share the POSIX ones; a timed-out `SleepConditionVariable*` returns 0 and
-//!   sets the thread's last error to `ERROR_TIMEOUT`, as Windows does.
+//!   sets the thread's last error to `WinError::TIMEOUT`, as Windows does.
 //! - Thread ids and TLS need nothing: each scheduler thread is a real OS thread, so
 //!   `GetCurrentThreadId` and `TlsGetValue` already answer per thread.
 #![allow(
@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 use super::worker::join_ended_worker;
 use super::{Block, GThread, Interp, Program, Res, Trap, TrapKind, Ty};
 use crate::interp::errno::Errno;
+use crate::interp::windows_types::{Handle, WinError};
 use crate::interp::word_or_zero;
 use crate::macros::raw_enum;
 
@@ -32,11 +33,6 @@ const WAIT_OBJECT_0: u64 = 0;
 const WAIT_TIMEOUT: u64 = 258;
 const WAIT_FAILED: u64 = u32::MAX as u64;
 
-const ERROR_ALREADY_EXISTS: u32 = 183;
-const ERROR_TIMEOUT: u32 = 1460;
-const ERROR_INVALID_HANDLE: u32 = 6;
-const ERROR_INVALID_PARAMETER: u32 = 87;
-const ERROR_TOO_MANY_POSTS: u32 = 298;
 
 /// `SleepConditionVariableSRW`: the caller holds the lock shared.
 const CONDITION_VARIABLE_LOCKMODE_SHARED: u32 = 1;
@@ -262,8 +258,8 @@ impl Interp {
                 return Some(Err(Trap::new("managed thread exited")
                     .of_kind(Some(TrapKind::ThreadExit(arg(0) as u32)))));
             }
-            Win32Fn::GetThreadId if self.owns(arg(0)) => {
-                let id = self.with_sched(|s| match s.objects.get(arg(0)) {
+            Win32Fn::GetThreadId if self.owns(Handle(arg(0))) => {
+                let id = self.with_sched(|s| match s.objects.get(Handle(arg(0))) {
                     Some(&Object::Thread(id)) => Some(s.threads[id].native_id),
                     _ => None,
                 });
@@ -271,13 +267,13 @@ impl Interp {
                 if let Some(id) = id {
                     Ok(id as u64)
                 } else {
-                    self.set_last_error(ERROR_INVALID_PARAMETER);
+                    self.set_last_error(WinError::INVALID_PARAMETER);
                     Ok(0)
                 }
             }
-            Win32Fn::ResumeThread if self.owns(arg(0)) => {
+            Win32Fn::ResumeThread if self.owns(Handle(arg(0))) => {
                 let previous = self.with_sched(|s| {
-                    let &Object::Thread(id) = s.objects.get(arg(0))? else {
+                    let &Object::Thread(id) = s.objects.get(Handle(arg(0)))? else {
                         return None;
                     };
                     let thread = &mut s.threads[id];
@@ -295,13 +291,13 @@ impl Interp {
                 if let Some(count) = previous {
                     Ok(count as u64)
                 } else {
-                    self.set_last_error(ERROR_INVALID_PARAMETER);
+                    self.set_last_error(WinError::INVALID_PARAMETER);
                     Ok(u32::MAX as u64)
                 }
             }
-            Win32Fn::SuspendThread if self.owns(arg(0)) => {
+            Win32Fn::SuspendThread if self.owns(Handle(arg(0))) => {
                 let previous = self.with_sched(|s| {
-                    let Some(&Object::Thread(id)) = s.objects.get(arg(0)) else {
+                    let Some(&Object::Thread(id)) = s.objects.get(Handle(arg(0))) else {
                         return Ok(None);
                     };
 
@@ -333,7 +329,7 @@ impl Interp {
                         Ok(count as u64)
                     }
                     Ok(None) => {
-                        self.set_last_error(ERROR_INVALID_PARAMETER);
+                        self.set_last_error(WinError::INVALID_PARAMETER);
                         Ok(u32::MAX as u64)
                     }
                     Err(()) => {
@@ -347,9 +343,9 @@ impl Interp {
                 return self.suspend_unowned(arg(0));
             }
             Win32Fn::WaitForSingleObject | Win32Fn::WaitForSingleObjectEx
-                if self.owns(arg(0)) || self.was_closed(arg(0)) =>
+                if self.owns(Handle(arg(0))) || self.was_closed(Handle(arg(0))) =>
             {
-                self.wait_objects(&[arg(0)], false, arg(1) as u32)
+                self.wait_objects(&[Handle(arg(0))], false, arg(1) as u32)
             }
             Win32Fn::WaitForMultipleObjects | Win32Fn::WaitForMultipleObjectsEx => {
                 let count = arg(0) as u32 as u64;
@@ -358,8 +354,9 @@ impl Interp {
                     return None;
                 }
 
-                let handles: Res<Vec<u64>> =
-                    (0..count).map(|i| self.fetch_u64(arg(1) + i * 8)).collect();
+                let handles: Res<Vec<Handle>> = (0..count)
+                    .map(|i| self.fetch_u64(arg(1) + i * 8).map(Handle))
+                    .collect();
                 let handles = match handles {
                     Ok(handles) => handles,
                     Err(trap) => return Some(Err(trap)),
@@ -371,22 +368,22 @@ impl Interp {
 
                 self.wait_objects(&handles, arg(2) as u32 != 0, arg(3) as u32)
             }
-            Win32Fn::GetExitCodeThread if self.owns(arg(0)) => {
+            Win32Fn::GetExitCodeThread if self.owns(Handle(arg(0))) => {
                 return self.thread_exit_code(arg(0), arg(1));
             }
             // Closed already: fail as Windows does for an invalid handle, instead of asking the
             // host about a number it never issued.
-            Win32Fn::CloseHandle if self.was_closed(arg(0)) => {
-                self.set_last_error(ERROR_INVALID_HANDLE);
+            Win32Fn::CloseHandle if self.was_closed(Handle(arg(0))) => {
+                self.set_last_error(WinError::INVALID_HANDLE);
                 Ok(0)
             }
-            Win32Fn::CloseHandle if self.owns(arg(0)) => {
+            Win32Fn::CloseHandle if self.owns(Handle(arg(0))) => {
                 if let Some(result) = self.close_thread_handle(arg(0)) {
                     return Some(result);
                 }
 
                 let (removed, worker) = self.with_sched(|s| {
-                    let removed = s.objects.remove(arg(0));
+                    let removed = s.objects.remove(Handle(arg(0)));
                     // The last handle to a thread frees its slot once the thread has ended.
                     let worker = match removed {
                         Some(Object::Thread(id)) => s.release_handle(id),
@@ -400,7 +397,7 @@ impl Interp {
 
                 // A handle the scheduler did not number is a kernel event's. A named event also
                 // has one no handle of the program is, closed with the last of them.
-                if !self.numbered(arg(0)) {
+                if !self.numbered(Handle(arg(0))) {
                     real_event_close(arg(0));
                 }
 
@@ -486,7 +483,7 @@ impl Interp {
 
                 match waited {
                     Ok(code) if code == Errno::TIMEDOUT.returned() => {
-                        self.set_last_error(ERROR_TIMEOUT);
+                        self.set_last_error(WinError::TIMEOUT);
                         Ok(0)
                     }
                     other => other.map(|_| 1),
@@ -502,7 +499,7 @@ impl Interp {
                 let (initial, max) = (arg(1) as u32 as i32, arg(2) as u32 as i32);
 
                 if max <= 0 || initial < 0 || initial > max {
-                    self.set_last_error(ERROR_INVALID_PARAMETER);
+                    self.set_last_error(WinError::INVALID_PARAMETER);
                     Ok(0)
                 } else {
                     let object = Object::Semaphore {
@@ -517,20 +514,20 @@ impl Interp {
                     self.create_object(object, arg(3), wide)
                 }
             }
-            Win32Fn::ReleaseSemaphore if self.owns(arg(0)) => {
+            Win32Fn::ReleaseSemaphore if self.owns(Handle(arg(0))) => {
                 let release = arg(1) as u32 as i32;
                 let released = self.with_sched(|s| {
                     let Some(Object::Semaphore {
                         count,
                         max,
-                    }) = s.objects.get_mut(arg(0))
+                    }) = s.objects.get_mut(Handle(arg(0)))
                     else {
-                        return Err(ERROR_INVALID_PARAMETER);
+                        return Err(WinError::INVALID_PARAMETER);
                     };
                     let previous = *count;
 
                     if release <= 0 || (*max - previous) < release as u32 {
-                        return Err(ERROR_TOO_MANY_POSTS);
+                        return Err(WinError::TOO_MANY_POSTS);
                     }
 
                     *count += release as u32;
@@ -562,14 +559,14 @@ impl Interp {
 
                 self.create_object(object, arg(3), symbol == Win32Fn::CreateEventW)
             }
-            Win32Fn::SetEvent | Win32Fn::ResetEvent if self.owns(arg(0)) => {
+            Win32Fn::SetEvent | Win32Fn::ResetEvent if self.owns(Handle(arg(0))) => {
                 let now_set = symbol == Win32Fn::SetEvent;
                 let found = self.with_sched(|s| {
                     let Some(Object::Event {
                         set,
                         real,
                         ..
-                    }) = s.objects.get_mut(arg(0))
+                    }) = s.objects.get_mut(Handle(arg(0)))
                     else {
                         return false;
                     };
@@ -588,7 +585,7 @@ impl Interp {
                 });
 
                 if !found {
-                    self.set_last_error(ERROR_INVALID_PARAMETER);
+                    self.set_last_error(WinError::INVALID_PARAMETER);
                     return Some(Ok(vec![0]));
                 }
 
@@ -608,10 +605,10 @@ impl Interp {
         Some(result.map(|v| vec![v]))
     }
 
-    fn owns(&self, handle: u64) -> bool {
+    fn owns(&self, handle: Handle) -> bool {
         // Both kernel-backed events and threads occupy the native handle range. Look only
         // in an existing scheduler; an unrelated native call must not create one.
-        handle != 0
+        handle.0 != 0
             && self
                 .native
                 .shared
@@ -622,16 +619,16 @@ impl Interp {
     /// A handle the scheduler made and has since closed. It names nothing, so a wait on it
     /// fails (`WAIT_FAILED`) instead of going to a native call that cannot know it. Kernel
     /// handles (Windows threads, events) are not tracked: the kernel reports those itself.
-    fn was_closed(&self, handle: u64) -> bool {
+    fn was_closed(&self, handle: Handle) -> bool {
         self.numbered(handle) && !self.owns(handle)
     }
 
     /// Whether `handle` is one the scheduler numbered itself, open or closed.
-    fn numbered(&self, handle: u64) -> bool {
+    fn numbered(&self, handle: Handle) -> bool {
         self.native.shared.as_ref().is_some_and(|shared| {
             let issued = HANDLE_BASE..HANDLE_BASE + shared.lock().next_object * 4;
 
-            issued.contains(&handle) && handle.is_multiple_of(4)
+            issued.contains(&handle.0) && handle.0.is_multiple_of(4)
         })
     }
 
@@ -647,9 +644,9 @@ impl Interp {
         if name.is_empty() {
             let real = object.make_real();
 
-            self.set_last_error(0);
+            self.set_last_error(WinError::NONE);
 
-            return Ok(self.new_object_at(real, object));
+            return Ok(self.new_object_at(Handle(real), object).0);
         }
 
         let kind = std::mem::discriminant(&object);
@@ -660,7 +657,7 @@ impl Interp {
         });
         let real = match existing {
             Some((other, _)) if other != kind => {
-                self.set_last_error(ERROR_INVALID_HANDLE);
+                self.set_last_error(WinError::INVALID_HANDLE);
                 return Ok(0);
             }
             Some((_, real)) => real,
@@ -670,16 +667,16 @@ impl Interp {
         let handle = if duplicate == 0 {
             self.next_handle()
         } else {
-            duplicate
+            Handle(duplicate)
         };
 
         self.with_sched(|s| s.objects.insert_named(handle, &name, object));
         self.set_last_error(if existing.is_some() {
-            ERROR_ALREADY_EXISTS
+            WinError::ALREADY_EXISTS
         } else {
-            0
+            WinError::NONE
         });
-        Ok(handle)
+        Ok(handle.0)
     }
 
     /// Take the SRW lock at `lock`, alone (`write`) or among readers.
@@ -700,8 +697,8 @@ impl Interp {
 
     /// Like `new_object`, but the object is known by `handle` when that is not 0 (a kernel
     /// handle).
-    fn new_object_at(&mut self, handle: u64, object: Object) -> u64 {
-        if handle == 0 {
+    fn new_object_at(&mut self, handle: Handle, object: Object) -> Handle {
+        if handle.0 == 0 {
             return self.new_object(object);
         }
 
@@ -709,17 +706,17 @@ impl Interp {
         handle
     }
 
-    fn new_object(&mut self, object: Object) -> u64 {
+    fn new_object(&mut self, object: Object) -> Handle {
         let handle = self.next_handle();
 
         self.with_sched(|s| s.objects.insert(handle, object));
         handle
     }
 
-    fn next_handle(&mut self) -> u64 {
+    fn next_handle(&mut self) -> Handle {
         self.with_sched(|s| {
             s.next_object += 1;
-            HANDLE_BASE + (s.next_object - 1) * 4
+            Handle(HANDLE_BASE + (s.next_object - 1) * 4)
         })
     }
 
@@ -769,7 +766,7 @@ impl Interp {
     /// `WaitForSingleObject` / `WaitForMultipleObjects` on handles the scheduler owns.
     pub(super) fn wait_objects(
         &mut self,
-        handles: &[u64],
+        handles: &[Handle],
         all: bool,
         milliseconds: u32,
     ) -> Res<u64> {
@@ -818,7 +815,7 @@ impl Interp {
 
             match done {
                 None => {
-                    self.set_last_error(ERROR_INVALID_PARAMETER);
+                    self.set_last_error(WinError::INVALID_PARAMETER);
                     return Ok(WAIT_FAILED);
                 }
                 Some(Some(result)) => return Ok(result),

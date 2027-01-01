@@ -15,6 +15,7 @@ use crate::interp::errno::Errno;
 #[cfg(any(unix, windows))]
 use crate::interp::foreign::SyncFn;
 use crate::interp::posix::PosixAbi;
+use crate::interp::windows_types::Handle;
 
 /// What the scheduler keeps for these calls. Thread-specific destructors are not run.
 #[derive(Default)]
@@ -64,7 +65,7 @@ impl Interp {
 
                 self.with_sched(|s| {
                     s.objects.insert(
-                        object,
+                        Handle(object),
                         Object::Semaphore {
                             count,
                             max: i32::MAX as u32,
@@ -74,7 +75,7 @@ impl Interp {
                 0
             }
             F::SemDestroy => {
-                self.with_sched(|s| s.objects.remove(object));
+                self.with_sched(|s| s.objects.remove(Handle(object)));
                 0
             }
             F::SemPost => {
@@ -93,7 +94,7 @@ impl Interp {
                 self.take_semaphore(abi, object, wait, Errno::TIMEDOUT)?
             }
             F::SemGetValue => {
-                let count = self.with_sched(|s| match s.objects.get(object) {
+                let count = self.with_sched(|s| match s.objects.get(Handle(object)) {
                     Some(Object::Semaphore {
                         count, ..
                     }) => Some(*count),
@@ -116,7 +117,7 @@ impl Interp {
                     let name = s.next_object;
 
                     s.objects.insert(
-                        MACH_HANDLES | name,
+                        Handle(MACH_HANDLES | name),
                         Object::Semaphore {
                             count,
                             max: i32::MAX as u32,
@@ -130,14 +131,21 @@ impl Interp {
             }
             // `semaphore_destroy(task, semaphore)`.
             F::MachDestroy => {
-                self.with_sched(|s| s.objects.remove(MACH_HANDLES | arg(1) as u32 as u64));
+                self.with_sched(|s| {
+                    s.objects
+                        .remove(Handle(MACH_HANDLES | arg(1) as u32 as u64))
+                });
                 0
             }
             F::MachSignal => {
                 u64::from(!self.release_semaphore(MACH_HANDLES | object as u32 as u64))
             }
             F::MachWait => {
-                self.wait_objects(&[MACH_HANDLES | object as u32 as u64], false, u32::MAX)?;
+                self.wait_objects(
+                    &[Handle(MACH_HANDLES | object as u32 as u64)],
+                    false,
+                    u32::MAX,
+                )?;
                 0
             }
             // The `mach_timespec_t` is passed by value: the argument is its address.
@@ -147,7 +155,7 @@ impl Interp {
                 let wait = seconds as u32 as u64 * 1000 + (nanos as u32 as u64).div_ceil(1_000_000);
                 let handle = MACH_HANDLES | object as u32 as u64;
                 let result = self.wait_objects(
-                    &[handle],
+                    &[Handle(handle)],
                     false,
                     u32::try_from(wait).unwrap_or(u32::MAX - 1),
                 )?;
@@ -291,7 +299,7 @@ impl Interp {
         self.with_sched(|s| {
             let Some(Object::Semaphore {
                 count, ..
-            }) = s.objects.get_mut(handle)
+            }) = s.objects.get_mut(Handle(handle))
             else {
                 return false;
             };
@@ -310,11 +318,11 @@ impl Interp {
         milliseconds: u32,
         late: Errno,
     ) -> Res<u64> {
-        if !self.with_sched(|s| s.objects.contains_key(handle)) {
+        if !self.with_sched(|s| s.objects.contains_key(Handle(handle))) {
             return self.sync_failed(abi, Errno::INVAL);
         }
 
-        match self.wait_objects(&[handle], false, milliseconds)? {
+        match self.wait_objects(&[Handle(handle)], false, milliseconds)? {
             0 => Ok(0),
             _ => self.sync_failed(abi, late),
         }
