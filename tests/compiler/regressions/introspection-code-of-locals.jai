@@ -4,9 +4,10 @@
 #import "Basic";
 #import "Compiler";
 
-outer :: () {
+outer :: () -> int {
     count := 2;
     total := count + 1;
+    return total * count;
 }
 
 check :: ($code: Code, wanted: [] string) {
