@@ -1,6 +1,6 @@
 //! `FILE*` streams.
 
-use super::{EBADF, LibcFn, Open, SandboxHost, cstr, read_bytes};
+use super::{EBADF, EINVAL, LibcFn, Open, SandboxHost, cstr, read_bytes};
 
 impl SandboxHost {
     /// A `FILE*` for the open descriptor `fd`.
@@ -25,11 +25,17 @@ impl SandboxHost {
                 let mode = cstr(arg(1));
                 let plus = mode.contains('+');
                 let first = mode.chars().next();
+
+                if !matches!(first, Some('r' | 'w' | 'a')) {
+                    self.set_errno(EINVAL);
+                    return Some(0);
+                }
+
                 let open = Open {
                     read: plus || !matches!(first, Some('w' | 'a')),
                     write: plus || matches!(first, Some('w' | 'a')),
                     create: matches!(first, Some('w' | 'a')),
-                    exclusive: first == Some('w') && mode.contains('x'),
+                    exclusive: first != Some('r') && mode.contains('x'),
                     truncate: first == Some('w'),
                     append: first == Some('a'),
                     ..Open::default()
@@ -58,6 +64,7 @@ impl SandboxHost {
                 Some(fd) => {
                     self.fds.remove(&fd);
                     self.allocations.remove(&arg(0));
+                    self.failed_streams.remove(&arg(0));
                     0
                 }
                 None => self.set_errno(EBADF),
@@ -70,7 +77,7 @@ impl SandboxHost {
                     Some(fd) if size > 0 => {
                         match self.read_fd(fd, arg(0), size.saturating_mul(count)) {
                             Ok(n) => (n / size) as u64,
-                            Err(_) => 0,
+                            Err(code) => self.stream_error(arg(3), code),
                         }
                     }
                     _ => 0,
@@ -86,7 +93,7 @@ impl SandboxHost {
 
                         match self.write_fd(fd, &bytes) {
                             Some(n) => (n / size) as u64,
-                            None => 0,
+                            None => self.stream_error(arg(3), EBADF),
                         }
                     }
                     _ => 0,
@@ -110,6 +117,8 @@ impl SandboxHost {
             LibcFn::Rewind => {
                 if let Some(fd) = self.streams.get(&arg(0)).copied() {
                     let _ = self.seek(fd, 0, 0);
+
+                    self.failed_streams.remove(&arg(0));
                 }
 
                 0
@@ -118,9 +127,16 @@ impl SandboxHost {
                 Some(fd) => u64::from(self.fds.get(&fd).is_some_and(|f| f.eof)),
                 None => 0,
             },
-            LibcFn::Ferror => 0,
+            LibcFn::Ferror => u64::from(self.failed_streams.contains(&arg(0))),
             LibcFn::Fileno => self.streams.get(&arg(0)).map_or(u64::MAX, |fd| *fd as u64),
             _ => return None,
         })
+    }
+
+    /// Marks `stream` as failed, which `ferror` reports, and returns no items transferred.
+    fn stream_error(&mut self, stream: u64, code: u64) -> u64 {
+        self.failed_streams.insert(stream);
+        self.set_errno(code);
+        0
     }
 }

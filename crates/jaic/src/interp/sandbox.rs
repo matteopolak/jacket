@@ -503,6 +503,8 @@ pub struct SandboxHost {
     closed_std: [bool; 3],
     /// `FILE*` handle address -> descriptor.
     streams: HashMap<u64, i64>,
+    /// The streams a read or write has failed on.
+    failed_streams: HashSet<u64>,
     dirs: HashMap<u64, DirStream>,
     /// Darwin POSIX layouts and configuration query numbers for host-target metaprograms.
     darwin_files: bool,

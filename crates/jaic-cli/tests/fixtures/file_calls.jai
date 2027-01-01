@@ -15,6 +15,12 @@ lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc;
 fstat :: (fd: s32, record: *u8) -> s32 #foreign libc;
 link :: (from: *u8, to: *u8) -> s32 #foreign libc;
 getcwd :: (buffer: *u8, size: u64) -> *u8 #foreign libc;
+fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;
+fread :: (buffer: *u8, size: u64, count: u64, stream: *void) -> u64 #foreign libc;
+fwrite :: (buffer: *u8, size: u64, count: u64, stream: *void) -> u64 #foreign libc;
+ferror :: (stream: *void) -> s32 #foreign libc;
+rewind :: (stream: *void) #foreign libc;
+fclose :: (stream: *void) -> s32 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -131,6 +137,32 @@ working_directory :: () {
     say("buffer-of-no-size", cast(s64) getcwd(buffer.data, 0));
 }
 
+stream_modes :: () {
+    opens :: (what: string, mode: *u8) {
+        stream := fopen("jaic-probe/f", mode);
+        say(what, ifx stream then cast(s64) 0 else -1);
+        if stream fclose(stream);
+    }
+
+    opens("mode-unknown", "z");
+    opens("mode-new", "w");
+    opens("write-exclusive", "wx");
+    opens("append-exclusive", "ax");
+
+    buffer: [4] u8;
+    stream := fopen("jaic-probe/f", "w");
+
+    print("read-a-writer: % %\n", fread(buffer.data, 1, 4, stream), ferror(stream) != 0);
+    rewind(stream);
+    print("after-rewind: %\n", ferror(stream) != 0);
+    fclose(stream);
+
+    stream = fopen("jaic-probe/f", "r");
+    print("write-a-reader: % %\n", fwrite(buffer.data, 1, 4, stream), ferror(stream) != 0);
+    fclose(stream);
+    unlink("jaic-probe/f");
+}
+
 // Last, because it closes standard input.
 descriptors :: () {
     buffer: [4] u8;
@@ -154,6 +186,7 @@ main :: () {
     open_flags();
     permissions();
     folder_names();
+    stream_modes();
     working_directory();
     descriptors();
     rmdir("jaic-probe");
