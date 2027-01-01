@@ -142,3 +142,5 @@ failed_builds :: () {
 }
 
 main :: () {}
+
+// test.interpreter_only: true
