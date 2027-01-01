@@ -689,10 +689,30 @@ impl SandboxHost {
     fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64> {
         let (readable, writable) = (open.read, open.write);
 
+        if self.fs.symlinks.contains_key(&path) {
+            // A link the lookup did not follow: `O_EXCL` finds its name taken, `O_NOFOLLOW`
+            // refuses it.
+            return Err(if open.create && open.exclusive {
+                EEXIST
+            } else {
+                ELOOP
+            });
+        }
+
         if self.fs.is_dir(&path) {
-            if writable {
+            if open.create && open.exclusive {
+                return Err(EEXIST);
+            }
+
+            if writable || open.create {
                 return Err(EISDIR);
             }
+        } else if open.directory {
+            return Err(if self.fs.exists_file(&path) {
+                ENOTDIR
+            } else {
+                ENOENT
+            });
         } else if self.fs.exists_file(&path) {
             if open.create && open.exclusive {
                 return Err(EEXIST);

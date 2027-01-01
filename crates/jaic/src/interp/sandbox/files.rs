@@ -116,20 +116,23 @@ impl SandboxHost {
                 }
             }
             LibcFn::Open | LibcFn::Open64 => {
-                let path = match self.path(arg(0)) {
+                // Flags the sandbox has no use for (`O_CLOEXEC`, `O_NONBLOCK`) change nothing.
+                let (mut open, _) = self.abi().decode_open(arg(1) as u32 as u64);
+                // Neither `O_NOFOLLOW` nor `O_EXCL` opens what a link names.
+                let found = if open.no_follow || (open.create && open.exclusive) {
+                    self.path_nofollow(arg(0))
+                } else {
+                    self.path(arg(0))
+                };
+                let path = match found {
                     Ok(path) => path,
                     Err(code) => return Some(self.set_errno(code)),
                 };
 
                 // Only a folder's name ends in a slash, and `open` makes none.
-                if self.abi().decode_open(arg(1) as u32 as u64).0.create
-                    && super::cstr(arg(0)).ends_with('/')
-                {
+                if open.create && super::cstr(arg(0)).ends_with('/') {
                     return Some(self.set_errno(EISDIR));
                 }
-
-                // Flags the sandbox has no use for (`O_CLOEXEC`, `O_NONBLOCK`) change nothing.
-                let (mut open, _) = self.abi().decode_open(arg(1) as u32 as u64);
 
                 // Truncation needs write access here; Windows truncates by creation disposition.
                 open.truncate &= open.write;

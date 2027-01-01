@@ -8,6 +8,7 @@ stat :: (path: *u8, record: *u8) -> s32 #foreign libc;
 mkdir :: (path: *u8, mode: u32) -> s32 #foreign libc;
 rmdir :: (path: *u8) -> s32 #foreign libc;
 unlink :: (path: *u8) -> s32 #foreign libc;
+symlink :: (target: *u8, path: *u8) -> s32 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -16,6 +17,9 @@ O_RDONLY :: 0;
 O_WRONLY :: 1;
 O_RDWR :: 2;
 O_CREAT :: 0x40;
+O_EXCL :: 0x80;
+O_DIRECTORY :: 0x10000;
+O_NOFOLLOW :: 0x20000;
 
 record: [144] u8;
 
@@ -51,8 +55,33 @@ path_lookup :: () {
     unlink("jaic-probe/f");
 }
 
+open_flags :: () {
+    close(open("jaic-probe/f", O_WRONLY | O_CREAT, 420));
+    mkdir("jaic-probe/d", 493);
+    symlink("f", "jaic-probe/l");
+    symlink("missing", "jaic-probe/dangling");
+
+    opened("file-as-directory", open("jaic-probe/f", O_DIRECTORY, 0));
+    opened("missing-as-directory", open("jaic-probe/none", O_DIRECTORY, 0));
+    opened("folder-as-directory", open("jaic-probe/d", O_DIRECTORY, 0));
+    opened("link-no-follow", open("jaic-probe/l", O_NOFOLLOW, 0));
+    opened("link-followed", open("jaic-probe/l", O_RDONLY, 0));
+    opened("create-exclusive-link", open("jaic-probe/dangling", O_WRONLY | O_CREAT | O_EXCL, 420));
+    opened("create-exclusive-folder", open("jaic-probe/d", O_CREAT | O_EXCL, 420));
+    opened("create-over-folder", open("jaic-probe/d", O_CREAT, 420));
+    opened("create-through-link", open("jaic-probe/dangling", O_WRONLY | O_CREAT, 420));
+    say("made-through-link", stat("jaic-probe/missing", record.data));
+
+    unlink("jaic-probe/missing");
+    unlink("jaic-probe/dangling");
+    unlink("jaic-probe/l");
+    unlink("jaic-probe/f");
+    rmdir("jaic-probe/d");
+}
+
 main :: () {
     mkdir("jaic-probe", 448);
     path_lookup();
+    open_flags();
     rmdir("jaic-probe");
 }
