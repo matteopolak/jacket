@@ -1306,3 +1306,46 @@ fn a_define_names_the_version_being_built() {
 
     assert_eq!(resolved.build.defines, ["SMALL_VERSION=v1.2", "PLAIN"]);
 }
+
+/// A recipe that a checkout reads and the executable or the licence list lacks is one no release has.
+#[test]
+fn every_recipe_of_the_checkout_is_shipped_and_listed_with_its_licence() {
+    let listed = test_support::repo::read("docs/third-party.md");
+    let mut recipes: Vec<String> =
+        std::fs::read_dir(test_support::repo::path("tools/bindings/recipes"))
+            .unwrap()
+            .filter_map(|entry| {
+                let path = entry.unwrap().path();
+
+                path.extension()
+                    .is_some_and(|e| e == "toml")
+                    .then(|| path.file_stem().unwrap().to_string_lossy().into_owned())
+            })
+            .collect();
+
+    recipes.sort();
+
+    let mut shipped: Vec<&str> = Recipe::shipped_names().collect();
+
+    shipped.sort_unstable();
+    assert_eq!(recipes, shipped);
+
+    for name in &recipes {
+        // Metal's row is its headers' own, which names the recipe.
+        assert!(
+            listed.contains(&format!("\n| `{name}` |"))
+                || listed.contains(&format!("recipes/{name}.toml")),
+            "docs/third-party.md does not list `{name}`"
+        );
+        // Every file beside it that it names is shipped too.
+        let recipe = Recipe::shipped(name).unwrap();
+
+        for system in [System::Macos, System::Linux, System::Windows] {
+            if recipe.builds_for(system).is_ok() {
+                recipe
+                    .resolve(recipe.shipped_version(), system)
+                    .unwrap_or_else(|e| panic!("{name}: {e}"));
+            }
+        }
+    }
+}

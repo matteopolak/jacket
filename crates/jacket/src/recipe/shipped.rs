@@ -10,6 +10,14 @@ type Shipped = (
 /// The recipes jacket ships.
 pub(super) const SHIPPED: &[Shipped] = &[
     (
+        "assimp",
+        include_str!("../../../../tools/bindings/recipes/assimp.toml"),
+        &[(
+            "assimp.cmake",
+            include_str!("../../../../tools/bindings/recipes/assimp.cmake"),
+        )],
+    ),
+    (
         "basis-universal",
         include_str!("../../../../tools/bindings/recipes/basis-universal.toml"),
         &[],
@@ -108,6 +116,11 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "jolt",
+        include_str!("../../../../tools/bindings/recipes/jolt.toml"),
+        &[],
+    ),
+    (
         "ktx",
         include_str!("../../../../tools/bindings/recipes/ktx.toml"),
         &[(
@@ -202,6 +215,20 @@ pub(super) const SHIPPED: &[Shipped] = &[
             "opus.cmake",
             include_str!("../../../../tools/bindings/recipes/opus.cmake"),
         )],
+    ),
+    (
+        "ozz-animation",
+        include_str!("../../../../tools/bindings/recipes/ozz-animation.toml"),
+        &[
+            (
+                "ozz_c.h",
+                include_str!("../../../../tools/bindings/recipes/ozz-animation/ozz_c.h"),
+            ),
+            (
+                "ozz_c.cpp",
+                include_str!("../../../../tools/bindings/recipes/ozz-animation/ozz_c.cpp"),
+            ),
+        ],
     ),
     (
         "pl_mpeg",

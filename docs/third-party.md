@@ -30,6 +30,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 
 | Recipe | Upstream | License |
 | --- | --- | --- |
+| `assimp` | assimp/assimp, with zlib, rapidjson, pugixml and others | BSD 3-Clause, with MIT, zlib and Boost parts |
 | `basis-universal` | BinomialLLC/basis_universal, with zstd | Apache-2.0, with BSD and MIT parts |
 | `box2d` | erincatto/box2d | zlib |
 | `box3d` | erincatto/box3d | MIT |
@@ -43,6 +44,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |
+| `jolt` | jrouwe/JoltPhysics, with amerkoleci/joltc | MIT |
 | `ktx` | KhronosGroup/KTX-Software, with Basis Universal, astc-encoder, dfdutils, zstd and the Vulkan headers | Apache-2.0, with BSD, MIT and public-domain parts |
 | `lua` | lua.org | MIT |
 | `lz4` | lz4/lz4 | BSD 2-Clause |
@@ -54,6 +56,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `ogg` | xiph/ogg | BSD 3-Clause |
 | `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |
+| `ozz-animation` | guillaumeblanc/ozz-animation | MIT |
 | `pl_mpeg` | phoboslab/pl_mpeg | MIT |
 | `raygui` | raysan5/raygui | zlib |
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |
