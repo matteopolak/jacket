@@ -1,9 +1,11 @@
 //! Globals, foreigns, libraries and the program that owns them.
 use std::path::{Path, PathBuf};
 
-use super::func::{DebugGlobal, DebugType, Func, FuncOrigin};
+use super::func::{DebugGlobal, DebugType, Func};
 use super::insts::{Callee, Inst, Sig};
 use super::{ForeignId, FuncId, GlobalId};
+
+mod global_keys;
 
 /// Where a global variable lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -394,273 +396,6 @@ impl Program {
         self.funcs[id.0 as usize].as_ref()
     }
 
-    /// Names the globals that are alike in all of their content by what uses them, not by the
-    /// order they were made in. `add_global` tells such globals apart by creation order, which a
-    /// cache that makes things in another order would change; once every function is lowered,
-    /// the members of each class are put in the order of the keys of the functions (and globals)
-    /// that refer to them and named again in that order. Members that nothing tells apart (the
-    /// same content, the same users) are interchangeable, so their order shows nowhere. The
-    /// globals that point at no global are settled first; one that holds a pointer is keyed by
-    /// the keys of the globals it points at, so those are named again, layer by layer, once
-    /// what they point at is settled.
-    pub fn settle_global_keys(&mut self) {
-        if self.alike_globals.is_empty() {
-            return;
-        }
-
-        let (depth, deepest) = self.global_depths();
-        let classes = self.pointer_free_classes();
-        let mut wanted: Vec<bool> = depth.iter().map(|&d| d > 0).collect();
-
-        for member in classes.values().flatten() {
-            wanted[*member] = true;
-        }
-
-        if !wanted.contains(&true) {
-            return;
-        }
-
-        let users = self.global_users(&depth, &wanted);
-
-        self.settle_pointer_free_globals(classes, &users);
-        self.settle_pointing_globals(&depth, deepest, &users);
-    }
-
-    /// How far each global is from a global that points at nothing: 0 for one with no pointer to a
-    /// global, one more than its deepest target otherwise (a cycle ends where it is met again).
-    /// And the greatest depth.
-    fn global_depths(&self) -> (Vec<usize>, usize) {
-        let count = self.globals.len();
-        let mut depth = vec![0usize; count];
-        // 0: not looked at, 1: being looked at (a cycle ends here), 2: done.
-        let mut state = vec![0u8; count];
-
-        for start in 0..count {
-            if state[start] != 0 {
-                continue;
-            }
-
-            let mut stack = vec![(start, 0usize)];
-
-            state[start] = 1;
-
-            while let Some(&mut (g, ref mut next)) = stack.last_mut() {
-                if let Some(reloc) = self.globals[g].relocs.get(*next) {
-                    *next += 1;
-
-                    let RelocTarget::Global(t) = reloc.target else {
-                        continue;
-                    };
-                    let t = t.0 as usize;
-
-                    if state[t] == 0 {
-                        state[t] = 1;
-                        stack.push((t, 0));
-                    } else if state[t] == 2 {
-                        depth[g] = depth[g].max(depth[t] + 1);
-                    }
-                } else {
-                    state[g] = 2;
-                    stack.pop();
-
-                    if let Some(&(parent, _)) = stack.last() {
-                        depth[parent] = depth[parent].max(depth[g] + 1);
-                    }
-                }
-            }
-        }
-
-        let deepest = depth.iter().copied().max().unwrap_or(0);
-
-        (depth, deepest)
-    }
-
-    /// What tells each global that `wanted` marks apart from the globals alike in all of its
-    /// content, whatever order they were made in, as one hash: the functions that use it, and
-    /// where, and the hash of every global that points at it, with the place of the pointer. 0
-    /// for a global without users. A global's own key is no help, since the keys of alike
-    /// globals are what is being settled. `depth` is [`Program::global_depths`]; a pointer back
-    /// up a cycle is not followed.
-    fn global_users(&self, depth: &[usize], wanted: &[bool]) -> Vec<u64> {
-        use std::hash::{Hash, Hasher};
-
-        let mut users = self.global_users_from_code(wanted);
-        let mut hashes = vec![0; self.globals.len()];
-        let mut order: Vec<usize> = (0..self.globals.len()).filter(|&g| wanted[g]).collect();
-
-        // A global's list is complete once every global above it has been passed down.
-        order.sort_by_key(|&g| std::cmp::Reverse(depth[g]));
-
-        for g in order {
-            let mut list = std::mem::take(&mut users[g]);
-
-            if list.is_empty() {
-                continue;
-            }
-
-            list.sort_unstable();
-            list.dedup();
-
-            let mut h = crate::fxhash::FxHasher::default();
-
-            list.hash(&mut h);
-            hashes[g] = h.finish();
-
-            for reloc in &self.globals[g].relocs {
-                let RelocTarget::Global(target) = reloc.target else {
-                    continue;
-                };
-                let t = target.0 as usize;
-
-                if !wanted[t] || depth[t] >= depth[g] {
-                    continue;
-                }
-
-                let mut h = crate::fxhash::FxHasher::default();
-
-                h.write_u64(reloc.offset);
-                h.write_i64(reloc.addend);
-                users[t].push((hashes[g], h.finish()));
-            }
-        }
-
-        hashes
-    }
-
-    /// The keys of the functions that refer to each global that `wanted` marks. Code that only ran at compile time
-    /// is not part of the output, and a body kept from an earlier compile does not make it
-    /// again: it does not tell globals apart.
-    fn global_users_from_code(&self, wanted: &[bool]) -> Vec<Vec<(u64, u64)>> {
-        let mut users: Vec<Vec<(u64, u64)>> = vec![Vec::new(); self.globals.len()];
-
-        for (f, func) in self.funcs.iter().enumerate() {
-            let Some(func) = func else {
-                continue;
-            };
-
-            if func.origin != FuncOrigin::Procedure {
-                continue;
-            }
-
-            // Where in the function it is used tells apart two globals that one function uses.
-            for (b, block) in func.blocks.iter().enumerate() {
-                for (i, inst) in block.insts.iter().enumerate() {
-                    if let Inst::GlobalAddr {
-                        global, ..
-                    } = inst
-                        && wanted[global.0 as usize]
-                    {
-                        users[global.0 as usize]
-                            .push((self.func_keys[f], ((b as u64) << 32) | i as u64));
-                    }
-                }
-            }
-        }
-
-        users
-    }
-
-    /// The globals that point at no global, by content: the classes of more than one, and a lone
-    /// global that does not hold its content's own key.
-    fn pointer_free_classes(&self) -> crate::fxhash::HashMap<u64, Vec<usize>> {
-        let mut classes: crate::fxhash::HashMap<u64, Vec<usize>> =
-            crate::fxhash::HashMap::default();
-
-        for (i, g) in self.globals.iter().enumerate() {
-            if !g
-                .relocs
-                .iter()
-                .any(|r| matches!(r.target, RelocTarget::Global(_)))
-            {
-                classes
-                    .entry(self.global_content_key(g))
-                    .or_default()
-                    .push(i);
-            }
-        }
-
-        // A lone global is left alone only while it holds its content's own key; one that was
-        // told apart from a twin that has since gone must take that key.
-        classes.retain(|content, members| {
-            members.len() > 1 || self.global_keys[members[0]] != *content
-        });
-        classes
-    }
-
-    fn settle_pointer_free_globals(
-        &mut self,
-        mut classes: crate::fxhash::HashMap<u64, Vec<usize>>,
-        users: &[u64],
-    ) {
-        if classes.is_empty() {
-            return;
-        }
-
-        let mut contents: Vec<u64> = classes.keys().copied().collect();
-
-        contents.sort_unstable();
-
-        for content in contents {
-            let mut members = classes.remove(&content).unwrap_or_default();
-
-            members.sort_by(|&a, &b| users[a].cmp(&users[b]).then(a.cmp(&b)));
-
-            for &m in &members {
-                self.used_global_keys.remove(&self.global_keys[m]);
-            }
-
-            self.alike_globals.remove(&content);
-
-            for &m in &members {
-                self.global_keys[m] = self.claim_global_key(content);
-            }
-        }
-    }
-
-    /// Names the globals that hold pointers to other globals again, the ones that point at
-    /// nothing but data first: a global's key is made of its targets' keys, so it is only right
-    /// once they are. Members of a class are told apart by the functions that use them.
-    fn settle_pointing_globals(&mut self, depth: &[usize], deepest: usize, users: &[u64]) {
-        let count = self.globals.len();
-
-        if deepest == 0 {
-            return;
-        }
-
-        for layer in 1..=deepest {
-            let mut classes: crate::fxhash::HashMap<u64, Vec<usize>> =
-                crate::fxhash::HashMap::default();
-
-            for i in (0..count).filter(|&i| depth[i] == layer) {
-                classes
-                    .entry(self.global_content_key(&self.globals[i]))
-                    .or_default()
-                    .push(i);
-            }
-
-            let mut contents: Vec<u64> = classes.keys().copied().collect();
-
-            contents.sort_unstable();
-
-            for content in &contents {
-                for &m in &classes[content] {
-                    self.used_global_keys.remove(&self.global_keys[m]);
-                }
-            }
-
-            for content in contents {
-                let mut members = classes.remove(&content).unwrap_or_default();
-
-                members.sort_by(|&a, &b| users[a].cmp(&users[b]).then(a.cmp(&b)));
-                self.alike_globals.remove(&content);
-
-                for &m in &members {
-                    self.global_keys[m] = self.claim_global_key(content);
-                }
-            }
-        }
-    }
-
     /// Appends `global` and returns its id. The global's key comes from what it is (its name,
     /// layout, bytes and what the bytes point at), never from its number; two globals that are
     /// alike in all of it are told apart by the order they were made in.
@@ -774,6 +509,11 @@ impl Program {
     }
 
     fn global_content_key(&self, g: &Global) -> u64 {
+        self.content_key_by(g, |id| self.global_keys[id.0 as usize])
+    }
+
+    /// The content key of `g` when a global it points at counts as what `key_of` gives.
+    fn content_key_by(&self, g: &Global, key_of: impl Fn(GlobalId) -> u64) -> u64 {
         use std::hash::Hasher;
 
         let mut h = crate::fxhash::FxHasher::default();
@@ -807,7 +547,7 @@ impl Program {
             h.write_u64(reloc.offset);
 
             match reloc.target {
-                RelocTarget::Global(id) => h.write_u64(self.global_keys[id.0 as usize]),
+                RelocTarget::Global(id) => h.write_u64(key_of(id)),
                 RelocTarget::Func(id) => h.write_u64(self.func_keys[id.0 as usize]),
                 RelocTarget::Foreign(id) => {
                     h.write(self.foreigns[id.0 as usize].symbol.as_bytes());
@@ -1120,6 +860,51 @@ mod tests {
             "the two outers are told apart"
         );
         assert_eq!(forward, backward);
+    }
+
+    /// Three globals that point at each other in a ring and each at a table of its own, all
+    /// alike in size and bytes, and one function that uses the ring's first. Made from `first`
+    /// on. Returns the key of each one and of its table.
+    fn keys_of_ring(first: usize) -> [[u64; 2]; 3] {
+        let mut program = Program::default();
+        let mut tables = [GlobalId(0); 3];
+        let mut ring = [GlobalId(0); 3];
+
+        for i in (first..first + 3).map(|i| i % 3) {
+            tables[i] = program.add_global(table());
+            ring[i] = program.add_global(Global {
+                name: format!("ring{i}"),
+                size: 16,
+                init: vec![0; 16],
+                ..table()
+            });
+        }
+
+        for i in 0..3 {
+            let relocs = [(0, tables[i]), (8, ring[(i + 1) % 3])]
+                .map(|(offset, target)| Reloc {
+                    offset,
+                    target: RelocTarget::Global(target),
+                    addend: 0,
+                })
+                .to_vec();
+
+            program.set_global_relocs(ring[i], relocs);
+        }
+
+        add_user(&mut program, 0, ring[0]);
+        program.settle_global_keys();
+        [0, 1, 2].map(|i| [tables[i], ring[i]].map(|g| program.global_keys[g.0 as usize]))
+    }
+
+    /// The descriptions of types that point at each other are such globals.
+    #[test]
+    fn globals_in_a_cycle_are_named_whichever_is_made_first() {
+        let forward = keys_of_ring(0);
+
+        assert_ne!(forward[0][0], forward[1][0], "the tables are told apart");
+        assert_eq!(forward, keys_of_ring(1));
+        assert_eq!(forward, keys_of_ring(2));
     }
 
     /// Sixty-four layers of two globals, both of a layer pointing at both of the next, have 2^64
