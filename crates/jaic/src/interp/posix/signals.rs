@@ -80,6 +80,29 @@ impl Libraries {
     }
 }
 
+/// For the sandbox's supervised children, which are the host's processes.
+impl PosixAbi {
+    /// The host's number for this system's signal `number`; 0, which only asks whether a
+    /// process exists, is 0.
+    pub(in crate::interp) fn signal_on_host(self, number: u64) -> Option<u64> {
+        let host = PosixAbi::host()?;
+
+        Libraries {
+            target: self,
+            host,
+        }
+        .host_signal(number)
+    }
+
+    /// This system's number for the host's signal `number`, or the number itself for one
+    /// without a name in both.
+    pub(in crate::interp) fn signal_of_host(self, number: u64) -> u64 {
+        PosixAbi::host()
+            .and_then(|host| translate(SIGNALS, host, self, number))
+            .unwrap_or(number)
+    }
+}
+
 impl PosixAbi {
     /// The bytes of a `sigset_t`, and of the words its bits are in.
     pub(super) fn sigset(self) -> (usize, u8) {

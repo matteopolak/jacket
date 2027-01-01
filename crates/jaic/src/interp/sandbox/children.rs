@@ -204,7 +204,17 @@ impl SandboxHost {
                     self.children.live.remove(&pid);
 
                     if status != 0 {
-                        write_i32(status, done.into_raw());
+                        let mut raw = done.into_raw();
+
+                        // The low bits name the signal that ended the child, in the
+                        // program's numbers.
+                        if let Some(signal) = done.signal() {
+                            let named = self.abi().signal_of_host(signal as u64) as i32;
+
+                            raw = (raw & !0x7f) | named;
+                        }
+
+                        write_i32(status, raw);
                     }
 
                     return pid as u64;
@@ -233,7 +243,11 @@ impl SandboxHost {
         let sent = i32::try_from(pid)
             .ok()
             .and_then(rustix::process::Pid::from_raw)
-            .zip(rustix::process::Signal::from_named_raw(signal))
+            .zip(
+                self.abi()
+                    .signal_on_host(signal as u64)
+                    .and_then(|host| rustix::process::Signal::from_named_raw(host as i32)),
+            )
             .is_some_and(|(pid, signal)| rustix::process::kill_process(pid, signal).is_ok());
 
         if sent {

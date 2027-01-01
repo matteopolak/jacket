@@ -156,3 +156,91 @@ fn an_argument_that_is_not_utf8_reaches_the_child_unchanged() {
     );
     assert_eq!(read_u32((&raw const status) as u64), 0);
 }
+
+/// A macOS program's signal numbers are its own: its `SIGCONT` (19) is Linux's `SIGSTOP`, and
+/// must continue a child, not stop it.
+#[test]
+fn a_signal_is_sent_by_its_name_in_the_programs_system() {
+    const SIGCONT_ON_DARWIN: u64 = 19;
+
+    let mut h = trusted();
+
+    h.set_file_target(crate::target::TargetOs::MacOS);
+    let program = cstring("/bin/sh");
+    let (shell, flag, script) = (cstring("sh"), cstring("-c"), cstring("sleep 0.3; exit 7"));
+    let argv = [
+        shell.as_ptr() as u64,
+        flag.as_ptr() as u64,
+        script.as_ptr() as u64,
+        0,
+    ];
+    let envp = [0u64];
+    let (mut pid, mut status) = (0u32, 0u32);
+
+    assert_eq!(
+        call(
+            &mut h,
+            "posix_spawn",
+            &[
+                (&raw mut pid) as u64,
+                program.as_ptr() as u64,
+                0,
+                0,
+                argv.as_ptr() as u64,
+                envp.as_ptr() as u64,
+            ],
+        ),
+        0
+    );
+    let id = u64::from(read_u32((&raw const pid) as u64));
+
+    assert_eq!(call(&mut h, "kill", &[id, SIGCONT_ON_DARWIN]), 0);
+    assert_eq!(
+        call(&mut h, "waitpid", &[id, (&raw mut status) as u64, 0]),
+        id
+    );
+    assert_eq!(read_u32((&raw const status) as u64), 7 << 8);
+}
+
+/// The signal that ended a child is reported with the program's number for it.
+#[test]
+fn the_signal_that_ended_a_child_has_the_programs_number() {
+    // `SIGBUS` is 10 on macOS and 7 on Linux.
+    const SIGBUS_ON_DARWIN: u64 = 10;
+
+    let mut h = trusted();
+
+    h.set_file_target(crate::target::TargetOs::MacOS);
+    let program = cstring("/bin/sleep");
+    let (name, seconds) = (cstring("sleep"), cstring("5"));
+    let argv = [name.as_ptr() as u64, seconds.as_ptr() as u64, 0];
+    let envp = [0u64];
+    let (mut pid, mut status) = (0u32, 0u32);
+
+    assert_eq!(
+        call(
+            &mut h,
+            "posix_spawn",
+            &[
+                (&raw mut pid) as u64,
+                program.as_ptr() as u64,
+                0,
+                0,
+                argv.as_ptr() as u64,
+                envp.as_ptr() as u64,
+            ],
+        ),
+        0
+    );
+    let id = u64::from(read_u32((&raw const pid) as u64));
+
+    assert_eq!(call(&mut h, "kill", &[id, SIGBUS_ON_DARWIN]), 0);
+    assert_eq!(
+        call(&mut h, "waitpid", &[id, (&raw mut status) as u64, 0]),
+        id
+    );
+    assert_eq!(
+        u64::from(read_u32((&raw const status) as u64) & 0x7f),
+        SIGBUS_ON_DARWIN
+    );
+}
