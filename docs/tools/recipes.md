@@ -283,14 +283,14 @@ Start the file with the reason, then the changes of each file as `--- a/<file>` 
 
 ### Configured headers
 
-Some projects write a header from a template when they are configured: CMake makes `config.h` from `config.h.in`, and the project's other headers include it. The generator reads headers before anything is configured, so name each such header in `configured`. jacket writes it in a copy of the source from `<name>.in`, as a configure step with every option off does: `#cmakedefine X` leaves `X` undefined and `#cmakedefine01 X` makes it 0.
+Some projects write a header from a template when they are configured: CMake makes `config.h` from `config.h.in`, and the project's other headers include it. The generator reads headers before anything is configured, so name each such header in `configured`. jacket writes it in a copy of the source from `<name>.in`, as a configure step with every option off does: `#cmakedefine X` leaves `X` undefined and `#cmakedefine01 X` makes it 0. `@PROJECT_VERSION@` and its `_MAJOR`, `_MINOR` and `_PATCH` take the recipe's version.
 
 ```toml
 [source]
 configured = ["include/assimp/config.h"]
 ```
 
-A template that wants a value, such as `@VERSION_MAJOR@`, is an error. Use it only where the build's options leave the header the same.
+A template that wants any other value, such as `@BUILD_ID@`, is an error. Use it only where the build's options leave the header the same.
 
 ### Exports
 

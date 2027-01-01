@@ -3,13 +3,14 @@
 use std::path::{Component, Path};
 
 /// Writes the header `name` of the source in `tree` from `<name>.in`, as the project's configure step does when no
-/// option is on: `#cmakedefine X` leaves `X` undefined and `#cmakedefine01 X` makes it 0. A template that wants a
-/// value (`@VERSION@`) is an error, since there is none to give.
+/// option is on: `#cmakedefine X` leaves `X` undefined and `#cmakedefine01 X` makes it 0. `CMake`'s variables of the
+/// project's version (`@PROJECT_VERSION_MAJOR@`) take theirs from `version`. A template that wants any other value
+/// is an error, since there is none to give.
 ///
 /// ```ignore
-/// write("include/x/config.h", tree)?;
+/// write("include/x/config.h", "1.2.0", tree)?;
 /// ```
-pub(super) fn write(name: &str, tree: &Path) -> Result<(), String> {
+pub(super) fn write(name: &str, version: &str, tree: &Path) -> Result<(), String> {
     if !Path::new(name)
         .components()
         .all(|part| matches!(part, Component::Normal(_)))
@@ -23,6 +24,8 @@ pub(super) fn write(name: &str, tree: &Path) -> Result<(), String> {
     let mut text = String::new();
 
     for (number, line) in read.lines().enumerate() {
+        let line = &versioned(line, version);
+
         if let Some(variable) = wanted(line) {
             return Err(format!(
                 "{template}: line {} wants a value for `{variable}`",
@@ -30,11 +33,25 @@ pub(super) fn write(name: &str, tree: &Path) -> Result<(), String> {
             ));
         }
 
-        text.push_str(&unset(line).unwrap_or_else(|| line.to_string()));
+        text.push_str(&unset(line).unwrap_or_else(|| line.clone()));
         text.push('\n');
     }
 
     std::fs::write(tree.join(name), text).map_err(|e| format!("{name}: {e}"))
+}
+
+/// `line` with the variables `CMake` sets from a project's version.
+fn versioned(line: &str, version: &str) -> String {
+    let mut parts = version.split('.');
+    let mut line = line.replace("@PROJECT_VERSION@", version);
+
+    for name in ["MAJOR", "MINOR", "PATCH"] {
+        if let Some(part) = parts.next() {
+            line = line.replace(&format!("@PROJECT_VERSION_{name}@"), part);
+        }
+    }
+
+    line
 }
 
 /// What a `#cmakedefine` line is with its option off.
@@ -70,7 +87,7 @@ mod tests {
         let dir = TempDir::new("recipe-configured");
 
         dir.write("a/config.h.in", template);
-        write("a/config.h", dir.path())?;
+        write("a/config.h", "4.8.1", dir.path())?;
 
         Ok(std::fs::read_to_string(dir.path().join("a/config.h")).unwrap())
     }
@@ -97,8 +114,15 @@ mod tests {
     }
 
     #[test]
+    fn the_projects_version_is_the_recipes() {
+        let template = "#define V @PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@ \"@PROJECT_VERSION@\"\n";
+
+        assert_eq!(written(template).unwrap(), "#define V 4.8.1 \"4.8.1\"\n");
+    }
+
+    #[test]
     fn the_header_is_inside_the_source() {
-        let error = write("../config.h", std::path::Path::new(".")).unwrap_err();
+        let error = write("../config.h", "1.0", std::path::Path::new(".")).unwrap_err();
 
         assert!(error.contains("not a path inside the source"), "{error}");
     }

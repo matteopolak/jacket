@@ -561,7 +561,7 @@ impl Cache {
         }
 
         for name in &resolved.source.configured {
-            configured::write(name, &copy).map_err(|e| {
+            configured::write(name, &resolved.version, &copy).map_err(|e| {
                 format!(
                     "the {} recipe cannot configure {}: {e}",
                     resolved.name, resolved.version
