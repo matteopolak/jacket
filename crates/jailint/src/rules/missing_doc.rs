@@ -8,7 +8,7 @@
 //! is a gap in the module's interface. Looks at the top level of each file, where a name is
 //! exported unless a `#scope_file` or `#scope_module` before it narrows it. A doc is the
 //! `//` or `/* */` comment directly above the declaration.
-//! `main`, declarations that bind several names, and generated files are skipped. No fix: the
+//! `main` and declarations that bind several names are skipped. No fix: the
 //! text is the author's to write.
 use jaic::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
 use jaic::docs;
@@ -25,10 +25,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     let mut scope = ScopeKind::Export;
 
     for stmt in cx.stmts {

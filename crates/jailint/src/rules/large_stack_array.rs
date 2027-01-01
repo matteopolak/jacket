@@ -31,10 +31,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     let types = &cx.compiler.ty.types;
 
     for p in cx.checked_procs() {

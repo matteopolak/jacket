@@ -243,10 +243,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for b in &cx.doc_links {
         let (help, fix) = match &b.suggestion {
             Some(name) => (

@@ -7,8 +7,7 @@
 //! For a project that wants unfinished work tracked outside the source, or a tree with no
 //! markers left before a release. A marker is one of those words in capitals, standing alone:
 //! `TODO:` and `(FIXME)` count, `TODOS`, `todo` and `AUTODOC` do not. Reports each comment
-//! once, naming the first marker in it. Generated files are skipped. No fix: the comment is
-//! the author's note.
+//! once, naming the first marker in it. No fix: the comment is the author's note.
 use jaic::lexer::CommentKind;
 
 use super::finding;
@@ -26,10 +25,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for c in cx.comments {
         if c.kind == CommentKind::Block && !c.terminated {
             continue;

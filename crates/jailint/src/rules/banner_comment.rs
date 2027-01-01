@@ -24,10 +24,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for c in cx.comments {
         if c.kind == CommentKind::Block && !c.terminated {
             continue;

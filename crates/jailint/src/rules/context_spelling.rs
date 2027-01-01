@@ -57,10 +57,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 && matches!(&r.what, IdeWhat::Type(ty) if Some(*ty) == context_type)
         };
 
-        if !refs.iter().any(names_context)
-            || refs.iter().any(|r| !names_context(r))
-            || cx.generated()
-        {
+        if !refs.iter().any(names_context) || refs.iter().any(|r| !names_context(r)) {
             continue;
         }
 

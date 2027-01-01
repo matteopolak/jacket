@@ -36,10 +36,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for p in cx.checked_procs() {
         // Inside a block that was already reported: the outer finding covers it.
         let base = enclosing_depth(cx, p);

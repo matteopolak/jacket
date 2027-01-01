@@ -36,7 +36,6 @@ struct IfNotElse;
 impl Rule for IfNotElse {
     type Code = OwnCode;
 
-    const GENERATED: bool = false;
     const ON: &'static [Kind] = &[Kind::If, Kind::Ifx];
     const TOP_LEVEL: bool = true;
 

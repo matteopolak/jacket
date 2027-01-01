@@ -31,6 +31,7 @@ pub fn rule_url(rule: &str) -> String {
 use std::sync::Arc;
 
 use jaic::ide::marks::Lexed;
+use jaic::lints::Category;
 pub use jaic::lints::{Edit, Fix, Lint, SecondaryLabel};
 pub use jaic::meaning::rules::unused_note::{LINT_NOTES, TOOL_NOTES};
 use jaic::parser::SharedParse;
@@ -684,9 +685,16 @@ fn lint_file(
         .as_ref()
         .map_or_else(Vec::new, |r| r.clean().to_vec());
     let mut kept = Vec::new();
+    // Nobody edits a generated file by hand, so what is only about how its code reads is not
+    // checked there.
+    let generated = cx.generated();
+    let runs = |rule: &RuleInfo| {
+        !(generated && matches!(rule.category(), Category::Style | Category::Pedantic))
+    };
     // The rules that are given nodes share one walk over the file.
     let mut walked: Vec<walk::Active> = wanted
         .iter()
+        .filter(|(rule, _)| runs(rule))
         .filter_map(|(rule, _)| match rule.check.0 {
             rules::How::Nodes(nodes) => Some(walk::Active::new(nodes, rule.scope)),
             rules::How::File(_) => None,
@@ -720,6 +728,7 @@ fn lint_file(
         let procedure = rule.scope == rules::Scope::Procedure;
 
         match rule.check.0 {
+            _ if !runs(rule) => {}
             rules::How::File(check) => {
                 cx.skip_reused.set(procedure);
                 check(&cx, &mut found);

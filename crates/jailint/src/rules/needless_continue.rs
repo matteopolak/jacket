@@ -35,7 +35,6 @@ struct NeedlessContinue;
 impl Rule for NeedlessContinue {
     type Code = OwnCode;
 
-    const GENERATED: bool = false;
     const ON: &'static [Kind] = &[Kind::For, Kind::While];
     const TOP_LEVEL: bool = true;
 

@@ -468,6 +468,24 @@ fn files_generated_with_a_tool_are_skipped_by_enum_member_prefix() {
 }
 
 #[test]
+fn generated_files_skip_style_and_pedantic_rules_only() {
+    let file = repo().join("tests/lint/float_equality/generated.jai");
+    let levels = [
+        ("float_equality", Level::Warn),
+        ("reversed_range", Level::Warn),
+    ];
+    let (lints, text) = lint(&file, &levels);
+    let rules: Vec<&str> = lints.iter().map(|l| l.rule).collect();
+
+    assert_eq!(
+        rules,
+        ["reversed_range"],
+        "{}",
+        rendered(&lints, &text, &file)
+    );
+}
+
+#[test]
 fn comments_a_generator_copied_from_a_header_hold_no_links() {
     let file = repo().join("tests/lint/broken_doc_link/generated.jai");
     let (lints, text) = lint(&file, &[("broken_doc_link", Level::Warn)]);

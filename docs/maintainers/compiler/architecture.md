@@ -116,9 +116,10 @@ The rule states what it may see, and `walk.rs` alone acts on it:
 | `Code` | `Written` (every body), `OwnCode` (not macros), `Typed` (not polymorphs or macros), `Whole` (checked to the end, not macros) |
 | `ON` | kinds of expression and statement, `List` (each statement list), `Procedure` |
 | `TOP_LEVEL` | also the file's top-level statements |
-| `GENERATED` | also files a tool generated |
 
 `at.up` holds the ancestors, `at.procedure` the enclosing procedure and `at.following(stmt)` the statements after one. A rule that must see a whole list takes `Kind::List` and `fn list`. The value lives for one pass over one file, so a rule can keep what it learned in it.
+
+A file a tool generated is left to the driver (`lint_file`), which skips the style and pedantic rules there, by category.
 
 A question about every path from a point implements `paths::Follow` (a state, what a statement does to it, what an exit means and how the sides of an `if` join) and calls `paths::follow` on the statements. It does not recurse over statements itself.
 

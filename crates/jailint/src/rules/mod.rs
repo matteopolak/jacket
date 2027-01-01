@@ -522,13 +522,9 @@ pub(crate) fn in_builtin(cx: &Cx, chain: &[Node<'_>]) -> bool {
 }
 
 /// Visit every statement and expression the file's own code holds: its top-level statements
-/// and the bodies of its procedures, macros and generated files left out. For rules that read
-/// only syntax, which a macro's expansion site or a generator may write differently.
+/// and the bodies of its procedures, macros left out. For rules that read only syntax, which a
+/// macro's expansion site may write differently.
 pub(crate) fn walk_code<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node<'a>])) {
-    if cx.generated() {
-        return;
-    }
-
     jaic::ast::walk::walk(cx.stmts, &mut |n, up| {
         visit(n, up);
         true

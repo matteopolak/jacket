@@ -35,7 +35,6 @@ struct SingleCaseSwitch;
 impl Rule for SingleCaseSwitch {
     type Code = OwnCode;
 
-    const GENERATED: bool = false;
     const ON: &'static [Kind] = &[Kind::Switch];
     const TOP_LEVEL: bool = true;
 

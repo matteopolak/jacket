@@ -8,8 +8,7 @@
 //! the note (`tag;`) and no longer ends the list or the statement. Put a space before the
 //! punctuation (`@tag ;`) to end the note, or leave the punctuation off when it was not meant.
 //!
-//! Fires on a plain note (not a quoted `@"..."` one) whose text ends with `,` or `;`. Generated
-//! files are skipped. The editor offers the space; `--fix` leaves it, since a note such as
+//! Fires on a plain note (not a quoted `@"..."` one) whose text ends with `,` or `;`. The editor offers the space; `--fix` leaves it, since a note such as
 //! `@Slider,` may be written that way on purpose.
 use jaic::lexer::Tok;
 use jaic::source::Span;
@@ -26,10 +25,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for t in cx.tokens {
         let Tok::Note(text) = t.tok else {
             continue;

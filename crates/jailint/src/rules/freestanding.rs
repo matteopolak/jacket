@@ -34,8 +34,7 @@
 //! standard library: what it does inside is its own business, and the rule names only the
 //! calls above. Indirect calls (through a procedure value) are not followed. A library file
 //! with no `main`, exported procedure or interrupt handler of its own has no path to follow, so
-//! only its imports, recursion and frames are checked. Macros and generated files are left
-//! alone. No fix. Off by default (`allow`, category `restriction`): it is for code that is
+//! only its imports, recursion and frames are checked. Macros are left alone. No fix. Off by default (`allow`, category `restriction`): it is for code that is
 //! meant to run without an operating system. Turn it on with `-W freestanding` or
 //! `[lint.rules] freestanding = "warn"`.
 use std::cell::RefCell;
@@ -62,10 +61,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     let mut report = Report {
         out,
         seen: HashSet::default(),

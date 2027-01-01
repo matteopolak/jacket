@@ -26,7 +26,7 @@
 //!   explicit type, and an initializer that is not a call of something returning several
 //!   values or of an unresolved callee.
 //!
-//! Macros, files that say they are generated and bodies that did not check are skipped.
+//! Macros and bodies that did not check are skipped.
 use jaic::ast::{Decl, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::sema::EntityId;
@@ -46,10 +46,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for p in cx.checked_procs() {
         if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;

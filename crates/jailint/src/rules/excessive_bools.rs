@@ -8,7 +8,7 @@
 //! which. Replace the flags with an enum or a `#flags` enum (`Open_Flags.READ | .CREATE`) or
 //! split the procedure. A parameter counts when its type is written `bool` or it has no type
 //! and defaults to `true` or `false`. Limit 3 by default. `#c_call` and foreign procedures
-//! (whose signature is fixed by C) and generated files are skipped. No fix. Off by default.
+//! (whose signature is fixed by C) are skipped. No fix. Off by default.
 use jaic::ast::{ExprKind as E, Param};
 
 use super::proc_label;
@@ -23,10 +23,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for p in cx.checked_procs() {
         if p.header.uses_c_abi() {
             continue;

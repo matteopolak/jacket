@@ -26,10 +26,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for t in cx.tokens {
         if !matches!(t.tok, Tok::Int(_)) {
             continue;

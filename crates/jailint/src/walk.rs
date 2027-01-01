@@ -6,7 +6,7 @@
 //!
 //! - **Procedures.** [`Code`] says which: every body as written, those outside macros, those
 //!   with one meaning, or those the compiler checked whole.
-//! - **The top level** ([`Rule::TOP_LEVEL`]) and **generated files** ([`Rule::GENERATED`]).
+//! - **The top level** ([`Rule::TOP_LEVEL`]).
 //! - **Reused findings.** A rule of procedure scope is not given the procedures whose findings
 //!   the last pass kept (`crate::reuse`).
 //!
@@ -164,8 +164,6 @@ pub(crate) trait Rule: Default + 'static {
     const ON: &'static [Kind];
     /// Whether it also wants the file's top-level statements.
     const TOP_LEVEL: bool = false;
-    /// Whether it also runs on files a tool generated.
-    const GENERATED: bool = true;
 
     /// A statement or expression of a kind in [`Rule::ON`], parents first.
     fn node<'a>(&mut self, _at: &At<'_, 'a>, _node: Node<'a>, _out: &mut Vec<Finding>) {
@@ -184,7 +182,6 @@ pub(crate) trait Rule: Default + 'static {
 pub(crate) trait Running {
     fn on(&self) -> &'static [Kind];
     fn top_level(&self) -> bool;
-    fn generated(&self) -> bool;
     fn admits(&self, p: &ProcSite) -> bool;
     fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>);
     fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>);
@@ -198,10 +195,6 @@ impl<R: Rule> Running for R {
 
     fn top_level(&self) -> bool {
         R::TOP_LEVEL
-    }
-
-    fn generated(&self) -> bool {
-        R::GENERATED
     }
 
     fn admits(&self, p: &ProcSite) -> bool {
@@ -365,8 +358,6 @@ pub(crate) fn run(cx: &Cx, rules: &mut [Active]) -> bool {
         return true;
     }
 
-    let generated = cx.generated();
-    let may_see = |active: &Active| !generated || active.rule.generated();
     let mut walk = Walk {
         cx,
         rules,
@@ -376,8 +367,7 @@ pub(crate) fn run(cx: &Cx, rules: &mut [Active]) -> bool {
         _file: PhantomData,
     };
 
-    walk.table
-        .fill(walk.rules, |a| may_see(a) && a.rule.top_level());
+    walk.table.fill(walk.rules, |a| a.rule.top_level());
 
     if !walk.table.is_empty() {
         walk.root(cx.stmts);
@@ -391,7 +381,7 @@ pub(crate) fn run(cx: &Cx, rules: &mut [Active]) -> bool {
         let reused = !cx.unreused(p.header.span.start as usize);
 
         walk.table.fill(walk.rules, |a| {
-            may_see(a) && a.rule.admits(p) && !(reused && a.scope == Scope::Procedure)
+            a.rule.admits(p) && !(reused && a.scope == Scope::Procedure)
         });
 
         if walk.table.is_empty() {

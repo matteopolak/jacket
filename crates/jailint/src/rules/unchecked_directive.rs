@@ -9,7 +9,7 @@
 //! These directives take the compiler's checks away (bounds, overflow) or leave the language
 //! (`#asm`), so the reader has to trust the author. A comment on the same line or on the line
 //! just above is the place to say what makes it safe. Reports each directive without one.
-//! Generated files are skipped. No fix: the reason is the author's to write.
+//! No fix: the reason is the author's to write.
 use jaic::lexer::Tok;
 use jaic::lexicon::directive;
 use jaic::source::Span;
@@ -26,10 +26,6 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
-
     for t in cx.tokens {
         let Tok::Directive(d) = &t.tok else {
             continue;

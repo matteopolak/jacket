@@ -8,7 +8,7 @@
 //! the parameters usually belong together: group them in a struct (`Rect`, `Color`) and pass
 //! that. Every parameter counts, defaulted, baked (`$T`) and variadic ones included. Limit
 //! 7 by default. Procedures without a body (foreign declarations, which mirror a C
-//! signature) and generated files are skipped. No fix. Off by default.
+//! signature) are skipped. No fix. Off by default.
 use super::proc_label;
 use crate::Finding;
 use crate::syntax::{Cx, ProcSite};
@@ -27,7 +27,6 @@ struct TooManyArguments;
 impl Rule for TooManyArguments {
     type Code = Written;
 
-    const GENERATED: bool = false;
     const ON: &'static [Kind] = &[Kind::Procedure];
 
     fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
