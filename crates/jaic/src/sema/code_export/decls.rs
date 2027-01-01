@@ -1,6 +1,7 @@
 //! Exporting declarations, enums and struct literals.
 use super::Exporter;
 use super::constants::node;
+use super::flags::{decl_flags, if_flags, node_flags, struct_flags};
 use crate::builtin_keys::SyntaxKey;
 use crate::lexicon::directive;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
@@ -96,9 +97,9 @@ impl Exporter<'_> {
                     .ptr("type", ty)
                     .int(
                         "flags",
-                        i64::from(d.kind == ast::DeclKind::Const)
+                        (i64::from(d.kind == ast::DeclKind::Const) * decl_flags::IS_CONSTANT)
                             | if backticked {
-                                0x20_0000
+                                decl_flags::HAS_SCOPE_MODIFIER
                             } else {
                                 0
                             },
@@ -153,7 +154,7 @@ impl Exporter<'_> {
         rec.ptr("comma_separated_assignment", names)
             .ptr("declaration_properties", properties)
             .refs("notes", notes)
-            .int("node_flags", 0x4);
+            .int("node_flags", node_flags::ALLOWED_BY_CONTEXT);
         self.add(rec)
     }
 
@@ -233,15 +234,15 @@ impl Exporter<'_> {
         let mut flags = extra_flags;
 
         if d.kind == ast::DeclKind::Const {
-            flags |= 0x1;
+            flags |= decl_flags::IS_CONSTANT;
         }
 
         if d.as_ {
-            flags |= 0x2;
+            flags |= decl_flags::IS_MARKED_AS_AS;
         }
 
         if matches!(d.value.get(), Some(v) if matches!(v.kind, ast::ExprKind::Uninit)) {
-            flags |= 0x80;
+            flags |= decl_flags::IS_UNINITIALIZED;
         }
 
         let backticked = d.backtick
@@ -251,7 +252,7 @@ impl Exporter<'_> {
                 .any(|(n, &b)| b && n.name == name);
 
         if backticked {
-            flags |= 0x0020_0000; // HAS_SCOPE_MODIFIER
+            flags |= decl_flags::HAS_SCOPE_MODIFIER;
         }
 
         let mut ty = self.node_type(ty);
@@ -325,7 +326,7 @@ impl Exporter<'_> {
         }
 
         if statement {
-            rec.int("node_flags", 0x4); // ALLOWED_BY_CONTEXT
+            rec.int("node_flags", node_flags::ALLOWED_BY_CONTEXT);
         }
 
         self.add(rec)
@@ -396,10 +397,10 @@ impl Exporter<'_> {
             } => (Some(*ty), None),
             _ => (None, None),
         };
-        // IS_GLOBAL, and SCOPE_FILE below a `#scope_file`.
-        let scope = 0x0010_0000
+        // And `SCOPE_FILE` below a `#scope_file`.
+        let scope = decl_flags::IS_GLOBAL
             | if file_private {
-                0x80000
+                decl_flags::SCOPE_FILE
             } else {
                 0
             };
@@ -511,7 +512,7 @@ impl Exporter<'_> {
                     rec.str("name", member.name.name.as_str().as_bytes())
                         .ptr("expression", value)
                         .refs("notes", notes)
-                        .int("flags", 1);
+                        .int("flags", decl_flags::IS_CONSTANT);
                     self.add(rec)
                 }
                 ast::EnumItem::Insert(value) => {
@@ -561,7 +562,7 @@ impl Exporter<'_> {
                     rec.ptr("condition", condition)
                         .ptr("then_block", then_block)
                         .ptr("else_block", else_block)
-                        .int("if_flags", 4);
+                        .int("if_flags", if_flags::IS_STATIC);
                     self.add(rec)
                 }
             })
@@ -592,7 +593,10 @@ impl Exporter<'_> {
         generic
             .int("type", 7)
             .str("name", name.as_str().as_bytes())
-            .int("nontextual_flags", polymorphic as i64 * 0x100);
+            .int(
+                "nontextual_flags",
+                i64::from(polymorphic) * struct_flags::IS_POLYMORPHIC,
+            );
         self.r.add(generic)
     }
 
@@ -662,9 +666,9 @@ impl Exporter<'_> {
             rec.refs("statements", args).int("block_type", 5);
             self.add(rec)
         };
-        let flags = (i64::from(lit.kind == ast::StructKind::Union) * 2)
+        let flags = (i64::from(lit.kind == ast::StructKind::Union) * struct_flags::IS_UNION)
             | i64::from(lit.flags.bits().bits())
-            | (i64::from(lit.tag.is_some()) * 0x40);
+            | (i64::from(lit.tag.is_some()) * struct_flags::IS_TAGGED);
         let alignment = self.opt_expr(lit.flags.align.as_ref());
         // The value of `#align`: the laid out type's, or the one written as a number.
         let align_value = lit.flags.align.as_ref().map_or(0, |written| {

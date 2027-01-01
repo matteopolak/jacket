@@ -1,6 +1,7 @@
 //! Exporting expressions.
 use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::node;
+use super::flags::{cast_flags as cast, code_flags, ident_flags, if_flags, value_flags};
 use super::{Exporter, bin_op};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
@@ -125,7 +126,8 @@ impl Exporter<'_> {
             E::Char(v) => {
                 let mut rec = self.literal(span, 1);
 
-                rec.int("_s64", *v as i64).int("value_flags", 0x1);
+                rec.int("_s64", *v as i64)
+                    .int("value_flags", value_flags::IS_A_NUMBER);
                 rec
             }
             E::Float(v, ..) => {
@@ -161,8 +163,8 @@ impl Exporter<'_> {
             }
             E::Uninit => self.literal(span, 0),
             E::Context => self.node(RecordTag::CodeContext, node::CONTEXT, span),
-            // `$T` and `$$x`: an identifier that defines a polymorphic variable. `0x80` marks the
-            // baked `$$` form, `0x100` an `/interface` restriction (jaic extensions to the flags).
+            // `$T` and `$$x`: an identifier that defines a polymorphic variable. The marks of the
+            // baked `$$` form and of an `/interface` restriction are jaic extensions to the flags.
             E::PolyVar {
                 name,
                 baked,
@@ -171,11 +173,12 @@ impl Exporter<'_> {
 
                 rec.str("name", name.as_str().as_bytes()).int(
                     "flags",
-                    0x1 | if *baked {
-                        0x80
-                    } else {
-                        0
-                    },
+                    ident_flags::DEFINES_POLYMORPH_VARIABLE
+                        | if *baked {
+                            ident_flags::DEFINES_BAKED_POLYMORPH_VARIABLE
+                        } else {
+                            0
+                        },
                 );
                 rec.int(SyntaxKey::PolyBaked, i64::from(*baked));
                 rec
@@ -191,11 +194,12 @@ impl Exporter<'_> {
                 rec.str("name", name.as_str().as_bytes())
                     .int(
                         "flags",
-                        0x1 | if *interface {
-                            0x100
-                        } else {
-                            0
-                        },
+                        ident_flags::DEFINES_POLYMORPH_VARIABLE
+                            | if *interface {
+                                ident_flags::HAS_INTERFACE_RESTRICTION
+                            } else {
+                                0
+                            },
                     )
                     .ptr("polymorph_restriction", restriction)
                     .ptr(SyntaxKey::Restriction, restriction)
@@ -414,19 +418,19 @@ impl Exporter<'_> {
                 let mut cast_flags = 0;
 
                 if ty.is_none() {
-                    cast_flags |= 0x4;
+                    cast_flags |= cast::IS_AUTO;
                 }
 
                 if flags.no_check {
-                    cast_flags |= 0x8;
+                    cast_flags |= cast::NO_BOUNDS_CHECK;
                 }
 
                 if flags.truncate {
-                    cast_flags |= 0x10;
+                    cast_flags |= cast::TRUNCATE;
                 }
 
                 if flags.force {
-                    cast_flags |= 0x80;
+                    cast_flags |= cast::FORCE;
                 }
 
                 let mut rec = self.node(RecordTag::CodeCast, node::CAST, span);
@@ -450,7 +454,10 @@ impl Exporter<'_> {
                 rec.ptr("condition", cond)
                     .ptr("then_block", then_block)
                     .ptr("else_block", else_block)
-                    .int("if_flags", 0x2 | ((*is_static as i64) * 0x4));
+                    .int(
+                        "if_flags",
+                        if_flags::IS_IFX | (i64::from(*is_static) * if_flags::IS_STATIC),
+                    );
                 rec
             }
             E::StructLit {
@@ -582,15 +589,14 @@ impl Exporter<'_> {
                 };
                 let mut rec = self.node(RecordTag::CodeDirectiveCode, node::DIRECTIVE_CODE, span);
 
-                // `Code_Directive_Code.Flags`: NULL is 0x2 and TYPED is 0x8.
                 rec.ptr("expression", expr).int(
                     "code_flags",
                     if null {
-                        2
+                        code_flags::NULL
                     } else {
                         0
                     } | if *typed {
-                        8
+                        code_flags::TYPED
                     } else {
                         0
                     },
@@ -633,7 +639,10 @@ impl Exporter<'_> {
                 if matches!(e.kind, E::Ident(_, _))
                     && let Some(rec) = self.r.get_mut(id)
                 {
-                    rec.set("flags", Field::Item(Item::Int(0x40))); // HAS_SCOPE_MODIFIER
+                    rec.set(
+                        "flags",
+                        Field::Item(Item::Int(ident_flags::HAS_SCOPE_MODIFIER)),
+                    );
                 }
 
                 return Err(id);
@@ -769,7 +778,8 @@ impl Exporter<'_> {
                         let (line, _) = src.line_col(span.start);
                         let mut rec = self.literal(span, 1);
 
-                        rec.int("_s64", line as i64).int("value_flags", 0x1);
+                        rec.int("_s64", line as i64)
+                            .int("value_flags", value_flags::IS_A_NUMBER);
                         rec
                     }
                     kind => {

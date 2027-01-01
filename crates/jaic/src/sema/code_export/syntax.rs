@@ -1,5 +1,6 @@
 //! Exporting type instantiations, lists, filters and literals.
-use super::constants::{inst_flags, node, node_flags};
+use super::constants::node;
+use super::flags::{inst_flags, node_flags, value_flags};
 use super::{Exporter, ExpressionOwner};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
@@ -285,9 +286,9 @@ impl Exporter<'_> {
     ) -> i64 {
         let text = self.c.as_ref().map_or("", |c| c.src.sources.snippet(span));
         let spelling = text.trim_start_matches('-').trim_start();
-        let mut flags = 0x1
+        let mut flags = value_flags::IS_A_NUMBER
             | if negative {
-                0x40
+                value_flags::MINUS_SIGN
             } else {
                 0
             };
@@ -297,23 +298,23 @@ impl Exporter<'_> {
             || spelling.starts_with("0h")
             || spelling.starts_with("0H")
         {
-            flags |= 0x2;
+            flags |= value_flags::HEX;
         }
 
         if spelling.starts_with("0b") || spelling.starts_with("0B") {
-            flags |= 0x20;
+            flags |= value_flags::BINARY;
         }
 
         if let Some(value) = float {
-            flags |= 0x4;
+            flags |= value_flags::FLOAT;
             let precision = crate::lexer::float_literal_precision(spelling, value);
 
             if precision != crate::lexer::FloatLiteralPrecision::Float32 {
-                flags |= 0x100;
+                flags |= value_flags::DEFAULTS_TO_FLOAT64;
             }
 
             if precision == crate::lexer::FloatLiteralPrecision::Float64 {
-                flags |= 0x200;
+                flags |= value_flags::REQUIRES_FLOAT64;
             }
         }
 

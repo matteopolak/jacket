@@ -1,29 +1,4 @@
-//! Numeric values of the node kinds, message kinds and instruction flags the exported records use.
-
-/// Reviewed `Code_Type_Instantiation.inst_flags` ABI (independent of AST enum tags).
-pub(super) mod inst_flags {
-    pub(crate) const VARARGS: i64 = 0x1;
-    pub(crate) const RESIZABLE: i64 = 0x2;
-    pub(crate) const TYPE_OF_PROCEDURE: i64 = 0x4;
-    pub(crate) const TYPE_DIRECTIVE: i64 = 0x8;
-    pub(crate) const TYPE_DIRECTIVE_DISTINCT: i64 = 0x10;
-    pub(crate) const TYPE_DIRECTIVE_ISA: i64 = 0x20;
-    pub(crate) const ARRAY_VIEW: i64 = 0x40;
-}
-
-/// Values of `Code_Node.node_flags` that this exporter sets.
-pub(super) mod node_flags {
-    /// The expression was written inside parentheses.
-    pub(crate) const IS_PARENTHESIZED: i64 = 0x10;
-}
-
-/// Values of `Code_Declaration.flags` that this exporter sets for what it makes up.
-pub(super) mod decl_flags {
-    /// The declaration of a `for` loop's `it` or `it_index`.
-    pub(crate) const IS_ITERATOR: i64 = 0x8;
-    /// A member a struct got from `using`, not one written in its body.
-    pub(crate) const IS_IMPORTED: i64 = 0x10;
-}
+//! Numeric values of the node kinds, message kinds and instruction the exported records use.
 
 /// Values of `Message.kind`.
 pub mod message_kind {

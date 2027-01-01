@@ -1,6 +1,7 @@
 //! The identifier after a `.`, and the declaration of a struct field.
 use super::Exporter;
 use super::constants::node;
+use super::flags::ident_flags;
 use crate::records::RecordTag;
 use crate::sema::{Sym, TypeId, ast};
 
@@ -11,8 +12,7 @@ impl Exporter<'_> {
         let mut rec = self.node(RecordTag::CodeIdent, node::IDENT, name.span);
 
         rec.str("name", name.name.as_str().as_bytes())
-            // `IS_RHS_OF_DOT_DEREFERENCE`.
-            .int("flags", 0x2);
+            .int("flags", ident_flags::IS_RHS_OF_DOT_DEREFERENCE);
 
         // Only a reader of `resolved_declaration` pays for the declaration.
         let checked = self.typed_name(node);

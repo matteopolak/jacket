@@ -1,6 +1,7 @@
 //! Resolving names, headers and callees while exporting.
 use super::Exporter;
-use super::constants::{inst_flags, node};
+use super::constants::node;
+use super::flags::{decl_flags, inst_flags};
 use super::procs::procedure_flags;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::code_export::Recorded;
@@ -120,6 +121,8 @@ impl Exporter<'_> {
             } => decl.span,
             _ => entity.span,
         };
+        // A constant of a file or a module.
+        let constant = decl_flags::IS_CONSTANT | decl_flags::IS_GLOBAL;
         let (ty, header, flags) = match entity.kind.clone() {
             EntityKind::Local {
                 ty, ..
@@ -133,17 +136,17 @@ impl Exporter<'_> {
                     ..
                 } => {
                     let ty = c.signature(p, span).ok().map(|s| s.ty);
-                    (ty, Some(p), 0x1 | 0x10_0000)
+                    (ty, Some(p), constant)
                 }
-                Resolved::ProcSet(ps) => (None, ps.first().copied(), 0x1 | 0x10_0000),
+                Resolved::ProcSet(ps) => (None, ps.first().copied(), constant),
                 Resolved::Const {
                     ty, ..
-                } => (Some(ty), None, 0x1 | 0x10_0000),
+                } => (Some(ty), None, constant),
                 Resolved::Global {
                     ty, ..
-                } => (Some(ty), None, 0x10_0000),
-                Resolved::PolyStruct(_) => (Some(TypeId::TYPE), None, 0x1 | 0x10_0000),
-                Resolved::Module(_) | Resolved::Library(_) => (None, None, 0x1 | 0x10_0000),
+                } => (Some(ty), None, decl_flags::IS_GLOBAL),
+                Resolved::PolyStruct(_) => (Some(TypeId::TYPE), None, constant),
+                Resolved::Module(_) | Resolved::Library(_) => (None, None, constant),
             },
         };
         let expression = header.map_or(0, |p| self.resolved_header(p));

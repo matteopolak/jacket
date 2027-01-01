@@ -2,6 +2,7 @@
 use std::sync::Arc;
 
 use super::constants::node;
+use super::flags::{decl_flags, procedure_flags as header_flags};
 use super::{Exporter, Typechecked};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, RecordTag, Records};
@@ -286,9 +287,9 @@ impl Exporter<'_> {
     }
 
     /// The header of a procedure type written in a type position (`(int) -> int`): it has no
-    /// body and no name, and its `procedure_flags` carry [`TYPE_ONLY`].
+    /// body and no name, and its `procedure_flags` carry [`header_flags::TYPE_ONLY`].
     pub(super) fn proc_type(&mut self, lit: &ast::ProcLit, span: Span) -> i64 {
-        self.proc_flagged(lit, &[], None, span, TYPE_ONLY)
+        self.proc_flagged(lit, &[], None, span, header_flags::TYPE_ONLY)
     }
 
     /// The reported parameter declarations of a header, and the `Code_Using` of those written
@@ -335,9 +336,9 @@ impl Exporter<'_> {
             self.in_default = false;
 
             if let Some(arg) = self.r.get_mut(arg) {
-                let flags = i64::from(param.baked)
-                    | (i64::from(param.auto_bake) * 0x4000)
-                    | (i64::from(param.discard) * 4);
+                let flags = (i64::from(param.baked) * decl_flags::IS_CONSTANT)
+                    | (i64::from(param.auto_bake) * decl_flags::AUTO_VALUE_BAKE)
+                    | (i64::from(param.discard) * decl_flags::IS_MARKED_AS_DISCARD);
 
                 // Beside what the declaration already says, such as `#scope` modifiers.
                 let written = match arg.field("flags") {
@@ -704,81 +705,78 @@ impl Exporter<'_> {
     }
 }
 
-/// The `Procedure_Flags` bit of a header that is only a procedure type.
-const TYPE_ONLY: i64 = 0x40;
-
 pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
     let f = &h.flags;
     let mut flags = 0;
 
     // A `#foreign` procedure's body is elsewhere too.
     if f.elsewhere.is_some() || h.foreign.is_some() {
-        flags |= 0x1;
+        flags |= header_flags::ELSEWHERE;
     }
 
     if polymorphic {
-        flags |= 0x4;
+        flags |= header_flags::POLYMORPHIC;
     }
 
     if f.c_call() {
-        flags |= 0x20;
+        flags |= header_flags::C_CALL;
     }
 
     if f.intrinsic() {
-        flags |= 0x80;
+        flags |= header_flags::INTRINSIC;
     }
 
     if f.deprecated.is_some() {
-        flags |= 0x100;
+        flags |= header_flags::DEPRECATED;
     }
 
     if f.no_context() {
-        flags |= 0x200;
+        flags |= header_flags::NO_CONTEXT;
     }
 
     if f.lambda != ast::LambdaKind::None {
-        flags |= 0x400;
+        flags |= header_flags::QUICK;
     }
 
     if f.cpp_method() {
-        flags |= 0x1000;
+        flags |= header_flags::CPP_METHOD;
     }
 
     if f.no_call() {
-        flags |= 0x2000;
+        flags |= header_flags::NO_CALL;
     }
 
     if f.expand() {
-        flags |= 0x4000;
+        flags |= header_flags::EXPAND;
     }
 
     if f.no_debug() {
-        flags |= 0x8000;
+        flags |= header_flags::NO_DEBUG;
     }
 
     if f.symmetric() {
-        flags |= 0x4_0000;
+        flags |= header_flags::SYMMETRIC;
     }
 
     if f.other.iter().any(|flag| flag.name.as_str() == "dump") {
-        flags |= 0x10;
+        flags |= header_flags::DUMP;
     }
 
-    // `#compile_time` and `#compiler` both make it compile-time only (0x2); each also has a mark of its own.
+    // `#compile_time` and `#compiler` both make it compile-time only; each also has a mark of its own.
     if f.other
         .iter()
         .any(|flag| flag.name.as_str() == "compile_time")
     {
-        flags |= 0x2 | 0x20_0000;
+        flags |= header_flags::COMPILE_TIME_ONLY | header_flags::COMPILE_TIME;
     }
 
     if f.compiler() {
-        flags |= 0x2 | 0x40_0000;
+        flags |= header_flags::COMPILE_TIME_ONLY | header_flags::COMPILER;
     }
 
     match f.inline {
-        ast::CallHintFlag::Inline => flags |= 0x100_0000,
-        ast::CallHintFlag::NoInline => flags |= 0x200_0000,
+        ast::CallHintFlag::Inline => flags |= header_flags::INLINE,
+        ast::CallHintFlag::NoInline => flags |= header_flags::NO_INLINE,
         ast::CallHintFlag::None => {}
     }
 

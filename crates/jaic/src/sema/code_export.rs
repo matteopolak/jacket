@@ -15,6 +15,7 @@ mod constants;
 mod decls;
 mod expr;
 mod files;
+mod flags;
 mod kept;
 mod members;
 mod modify;

@@ -2,7 +2,10 @@
 use std::sync::Arc;
 
 use super::SHIFT_MARKED_AS_LOGICAL;
-use super::constants::{decl_flags, node};
+use super::constants::node;
+use super::flags::{
+    decl_flags, for_flags, ident_flags, if_flags, push_context_flags, run_flags, static_if_flags,
+};
 use super::{Exporter, assign_op};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{FieldRef, RecordTag};
@@ -158,7 +161,11 @@ impl Exporter<'_> {
             .ptr(SyntaxKey::OriginalContext, context)
             .int(SyntaxKey::ContextBare, i64::from(defer.bare))
             .ptr("block", block)
-            .int("push_context_flags", 2 | i64::from(defer.backtick))
+            .int(
+                "push_context_flags",
+                push_context_flags::DEFER_POP
+                    | (i64::from(defer.backtick) * push_context_flags::IS_BACKTICKED),
+            )
             .ptr(SyntaxKey::Scope, scope);
         self.add(rec)
     }
@@ -267,7 +274,10 @@ impl Exporter<'_> {
                     complete,
                     ..
                 } = &**boxed;
-                self.switch(value, cases, 0x1 | ((*complete as i64) * 0x8), span)
+                let flags = if_flags::IS_SWITCH_STATEMENT
+                    | (i64::from(*complete) * if_flags::MARKED_AS_COMPLETE);
+
+                self.switch(value, cases, flags, span)
             }
             S::StaticSwitch(boxed) => {
                 let crate::ast::SwitchStmt {
@@ -281,7 +291,9 @@ impl Exporter<'_> {
                     cases.iter().position(|it| std::ptr::eq(it, case))
                 });
 
-                self.switch_accepting(value, cases, 0x1 | 0x4, accepted, span)
+                let flags = if_flags::IS_SWITCH_STATEMENT | if_flags::IS_STATIC;
+
+                self.switch_accepting(value, cases, flags, accepted, span)
             }
             S::StaticIf(boxed) => {
                 let crate::ast::StaticIfStmt {
@@ -324,10 +336,10 @@ impl Exporter<'_> {
                 rec.ptr("condition", cond)
                     .ptr("then_block", then_block)
                     .ptr("else_block", else_block)
-                    .int("if_flags", 0x4);
+                    .int("if_flags", if_flags::IS_STATIC);
 
                 if taken == Some(true) {
-                    rec.int("static_if_flags", 0x1);
+                    rec.int("static_if_flags", static_if_flags::EVALUATED_AS_TRUE);
                 }
 
                 self.add(rec)
@@ -420,7 +432,10 @@ impl Exporter<'_> {
                     .zip(f.backticks)
                     .filter(|&(id, backtick)| id != 0 && backtick)
                 {
-                    self.r.get_mut(id).unwrap().int("flags", 0x40);
+                    self.r
+                        .get_mut(id)
+                        .unwrap()
+                        .int("flags", ident_flags::HAS_SCOPE_MODIFIER);
                 }
 
                 let pointer = self.opt_expr(f.pointer_if.as_ref());
@@ -428,7 +443,8 @@ impl Exporter<'_> {
                 let block = self.stmt_block(&f.body);
 
                 self.locals.truncate(locals);
-                let flags = (f.by_pointer as i64) | ((f.reverse as i64) * 0x2);
+                let flags = (i64::from(f.by_pointer) * for_flags::POINTER)
+                    | (i64::from(f.reverse) * for_flags::REVERSE);
                 let mut rec = self.node(RecordTag::CodeFor, node::FOR, span);
 
                 rec.ptr("iteration_expression", a)
@@ -586,7 +602,7 @@ impl Exporter<'_> {
                 let message = self.opt_expr(message.as_ref());
                 let args = self.comma_values(args, span);
 
-                rec.int("flags", 0x1) // ASSERTION
+                rec.int("flags", run_flags::ASSERTION)
                     .str("assertion_string", text.as_bytes())
                     .ptr("message", message)
                     .ptr("procedure", cond)

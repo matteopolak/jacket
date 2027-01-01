@@ -1,4 +1,5 @@
 //! Records for types, including polymorphic struct parameters.
+use super::flags::{member_flags, struct_flags, type_info_procedure_flags, variant_flags};
 use crate::lang_items;
 use crate::records::{Item, Record, RecordTag, Records};
 use crate::sema::typeinfo::descriptor_of;
@@ -50,7 +51,7 @@ impl Compiler {
 
             m.str("name", name.as_str().as_bytes())
                 .ptr("type", ty)
-                .int("flags", 0x1)
+                .int("flags", member_flags::CONSTANT)
                 .int("offset_into_constant_storage", offset as i64);
             params.push(r.add(m));
         }
@@ -63,7 +64,7 @@ impl Compiler {
                 "name",
                 self.ty.types.struct_info(s).name.as_str().as_bytes(),
             )
-            .int("nontextual_flags", 0x100);
+            .int("nontextual_flags", struct_flags::IS_POLYMORPHIC);
         rec.refs("specified_parameters", params)
             .list(
                 "constant_storage",
@@ -162,7 +163,8 @@ impl Compiler {
             TypeKind::Proc(p) => {
                 let args: Vec<i64> = p.params.iter().map(|&t| self.type_record(r, t)).collect();
                 let rets: Vec<i64> = p.returns.iter().map(|&t| self.type_record(r, t)).collect();
-                let flags = ((p.no_context as i64) * 0x8) | ((p.c_call as i64) * 0x20);
+                let flags = (i64::from(p.no_context) * type_info_procedure_flags::NO_CONTEXT)
+                    | (i64::from(p.c_call) * type_info_procedure_flags::C_CALL);
 
                 rec.refs("argument_types", args)
                     .refs("return_types", rets)
@@ -199,9 +201,9 @@ impl Compiler {
                     .int(
                         "variant_flags",
                         if info.isa {
-                            0x2
+                            variant_flags::ISA
                         } else {
-                            0x1
+                            variant_flags::DISTINCT
                         },
                     );
             }
@@ -218,7 +220,8 @@ impl Compiler {
                         .int("offset_in_bytes", field.offset as i64)
                         .int(
                             "flags",
-                            ((field.using as i64) * 0x4) | ((field.as_ as i64) * 0x10),
+                            (i64::from(field.using) * member_flags::USING)
+                                | (i64::from(field.as_) * member_flags::AS),
                         )
                         .list(
                             "notes",
@@ -234,7 +237,10 @@ impl Compiler {
 
                 rec.str("name", info.name.as_str().as_bytes())
                     .refs("members", members)
-                    .int("textual_flags", (info.is_union as i64) * 0x2);
+                    .int(
+                        "textual_flags",
+                        i64::from(info.is_union) * struct_flags::IS_UNION,
+                    );
 
                 if !info.poly_args.is_empty() {
                     self.poly_parameters(r, s, &mut rec);
