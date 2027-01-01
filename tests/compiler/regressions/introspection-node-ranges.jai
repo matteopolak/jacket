@@ -230,16 +230,16 @@ check :: () {
     blocks := string.["{ y = 6; }", "y = 7", "{ y = 8; }"];
 
     for wanted: blocks {
-        found := false;
+        block_found := false;
 
         for nodes_of_kind(body, .IF) {
             branches := cast(*Code_If) it;
 
-            if written(branches.then_block) == wanted found = true;
-            if branches.else_block && written(branches.else_block) == wanted found = true;
+            if written(branches.then_block) == wanted block_found = true;
+            if branches.else_block && written(branches.else_block) == wanted block_found = true;
         }
 
-        assert(found, "no block is written `%`", wanted);
+        assert(block_found, "no block is written `%`", wanted);
     }
 
     // An enum runs from the word `enum` to after its `}`, as a struct does from `struct`.
