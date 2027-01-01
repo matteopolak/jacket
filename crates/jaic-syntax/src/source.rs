@@ -24,7 +24,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize};
 use std::sync::{OnceLock, RwLock};
 
 use crate::shared::Lock;
@@ -540,6 +540,9 @@ struct FileTable {
     /// one names it (`SourceMap::names_code_of`).
     code_of_searched: AtomicUsize,
     code_of_named: AtomicBool,
+    /// The answer of `SourceMap::may_export_bodies` and the generation of the build's sources it
+    /// was made at, as `(generation + 1) << 1 | answer`; 0 before the first.
+    bodies_read: AtomicU64,
     /// The blocks that have a segment now.
     replaced: Lock<Vec<Replaced>>,
     /// Files `SourceMap::replace_file` took the place of while another map read the table, kept
@@ -657,6 +660,9 @@ pub type TypecheckedUse = Arc<TypecheckedState>;
 #[derive(Default)]
 pub struct TypecheckedState {
     bits: AtomicU8,
+    /// Grows with each file any map of the build gains or replaces, and with each new map, so
+    /// an answer worked out from the sources says when to work it out again.
+    generation: AtomicU32,
     tables: Lock<Vec<Arc<FileTable>>>,
 }
 
@@ -675,7 +681,13 @@ impl TypecheckedState {
 
         if !tables.iter().any(|known| Arc::ptr_eq(known, table)) {
             tables.push(table.clone());
+            self.changed();
         }
+    }
+
+    /// Notes that the sources of the build changed; called after the change.
+    fn changed(&self) {
+        self.generation.fetch_add(1, Relaxed);
     }
 }
 
@@ -881,7 +893,25 @@ impl SourceMap {
             && self.bodies_read()
     }
 
+    /// Asked for every checked expression of a build that names either: worked out once for
+    /// each state of the sources.
     fn bodies_read(&self) -> bool {
+        let at = u64::from(self.typechecked_use.generation.load(Relaxed)) + 1;
+        let known = self.table.bodies_read.load(Relaxed);
+
+        if known >> 1 == at {
+            return known & 1 != 0;
+        }
+
+        let read = self.find_bodies_read();
+
+        self.table
+            .bodies_read
+            .store(at << 1 | u64::from(read), Relaxed);
+        read
+    }
+
+    fn find_bodies_read(&self) -> bool {
         let bits = self.typechecked_use.get();
 
         bits & CODE_NODES_NAMED != 0 && self.names_code_of()
@@ -1052,6 +1082,8 @@ impl SourceMap {
     pub fn share_typechecked_use(&mut self, usage: TypecheckedUse) {
         usage.set(usage.get() | self.typechecked_use.get());
         usage.register(&self.table);
+        // Generations of another build's sources say nothing of an answer made from these.
+        self.table.bodies_read.store(0, Relaxed);
 
         self.typechecked_use = usage;
     }
@@ -1067,7 +1099,10 @@ impl SourceMap {
             &path,
             &text,
         );
-        self.table.push(SourceFile::new(path, text))
+        let id = self.table.push(SourceFile::new(path, text));
+
+        self.typechecked_use.changed();
+        id
     }
 
     /// Adds a source that is already built and returns its id.
@@ -1079,7 +1114,10 @@ impl SourceMap {
             &file.path,
             &file.text,
         );
-        self.table.push(file)
+        let id = self.table.push(file);
+
+        self.typechecked_use.changed();
+        id
     }
 
     /// A map over the same files: what either adds, both see, under the same ids.
@@ -1189,6 +1227,7 @@ impl SourceMap {
 
         // The new text is searched with the others.
         self.table.code_of_searched.store(0, Relaxed);
+        self.typechecked_use.changed();
         let registered = self
             .typechecked_use
             .tables
