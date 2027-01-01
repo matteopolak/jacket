@@ -510,9 +510,9 @@ impl Interp {
             self.note_run_call(program, id);
         }
 
-        let target = self.foreign_target(id);
-
         if self.host.answers_foreign() {
+            let target = self.foreign_target(id);
+
             if let Some(check) = target.check {
                 self.check_libc_access(check, symbol, args)?;
             }
@@ -555,7 +555,9 @@ impl Interp {
             && self.host.native_linking()
             && let Some(result) =
                 sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
-                    self.windows.foreign(target.windows?, args, sig)
+                    let call = self.foreign_targets[id.0 as usize].windows?;
+
+                    self.windows.foreign(call, args, sig)
                 })
         {
             return Ok(Rets::from(vec![result]));
