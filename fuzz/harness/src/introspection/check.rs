@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use jaic::records::RecordTag;
 use jaic::records::{FieldRef, Records};
 
 use super::export::{Export, Files};
@@ -458,6 +459,36 @@ impl Checker<'_> {
                     self.place(child(&export.records, id, "block")) == (span.file, span.l0, span.c0)
                 })
                 .collect();
+
+            // A macro's body is not among the bodies: its header holds it.
+            let expands = self.tree.nodes[header]
+                .fields
+                .iter()
+                .any(|(field, expect)| {
+                    *field == "procedure_flags"
+                        && matches!(expect, Expect::Int(v) if v & 0x4000 != 0)
+                });
+
+            if expands {
+                let holder = export
+                    .all_own(RecordTag::CodeProcedureBody)
+                    .into_iter()
+                    .find(|&id| {
+                        let block = child(&export.records, id, "block");
+                        self.place(block) == (span.file, span.l0, span.c0)
+                    });
+
+                if !found.is_empty() {
+                    self.differ(body, "listed", "no typechecked body of a macro", "one");
+                }
+
+                match holder {
+                    Some(id) => self.compare(body, child(&export.records, id, "block")),
+                    None => self.differ(body, "unlisted", "a body on the macro's header", "none"),
+                }
+
+                continue;
+            }
 
             let polymorphic = self.tree.nodes[header].fields.iter().any(|(field, expect)| {
                 *field == "arguments"
