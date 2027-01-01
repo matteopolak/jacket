@@ -89,14 +89,14 @@ warning[assert_constant]: `assert(true)` can never fail
    = note: see https://jacket.matteopolak.com/lint-rules/assert_constant
 
 warning[assert_constant]: `assert(true)` can never fail
-  --> tests/lint/assert_constant/bad.jai:29:5
+  --> tests/lint/assert_constant/bad.jai:30:5
    |
-29 |     assert(true);
+30 |     assert(true);
    |     ^^^^^^^^^^^^
    |
 help: remove it, or assert the condition it stands in for
    |
-29 -     assert(true);
+30 -     assert(true);
    |
    = note: `assert_constant` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/assert_constant

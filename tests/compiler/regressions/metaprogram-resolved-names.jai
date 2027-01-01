@@ -87,7 +87,7 @@ check :: () {
             assert(declaration.l1 == declaration.expression.l1, "`later` ends on line %, its value on %", declaration.l1, declaration.expression.l1);
         }
 
-        if name.name == "id" assert(cast(bool)(name.flags & .IS_RHS_OF_DOT_DEREFERENCE));
+        if name.name == "id" assert(cast(bool) (name.flags & .IS_RHS_OF_DOT_DEREFERENCE));
         if name.name == "later" laters += 1;
     }
 
@@ -96,11 +96,11 @@ check :: () {
     unused := 0;
 
     for program.declarations if it.expression.name == "unused" {
-        header := cast(*Code_Procedure_Header) it.expression.expression;
+        macro_header := cast(*Code_Procedure_Header) it.expression.expression;
 
-        if !header.body_or_null continue;
+        if !macro_header.body_or_null continue;
 
-        inserted := cast(*Code_Directive_Insert) header.body_or_null.block.statements[0];
+        inserted := cast(*Code_Directive_Insert) macro_header.body_or_null.block.statements[0];
         code := cast(*Code_Ident) inserted.expression;
 
         assert(code.resolved_declaration != null, "`code` names no parameter");

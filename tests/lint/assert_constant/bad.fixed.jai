@@ -12,6 +12,7 @@ main :: () {
 
     assert(true, "side effect %", next());
     if x > 5 assert(true);
+
     check(x > 0);
 
     print("%\n", x);
