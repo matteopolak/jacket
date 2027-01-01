@@ -1,4 +1,7 @@
 //! State kept across exports: modified statements, message records and the pending procedures.
+use std::sync::atomic::AtomicUsize;
+
+use crate::records::Records;
 use crate::sema::{
     Arc, EntityId, FileId, HashMap, HashSet, ModuleId, PathBuf, ProcId, ScopeId, Sym, TypeId, ast,
 };
@@ -15,6 +18,8 @@ pub struct Modification {
 /// Exporter state kept by a workspace's compiler between messages.
 #[derive(Default)]
 pub struct ExportState {
+    /// The numbering of the table that holds the records whose ids are kept here.
+    numbering: Option<Arc<AtomicUsize>>,
     pub(super) files: HashMap<FileId, i64>,
     pub(super) modules: HashMap<ModuleId, i64>,
     pub(super) types: HashMap<TypeId, i64>,
@@ -96,6 +101,29 @@ impl ExportState {
         }
     }
 
+    /// The next export writes into `records`. The ids kept from an export into another table
+    /// mean nothing there, so those records are made again.
+    pub(super) fn export_into(&mut self, records: &Records) {
+        let numbering = records.numbering();
+
+        if self
+            .numbering
+            .replace(numbering.clone())
+            .is_none_or(|old| Arc::ptr_eq(&old, &numbering))
+        {
+            return;
+        }
+
+        self.files.clear();
+        self.modules.clear();
+        self.types.clear();
+        self.own_types.clear();
+        self.resolved_headers.clear();
+        self.resolved_decls.clear();
+        self.field_decls.clear();
+        self.bodies.clear();
+    }
+
     pub(super) fn schedule_body(&mut self, p: ProcId, header: i64, scope: ScopeId) {
         if self.scheduled_bodies.insert(p) {
             self.pending_bodies.push((p, header, scope));
@@ -143,6 +171,29 @@ mod tests {
 
     use crate::sema::typed::{Recorded, Unit};
     use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
+
+    #[test]
+    fn kept_record_ids_last_as_long_as_the_table_they_number() {
+        let mut state = super::ExportState::default();
+        let mut table = crate::records::Records::default();
+
+        state.export_into(&table);
+        state.modules.insert(crate::sema::ModuleId(0), 1);
+
+        let part = crate::records::Records::lend(&mut table);
+
+        state.export_into(&part);
+        assert_eq!(
+            state.modules.len(),
+            1,
+            "a part lent from the table numbers with it"
+        );
+        state.export_into(&crate::records::Records::default());
+        assert!(
+            state.modules.is_empty(),
+            "another table's ids mean nothing here"
+        );
+    }
 
     fn compiled(source: &str, keep: bool) -> Compiler {
         let mut options = Options::host();

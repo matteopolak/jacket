@@ -30,6 +30,7 @@ impl Compiler {
     /// when it would be with contents, but no node record is built (see `TYPECHECKED_NAMED` in `crate::source`:
     /// nothing in the metaprogram can read them).
     pub fn export_typechecked_with(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
+        self.meta.export.export_into(r);
         self.meta.export.gate(true);
         let message = self.export_typechecked_inner(r, contents);
 
@@ -578,6 +579,8 @@ impl Compiler {
             return None;
         };
         let mut records = Records::lend(&mut shared.borrow_mut().records);
+
+        self.meta.export.export_into(&records);
         let exported = export_code_in(Some(self), scope, &mut records, (&body, None), Some(code));
 
         Records::give_back(&mut shared.borrow_mut().records, records);

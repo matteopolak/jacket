@@ -694,6 +694,11 @@ impl Records {
         (changes.len(), changes[cursor..].to_vec())
     }
 
+    /// What tells one table's ids from another's: parts lent from a table share it.
+    pub fn numbering(&self) -> Arc<AtomicUsize> {
+        self.last.clone()
+    }
+
     /// Take the records out of `slot`, leaving an empty part in their place that numbers
     /// new records after every id given out so far (on either side).
     pub fn lend(slot: &mut Records) -> Records {
