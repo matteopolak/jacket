@@ -103,7 +103,43 @@ Sized :: struct($N: int) {
 // A `#run` writes its output before the program runs.
 #run print("");
 
+// "Constants": each `#run` starts from the initial value of every global, whatever earlier ones stored.
+shared_by_runs := 5;
+
+bump_shared :: () -> int {
+    shared_by_runs += 1;
+    return shared_by_runs;
+}
+
+FIRST_BUMP :: #run bump_shared();
+SECOND_BUMP :: #run bump_shared();
+
+// A `#no_reset` variable keeps its value, from one `#run` to the next and into the program.
+#no_reset kept_by_runs := 5;
+
+bump_kept :: () -> int {
+    kept_by_runs += 1;
+    return kept_by_runs;
+}
+
+FIRST_KEPT :: #run bump_kept();
+SECOND_KEPT :: #run bump_kept();
+
+// "Nesting and strings" / "Blocks inside procedures": a block in a procedure runs when the procedure is
+// compiled, and its value is a constant.
+block_in_procedure :: () -> int {
+    a := #run -> int {
+        return 5;
+    };
+
+    return a;
+}
+
 main :: () {
+    assert(FIRST_BUMP == 6 && SECOND_BUMP == 6 && shared_by_runs == 5);
+    assert(FIRST_KEPT == 6 && SECOND_KEPT == 7 && kept_by_runs == 7);
+    assert(block_in_procedure() == 5);
+
     assert(SQUARE_TEN == 100);
     assert(SUM_TO_FOUR == 10);
     assert(IS_BIG);
@@ -136,13 +172,3 @@ main :: () {
 
     assert(sized.count == 10);
 }
-
-// not yet: the page says a global written by one `#run` is reset for every `#run` (the compiler
-// clears global space at the start of each compile-time execution, as compile-time-execution.md
-// says too), but jaic keeps the value from the earlier `#run`, so the second one sees 7:
-//
-//     shared := 5;
-//     bump :: () -> int { shared += 1; return shared; }
-//     FIRST :: #run bump();
-//     SECOND :: #run bump();
-//     assert(FIRST == 6 && SECOND == 6);

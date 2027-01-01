@@ -1,5 +1,6 @@
 // Spec conformance: docs/spec/compile-time/directives-insert.md
 #import "Basic";
+#import "Compiler";
 
 // Here strings: the text runs through the terminator word, and no semicolon follows.
 HERE :: #string DONE
@@ -72,7 +73,98 @@ for_expansion :: (b: *Bucket, body: Code, flags: For_Flags) #expand {
     }
 }
 
+// "Placement": data scopes, among them a struct and an enum, and the type of a cast or a member.
+Palette :: enum {
+    FIRST;
+    #insert "SECOND; THIRD;";
+}
+
+#insert "Shade :: enum { LIGHT; DARK; }";
+
+Typed_By_Insert :: struct {
+    ratio: #insert "float64";
+}
+
+truncated :: () -> u8 {
+    value := 200;
+
+    return value.(#insert "u8");
+}
+
+// "Generating bodies": a procedure or struct body made from a string belongs to the scope of the body.
+generated_body :: (n: int) -> int {
+    local := 3;
+
+    #insert -> string {
+        return "return n + local;";
+    }
+}
+
+Sized_Box :: struct(N: int) {
+    #insert -> string {
+        return tprint("values: [%] int;", N);
+    }
+}
+
+// "Scope": with `#caller_code` or a caller's Scope, the output goes into the scope of the call site.
+into_caller :: (code: Code, caller := #scope_caller) #expand {
+    local := 1000;
+
+    #insert,scope(caller) code;
+}
+
+// "Names a metaprogram adds later": an insert whose operand no source declares yet waits for it.
+WAITS_FOR_TAG_CODE :: #string JAI
+#insert tag_code;
 main :: () {
+    #assert FROM_TAG == 5;
+}
+JAI
+
+#run {
+    w := compiler_create_workspace("names added later");
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string(WAITS_FOR_TAG_CODE, w);
+    added := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .PHASE && (cast(*Message_Phase) message).phase == .TYPECHECKED_ALL_WE_CAN && !added {
+            added = true;
+            add_build_string("tag_code :: \"FROM_TAG :: 5;\";", w);
+        }
+
+        if message.kind == .COMPLETE {
+            assert((cast(*Message_Complete) message).error_code == .NONE, "the inserted name arrived");
+            break;
+        }
+    }
+
+    compiler_end_intercept(w);
+    assert(added);
+}
+
+main :: () {
+    assert(cast(int) Palette.THIRD == 2 && cast(int) Shade.DARK == 1);
+
+    typed: Typed_By_Insert;
+
+    assert(size_of(type_of(typed.ratio)) == 8 && truncated() == 200);
+    assert(generated_body(4) == 7);
+
+    sized: Sized_Box(3);
+
+    assert(sized.values.count == 3);
+
+    local := 10;
+
+    into_caller(#code local += 5);
+    assert(local == 15);
+
     assert(HERE == "first\nsecond\n");
 
     assert(inserted_at_file_scope == 41);
@@ -112,18 +204,3 @@ main :: () {
 
     assert(s == 4 && b.stops == 1 && b.skips == 1);
 }
-
-// not yet: `#insert_internal` and `#body_text` are not parsed (the file would not compile), so
-// their checks are kept as comments.
-//
-//     sees_internal :: (code: Code) -> int #expand {
-//         index := 5;
-//         #insert_internal code;
-//         return index;
-//     }
-//     assert(sees_internal(#code index += 2) == 7);
-//
-//     text_body :: (a: int, b: int) -> int #body_text {
-//         return "return a * 10 + b;";
-//     }
-//     assert(text_body(4, 2) == 42);
