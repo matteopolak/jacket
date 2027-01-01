@@ -1215,6 +1215,8 @@ impl Compiler {
 
             let only = match procs {
                 [_] => Some(0),
+                // No candidate has a use for the name, so it is the problem, not the overloads.
+                _ if errors.iter().all(|e| e.code == Code::UnknownIdentifier) => Some(0),
                 _ => self.only_candidate_to_report(procs, &args, span),
             };
 

@@ -255,3 +255,38 @@ main :: () {{ x, y: Move; if x {op} y {{ }} }}"
         );
     }
 }
+
+const ENUMS: &str = "Cursor :: enum { ARROW; IBEAM; }
+Mode :: enum { FAST; SLOW; }
+Speed :: enum { SLOW; }
+";
+
+#[test]
+fn a_bare_name_the_parameter_enum_lacks_is_an_unknown_identifier() {
+    for declarations in [
+        "take :: (c: Cursor) {}",
+        "take :: (c: Cursor) {}\ntake :: (s: Speed) {}",
+    ] {
+        let (d, text) = rendered(&format!(
+            "{ENUMS}{declarations}\nmain :: () {{ take(FAST); }}"
+        ));
+
+        assert_eq!(d.message, "unknown identifier `FAST`", "{text}");
+        assert!(text.contains("`FAST` is a member of enum `Mode`"), "{text}");
+    }
+}
+
+#[test]
+fn a_dotted_member_the_parameter_enum_lacks_is_named() {
+    for argument in [".FAST", ".ARROW | .FAST"] {
+        let (d, text) = rendered(&format!(
+            "{ENUMS}take :: (c: Cursor) {{}}\nmain :: () {{ take({argument}); }}"
+        ));
+
+        assert_eq!(
+            d.message, "in call to `take`: enum `Cursor` has no member `FAST`",
+            "{text}"
+        );
+        assert!(!text.contains("is not an enum"), "{text}");
+    }
+}

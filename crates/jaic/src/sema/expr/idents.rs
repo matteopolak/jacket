@@ -169,7 +169,12 @@ impl Compiler {
 
     /// The error for `name`, which nothing in `scope` declares. The help for a name that is a
     /// member of an enum is added where the error is reported (`with_name_suggestion`).
-    fn unknown_identifier(&self, scope: ScopeId, name: Sym, span: Span) -> Diagnostic {
+    pub(in crate::sema) fn unknown_identifier(
+        &self,
+        scope: ScopeId,
+        name: Sym,
+        span: Span,
+    ) -> Diagnostic {
         // `x := return;`: a statement's own word, that no declaration took as its name.
         if matches!(
             name.as_str(),

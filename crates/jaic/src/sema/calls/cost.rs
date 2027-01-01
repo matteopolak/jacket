@@ -614,7 +614,15 @@ impl Compiler {
                 ..
             }) => !scalar,
             Some(_) if let Some(flags) = arg.expr.as_ref().filter(|e| inferred_flags(e)) => {
-                self.enum_has_members(param, flags)?
+                if !matches!(self.ty.types.kind(param), TypeKind::Enum(_)) {
+                    false
+                } else if let Some((member, whole)) = self.missing_member(param, flags)? {
+                    return Err(Box::new(
+                        self.missing_member_error(arg.scope, param, member, whole),
+                    ));
+                } else {
+                    true
+                }
             }
             _ => true,
         };
@@ -656,15 +664,41 @@ impl Compiler {
         Ok(convert::LITERAL)
     }
 
-    /// Is `param` an enum with every member that `flags` (see [`inferred_flags`]) names?
-    fn enum_has_members(&mut self, param: TypeId, flags: &ast::Expr) -> Result<bool> {
-        match &flags.kind {
-            E::InferredMember(name) => self.enum_with_member(Some(param), name.name),
-            E::Unary(_, x) => self.enum_has_members(param, x),
-            E::Binary(_, a, b) => {
-                Ok(self.enum_has_members(param, a)? && self.enum_has_members(param, b)?)
+    /// The first member that `flags` (see [`inferred_flags`]) names and the enum `param` lacks,
+    /// with the span of the expression that names it.
+    fn missing_member(
+        &mut self,
+        param: TypeId,
+        flags: &ast::Expr,
+    ) -> Result<Option<(ast::Ident, Span)>> {
+        Ok(match &flags.kind {
+            E::InferredMember(name) => {
+                let found = self.enum_with_member(Some(param), name.name)?;
+
+                (!found).then_some((*name, flags.span))
             }
-            _ => Ok(true),
+            E::Unary(_, x) => self.missing_member(param, x)?,
+            E::Binary(_, a, b) => match self.missing_member(param, a)? {
+                Some(missing) => Some(missing),
+                None => self.missing_member(param, b)?,
+            },
+            _ => None,
+        })
+    }
+
+    /// Why the enum `param` cannot take `member`. A bare name (see `bare_member_expr`: its span
+    /// is the whole expression's) is then a name nothing declares, not a `.NAME` the reader wrote.
+    fn missing_member_error(
+        &self,
+        scope: ScopeId,
+        param: TypeId,
+        member: ast::Ident,
+        whole: Span,
+    ) -> Diagnostic {
+        if member.span == whole {
+            self.unknown_identifier(scope, member.name, member.span)
+        } else {
+            self.no_member(param, member.name, member.span)
         }
     }
 
