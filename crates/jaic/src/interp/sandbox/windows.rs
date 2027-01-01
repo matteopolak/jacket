@@ -202,7 +202,7 @@ impl WindowsBackend for SandboxHost {
     }
 
     fn read_fd(&mut self, fd: i64, out: u64, count: usize) -> Option<usize> {
-        self.read_fd(fd, out, count)
+        self.read_fd(fd, out, count).ok()
     }
 
     fn write_fd(&mut self, fd: i64, bytes: &[u8]) -> Option<usize> {
@@ -214,7 +214,7 @@ impl WindowsBackend for SandboxHost {
     }
 
     fn seek(&mut self, fd: i64, offset: i64, whence: u64) -> Option<i64> {
-        self.seek(fd, offset, whence)
+        self.seek(fd, offset, whence).ok()
     }
 
     fn write(&mut self, bytes: &[u8], stderr: bool) {

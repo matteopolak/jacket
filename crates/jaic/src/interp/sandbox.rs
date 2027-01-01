@@ -58,6 +58,7 @@ use super::posix::{Open, PosixAbi, StatSyscall, records};
 use crate::sema::SharedFs;
 use crate::shared::Shared;
 
+const S_IFCHR: u32 = 0o020_000;
 const S_IFDIR: u32 = 0o040_000;
 const S_IFREG: u32 = 0o100_000;
 
@@ -498,6 +499,8 @@ pub struct SandboxHost {
     /// Variables the program sees whatever `real_environment` says (`LISTEN_FDS`).
     extra_environment: HashMap<String, String>,
     next_fd: i64,
+    /// Which of the standard streams the program has closed.
+    closed_std: [bool; 3],
     /// `FILE*` handle address -> descriptor.
     streams: HashMap<u64, i64>,
     dirs: HashMap<u64, DirStream>,
@@ -767,18 +770,40 @@ impl SandboxHost {
         parent.is_empty() || self.fs.is_dir(parent)
     }
 
-    /// Read up to `count` bytes at the descriptor's position. `None`: bad descriptor.
-    fn read_fd(&mut self, fd: i64, out: u64, count: usize) -> Option<usize> {
-        if fd == 0 {
-            return Some(0);
+    /// Whether `fd` is a standard stream the program has not closed.
+    fn is_standard(&self, fd: i64) -> bool {
+        usize::try_from(fd)
+            .ok()
+            .and_then(|fd| self.closed_std.get(fd))
+            .is_some_and(|closed| !closed)
+    }
+
+    fn close(&mut self, fd: i64) -> Result<(), u64> {
+        if self.is_standard(fd) {
+            self.closed_std[fd as usize] = true;
+            return Ok(());
         }
 
-        let file = self.fds.get_mut(&fd)?;
-        let data = self.fs.files.get(&file.path)?;
+        self.fds.remove(&fd).map(drop).ok_or(EBADF)
+    }
+
+    /// Read up to `count` bytes at the descriptor's position. The error is an errno.
+    fn read_fd(&mut self, fd: i64, out: u64, count: usize) -> Result<usize, u64> {
+        if fd == 0 && self.is_standard(fd) {
+            return Ok(0);
+        }
+
+        let file = self.fds.get_mut(&fd).ok_or(EBADF)?;
 
         if !file.readable {
-            return None;
+            return Err(EBADF);
         }
+
+        if self.fs.is_dir(&file.path) {
+            return Err(EISDIR);
+        }
+
+        let data = self.fs.files.get(&file.path).ok_or(EBADF)?;
 
         let available = data.len().saturating_sub(file.pos);
         let n = available.min(count);
@@ -793,7 +818,7 @@ impl SandboxHost {
             file.eof = true;
         }
 
-        Some(n)
+        Ok(n)
     }
 
     fn write_fd(&mut self, fd: i64, bytes: &[u8]) -> Option<usize> {
@@ -853,24 +878,29 @@ impl SandboxHost {
         Some(self.fs.files.get(&file.path)?.len())
     }
 
-    fn seek(&mut self, fd: i64, offset: i64, whence: u64) -> Option<i64> {
-        let len = self.file_len(fd)? as i64;
-        let file = self.fds.get_mut(&fd)?;
+    /// The new position of `fd`. The error is an errno.
+    fn seek(&mut self, fd: i64, offset: i64, whence: u64) -> Result<i64, u64> {
+        if !self.fds.contains_key(&fd) {
+            return Err(EBADF);
+        }
+
+        let len = self.file_len(fd).unwrap_or(0) as i64;
+        let file = self.fds.get_mut(&fd).ok_or(EBADF)?;
         let base = match whence {
             0 => 0,
             1 => file.pos as i64,
             2 => len,
-            _ => return None,
+            _ => return Err(EINVAL),
         };
         let target = base + offset;
 
         if target < 0 {
-            return None;
+            return Err(EINVAL);
         }
 
         file.pos = target as usize;
         file.eof = false;
-        Some(target)
+        Ok(target)
     }
 
     /// `flock(fd, operation)` with `LOCK_SH` 1, `LOCK_EX` 2, `LOCK_NB` 4 and `LOCK_UN` 8, which Linux and macOS number
@@ -939,6 +969,25 @@ impl SandboxHost {
 
         records::fill_volume(self.abi(), out, &volume);
         Ok(())
+    }
+
+    /// The record of a standard stream: a terminal's character device.
+    fn fill_stream_stat(&self, out: u64) {
+        let stream = records::FileStat {
+            dev: 1,
+            inode: 1,
+            mode: S_IFCHR | 0o620,
+            links: 1,
+            uid: 0,
+            gid: 0,
+            rdev: 0,
+            size: 0,
+            blksize: 4096,
+            blocks: 0,
+            times: [(BASE_MTIME as i64, 0); 4],
+        };
+
+        records::fill_stat(self.abi(), out, &stream);
     }
 
     fn fill_stat(&self, path: &str, out: u64) -> Result<(), u64> {

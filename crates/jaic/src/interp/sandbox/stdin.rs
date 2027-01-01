@@ -92,7 +92,9 @@ impl SandboxHost {
         let on = |handle: u64| stdin.stream != 0 && handle == stdin.stream;
 
         match fun {
-            LibcFn::Read if arg(0) as i32 == 0 => arg(2) > 0 && !stdin.holds(1, None),
+            LibcFn::Read if arg(0) as i32 == 0 && self.is_standard(0) => {
+                arg(2) > 0 && !stdin.holds(1, None)
+            }
             LibcFn::Fread if on(arg(3)) => {
                 let want = (arg(1) as usize).saturating_mul(arg(2) as usize);
                 want > 0 && !stdin.holds(want, None)
@@ -141,7 +143,7 @@ impl SandboxHost {
         let copy = write_bytes;
 
         Some(match fun {
-            LibcFn::Read if arg(0) as i32 == 0 => {
+            LibcFn::Read if arg(0) as i32 == 0 && self.is_standard(0) => {
                 let bytes = self.stdin.take(arg(2) as usize, None);
 
                 copy(arg(1), &bytes);

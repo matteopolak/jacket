@@ -13,7 +13,7 @@ impl SandboxHost {
                 let (fd, ptr, len) = (arg(0) as i32 as i64, arg(1), arg(2) as usize);
                 let bytes = read_bytes(ptr, len);
 
-                if fd == 1 || fd == 2 {
+                if fd != 0 && self.is_standard(fd) {
                     self.write(&bytes, fd == 2);
                     len as u64
                 } else {
@@ -112,6 +112,10 @@ impl SandboxHost {
                         let result = self.fill_stat(&path, arg(1)).map(|()| 0);
                         self.libc_result(result)
                     }
+                    None if self.is_standard(fd) => {
+                        self.fill_stream_stat(arg(1));
+                        0
+                    }
                     None => self.set_errno(EBADF),
                 }
             }
@@ -143,16 +147,15 @@ impl SandboxHost {
                 self.libc_result(result)
             }
             LibcFn::Close => {
-                if self.fds.remove(&(arg(0) as i32 as i64)).is_some() {
-                    0
-                } else {
-                    self.set_errno(EBADF)
-                }
+                let result = self.close(arg(0) as i32 as i64).map(|()| 0);
+
+                self.libc_result(result)
             }
-            LibcFn::Read => match self.read_fd(arg(0) as i32 as i64, arg(1), arg(2) as usize) {
-                Some(n) => n as u64,
-                None => self.set_errno(EBADF),
-            },
+            LibcFn::Read => {
+                let result = self.read_fd(arg(0) as i32 as i64, arg(1), arg(2) as usize);
+
+                self.libc_result(result.map(|n| n as u64))
+            }
             // Nothing is buffered below the descriptors, so a sync only has to name an open one.
             LibcFn::Fsync | LibcFn::Fdatasync => {
                 if self.fds.contains_key(&(arg(0) as i32 as i64)) {
@@ -169,10 +172,9 @@ impl SandboxHost {
                 self.libc_result(result)
             }
             LibcFn::Lseek | LibcFn::Lseek64 => {
-                match self.seek(arg(0) as i32 as i64, arg(1) as i64, arg(2)) {
-                    Some(p) => p as u64,
-                    None => self.set_errno(EINVAL),
-                }
+                let result = self.seek(arg(0) as i32 as i64, arg(1) as i64, arg(2));
+
+                self.libc_result(result.map(|position| position as u64))
             }
             LibcFn::Unlink | LibcFn::Remove => {
                 let path = match self.path_nofollow(arg(0)) {

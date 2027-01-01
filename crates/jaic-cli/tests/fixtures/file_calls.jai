@@ -10,6 +10,9 @@ rmdir :: (path: *u8) -> s32 #foreign libc;
 unlink :: (path: *u8) -> s32 #foreign libc;
 symlink :: (target: *u8, path: *u8) -> s32 #foreign libc;
 mkdtemp :: (template: *u8) -> *u8 #foreign libc;
+read :: (fd: s32, buffer: *u8, count: u64) -> s64 #foreign libc;
+lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc;
+fstat :: (fd: s32, record: *u8) -> s32 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -109,10 +112,28 @@ permissions :: () {
     rmdir("jaic-probe/d");
 }
 
+// Last, because it closes standard input.
+descriptors :: () {
+    buffer: [4] u8;
+    folder := open("jaic-probe", O_RDONLY, 0);
+
+    say("read-a-folder", read(folder, buffer.data, 4));
+    close(folder);
+    say("seek-closed", lseek(999, 0, 0));
+    say("seek-before-start", lseek(folder, -1, 0));
+
+    say("stat-of-input", fstat(0, record.data));
+    say("close-input", close(0));
+    say("close-input-again", close(0));
+    say("stat-of-closed-input", fstat(0, record.data));
+    say("read-closed-input", read(0, buffer.data, 4));
+}
+
 main :: () {
     mkdir("jaic-probe", 448);
     path_lookup();
     open_flags();
     permissions();
+    descriptors();
     rmdir("jaic-probe");
 }

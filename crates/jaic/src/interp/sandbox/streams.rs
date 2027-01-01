@@ -1,6 +1,6 @@
 //! `FILE*` streams.
 
-use super::{EBADF, EINVAL, LibcFn, Open, SandboxHost, cstr, read_bytes};
+use super::{EBADF, LibcFn, Open, SandboxHost, cstr, read_bytes};
 
 impl SandboxHost {
     /// A `FILE*` for the open descriptor `fd`.
@@ -69,8 +69,8 @@ impl SandboxHost {
                 match self.streams.get(&arg(3)).copied() {
                     Some(fd) if size > 0 => {
                         match self.read_fd(fd, arg(0), size.saturating_mul(count)) {
-                            Some(n) => (n / size) as u64,
-                            None => 0,
+                            Ok(n) => (n / size) as u64,
+                            Err(_) => 0,
                         }
                     }
                     _ => 0,
@@ -95,8 +95,8 @@ impl SandboxHost {
             LibcFn::Fseek | LibcFn::Fseeko | LibcFn::Fseeko64 => {
                 match self.streams.get(&arg(0)).copied() {
                     Some(fd) => match self.seek(fd, arg(1) as i64, arg(2) as u32 as u64) {
-                        Some(_) => 0,
-                        None => self.set_errno(EINVAL),
+                        Ok(_) => 0,
+                        Err(code) => self.set_errno(code),
                     },
                     None => self.set_errno(EBADF),
                 }
@@ -109,7 +109,7 @@ impl SandboxHost {
             }
             LibcFn::Rewind => {
                 if let Some(fd) = self.streams.get(&arg(0)).copied() {
-                    self.seek(fd, 0, 0);
+                    let _ = self.seek(fd, 0, 0);
                 }
 
                 0
