@@ -32,6 +32,8 @@ impl From<Id> for Part {
 #[derive(Clone)]
 pub enum Expect {
     Int(i64),
+    /// An integer of which only the bits in the second number are decided.
+    Bits(i64, i64),
     Str(String),
     /// A pointer to this node, which is compared field by field.
     Node(Id),
@@ -45,6 +47,19 @@ pub enum Expect {
     Tag(&'static str),
     /// Checked elsewhere, or not decided by the source.
     Skip,
+}
+
+/// How closely a node's position is decided by the contract and the spec.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// The text the node was written as. A closing `;` and, around a parenthesized operand, the
+    /// parentheses may or may not be counted.
+    Written,
+    /// A `struct` or `enum` body: it starts on its first line no later than its `{`, and ends
+    /// where written or after the notes that follow.
+    Body,
+    /// Nothing says where it starts or ends: only the rule that a node covers what it holds.
+    Open,
 }
 
 /// A position in one file, counted from 1, with the end column after the last character.
@@ -73,6 +88,7 @@ pub struct Node {
     pub forgotten: bool,
     /// Only the tag and position are checked.
     pub opaque: bool,
+    pub place: Place,
     pub span: Option<Span>,
 }
 
@@ -96,6 +112,7 @@ impl Tree {
             flags: 0,
             name: String::new(),
             opaque: false,
+            place: Place::Written,
             forgotten: false,
             dead: self.dead > 0,
             span: None,
@@ -111,6 +128,15 @@ impl Tree {
     pub fn typed(&mut self, id: Id, ty: impl Into<String>) -> Id {
         self.nodes[id].ty = Some(ty.into());
         id
+    }
+
+    /// Whether `id` or anything it holds was written in parentheses.
+    pub fn parenthesized(&self, id: Id) -> bool {
+        self.nodes[id].flags & 0x10 != 0
+            || self.nodes[id]
+                .parts
+                .iter()
+                .any(|part| matches!(part, Part::Node(child) if self.parenthesized(*child)))
     }
 
     /// A node's source text.

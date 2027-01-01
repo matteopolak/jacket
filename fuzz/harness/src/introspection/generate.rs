@@ -3,6 +3,7 @@
 //! Each procedure prints which it is, and the types of its arguments, when it runs; each call passes
 //! a number of its own. So what a run prints says which procedure every call reached.
 
+mod constructs;
 mod declarations;
 mod expressions;
 mod statements;
@@ -39,6 +40,8 @@ pub enum Ty {
     Bool,
     Str,
     Struct(usize),
+    /// `[n] int`.
+    Array(usize),
     /// A polymorphic procedure's `T`.
     Poly,
 }
@@ -52,6 +55,7 @@ impl Ty {
             Ty::Bool => "bool".into(),
             Ty::Str => "string".into(),
             Ty::Struct(i) => format!("S{i}"),
+            Ty::Array(n) => format!("[{n}] s64"),
             Ty::Poly => "$T".into(),
         }
     }
@@ -80,6 +84,8 @@ struct Param {
     ty: Ty,
     decl: Id,
     default: Option<Id>,
+    /// 1 for `$name`, 2 for `$$name`.
+    bake: usize,
 }
 
 #[derive(Clone)]
@@ -125,6 +131,11 @@ struct Gen<'a> {
     /// The parts of each of `FILES`, and which one is being written.
     parts: [Vec<Part>; 3],
     file: usize,
+    /// Variadic procedures, and procedures with several return values: declaration and name.
+    variadics: Vec<(Id, String)>,
+    multiples: Vec<(Id, String)>,
+    /// Names the statement just written declares, besides itself.
+    declared: Vec<Id>,
     /// Macros taking a `Code`, by declaration and name.
     macros: Vec<(Id, String)>,
     /// Constants inside a namespace: (namespace declaration, name, member declaration).
@@ -178,6 +189,9 @@ fn build(data: &[u8], moved: bool) -> Program {
         groups: Default::default(),
         file: 0,
         macros: Vec::new(),
+        variadics: Vec::new(),
+        multiples: Vec::new(),
+        declared: Vec::new(),
         spaced: Vec::new(),
         enums: Vec::new(),
         operators: Vec::new(),
@@ -316,6 +330,16 @@ impl Gen<'_> {
             self.end_group();
         }
 
+        if self.bytes.below(3) == 2 {
+            self.variadic();
+            self.end_group();
+        }
+
+        if self.bytes.below(3) == 2 {
+            self.several_returns();
+            self.end_group();
+        }
+
         for _ in 0..self.bytes.below(3) {
             let overloaded = self.bytes.below(4) == 3;
             self.procedure(false, overloaded);
@@ -331,6 +355,18 @@ impl Gen<'_> {
     fn name(&mut self, prefix: &str) -> String {
         self.names += 1;
         format!("{prefix}{}", self.names)
+    }
+
+    /// A `type_of` trace of the declaration `node`, named `name`.
+    fn trace(&mut self, name: &str, node: Id) -> Id {
+        let trace = self.traces.len();
+        let call = self.tree.add(
+            "Code_Procedure_Call",
+            vec![format!("print(\"T {trace} %\\n\", type_of({name}))").into()],
+        );
+        self.tree.nodes[call].opaque = true;
+        self.traces.push((trace, node));
+        call
     }
 
     fn top_level(&mut self, decl: Id) {
@@ -387,24 +423,26 @@ impl Gen<'_> {
                 (format!("\"{v}\""), 2, "_string", Expect::Str(v.into()), 0)
             }
             Ty::Struct(i) => return self.struct_literal(*i),
-            Ty::Poly => unreachable!("a literal has a concrete type"),
+            Ty::Array(_) | Ty::Poly => unreachable!("a literal has a concrete type"),
         };
 
         let node = self.tree.add("Code_Literal", vec![text.into()]);
         self.tree.field(node, "value_type", Expect::Int(value_type));
         self.tree.field(node, field, value);
         self.tree.field(node, "value_flags", Expect::Int(flags));
-        self.tree.typed(node, ty.name())
+        // Nothing says whether a float literal is the `float32` its variable takes.
+        let written = if *ty == Ty::Float {
+            "float?".to_string()
+        } else {
+            ty.name()
+        };
+        self.tree.typed(node, written)
     }
 
     /// An integer literal below `limit`.
     fn small(&mut self, limit: usize) -> Id {
-        let v = self.bytes.below(limit) as i64;
-        let node = self.tree.add("Code_Literal", vec![v.to_string().into()]);
-        self.tree.field(node, "value_type", Expect::Int(1));
-        self.tree.field(node, "_s64", Expect::Int(v));
-        self.tree.field(node, "value_flags", Expect::Int(1));
-        self.tree.typed(node, "s64")
+        let value = self.bytes.below(limit);
+        self.number(value)
     }
 
     /// A use of a name.
@@ -423,6 +461,10 @@ impl Gen<'_> {
 
     /// The name of a type, as `Code_Type_Instantiation`.
     fn type_inst(&mut self, ty: &Ty) -> Id {
+        if let Ty::Array(length) = ty {
+            return self.array_type(*length);
+        }
+
         let written = match ty {
             Ty::Poly => "T".to_string(),
             other => other.source(),

@@ -42,6 +42,13 @@ const PRINTER: &str = r##"#import "Basic";
 
                 if !(declaration.flags & .IS_GLOBAL) continue;
                 if declaration.name == "show_code" continue;
+
+                // A body that was never compiled is null, so there is nothing to print.
+                expression := declaration.expression;
+                if expression && expression.kind == .PROCEDURE_HEADER {
+                    header := cast(*Code_Procedure_Header) expression;
+                    if !header.body_or_null continue;
+                }
                 if !declaration.enclosing_load continue;
 
                 if contains(declaration.enclosing_load.fully_pathed_filename, "program/") {

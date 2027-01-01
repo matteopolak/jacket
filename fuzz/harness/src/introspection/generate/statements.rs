@@ -1,6 +1,6 @@
 //! Writing blocks and the statements in them.
 
-use super::super::model::{Expect, Id, Part};
+use super::super::model::{Expect, Id, Part, Place};
 use super::{Gen, Ty, Var};
 
 impl Gen<'_> {
@@ -42,22 +42,15 @@ impl Gen<'_> {
             statements.push(first);
         }
 
-        for _ in 0..self.bytes.below(5) {
-            let mut after = Vec::new();
-            let (node, end) = self.statement(vars, &mut after, indent);
-
-            parts.extend([pad.clone().into(), node.into(), end.into()]);
-            statements.push(node);
-
-            for trace in after {
-                parts.extend([pad.clone().into(), trace.into(), ";\n".into()]);
-                statements.push(trace);
-            }
-
-            if self.tree.nodes[node].tag == "Code_Declaration" {
-                members.push(node);
-            }
-        }
+        let count = self.bytes.below(5);
+        self.statements(
+            vars,
+            indent,
+            count,
+            &mut parts,
+            &mut statements,
+            &mut members,
+        );
 
         if let Some(ty) = ret {
             let value = self.expr(ty, vars);
@@ -77,19 +70,43 @@ impl Gen<'_> {
         parts.push(format!("{}}}", "    ".repeat(indent - 1)).into());
         vars.truncate(mark);
 
-        let node = self.tree.add("Code_Block", parts);
-        self.tree.field(node, "block_type", Expect::Int(1));
-        self.tree
-            .field(node, "statements", Expect::Nodes(statements));
-        self.tree.field(node, "members", Expect::Nodes(members));
-        node
+        self.block_node(parts, statements, members)
+    }
+
+    /// `count` statements, each on its own line.
+    pub(super) fn statements(
+        &mut self,
+        vars: &mut Vec<Var>,
+        indent: usize,
+        count: usize,
+        parts: &mut Vec<Part>,
+        statements: &mut Vec<Id>,
+        members: &mut Vec<Id>,
+    ) {
+        let pad = "    ".repeat(indent);
+
+        for _ in 0..count {
+            let mut after = Vec::new();
+            let (node, end) = self.statement(vars, &mut after, indent);
+
+            if self.tree.nodes[node].tag == "Code_Declaration" {
+                members.push(node);
+            }
+
+            members.append(&mut self.declared);
+
+            for (node, end) in std::iter::once((node, end)).chain(after) {
+                parts.extend([pad.clone().into(), node.into(), end.into()]);
+                statements.push(node);
+            }
+        }
     }
 
     /// `x = value` or `x += value` on a local.
     pub(super) fn assignment(&mut self, vars: &[Var]) -> Option<Id> {
         let targets: Vec<Var> = vars
             .iter()
-            .filter(|v| v.assignable && !matches!(v.ty, Ty::Struct(_)))
+            .filter(|v| v.assignable && !matches!(v.ty, Ty::Struct(_) | Ty::Array(_)))
             .cloned()
             .collect();
 
@@ -137,31 +154,58 @@ impl Gen<'_> {
     pub(super) fn statement(
         &mut self,
         vars: &mut Vec<Var>,
-        after: &mut Vec<Id>,
+        after: &mut Vec<(Id, &'static str)>,
         indent: usize,
     ) -> (Id, &'static str) {
         let choice = if indent > 3 {
             self.bytes.below(3)
         } else {
-            self.bytes.below(15)
+            self.bytes.below(21)
         };
 
         match choice {
             8 => {
-                if let Some(node) = self.assignment(vars) {
-                    let written = self.tree.text(node);
+                if let Some(first) = self.assignment(vars) {
+                    let mut inserted = vec![first];
+
+                    for _ in 0..self.bytes.below(3) {
+                        inserted.extend(self.assignment(vars));
+                    }
+
+                    let written: String = inserted.iter().map(|&n| self.tree.text(n)).collect();
                     // A call written in a string has no node, so it would run unreported.
                     let as_code = self.bytes.flag() || written.contains(['"', '(']);
                     let expression = if as_code {
+                        let quoted = match inserted.as_slice() {
+                            &[only] => only,
+                            _ => {
+                                let mut parts: Vec<Part> = vec!["{ ".into()];
+
+                                for &node in &inserted {
+                                    parts.extend([node.into(), "; ".into()]);
+                                }
+
+                                parts.push("}".into());
+                                self.block_node(parts, inserted.clone(), Vec::new())
+                            }
+                        };
                         let code = self
                             .tree
-                            .add("Code_Directive_Code", vec!["#code ".into(), node.into()]);
-                        self.tree.field(code, "expression", Expect::Node(node));
+                            .add("Code_Directive_Code", vec!["#code ".into(), quoted.into()]);
+                        self.tree.field(code, "expression", Expect::Node(quoted));
                         code
                     } else {
                         // Text inserted as a string has its own positions: only the string is here.
-                        let written = format!("{};", self.tree.text(node));
-                        self.forget(node);
+                        let written = inserted
+                            .iter()
+                            .map(|&n| format!("{};", self.tree.text(n)))
+                            .collect::<Vec<_>>()
+                            .join(" ");
+
+                        for &node in &inserted {
+                            self.forget(node);
+                        }
+
                         let string = self
                             .tree
                             .add("Code_Literal", vec![format!("\"{written}\"").into()]);
@@ -237,6 +281,10 @@ impl Gen<'_> {
                     .field(node, "else_block", Expect::Node(else_block));
                 // `IS_STATIC`, and `EVALUATED_AS_TRUE`.
                 self.tree.field(node, "if_flags", Expect::Int(0x4));
+
+                for block in [then_block, else_block] {
+                    self.tree.nodes[block].place = Place::Open;
+                }
                 self.tree
                     .field(node, "static_if_flags", Expect::Int(value.into()));
                 return (node, "\n");
@@ -276,6 +324,8 @@ impl Gen<'_> {
                     };
                     let left = self.ident(&owner_name, Some(owner), None);
                     let right = self.ident(&member_name, Some(member), Some(ty.clone()));
+                    // `IS_RHS_OF_DOT_DEREFERENCE`.
+                    self.tree.field(right, "flags", Expect::Int(0x2));
                     let value = self.binary_node(left, ".", 46, right, None);
                     self.tree.typed(value, ty.clone());
                     let name = self.name("e");
@@ -317,6 +367,28 @@ impl Gen<'_> {
             }
             14 => {
                 if let Some(node) = self.assignment(vars) {
+                    return (node, ";\n");
+                }
+            }
+            15 => {
+                if let Some(node) = self.switch(vars, indent + 1) {
+                    return (node, "\n");
+                }
+            }
+            16 => return (self.push_context(vars, after, indent), ";\n"),
+            17 => return (self.array_declaration(vars), ";\n"),
+            18 => {
+                if let Some(node) = self.element_assignment(vars) {
+                    return (node, ";\n");
+                }
+            }
+            19 => {
+                if let Some(node) = self.compound_declaration(vars, after) {
+                    return (node, ";\n");
+                }
+            }
+            20 => {
+                if let Some(node) = self.variadic_call(vars) {
                     return (node, ";\n");
                 }
             }
@@ -479,14 +551,8 @@ impl Gen<'_> {
         let node = self.declaration(&name, &ty, written, Some(value.node), false);
         self.tree.field(node, "flags", Expect::Int(0));
 
-        let trace = self.traces.len();
-        let call = self.tree.add(
-            "Code_Procedure_Call",
-            vec![format!("print(\"T {trace} %\\n\", type_of({name}))").into()],
-        );
-        self.tree.nodes[call].opaque = true;
-        after.push(call);
-        self.traces.push((trace, node));
+        let trace = self.trace(&name, node);
+        after.push((trace, ";\n"));
 
         vars.push(Var {
             name,
