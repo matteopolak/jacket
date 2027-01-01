@@ -14,18 +14,25 @@ Class s_kNSObject = objc_lookUpClass("NSObject");
 Class s_kGPUQueue = objc_lookUpClass("GPUQueue");
 Class s_kGPULayer = objc_lookUpClass("GPULayer");
 Class s_kGPUNote = objc_lookUpClass("GPUNote");
+Class s_kGPUPage = objc_lookUpClass("GPUPage");
 SEL s_kshared = sel_registerName("shared");
 SEL s_kalloc = sel_registerName("alloc");
 SEL s_kinit = sel_registerName("init");
 SEL s_kscreen = sel_registerName("screen");
+SEL s_kpage = sel_registerName("page");
 SEL s_klabel = sel_registerName("label");
 SEL s_ksetLabel_index_ = sel_registerName("setLabel:index:");
 SEL s_kisBusy = sel_registerName("isBusy");
 }
 
 namespace NS {
+// metal-cpp exports its templates, so an instance has the attribute as a child of its own.
 template <class Self, class Base = class Object>
-struct Referencing : public Base {};
+class __attribute__((visibility("default"))) Referencing : public Base {};
+
+// A base that is another instance, of the template's own arguments.
+template <class Self, class Base = class Object>
+class Copying : public Referencing<Self, Base> {};
 
 class Object : public Referencing<Object, objc_object> {
 public:
@@ -71,9 +78,12 @@ class Layer : public NS::Referencing<Layer> {
 public:
     const char *label() const;
     class Screen *screen() const;
+    class Page *page() const;
 };
 
 class Note : public NS::Referencing<Note, Resource> {};
+
+class Page : public NS::Copying<Page> {};
 }
 
 inline const char *GPU::Resource::label() const {
@@ -105,6 +115,9 @@ inline void GPU::Queue::wait(int count) const {
 }
 inline GPU::Screen *GPU::Layer::screen() const {
     return Object::sendMessage<Screen *>(this, Private::s_kscreen);
+}
+inline GPU::Page *GPU::Layer::page() const {
+    return Object::sendMessage<Page *>(this, Private::s_kpage);
 }
 inline const char *GPU::Layer::label() const {
     return Object::sendMessage<const char *>(this, Private::s_klabel);

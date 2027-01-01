@@ -58,6 +58,9 @@ main :: () {
     note := declaration_of(text, "GPUNote");
 
     assert(contains(note, "nsobject: NSObject") && contains(note, "GPUResource"), "a class that conforms to a protocol has a superclass too");
+    page := declaration_of(text, "GPUPage");
+
+    assert(contains(page, "nsobject: NSObject"), "a class behind two templates is a class too");
     assert(!contains(text, "s_k"), "a variable set when the program starts is left out");
 }
 

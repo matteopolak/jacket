@@ -142,40 +142,86 @@ gm_registered_name :: (cur: CXCursor, function: string) -> string {
 }
 
 // The record the first base class of `cur` names, or a null cursor. The header writes no declaration for an instance of
-// a template, so its base is the template's, and one that is a parameter of the template is the instance's argument.
+// a template, so its bases are read from the template, with the instance's arguments for the template's parameters.
 gm_base_record :: (cur: CXCursor) -> CXCursor {
     // Only the definition names the base classes, and `cur` may be another declaration.
     record := clang_getCursorDefinition(cur);
     if clang_Cursor_isNull(record) != 0 return record;
 
+    // A specialization the header writes out lists its own bases.
     template := clang_getSpecializedCursorTemplate(record);
+    if clang_Cursor_isNull(template) != 0 || gm_writes_bases(record) return gm_first_base(record, .[]);
+
+    type := clang_getCanonicalType(clang_getCursorType(record));
+    arguments: [..] CXType;
+
+    defer array_free(arguments);
+
+    for 0..clang_Type_getNumTemplateArguments(type) - 1 array_add(*arguments, clang_Type_getTemplateArgumentAsType(type, cast(u32) it));
+
+    return gm_first_base(clang_getCursorDefinition(template), arguments);
+}
+
+gm_writes_bases :: (record: CXCursor) -> bool {
     children := native_children(record);
 
     defer array_free(children);
 
-    if !children.count && clang_Cursor_isNull(template) == 0 {
-        array_free(children);
-        children = native_children(template);
-    }
+    for children if it.kind == .CXXBaseSpecifier return true;
+
+    return false;
+}
+
+// The record the first base that `declaration` writes names, where `arguments` are what its template parameters stand
+// for. A base that is another template, given these parameters on, is followed to that template's base.
+gm_first_base :: (declaration: CXCursor, arguments: [] CXType, depth := 0) -> CXCursor {
+    if depth > 63 || clang_Cursor_isNull(declaration) != 0 return clang_getNullCursor();
+
+    children := native_children(declaration);
+
+    defer array_free(children);
 
     for child: children if child.kind == .CXXBaseSpecifier {
         base := clang_getCursorType(child);
-        name := gm_native_text(clang_getTypeSpelling(base));
-        parameter := 0;
+        argument, is_parameter := gm_template_argument(base, children, arguments);
 
-        for children if it.kind == .TemplateTypeParameter || it.kind == .NonTypeTemplateParameter || it.kind == .TemplateTemplateParameter {
-            if it.kind == .TemplateTypeParameter && gm_native_text(clang_getCursorSpelling(it)) == name {
-                base = clang_Type_getTemplateArgumentAsType(clang_getCanonicalType(clang_getCursorType(record)), cast(u32) parameter);
-                break;
+        if is_parameter return clang_getTypeDeclaration(clang_getCanonicalType(argument));
+
+        named := clang_getTypeDeclaration(base);
+
+        if named.kind == .ClassTemplate {
+            passed: [..] CXType;
+
+            defer array_free(passed);
+
+            for 0..clang_Type_getNumTemplateArguments(base) - 1 {
+                array_add(*passed, gm_template_argument(clang_Type_getTemplateArgumentAsType(base, cast(u32) it), children, arguments));
             }
 
-            parameter += 1;
+            return gm_first_base(clang_getCursorDefinition(named), passed, depth + 1);
         }
 
         return clang_getTypeDeclaration(clang_getCanonicalType(base));
     }
 
     return clang_getNullCursor();
+}
+
+// What `type` stands for: the argument of the type parameter it names among `children`, which are a template's, and
+// true; otherwise `type` itself and false.
+gm_template_argument :: (type: CXType, children: [] CXCursor, arguments: [] CXType) -> CXType, bool {
+    name := gm_native_text(clang_getTypeSpelling(type));
+    parameter := 0;
+
+    for children if it.kind == .TemplateTypeParameter || it.kind == .NonTypeTemplateParameter || it.kind == .TemplateTemplateParameter {
+        if it.kind == .TemplateTypeParameter && parameter < arguments.count && gm_native_text(clang_getCursorSpelling(it)) == name {
+            return arguments[parameter], true;
+        }
+
+        parameter += 1;
+    }
+
+    return type, false;
 }
 
 // Whether `cur` is a class whose objects are Objective-C objects: `objc_object` is the last of its base classes.
