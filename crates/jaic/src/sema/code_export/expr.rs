@@ -481,7 +481,9 @@ impl Exporter<'_> {
                     let mut rec = self.node(
                         RecordTag::CodeBinaryOperator,
                         node::BINARY_OPERATOR,
-                        field.value.span,
+                        field
+                            .name
+                            .map_or(field.value.span, |n| n.span.to(field.value.span)),
                     );
 
                     rec.int("operator_type", i64::from(b'='))
