@@ -116,6 +116,13 @@ fn project(
             "set_source_files_properties({files} TARGET_DIRECTORY {fixed} {shared} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)"
         );
 
+        // The declarations name what these define, which a project that hides its symbols would keep from them.
+        let _ = writeln!(
+            text,
+            "set_source_files_properties({files} TARGET_DIRECTORY {fixed} {shared} PROPERTIES COMPILE_OPTIONS \
+             \"$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fvisibility=default;-fno-visibility-inlines-hidden>\")"
+        );
+
         for target in [fixed, shared] {
             let _ = writeln!(text, "target_sources({target} PRIVATE {files})");
         }
@@ -419,6 +426,9 @@ mod tests {
             "set(JACKET_SOURCE_headers \"/h\")",
             "target_sources(X-static PRIVATE \"/m/extra.c\")",
             "target_sources(X-shared PRIVATE \"/m/extra.c\")",
+            // What they define is the declarations' to name, so the shared library exports it even where the project
+            // hides its own symbols.
+            "set_source_files_properties(\"/m/extra.c\" TARGET_DIRECTORY X-static X-shared PROPERTIES COMPILE_OPTIONS \"$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fvisibility=default;-fno-visibility-inlines-hidden>\")",
             "include(\"/m/x.cmake\")",
             "set_target_properties(X-shared PROPERTIES PREFIX \"\" OUTPUT_NAME \"libx\")",
             "$<TARGET_FILE:X-static>\\n$<TARGET_FILE:X-shared>",
