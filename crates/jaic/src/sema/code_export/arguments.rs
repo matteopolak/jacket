@@ -2,7 +2,7 @@
 //! parameters' order, as checking matched them.
 use super::Exporter;
 use super::constants::node;
-use crate::records::RecordTag;
+use crate::records::{Field, FieldRef, Item, RecordTag};
 use crate::sema::typed::{Place, SortedArg, TypedCall, Unit};
 use crate::sema::{Span, TypeId};
 
@@ -17,6 +17,9 @@ impl Exporter<'_> {
         written: &[i64],
         span: Span,
     ) -> Vec<i64> {
+        // A spread argument's node is what is written after the `..`; the slice it is passed as
+        // is on a node of its own among the sorted arguments.
+        let slices = self.split_spreads(call, written);
         // Only a reader of `arguments_sorted` pays for this.
         let entries = call
             .filter(|_| self.reads("Code_Procedure_Call", "arguments_sorted"))
@@ -28,7 +31,13 @@ impl Exporter<'_> {
 
         for entry in entries {
             let value = match entry {
-                SortedArg::Written(at) | SortedArg::Spread(at) => written[*at as usize],
+                SortedArg::Written(at) => written[*at as usize],
+                SortedArg::Spread {
+                    at, ..
+                } => slices
+                    .iter()
+                    .find(|(spread, _)| spread == at)
+                    .map_or(written[*at as usize], |&(_, slice)| slice),
                 SortedArg::Varargs {
                     element,
                     written: gathered,
@@ -51,6 +60,56 @@ impl Exporter<'_> {
         }
 
         sorted
+    }
+
+    /// Gives the node of each spread argument its own type, and returns, for each whose type
+    /// that changes, the argument with a node typed as the slice.
+    fn split_spreads(
+        &mut self,
+        call: Option<&(Place, TypedCall)>,
+        written: &[i64],
+    ) -> Vec<(u32, i64)> {
+        let Some(entries) = call.and_then(|(_, call)| call.args.as_deref()) else {
+            return Vec::new();
+        };
+        let mut slices = Vec::new();
+
+        for entry in entries {
+            let &SortedArg::Spread {
+                at,
+                own,
+            } = entry
+            else {
+                continue;
+            };
+            let node = written[at as usize];
+            let Some(FieldRef::Ref(passed)) = self.r.field(node, "type") else {
+                continue;
+            };
+
+            if own == TypeId::VOID {
+                continue;
+            }
+
+            let own = self.ty(own);
+
+            if own == passed {
+                continue;
+            }
+
+            let Some(record) = self.r.get_mut(node) else {
+                continue;
+            };
+            let slice = record.clone();
+
+            record.set("type", Field::Item(Item::Ref(own)));
+
+            let serial = super::NODE_NAMES.with(|names| names.serial);
+
+            slices.push((at, self.r.add_numbered(slice, serial)));
+        }
+
+        slices
     }
 
     /// The default of parameter `param` of `callee`, read where the header is written.

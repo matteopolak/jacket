@@ -30,6 +30,8 @@ main :: () {
     scale();
     c := context;
     push_context c { y = 10; }
+    three: [3] int;
+    y = count(..three);
     if !y return;
     #if true { y = 6; }
     #if true y = 7; else { y = 8; }
@@ -208,6 +210,20 @@ check :: () {
         if written(call) != "scale()" continue;
 
         assert(type_text(call.arguments_sorted[0].type) == "float32", "`by` is passed as a %", type_text(call.arguments_sorted[0].type));
+    }
+
+    // A spread argument reports what is written after the `..`; the sorted argument reports the
+    // slice the parameter receives.
+    for nodes_of_kind(body, .PROCEDURE_CALL) {
+        call := cast(*Code_Procedure_Call) it;
+
+        if written(call) != "count(..three)" continue;
+
+        own := type_text(call.arguments_unsorted[0].expression.type);
+        passed := type_text(call.arguments_sorted[0].type);
+
+        assert(own == "[3] s64", "`three` is spread as a %", own);
+        assert(passed == "[] s64", "`values` receives a %", passed);
     }
 
     // The block of an `#if` branch runs over its braces; without them, over its statement.

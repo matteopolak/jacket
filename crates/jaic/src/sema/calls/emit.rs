@@ -219,7 +219,10 @@ impl Compiler {
             };
             let defaulted = matches!(slot, Slot::Default) && param.default.is_some();
             let entry = match slot {
-                Slot::Spread(a) => written(a).map(SortedArg::Spread),
+                Slot::Spread(a) => written(a).map(|at| SortedArg::Spread {
+                    at,
+                    own: args[*a].op.as_ref().map_or(TypeId::VOID, Operand::ty),
+                }),
                 _ if param.variadic && !defaulted => {
                     let element = match sig.as_ref().and_then(|sig| sig.params.get(runtime)) {
                         Some(pack) if !param.baked => {

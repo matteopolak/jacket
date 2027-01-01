@@ -67,8 +67,12 @@ impl Place {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::sema) enum SortedArg {
     Written(u32),
-    /// `..values`, passed as it is.
-    Spread(u32),
+    /// `..values`, passed as the slice the parameter takes; `own` is what `values` is, or
+    /// `void` where checking gave it no type before passing it.
+    Spread {
+        at: u32,
+        own: TypeId,
+    },
     /// The values gathered for a variadic parameter.
     Varargs {
         element: TypeId,
