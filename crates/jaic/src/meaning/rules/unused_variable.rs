@@ -114,6 +114,9 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                     )
                 };
 
+                // A comment written inside what goes would go with it.
+                let keeps_comments = !edits.iter().any(|e| cx.has_comment_between(e.start, e.end));
+
                 out.push(Finding {
                     start: name.span.start as usize,
                     end: name.span.end as usize,
@@ -124,7 +127,7 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                     fix: Some(Fix {
                         title: help,
                         edits,
-                        machine_applicable: true,
+                        machine_applicable: keeps_comments,
                     }),
                 });
             }

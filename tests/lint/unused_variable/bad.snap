@@ -104,3 +104,18 @@ help: remove it
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
+
+warning[unused_variable]: unused variable `why`
+  --> tests/lint/unused_variable/bad.jai:34:5
+   |
+34 |     why :=
+   |     ^^^
+   |
+help: remove it
+   |
+34 -     why :=
+35 -         // five, not four
+36 -         5;
+   |
+   = note: `unused_variable` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unused_variable

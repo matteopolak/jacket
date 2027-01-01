@@ -28,3 +28,10 @@ main :: () {
     for 0..2 // the comment stays
         commented: int;
 }
+
+// Removing the declaration would take the comment inside it along, so `--fix` leaves it.
+explained :: () {
+    why :=
+        // five, not four
+        5;
+}
