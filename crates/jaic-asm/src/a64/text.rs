@@ -5,8 +5,8 @@ use jaic_object::SymId;
 
 use super::neon;
 use super::{
-    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, Fpr, Gpr, LogicOp, Mem, Neon, Rint,
-    ShiftOp, Size, Width,
+    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, FloatUnary, Fpr, Gpr, LogicOp, Mem,
+    Neon, ShiftOp, Size, Width,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
 
@@ -658,47 +658,22 @@ impl Emit for Text<'_> {
     }
 
     fn farith(&mut self, op: FArith, p: Prec, dst: Fpr, a: Fpr, b: Fpr) {
-        let name = match op {
-            FArith::Add => "fadd",
-            FArith::Sub => "fsub",
-            FArith::Mul => "fmul",
-            FArith::Div => "fdiv",
-            FArith::Max => "fmax",
-            FArith::Min => "fmin",
-        };
-
         self.line(format_args!(
-            "{name}\t{}, {}, {}",
+            "{}\t{}, {}, {}",
+            op.name(),
             fr(p, dst),
             fr(p, a),
             fr(p, b)
         ));
     }
 
-    fn fsqrt(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.line(format_args!("fsqrt\t{}, {}", fr(p, dst), fr(p, src)));
-    }
-
-    fn fneg(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.line(format_args!("fneg\t{}, {}", fr(p, dst), fr(p, src)));
-    }
-
-    fn fabs(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.line(format_args!("fabs\t{}, {}", fr(p, dst), fr(p, src)));
-    }
-
-    fn frint(&mut self, mode: Rint, p: Prec, dst: Fpr, src: Fpr) {
-        let m = match mode {
-            Rint::N => "n",
-            Rint::M => "m",
-            Rint::P => "p",
-            Rint::Z => "z",
-            Rint::A => "a",
-            Rint::X => "x",
-            Rint::I => "i",
-        };
-
-        self.line(format_args!("frint{m}\t{}, {}", fr(p, dst), fr(p, src)));
+    fn funary(&mut self, op: FloatUnary, p: Prec, dst: Fpr, src: Fpr) {
+        self.line(format_args!(
+            "{}\t{}, {}",
+            op.name(),
+            fr(p, dst),
+            fr(p, src)
+        ));
     }
 
     fn fcmp(&mut self, p: Prec, a: Fpr, b: Fpr) {

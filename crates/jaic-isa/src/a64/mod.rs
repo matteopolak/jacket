@@ -5,6 +5,7 @@
 mod alias;
 mod describe;
 mod eval;
+mod float;
 mod insn;
 mod int;
 mod mem;
@@ -15,6 +16,7 @@ use std::sync::LazyLock;
 pub use alias::{expand, is_alias, is_mnemonic, logical_immediate};
 pub use describe::{Described, describe, described};
 pub use eval::{State, flags, holds, nzcv, run};
+pub use float::*;
 pub use insn::{Insn, Memory, Operand, Size, Sizes};
 pub use int::*;
 pub use mem::*;

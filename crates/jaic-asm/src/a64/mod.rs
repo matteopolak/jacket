@@ -1,7 +1,8 @@
 //! arm64 (AArch64): operand types, the [`Emit`] trait, the binary encoder's [`Asm`] and the
 //! assembly printer [`Text`].
 pub use jaic_isa::a64::{
-    AddSubOp, BitmaskOp, Cond, IntSize as Size, LogicOp, MovOp, ShiftOp, Width,
+    AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, IntSize as Size, LogicOp, MovOp, Rint, ShiftOp,
+    Width,
 };
 use jaic_object::SymId;
 
@@ -81,30 +82,6 @@ impl Mem {
             disp,
         }
     }
-}
-
-/// Scalar float arithmetic of two operands.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum FArith {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Max,
-    Min,
-}
-
-/// The rounding of `frint*`: to nearest even, toward minus infinity, toward plus infinity,
-/// toward zero, to nearest away from zero, using the current mode (inexact), using the current mode.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Rint {
-    N,
-    M,
-    P,
-    Z,
-    A,
-    X,
-    I,
 }
 
 /// A `dmb` option.
@@ -461,10 +438,8 @@ pub trait Emit: crate::Code {
     fn fmov_to_gpr(&mut self, p: Prec, dst: Gpr, src: Fpr);
     fn fmov_from_gpr(&mut self, p: Prec, dst: Fpr, src: Gpr);
     fn farith(&mut self, op: FArith, p: Prec, dst: Fpr, a: Fpr, b: Fpr);
-    fn fsqrt(&mut self, p: Prec, dst: Fpr, src: Fpr);
-    fn fneg(&mut self, p: Prec, dst: Fpr, src: Fpr);
-    fn fabs(&mut self, p: Prec, dst: Fpr, src: Fpr);
-    fn frint(&mut self, mode: Rint, p: Prec, dst: Fpr, src: Fpr);
+    fn funary(&mut self, op: FloatUnary, p: Prec, dst: Fpr, src: Fpr);
+
     fn fcmp(&mut self, p: Prec, a: Fpr, b: Fpr);
 
     /// `dst = a * b + c`.

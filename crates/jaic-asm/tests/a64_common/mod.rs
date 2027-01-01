@@ -4,8 +4,8 @@
 #![allow(clippy::too_many_lines, reason = "one arm per Emit method")]
 
 use jaic_asm::a64::{
-    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, Fpr, Gpr, LogicOp, Mem, Neon, Rint,
-    ShiftOp, Size, Text, Width,
+    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, FloatUnary, Fpr, Gpr, LogicOp, Mem,
+    Neon, Rint, ShiftOp, Size, Text, Width,
 };
 use jaic_asm::{Code, Label, Prec, Product};
 use jaic_object::SymId;
@@ -646,20 +646,15 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
 
             e.farith(o, p, d, x, y);
         }
-        "fsqrt" => {
+        "fsqrt" | "fneg" | "fabs" => {
+            let op = match name {
+                "fsqrt" => FloatUnary::Sqrt,
+                "fneg" => FloatUnary::Neg,
+                _ => FloatUnary::Abs,
+            };
             let (p, d, x) = (a.prec(), a.fpr(), a.fpr());
 
-            e.fsqrt(p, d, x);
-        }
-        "fneg" => {
-            let (p, d, x) = (a.prec(), a.fpr(), a.fpr());
-
-            e.fneg(p, d, x);
-        }
-        "fabs" => {
-            let (p, d, x) = (a.prec(), a.fpr(), a.fpr());
-
-            e.fabs(p, d, x);
+            e.funary(op, p, d, x);
         }
         "frint" => {
             let m = match a.word() {
@@ -673,7 +668,7 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
             };
             let (p, d, x) = (a.prec(), a.fpr(), a.fpr());
 
-            e.frint(m, p, d, x);
+            e.funary(FloatUnary::Round(m), p, d, x);
         }
         "fcmp" => {
             let (p, x, y) = (a.prec(), a.fpr(), a.fpr());

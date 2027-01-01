@@ -17,8 +17,8 @@ use jaic::ir::{BinOp, BlockId, Callee, CmpOp, Func, Inst, IntrinsicInst};
 use jaic::ir::{Extend, Term, Ty, Val};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_asm::a64::{
-    AddSubOp, BitmaskOp, Cond, Emit, Fpr, Gpr, LogicOp, Mem, ShiftOp, Size, Width, add_imm_ok,
-    load_offset_ok, logical_imm_ok,
+    AddSubOp, BitmaskOp, Cond, Emit, FloatUnary, Fpr, Gpr, LogicOp, Mem, ShiftOp, Size, Width,
+    add_imm_ok, load_offset_ok, logical_imm_ok,
 };
 use jaic_asm::{Code, Label, Prec};
 use jaic_object::{Epilogue, FrameDesc, SymId};
@@ -775,7 +775,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                     let r = fpr(cx.use_reg(self, *a));
                     let d = fpr(cx.def_reg(self, *dst));
 
-                    self.e.fneg(prec(*ty), d, r);
+                    self.e.funary(FloatUnary::Neg, prec(*ty), d, r);
                 }
                 Un::FromZero(op) => {
                     let r = gpr(cx.use_reg(self, *a));

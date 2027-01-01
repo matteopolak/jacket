@@ -1,7 +1,7 @@
 //! Which arm64 instruction each IR operation is. Only what is not a one-to-one choice is written
 //! out as code: division, shifts and rotates at narrow widths, conversions.
-use jaic::ir::{BinOp, CmpOp, UnOp};
-use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, LogicOp, ShiftOp};
+use jaic::ir::{BinOp, CmpOp, Intrinsic, LlvmIntrinsic, UnOp};
+use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Rint, ShiftOp};
 
 use crate::select::Divide;
 
@@ -118,5 +118,34 @@ pub(super) const fn cond(op: CmpOp) -> Cond {
         CmpOp::FLe => Cond::Ls,
         CmpOp::FGt => Cond::Gt,
         CmpOp::FGe => Cond::Ge,
+    }
+}
+
+/// The instruction of a one-operand float intrinsic; `None` for one that is not a single
+/// instruction.
+pub(super) const fn math(op: Intrinsic) -> Option<FloatUnary> {
+    match op {
+        Intrinsic::Sqrt => Some(FloatUnary::Sqrt),
+        Intrinsic::Fabs => Some(FloatUnary::Abs),
+        Intrinsic::Floor => Some(FloatUnary::Round(Rint::M)),
+        Intrinsic::Ceil => Some(FloatUnary::Round(Rint::P)),
+        // Halfway cases away from zero, as `f64::round`.
+        Intrinsic::Round => Some(FloatUnary::Round(Rint::A)),
+        Intrinsic::Trunc => Some(FloatUnary::Round(Rint::Z)),
+        _ => None,
+    }
+}
+
+/// [`math`] of the `llvm.*` spellings.
+pub(super) const fn llvm_math(op: LlvmIntrinsic) -> Option<FloatUnary> {
+    match op {
+        LlvmIntrinsic::Sqrt => Some(FloatUnary::Sqrt),
+        LlvmIntrinsic::FAbs => Some(FloatUnary::Abs),
+        LlvmIntrinsic::Floor => Some(FloatUnary::Round(Rint::M)),
+        LlvmIntrinsic::Ceil => Some(FloatUnary::Round(Rint::P)),
+        LlvmIntrinsic::Trunc => Some(FloatUnary::Round(Rint::Z)),
+        // Ties to even in the default rounding mode.
+        LlvmIntrinsic::Nearest => Some(FloatUnary::Round(Rint::N)),
+        _ => None,
     }
 }

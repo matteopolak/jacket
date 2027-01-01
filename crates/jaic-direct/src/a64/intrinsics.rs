@@ -9,12 +9,11 @@ use jaic::ir::{
 };
 use jaic::target::Target;
 use jaic_asm::Prec;
-use jaic_asm::a64::{
-    AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, Mem, Rint, ShiftOp, Size, Width,
-};
+use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, Mem, ShiftOp, Size, Width};
 
 use super::checks::Opnd;
 use super::lower::{A64Lower, F0, S0, S1, call_clobbers, fpr, gpr, prec, width};
+use super::select;
 use crate::check::{Refusal, Rule};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass};
@@ -157,15 +156,9 @@ impl<E: Emit> A64Lower<'_, E> {
                 let r = fpr(cx.use_reg(self, a[0]));
                 let d = fpr(cx.def_reg(self, res[0]));
 
-                match inst.op {
-                    Intrinsic::Sqrt => self.e.fsqrt(p, d, r),
-                    Intrinsic::Fabs => self.e.fabs(p, d, r),
-                    Intrinsic::Floor => self.e.frint(Rint::M, p, d, r),
-                    Intrinsic::Ceil => self.e.frint(Rint::P, p, d, r),
-                    // Halfway cases away from zero, as `f64::round`.
-                    Intrinsic::Round => self.e.frint(Rint::A, p, d, r),
-                    _ => self.e.frint(Rint::Z, p, d, r),
-                }
+                let how = select::math(inst.op).expect("one instruction");
+
+                self.e.funary(how, p, d, r);
             }
             Intrinsic::Fma => {
                 let ty = cx.ty(res[0]);
@@ -367,15 +360,9 @@ impl<E: Emit> A64Lower<'_, E> {
                 let r = fpr(cx.use_reg(self, args[0]));
                 let d = fpr(cx.def_reg(self, results[0]));
 
-                match op {
-                    L::Sqrt => self.e.fsqrt(p, d, r),
-                    L::FAbs => self.e.fabs(p, d, r),
-                    L::Floor => self.e.frint(Rint::M, p, d, r),
-                    L::Ceil => self.e.frint(Rint::P, p, d, r),
-                    L::Trunc => self.e.frint(Rint::Z, p, d, r),
-                    // Ties to even in the default rounding mode.
-                    _ => self.e.frint(Rint::N, p, d, r),
-                }
+                let how = select::llvm_math(op).expect("one instruction");
+
+                self.e.funary(how, p, d, r);
             }
             L::CtPop | L::BitReverse | L::ByteSwap => {
                 let ty = cx.ty(args[0]);

@@ -10,8 +10,8 @@ use jaic_isa::a64::{self as isa, Access, BitOp, Code as Encoding, Pair};
 use jaic_object::{RelocKind, SymId};
 
 use super::{
-    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, Fpr, Gpr, LogicOp, Mem, Neon, Rint,
-    ShiftOp, Size, Width, mov_sequence,
+    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, FloatUnary, Fpr, Gpr, LogicOp, Mem,
+    Neon, ShiftOp, Size, Width, mov_sequence,
 };
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
@@ -55,14 +55,6 @@ fn sf(size: Size) -> u32 {
     match size {
         Size::X => 1 << 31,
         Size::W => 0,
-    }
-}
-
-/// The `type` field of a scalar float instruction, in place.
-fn ftype(p: Prec) -> u32 {
-    match p {
-        Prec::F32 => 0,
-        Prec::F64 => 1 << 22,
     }
 }
 
@@ -188,6 +180,11 @@ impl Asm {
         self.dn(code, d, n, r(m) << 16);
     }
 
+    /// As [`Self::dn`], for register fields that may name float registers.
+    fn float_dn(&mut self, code: Encoding, d: u32, n: u32, rest: u32) {
+        self.word(code.bits | rest | (n << 5) | d);
+    }
+
     /// A conditional-branch style instruction with a label in bits 5 and up.
     fn branch(&mut self, word: u32, to: Label, kind: FixupKind) {
         let at = self.buf.pos();
@@ -202,10 +199,6 @@ impl Asm {
         self.word(
             base | (width.bytes().trailing_zeros() << 30) | (rs << 16) | (r(rn) << 5) | r(rt),
         );
-    }
-
-    fn fp2(&mut self, base: u32, p: Prec, dst: Fpr, src: Fpr) {
-        self.word(base | ftype(p) | (v(src) << 5) | v(dst));
     }
 }
 
@@ -545,103 +538,59 @@ impl Emit for Asm {
     }
 
     fn fmov_rr(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.fp2(0x1e20_4000, p, dst, src);
+        self.float_dn(isa::FMOV.of(p), v(dst), v(src), 0);
     }
 
     fn fmov_to_gpr(&mut self, p: Prec, dst: Gpr, src: Fpr) {
-        let base = match p {
-            Prec::F32 => 0x1e26_0000,
-            Prec::F64 => 0x9e66_0000,
-        };
-
-        self.word(base | (v(src) << 5) | r(dst));
+        self.float_dn(isa::FMOV_TO_GPR.of(p), r(dst), v(src), 0);
     }
 
     fn fmov_from_gpr(&mut self, p: Prec, dst: Fpr, src: Gpr) {
-        let base = match p {
-            Prec::F32 => 0x1e27_0000,
-            Prec::F64 => 0x9e67_0000,
-        };
-
-        self.word(base | (r(src) << 5) | v(dst));
+        self.float_dn(isa::FMOV_FROM_GPR.of(p), v(dst), r(src), 0);
     }
 
     fn farith(&mut self, op: FArith, p: Prec, dst: Fpr, a: Fpr, b: Fpr) {
-        let op = match op {
-            FArith::Mul => 0,
-            FArith::Div => 1,
-            FArith::Add => 2,
-            FArith::Sub => 3,
-            FArith::Max => 4,
-            FArith::Min => 5,
-        };
-
-        self.word(0x1e20_0800 | ftype(p) | (v(b) << 16) | (op << 12) | (v(a) << 5) | v(dst));
+        self.float_dn(op.code(p), v(dst), v(a), v(b) << 16);
     }
 
-    fn fsqrt(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.fp2(0x1e21_c000, p, dst, src);
-    }
-
-    fn fneg(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.fp2(0x1e21_4000, p, dst, src);
-    }
-
-    fn fabs(&mut self, p: Prec, dst: Fpr, src: Fpr) {
-        self.fp2(0x1e20_c000, p, dst, src);
-    }
-
-    fn frint(&mut self, mode: Rint, p: Prec, dst: Fpr, src: Fpr) {
-        let base = match mode {
-            Rint::N => 0x1e24_4000,
-            Rint::P => 0x1e24_c000,
-            Rint::M => 0x1e25_4000,
-            Rint::Z => 0x1e25_c000,
-            Rint::A => 0x1e26_4000,
-            Rint::X => 0x1e27_4000,
-            Rint::I => 0x1e27_c000,
-        };
-
-        self.fp2(base, p, dst, src);
+    fn funary(&mut self, op: FloatUnary, p: Prec, dst: Fpr, src: Fpr) {
+        self.float_dn(op.code(p), v(dst), v(src), 0);
     }
 
     fn fcmp(&mut self, p: Prec, a: Fpr, b: Fpr) {
-        self.word(0x1e20_2000 | ftype(p) | (v(b) << 16) | (v(a) << 5));
+        self.float_dn(isa::FCMP.of(p), 0, v(a), v(b) << 16);
     }
 
     fn fmadd(&mut self, p: Prec, dst: Fpr, a: Fpr, b: Fpr, c: Fpr) {
-        self.word(0x1f00_0000 | ftype(p) | (v(b) << 16) | (v(c) << 10) | (v(a) << 5) | v(dst));
+        let rest = (v(b) << 16) | (v(c) << 10);
+
+        self.float_dn(isa::FMADD.of(p), v(dst), v(a), rest);
     }
 
     fn fcsel(&mut self, p: Prec, cond: Cond, dst: Fpr, a: Fpr, b: Fpr) {
-        self.word(
-            0x1e20_0c00 | ftype(p) | (v(b) << 16) | ((cond as u32) << 12) | (v(a) << 5) | v(dst),
-        );
+        let rest = (v(b) << 16) | ((cond as u32) << 12);
+
+        self.float_dn(isa::FCSEL.of(p), v(dst), v(a), rest);
     }
 
     fn fcvt(&mut self, from: Prec, dst: Fpr, src: Fpr) {
-        let base = match from {
-            Prec::F32 => 0x1e22_c000,
-            Prec::F64 => 0x1e62_4000,
-        };
-
-        self.word(base | (v(src) << 5) | v(dst));
+        self.float_dn(isa::fcvt(from), v(dst), v(src), 0);
     }
 
     fn scvtf(&mut self, size: Size, p: Prec, dst: Fpr, src: Gpr) {
-        self.word(sf(size) | 0x1e22_0000 | ftype(p) | (r(src) << 5) | v(dst));
+        self.float_dn(isa::int_to_float(true, size, p), v(dst), r(src), 0);
     }
 
     fn ucvtf(&mut self, size: Size, p: Prec, dst: Fpr, src: Gpr) {
-        self.word(sf(size) | 0x1e23_0000 | ftype(p) | (r(src) << 5) | v(dst));
+        self.float_dn(isa::int_to_float(false, size, p), v(dst), r(src), 0);
     }
 
     fn fcvtzs(&mut self, p: Prec, size: Size, dst: Gpr, src: Fpr) {
-        self.word(sf(size) | 0x1e38_0000 | ftype(p) | (v(src) << 5) | r(dst));
+        self.float_dn(isa::float_to_int(true, p, size), r(dst), v(src), 0);
     }
 
     fn fcvtzu(&mut self, p: Prec, size: Size, dst: Gpr, src: Fpr) {
-        self.word(sf(size) | 0x1e39_0000 | ftype(p) | (v(src) << 5) | r(dst));
+        self.float_dn(isa::float_to_int(false, p, size), r(dst), v(src), 0);
     }
 
     fn ldxr(&mut self, width: Width, dst: Gpr, base: Gpr) {
