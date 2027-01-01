@@ -181,4 +181,5 @@ Lexer :: struct {
 #scope_file
 #load "jai-lexer.jai";
 #load "../internal/lexing/scanner.jai";
+#load "../internal/lexing/escapes.jai";
 Pool :: #import "Pool";

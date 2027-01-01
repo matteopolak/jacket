@@ -213,20 +213,6 @@ skip_line :: (lexer: *J.Lexer) {
     while peek_next_character(lexer) >= 0 && peek_next_character(lexer) != 10 eat_character(lexer);
 }
 
-// Consumes one decimal digit of a `\d` escape and returns its value. Reports a parse error and
-// returns -1 when the next byte isn't one.
-read_decimal_escape :: (lexer: *J.Lexer) -> s32 {
-    c := peek_next_character(lexer);
-    if c < #char "0" || c > #char "9" {
-        report_parse_error(lexer, "\\d escape requires three decimal digits");
-        return -1;
-    }
-
-    eat_character(lexer);
-
-    return cast(s32) (c - #char "0");
-}
-
 // Consumes one hexadecimal digit of a `\x`, `\u` or `\U` escape and returns its value. Reports a
 // parse error and returns `success = false` when the next byte isn't one.
 read_hex_escape :: (lexer: *J.Lexer, type: J.Hex_Digit_Type) -> (value: u8, success: bool) {
@@ -577,75 +563,14 @@ read_string_body :: (lexer: *J.Lexer) -> string {
             continue;
         }
 
-        c = look(lexer, 0);
-        if c < 0 break;
+        if look(lexer, 0) < 0 break;
 
-        eat_character(lexer);
+        at := lexer.input_cursor;
+        problem := read_escape(lexer.input, *at, *builder);
 
-        if c == #char "n" Basic.append(*builder, cast(u8) 10);
-        else if c == #char "r" Basic.append(*builder, cast(u8) 13);
-        else if c == #char "t" Basic.append(*builder, cast(u8) 9);
-        else if c == #char "0" Basic.append(*builder, cast(u8) 0);
-        else if c == #char "e" Basic.append(*builder, cast(u8) 0x1b);
-        else if c == #char "a" Basic.append(*builder, cast(u8) 0x07);
-        else if c == #char "b" Basic.append(*builder, cast(u8) 0x08);
-        else if c == #char "f" Basic.append(*builder, cast(u8) 0x0c);
-        else if c == #char "v" Basic.append(*builder, cast(u8) 0x0b);
-        else if c == #char "%" Basic.append(*builder, cast(u8) 0x1f);
-        else if c == #char "\\" || c == #char "\"" || c == #char "'" Basic.append(*builder, cast(u8) c);
-        else if c == 10 {
-            // A backslash at the end of a line joins it to the next.
-        } else if c == #char "x" || c == #char "u" || c == #char "U" {
-            digits: s64 = 2;
-            kind := J.Hex_Digit_Type.ASCII_8_BIT;
+        while lexer.input_cursor < at eat_character(lexer);
 
-            if c == #char "u" {
-                digits = 4;
-                kind = .UNICODE_16;
-            }
-
-            if c == #char "U" {
-                digits = 8;
-                kind = .UNICODE_32;
-            }
-
-            value: u32;
-            valid := true;
-
-            for 0..digits - 1 {
-                digit, ok := read_hex_escape(lexer, kind);
-                if !ok {
-                    valid = false;
-                    break;
-                }
-
-                value = (value << 4) | cast(u32) digit;
-            }
-
-            if valid {
-                if c == #char "x" Basic.append(*builder, cast(u8) value);
-                else append_unicode(lexer, *builder, value);
-            }
-        } else if c == 100 {
-            value: s32;
-            valid := true;
-
-            for 0..2 {
-                digit := read_decimal_escape(lexer);
-                if digit < 0 {
-                    valid = false;
-                    break;
-                }
-
-                value = value * 10 + digit;
-            }
-
-            if valid && value <= 255 Basic.append(*builder, cast(u8) value);
-            else if valid report_parse_error(lexer, "decimal escape exceeds one byte");
-        } else {
-            report_parse_error(lexer, "unknown string escape");
-            Basic.append(*builder, cast(u8) c);
-        }
+        if problem report_parse_error(lexer, "%", problem);
     }
 
     if !closed report_parse_error(lexer, "unterminated string literal");
