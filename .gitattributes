@@ -1,3 +1,8 @@
+# Every checkout has the bytes the index has, whatever core.autocrlf says (Git for Windows turns it on): the
+# hooks' shell scripts do not run with CRLF, and the formatters and golden files compare exact text. The
+# entries below keep what must not be touched at all.
+* text=auto eol=lf
+
 # Kuhn's UTF-8 stress test is checked against its SHA-256, so git must not touch its bytes.
 /stdlib/Extensions/Text/tests/fixtures/utf8/* -text
 
@@ -62,3 +67,7 @@
 
 # Written by tools/bindings/default_declarations.py, which compares them with what the generator writes.
 /bindings/any/** text eol=lf linguist-generated
+
+# Fuzz inputs are bytes: some hold CRLF on purpose.
+/fuzz/regressions/** -text
+/fuzz/seeds*/** -text
