@@ -1,6 +1,6 @@
 //! Writing expressions of a given type, and calls.
 
-use super::super::model::{Expect, Id, Part};
+use super::super::model::{Expect, Id, Part, Place};
 use super::{Expr, Gen, Proc, Ty, Var};
 
 impl Gen<'_> {
@@ -72,7 +72,7 @@ impl Gen<'_> {
         let choice = if self.depth > 3 {
             self.bytes.below(2)
         } else {
-            self.bytes.below(8)
+            self.bytes.below(10)
         };
 
         match choice {
@@ -108,6 +108,19 @@ impl Gen<'_> {
             7 => {
                 if let Some(node) = self.conversion(ty, vars) {
                     return node;
+                }
+            }
+            8 if *ty == Ty::Int => {
+                if let Some(node) = self.subscript(vars) {
+                    return Expr::atom(node);
+                }
+            }
+            9 => {
+                if let Some(node) = self.ifx(ty, vars) {
+                    return Expr {
+                        node,
+                        compound: true,
+                    };
                 }
             }
             _ => {}
@@ -272,6 +285,41 @@ impl Gen<'_> {
         })
     }
 
+    /// `ifx c then a else b`, on a variable so that it is not a constant.
+    pub(super) fn ifx(&mut self, ty: &Ty, vars: &[Var]) -> Option<Id> {
+        if !matches!(ty, Ty::Int | Ty::Bool | Ty::Str) {
+            return None;
+        }
+
+        let found: Vec<Var> = vars.iter().filter(|v| v.ty == Ty::Bool).cloned().collect();
+
+        if found.is_empty() {
+            return None;
+        }
+
+        let var = found[self.bytes.below(found.len())].clone();
+        let condition = self.ident(&var.name, Some(var.decl), Some("bool".into()));
+        let mut parts: Vec<Part> = vec!["ifx ".into(), condition.into()];
+        let mut blocks = Vec::new();
+
+        for word in [" then ", " else "] {
+            let value = self.expr(ty, vars);
+            let written = self.operand(&value);
+            let block = self.block_node(written, vec![value.node], Vec::new());
+            self.tree.nodes[block].place = Place::Open;
+            parts.extend([word.into(), block.into()]);
+            blocks.push(block);
+        }
+
+        let node = self.tree.add("Code_If", parts);
+        self.tree.field(node, "condition", Expect::Node(condition));
+        self.tree.field(node, "then_block", Expect::Node(blocks[0]));
+        self.tree.field(node, "else_block", Expect::Node(blocks[1]));
+        // `IS_IFX`.
+        self.tree.field(node, "if_flags", Expect::Int(0x2));
+        Some(self.tree.typed(node, ty.name()))
+    }
+
     /// `x.member` of a struct variable.
     pub(super) fn member(&mut self, ty: &Ty, vars: &[Var]) -> Option<Id> {
         let mut found = Vec::new();
@@ -293,6 +341,8 @@ impl Gen<'_> {
         let (var, name, decl) = found[self.bytes.below(found.len())].clone();
         let left = self.ident(&var.name, Some(var.decl), Some(var.ty.name()));
         let right = self.ident(&name, Some(decl), Some(ty.name()));
+        // `IS_RHS_OF_DOT_DEREFERENCE`.
+        self.tree.field(right, "flags", Expect::Int(0x2));
         Some(self.binary_node(left, ".", 46, right, Some(ty)))
     }
 
@@ -371,7 +421,12 @@ impl Gen<'_> {
             } else {
                 param.ty.clone()
             };
-            let value = self.expr(&wanted, vars);
+            // `$name` takes only a constant.
+            let value = if param.bake == 1 {
+                Expr::atom(self.literal(&wanted))
+            } else {
+                self.expr(&wanted, vars)
+            };
             parts.push(", ".into());
             let label = named.then(|| self.ident(&param.name, None, None));
 

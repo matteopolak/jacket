@@ -1,6 +1,6 @@
 //! Writing declarations: constants, types, operators, namespaces, macros and procedures.
 
-use super::super::model::{Expect, Id, Part};
+use super::super::model::{Expect, Id, Part, Place};
 use super::{Gen, Param, Proc, Struct, Ty, Var};
 
 impl Gen<'_> {
@@ -92,7 +92,9 @@ impl Gen<'_> {
         self.tree.field(block, "belongs_to_struct", Expect::Skip);
 
         // The struct and its block are one stretch of source.
+        self.tree.nodes[block].place = Place::Body;
         let node = self.tree.add("Code_Struct", vec![block.into()]);
+        self.tree.nodes[node].place = Place::Body;
         self.tree.field(node, "block", Expect::Node(block));
         self.tree.field(node, "defined_type", Expect::Skip);
 
@@ -199,6 +201,8 @@ impl Gen<'_> {
             "Code_Enum",
             vec!["enum ".into(), type_inst.into(), " ".into(), block.into()],
         );
+        self.tree.nodes[block].place = Place::Body;
+        self.tree.nodes[node].place = Place::Body;
         self.tree.field(node, "block", Expect::Node(block));
         self.tree
             .field(node, "internal_type_inst", Expect::Node(type_inst));
@@ -305,7 +309,9 @@ impl Gen<'_> {
             .field(block, "statements", Expect::Nodes(vec![member]));
         self.tree.field(block, "belongs_to_struct", Expect::Skip);
 
+        self.tree.nodes[block].place = Place::Body;
         let node = self.tree.add("Code_Struct", vec![block.into()]);
+        self.tree.nodes[node].place = Place::Body;
         self.tree.field(node, "block", Expect::Node(block));
         self.tree.field(node, "defined_type", Expect::Skip);
         let decl = self.named(&name, node);
@@ -313,7 +319,7 @@ impl Gen<'_> {
         self.top_level(decl);
     }
 
-    /// `m :: (c: Code) #expand { #insert c; }`.
+    /// `m :: (c: Code) #expand { #insert c; }`, or one that hands `c` to an earlier macro.
     pub(super) fn macro_with_code(&mut self) {
         let name = self.name("mac");
         let code = self.ident("Code", None, None);
@@ -328,18 +334,46 @@ impl Gen<'_> {
         self.tree.field(param, "name", Expect::Str("c".into()));
         self.tree.field(param, "type_inst", Expect::Node(type_inst));
 
-        let used = self.ident("c", Some(param), None);
-        let insert = self.tree.add(
-            "Code_Directive_Insert",
-            vec!["#insert ".into(), used.into()],
+        // A macro that is never expanded is not checked, so its names need not say what they
+        // refer to.
+        let used = self.ident("c", None, None);
+        let statement = if !self.macros.is_empty() && self.bytes.flag() {
+            let (_, inner) = self.macros[self.bytes.below(self.macros.len())].clone();
+            let callee = self.ident(&inner, None, None);
+            let argument = self.argument(used, None);
+            self.tree.nodes[argument].fields[0].1 = Expect::Node(used);
+            let call = self.tree.add(
+                "Code_Procedure_Call",
+                vec![callee.into(), "(".into(), used.into(), ")".into()],
+            );
+            self.tree
+                .field(call, "procedure_expression", Expect::Node(callee));
+            self.tree
+                .field(call, "arguments_unsorted", Expect::Nodes(vec![argument]));
+
+            for field in [
+                "arguments_sorted",
+                "resolved_procedure_expression",
+                "macro_expansion_block",
+            ] {
+                self.tree.field(call, field, Expect::Skip);
+            }
+
+            call
+        } else {
+            let insert = self.tree.add(
+                "Code_Directive_Insert",
+                vec!["#insert ".into(), used.into()],
+            );
+            self.tree.field(insert, "expression", Expect::Node(used));
+            self.tree.field(insert, "expansion", Expect::Skip);
+            insert
+        };
+        let body = self.block_node(
+            vec!["{ ".into(), statement.into(), "; }".into()],
+            vec![statement],
+            Vec::new(),
         );
-        self.tree.field(insert, "expression", Expect::Node(used));
-        let body = self
-            .tree
-            .add("Code_Block", vec!["{ ".into(), insert.into(), "; }".into()]);
-        self.tree.field(body, "block_type", Expect::Int(1));
-        self.tree
-            .field(body, "statements", Expect::Nodes(vec![insert]));
 
         let header = self.tree.add(
             "Code_Procedure_Header",
@@ -429,6 +463,7 @@ impl Gen<'_> {
                 ty: Ty::Poly,
                 decl,
                 default: None,
+                bake: 0,
             });
         } else {
             let count = if overloaded {
@@ -447,16 +482,36 @@ impl Gen<'_> {
                     }
                     None => self.scalar(),
                 };
-                let default = (!overloaded && !matches!(ty, Ty::Struct(_)) && self.bytes.flag())
-                    .then(|| self.literal(&ty));
+                let bake = if !overloaded && matches!(ty, Ty::Int | Ty::Bool) {
+                    self.bytes.below(6).saturating_sub(3)
+                } else {
+                    0
+                };
+                let default =
+                    (bake == 0 && !overloaded && !matches!(ty, Ty::Struct(_)) && self.bytes.flag())
+                        .then(|| self.literal(&ty));
                 // `p := value` takes its type from the value.
                 let written = default.is_none() || self.bytes.flag();
                 let decl = self.declaration(&param, &ty, written, default, false);
+
+                if bake > 0 {
+                    let dollars = "$$".get(..bake).unwrap_or_default();
+                    self.tree.nodes[decl].parts[0] = format!("{dollars}{param}").into();
+                    // `IS_CONSTANT` for `$`, `AUTO_VALUE_BAKE` for `$$`.
+                    let flags = if bake == 1 {
+                        Expect::Int(0x1)
+                    } else {
+                        Expect::Bits(0x4000, 0x4000)
+                    };
+                    self.tree.field(decl, "flags", flags);
+                }
+
                 params.push(Param {
                     name: param,
                     ty,
                     decl,
                     default,
+                    bake,
                 });
             }
         }
@@ -524,7 +579,10 @@ impl Gen<'_> {
         self.tree
             .field(header, "polymorph_source_header", Expect::Skip);
 
-        if poly {
+        if !poly && params.iter().any(|p| p.bake == 2) && params.iter().all(|p| p.bake != 1) {
+            // Nothing says whether `$$` alone makes a procedure polymorphic.
+            self.tree.field(header, "procedure_flags", Expect::Skip);
+        } else if poly || params.iter().any(|p| p.bake == 1) {
             // Polymorphic.
             self.tree.field(header, "procedure_flags", Expect::Int(0x4));
         }

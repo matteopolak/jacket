@@ -9,7 +9,7 @@ use jaic::records::{FieldRef, Records};
 
 use super::export::{Export, Files};
 use super::generate::{FILES, Program};
-use super::model::{Expect, Id, Part, Tree, WRITTEN_FLAGS};
+use super::model::{Expect, Id, Part, Place, Span, Tree, WRITTEN_FLAGS};
 use super::tree::{child, int, refs, tag, text, type_name};
 
 /// One difference: what it is about, and the node and both answers.
@@ -50,17 +50,38 @@ const NOT_PLAIN: &[&str] = &[
     "constants_block",
 ];
 
-/// Bits of a field that the source text decides; the others are the compiler's own.
+/// Bits of a field that the source text decides. Left out are the float bits whose threshold the
+/// contract does not state (`DEFAULTS_TO_FLOAT64`, `SIGNIFICANT_DIGITS`).
 fn mask(tag: &str, field: &str) -> i64 {
     match (tag, field) {
-        ("Code_Literal", "value_flags") => 0xE7,
-        ("Code_Declaration", "flags") => 0x18_000F,
+        ("Code_Literal", "value_flags") => 0x2E7,
         _ => -1,
     }
 }
 
+/// `Code_Node.Kind` as the contract declares it: a kind is named like its struct.
+fn kind_of(tag: &str) -> Option<i64> {
+    const CONTRACT: &str = include_str!("../../../../stdlib/Compiler/contract-records.jai");
+    let name = tag.strip_prefix("Code_")?.to_ascii_uppercase();
+    let node = &CONTRACT[CONTRACT.find("\nCode_Node :: struct")?..];
+    let kinds = &node[node.find("Kind :: enum")?..];
+    let kinds = &kinds[..kinds.find('}')?];
+
+    kinds.lines().find_map(|line| {
+        let (found, value) = line.trim().split_once(" :: ")?;
+        (found == name)
+            .then(|| value.trim_end_matches(';').parse().ok())
+            .flatten()
+    })
+}
+
 struct Checker<'a> {
     export: &'a Export,
+    files: &'a Files,
+    /// The nodes holding the node being compared, innermost last.
+    holders: Vec<Id>,
+    /// The blocks around the node being compared: the expected one and what was reported.
+    blocks: Vec<(Id, i64)>,
     tree: &'a Tree,
     program: &'a str,
     out: Differences,
@@ -182,16 +203,13 @@ impl Checker<'_> {
                 self.differ(node, "enclosing_load", FILES[span.file], file);
             }
 
-            let got = (
-                self.start(actual),
-                (
-                    int(self.records(), actual, "l1"),
-                    int(self.records(), actual, "c1"),
-                ),
+            let (a, b) = self.start(actual);
+            let (c, d) = (
+                int(self.records(), actual, "l1"),
+                int(self.records(), actual, "c1"),
             );
 
-            if got != ((span.l0, span.c0), (span.l1, span.c1)) {
-                let ((a, b), (c, d)) = got;
+            if !self.in_place(node, span, (a, b), (c, d)) {
                 self.differ(
                     node,
                     "position",
@@ -216,6 +234,12 @@ impl Checker<'_> {
 
         let wanted_type = match expected.ty.as_deref() {
             Some("$T") => self.subst.clone(),
+            // A float literal: `float32` where a variable takes it, `float64` where it stays
+            // untyped, and nothing says which the literal itself reports.
+            Some("float?") => Some(match &got_type {
+                Some(ty) if ty == "float64" => "float64".to_string(),
+                _ => "float32".to_string(),
+            }),
             other => other.map(str::to_string),
         };
 
@@ -232,6 +256,14 @@ impl Checker<'_> {
             }
         }
 
+        if let Some(kind) = kind_of(expected.tag) {
+            let got = int(self.records(), actual, "kind");
+
+            if got != kind {
+                self.differ(node, "kind", kind, got);
+            }
+        }
+
         if expected.tag != "Code_Argument" {
             let flags = int(self.records(), actual, "node_flags") & WRITTEN_FLAGS;
 
@@ -242,9 +274,21 @@ impl Checker<'_> {
         }
 
         let tree = self.tree;
+        let block = tree.nodes[node].tag == "Code_Block";
+
+        if block {
+            self.links(node, actual);
+            self.blocks.push((node, actual));
+        }
 
         for (field, expect) in &tree.nodes[node].fields {
+            self.holders.push(node);
             self.compare_field(node, actual, field, expect);
+            self.holders.pop();
+        }
+
+        if block {
+            self.blocks.pop();
         }
 
         let Some(record) = self.export.records.get(actual) else {
@@ -287,6 +331,60 @@ impl Checker<'_> {
         }
     }
 
+    /// A block says which block is around it, which struct it is the body of and which node it
+    /// is the body of.
+    fn links(&mut self, node: Id, actual: i64) {
+        let records = &self.export.records;
+        let parent = child(records, actual, "parent");
+        let outer = self.blocks.last().map(|&(_, id)| id);
+
+        // The `#code` block is read on its own or as part of its surroundings: either is said.
+        let quoted = self
+            .holders
+            .last()
+            .is_some_and(|&h| self.tree.nodes[h].tag == "Code_Directive_Code");
+        let same_place = |a: i64, b: i64| self.place(a) == self.place(b);
+        let right = match outer {
+            None => parent == 0,
+            Some(outer) => parent != 0 && same_place(parent, outer) || quoted && parent == 0,
+        };
+
+        if !right {
+            let (wanted, got) = (self.show(outer.unwrap_or(0)), self.show(parent));
+            self.differ(node, "parent", wanted, got);
+        }
+
+        let holder = self.holders.last().map(|&h| self.tree.nodes[h].tag);
+        let owner = child(records, actual, "owning_statement");
+        let owner = (owner != 0).then(|| tag(records, owner));
+        let wanted: &[Option<&str>] = match holder {
+            Some("Code_If") => &[Some("Code_If")],
+            Some("Code_Case") => &[Some("Code_Case")],
+            Some("Code_While") => &[Some("Code_While")],
+            Some("Code_For") => &[Some("Code_For")],
+            // Not among the bodies the contract lists.
+            Some("Code_Defer") => &[None, Some("Code_Defer")],
+            Some("Code_Push_Context") => &[None, Some("Code_Push_Context")],
+            None | Some("Code_Procedure_Header") => &[Some("Code_Procedure_Body")],
+            // A type's body is not among the bodies the contract lists either.
+            Some("Code_Struct") => &[None, Some("Code_Struct")],
+            Some("Code_Enum") => &[None, Some("Code_Enum")],
+            _ => &[None],
+        };
+
+        if !wanted.contains(&owner) {
+            let got = owner.unwrap_or("null");
+            self.differ(node, "owning_statement", format!("{wanted:?}"), got);
+        }
+
+        let belongs = child(self.records(), actual, "belongs_to_struct") != 0;
+        let of_struct = holder == Some("Code_Struct");
+
+        if belongs != of_struct {
+            self.differ(node, "belongs_to_struct", of_struct, belongs);
+        }
+    }
+
     fn compare_field(&mut self, node: Id, actual: i64, field: &str, expect: &Expect) {
         let tree = self.tree;
         let records = &self.export.records;
@@ -297,6 +395,13 @@ impl Checker<'_> {
                 let got = int(records, actual, field) & mask;
 
                 if got != *wanted & mask {
+                    self.differ(node, field, wanted, got);
+                }
+            }
+            Expect::Bits(wanted, bits) => {
+                let got = int(records, actual, field) & bits;
+
+                if got != *wanted {
                     self.differ(node, field, wanted, got);
                 }
             }
@@ -353,7 +458,8 @@ impl Checker<'_> {
                     && tag(records, got) == wanted_node.tag
                     && wanted_node.span.is_none_or(|span| {
                         // Where it ends: a wrong start is reported where the node is compared.
-                        (int(records, got, "l1"), int(records, got, "c1")) == (span.l1, span.c1)
+                        let end = (int(records, got, "l1"), int(records, got, "c1"));
+                        self.in_place(*wanted, span, (span.l0, span.c0), end)
                     });
 
                 if !same {
@@ -490,10 +596,17 @@ impl Checker<'_> {
                 continue;
             }
 
-            let polymorphic = self.tree.nodes[header].fields.iter().any(|(field, expect)| {
+            let generic = self.tree.nodes[header].fields.iter().any(|(field, expect)| {
                 *field == "arguments"
                     && matches!(expect, Expect::Nodes(a) if a.iter().any(|&n| self.tree.nodes[n].ty.as_deref() == Some("$T")))
             });
+            // `$T`, `$N` or `$$n`.
+            let polymorphic = self.tree.nodes[header]
+                .fields
+                .iter()
+                .any(|(field, expect)| {
+                    *field == "procedure_flags" && matches!(expect, Expect::Int(v) if v & 0x4 != 0)
+                });
 
             if found.is_empty() {
                 // A polymorph that is never called has no instance, and a module's procedure
@@ -506,7 +619,7 @@ impl Checker<'_> {
             }
 
             for id in found {
-                if polymorphic {
+                if generic {
                     let instance = child(&export.records, id, "header");
                     let argument = refs(&export.records, instance, "arguments")
                         .get(1)
@@ -596,6 +709,58 @@ impl Checker<'_> {
         }
     }
 
+    /// Whether a node written at `span` may be reported from `start` to `end`.
+    fn in_place(&self, node: Id, span: Span, start: (i64, i64), end: (i64, i64)) -> bool {
+        let written = ((span.l0, span.c0), (span.l1, span.c1));
+
+        if (start, end) == written {
+            return true;
+        }
+
+        let source = &self.files[FILES[span.file]];
+        let offset = |(line, column): (i64, i64)| {
+            let before = usize::try_from(line - 1).ok()?;
+            let line_start: usize = source
+                .split_inclusive('\n')
+                .take(before)
+                .map(str::len)
+                .sum();
+            let at = line_start + usize::try_from(column - 1).ok()?;
+            (at <= source.len()).then_some(at)
+        };
+
+        match self.tree.nodes[node].place {
+            Place::Open => true,
+            Place::Body => {
+                let brace = self.tree.text(node).find('{').unwrap_or(0);
+                let after = offset(written.1)
+                    .zip(offset(end))
+                    .and_then(|(from, to)| source.get(from..to));
+
+                start.0 == span.l0
+                    && start <= (span.l0, span.c0 + i64::try_from(brace).unwrap_or(0))
+                    && after.is_some_and(|after| {
+                        after
+                            .split([' ', '\n', ';'])
+                            .all(|word| word.is_empty() || word.starts_with('@'))
+                    })
+            }
+            Place::Written => {
+                let parens = self.tree.parenthesized(node);
+                let loose = |c: char| c.is_whitespace() || parens && matches!(c, '(' | ')');
+                let trimmed = |from: (i64, i64), to: (i64, i64)| {
+                    let (from, to) = (offset(from)?, offset(to)?);
+                    let text = source.get(from..to)?;
+                    let head = text.len() - text.trim_start_matches(loose).len();
+                    let tail = text.trim_end_matches(|c| loose(c) || c == ';').len();
+                    Some((from + head, from + tail))
+                };
+
+                trimmed(start, end).is_some_and(|got| Some(got) == trimmed(written.0, written.1))
+            }
+        }
+    }
+
     /// Count `node` and what it holds as reported.
     fn skip(&mut self, node: Id) {
         self.seen.insert(node);
@@ -646,6 +811,9 @@ pub fn listing(files: &Files) -> String {
 pub fn compare(program: &Program, export: &Export, stdout: &str, listing: &str) -> Differences {
     let mut checker = Checker {
         export,
+        files: &program.files,
+        blocks: Vec::new(),
+        holders: Vec::new(),
         tree: &program.tree,
         program: listing,
         out: Differences::default(),
