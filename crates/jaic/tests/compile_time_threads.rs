@@ -80,6 +80,7 @@ main :: () {}
 "#;
 
 /// `pthread_tryjoin_np` takes a thread of the scheduler's, and reports one that still runs.
+#[cfg(target_os = "linux")]
 const TRY_JOIN: &str = r#"
 #import "Basic";
 #import "POSIX";
