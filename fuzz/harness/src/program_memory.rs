@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering};
 use arbitrary::{Result, Unstructured};
 use jaic::ir::Ty;
 use jaic::layout::Endian;
-use jaic::program_memory::ProgramMemory;
+use jaic::program_memory::{HostAddr, ProgramMemory};
 
 /// Bytes the operations work on.
 const LEN: usize = 96;
@@ -178,7 +178,7 @@ pub fn program_memory(data: &[u8]) {
     let mut u = Unstructured::new(data);
     // Eight-byte aligned, so aligned atomics and registers have a place.
     let mut words = [0u64; LEN / 8];
-    let base = words.as_mut_ptr().expose_provenance() as u64;
+    let base = HostAddr(words.as_mut_ptr().expose_provenance() as u64);
     let mut model = [0u8; LEN];
     // SAFETY: every address below is reduced into `words`, which outlives `memory`, and no Rust
     // reference to `words` is used until the end.
