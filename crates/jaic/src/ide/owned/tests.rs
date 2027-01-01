@@ -337,3 +337,41 @@ fn contributions_are_kept_per_owner_and_retracted_whole() {
     assert!(facts.is_empty());
     assert!(!facts.has(body(2)));
 }
+
+#[test]
+fn taking_back_without_a_kept_index_leaves_what_a_kept_one_leaves() {
+    let at = |n: u32| Span {
+        file: FileId(n % 3),
+        start: n,
+        end: n + 1,
+    };
+    let mut kept = Contributions::default();
+    let mut asked = Contributions::default();
+
+    asked.index_owners_when_asked();
+
+    for notes in [&mut kept, &mut asked] {
+        for n in 0..90 {
+            notes.record(body(n % 5), at(n % 40), n, |old, new| *old += new);
+        }
+    }
+
+    assert!(asked.has(body(1)) && !asked.has(body(7)));
+
+    // The first take-back reads the index out of the table; recording goes on keeping it.
+    for notes in [&mut kept, &mut asked] {
+        notes.retract(body(1));
+        notes.record(body(6), at(3), 1, |old, new| *old += new);
+        notes.retract(body(2));
+        notes.retract(body(6));
+    }
+
+    assert_eq!(kept.len(), asked.len());
+
+    for n in 0..40 {
+        assert_eq!(
+            kept.contributions(&at(n)).collect::<Vec<_>>(),
+            asked.contributions(&at(n)).collect::<Vec<_>>()
+        );
+    }
+}

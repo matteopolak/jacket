@@ -663,8 +663,10 @@ pub struct Contributions<K, V> {
     len: usize,
     /// The keys that hold a span of another file too (`Keyed::also`), by that file.
     also: HashMap<FileId, HashSet<K>>,
-    /// The keys each owner has a contribution to, to take them back.
-    by_owner: HashMap<Owner, Vec<K>>,
+    /// The keys each owner has a contribution to, to take them back. `None` until something is
+    /// taken back, in a compile that is not expected to (`IdeFacts::index_owners_when_asked`):
+    /// it is then read out of `by_file`, and kept from there on.
+    by_owner: Option<HashMap<Owner, Vec<K>>>,
 }
 
 impl<K, V> Default for Contributions<K, V> {
@@ -673,7 +675,7 @@ impl<K, V> Default for Contributions<K, V> {
             by_file: HashMap::default(),
             len: 0,
             also: HashMap::default(),
-            by_owner: HashMap::default(),
+            by_owner: Some(HashMap::default()),
         }
     }
 }
@@ -703,7 +705,37 @@ impl<K: Keyed, V> Contributions<K, V> {
             }
         }
 
-        self.by_owner.entry(owner).or_default().push(key);
+        if let Some(by_owner) = &mut self.by_owner {
+            by_owner.entry(owner).or_default().push(key);
+        }
+    }
+
+    /// Stops keeping each owner's keys until something is taken back.
+    pub(crate) fn index_owners_when_asked(&mut self) {
+        self.by_owner = None;
+    }
+
+    /// `by_owner`, read out of the contributions.
+    fn owners_index(by_file: &HashMap<Option<FileId>, Keys<K, V>>) -> HashMap<Owner, Vec<K>> {
+        let mut index: HashMap<Owner, Vec<K>> = HashMap::default();
+
+        for (&key, list) in by_file.values().flatten() {
+            for &(owner, _) in list.as_slice() {
+                index.entry(owner).or_default().push(key);
+            }
+        }
+
+        index
+    }
+
+    /// The keys `owner` has a contribution to.
+    fn keys_of(&self, owner: Owner) -> Vec<K> {
+        match &self.by_owner {
+            Some(by_owner) => by_owner.get(&owner).cloned().unwrap_or_default(),
+            None => Self::owners_index(&self.by_file)
+                .remove(&owner)
+                .unwrap_or_default(),
+        }
     }
 
     /// What each owner that recorded `key` contributed, in the order they began to.
@@ -747,7 +779,11 @@ impl<K: Keyed, V> Contributions<K, V> {
 
     /// Removes the contributions `owner` made.
     pub fn retract(&mut self, owner: Owner) {
-        for key in self.by_owner.remove(&owner).unwrap_or_default() {
+        let by_owner = self
+            .by_owner
+            .get_or_insert_with(|| Self::owners_index(&self.by_file));
+
+        for key in by_owner.remove(&owner).unwrap_or_default() {
             let Some(keys) = self.by_file.get_mut(&key.file()) else {
                 continue;
             };
@@ -768,7 +804,10 @@ impl<K: Keyed, V> Contributions<K, V> {
 
     /// Whether `owner` has a contribution to any key.
     pub fn has(&self, owner: Owner) -> bool {
-        self.by_owner.contains_key(&owner)
+        match &self.by_owner {
+            Some(by_owner) => by_owner.contains_key(&owner),
+            None => !self.keys_of(owner).is_empty(),
+        }
     }
 
     /// Takes `key` out of `also`.
@@ -876,8 +915,12 @@ impl<K: Keyed, V> Contributions<K, V> {
             }
         }
 
+        let Some(by_owner) = &mut self.by_owner else {
+            return;
+        };
+
         for owner in owners {
-            let Some(keys) = self.by_owner.get_mut(&owner) else {
+            let Some(keys) = by_owner.get_mut(&owner) else {
                 continue;
             };
 
@@ -891,7 +934,7 @@ impl<K: Keyed, V> Contributions<K, V> {
             });
 
             if keys.is_empty() {
-                self.by_owner.remove(&owner);
+                by_owner.remove(&owner);
             }
         }
     }
@@ -1019,6 +1062,11 @@ impl<T: Keyed> OwnedSet<T> {
         self.notes.record(owner, item, (), |(), ()| {});
     }
 
+    /// See `Contributions::index_owners_when_asked`.
+    pub(crate) fn index_owners_when_asked(&mut self) {
+        self.notes.index_owners_when_asked();
+    }
+
     /// `owner` notes `item`; true when no owner had noted it before. For work that is done once
     /// however many owners reach it: an owner that was not first holds the note too, but the
     /// work stays with the first.
@@ -1031,7 +1079,7 @@ impl<T: Keyed> OwnedSet<T> {
 
     /// What `owner` noted.
     pub fn of(&self, owner: Owner) -> Vec<T> {
-        self.notes.by_owner.get(&owner).cloned().unwrap_or_default()
+        self.notes.keys_of(owner)
     }
 
     /// Whether any owner noted `item`.

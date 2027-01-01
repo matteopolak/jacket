@@ -40,7 +40,7 @@ struct Collect {
 impl WorkspaceObserver for Collect {
     fn created(&mut self, compiler: &mut Compiler) {
         if self.lint {
-            crate::facts::enable(compiler, self.roots.clone());
+            record_for_one_run(compiler, self.roots.clone());
         } else {
             compiler.keep_going_past_failures();
             compiler.record_run_calls();
@@ -49,6 +49,16 @@ impl WorkspaceObserver for Collect {
 
     fn finished(&mut self, compiler: Box<Compiler>, failed: bool) {
         self.done.borrow_mut().push((compiler, failed));
+    }
+}
+
+/// Lint facts for a compile that is linted once and dropped: nothing edits it, so it does not
+/// keep what taking facts back needs.
+fn record_for_one_run(compiler: &mut Compiler, roots: Vec<IdeRoot>) {
+    crate::facts::enable(compiler, roots);
+
+    if let Some(facts) = compiler.ed.facts_mut() {
+        facts.index_owners_when_asked();
     }
 }
 
@@ -178,7 +188,7 @@ pub(super) fn compile_root(
     });
 
     if lint {
-        crate::facts::enable(&mut started.compiler, roots);
+        record_for_one_run(&mut started.compiler, roots);
 
         if let Some(facts) = started.compiler.ed.facts_mut() {
             facts.keep_lexed = true;

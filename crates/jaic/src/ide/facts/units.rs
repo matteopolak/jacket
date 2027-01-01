@@ -39,6 +39,51 @@ impl IdeFacts {
     }
 
     /// Takes back what the questions about the parameters of `proc` recorded.
+    /// For a compile that is not edited afterwards, as one lint run from the command line: the
+    /// tables do not keep which keys each owner recorded, which only taking an owner's facts
+    /// back needs. A table that is asked for it after all reads it out of its contributions, so
+    /// `retract` still works.
+    pub fn index_owners_when_asked(&mut self) {
+        self.expansion_notes.index_owners_when_asked();
+        self.insert_sources.index_owners_when_asked();
+        self.call_spans.index_owners_when_asked();
+        self.callees.index_owners_when_asked();
+        self.passed.index_owners_when_asked();
+        self.selected_polymorphs.index_owners_when_asked();
+        self.tried_instances.index_owners_when_asked();
+        self.struct_instances.index_owners_when_asked();
+        self.needed_bodies.index_owners_when_asked();
+        self.lookups.index_owners_when_asked();
+        self.macro_returners.index_owners_when_asked();
+        self.for_expansions.index_owners_when_asked();
+        self.loop_hints.index_owners_when_asked();
+        self.failed_runs.index_owners_when_asked();
+        self.type_names.index_owners_when_asked();
+        self.param_names.index_owners_when_asked();
+        self.stand_ins.index_owners_when_asked();
+        self.stand_in_members.index_owners_when_asked();
+        self.expanded_macros.index_owners_when_asked();
+        self.sketch_signatures.index_owners_when_asked();
+        self.static_branches.index_owners_when_asked();
+        self.ainfo_notes.index_owners_when_asked();
+        self.assigned.index_owners_when_asked();
+        self.addr_taken.index_owners_when_asked();
+        self.body_evals.index_owners_when_asked();
+        self.dead_runs.index_owners_when_asked();
+        self.exprs.index_owners_when_asked();
+        self.casts.index_owners_when_asked();
+        self.operator_homes.index_owners_when_asked();
+        self.used.index_owners_when_asked();
+        self.failed_locals.index_owners_when_asked();
+        self.used_imports.index_owners_when_asked();
+        self.receivers.index_owners_when_asked();
+        self.receiver_sets.index_owners_when_asked();
+        self.instances.index_owners_when_asked();
+        self.fields.index_owners_when_asked();
+        self.member_uses.index_owners_when_asked();
+        self.inferred_expected.index_owners_when_asked();
+    }
+
     pub(super) fn forget_probe(&mut self, proc: ProcId) {
         self.probes.remove(&proc);
         self.retract(Owner::Probe(proc));
