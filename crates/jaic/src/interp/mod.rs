@@ -91,6 +91,10 @@
 //!
 //! `mapping.rs` describes the `mmap` family once (`MapCall`) and has the typed interface, [`Mappings`](mapping::Mappings). `posix/memory.rs` maps the host's pages for a program of another POSIX system, `foreign/answers/windows_host.rs` makes them with `VirtualAlloc`, and `sandbox/virtual_memory.rs` gives out private anonymous pages of its own, up to a limit, and changes only those.
 //!
+//! ### Signals
+//!
+//! `signals.rs` describes each signal call once (`SignalCall`). Only one kind of world has signals: `posix/signals.rs` answers them with the host's, for a program of another POSIX system, translating numbers and sets by name. The sandbox has none, beyond ending a supervised child (`sandbox/children.rs`).
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
@@ -292,6 +296,7 @@ pub mod profile;
 mod read_only;
 mod rets;
 mod sandbox;
+mod signals;
 mod spawn;
 pub(crate) mod spent;
 mod thread_sync;

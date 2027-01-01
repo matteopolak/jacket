@@ -11,6 +11,7 @@ use super::super::threads_inline::ThreadFn;
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
 use crate::interp::mapping::MapCall;
+use crate::interp::signals::SignalCall;
 use crate::interp::spawn::SpawnCall;
 use crate::ir::{self, Program};
 use crate::target::{TargetCpu, TargetOs};
@@ -298,18 +299,6 @@ const POSIX_ANSWERED: &[&str] = &[
     "sysconf",
     "sysctlbyname",
     // Clocks.
-    // Signals.
-    "sigemptyset",
-    "sigfillset",
-    "sigaddset",
-    "sigdelset",
-    "sigismember",
-    "pthread_sigmask",
-    "sigprocmask",
-    "sigpending",
-    "sigwait",
-    "kill",
-    "raise",
     // Semaphores, attributes, read-write locks and thread keys.
     "sem_init",
     "sem_destroy",
@@ -617,12 +606,12 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
     let differing_time =
         TimeCall::from_name(symbol).is_some_and(TimeCall::differs_between_libraries);
 
-    let mapping = MapCall::from_name(symbol).is_some();
+    let described = MapCall::from_name(symbol).is_some() || SignalCall::from_name(symbol).is_some();
     let differing_process =
         SpawnCall::from_name(symbol).is_some_and(SpawnCall::differs_between_libraries);
 
     if !foreign.is_data
-        && (differing_time || differing_process || mapping || POSIX_ANSWERED.contains(&symbol))
+        && (differing_time || differing_process || described || POSIX_ANSWERED.contains(&symbol))
     {
         return Some(Reach::Answered);
     }

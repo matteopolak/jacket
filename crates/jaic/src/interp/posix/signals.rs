@@ -9,7 +9,9 @@ use std::ffi::c_int;
 use super::native::NativePosix;
 use super::{Libraries, PosixAbi};
 use crate::interp::errno::{Errno, HostErrno};
+use crate::interp::params::GuestAddr;
 use crate::interp::sandbox::guest::{fill, read_uint, write_uint};
+use crate::interp::signals::{Fails, SignalCall, SignalRequest};
 
 /// A signal: its name, then Linux's (and bionic's) and macOS's numbers for it.
 pub(super) const SIGNALS: &[(&str, u64, u64)] = &[
@@ -206,157 +208,176 @@ fn write_set(libraries: Libraries, set: &HostSet, out: u64) {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::interp) enum SignalFn {
-    Empty,
-    Fill,
-    Add,
-    Delete,
-    IsMember,
-    ThreadMask,
-    ProcessMask,
-    Pending,
-    Wait,
-    Kill,
-    Raise,
-}
-
-impl SignalFn {
-    pub(super) fn from_name(symbol: &str) -> Option<SignalFn> {
-        Some(match symbol {
-            "sigemptyset" => SignalFn::Empty,
-            "sigfillset" => SignalFn::Fill,
-            "sigaddset" => SignalFn::Add,
-            "sigdelset" => SignalFn::Delete,
-            "sigismember" => SignalFn::IsMember,
-            "pthread_sigmask" => SignalFn::ThreadMask,
-            "sigprocmask" => SignalFn::ProcessMask,
-            "sigpending" => SignalFn::Pending,
-            "sigwait" => SignalFn::Wait,
-            "kill" => SignalFn::Kill,
-            "raise" => SignalFn::Raise,
-            _ => return None,
-        })
-    }
-}
-
 impl NativePosix {
+    /// Performs `call` with the host's signals. `None`: a number with no name in both.
     pub(super) fn signal(
         &mut self,
         libraries: Libraries,
-        fun: SignalFn,
+        call: SignalCall,
         args: &[u64],
     ) -> Option<u64> {
-        let arg = |i: usize| args.get(i).copied().unwrap_or(0);
-        let target = libraries.target;
-        let invalid = libraries.host_errno(Errno::INVAL);
+        let (request, fails) = call.read(args);
 
-        Some(match fun {
-            SignalFn::Empty => {
-                fill(arg(0), 0, target.sigset().0);
-                0
-            }
-            SignalFn::Fill => {
-                fill(arg(0), 0xff, target.sigset().0);
-                0
-            }
-            SignalFn::Add | SignalFn::Delete | SignalFn::IsMember => {
-                let Some((at, width, mask)) = bit(target, arg(0), arg(1) as u32 as u64) else {
-                    return Some(self.fail(libraries, invalid));
-                };
-                let word = read_uint(at, width);
-
-                match fun {
-                    SignalFn::Add => write_uint(at, width, word | mask),
-                    SignalFn::Delete => write_uint(at, width, word & !mask),
-                    _ => return Some(u64::from(word & mask != 0)),
-                }
-
-                0
-            }
-            // `pthread_sigmask` returns the error; `sigprocmask` leaves it in `errno`.
-            SignalFn::ThreadMask | SignalFn::ProcessMask => {
-                let how = translate(MASK_HOW, target, libraries.host, arg(0) as u32 as u64);
-                let set = (arg(1) != 0).then(|| host_set(libraries, arg(1)));
-                let mut old = HostSet([0; 16]);
-                let status = match how {
-                    None if set.is_some() => invalid.0 as c_int,
-                    // SAFETY: the pointers are null or to sets of the host's size or more.
-                    _ => unsafe {
-                        pthread_sigmask(
-                            how.unwrap_or(0) as c_int,
-                            set.as_ref().map_or(std::ptr::null(), std::ptr::from_ref),
-                            &raw mut old,
-                        )
-                    },
-                };
-
-                if status == 0 && arg(2) != 0 {
-                    write_set(libraries, &old, arg(2));
-                }
-
-                match (fun, status) {
-                    (_, 0) => 0,
-                    (SignalFn::ThreadMask, code) => {
-                        u64::from(libraries.to_target(HostErrno(code as u32)).0)
-                    }
-                    (_, code) => self.fail(libraries, HostErrno(code as u32)),
-                }
-            }
-            SignalFn::Pending => {
-                let mut set = HostSet([0; 16]);
-
-                // SAFETY: `set` is writable and large enough.
-                if unsafe { sigpending(&raw mut set) } != 0 {
-                    return Some(self.fail(libraries, invalid));
-                }
-
-                write_set(libraries, &set, arg(0));
-                0
-            }
-            SignalFn::Wait => {
-                let set = host_set(libraries, arg(0));
-                let mut signal = 0;
-                // SAFETY: both pointers are to locals of the right types.
-                let status = unsafe { sigwait(&raw const set, &raw mut signal) };
-
-                if status != 0 {
-                    return Some(u64::from(libraries.to_target(HostErrno(status as u32)).0));
-                }
-
-                let number = translate(SIGNALS, libraries.host, target, signal as u64)?;
-
-                write_uint(arg(1), 4, number);
-                0
-            }
-            SignalFn::Kill | SignalFn::Raise => {
-                let signal = arg(usize::from(fun == SignalFn::Kill)) as u32 as u64;
-                let Some(signal) = libraries.host_signal(signal) else {
-                    return Some(self.fail(libraries, invalid));
-                };
-
-                // A compile-time program may not signal the compiler's whole process group.
-                if fun == SignalFn::Kill && arg(0) as i32 == 0 {
-                    return Some(self.fail(libraries, libraries.host_errno(Errno::PERM)));
-                }
-
-                // SAFETY: both calls take only numbers.
-                let status = unsafe {
-                    if fun == SignalFn::Kill {
-                        kill(arg(0) as c_int, signal as c_int)
-                    } else {
-                        raise(signal as c_int)
-                    }
-                };
-
-                if status != 0 {
-                    let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
-
-                    return Some(self.fail(libraries, HostErrno(code as u32)));
-                }
-
-                0
-            }
+        Some(match perform(libraries, request)? {
+            Ok(value) => value,
+            Err(error) => match fails {
+                Fails::Returned => u64::from(libraries.to_target(error).0),
+                Fails::MinusOne => self.fail(libraries, error),
+            },
         })
     }
+}
+
+fn perform(libraries: Libraries, request: SignalRequest) -> Option<Result<u64, HostErrno>> {
+    use SignalRequest as R;
+
+    let target = libraries.target;
+    let invalid = libraries.host_errno(Errno::INVAL);
+    // The word and bit of `signal` in the program's set, changed as `change` says.
+    let member = |set: GuestAddr, signal: u32, change: fn(u64, u64) -> u64| {
+        let (at, width, mask) = bit(target, set.0, u64::from(signal)).ok_or(invalid)?;
+
+        write_uint(at, width, change(read_uint(at, width), mask));
+        Ok(0)
+    };
+    let failed = |status: c_int| {
+        if status == 0 {
+            Ok(0)
+        } else {
+            Err(HostErrno(status as u32))
+        }
+    };
+
+    Some(match request {
+        R::Empty {
+            set,
+        } => {
+            fill(set.0, 0, target.sigset().0);
+            Ok(0)
+        }
+        R::Fill {
+            set,
+        } => {
+            fill(set.0, 0xff, target.sigset().0);
+            Ok(0)
+        }
+        R::Add {
+            set,
+            signal,
+        } => member(set, signal, |word, mask| word | mask),
+        R::Delete {
+            set,
+            signal,
+        } => member(set, signal, |word, mask| word & !mask),
+        R::IsMember {
+            set,
+            signal,
+        } => match bit(target, set.0, u64::from(signal)) {
+            Some((at, width, mask)) => Ok(u64::from(read_uint(at, width) & mask != 0)),
+            None => Err(invalid),
+        },
+        // `sigprocmask` does what `pthread_sigmask` does and leaves the error in `errno`.
+        R::ThreadMask {
+            how,
+            set,
+            old,
+        }
+        | R::ProcessMask {
+            how,
+            set,
+            old,
+        } => failed(mask(libraries, how, set, old)),
+        R::Pending {
+            out,
+        } => {
+            let mut set = HostSet([0; 16]);
+
+            // SAFETY: `set` is writable and large enough.
+            if unsafe { sigpending(&raw mut set) } != 0 {
+                return Some(Err(invalid));
+            }
+
+            write_set(libraries, &set, out.0);
+            Ok(0)
+        }
+        R::Wait {
+            set,
+            signal,
+        } => {
+            let set = host_set(libraries, set.0);
+            let mut received = 0;
+            // SAFETY: both pointers are to locals of the right types.
+            let status = unsafe { sigwait(&raw const set, &raw mut received) };
+
+            if status != 0 {
+                return Some(Err(HostErrno(status as u32)));
+            }
+
+            let number = translate(SIGNALS, libraries.host, target, received as u64)?;
+
+            write_uint(signal.0, 4, number);
+            Ok(0)
+        }
+        R::Kill {
+            process,
+            signal,
+        } => {
+            let Some(signal) = libraries.host_signal(u64::from(signal)) else {
+                return Some(Err(invalid));
+            };
+
+            // A compile-time program may not signal the compiler's whole process group.
+            if process == 0 {
+                return Some(Err(libraries.host_errno(Errno::PERM)));
+            }
+
+            // SAFETY: the call takes only numbers.
+            sent(unsafe { kill(process, signal as c_int) })
+        }
+        R::Raise {
+            signal,
+        } => {
+            let Some(signal) = libraries.host_signal(u64::from(signal)) else {
+                return Some(Err(invalid));
+            };
+
+            // SAFETY: the call takes only a number.
+            sent(unsafe { raise(signal as c_int) })
+        }
+    })
+}
+
+/// The result of a call that returns 0, or -1 with `errno` set.
+fn sent(status: c_int) -> Result<u64, HostErrno> {
+    if status == 0 {
+        return Ok(0);
+    }
+
+    let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(5);
+
+    Err(HostErrno(code as u32))
+}
+
+/// `pthread_sigmask` for the program's `how` and sets; the host's error number.
+fn mask(libraries: Libraries, how: u32, set: GuestAddr, old: GuestAddr) -> c_int {
+    let how = translate(MASK_HOW, libraries.target, libraries.host, u64::from(how));
+    let wanted = (set.0 != 0).then(|| host_set(libraries, set.0));
+    let mut previous = HostSet([0; 16]);
+    let status = match how {
+        None if wanted.is_some() => libraries.host_errno(Errno::INVAL).0 as c_int,
+        // SAFETY: the pointers are null or to sets of the host's size or more.
+        _ => unsafe {
+            pthread_sigmask(
+                how.unwrap_or(0) as c_int,
+                wanted.as_ref().map_or(std::ptr::null(), std::ptr::from_ref),
+                &raw mut previous,
+            )
+        },
+    };
+
+    if status == 0 && old.0 != 0 {
+        write_set(libraries, &previous, old.0);
+    }
+
+    status
 }

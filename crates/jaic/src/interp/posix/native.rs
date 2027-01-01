@@ -13,7 +13,6 @@ use std::sync::Arc;
 use super::Libraries;
 use super::memory::HostMappings;
 use super::process::{HostProcesses, Spawns};
-use super::signals::SignalFn;
 use crate::fxhash::HashMap;
 use crate::interp::Window;
 use crate::interp::clock::host::HostClock;
@@ -27,6 +26,7 @@ use crate::interp::globals::ZeroedBlock;
 use crate::interp::mapping::{self, MapCall};
 use crate::interp::processors;
 use crate::interp::sandbox::guest::{read_uint, write_bytes, write_uint};
+use crate::interp::signals::SignalCall;
 use crate::interp::spawn::{self, SpawnCall};
 
 /// A procedure answered here, by the name the program's C library gives it.
@@ -40,7 +40,7 @@ pub(in crate::interp) enum PosixFn {
     SysctlByName,
     /// A time call whose numbers or records differ between the libraries.
     Time(TimeCall),
-    Signal(SignalFn),
+    Signal(SignalCall),
     Process(SpawnCall),
     Memory(MapCall),
     /// Answered by the thread scheduler (`threads/posix_sync.rs`), which may have to block.
@@ -66,7 +66,7 @@ impl PosixFn {
                 return TimeCall::from_name(name)
                     .filter(|call| call.differs_between_libraries())
                     .map(PosixFn::Time)
-                    .or_else(|| SignalFn::from_name(name).map(PosixFn::Signal))
+                    .or_else(|| SignalCall::from_name(name).map(PosixFn::Signal))
                     .or_else(|| {
                         SpawnCall::from_name(name)
                             .filter(|call| call.differs_between_libraries())
@@ -150,7 +150,7 @@ impl NativePosix {
                     }
                 }
             }
-            PosixFn::Signal(fun) => self.signal(libraries, fun, args)?,
+            PosixFn::Signal(call) => self.signal(libraries, call, args)?,
             PosixFn::Process(call) => {
                 let mut processes = HostProcesses {
                     native: self,
