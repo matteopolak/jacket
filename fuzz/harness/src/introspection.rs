@@ -26,7 +26,11 @@
 //! Running with libFuzzer:
 //!   cd fuzz && cargo +nightly fuzz run introspection
 
-use std::collections::{BTreeMap, BTreeSet};
+pub mod coverage;
+pub mod export;
+pub mod tree;
+
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::Arc;
@@ -34,7 +38,7 @@ use std::sync::Arc;
 use arbitrary::{Result as ArbResult, Unstructured};
 use jaic::build::{BuildEnv, Workspaces};
 use jaic::interp::{SandboxHost, SharedHost};
-use jaic::records::{FieldRef, Item, RecordTag, Records};
+use jaic::records::{FieldRef, Item, Records};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 use jaic::shared::Shared;
 
@@ -43,33 +47,6 @@ use jaic::shared::Shared;
 pub struct Violation {
     pub category: &'static str,
     pub detail: String,
-}
-
-/// Summary of `stdlib/Compiler/contract-records.jai` field coverage across a set of programs.
-#[derive(Debug, Clone)]
-pub struct ContractAudit {
-    /// Every `Code_*` struct and its declared fields (excluding `base` / `using`).
-    pub declared: BTreeMap<String, BTreeSet<String>>,
-    /// Every `(Code_*, field)` populated with a non-zero/non-empty value.
-    pub populated: BTreeMap<String, BTreeSet<String>>,
-}
-
-impl ContractAudit {
-    pub fn unpopulated(&self) -> BTreeMap<String, Vec<String>> {
-        let mut out = BTreeMap::new();
-        for (struct_name, fields) in &self.declared {
-            let seen = self.populated.get(struct_name);
-            let missing: Vec<String> = fields
-                .iter()
-                .filter(|f| !seen.is_some_and(|s| s.contains(*f)))
-                .cloned()
-                .collect();
-            if !missing.is_empty() {
-                out.insert(struct_name.clone(), missing);
-            }
-        }
-        out
-    }
 }
 
 /// Primitive types used by the generator, with their Jai syntax, sample literal, and
@@ -107,7 +84,12 @@ impl Prim {
         match self {
             Prim::Int => format!("{}", (salt % 17) as i64 + 1),
             Prim::Float => format!("{}.5", (salt % 9) + 1),
-            Prim::Bool => if salt % 2 == 0 { "true" } else { "false" }.into(),
+            Prim::Bool => if salt % 2 == 0 {
+                "true"
+            } else {
+                "false"
+            }
+            .into(),
             Prim::Str => format!("\"s{}\"", salt % 11),
         }
     }
@@ -410,8 +392,11 @@ impl ProgramSpec {
         }
 
         if self.include_poly_struct {
-            writeln!(s, "    b1: Box(int, 2);\n    b2: Box(float, 4);\n    _ := b1;\n    _ := b2;")
-                .unwrap();
+            writeln!(
+                s,
+                "    b1: Box(int, 2);\n    b2: Box(float, 4);\n    _ := b1;\n    _ := b2;"
+            )
+            .unwrap();
         }
 
         if self.include_modify {
@@ -438,8 +423,11 @@ impl ProgramSpec {
         }
 
         if self.include_lambda {
-            writeln!(s, "    cb := (a: int) -> int {{ return a * 2; }};\n    _ := cb(3);")
-                .unwrap();
+            writeln!(
+                s,
+                "    cb := (a: int) -> int {{ return a * 2; }};\n    _ := cb(3);"
+            )
+            .unwrap();
         }
 
         if self.include_local_member {
@@ -517,7 +505,6 @@ fn field_int(records: &Records, id: i64, field: &str) -> Option<i64> {
 fn compile_and_export(source: &str) -> Result<(Records, Vec<i64>), String> {
     let stdlib = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
     let mut options = Options::host();
-    options.runtime_support = false;
     options.keep_expression_types = true;
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
@@ -711,8 +698,9 @@ fn check_typechecked_invariants(
                                     if resolved == 0 {
                                         violations.push(Violation {
                                             category: "overload_unresolved",
-                                            detail: "ov(...) has null resolved_procedure_expression"
-                                                .into(),
+                                            detail:
+                                                "ov(...) has null resolved_procedure_expression"
+                                                    .into(),
                                         });
                                     } else if let Some(&tag) =
                                         header_arg_tags(records, resolved).first()
@@ -891,11 +879,8 @@ fn check_typechecked_invariants(
 
     // 6. Polymorphic callee resolution (#127)
     outer_inner_pairs.sort_unstable();
-    let mut expected_poly: Vec<(i64, i64)> = spec
-        .poly_types
-        .iter()
-        .map(|t| (t.tag(), t.tag()))
-        .collect();
+    let mut expected_poly: Vec<(i64, i64)> =
+        spec.poly_types.iter().map(|t| (t.tag(), t.tag())).collect();
     expected_poly.sort_unstable();
     if outer_inner_pairs != expected_poly {
         violations.push(Violation {
@@ -929,11 +914,8 @@ fn check_typechecked_invariants(
     }
     let mut actual_wrap = wrap_size_pairs;
     actual_wrap.sort();
-    let mut exp_wrap: Vec<(Vec<i64>, Vec<i64>)> = spec
-        .baked_ns
-        .iter()
-        .map(|&n| (vec![n], vec![n]))
-        .collect();
+    let mut exp_wrap: Vec<(Vec<i64>, Vec<i64>)> =
+        spec.baked_ns.iter().map(|&n| (vec![n], vec![n])).collect();
     exp_wrap.sort();
     if actual_wrap != exp_wrap {
         violations.push(Violation {
@@ -1085,92 +1067,48 @@ pub fn introspection(data: &[u8]) {
     }
 }
 
-/// Parses `stdlib/Compiler/contract-records.jai` to list every declared `Code_*` struct field,
-/// then compiles the given seeds and records which `(Code_*, field)` pairs are ever populated
-/// with a non-zero / non-empty value in `Records`.
-pub fn audit_contract_records(seeds: &[&[u8]]) -> ContractAudit {
-    let contract_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib/Compiler/contract-records.jai");
-    let contract_src = std::fs::read_to_string(&contract_path)
-        .expect("read stdlib/Compiler/contract-records.jai");
-    let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+/// Every record the programs of this module make the compiler produce, given the fuzzer inputs
+/// `seeds` for the generated ones.
+pub fn coverage(seeds: &[Vec<u8>]) -> coverage::Coverage {
+    let mut out = coverage::Coverage::default();
+    let sources = std::iter::once(ProgramSpec::default_full())
+        .chain(seeds.iter().map(|s| ProgramSpec::from_bytes(s)));
 
-    let parsed = jaic::parser::parse_file(jaic::source::FileId(0), &contract_src)
-        .expect("parse contract-records.jai");
-    for stmt in &parsed.stmts {
-        let jaic::ast::StmtKind::Decl(decl) = &stmt.kind else {
-            continue;
-        };
-        let Some(name_ident) = decl.names.first() else {
-            continue;
-        };
-        let name = name_ident.name.as_str();
-        if !name.starts_with("Code_") {
-            continue;
-        }
-        let Some(val) = decl.value.get() else {
-            continue;
-        };
-        let jaic::ast::ExprKind::Struct(lit) = &val.kind else {
-            continue;
-        };
-        let entry = declared.entry(name.to_string()).or_default();
-        for body_stmt in &lit.body {
-            if let jaic::ast::StmtKind::Decl(field) = &body_stmt.kind
-                && field.kind == jaic::ast::DeclKind::Var
-                && !field.using
-            {
-                for fname in &field.names {
-                    entry.insert(fname.name.as_str().to_string());
-                }
-            }
+    for spec in sources {
+        let files = std::iter::once(("main.jai".to_string(), spec.render(false))).collect();
+
+        if let Ok(export) = export::export(&files) {
+            out.add(&export.records);
         }
     }
 
-    let mut populated: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    // Always include the full-featured program alongside the fuzzed seeds.
-    let full_src = ProgramSpec::default_full().render(false);
-    let mut all_sources = vec![full_src];
-    for &seed in seeds {
-        all_sources.push(ProgramSpec::from_bytes(seed).render(false));
-    }
-
-    for src in &all_sources {
-        let Ok((records, _)) = compile_and_export(src) else {
-            continue;
-        };
-        let (_, ids) = records.changes_since(0);
-        for id in ids {
-            let Some(rec) = records.get(id) else {
-                continue;
-            };
-            let struct_name = record_tag_name(rec.tag);
-            if !struct_name.starts_with("Code_") {
-                continue;
-            }
-            let entry = populated.entry(struct_name.to_string()).or_default();
-            for slot in 0..rec.slot_count() {
-                let fname = rec.slot_name(slot).as_str();
-                let fref = rec.slot_value(slot);
-                let non_empty = match fref {
-                    FieldRef::Int(v) => v != 0,
-                    FieldRef::Ref(r) => r != 0,
-                    FieldRef::Str(b) => !b.is_empty(),
-                    FieldRef::List(l) => !l.is_empty(),
-                };
-                if non_empty {
-                    entry.insert(fname.to_string());
-                }
-            }
+    for (name, files) in directive_programs() {
+        match export::export(&files) {
+            Ok(export) => out.add(&export.records),
+            Err(e) => panic!("the {name} program does not compile:\n{e}"),
         }
     }
 
-    ContractAudit {
-        declared,
-        populated,
-    }
+    out
 }
 
-fn record_tag_name(tag: RecordTag) -> &'static str {
-    tag.name()
+/// Hand-written programs that use every directive.
+fn directive_programs() -> Vec<(&'static str, export::Files)> {
+    let file = |name: &str, text: &str| (name.to_string(), text.to_string());
+
+    vec![(
+        "directives",
+        [
+            file("main.jai", include_str!("introspection/programs/main.jai")),
+            file(
+                "other.jai",
+                include_str!("introspection/programs/other.jai"),
+            ),
+            file(
+                "modules/Shapes/module.jai",
+                include_str!("introspection/programs/modules/Shapes/module.jai"),
+            ),
+        ]
+        .into(),
+    )]
 }
