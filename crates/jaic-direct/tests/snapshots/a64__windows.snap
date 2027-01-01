@@ -1,49 +1,45 @@
 ---
 source: crates/jaic-direct/tests/a64.rs
 ---
-.globl jaic_main
-.section .text,"xr"
-.p2align 4
-scale.100:
-	stp	x29, x30, [sp, #-16]!
-	mov	x29, sp
-	sub	sp, sp, #0, lsl #12
-	sub	sp, sp, #0
-	b	.L0_1
-.L0_2:
-.L0_0:
-	mov	x16, x0
-	scvtf	d1, x16
-	fmul	d2, d1, d0
-	fmov	d0, d2
-	mov	sp, x29
-	ldp	x29, x30, [sp], #16
-	ret
-.L0_1:
-	b	.L0_2
-jaic_main:
-	stp	x29, x30, [sp, #-16]!
-	mov	x29, sp
-	sub	sp, sp, #0, lsl #12
-	sub	sp, sp, #0
-	b	.L0_4
-.L0_5:
-.L0_3:
-	movz	x15, #16376, lsl #48
-	fmov	d0, x15
-	movz	x0, #6, lsl #0
-	bl	scale.100
-	fcvtzs	x9, d0
-	movz	x10, #4, lsl #0
-	mov	x16, x9
-	mov	x17, x10
-	cbz	x17, .L0_6
-	sdiv	x11, x16, x17
-	mov	x0, x11
-	mov	sp, x29
-	ldp	x29, x30, [sp], #16
-	ret
-.L0_6:
-	brk	#1
-.L0_4:
-	b	.L0_5
+
+
+Disassembly of section .text:
+
+<scale.100>:
+               	stp	x29, x30, [sp, #-16]!
+               	mov	x29, sp
+               	sub	sp, sp, #0, lsl #12     // =0
+               	sub	sp, sp, #0
+               	b	0x30 <scale.100+0x30>
+               	mov	x16, x0
+               	scvtf	d1, x16
+               	fmul	d2, d1, d0
+               	fmov	d0, d2
+               	mov	sp, x29
+               	ldp	x29, x30, [sp], #16
+               	ret
+               	b	0x14 <scale.100+0x14>
+		...
+
+<jaic_main>:
+               	stp	x29, x30, [sp, #-16]!
+               	mov	x29, sp
+               	sub	sp, sp, #0, lsl #12     // =0
+               	sub	sp, sp, #0
+               	b	0x90 <jaic_main+0x50>
+               	mov	x15, #4609434218613702656 // =0x3ff8000000000000
+               	fmov	d0, x15
+               	mov	x0, #6                  // =0x6
+               	bl	0x0 <scale.100>
+               	fcvtzs	x9, d0
+               	mov	x10, #4                 // =0x4
+               	mov	x16, x9
+               	mov	x17, x10
+               	cbz	x17, 0x8c <jaic_main+0x4c>
+               	sdiv	x11, x16, x17
+               	mov	x0, x11
+               	mov	sp, x29
+               	ldp	x29, x30, [sp], #16
+               	ret
+               	brk	#0x1
+               	b	0x54 <jaic_main+0x14>

@@ -1117,7 +1117,7 @@ fn a_failed_bounds_check_stops_the_program() {
 
         b.ret(vec![r]);
     });
-    let ran = test_support::direct::run(Input::Program(p), arm64(), Via::TextAsm).unwrap();
+    let ran = test_support::direct::run(Input::Program(p), arm64(), Via::Objects).unwrap();
 
     assert_ne!(ran.status, Some(0), "{ran:?}");
 }
@@ -1252,42 +1252,25 @@ fn flavour_program() -> Program {
     ])
 }
 
-/// Builds the flavour program for `os`, checks the text against its snapshot (rewrite with
-/// `INSTA_UPDATE=always`), and assembles it with `clang --target=triple`.
-fn flavour(os: TargetOs, triple: &str, name: &str) {
+/// Builds the flavour program for `os` and checks the object's disassembly against its snapshot
+/// (rewrite with `INSTA_UPDATE=always`).
+fn flavour(os: TargetOs, name: &str) {
     let target = Target::new(os, TargetCpu::Arm64);
-    let s = test_support::direct::build(Input::Program(flavour_program()), target, Via::TextAsm)
+    let s = test_support::direct::build(Input::Program(flavour_program()), target, Via::Objects)
         .unwrap_or_else(|e| panic!("{e}"));
-    let text = std::fs::read_to_string(&s).unwrap();
+    let text = test_support::direct::disassemble(&s).unwrap();
 
     test_support::assert_snapshot!(name, text);
-
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .arg(format!("--target={triple}"))
-        .arg("-c")
-        .arg(&s)
-        .arg("-o")
-        .arg(s.with_extension("o"))
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "clang --target={triple} rejected the text:\n{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
 }
 
 #[test]
 fn the_apple_flavour_assembles() {
-    flavour(TargetOs::MacOS, "arm64-apple-macos11", "apple");
+    flavour(TargetOs::MacOS, "apple");
 }
 
 #[test]
 fn the_windows_flavour_assembles() {
-    flavour(TargetOs::Windows, "aarch64-pc-windows-msvc", "windows");
+    flavour(TargetOs::Windows, "windows");
 }
 
 #[test]

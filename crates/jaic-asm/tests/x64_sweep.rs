@@ -1,333 +1,21 @@
-//! Ours: the random sweep. Random calls of every method that needs no relocation or label are
-//! made on `Asm` and on `Text`; the text is assembled by `llvm-mc`, and both byte streams are
-//! disassembled by `llvm-objdump` and compared instruction by instruction.
-//! Run with `cargo test -p jaic-asm --test x64_sweep -- --ignored`.
+//! Ours: 20,000 random x86-64 calls, written by `Asm` and disassembled by `llvm-objdump`, say what
+//! the generator's assembly text for the same call says when `llvm-mc` assembles it. Calls that need
+//! no relocation or label: those are in the fixtures.
+//!
+//! Needs `python3`, `llvm-mc` and `llvm-objdump`, so it is `#[ignore]`d:
+//! `cargo test -p jaic-asm --test x64_sweep -- --ignored`.
 mod x64_ops;
 
-use std::path::Path;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use jaic_asm::x64::{Asm, Text};
-use jaic_asm::{Code, Product};
-use jaic_object::SymId;
+use jaic_asm::Code;
+use jaic_asm::x64::Asm;
 use x64_ops::{llvm, run};
 
 const CASES: usize = 10_000;
-
-/// xorshift64*: enough randomness for operands, and the same on every run.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() >> 11) as usize % n
-    }
-
-    fn pick<'a>(&mut self, items: &[&'a str]) -> &'a str {
-        items[self.below(items.len())]
-    }
-
-    fn reg(&mut self) -> String {
-        format!("r{}", self.below(16))
-    }
-
-    fn xmm(&mut self) -> String {
-        format!("x{}", self.below(16))
-    }
-
-    /// A memory operand on registers (no `rip`: that needs a relocation).
-    fn mem(&mut self) -> String {
-        let base = self.below(16);
-        let disp = match self.below(6) {
-            0 => 0,
-            1 => self.below(256) as i64 - 128,
-            2 => [127, 128, -128, -129][self.below(4)],
-            3 => i64::from(self.next() as i32),
-            _ => self.below(4096) as i64 - 2048,
-        };
-
-        if self.below(3) == 0 {
-            let mut index = self.below(16);
-
-            while index == 4 {
-                index = self.below(16);
-            }
-
-            let scale = [1, 2, 4, 8][self.below(4)];
-
-            format!("[r{base}+r{index}*{scale}:{disp}]")
-        } else {
-            format!("[r{base}:{disp}]")
-        }
-    }
-
-    /// An immediate that fits `size` (`B8` and `B4`: 32 bits).
-    fn imm(&mut self, size: &str) -> i64 {
-        let (lo, hi): (i64, i64) = match size {
-            "B1" => (-128, 255),
-            "B2" => (-32768, 32767),
-            _ => (i64::from(i32::MIN), i64::from(i32::MAX)),
-        };
-        let edges = [
-            0, 1, -1, 127, 128, -128, -129, 255, 256, 32767, -32768, lo, hi,
-        ];
-
-        if self.below(3) == 0 {
-            let e = edges[self.below(edges.len())];
-
-            e.clamp(lo, hi)
-        } else {
-            lo + (self.next() % (hi - lo + 1) as u64) as i64
-        }
-    }
-}
-
-const SIZES: &[&str] = &["B1", "B2", "B4", "B8"];
-const WIDE: &[&str] = &["B2", "B4", "B8"];
-const ALU: &[&str] = &["Add", "Or", "Adc", "Sbb", "And", "Sub", "Xor", "Cmp"];
-const LOCKABLE: &[&str] = &["Add", "Or", "Adc", "Sbb", "And", "Sub", "Xor"];
-const UNARY: &[&str] = &["Mul", "Imul", "Div", "Idiv", "Neg", "Not"];
-
-const SHIFT: &[&str] = &["Rol", "Ror", "Shl", "Shr", "Sar"];
-
-const COND: &[&str] = &[
-    "O", "No", "B", "Ae", "E", "Ne", "Be", "A", "S", "Ns", "P", "Np", "L", "Ge", "Le", "G",
-];
-
-const PREC: &[&str] = &["F32", "F64"];
-
-const PACKED: &[&str] = &[
-    "Movdqa",
-    "Paddb",
-    "Paddw",
-    "Paddd",
-    "Paddq",
-    "Psubb",
-    "Psubw",
-    "Psubd",
-    "Psubq",
-    "Pmullw",
-    "Pmuludq",
-    "Pand",
-    "Pandn",
-    "Por",
-    "Pxor",
-    "Pcmpeqb",
-    "Pcmpeqw",
-    "Pcmpeqd",
-    "Pcmpgtb",
-    "Pcmpgtw",
-    "Pcmpgtd",
-    "Pminub",
-    "Pmaxub",
-    "Pminsw",
-    "Pmaxsw",
-    "Punpcklbw",
-    "Punpcklwd",
-    "Punpckldq",
-    "Punpcklqdq",
-    "Punpckhbw",
-    "Packuswb",
-    "Addps",
-    "Addpd",
-    "Subps",
-    "Subpd",
-    "Mulps",
-    "Mulpd",
-    "Minps",
-    "Minpd",
-    "Maxps",
-    "Maxpd",
-];
-
-/// Operand kinds of a method, as a signature: `S` size, `W` size of two bytes or more, `D` size
-/// of four or eight, `r` general register, `x` xmm register, `m` memory, `i` immediate for the
-/// last size, `A` alu operation, `L` lockable alu operation, `H` shift, `U` one-operand operation, `C` condition, `P`
-/// precision, `c` shift count, `K` packed operation, `I` packed operation with
-/// an immediate, `u` that immediate, `T` packed shift.
-const METHODS: &[(&str, &str)] = &[
-    ("mov_rr", "S r r"),
-    ("mov_rm", "S r m"),
-    ("mov_mr", "S m r"),
-    ("mov_mi", "S m i"),
-    ("lea", "r m"),
-    ("alu_rr", "A S r r"),
-    ("alu_ri", "A S r i"),
-    ("alu_rm", "A S r m"),
-    ("alu_mr", "A S m r"),
-    ("alu_mi", "A S m i"),
-    ("test_rr", "S r r"),
-    ("test_ri", "S r i"),
-    ("imul_rr", "W r r"),
-    ("imul_rri", "W r r i"),
-    ("unary_r", "U S r"),
-    ("sign_extend_acc", "S"),
-    ("shift_ri", "H S r c"),
-    ("shift_cl", "H S r"),
-    ("bswap", "D r"),
-    ("bsf", "W r r"),
-    ("bsr", "W r r"),
-    ("setcc", "C r"),
-    ("cmovcc", "C W r r"),
-    ("jmp_r", "r"),
-    ("jmp_m", "m"),
-    ("call_r", "r"),
-    ("call_m", "m"),
-    ("ret", ""),
-    ("push", "r"),
-    ("pop", "r"),
-    ("ud2", ""),
-    ("int3", ""),
-    ("fmov_rr", "P x x"),
-    ("fmov_rm", "P x m"),
-    ("fmov_mr", "P m x"),
-    ("fcmp", "P x x"),
-    ("fbits_to_gpr", "P r x"),
-    ("fbits_from_gpr", "P x r"),
-    ("cvt_int_to_f", "D P x r"),
-    ("cvt_f_to_int_trunc", "P D r x"),
-    ("cvt_f_to_f", "P x x"),
-    ("fxor", "P x x"),
-    ("fand_m", "P x m"),
-    ("fxor_m", "P x m"),
-    ("movdqu_rm", "x m"),
-    ("movdqu_mr", "m x"),
-    ("pmovmskb", "r x"),
-    ("packed", "K x x"),
-    ("packed_imm", "I x x u"),
-    ("packed_shift", "T x c"),
-    ("lock_cmpxchg", "S m r"),
-    ("xchg_mr", "S m r"),
-    ("lock_xadd", "S m r"),
-    ("lock_alu_mr", "L S m r"),
-    ("rep_movsb", ""),
-    ("rep_stosb", ""),
-    ("pause", ""),
-    ("cpuid", ""),
-    ("xgetbv", ""),
-    ("rdtsc", ""),
-    ("rdtscp", ""),
-    ("rdrand", "W r"),
-    ("rdseed", "W r"),
-    ("syscall", ""),
-];
-
-/// A random call: one of `METHODS`, a few methods of other shapes, with random operands.
-fn call(rng: &mut Rng) -> String {
-    let special = rng.below(METHODS.len() + 8);
-
-    match special.checked_sub(METHODS.len()) {
-        Some(0) => {
-            let size = rng.pick(SIZES);
-            let (reg, imm) = (rng.reg(), rng.next() as i64 >> rng.below(64));
-            let imm = match size {
-                "B1" => imm & 0xff,
-                "B2" => imm & 0xffff,
-                "B4" => imm & 0xffff_ffff,
-                _ => imm,
-            };
-
-            format!("mov_ri({size}, {reg}, {imm})")
-        }
-        Some(1) => {
-            let (from, to) = [
-                ("B1", "B2"),
-                ("B1", "B4"),
-                ("B1", "B8"),
-                ("B2", "B4"),
-                ("B2", "B8"),
-                ("B4", "B8"),
-            ][rng.below(6)];
-
-            if rng.below(2) == 0 {
-                format!("movsx_rr({from}, {to}, {}, {})", rng.reg(), rng.reg())
-            } else {
-                format!("movsx_rm({from}, {to}, {}, {})", rng.reg(), rng.mem())
-            }
-        }
-        Some(2) => {
-            let from = rng.pick(&["B1", "B2", "B4"]);
-
-            if rng.below(2) == 0 {
-                format!("movzx_rr({from}, {}, {})", rng.reg(), rng.reg())
-            } else {
-                format!("movzx_rm({from}, {}, {})", rng.reg(), rng.mem())
-            }
-        }
-        Some(3) => format!(
-            "farith({}, {}, {}, {})",
-            rng.pick(&["Add", "Sub", "Mul", "Div", "Sqrt"]),
-            rng.pick(PREC),
-            rng.xmm(),
-            rng.xmm()
-        ),
-        Some(4) => format!("nop({})", 1 + rng.below(30)),
-        Some(5) => format!("sub_rsp_patchable({})", rng.next() as u32 & 0x7fff_ffff),
-        Some(6) => format!("fence({})", rng.pick(&["Load", "Store", "Full"])),
-        Some(_) => format!(
-            "prefetch({}, {})",
-            rng.pick(&["T0", "T1", "T2", "Nta"]),
-            rng.mem()
-        ),
-        None => {
-            let (name, sig) = METHODS[special];
-            let mut size = "B4";
-            let mut args = Vec::new();
-
-            for token in sig.split_whitespace() {
-                args.push(match token {
-                    "S" => {
-                        size = rng.pick(SIZES);
-                        size.to_string()
-                    }
-                    "W" => {
-                        size = rng.pick(WIDE);
-                        size.to_string()
-                    }
-                    "D" => {
-                        size = rng.pick(&["B4", "B8"]);
-                        size.to_string()
-                    }
-                    "r" => rng.reg(),
-                    "x" => rng.xmm(),
-                    "m" => rng.mem(),
-                    "i" => rng.imm(size).to_string(),
-                    "A" => rng.pick(ALU).to_string(),
-                    "L" => rng.pick(LOCKABLE).to_string(),
-                    "H" => rng.pick(SHIFT).to_string(),
-                    "U" => rng.pick(UNARY).to_string(),
-                    "C" => rng.pick(COND).to_string(),
-                    "P" => rng.pick(PREC).to_string(),
-                    "c" => [1, 2, 3, 7, 31, 63, 64, 255][rng.below(8)].to_string(),
-                    "K" => rng.pick(PACKED).to_string(),
-                    "I" => {
-                        size = rng.pick(&["Pshufd", "Cmpps", "Cmppd"]);
-                        size.to_string()
-                    }
-                    "u" => {
-                        let limit = if size == "Pshufd" {
-                            256
-                        } else {
-                            8
-                        };
-
-                        rng.below(limit).to_string()
-                    }
-                    "T" => rng.pick(&["Psllw", "Psrlw", "Psllq", "Psrlq"]).to_string(),
-                    _ => unreachable!(),
-                });
-            }
-
-            format!("{name}({})", args.join(", "))
-        }
-    }
-}
+const SEEDS: [u64; 2] = [20_260_101, 7];
 
 fn tool(name: &str, args: &[&str], input: Option<&str>) -> String {
     use std::io::Write;
@@ -357,8 +45,8 @@ fn tool(name: &str, args: &[&str], input: Option<&str>) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
-/// The instructions of an assembly file, as `llvm-objdump` disassembles the object.
-fn disassemble(dir: &Path, name: &str, asm: &str) -> Vec<String> {
+/// The instructions of an assembly file, per symbol, as `llvm-objdump` disassembles the object.
+fn disassemble(dir: &Path, name: &str, asm: &str) -> Vec<(String, Vec<String>)> {
     let obj = dir.join(format!("{name}.o"));
     let obj = obj.to_str().unwrap();
 
@@ -373,95 +61,95 @@ fn disassemble(dir: &Path, name: &str, asm: &str) -> Vec<String> {
         Some(asm),
     );
 
-    tool("llvm-objdump", &["-d", "--no-show-raw-insn", obj], None)
-        .lines()
-        .filter_map(|l| {
-            let (addr, text) = l.split_once(':')?;
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
 
-            // Instruction lines start with an address; the headers do not.
-            (!addr.trim().is_empty() && addr.trim().chars().all(|c| c.is_ascii_hexdigit()))
-                .then(|| text.split_whitespace().collect::<Vec<_>>().join(" "))
-        })
-        .collect()
+    for line in tool("llvm-objdump", &["-d", "--no-show-raw-insn", obj], None).lines() {
+        if let Some(rest) = line.strip_suffix(">:") {
+            if let Some((_, name)) = rest.split_once('<') {
+                out.push((name.to_string(), Vec::new()));
+            }
+        } else if let (Some((_, insn)), Some(last)) = (line.split_once(":\t"), out.last_mut()) {
+            last.1
+                .push(insn.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
+    }
+
+    out
 }
 
-#[test]
-#[ignore = "runs llvm-mc and llvm-objdump over 10,000 random calls; run with --ignored"]
-fn ten_thousand_random_calls_disassemble_like_the_assembler_output() {
-    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("x64_sweep");
+/// `CASES` calls of random operands and the assembly text for each, from the fixture generator.
+fn random_rows(seed: u64) -> String {
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/generators/asm_fixtures.py");
+    let out = Command::new("python3")
+        .arg(script)
+        .args(["--sweep", &CASES.to_string(), &seed.to_string()])
+        .output()
+        .expect("python3 runs");
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).expect("the generator writes text")
+}
+
+fn sweep(seed: u64) {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("x64_sweep_{seed}"));
 
     std::fs::create_dir_all(&dir).unwrap();
 
-    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-    let names = |s: SymId, out: &mut String| out.push_str(&format!("sym{}", s.0));
     let mut calls = Vec::new();
-    let mut bytes = String::new();
-    let mut text = String::new();
+    let mut ours = String::new();
+    let mut theirs = String::new();
 
-    for _ in 0..CASES {
-        let c = call(&mut rng);
+    for (i, row) in random_rows(seed).lines().enumerate() {
+        let (call, text) = row.split_once(" | ").expect("a text column");
         let mut a = Asm::new();
-        let mut t = Text::new(&names, 0);
 
-        run(&mut a, &c);
-        run(&mut t, &c);
+        run(&mut a, call);
 
-        let Product::Bytes {
-            bytes: b, ..
-        } = a.product()
-        else {
-            unreachable!()
-        };
-        let Product::Text(s) = t.product() else {
-            unreachable!()
-        };
+        let bytes = a.product().bytes;
+        let _ = writeln!(ours, "row{i}:");
 
-        bytes.push_str(&format!(
-            "\t.byte {}\n",
-            b.iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(",")
-        ));
-        text.push_str(s);
-        calls.push(c);
-    }
-
-    let ours = disassemble(&dir, "ours", &bytes);
-    let theirs = disassemble(&dir, "theirs", &text);
-    let mut bad = Vec::new();
-    let mut line = 0;
-
-    for c in &calls {
-        // A `nop` of more than fifteen bytes is several instructions.
-        let n = c.strip_prefix("nop(").map_or(1, |n| {
-            n.trim_end_matches(')')
-                .parse::<usize>()
-                .unwrap()
-                .div_ceil(15)
-        });
-
-        if ours.get(line..line + n) != theirs.get(line..line + n) {
-            bad.push(format!(
-                "{c}: ours {:?}, assembler {:?}",
-                ours.get(line..line + n),
-                theirs.get(line..line + n)
-            ));
+        if !bytes.is_empty() {
+            let bytes: Vec<String> = bytes.iter().map(ToString::to_string).collect();
+            let _ = writeln!(ours, "\t.byte {}", bytes.join(","));
         }
 
-        line += n;
+        let _ = writeln!(theirs, "row{i}:\n\t{}", text.replace("\\n", "\n\t"));
+
+        calls.push(call.to_string());
     }
 
-    assert!(
-        ours.len() >= CASES,
-        "only {} instructions were disassembled",
-        ours.len()
-    );
-    assert_eq!(ours.len(), theirs.len(), "instruction counts differ");
+    assert_eq!(calls.len(), CASES);
+
+    let ours = disassemble(&dir, "ours", &ours);
+    let theirs = disassemble(&dir, "theirs", &theirs);
+
+    assert_eq!(ours.len(), theirs.len(), "symbol counts differ");
+
+    let bad: Vec<String> = ours
+        .iter()
+        .zip(&theirs)
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| format!("{}: ours {:?}, assembler {:?}", a.0, a.1, b.1))
+        .collect();
+
     assert!(
         bad.is_empty(),
-        "{} calls differ:\n{}",
+        "seed {seed}: {} calls differ:\n{}",
         bad.len(),
         bad[..bad.len().min(30)].join("\n")
     );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "runs python3, llvm-mc and llvm-objdump over 20,000 random calls; run with --ignored"]
+fn random_calls_disassemble_like_the_assembler_output() {
+    for seed in SEEDS {
+        sweep(seed);
+    }
 }

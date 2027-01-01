@@ -2,10 +2,10 @@
 //! Manual and checked against `llvm-mc` fixtures (`tests/a64_fixtures.rs`). Integer data
 //! processing, loads, stores and addresses take their bits from the generated encodings, through the rows of `jaic_isa::a64`.
 //!
-//! Where the trait leaves a choice, the encoder follows what [`Text`](super::Text) prints, so the
-//! two emitters mean the same instruction: register 31 is `sp` or `xzr` exactly as `Text` names
-//! it, a load offset takes the scaled form when it can and the unscaled one otherwise, and
-//! `add`/`sub` with `sp` as an operand use the extended-register form the assembler picks.
+//! Where the trait leaves a choice, the encoder does what an assembler does with the same operands
+//! (the fixtures compare them): register 31 is `sp` or `xzr` as the method says, a load offset takes
+//! the scaled form when it can and the unscaled one otherwise, and `add`/`sub` with `sp` as an
+//! operand use the extended-register form.
 use jaic_isa::a64::{self as isa, Access, BitOp, Code as Encoding, Pair};
 use jaic_object::{RelocKind, SymId};
 
@@ -147,8 +147,8 @@ impl Asm {
         self.word(code.bits | offset | (r(b) << 10) | (r(base) << 5) | r(a));
     }
 
-    /// `add`/`sub` of two registers. With no `shift`, register 31 is `sp` as an operand `Text`
-    /// names `sp`, which takes the extended-register form; with one, it is the zero register.
+    /// `add`/`sub` of two registers. With no `shift`, register 31 as an operand that can be `sp`
+    /// is `sp`, which takes the extended-register form; with one, it is the zero register.
     fn addsub_reg(&mut self, op: AddSubOp, size: Size, d: Gpr, a: Gpr, b: Gpr, shift: Option<u8>) {
         match shift {
             None if a.0 == 31 || (d.0 == 31 && !op.sets_flags()) => {
@@ -239,7 +239,7 @@ impl Code for Asm {
     }
 
     fn product(&self) -> Product<'_> {
-        Product::Bytes {
+        Product {
             bytes: self.buf.bytes(),
             relocs: self.buf.relocs(),
         }

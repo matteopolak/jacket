@@ -337,7 +337,7 @@ fn write_string_at_compile_time_writes_to_stderr() {
             }) as Body,
         )],
     );
-    let ran = run(Input::Program(p), arm64(), Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
+    let ran = run(Input::Program(p), arm64(), Via::Objects).unwrap_or_else(|e| panic!("{e}"));
 
     assert_eq!(
         (ran.status, ran.stdout.as_str(), ran.stderr.as_str()),
@@ -360,7 +360,7 @@ fn dynamic_specialize_stops_a_program_that_reaches_it() {
 
         b.ret(vec![r]);
     });
-    let ran = run(Input::Program(p), arm64(), Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
+    let ran = run(Input::Program(p), arm64(), Via::Objects).unwrap_or_else(|e| panic!("{e}"));
 
     assert_ne!(ran.status, Some(0), "{ran:?}");
 }
@@ -539,23 +539,8 @@ main :: () {
         b.ret(vec![r]);
     });
     let windows = Target::new(TargetOs::Windows, TargetCpu::Arm64);
-    let s = build(Input::Program(p), windows, Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
-    let object = s.with_extension("o");
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .args(["--target=aarch64-pc-windows-msvc", "-c"])
-        .arg(&s)
-        .arg("-o")
-        .arg(&object)
-        .output()
-        .unwrap();
+    let object = build(Input::Program(p), windows, Via::Objects).unwrap_or_else(|e| panic!("{e}"));
 
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
     assert!(
         readobj("--relocations", &object).contains("IMAGE_REL_ARM64_BRANCH26 write"),
         "{}",
@@ -564,7 +549,7 @@ main :: () {
 }
 
 fn refusal(p: Program, target: Target) -> String {
-    build(Input::Program(p), target, Via::TextAsm).expect_err("the lowering refuses this")
+    build(Input::Program(p), target, Via::Objects).expect_err("the lowering refuses this")
 }
 
 #[test]
@@ -776,7 +761,7 @@ fn windows_fiber_routines_are_the_assembled_text() {
 }
 
 #[test]
-fn windows_fibers_build_and_assemble() {
+fn windows_fibers_build() {
     let windows = Target::new(TargetOs::Windows, TargetCpu::Arm64);
     let p = main_only(|b, _| {
         let s = b.slot(64, 16);
@@ -788,20 +773,6 @@ fn windows_fibers_build_and_assemble() {
 
         b.ret(vec![r]);
     });
-    let s = build(Input::Program(p), windows, Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .args(["--target=aarch64-pc-windows-msvc", "-c"])
-        .arg(&s)
-        .arg("-o")
-        .arg(s.with_extension("o"))
-        .output()
-        .unwrap();
 
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    build(Input::Program(p), windows, Via::Objects).unwrap_or_else(|e| panic!("{e}"));
 }

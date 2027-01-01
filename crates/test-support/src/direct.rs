@@ -10,16 +10,14 @@ use std::process::Command;
 use jaic::ir::{FuncId, Linkage, Program};
 use jaic::target::Target;
 
-/// How the code gets from the lowering to an executable.
+/// Which register allocator makes the objects jaic's linker takes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Via {
-    /// `Text` emitters and `AsmSink`, assembled and linked by the C driver.
-    TextAsm,
-    /// The binary encoders and object writers, linked by jaic's linker.
+    /// The product's.
     Objects,
-    /// As [`Via::TextAsm`], on the reference register allocator: the same programs through both
-    /// allocators must give the interpreter's results.
-    TextAsmReference,
+    /// The reference allocator, slow by design: the same programs through both allocators must
+    /// give the interpreter's results.
+    ReferenceObjects,
 }
 
 /// What to build.
@@ -67,8 +65,8 @@ fn scratch(name: &str) -> crate::TempDir {
     crate::TempDir::new(name)
 }
 
-/// Builds `input` for `target` and returns the file made: the `.s` for [`Via::TextAsm`], the
-/// object for [`Via::Objects`]. For targets this host cannot run.
+/// Builds `input` for `target` and returns the file made: the object of a program, the executable
+/// of a Jai file. For targets this host cannot run.
 ///
 /// # Errors
 /// What the backend refused or could not do, by name; a missing tool.
@@ -83,11 +81,6 @@ fn build_in(dir: &Path, input: Input<'_>, target: Target, via: Via) -> Result<Pa
         Input::Jai(path) => {
             let exe = dir.join("program");
             let mut jaic = Command::new(crate::toolchain::built_jaic());
-
-            // Until the binary encoders land, the text path assembles with the C compiler.
-            if via != Via::Objects {
-                jaic.env(jaic_direct::ASSEMBLER_VAR, "cc");
-            }
 
             let output = jaic
                 .args(["-backend", "direct", "-quiet", "-exe"])
@@ -108,37 +101,52 @@ fn build_in(dir: &Path, input: Input<'_>, target: Target, via: Via) -> Result<Pa
             std::fs::write(&out, text).map_err(|e| e.to_string())?;
             Ok(out)
         }
-        Input::Program(mut program) => match via {
-            Via::TextAsm => {
-                let out = dir.join("program.s");
+        Input::Program(mut program) => {
+            let allocator = match via {
+                Via::Objects => jaic_direct::func::alloc::Choice::Greedy,
+                Via::ReferenceObjects => jaic_direct::func::alloc::Choice::Reference,
+            };
+            let out = dir.join("program.o");
 
-                jaic_direct::emit_text(&mut program, &options(target), &out)
-                    .map_err(|e| e.to_string())?;
-                Ok(out)
-            }
-            Via::TextAsmReference => {
-                let out = dir.join("program.s");
-
-                jaic_direct::emit_text_with(
-                    &mut program,
-                    &options(target),
-                    &out,
-                    jaic_direct::func::alloc::Choice::Reference,
-                )
-                .map_err(|e| e.to_string())?;
-                Ok(out)
-            }
-            Via::Objects => {
-                let out = dir.join("program.o");
-
-                jaic_direct::emit_objects(&mut program, &options(target), &out)
-                    .map_err(|e| e.to_string())?
-                    .into_iter()
-                    .next()
-                    .ok_or_else(|| "no object was written".to_string())
-            }
-        },
+            jaic_direct::emit_objects_with(&mut program, &options(target), &out, allocator)
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .next()
+                .ok_or_else(|| "no object was written".to_string())
+        }
     }
+}
+
+/// The instructions and relocations of `object`, as the pinned `llvm-objdump` writes them.
+///
+/// # Errors
+/// A missing tool, an object it cannot read, or an instruction it cannot decode.
+pub fn disassemble(object: &Path) -> Result<String, String> {
+    let out = Command::new(llvm_tool("llvm-objdump")?)
+        .args(["-d", "-r", "--no-show-raw-insn", "--no-leading-addr"])
+        .arg("--no-print-imm-hex")
+        // The SHA and FP16 instructions the lowering uses on arm64.
+        .arg("--mattr=+all")
+        .arg(object)
+        .output()
+        .map_err(|e| e.to_string())?;
+
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+    }
+
+    // Without the line that names the file, so the text of two builds compares.
+    let text: String = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| !l.contains("file format"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+
+    if text.contains("<unknown>") {
+        return Err(format!("an instruction does not decode:\n{text}"));
+    }
+
+    Ok(text)
 }
 
 /// Whether `target` is arm64 Linux run from another CPU's Linux host: the explicit runner is
@@ -336,8 +344,8 @@ pub fn run(input: Input<'_>, target: Target, via: Via) -> Result<Ran, String> {
     let wasm = target.cpu == jaic::target::TargetCpu::Wasm;
     let host = Target::host();
 
-    // A program for another operating system is not executable here, and its assembly text is
-    // not this host's assembler syntax: say so rather than let the assembler complain.
+    // A program for another operating system is not executable here: say so rather than let the
+    // linker complain.
     if !wasm && target.os != host.os {
         return Err(format!(
             "a program for {target} cannot run on {host}: run this test on a {:?} host",
@@ -455,25 +463,13 @@ pub fn same_as_interp(input: Input<'_>, target: Target, via: Via) {
             panic!("`same_as_interp` compares hand-built programs")
         }
     };
-    // The binary encoders are the product: a program that passes through the text emitters
-    // must give the same result through them too.
-    let also_objects = match (&input, via) {
-        (Input::Program(p), Via::TextAsm) => Some(Input::Program(p.clone())),
-        _ => None,
-    };
-    let mut runs = vec![(via, input)];
+    let ran = run(input, target, via).unwrap_or_else(|e| panic!("{via:?}: {e}"));
 
-    runs.extend(also_objects.map(|input| (Via::Objects, input)));
-
-    for (via, input) in runs {
-        let ran = run(input, target, via).unwrap_or_else(|e| panic!("{via:?}: {e}"));
-
-        assert_eq!(
-            (ran.status, ran.stdout.as_str()),
-            (Some(0), expected.as_str()),
-            "{via:?}: the interpreter printed {expected:?}; the program printed {:?} and said {:?}",
-            ran.stdout,
-            ran.stderr
-        );
-    }
+    assert_eq!(
+        (ran.status, ran.stdout.as_str()),
+        (Some(0), expected.as_str()),
+        "{via:?}: the interpreter printed {expected:?}; the program printed {:?} and said {:?}",
+        ran.stdout,
+        ran.stderr
+    );
 }

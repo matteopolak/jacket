@@ -12,10 +12,10 @@ Each fixture line is `method(args) = hex | text`:
 - `method(args)` is a call of the `jaic_asm::a64::Emit` method with operands spelled as the test's parser
   reads them (`X`, `x3`, `sp`, `zr`, `v7`, `B4`, `off(x1,8)`, `@+8` for "a label this many bytes ahead").
 - `hex` is the bytes `llvm-mc -triple=aarch64` assembles `text` to, in memory order.
-- `text` is what `jaic_asm::a64::Text` prints for the same call: one instruction or label per `;`.
+- `text` is the assembly this script writes for the same call, one instruction or label per `;`: the
+  statement of what each method means, which the Rust code has no part in.
 
-The Rust test replays every line through `Asm` (bytes) and `Text` (text); this script mirrors `Text` in
-Python, so the text column is a second, independent statement of what each method means.
+The Rust test replays every line through `Asm` and compares the bytes.
 """
 
 from __future__ import annotations

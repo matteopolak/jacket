@@ -16,13 +16,6 @@ macro_rules! simds {
                     $(Simd::$name => $code,)*
                 }
             }
-
-            /// The mnemonic.
-            pub fn name(self) -> &'static str {
-                match self {
-                    $(Simd::$name => $text,)*
-                }
-            }
         }
     };
 }

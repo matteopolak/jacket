@@ -1,10 +1,10 @@
-//! Ours: every `a64::Emit` method, replayed from `fixtures/a64.txt`, writes the bytes `llvm-mc` assembles
-//! and prints the text `Text` is specified to print.
+//! Ours: every `a64::Emit` method, replayed from `fixtures/a64.txt`, writes the bytes `llvm-mc`
+//! assembles for the text in the same row.
 //!
 //! The fixture is made by `tools/generators/asm_fixtures_a64.py`; `--check` fails when it is stale.
 mod a64_common;
 
-use a64_common::{METHODS, encode, hex, method_of, print, unhex};
+use a64_common::{METHODS, encode, hex, method_of, unhex};
 
 const FIXTURE: &str = include_str!("fixtures/a64.txt");
 
@@ -31,25 +31,6 @@ fn every_row_encodes_to_the_assembler_bytes() {
 
         if ours != unhex(bytes) {
             failures.push(format!("{call}: expected {bytes}, got {}", hex(&ours)));
-        }
-    }
-
-    assert!(
-        failures.is_empty(),
-        "{}",
-        failures[..failures.len().min(20)].join("\n")
-    );
-}
-
-#[test]
-fn every_row_prints_the_specified_text() {
-    let mut failures = Vec::new();
-
-    for (call, _, text) in rows() {
-        let ours = print(call);
-
-        if ours != text {
-            failures.push(format!("{call}: expected {text:?}, got {ours:?}"));
         }
     }
 

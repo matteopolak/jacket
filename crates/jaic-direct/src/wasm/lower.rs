@@ -66,8 +66,6 @@ pub struct Extra {
     /// The paths of the files code is written in, which failed checks report, one after another with
     /// a zero after each, and by file number where its path starts.
     pub check_files: Option<(SymId, Vec<u32>)>,
-    /// The names of all of these, for the text emitter.
-    pub names: Vec<(SymId, String)>,
 }
 
 /// What every function of the program shares.
@@ -85,14 +83,6 @@ pub struct Shared<'p> {
 }
 
 impl Shared<'_> {
-    /// Writes the name of `sym` as the text emitter spells it.
-    pub fn name(&self, sym: SymId, out: &mut String) {
-        match self.extra.names.iter().find(|(s, _)| *s == sym) {
-            Some((_, name)) => out.push_str(name),
-            None => self.symbols.write_name(sym, out),
-        }
-    }
-
     /// The symbol a foreign procedure or variable is reached through.
     pub fn foreign(&self, id: jaic::ir::ForeignId) -> SymId {
         self.defined_foreigns

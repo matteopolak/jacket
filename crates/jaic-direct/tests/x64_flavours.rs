@@ -1,6 +1,6 @@
 //! Ours: the x86-64 lowering for Linux, macOS and Windows on one hand-built program: the
-//! assembly text is compared with a snapshot (`tests/snapshots/x64-<os>.s`;
-//! `INSTA_UPDATE=always` rewrites them) and assembled with `clang --target` for each. Linux also runs it.
+//! disassembly is compared with a snapshot (`tests/snapshots/x64-<os>.dis`;
+//! `INSTA_UPDATE=always` rewrites them). Linux also runs it.
 use jaic::ir::{BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Program, Sig, Ty};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use test_support::direct::{Input, Via, build, export_entry, same_as_interp};
@@ -74,7 +74,7 @@ fn sample() -> Program {
 fn snapshot(name: &str, text: &str) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/snapshots")
-        .join(format!("x64-{name}.s"));
+        .join(format!("x64-{name}.dis"));
 
     let update = jacket_config::env::INSTA_UPDATE
         .get()
@@ -99,36 +99,16 @@ fn snapshot(name: &str, text: &str) {
     );
 }
 
-fn assemble(text_path: &std::path::Path, triple: &str) {
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .args(["-c", &format!("--target={triple}")])
-        .arg(text_path)
-        .arg("-o")
-        .arg(text_path.with_extension("o"))
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "clang --target={triple}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
-fn flavour(os: TargetOs, name: &str, triple: &str) {
+fn flavour(os: TargetOs, name: &str) {
     let target = Target::new(os, TargetCpu::X64);
-    let path = build(Input::Program(sample()), target, Via::TextAsm).unwrap();
-    let text = std::fs::read_to_string(&path).unwrap();
+    let path = build(Input::Program(sample()), target, Via::Objects).unwrap();
 
-    assemble(&path, triple);
-    snapshot(name, &text);
+    snapshot(name, &test_support::direct::disassemble(&path).unwrap());
 }
 
 #[test]
 fn linux_matches_its_snapshot() {
-    flavour(TargetOs::Linux, "linux", "x86_64-linux-gnu");
+    flavour(TargetOs::Linux, "linux");
 }
 
 #[test]
@@ -137,20 +117,20 @@ fn linux_matches_its_snapshot() {
     ignore = "runs x86-64 Linux programs: needs an x86-64 Linux host"
 )]
 fn linux_runs() {
-    same_as_interp(Input::Program(sample()), Target::host(), Via::TextAsm);
+    same_as_interp(Input::Program(sample()), Target::host(), Via::Objects);
 }
 
 #[test]
-fn macos_assembles_and_matches_its_snapshot() {
-    flavour(TargetOs::MacOS, "macos", "x86_64-apple-macos11");
+fn macos_matches_its_snapshot() {
+    flavour(TargetOs::MacOS, "macos");
 }
 
 #[test]
 fn windows_probes_its_frame_and_matches_its_snapshot() {
-    flavour(TargetOs::Windows, "windows", "x86_64-pc-windows-msvc");
+    flavour(TargetOs::Windows, "windows");
 
     let text = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/x64-windows.s"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/x64-windows.dis"),
     )
     .unwrap();
 
@@ -165,9 +145,9 @@ fn windows_probes_its_frame_and_matches_its_snapshot() {
 
 /// Windows: the 128-bit multiplication, shifts and product check, fibers and compile-time
 /// `write_string`. rsi and rdi are callee-saved there and never allocated, so code that needs them
-/// saves them; calls reserve the 32 bytes of home space. Assembled for `x86_64-pc-windows-msvc`.
+/// saves them; calls reserve the 32 bytes of home space.
 #[test]
-fn windows_wide_integers_fibers_and_writes_assemble() {
+fn windows_wide_integers_fibers_and_writes() {
     use jaic::ir::{Intrinsic, WideIntArith, WideIntOp};
 
     let mut program = Program::default();
@@ -222,8 +202,8 @@ fn windows_wide_integers_fibers_and_writes_assemble() {
     export_entry(&mut program, main);
 
     let target = Target::new(TargetOs::Windows, TargetCpu::X64);
-    let path = build(Input::Program(program), target, Via::TextAsm).unwrap();
-    let text = std::fs::read_to_string(&path).unwrap();
+    let path = build(Input::Program(program), target, Via::Objects).unwrap();
+    let text = test_support::direct::disassemble(&path).unwrap();
 
     assert_eq!(
         text.matches("pushq\t%rsi").count(),
@@ -233,10 +213,9 @@ fn windows_wide_integers_fibers_and_writes_assemble() {
     assert!(text.matches("pushq\t%rsi").count() >= 3, "{text}");
     // The fiber routines of Microsoft x64 are in the object, and `write` is called.
     assert!(
-        text.contains("jaic_fiber_prepare:") && text.contains("call\twrite"),
+        text.contains("<jaic_fiber_prepare>:") && text.contains("IMAGE_REL_AMD64_REL32\twrite"),
         "{text}"
     );
-    assemble(&path, "x86_64-pc-windows-msvc");
 }
 
 /// What the x86-64 lowering refuses, by name: 128-bit division where the toolchain has no
@@ -268,7 +247,7 @@ fn wide_division_without_the_runtime_routines_is_refused_by_name() {
         let err = build(
             Input::Program(program),
             Target::new(os, TargetCpu::X64),
-            Via::TextAsm,
+            Via::Objects,
         )
         .expect_err("no 128-bit division routine");
 

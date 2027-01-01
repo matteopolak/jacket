@@ -132,7 +132,7 @@ fn opaque(b: &mut Builder, ty: Ty, v: Val) -> Val {
 }
 
 fn status(p: Program) -> Option<i32> {
-    run(Input::Program(p), arm64(), Via::TextAsm)
+    run(Input::Program(p), arm64(), Via::Objects)
         .unwrap_or_else(|e| panic!("{e}"))
         .status
 }
@@ -271,7 +271,7 @@ fn a_warning_reports_its_line_and_file_and_goes_on() {
 
         b.ret(vec![r]);
     });
-    let ran = run(Input::Program(p), arm64(), Via::TextAsm).unwrap_or_else(|e| panic!("{e}"));
+    let ran = run(Input::Program(p), arm64(), Via::Objects).unwrap_or_else(|e| panic!("{e}"));
     let expected =
         CheckReason::CastOverflow as u64 | 0x21 << 8 | 0x43 << 16 | 7 << 32 | u64::from(b'd') << 48;
 

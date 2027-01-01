@@ -5,9 +5,9 @@
 
 use jaic_asm::a64::{
     AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, FloatUnary, Fpr, Gpr, LogicOp, Mem,
-    Neon, Rint, ShiftOp, Size, Text, Width,
+    Neon, Rint, ShiftOp, Size, Width,
 };
-use jaic_asm::{Code, Label, Prec, Product};
+use jaic_asm::{Code, Label, Prec};
 use jaic_object::SymId;
 
 /// Every `Emit` method the rows may call.
@@ -854,32 +854,7 @@ pub(crate) fn encode(call: &str) -> Vec<u8> {
     asm.resolve()
         .unwrap_or_else(|e| panic!("{call}: labels do not resolve: {e}"));
 
-    match asm.product() {
-        Product::Bytes {
-            bytes, ..
-        } => bytes.to_vec(),
-        Product::Text(_) => unreachable!("Asm writes bytes"),
-    }
-}
-
-/// What `Text` prints for `call`, one instruction or label per ` ; `, a tab as a space.
-pub(crate) fn print(call: &str) -> String {
-    let names = |s: SymId, out: &mut String| {
-        use std::fmt::Write;
-
-        let _ = write!(out, "sym{}", s.0);
-    };
-    let mut text = Text::new(&names, 0);
-
-    replay(&mut text, call);
-    let Product::Text(t) = text.product() else {
-        unreachable!("Text prints text")
-    };
-
-    t.lines()
-        .map(|l| l.trim_start_matches('\t').replace('\t', " "))
-        .collect::<Vec<_>>()
-        .join(" ; ")
+    asm.product().bytes.to_vec()
 }
 
 /// The bytes of a hexadecimal string.

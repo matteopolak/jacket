@@ -11,11 +11,6 @@ use jaic_object::{RelocKind, SymId};
 pub struct Label(u32);
 
 impl Label {
-    /// The label made `n`th by a buffer or text emitter.
-    pub(crate) fn new(n: u32) -> Label {
-        Label(n)
-    }
-
     /// The number of this label in its emitter.
     pub fn index(self) -> u32 {
         self.0

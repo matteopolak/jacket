@@ -752,7 +752,6 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_CORPUS_ROOT` | The checkout whose `corpus/upstream` and `stdlib` the corpus sweep parses. | the repository | tests |
 | `JAIC_CORPUS_STAGE` | How far the corpus sweep takes each file. | `parse` | tests |
 | `JAIC_DIGEST_DIR` | The folder `ide_facts_golden::sweep` writes the editor-fact digests of the examples and compiler regressions to, to compare two builds. | unset: the sweep test refuses to run | tests |
-| `JAIC_DIRECT_ASSEMBLER` | A C compiler (`cc`) that `-backend direct` writes assembly text for and assembles each object with, so tests run whole programs through the lowering before the binary encoders exist. | unset: `-backend direct` names the missing encoders | jaic, tests |
 | `JAIC_KEEP_TEST_TMP` | When set, test scratch directories are kept after the test. | unset: scratch directories are removed | tests |
 | `JAIC_PRELUDE_TEST_CHILD` | Marks the child process of the prelude-selection tests, which run themselves again with `JAIC_PRELUDE` set. | unset | tests |
 | `JAIC_REPLACE_BENCH` | A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn. | unset: the measurement skips | tests |

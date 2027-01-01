@@ -1,5 +1,4 @@
-//! arm64 (AArch64): operand types, the [`Emit`] trait, the binary encoder's [`Asm`] and the
-//! assembly printer [`Text`].
+//! arm64 (AArch64): operand types, the [`Emit`] trait and the binary encoder [`Asm`].
 pub use jaic_isa::a64::{
     AddSubOp, Barrier, BitmaskOp, Cond, FArith, FloatUnary, IntSize as Size, LogicOp, MovOp, Neon,
     Rint, ShiftOp, Width,
@@ -10,12 +9,9 @@ use crate::{Label, Prec};
 
 mod asm;
 pub mod block;
-mod neon;
 pub mod table;
-mod text;
 
 pub use asm::Asm;
-pub use text::Text;
 
 /// A general register: 0 to 30 are `x0` to `x30`; 31 is the stack pointer or the zero register,
 /// which the instruction decides (see each method).

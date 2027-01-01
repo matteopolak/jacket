@@ -21,8 +21,8 @@ fn check(p: Program) {
         "these tests run natively on x86-64 Linux"
     );
     // Both allocators: the reference one is the second opinion on every program.
-    same_as_interp(Input::Program(p.clone()), host, Via::TextAsmReference);
-    same_as_interp(Input::Program(p), host, Via::TextAsm);
+    same_as_interp(Input::Program(p.clone()), host, Via::ReferenceObjects);
+    same_as_interp(Input::Program(p), host, Via::Objects);
 }
 
 /// A running checksum of results.
@@ -709,8 +709,8 @@ fn a_short_copy_reads_no_more_than_a_field_at_once() {
             b.ret(vec![zero]);
         });
         let linux = Target::new(TargetOs::Linux, TargetCpu::X64);
-        let text = test_support::direct::build(Input::Program(p), linux, Via::TextAsm).unwrap();
-        let text = std::fs::read_to_string(text).unwrap();
+        let text = test_support::direct::build(Input::Program(p), linux, Via::Objects).unwrap();
+        let text = test_support::direct::disassemble(&text).unwrap();
         let loads = |name: &str| {
             text.lines()
                 .filter_map(|line| line.trim().split_once('\t'))
@@ -904,7 +904,7 @@ fn a_division_by_zero_stops_the_program() {
 
         b.ret(vec![r]);
     });
-    let ran = run(Input::Program(p), Target::host(), Via::TextAsm).unwrap();
+    let ran = run(Input::Program(p), Target::host(), Via::Objects).unwrap();
 
     // A trap is a signal on Unix, and the status of an illegal instruction on Windows.
     let trapped = cfg!(windows).then_some(0xc000_001d_u32 as i32);
@@ -928,8 +928,8 @@ fn a_null_load_is_checked() {
     }
 
     let linux = Target::new(TargetOs::Linux, TargetCpu::X64);
-    let text = test_support::direct::build(Input::Program(p), linux, Via::TextAsm).unwrap();
-    let text = std::fs::read_to_string(text).unwrap();
+    let text = test_support::direct::build(Input::Program(p), linux, Via::Objects).unwrap();
+    let text = test_support::direct::disassemble(&text).unwrap();
 
     assert!(text.contains("cmpq\t$4096,"), "{text}");
     assert!(text.contains("ud2"), "{text}");
@@ -955,7 +955,7 @@ fn an_unsigned_product_check_of_two_large_operands_overflows_cleanly() {
             b.ret(vec![r]);
         })
     };
-    let ran = run(Input::Program(p()), Target::host(), Via::TextAsm).unwrap();
+    let ran = run(Input::Program(p()), Target::host(), Via::Objects).unwrap();
 
     assert_eq!(ran.stdout, "1\n");
     assert_eq!(test_support::direct::interp_output(&p()).unwrap(), "1\n");
@@ -1075,7 +1075,7 @@ fn an_odd_sized_aggregate_is_not_read_past_its_end() {
         });
     }
 
-    let ran = run(Input::Program(p), Target::host(), Via::TextAsm).unwrap();
+    let ran = run(Input::Program(p), Target::host(), Via::Objects).unwrap();
 
     assert_eq!(
         (ran.status, ran.stdout.as_str()),
@@ -1243,9 +1243,9 @@ fn an_x87_result_goes_through_st0() {
         ("minus_one_and_a_half", callee_sig, callee),
         ("main", sig(&[], &[Ty::I64]), main),
     ]);
-    let text = test_support::direct::build(Input::Program(p.clone()), Target::host(), Via::TextAsm)
+    let text = test_support::direct::build(Input::Program(p.clone()), Target::host(), Via::Objects)
         .unwrap();
-    let text = std::fs::read_to_string(text).unwrap();
+    let text = test_support::direct::disassemble(&text).unwrap();
 
     assert!(
         text.contains("fldt\t") && text.contains("fstpt\t"),

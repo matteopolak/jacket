@@ -67,11 +67,11 @@ fn operations_that_need_no_second_instruction_get_none() {
     let host = Target::host();
 
     // Both allocators: the reference one is the second opinion.
-    same_as_interp(Input::Program(p.clone()), host, Via::TextAsmReference);
-    same_as_interp(Input::Program(p.clone()), host, Via::TextAsm);
+    same_as_interp(Input::Program(p.clone()), host, Via::ReferenceObjects);
+    same_as_interp(Input::Program(p.clone()), host, Via::Objects);
     let linux = Target::new(TargetOs::Linux, TargetCpu::X64);
-    let text = test_support::direct::build(Input::Program(p.clone()), linux, Via::TextAsm).unwrap();
-    let text = std::fs::read_to_string(text).unwrap();
+    let text = test_support::direct::build(Input::Program(p.clone()), linux, Via::Objects).unwrap();
+    let text = test_support::direct::disassemble(&text).unwrap();
     // The function with the operations.
     let mix = text.split(".type ").find(|f| f.contains("addl")).unwrap();
     let mix = &mix[..mix.find("\tret").unwrap()];

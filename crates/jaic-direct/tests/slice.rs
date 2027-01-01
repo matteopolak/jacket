@@ -57,7 +57,7 @@ fn check(program: Program) {
         host.cpu == TargetCpu::X64 && host.os == TargetOs::Linux,
         "these tests run natively on x86-64 Linux"
     );
-    same_as_interp(Input::Program(program), linux(), Via::TextAsm);
+    same_as_interp(Input::Program(program), linux(), Via::Objects);
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn what_the_backend_does_not_do_is_refused_by_name() {
     p.module_asm.push("nop".into());
 
     let options = jaic_native::Options::default();
-    let err = jaic_direct::emit_text(&mut p, &options, &std::env::temp_dir().join("never.s"))
+    let err = jaic_direct::emit_objects(&mut p, &options, &std::env::temp_dir().join("never.o"))
         .expect_err("module assembly is not compiled");
 
     assert_eq!(
@@ -374,7 +374,7 @@ fn the_printed_result_is_the_programs() {
 
         b.ret(vec![v]);
     });
-    let ran = test_support::direct::run(Input::Program(p), linux(), Via::TextAsm).unwrap();
+    let ran = test_support::direct::run(Input::Program(p), linux(), Via::Objects).unwrap();
 
     assert_eq!((ran.status, ran.stdout.as_str()), (Some(0), "42\n"));
 }

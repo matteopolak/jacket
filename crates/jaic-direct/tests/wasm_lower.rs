@@ -1,8 +1,6 @@
-//! Ours: hand-built programs through the wasm lowering, as text assembled by LLVM's `clang`,
-//! linked by `wasm-ld` and run by node 24's WASI, on wasm32 and wasm64; each must print what the
-//! interpreter prints. The binary encoder's bodies of each program must be the bytes LLVM's
-//! assembler makes of the text, but for the relocated fields. Then what the wasm lowering
-//! refuses.
+//! Ours: hand-built programs through the wasm lowering and the object writer, linked by `wasm-ld`
+//! and run by node 24's WASI, on wasm32 and wasm64; each must print what the interpreter prints.
+//! Then what the wasm lowering refuses.
 use jaic::ir::{
     AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Func, FuncId, Global, Intrinsic, MathOp,
     Program, Reloc, RelocTarget, Sig, Term, Ty, UnOp,
@@ -72,153 +70,10 @@ fn wasm64() -> Target {
     Target::wasi()
 }
 
-/// Runs the program built by `make` on both widths, and compares the encodings.
+/// Runs the program built by `make` on both widths.
 fn check(make: impl Fn() -> Program) {
     for target in [wasm32(), wasm64()] {
-        same_as_interp(Input::Program(make()), target, Via::TextAsm);
         same_as_interp(Input::Program(make()), target, Via::Objects);
-        same_encoding(&make, target);
-    }
-}
-
-fn uleb(bytes: &[u8], at: &mut usize) -> u64 {
-    let (mut v, mut shift) = (0u64, 0);
-
-    loop {
-        let b = bytes[*at];
-
-        *at += 1;
-        v |= u64::from(b & 0x7f) << shift;
-        shift += 7;
-
-        if b & 0x80 == 0 {
-            return v;
-        }
-    }
-}
-
-/// The function bodies of the code section of a wasm object.
-fn code_bodies(object: &[u8]) -> Vec<Vec<u8>> {
-    let mut at = 8;
-
-    while at < object.len() {
-        let id = object[at];
-
-        at += 1;
-        let size = uleb(object, &mut at) as usize;
-        let end = at + size;
-
-        if id == 10 {
-            let count = uleb(object, &mut at);
-
-            return (0..count)
-                .map(|_| {
-                    let n = uleb(object, &mut at) as usize;
-
-                    at += n;
-                    object[at - n..at].to_vec()
-                })
-                .collect();
-        }
-
-        at = end;
-    }
-
-    panic!("the object has no code section");
-}
-
-/// The binary bodies of `make()` equal LLVM's assembly of its text, relocated fields aside.
-fn same_encoding(make: impl Fn() -> Program, target: Target) {
-    let options = jaic_native::Options {
-        target: Some(target),
-        ..jaic_native::Options::default()
-    };
-    let bodies = jaic_direct::emit_wasm_bodies(&make(), &options).expect("binary bodies");
-    let text = build(Input::Program(make()), target, Via::TextAsm).expect("text");
-    let clang = test_support::toolchain::require_pinned_llvm("clang").expect("LLVM's clang");
-    let object = text.with_extension("o");
-    let triple = if target.memory32 {
-        "--target=wasm32"
-    } else {
-        "--target=wasm64"
-    };
-    let mut assemble = std::process::Command::new(clang);
-
-    assemble.arg(triple);
-
-    if !target.memory32 {
-        // llvm/llvm-project#242985: the wasm64 assembler rejects a 64-bit `call_indirect` index;
-        // drop this once the pinned LLVM has the fix.
-        assemble.arg("-Wa,--no-type-check");
-    }
-
-    let out = assemble
-        .arg("-c")
-        .arg(&text)
-        .arg("-o")
-        .arg(&object)
-        .output()
-        .expect("clang runs");
-
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-
-    let llvm = code_bodies(&std::fs::read(&object).expect("the object"));
-
-    assert_eq!(llvm.len(), bodies.len(), "one body per function");
-
-    // LLVM's code section is not always in definition order: pair each body with an equal one.
-    let mut left = llvm;
-
-    for body in bodies {
-        let wide = !target.memory32;
-        let fields: Vec<(u32, usize)> = body
-            .relocs
-            .iter()
-            .map(|r| {
-                let ptr = matches!(
-                    r.kind,
-                    jaic_object::RelocKind::WasmMemAddrSleb
-                        | jaic_object::RelocKind::WasmTableIndexSleb
-                );
-
-                (
-                    r.at,
-                    if ptr && wide {
-                        10
-                    } else {
-                        5
-                    },
-                )
-            })
-            .collect();
-
-        let masked = |mut b: Vec<u8>| {
-            for &(at, n) in &fields {
-                if let Some(field) = b.get_mut(at as usize..at as usize + n) {
-                    field.fill(0);
-                }
-            }
-
-            b
-        };
-        let ours = masked(body.bytes.clone());
-        let found = left
-            .iter()
-            .position(|theirs| masked(theirs.clone()) == ours);
-
-        match found {
-            Some(i) => {
-                left.remove(i);
-            }
-            None => panic!(
-                "LLVM made no body like ours for {:?}:\nours {ours:02x?}\nllvm's {left:02x?}",
-                body.sym
-            ),
-        }
     }
 }
 
@@ -866,7 +721,7 @@ fn fibers_are_refused() {
 
         b.ret(vec![v]);
     });
-    let err = build(Input::Program(p), wasm64(), Via::TextAsm).unwrap_err();
+    let err = build(Input::Program(p), wasm64(), Via::Objects).unwrap_err();
 
     assert!(
         err.contains("Intrinsic(FiberFree) on wasm") && err.contains("in 'main'"),
@@ -883,7 +738,7 @@ fn the_cycle_counter_is_refused() {
 
         b.ret(vec![v]);
     });
-    let err = build(Input::Program(p), wasm32(), Via::TextAsm).unwrap_err();
+    let err = build(Input::Program(p), wasm32(), Via::Objects).unwrap_err();
 
     assert!(err.contains("Intrinsic(CycleCounter) on wasm"), "{err}");
 }
@@ -905,10 +760,8 @@ fn dynamic_specialize() -> Program {
 #[test]
 fn dynamic_specialize_traps() {
     for target in [wasm32(), wasm64()] {
-        same_encoding(dynamic_specialize, target);
-
         let ran =
-            test_support::direct::run(Input::Program(dynamic_specialize()), target, Via::TextAsm)
+            test_support::direct::run(Input::Program(dynamic_specialize()), target, Via::Objects)
                 .expect("it builds");
 
         assert_eq!(ran.status, Some(134), "{ran:?}");
@@ -970,7 +823,7 @@ fn null_checks_pass_real_addresses() {
 fn a_null_access_traps() {
     for target in [wasm32(), wasm64()] {
         let ran =
-            test_support::direct::run(Input::Program(null_checked(true)), target, Via::TextAsm)
+            test_support::direct::run(Input::Program(null_checked(true)), target, Via::Objects)
                 .expect("it builds");
 
         assert_eq!(ran.status, Some(134), "{ran:?}");
@@ -1137,17 +990,15 @@ fn wasi_call() -> Program {
 #[test]
 fn a_wasi_procedure_is_imported_from_its_module() {
     for target in [wasm32(), wasm64()] {
-        for via in [Via::Objects, Via::TextAsm] {
-            let ran = test_support::direct::run(Input::Program(wasi_call()), target, via)
-                .expect("it builds");
+        let ran = test_support::direct::run(Input::Program(wasi_call()), target, Via::Objects)
+            .expect("it builds");
 
-            // node's WASI gives the module one argument, its path.
-            assert_eq!(
-                (ran.status, ran.stdout.as_str()),
-                (Some(0), "1\n"),
-                "{via:?}: {ran:?}"
-            );
-        }
+        // node's WASI gives the module one argument, its path.
+        assert_eq!(
+            (ran.status, ran.stdout.as_str()),
+            (Some(0), "1\n"),
+            "{ran:?}"
+        );
     }
 }
 

@@ -6,18 +6,17 @@ mod x64_ops;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use jaic_asm::x64::{Alu, Asm, Cond, Emit, Gpr, Mem, Size, Text};
+use jaic_asm::x64::{Alu, Asm, Cond, Emit, Gpr, Mem, Size};
 use jaic_asm::{AsmError, Code, FixupKind, Product};
 use jaic_object::{RelocKind, SymId};
 use x64_ops::{emit_methods, run, split};
 
 const FIXTURE: &str = include_str!("fixtures/x64.txt");
 
-/// One row: the call, the expected hex, the assembly text and the relocations.
+/// One row: the call, the expected hex and the relocations.
 struct Row<'a> {
     call: &'a str,
     hex: &'a str,
-    asm: &'a str,
     relocs: &'a str,
 }
 
@@ -30,13 +29,13 @@ fn rows() -> Vec<Row<'static>> {
             let padded = format!("{rest} ");
             let mut parts = padded.splitn(3, " | ");
             let hex = parts.next().unwrap();
-            let asm = parts.next().expect("asm column");
+
+            parts.next().expect("asm column");
             let relocs = parts.next().expect("relocs column").trim();
 
             Row {
                 call,
                 hex: leak(hex),
-                asm: leak(asm),
                 relocs: leak(relocs),
             }
         })
@@ -55,10 +54,6 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-fn names(s: SymId, out: &mut String) {
-    let _ = write!(out, "sym{}", s.0);
-}
-
 #[test]
 fn every_fixture_row_encodes_to_the_bytes_llvm_mc_made() {
     let mut bad = Vec::new();
@@ -68,13 +63,10 @@ fn every_fixture_row_encodes_to_the_bytes_llvm_mc_made() {
 
         run(&mut a, row.call);
 
-        let Product::Bytes {
+        let Product {
             bytes,
             relocs,
-        } = a.product()
-        else {
-            unreachable!()
-        };
+        } = a.product();
         let ours = relocs
             .iter()
             .map(|r| format!("{}:{:?}:sym{}:{}", r.at, r.kind, r.sym.0, r.addend))
@@ -90,37 +82,6 @@ fn every_fixture_row_encodes_to_the_bytes_llvm_mc_made() {
                 hex(bytes),
                 ours
             ));
-        }
-    }
-
-    assert!(
-        bad.is_empty(),
-        "{} rows differ:\n{}",
-        bad.len(),
-        bad[..bad.len().min(30)].join("\n")
-    );
-}
-
-#[test]
-fn every_fixture_row_prints_the_text_llvm_mc_assembled() {
-    let mut bad = Vec::new();
-
-    for row in rows() {
-        let mut t = Text::new(&names, 0);
-
-        run(&mut t, row.call);
-
-        let Product::Text(text) = t.product() else {
-            unreachable!()
-        };
-        let ours = text
-            .lines()
-            .map(|l| l.trim_start_matches('\t'))
-            .collect::<Vec<_>>()
-            .join("\\n");
-
-        if ours != row.asm {
-            bad.push(format!("{}: want {:?}, got {:?}", row.call, row.asm, ours));
         }
     }
 
@@ -201,12 +162,7 @@ fn the_prologue_is_eleven_bytes_and_the_frame_is_patched() {
     assert_eq!(a.pos(), 11);
     a.patch_frame(token, 48);
 
-    let Product::Bytes {
-        bytes, ..
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    let bytes = a.product().bytes;
 
     assert_eq!(
         bytes,
@@ -239,12 +195,7 @@ fn jumps_are_resolved_with_the_long_form() {
     a.ret();
     a.resolve().unwrap();
 
-    let Product::Bytes {
-        bytes, ..
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    let bytes = a.product().bytes;
 
     assert_eq!(
         bytes,
@@ -263,13 +214,10 @@ fn an_unbound_label_is_reported_and_clear_starts_over() {
     assert_eq!(a.pos(), 0);
     a.ret();
 
-    let Product::Bytes {
+    let Product {
         bytes,
         relocs,
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    } = a.product();
 
     assert_eq!(bytes, [0xc3]);
     assert!(relocs.is_empty());
@@ -284,12 +232,7 @@ fn relocation_addends_follow_the_end_of_the_instruction() {
     a.mov_got(Gpr::RAX, SymId(3));
     a.lea_sym(Gpr::RDX, SymId(4), 16);
 
-    let Product::Bytes {
-        relocs, ..
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    let relocs = a.product().relocs;
     let got: Vec<_> = relocs
         .iter()
         .map(|r| (r.at, r.kind, r.sym.0, r.addend))
@@ -318,12 +261,7 @@ fn registers_that_need_a_sib_or_a_displacement_get_one() {
     a.mov_rm(Size::B8, Gpr::RAX, &Mem::base(Gpr::R13, 0));
     a.mov_rr(Size::B1, Gpr::RSI, Gpr::RDI);
 
-    let Product::Bytes {
-        bytes, ..
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    let bytes = a.product().bytes;
 
     assert_eq!(
         hex(bytes),

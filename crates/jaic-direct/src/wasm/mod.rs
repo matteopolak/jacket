@@ -1,10 +1,8 @@
 //! WebAssembly: a structured-control-flow target that does not use `func::lower` (wasm has no
 //! registers). `cfg.rs` rebuilds loops and blocks from the block graph, `emit.rs` writes the
-//! instructions as bytes or as assembly text, and `lower.rs` turns IR into stack code.
+//! instructions, and `lower.rs` turns IR into stack code.
 //!
-//! [`scan`] is what `check::scan` asks on a wasm target. [`emit_object`] is the product: the
-//! binary encoder into the wasm object writer. [`emit_text`] is the same lowering as LLVM wasm
-//! assembly, which `clang --target=wasm32-wasi -c` assembles (tests compare the two).
+//! [`scan`] is what `check::scan` asks on a wasm target, and [`emit_object`] writes the object.
 //!
 //! What wasm refuses ([`refuses`], [`scan`]): the cycle counter (LLVM's wasm path refuses it
 //! too), fibers (wasm code cannot switch stacks), `#asm` blocks (sema refuses
@@ -33,7 +31,6 @@ pub mod lower;
 pub mod reducible;
 pub mod simd;
 
-use emit::Emit;
 use lower::{Extra, Shared};
 
 /// An `llvm.*` procedure (`#intrinsic "llvm..."`) the wasm lowering writes itself.
@@ -136,17 +133,13 @@ fn declare_extra(
     } else {
         WasmTy::I32
     };
-    let mut names = Vec::new();
-    let mut symbol = |sink: &mut dyn ObjectSink<'_>, name: &str, binding, kind| {
+    let symbol = |sink: &mut dyn ObjectSink<'_>, name: &str, binding, kind| {
         // The C library is Jai code in the module: a routine it defines is that function.
         if let Some(sym) = exported_func(program, symbols, name) {
             return sym;
         }
 
-        let sym = sink.symbol(name, binding, kind);
-
-        names.push((sym, name.to_string()));
-        sym
+        sink.symbol(name, binding, kind)
     };
     let stack_pointer = symbol(sink, "__stack_pointer", Binding::Global, SymKind::Data);
     let table = symbol(
@@ -211,21 +204,16 @@ fn declare_extra(
         libm,
         write_string,
         check_files,
-        names,
     }
 }
 
-/// What one lowered function is.
-enum Done {
-    Text(SymId, String),
-    /// The body, its relocations, and with debug information its record and whether the
-    /// function is visible outside the module.
-    Bytes(
-        SymId,
-        Vec<u8>,
-        Vec<jaic_asm::CodeReloc>,
-        Option<(jaic_dwarf::FuncDebug, bool)>,
-    ),
+/// One function's body and its relocations, and with debug information its record and whether the
+/// function is visible outside the module.
+struct Done {
+    sym: SymId,
+    bytes: Vec<u8>,
+    relocs: Vec<jaic_asm::CodeReloc>,
+    debug: Option<(jaic_dwarf::FuncDebug, bool)>,
 }
 
 /// The symbol of the program's exported function `name`, if it has one.
@@ -332,15 +320,13 @@ fn declare_types(
     types
 }
 
-/// Lowers all of `program` (checked already) into `sink`: symbols, data, and each function as
-/// bytes (`binary`) or assembly text.
+/// Lowers all of `program` (checked already) into `sink`: symbols, data, and each function.
 fn lower_all<'a>(
     program: &mut Program,
     target: Target,
     caps: jaic::ir::Capabilities,
     sink: &mut dyn ObjectSink<'a>,
     names: &'a NameTable,
-    binary: bool,
     debug: Option<&str>,
 ) -> Result<(), Error> {
     let wasm64 = sink.spec().machine == jaic_object::Machine::Wasm64;
@@ -362,8 +348,7 @@ fn lower_all<'a>(
     let funcs = program.take_funcs();
     let units = crate::units::plan_units(&funcs, &program.func_keys);
 
-    // Only the binary path writes debug information.
-    let mut writer = match debug.filter(|_| binary) {
+    let mut writer = match debug {
         Some(producer) => Some(crate::debug::debug_writer(target, producer)?),
         None => None,
     };
@@ -437,8 +422,6 @@ fn lower_all<'a>(
             jaic::pool::units_in_order(
                 units.len(),
                 |u| {
-                    let names = |sym, out: &mut String| shared.name(sym, out);
-                    let mut text = emit::Text::new(&names, wasm64);
                     let mut bin = emit::Bin::new(wasm64);
                     let mut scratch = lower::Scratch::default();
                     let mut out = Vec::with_capacity(units[u].len());
@@ -455,59 +438,52 @@ fn lower_all<'a>(
                             shared.program.soft_float_routines.get(name).copied()
                         });
                         let sym = shared.symbols.func(FuncId(i as u32));
+                        let original = with_debug.then_some(&body);
+                        let parts = lower::compile_debug(
+                            &func,
+                            sym,
+                            shared,
+                            &mut scratch,
+                            &mut bin,
+                            original,
+                        )?;
 
-                        if binary {
-                            let original = with_debug.then_some(&body);
-                            let parts = lower::compile_debug(
-                                &func,
-                                sym,
-                                shared,
-                                &mut scratch,
-                                &mut bin,
-                                original,
-                            )?;
+                        if let Some(started) = started {
+                            crate::units::record_slow(started, &body);
+                        }
 
-                            if let Some(started) = started {
-                                crate::units::record_slow(started, &body);
-                            }
+                        let debug = parts.map(|p| {
+                            let record = jaic_dwarf::FuncDebug {
+                                index: i,
+                                name: body.display_name().to_string(),
+                                first_line: crate::units::entry_line(&body),
+                                locs: p.locs,
+                                ranges: p.ranges,
+                                vars: p.vars,
+                                size: p.size,
+                                frame_size: p.frame_size,
+                                frame_local: p.frame_local,
+                            };
 
-                            let debug = parts.map(|p| {
-                                let record = jaic_dwarf::FuncDebug {
-                                    index: i,
-                                    name: body.display_name().to_string(),
-                                    first_line: crate::units::entry_line(&body),
-                                    locs: p.locs,
-                                    ranges: p.ranges,
-                                    vars: p.vars,
-                                    size: p.size,
-                                    frame_size: p.frame_size,
-                                    frame_local: p.frame_local,
-                                };
+                            (record, exported(shared.program, &body))
+                        });
 
-                                (record, exported(shared.program, &body))
-                            });
+                        out.push(Done {
+                            sym,
+                            bytes: bin.bytes().to_vec(),
+                            relocs: bin.relocs().to_vec(),
+                            debug,
+                        });
 
-                            out.push(Done::Bytes(
-                                sym,
-                                bin.bytes().to_vec(),
-                                bin.relocs().to_vec(),
-                                debug,
-                            ));
+                        if with_debug {
+                            // The debug information reads the function's name, file and
+                            // variables afterwards.
+                            let mut kept = body;
 
-                            if with_debug {
-                                // The debug information reads the function's name, file and
-                                // variables afterwards.
-                                let mut kept = body;
-
-                                kept.release_body();
-                                *bodies[i]
-                                    .lock()
-                                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                                    Some(kept);
-                            }
-                        } else {
-                            lower::compile(&func, sym, shared, &mut scratch, &mut text)?;
-                            out.push(Done::Text(sym, text.text().to_string()));
+                            kept.release_body();
+                            *bodies[i]
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(kept);
                         }
                     }
 
@@ -516,33 +492,23 @@ fn lower_all<'a>(
                 },
                 |done: Result<Vec<Done>, Error>| {
                     for d in done? {
-                        match d {
-                            Done::Text(sym, text) => {
-                                let at = sink.raw(section, &text).map_err(Error::from)?;
+                        let at = sink.append(section, &d.bytes, 1);
 
-                                sink.define(sym, section, at, 1);
-                            }
-                            Done::Bytes(sym, bytes, relocs, debug) => {
-                                let at = sink.append(section, &bytes, 1);
+                        sink.define(d.sym, section, at, d.bytes.len() as u64);
 
-                                sink.define(sym, section, at, bytes.len() as u64);
+                        for r in d.relocs {
+                            sink.reloc(
+                                section,
+                                at + u64::from(r.at),
+                                r.kind,
+                                RelocTarget::Sym(r.sym),
+                                r.addend,
+                            );
+                        }
 
-                                for r in relocs {
-                                    sink.reloc(
-                                        section,
-                                        at + u64::from(r.at),
-                                        r.kind,
-                                        RelocTarget::Sym(r.sym),
-                                        r.addend,
-                                    );
-                                }
-
-                                if let (Some(writer), Some((record, external))) =
-                                    (writer.as_mut(), debug)
-                                {
-                                    writer.function(sym, external, record);
-                                }
-                            }
+                        if let (Some(writer), Some((record, external))) = (writer.as_mut(), d.debug)
+                        {
+                            writer.function(d.sym, external, record);
                         }
                     }
 
@@ -573,25 +539,6 @@ fn lower_all<'a>(
             .map_err(Error::Failed)?;
     }
 
-    Ok(())
-}
-
-/// Compiles `program` (checked already) to wasm assembly text at `path`.
-///
-/// # Errors
-/// An object error, or a function the structuring could not handle.
-pub fn emit_text(
-    program: &mut Program,
-    target: Target,
-    spec: jaic_object::ObjectSpec,
-    caps: jaic::ir::Capabilities,
-    path: &std::path::Path,
-) -> Result<(), Error> {
-    let names = NameTable::of(program);
-    let mut sink = jaic_object::text::AsmSink::new(spec);
-
-    lower_all(program, target, caps, &mut sink, &names, false, None)?;
-    std::fs::write(path, sink.text())?;
     Ok(())
 }
 
@@ -631,85 +578,7 @@ pub fn emit_object(
 
     let mut sink = jaic_object::create(spec, scratch)?;
 
-    lower_all(program, target, caps, &mut *sink, &names, true, debug)?;
+    lower_all(program, target, caps, &mut *sink, &names, debug)?;
     stages::time(Stage::Unit, || sink.finish(path))?;
     Ok(())
-}
-
-/// One function's binary body (see [`emit::Bin`]).
-pub struct Body {
-    pub sym: SymId,
-    /// The locals, the code and the final `end`, without the size.
-    pub bytes: Vec<u8>,
-    pub relocs: Vec<jaic_asm::CodeReloc>,
-}
-
-/// Lowers every function of `program` (checked already) to binary bodies, in function order,
-/// with the symbols a text sink for `spec` numbers. Tests compare them with the text path
-/// assembled by LLVM.
-///
-/// # Errors
-/// A function the structuring could not handle.
-pub fn emit_bodies(
-    program: &Program,
-    target: Target,
-    spec: jaic_object::ObjectSpec,
-    caps: jaic::ir::Capabilities,
-) -> Result<Vec<Body>, Error> {
-    let wasm64 = spec.machine == jaic_object::Machine::Wasm64;
-    let names = NameTable::of(program);
-    let mut sink = jaic_object::text::AsmSink::new(spec);
-    let symbols = Symbols::declare(&mut sink, program, &names, target);
-    let extra = declare_extra(&mut sink, program, &symbols, wasm64);
-    let mut shared = Shared {
-        program,
-        symbols: &symbols,
-        layout: target.data_layout(),
-        wasm64,
-        extra,
-        types: Vec::new(),
-        defined_foreigns: Vec::new(),
-    };
-
-    shared.defined_foreigns = defined_foreigns(&shared, &program.funcs, target);
-
-    shared.types = declare_types(&mut sink, &shared, &program.funcs);
-
-    let mut bin = emit::Bin::new(wasm64);
-    let mut scratch = lower::Scratch::default();
-    let mut out = Vec::new();
-
-    for (i, f) in program.funcs.iter().enumerate() {
-        let Some(f) = f else {
-            continue;
-        };
-        let func = jaic::ir::legalize_func(f, caps, true, &|name| {
-            program.soft_float_routines.get(name).copied()
-        });
-        let sym = symbols.func(FuncId(i as u32));
-
-        lower::compile(&func, sym, &shared, &mut scratch, &mut bin)?;
-        out.push(Body {
-            sym,
-            bytes: bin.bytes().to_vec(),
-            relocs: bin.relocs().to_vec(),
-        });
-    }
-
-    Ok(out)
-}
-
-/// Compiles `func` to a binary function body with `e`: the entry the binary path takes once the
-/// wasm object writer exists. The same as the text path, through [`emit::Bin`].
-///
-/// # Errors
-/// A function the structuring could not handle.
-pub fn compile<E: Emit>(
-    func: &Func,
-    sym: jaic_object::SymId,
-    shared: &Shared<'_>,
-    scratch: &mut lower::Scratch,
-    e: &mut E,
-) -> Result<(), Error> {
-    lower::compile(func, sym, shared, scratch, e)
 }

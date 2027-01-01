@@ -7,7 +7,6 @@
 //! ```text
 //! cargo test --release -p jaic-direct --test codegen_cost --no-run
 //! valgrind --tool=callgrind <test binary> --ignored --exact synthetic_program_built
-//! valgrind --tool=callgrind <test binary> --ignored --exact synthetic_program_lowered
 //! valgrind --tool=callgrind <test binary> --ignored --exact synthetic_program_lowered_to_objects
 //! valgrind --tool=callgrind <test binary> --ignored --exact synthetic_program_lowered_to_arm64_objects
 //! ```
@@ -153,7 +152,8 @@ fn lower(choice: Choice) -> usize {
         ..jaic_native::Options::default()
     };
 
-    jaic_direct::emit_text_with(&mut program, &options, &dir.path().join("p.s"), choice).unwrap();
+    jaic_direct::emit_objects_with(&mut program, &options, &dir.path().join("p.o"), choice)
+        .unwrap();
     insts
 }
 
@@ -222,12 +222,6 @@ fn synthetic_program_built() {
         "{insts} IR instructions in {} functions",
         program.funcs.len()
     );
-}
-
-#[test]
-#[ignore = "a measurement; see the file's comment"]
-fn synthetic_program_lowered() {
-    eprintln!("{} IR instructions", lower(Choice::Greedy));
 }
 
 #[test]

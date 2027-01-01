@@ -10,7 +10,7 @@
 //! information, the source positions with the files as paths and where the variables live. The
 //! bytes put in the object are those a lowering would have made.
 //!
-//! Only the binary path keeps functions; assembly text and wasm are lowered every time.
+//! wasm is lowered every time.
 use std::hash::Hash;
 use std::sync::{Arc, OnceLock};
 

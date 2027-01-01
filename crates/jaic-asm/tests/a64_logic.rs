@@ -398,13 +398,10 @@ fn relocs(f: impl FnOnce(&mut Asm)) -> (Vec<u8>, Vec<CodeReloc>) {
 
     a.nop();
     f(&mut a);
-    let Product::Bytes {
+    let Product {
         bytes,
         relocs,
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    } = a.product();
 
     (bytes.to_vec(), relocs.to_vec())
 }
@@ -522,13 +519,10 @@ fn clear_starts_the_next_function_over() {
     a.bind(l);
     a.resolve().unwrap();
 
-    let Product::Bytes {
+    let Product {
         bytes,
         relocs,
-    } = a.product()
-    else {
-        unreachable!()
-    };
+    } = a.product();
 
     assert_eq!(bytes, 0x1400_0001u32.to_le_bytes());
     assert!(relocs.is_empty());

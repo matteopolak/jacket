@@ -764,7 +764,7 @@ fn values_read_back_folded() {
 
 /// The variants' program: global data, a variadic call, aggregates on the stack and a jump
 /// table, built for `os` and checked as a snapshot and by `clang --target=triple`.
-fn variant(os: TargetOs, triple: &str, name: &str) {
+fn variant(os: TargetOs, name: &str) {
     let mut p = snprintf_program();
     let agg = args_program(vec![
         (Ty::Ptr, Some(pair())),
@@ -825,28 +825,11 @@ fn variant(os: TargetOs, triple: &str, name: &str) {
     }
 
     let target = Target::new(os, TargetCpu::Arm64);
-    let s = test_support::direct::build(Input::Program(p), target, Via::TextAsm)
+    let s = test_support::direct::build(Input::Program(p), target, Via::Objects)
         .unwrap_or_else(|e| panic!("{e}"));
-    let text = std::fs::read_to_string(&s).unwrap();
+    let text = test_support::direct::disassemble(&s).unwrap();
 
     test_support::assert_snapshot!(name, text);
-
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .arg(format!("--target={triple}"))
-        .arg("-c")
-        .arg(&s)
-        .arg("-o")
-        .arg(s.with_extension("o"))
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "clang --target={triple} rejected the text:\n{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
 }
 
 /// Moves the direct calls of `f` (to functions of its own program) to start at `base`.
@@ -864,16 +847,12 @@ fn remap_calls(f: &mut jaic::ir::Func, base: u32) {
 
 #[test]
 fn the_apple_variant_packs_the_stack_and_assembles() {
-    variant(TargetOs::MacOS, "arm64-apple-macos11", "apple_calls");
+    variant(TargetOs::MacOS, "apple_calls");
 }
 
 #[test]
 fn the_windows_variant_passes_variadic_floats_in_x_registers_and_assembles() {
-    variant(
-        TargetOs::Windows,
-        "aarch64-pc-windows-msvc",
-        "windows_calls",
-    );
+    variant(TargetOs::Windows, "windows_calls");
 }
 
 /// `mmap` two pages and make the second inaccessible: an aggregate placed to end at the first
@@ -1046,33 +1025,17 @@ fn a_variadic_definition_binds_its_fixed_parameters() {
 fn a_windows_variadic_definition_takes_its_float_from_an_x_register() {
     let target = Target::new(TargetOs::Windows, TargetCpu::Arm64);
     let s =
-        test_support::direct::build(Input::Program(variadic_definition()), target, Via::TextAsm)
+        test_support::direct::build(Input::Program(variadic_definition()), target, Via::Objects)
             .unwrap_or_else(|e| panic!("{e}"));
-    let text = std::fs::read_to_string(&s).unwrap();
+    let text = test_support::direct::disassemble(&s).unwrap();
     // `sumv` receives the float in x1 (Windows passes every argument of a variadic procedure
     // in integer registers) and `main` passes it there.
     let sumv = &text[text.find("sumv").unwrap()..];
 
     assert!(
         sumv.lines()
-            .any(|l| l.starts_with("\tfmov\td") && l.ends_with(", x1")),
+            .any(|l| l.trim_start().starts_with("fmov\td") && l.ends_with(", x1")),
         "{text}"
-    );
-
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .args(["--target=aarch64-pc-windows-msvc", "-c"])
-        .arg(&s)
-        .arg("-o")
-        .arg(s.with_extension("o"))
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
     );
 }
 
@@ -1116,41 +1079,24 @@ fn windows_reaches_foreign_variables_through_imp_and_probes_big_frames() {
         )],
     );
     let target = Target::new(TargetOs::Windows, TargetCpu::Arm64);
-    let s = test_support::direct::build(Input::Program(p), target, Via::TextAsm)
+    let s = test_support::direct::build(Input::Program(p), target, Via::Objects)
         .unwrap_or_else(|e| panic!("{e}"));
-    let text = std::fs::read_to_string(&s).unwrap();
-
-    assert!(text.contains("adrp\tx9, __imp__environ"), "{text}");
+    let text = test_support::direct::disassemble(&s).unwrap();
     // A load per page of the frame, from the top down.
     let probes = text
         .lines()
-        .filter(|l| l.starts_with("\tldr\tx17, [x16"))
+        .filter(|l| l.trim_start().starts_with("ldr\tx17, [x16"))
         .count();
 
     assert!(probes >= 5, "{text}");
 
-    let clang = test_support::toolchain::find("clang")
-        .expect("`clang` is needed and not installed (install it, e.g. `apt-get install clang`)");
-    let out = std::process::Command::new(clang)
-        .args(["--target=aarch64-pc-windows-msvc", "-c"])
-        .arg(&s)
-        .arg("-o")
-        .arg(s.with_extension("o"))
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
 
     // Read back: the object's relocations name the import pointer.
     let relocs = std::process::Command::new(
         jacket_config::llvm::tool("llvm-readobj").unwrap_or_else(|e| panic!("{e}")),
     )
     .arg("--relocations")
-    .arg(s.with_extension("o"))
+    .arg(&s)
     .output()
     .expect("the LLVM tool could not run");
     let relocs = String::from_utf8_lossy(&relocs.stdout);
@@ -1188,7 +1134,7 @@ fn x86_64_stages_aggregates_with_short_tails() {
             .collect(),
     );
 
-    for via in [Via::TextAsm, Via::TextAsmReference] {
+    for via in [Via::Objects, Via::ReferenceObjects] {
         test_support::direct::same_as_interp(
             Input::Program(p.clone()),
             Target::new(TargetOs::Linux, TargetCpu::X64),
@@ -1209,7 +1155,7 @@ fn x86_64_stages_many_aggregates_in_pieces() {
     let many = |n: usize, p: (Ty, Option<AggLayout>)| std::iter::repeat_n(p, n);
     let p = args_program(many(16, (Ty::Ptr, Some(three()))).collect());
 
-    for via in [Via::TextAsm, Via::TextAsmReference] {
+    for via in [Via::Objects, Via::ReferenceObjects] {
         test_support::direct::same_as_interp(
             Input::Program(p.clone()),
             Target::new(TargetOs::Linux, TargetCpu::X64),

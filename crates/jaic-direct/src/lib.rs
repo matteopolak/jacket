@@ -1,10 +1,9 @@
 //! `-backend direct`: jaic IR to machine code in one pass, with no code generator library.
 //!
 //! A function is lowered by [`func::lower::lower_func`] through a [`func::lower::TargetLower`]
-//! (`x64`, `a64`) written once over the emitter traits of `jaic-asm`, so the same lowering
-//! produces assembly text (for tests) and machine code. [`emit_text`] writes the text for x86-64
-//! System V, arm64 and wasm. [`emit_objects`] compiles x86-64, arm64 and wasm through the binary
-//! encoders and the object writers, with unwind tables and debug information.
+//! (`x64`, `a64`), which writes each instruction as bytes through the emitter traits of `jaic-asm`.
+//! [`emit_objects`] compiles x86-64, arm64 and wasm through those encoders and the object writers,
+//! with unwind tables and debug information.
 //!
 //! `direct` writes the unoptimized builds that name no code generator; an optimized build uses it
 //! by name only. It is never the fallback of another backend. A build `-backend direct`
@@ -29,12 +28,11 @@
 //!
 //! | Crate | What it holds |
 //! | --- | --- |
-//! | `jaic-object` | `ObjectSink`, the symbol, section and relocation types, the ELF, Mach-O, COFF and wasm writers (`create`), the unwind-table writers (`unwind_writer`, from one `FrameDesc` per function), and `text::AsmSink`, which writes assembly text for tests. |
-//! | `jaic-asm` | `CodeBuf` (bytes, labels, patching), the `Code` supertrait, the `x64::Emit` and `a64::Emit` traits with their operand types, the binary encoders `x64::Asm` and `a64::Asm`, and `Text` for both. |
+//! | `jaic-object` | `ObjectSink`, the symbol, section and relocation types, the ELF, Mach-O, COFF and wasm writers (`create`), the unwind-table writers (`unwind_writer`, from one `FrameDesc` per function), and `text::AsmSink`, which writes an object as assembly text so tests can check the writers against clang. |
+//! | `jaic-asm` | `CodeBuf` (bytes, labels, patching), the `Code` supertrait, the `x64::Emit` and `a64::Emit` traits with their operand types, and the encoders `x64::Asm` and `a64::Asm`. |
 //! | `jaic-codeview` | `CodeView` records from the same function descriptions DWARF uses. |
 //! | `jaic-direct` | `check` (what is refused, found before anything is released), `units` (tasks, one arena per task), `symbols`, `data`, `reg`, `func/*` (analysis, frame, the two allocators, calls, null checks, the lowering loop), `abi/*` (System V, Microsoft x64, AAPCS64 with its Apple and Windows variants, wasm), `x64/`, `a64/` and `wasm/` (the lowerings), `debug/` (the DWARF and `CodeView` writers). |
 //!
-//! Lowering is generic over the emitter, so the same code writes text (tests) and bytes (product).
 //! Which instruction an operation is (integer, float, compare, math function, conversion, lanes
 //! of a vector, atomic access) is one table per target, `x64/select.rs` and `a64/select.rs`. An
 //! entry that is not one instruction is a named outcome there, which the code beside it writes
@@ -46,8 +44,8 @@
 //!
 //! A build with a cache folder (`-cache`, or `jacket`'s) keeps each x86-64 and arm64 function's
 //! code and lowers only what changed (`cache.rs`, which says what a key holds). The object is the
-//! one a build that lowers everything writes (`tests/function_cache.rs`). wasm and assembly text
-//! are lowered every time.
+//! one a build that lowers everything writes (`tests/function_cache.rs`). wasm is lowered every
+//! time.
 //!
 //! ## Targets
 //!
@@ -69,7 +67,7 @@
 //! and every prologue is the same. The moves it asks a target for (`Moves`) may come between the
 //! target's own instructions, so they never touch the target's scratch registers. The reference
 //! allocator (`func/reference.rs`) keeps every value in an 8-byte home and loads it for each use; it is
-//! slow by design; it is the second allocator the tests compare against (`emit_text_with`, `Via::TextAsmReference`).
+//! slow by design; it is the second allocator the tests compare against (`emit_objects_with`, `Via::ReferenceObjects`).
 //!
 //! A register handed to an instruction is held until the instruction ends, so a call holds its
 //! argument registers. On arm64 everything else a call passes goes through scratch registers
@@ -82,7 +80,7 @@
 //!   the C driver's assembler or read the object back with the `object` crate, as
 //!   `crates/jaic-object/tests/asm_sink.rs` does for `AsmSink`.
 //! - **Lowering** is tested with hand-built `ir::Program`s through
-//!   `test_support::direct::same_as_interp(Input::Program(p), target, Via::TextAsm)`: the program
+//!   `test_support::direct::same_as_interp(Input::Program(p), target, Via::Objects)`: the program
 //!   is built with `ir::Builder`, its entry function is exported as `jaic_main`, and the native result
 //!   is compared with the interpreter's. `crates/jaic-direct/tests/slice.rs` has the pattern.
 //! - **The allocator** is tested on hand-built and random functions with a recording `Moves` whose
@@ -92,9 +90,10 @@
 //!   counting code generation instructions with callgrind.
 //! - **Targets this host cannot run** use `test_support::direct::build` and read-back checks; their run
 //!   tests are the same functions on a host that can. A missing tool is an `Err` with the install
-//!   command, never a skip. Runners: native; arm64 Linux from an x86-64 Linux host through `qemu-aarch64 -L /usr/aarch64-linux-gnu`, linked with `aarch64-linux-gnu-gcc` (Debian: `qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`; a missing piece is an error with that hint, never a fall back); `tools/wasi_run.ts` (Node) for wasm. A test that runs x86-64 or arm64 Linux output is ignored on a host that cannot run it (`cfg_attr(..., ignore = "...")`, shown as skipped; `--run-ignored all` forces it, and `run` then says which host it needs). LLVM tools (`clang`, `wasm-ld`) are found the way `jaic` finds them, and a missing one is an error with the install command, and assembly text is assembled with an explicit `--target`.
-//! - `Via::Objects` is the product path (binary encoders and object writers); `same_as_interp` runs a
-//!   hand-built program through the text path and through it. Whole Jai programs run through
+//!   command, never a skip. Runners: native; arm64 Linux from an x86-64 Linux host through `qemu-aarch64 -L /usr/aarch64-linux-gnu`, linked with `aarch64-linux-gnu-gcc` (Debian: `qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`; a missing piece is an error with that hint, never a fall back); `tools/wasi_run.ts` (Node) for wasm. A test that runs x86-64 or arm64 Linux output is ignored on a host that cannot run it (`cfg_attr(..., ignore = "...")`, shown as skipped; `--run-ignored all` forces it, and `run` then says which host it needs). LLVM tools (`clang`, `wasm-ld`) are found the way `jaic` finds them, and a missing one is an error with the install command.
+//! - `Via::Objects` is the product path; `Via::ReferenceObjects` is the same with the reference
+//!   allocator. Tests that look at instructions read the object's disassembly
+//!   (`test_support::direct::disassemble`, LLVM's `llvm-objdump`). Whole Jai programs run through
 //!   `crates/jaic-direct/tests/{x64,a64,wasm}_programs.rs` (a sample, and an ignored test over every
 //!   corpus, regression and semantics program) against LLVM's build, and
 //!   `tools/differential/jaic_diff.py --backends native,native-direct` compares outputs.
@@ -129,14 +128,11 @@
 //! ## Windows and macOS objects
 //!
 //! Neither runs on a Linux host, so `crates/jaic-cli/tests/native/direct_foreign_objects.rs` reads
-//! them back: every corpus program is built for `x86_64-pc-windows-msvc` and `x86_64-apple-darwin`
-//! through the binary path and through assembly text that clang's assembler (llvm-mc) turns into an
-//! object. llvm-objdump decodes every instruction and the instruction streams must be equal
-//! (branch targets and rip displacements aside: llvm-mc relaxes branches); the relocations against
-//! undefined symbols must be llvm-mc's, and every relocation kind one the linker takes; the Windows
-//! object links with `lld-link` against an import library made from its undefined symbols, with a
-//! thunk per imported function and, for every function, unwind codes that are its prologue as
-//! llvm-objdump decodes it; the macOS object links with `ld64.lld`, and every function's compact
+//! them back: every corpus program is built for `x86_64-pc-windows-msvc` and `x86_64-apple-darwin`.
+//! llvm-objdump decodes every instruction; every relocation kind is one the linker takes; the
+//! Windows object links with `lld-link` against an import library made from its undefined symbols,
+//! with a thunk per imported function and, for every function, unwind codes that are its prologue
+//! as llvm-objdump decodes it; the macOS object links with `ld64.lld`, and every function's compact
 //! unwind entry is an `rbp` frame over a `push rbp; mov rbp, rsp` prologue.
 //!
 //! On a real machine, one command runs what cannot run here:
@@ -396,66 +392,7 @@ fn prepare_mut(program: &mut Program, options: &Options) -> Result<Target, Error
     Ok(target)
 }
 
-/// Everything before code is made: the options and the program are checked, so `program` is
-/// whole for another backend when this one refuses.
-fn prepare(program: &Program, options: &Options) -> Result<Target, Error> {
-    check::check_options(options)?;
-
-    let target = target_of(options);
-
-    check::scan(program, target, &CAPABILITIES)?;
-    Ok(target)
-}
-
-/// Compiles `program` to assembly text at `path`, through `Text` and `AsmSink`: x86-64 System V,
-/// arm64, or wasm (see [`wasm::emit_text`]). For tests: the C driver assembles and links it.
-///
-/// # Errors
-/// [`Error::Unsupported`] before anything is released when the build needs what this backend
-/// does not compile; `program` is then whole, for another backend.
-pub fn emit_text(program: &mut Program, options: &Options, path: &Path) -> Result<(), Error> {
-    emit_text_with(program, options, path, func::alloc::Choice::Greedy)
-}
-
-/// [`emit_text`] on the register allocator `allocator`: tests compare the reference allocator's
-/// programs with the real one's.
-///
-/// # Errors
-/// As [`emit_text`].
-pub fn emit_text_with(
-    program: &mut Program,
-    options: &Options,
-    path: &Path,
-    allocator: func::alloc::Choice,
-) -> Result<(), Error> {
-    let target = prepare_mut(program, options)?;
-    let spec = object_spec(target, options)?;
-
-    if target.cpu == TargetCpu::Wasm {
-        return wasm::emit_text(program, target, spec, CAPABILITIES, path);
-    }
-
-    let text = compile_text(program, target, spec, allocator)?;
-
-    std::fs::write(path, text)?;
-    Ok(())
-}
-
-/// The x86-64 or arm64 assembly text of `program`, already checked for `target`.
-fn compile_text(
-    program: &mut Program,
-    target: Target,
-    spec: jaic_object::ObjectSpec,
-    allocator: func::alloc::Choice,
-) -> Result<String, Error> {
-    let names = symbols::NameTable::of(program);
-    let mut sink = jaic_object::text::AsmSink::new(spec);
-
-    lower_into(program, &names, target, &mut sink, allocator, None)?;
-    Ok(sink.text())
-}
-
-/// What only the binary path does.
+/// What a build adds to the code.
 struct Binary<'p> {
     /// The producer of the debug information, when the build has it.
     debug_info: Option<&'p str>,
@@ -464,15 +401,15 @@ struct Binary<'p> {
 }
 
 /// Lowers `program` (already checked for the x86-64 or arm64 `target`) into `sink`: the symbols,
-/// the data, then every function through the text emitters or, with `binary`, the binary
-/// encoders. Returns the frame of each function, with its unwind rows where they were made.
+/// the data, then every function. Returns the frame of each function, with its unwind rows where
+/// they were made.
 fn lower_into<'a>(
     program: &mut Program,
     names: &'a symbols::NameTable,
     target: Target,
     sink: &mut dyn jaic_object::ObjectSink<'a>,
     allocator: func::alloc::Choice,
-    binary: Option<Binary<'_>>,
+    binary: Binary<'_>,
 ) -> Result<Vec<jaic_object::FrameRows>, Error> {
     // Calls look signatures up after the bodies are taken: keep each one.
     for (i, f) in program.funcs.iter().enumerate() {
@@ -487,10 +424,9 @@ fn lower_into<'a>(
         symbols::Symbols::declare(sink, program, names, target)
     });
     let arch = target.arch().expect("`prepare` checked the architecture");
-    let debug_info = binary.as_ref().and_then(|b| b.debug_info);
-    let is_binary = binary.is_some();
+    let debug_info = binary.debug_info;
     // Made while the program still has its functions and globals, which its keys name.
-    let cache = binary.and_then(|b| b.store).map(|store| {
+    let cache = binary.store.map(|store| {
         cache::CodeCache::new(
             store,
             program,
@@ -502,7 +438,6 @@ fn lower_into<'a>(
     });
     let funcs = program.take_funcs();
     let units = units::plan_units(&funcs, &program.func_keys);
-    // Only the binary path writes debug information.
     let mut writer = match debug_info {
         Some(producer) => Some(debug::debug_writer(target, producer)?),
         None => None,
@@ -512,7 +447,7 @@ fn lower_into<'a>(
 
     data::define_data(sink, program, &symbols)?;
 
-    if is_binary && sink.spec().format == jaic_object::Format::Coff {
+    if sink.spec().format == jaic_object::Format::Coff {
         data::define_exports(sink, &target.dll_exports(&funcs, &program.globals, false));
     }
 
@@ -532,13 +467,7 @@ fn lower_into<'a>(
         cache: cache.as_ref(),
     };
 
-    let frames = if is_binary {
-        units::compile_bin(&env, &bodies, &units, CAPABILITIES, sink, writer.as_mut())?
-    } else if target.cpu == TargetCpu::Arm64 {
-        units::compile_a64_text(&env, &bodies, &units, CAPABILITIES, sink)?
-    } else {
-        units::compile_x64_text(&env, &bodies, &units, CAPABILITIES, sink)?
-    };
+    let frames = units::compile_bin(&env, &bodies, &units, CAPABILITIES, sink, writer.as_mut())?;
 
     // Only now is it known which files' checks were lowered.
     data::define_file_names(sink, env.program, &symbols);
@@ -579,6 +508,7 @@ fn compile_binary(
     path: &Path,
     scratch: &Path,
     options: &Options,
+    allocator: func::alloc::Choice,
 ) -> Result<(), Error> {
     std::fs::create_dir_all(scratch)?;
 
@@ -590,11 +520,16 @@ fn compile_binary(
         &names,
         target,
         &mut *sink,
-        func::alloc::Choice::Greedy,
-        Some(Binary {
+        allocator,
+        Binary {
             debug_info: options.debug_info.then_some(PRODUCER),
-            store: options.code_store.clone(),
-        }),
+            // The cache is for the product's builds: its entries are not compared with the
+            // reference allocator's.
+            store: options
+                .code_store
+                .clone()
+                .filter(|_| allocator == func::alloc::Choice::Greedy),
+        },
     )?;
 
     if let Some(mut unwind) = unwind {
@@ -611,52 +546,6 @@ fn compile_binary(
 
 /// The `DW_AT_producer` of the debug information.
 const PRODUCER: &str = "jaic (direct)";
-
-/// The environment variable (`jacket_config::env::DIRECT_ASSEMBLER`) that makes
-/// [`emit_objects`] write assembly text and assemble it with the C compiler it names (`cc`):
-/// the test seam that runs whole Jai programs through the lowering until the binary encoders
-/// land.
-pub const ASSEMBLER_VAR: &str = jacket_config::env::DIRECT_ASSEMBLER.name;
-
-/// Assembles `text` into the object `path` with `cc`.
-fn assemble(cc: &str, text: &str, path: &Path) -> Result<(), Error> {
-    let source = path.with_extension("s");
-
-    std::fs::write(&source, text)?;
-
-    let out = std::process::Command::new(cc)
-        .arg("-c")
-        .arg(&source)
-        .arg("-o")
-        .arg(path)
-        .output()
-        .map_err(|e| Error::Failed(format!("{cc}: {e}")))?;
-
-    if !out.status.success() {
-        return Err(Error::Failed(format!(
-            "{cc} could not assemble {}: {}",
-            source.display(),
-            String::from_utf8_lossy(&out.stderr)
-        )));
-    }
-
-    Ok(())
-}
-
-/// The binary wasm function bodies of `program` (see [`wasm::emit_bodies`]): the binary path
-/// before a wasm object writer exists, for tests.
-///
-/// # Errors
-/// What [`emit_text`] refuses; a target that is not wasm.
-pub fn emit_wasm_bodies(program: &Program, options: &Options) -> Result<Vec<wasm::Body>, Error> {
-    let target = prepare(program, options)?;
-
-    if target.cpu != TargetCpu::Wasm {
-        return Err(Error::Failed("binary bodies are for wasm targets".into()));
-    }
-
-    wasm::emit_bodies(program, target, object_spec(target, options)?, CAPABILITIES)
-}
 
 /// A build the checks passed: what [`emit_checked`] writes. Every refusal has been made by
 /// then, so nothing after it sends the build to another code generator.
@@ -692,6 +581,22 @@ pub fn emit_objects(
     emit_checked(program, &checked, options, path)
 }
 
+/// [`emit_objects`] on the register allocator `allocator`: tests compare the reference
+/// allocator's programs with the real one's.
+///
+/// # Errors
+/// As [`emit_objects`].
+pub fn emit_objects_with(
+    program: &mut Program,
+    options: &Options,
+    path: &Path,
+    allocator: func::alloc::Choice,
+) -> Result<Vec<PathBuf>, Error> {
+    let checked = check_build(program, options)?;
+
+    write_objects(program, checked.target, options, path, allocator)
+}
+
 /// Compiles `program` to object files and returns their paths.
 ///
 /// # Errors
@@ -703,7 +608,9 @@ pub fn emit_checked(
     options: &Options,
     path: &Path,
 ) -> Result<Vec<PathBuf>, Error> {
-    write_objects(program, checked.target, options, path).map_err(|e| match e {
+    let greedy = func::alloc::Choice::Greedy;
+
+    write_objects(program, checked.target, options, path, greedy).map_err(|e| match e {
         Error::Unsupported {
             ..
         } => Error::Failed(format!(
@@ -718,34 +625,8 @@ fn write_objects(
     target: Target,
     options: &Options,
     path: &Path,
+    allocator: func::alloc::Choice,
 ) -> Result<Vec<PathBuf>, Error> {
-    if let Some(cc) = jacket_config::env::DIRECT_ASSEMBLER.get() {
-        let spec = object_spec(target, options)?;
-
-        if target.cpu == TargetCpu::Wasm {
-            // wasm needs no assembler: its encoder and object writer exist.
-            with_scratch(path, |scratch| {
-                wasm::emit_object(
-                    program,
-                    target,
-                    spec,
-                    CAPABILITIES,
-                    path,
-                    scratch,
-                    options.debug_info.then_some(PRODUCER),
-                )
-            })?;
-
-            return Ok(vec![path.to_path_buf()]);
-        }
-
-        let text = compile_text(program, target, spec, func::alloc::Choice::Greedy)?;
-
-        assemble(&cc, &text, path)?;
-
-        return Ok(vec![path.to_path_buf()]);
-    }
-
     let spec = object_spec(target, options)?;
 
     with_scratch(path, |scratch| {
@@ -760,7 +641,7 @@ fn write_objects(
                 options.debug_info.then_some(PRODUCER),
             )
         } else {
-            compile_binary(program, target, spec, path, scratch, options)
+            compile_binary(program, target, spec, path, scratch, options, allocator)
         }
     })?;
 

@@ -94,8 +94,8 @@ fn locals_checks(variable: Variable) -> usize {
     }
 
     let linux = Target::new(TargetOs::Linux, TargetCpu::X64);
-    let text = test_support::direct::build(Input::Program(p), linux, Via::TextAsm).unwrap();
-    let text = std::fs::read_to_string(text).unwrap();
+    let text = test_support::direct::build(Input::Program(p), linux, Via::Objects).unwrap();
+    let text = test_support::direct::disassemble(&text).unwrap();
 
     text.matches("cmpq\t$4096,").count()
 }

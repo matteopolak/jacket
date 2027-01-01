@@ -58,30 +58,31 @@ fn program() -> Program {
     program
 }
 
-fn assembly(target: Target) -> String {
-    let path = build(Input::Program(program()), target, Via::TextAsm).unwrap();
+fn disassembly(target: Target) -> String {
+    let path = build(Input::Program(program()), target, Via::Objects).unwrap();
 
-    std::fs::read_to_string(path).unwrap()
+    test_support::direct::disassemble(&path).unwrap()
 }
 
 #[test]
 fn a_large_copy_and_fill_call_the_c_library() {
-    for (cpu, call) in [(TargetCpu::X64, "call"), (TargetCpu::Arm64, "bl")] {
-        let text = assembly(Target::new(TargetOs::Linux, cpu));
+    for cpu in [TargetCpu::X64, TargetCpu::Arm64] {
+        let text = disassembly(Target::new(TargetOs::Linux, cpu));
 
         for routine in ["memset", "memcpy"] {
+            // The call's relocation names what it calls.
             assert!(
                 text.lines()
                     .map(str::split_whitespace)
-                    .any(|mut words| words.next() == Some(call)
-                        && words
-                            .next()
-                            .is_some_and(|callee| callee.starts_with(routine))),
+                    .any(
+                        |mut words| words.next().is_some_and(|kind| kind.starts_with("R_"))
+                            && words.next().is_some_and(|sym| sym.starts_with(routine))
+                    ),
                 "{cpu:?}: no call of {routine}:\n{text}"
             );
         }
 
-        assert!(!text.contains("rep "), "{cpu:?}:\n{text}");
+        assert!(!text.contains("rep\t"), "{cpu:?}:\n{text}");
     }
 }
 
@@ -91,7 +92,7 @@ fn a_large_copy_and_fill_call_the_c_library() {
     ignore = "runs x86-64 Linux programs: needs an x86-64 Linux host"
 )]
 fn the_copy_arrives_and_live_values_survive_the_calls() {
-    same_as_interp(Input::Program(program()), Target::host(), Via::TextAsm);
+    same_as_interp(Input::Program(program()), Target::host(), Via::Objects);
 }
 
 /// A large copy whose operands arrive in each other's argument registers: `copy` takes the
@@ -146,7 +147,7 @@ fn a_large_copy_of_swapped_operands_lowers_on_every_convention() {
         build(
             Input::Program(swapped()),
             Target::new(os, cpu),
-            Via::TextAsm,
+            Via::Objects,
         )
         .unwrap_or_else(|e| panic!("{os:?} {cpu:?}: {e}"));
     }

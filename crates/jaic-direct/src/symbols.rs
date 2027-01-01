@@ -5,7 +5,7 @@ use std::hash::{Hash, Hasher};
 use jaic::fxhash::FxHasher;
 use jaic::ir::{ForeignId, FuncId, GlobalId, Linkage, Program};
 use jaic::target::{Target, TargetAbi};
-use jaic_object::{Binding, ObjectSink, SymId, SymKind, text::asm_name};
+use jaic_object::{Binding, ObjectSink, SymId, SymKind};
 
 /// How a symbol is reached from code.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -348,7 +348,6 @@ pub struct Symbols<'n> {
     local_funcs: (u32, u32),
     local_globals: (u32, u32),
     names: &'n NameTable,
-    spec: jaic_object::ObjectSpec,
 }
 
 impl<'n> Symbols<'n> {
@@ -522,7 +521,6 @@ impl<'n> Symbols<'n> {
             local_funcs: (first.0, count),
             local_globals: (gfirst.0, gcount),
             names,
-            spec: sink.spec().clone(),
         }
         .keep(target)
     }
@@ -660,39 +658,6 @@ impl<'n> Symbols<'n> {
     /// The symbol and access of foreign `id`, `None` for one the program does not use.
     pub(crate) fn used_foreign(&self, id: u32) -> Option<(SymId, SymAccess)> {
         *self.foreigns.get(id as usize)?
-    }
-
-    /// Writes the name of `sym` as assembly text spells it.
-    pub fn write_name(&self, sym: SymId, out: &mut String) {
-        let within = |(first, count): (u32, u32)| {
-            (first..first + count)
-                .contains(&sym.0)
-                .then(|| (sym.0 - first) as usize)
-        };
-
-        // The names of functions and globals are in the order of their keys, not their numbers.
-        let name = if let Some(n) =
-            within(self.local_funcs).filter(|&n| self.funcs[self.names.func_order[n]] == sym)
-        {
-            &self.names.funcs[n]
-        } else if let Some(n) =
-            within(self.local_globals).filter(|&n| self.globals[self.names.global_order[n]] == sym)
-        {
-            &self.names.globals[n]
-        } else if let Some(i) = (self.files.0..self.files.0 + self.files.1)
-            .contains(&sym.0)
-            .then(|| (sym.0 - self.files.0) as usize)
-        {
-            &self.names.files[i]
-        } else if let Some(f) = self.fibers.filter(|f| (f.0..f.0 + 2).contains(&sym.0)) {
-            [jaic::fiber::SWITCH, jaic::fiber::PREPARE][(sym.0 - f.0) as usize]
-        } else if let Ok(at) = self.named.binary_search_by_key(&sym.0, |(id, _)| id.0) {
-            self.named[at].1.as_str()
-        } else {
-            "?"
-        };
-
-        out.push_str(&asm_name(&self.spec, name));
     }
 }
 

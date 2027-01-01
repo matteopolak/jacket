@@ -15,7 +15,7 @@ fn an_arm64_program_runs_under_qemu() {
             "\t.text\n\t.globl jaic_main\n\t.type jaic_main, %function\njaic_main:\n\tmov x0, #42\n\tret\n",
         ),
         target,
-        Via::TextAsm,
+        Via::Objects,
     )
     .unwrap_or_else(|e| panic!("{e}"));
 

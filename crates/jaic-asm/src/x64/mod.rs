@@ -1,11 +1,9 @@
-//! x86-64: operand types, the [`Emit`] trait, the binary encoder's [`Asm`] and the assembly
-//! printer [`Text`].
+//! x86-64: operand types, the [`Emit`] trait and the binary encoder [`Asm`].
 use jaic_object::{RelocKind, SymId};
 
 use crate::{Label, Prec};
 
 mod asm;
-mod text;
 
 pub mod block;
 pub mod table;
@@ -14,7 +12,6 @@ pub use jaic_isa::x64::{
     AluOp as Alu, Cond, ExtOp, FArith, Fence, Packed, PackedImm, PackedShift, Prefetch,
     ShiftOp as Shift, UnaryOp,
 };
-pub use text::Text;
 
 /// A general register by hardware number: 0 `rax`, 1 `rcx`, 2 `rdx`, 3 `rbx`, 4 `rsp`, 5 `rbp`,
 /// 6 `rsi`, 7 `rdi`, 8 to 15 `r8` to `r15`.

@@ -59,9 +59,9 @@ pub(crate) fn check(program: Program) {
     same_as_interp(
         Input::Program(program.clone()),
         arm64(),
-        Via::TextAsmReference,
+        Via::ReferenceObjects,
     );
-    same_as_interp(Input::Program(program), arm64(), Via::TextAsm);
+    same_as_interp(Input::Program(program), arm64(), Via::Objects);
 }
 
 /// `v` of `ty` as the 64-bit integer the result fold takes: zero-extended, floats by their bits.

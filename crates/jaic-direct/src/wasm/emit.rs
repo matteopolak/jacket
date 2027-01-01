@@ -1,18 +1,15 @@
-//! The wasm instructions the lowering uses, written through one trait with two implementations:
-//! [`Bin`] encodes the function body (LEB128 immediates, the opcodes of the WebAssembly core
-//! specification, relocated fields padded to their full width as the linking conventions want),
-//! and [`Text`] prints the assembly LLVM's wasm assembler reads.
+//! The wasm instructions the lowering uses, as the [`Emit`] trait, and [`Bin`], which encodes the
+//! function body: LEB128 immediates, the opcodes of the WebAssembly core specification, relocated
+//! fields padded to their full width as the linking conventions want.
 //!
 //! A function is [`Emit::start`]ed with its signature, its code emitted, and [`Emit::finish`]ed
 //! with the locals it used beyond its parameters (they are only known at the end). Every
-//! relocated field is a symbol reference; the binary one is a [`CodeReloc`] at the field's offset
+//! relocated field is a symbol reference; it is a [`CodeReloc`] at the field's offset
 //! within the body, which is the bytes one `append` to the code section receives (the locals
 //! vector, the code and the final `end`; the writer adds the size in front).
 //!
 //! Pointer-sized immediates (`i32.const sym` or `i64.const sym`) and memory offsets follow the
 //! memory's width, chosen when the emitter is made.
-use std::fmt::Write;
-
 use jaic_asm::CodeReloc;
 use jaic_object::{RelocKind, SymId, WasmTy};
 
@@ -31,13 +28,6 @@ macro_rules! ops {
             pub fn code(self) -> u32 {
                 match self {
                     $(Op::$name => $code,)*
-                }
-            }
-
-            /// The mnemonic.
-            pub fn name(self) -> &'static str {
-                match self {
-                    $(Op::$name => $text,)*
                 }
             }
         }
@@ -122,13 +112,6 @@ macro_rules! mems {
                     $(Mem::$name => $align,)*
                 }
             }
-
-            /// The mnemonic.
-            pub fn name(self) -> &'static str {
-                match self {
-                    $(Mem::$name => $text,)*
-                }
-            }
         }
     };
 }
@@ -145,16 +128,6 @@ mems! {
     I32Store8 = 0x3a, 0, "i32.store8"; I32Store16 = 0x3b, 1, "i32.store16";
     I64Store8 = 0x3c, 0, "i64.store8"; I64Store16 = 0x3d, 1, "i64.store16";
     I64Store32 = 0x3e, 2, "i64.store32";
-}
-
-/// The text name of a value type.
-pub fn ty_name(ty: WasmTy) -> &'static str {
-    match ty {
-        WasmTy::I32 => "i32",
-        WasmTy::I64 => "i64",
-        WasmTy::F32 => "f32",
-        WasmTy::F64 => "f64",
-    }
 }
 
 /// The binary code of a value type.
@@ -180,7 +153,7 @@ pub struct FuncType {
 /// (`f32_const` and `f64_const` of a value that is not finite: two). What the emitter may
 /// assume: the code is well typed.
 pub trait Emit {
-    /// Bytes of code so far, from after the locals (`Text`: 0, it has no addresses).
+    /// Bytes of code so far, from after the locals.
     fn pos(&self) -> u32;
 
     /// After [`Emit::finish`]: where the code starts in the finished body, after the locals.
@@ -652,419 +625,5 @@ impl Emit for Bin {
         self.code.clear();
         self.last_set = None;
         self.code_relocs.clear();
-    }
-}
-
-/// Writes `bits` of an `f64` as a hexadecimal float literal (finite values only).
-fn hex_f64(out: &mut String, bits: u64) {
-    let sign = if bits >> 63 != 0 {
-        "-"
-    } else {
-        ""
-    };
-    let exp = ((bits >> 52) & 0x7ff) as i32;
-    let frac = bits & ((1 << 52) - 1);
-
-    if exp == 0 && frac == 0 {
-        let _ = write!(out, "{sign}0x0p0");
-        return;
-    }
-
-    let (lead, e) = if exp == 0 {
-        (0, -1022)
-    } else {
-        (1, exp - 1023)
-    };
-    let mut digits = format!("{frac:013x}");
-
-    while digits.ends_with('0') {
-        digits.pop();
-    }
-
-    if digits.is_empty() {
-        let _ = write!(out, "{sign}0x{lead}p{e}");
-    } else {
-        let _ = write!(out, "{sign}0x{lead}.{digits}p{e}");
-    }
-}
-
-/// The same for an `f32`.
-fn hex_f32(out: &mut String, bits: u32) {
-    let sign = if bits >> 31 != 0 {
-        "-"
-    } else {
-        ""
-    };
-    let exp = ((bits >> 23) & 0xff) as i32;
-    let frac = (bits & ((1 << 23) - 1)) << 1;
-
-    if exp == 0 && frac == 0 {
-        let _ = write!(out, "{sign}0x0p0");
-        return;
-    }
-
-    let (lead, e) = if exp == 0 {
-        (0, -126)
-    } else {
-        (1, exp - 127)
-    };
-    let mut digits = format!("{frac:06x}");
-
-    while digits.ends_with('0') {
-        digits.pop();
-    }
-
-    if digits.is_empty() {
-        let _ = write!(out, "{sign}0x{lead}p{e}");
-    } else {
-        let _ = write!(out, "{sign}0x{lead}.{digits}p{e}");
-    }
-}
-
-/// The text emitter: LLVM's wasm assembly, one function at a time.
-pub struct Text<'a> {
-    names: &'a dyn Fn(SymId, &mut String),
-    wasm64: bool,
-    name: String,
-    header: String,
-    code: String,
-    out: String,
-    /// The open constructs: `b`lock, `l`oop or `i`f, innermost last.
-    open: Vec<u8>,
-}
-
-impl<'a> Text<'a> {
-    /// An emitter that spells symbols through `names`.
-    pub fn new(names: &'a dyn Fn(SymId, &mut String), wasm64: bool) -> Self {
-        Text {
-            names,
-            wasm64,
-            name: String::new(),
-            header: String::new(),
-            code: String::new(),
-            out: String::new(),
-            open: Vec::new(),
-        }
-    }
-
-    /// The finished function: `.functype`, `.local`, the code and `end_function`.
-    pub fn text(&self) -> &str {
-        &self.out
-    }
-
-    fn line(&mut self, text: &str) {
-        self.code.push('\t');
-        self.code.push_str(text);
-        self.code.push('\n');
-    }
-
-    fn line_with(&mut self, text: &str, arg: impl std::fmt::Display) {
-        let _ = writeln!(self.code, "\t{text}\t{arg}");
-    }
-
-    fn sym(&self, sym: SymId) -> String {
-        let mut s = String::new();
-
-        (self.names)(sym, &mut s);
-        s
-    }
-
-    fn block_line(&mut self, what: &str, ty: Option<WasmTy>) {
-        match ty {
-            Some(ty) => {
-                let _ = writeln!(self.code, "\t{what}\t{}", ty_name(ty));
-            }
-            None => self.line(what),
-        }
-    }
-}
-
-/// `(a, b) -> (c)`.
-pub fn signature_text(params: &[WasmTy], results: &[WasmTy]) -> String {
-    let list = |tys: &[WasmTy]| {
-        tys.iter()
-            .map(|&t| ty_name(t))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-
-    format!("({}) -> ({})", list(params), list(results))
-}
-
-impl Emit for Text<'_> {
-    fn pos(&self) -> u32 {
-        0
-    }
-
-    fn body_start(&self) -> u32 {
-        0
-    }
-
-    fn start(&mut self, sym: SymId, params: &[WasmTy], results: &[WasmTy]) {
-        self.name = self.sym(sym);
-        self.header = format!(
-            "\t.functype\t{} {}\n",
-            self.name,
-            signature_text(params, results)
-        );
-    }
-
-    fn op(&mut self, op: Op) {
-        self.line(op.name());
-    }
-
-    fn i32_const(&mut self, v: i32) {
-        self.line_with("i32.const", v);
-    }
-
-    fn i64_const(&mut self, v: i64) {
-        self.line_with("i64.const", v);
-    }
-
-    fn f32_const(&mut self, bits: u32) {
-        if f32_finite(bits) {
-            let mut s = String::new();
-
-            hex_f32(&mut s, bits);
-            self.line_with("f32.const", s);
-        } else {
-            self.i32_const(bits as i32);
-            self.op(Op::F32ReinterpretI32);
-        }
-    }
-
-    fn f64_const(&mut self, bits: u64) {
-        if f64_finite(bits) {
-            let mut s = String::new();
-
-            hex_f64(&mut s, bits);
-            self.line_with("f64.const", s);
-        } else {
-            self.i64_const(bits as i64);
-            self.op(Op::F64ReinterpretI64);
-        }
-    }
-
-    fn select(&mut self, ty: WasmTy) {
-        // LLVM's assembler names the untyped `select` by its operands' type.
-        let _ = writeln!(self.code, "\t{}.select", ty_name(ty));
-    }
-
-    fn local_get(&mut self, i: u32) {
-        // As the binary encoder does.
-        let set = format!("\tlocal.set\t{i}\n");
-
-        if self.code.ends_with(&set) {
-            self.code.truncate(self.code.len() - set.len());
-            self.line_with("local.tee", i);
-        } else {
-            self.line_with("local.get", i);
-        }
-    }
-
-    fn local_set(&mut self, i: u32) {
-        self.line_with("local.set", i);
-    }
-
-    fn local_tee(&mut self, i: u32) {
-        self.line_with("local.tee", i);
-    }
-
-    fn global_get(&mut self, sym: SymId) {
-        let name = self.sym(sym);
-
-        self.line_with("global.get", name);
-    }
-
-    fn global_set(&mut self, sym: SymId) {
-        let name = self.sym(sym);
-
-        self.line_with("global.set", name);
-    }
-
-    fn mem(&mut self, kind: Mem, offset: u64) {
-        self.line_with(kind.name(), offset);
-    }
-
-    fn simd(&mut self, op: Simd) {
-        self.line(op.name());
-    }
-
-    fn simd_mem(&mut self, kind: SimdMem, offset: u64) {
-        let (_, _, name) = kind.parts();
-
-        if kind.has_lane() {
-            self.line_with(name, format_args!("{offset}, 0"));
-        } else {
-            self.line_with(name, offset);
-        }
-    }
-
-    fn block(&mut self, ty: Option<WasmTy>) {
-        self.open.push(b'b');
-        self.block_line("block", ty);
-    }
-
-    fn loop_(&mut self) {
-        self.open.push(b'l');
-        self.line("loop");
-    }
-
-    fn if_(&mut self, ty: Option<WasmTy>) {
-        self.open.push(b'i');
-        self.block_line("if", ty);
-    }
-
-    fn else_(&mut self) {
-        self.line("else");
-    }
-
-    fn end(&mut self) {
-        // The assembler wants each construct closed by its own name.
-        let what = match self.open.pop() {
-            Some(b'l') => "end_loop",
-            Some(b'i') => "end_if",
-            _ => "end_block",
-        };
-
-        self.line(what);
-    }
-
-    fn br(&mut self, depth: u32) {
-        self.line_with("br", depth);
-    }
-
-    fn br_if(&mut self, depth: u32) {
-        self.line_with("br_if", depth);
-    }
-
-    fn br_table(&mut self, targets: &[u32], default: u32) {
-        let mut s = String::from("{");
-
-        for t in targets {
-            let _ = write!(s, "{t}, ");
-        }
-
-        let _ = write!(s, "{default}}}");
-
-        self.line_with("br_table", s);
-    }
-
-    fn call(&mut self, sym: SymId) {
-        let name = self.sym(sym);
-
-        self.line_with("call", name);
-    }
-
-    fn call_indirect(&mut self, ty: &FuncType, _type_sym: SymId, _table: SymId) {
-        let sig = signature_text(&ty.params, &ty.results);
-
-        self.line_with("call_indirect", format!("__indirect_function_table, {sig}"));
-    }
-
-    fn mem_addr(&mut self, sym: SymId, addend: i64) {
-        let name = self.sym(sym);
-        let op = if self.wasm64 {
-            "i64.const"
-        } else {
-            "i32.const"
-        };
-
-        if addend == 0 {
-            self.line_with(op, name);
-        } else {
-            self.line_with(op, format!("{name}{addend:+}"));
-        }
-    }
-
-    fn func_addr(&mut self, sym: SymId) {
-        self.mem_addr(sym, 0);
-    }
-
-    fn memory_copy(&mut self) {
-        self.line_with("memory.copy", "0, 0");
-    }
-
-    fn memory_fill(&mut self) {
-        self.line_with("memory.fill", 0);
-    }
-
-    fn memory_size(&mut self) {
-        self.line_with("memory.size", 0);
-    }
-
-    fn memory_grow(&mut self) {
-        self.line_with("memory.grow", 0);
-    }
-
-    fn finish(&mut self, locals: &[WasmTy]) {
-        self.out.clear();
-        self.out.push_str(&self.header);
-
-        if !locals.is_empty() {
-            let list = locals
-                .iter()
-                .map(|&t| ty_name(t))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let _ = writeln!(self.out, "\t.local\t{list}");
-        }
-
-        self.out.push_str(&self.code);
-        self.out.push_str("\tend_function\n");
-    }
-
-    fn clear(&mut self) {
-        self.code.clear();
-        self.header.clear();
-        self.open.clear();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn leb128_matches_the_specification_examples() {
-        let mut out = Vec::new();
-
-        uleb(&mut out, 624_485);
-        assert_eq!(out, [0xe5, 0x8e, 0x26]);
-        out.clear();
-        sleb(&mut out, -123_456);
-        assert_eq!(out, [0xc0, 0xbb, 0x78]);
-        out.clear();
-        sleb(&mut out, 64);
-        assert_eq!(out, [0xc0, 0x00]);
-        out.clear();
-        sleb_padded(&mut out, -1, 5);
-        assert_eq!(out, [0xff, 0xff, 0xff, 0xff, 0x7f]);
-        out.clear();
-        uleb_padded(&mut out, 1, 5);
-        assert_eq!(out, [0x81, 0x80, 0x80, 0x80, 0x00]);
-    }
-
-    #[test]
-    fn hex_floats_spell_the_exact_value() {
-        let f = |v: f64| {
-            let mut s = String::new();
-
-            hex_f64(&mut s, v.to_bits());
-            s
-        };
-        let g = |v: f32| {
-            let mut s = String::new();
-
-            hex_f32(&mut s, v.to_bits());
-            s
-        };
-
-        assert_eq!(f(3.0), "0x1.8p1");
-        assert_eq!(f(-0.0), "-0x0p0");
-        assert_eq!(f(1.0), "0x1p0");
-        assert_eq!(f(f64::from_bits(1)), "0x0.0000000000001p-1022");
-        assert_eq!(g(1.5), "0x1.8p0");
-        assert_eq!(g(f32::from_bits(1)), "0x0.000002p-126");
     }
 }

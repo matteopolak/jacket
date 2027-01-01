@@ -1,5 +1,6 @@
-//! Ours: 10,000 random arm64 calls, written by `Asm` and disassembled by `llvm-objdump`, say what the same call's
-//! assembly text says when `llvm-mc` assembles it; and the fixture is not stale.
+//! Ours: 10,000 random arm64 calls, written by `Asm` and disassembled by `llvm-objdump`, say what the
+//! generator's assembly text for the same call says when `llvm-mc` assembles it; and the fixture is not
+//! stale.
 //!
 //! These need `python3`, `llvm-mc`, `llvm-objcopy` and `llvm-objdump`, so they are `#[ignore]`d:
 //! `cargo test -p jaic-asm --test a64_sweep -- --ignored`. A missing tool fails them with the install command.
@@ -9,7 +10,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use a64_common::{encode, print};
+use a64_common::encode;
 
 const CASES: usize = 10_000;
 const SEEDS: [u64; 2] = [20_260_101, 7];
@@ -86,7 +87,6 @@ fn sweep(seed: u64) {
         let (call, text) = row.split_once(" | ").expect("a text column");
         let bytes = encode(call);
 
-        assert_eq!(print(call), text, "{call}: Text prints something else");
         let _ = writeln!(ours, "row{i}:");
 
         for chunk in bytes.chunks(4) {

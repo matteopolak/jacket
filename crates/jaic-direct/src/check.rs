@@ -3,7 +3,6 @@
 use jaic::abi::Arch;
 use jaic::ir::{Callee, Func, Gap, Inst, Program};
 use jaic::target::{Target, TargetCpu, TargetOs};
-use jaic_asm::x64::Text;
 use jaic_native::{Codegen, OptLevel, Options, Sanitize};
 
 use crate::Error;
@@ -419,7 +418,7 @@ pub fn scan_finding(
             debug_assert_eq!(target.cpu, TargetCpu::X64);
             scan_alignment(program)?;
             scan_sections(program)?;
-            scan_with::<X64Lower<'static, Text<'static>>>(
+            scan_with::<X64Lower<'static, jaic_asm::x64::Asm>>(
                 program,
                 target,
                 *caps,
@@ -440,7 +439,7 @@ pub fn scan_finding(
             scan_alignment(program)?;
             scan_sections(program)?;
 
-            scan_with::<A64Lower<'static, jaic_asm::a64::Text<'static>>>(
+            scan_with::<A64Lower<'static, jaic_asm::a64::Asm>>(
                 program,
                 target,
                 *caps,

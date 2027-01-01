@@ -179,7 +179,7 @@ fn vector_operands_that_are_spilled() {
             continue;
         }
 
-        for via in [Via::TextAsm, Via::TextAsmReference, Via::Objects] {
+        for via in [Via::Objects, Via::ReferenceObjects] {
             let program = program(features);
 
             same_as_interp(Input::Program(program), Target::host(), via);
@@ -196,9 +196,7 @@ fn wasm_vector_operations() {
         target.memory32 = !cpu_is_64;
 
         for features in [None, Some("simd128")] {
-            for via in [Via::TextAsm, Via::Objects] {
-                same_as_interp(Input::Program(program(features)), target, via);
-            }
+            same_as_interp(Input::Program(program(features)), target, Via::Objects);
         }
     }
 }
@@ -212,16 +210,16 @@ fn wasm_vector_operations() {
 fn arm64_vector_operations() {
     let target = Target::new(TargetOs::Linux, TargetCpu::Arm64);
 
-    for via in [Via::TextAsm, Via::TextAsmReference, Via::Objects] {
+    for via in [Via::Objects, Via::ReferenceObjects] {
         same_as_interp(Input::Program(program(None)), target, via);
     }
 }
 
 fn listing(features: Option<&str>, os: TargetOs) -> String {
     let target = Target::new(os, TargetCpu::X64);
-    let path = build(Input::Program(program(features)), target, Via::TextAsm).unwrap();
+    let path = build(Input::Program(program(features)), target, Via::Objects).unwrap();
 
-    std::fs::read_to_string(path).unwrap()
+    test_support::direct::disassemble(&path).unwrap()
 }
 
 /// Only a function declared for AVX2 holds a VEX instruction, and every `ymm` use ends with

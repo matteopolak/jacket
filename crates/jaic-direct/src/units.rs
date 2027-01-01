@@ -6,7 +6,6 @@
 use std::sync::Mutex;
 
 use jaic::ir::{Func, FuncId, Linkage};
-use jaic_asm::x64::Text;
 use jaic_asm::{CodeReloc, Product};
 use jaic_native::stages::{self, Stage};
 use jaic_object::{
@@ -60,7 +59,7 @@ pub struct Done {
     pub sym: SymId,
     /// Its frame, with its unwind rows when the unit made them.
     pub frame: FrameRows,
-    /// The function's text or machine code in its unit's [`Unit::text`] or [`Unit::bytes`].
+    /// The function's machine code in its unit's [`Unit::bytes`].
     pub code: std::ops::Range<usize>,
     /// Its relocations in [`Unit::relocs`].
     pub relocs: std::ops::Range<usize>,
@@ -74,9 +73,7 @@ pub struct Done {
 #[derive(Default)]
 pub struct Unit {
     pub done: Vec<Done>,
-    /// Assembly text (the text emitters).
-    pub text: String,
-    /// Machine code (the binary encoders).
+    /// Machine code.
     pub bytes: Vec<u8>,
     /// The relocations against `bytes`, at offsets from each function's start.
     pub relocs: Vec<CodeReloc>,
@@ -158,28 +155,20 @@ fn lower_bodies<T: TargetLower>(
                 record_slow(started, &body);
             }
 
-            let (code, relocs) = match t.code().product() {
-                Product::Text(text) => {
-                    let at = out.text.len();
+            let Product {
+                bytes,
+                relocs,
+            } = t.code().product();
 
-                    out.text.push_str(text);
-                    (at..out.text.len(), 0..0)
-                }
-                Product::Bytes {
-                    bytes,
-                    relocs,
-                } => {
-                    if let Some((cache, key)) = &keyed {
-                        cache.keep(env, key, bytes, relocs, &frame, parts.as_ref());
-                    }
+            if let Some((cache, key)) = &keyed {
+                cache.keep(env, key, bytes, relocs, &frame, parts.as_ref());
+            }
 
-                    let (at, r) = (out.bytes.len(), out.relocs.len());
+            let (at, r) = (out.bytes.len(), out.relocs.len());
 
-                    out.bytes.extend_from_slice(bytes);
-                    out.relocs.extend_from_slice(relocs);
-                    (at..out.bytes.len(), r..out.relocs.len())
-                }
-            };
+            out.bytes.extend_from_slice(bytes);
+            out.relocs.extend_from_slice(relocs);
+            let (code, relocs) = (at..out.bytes.len(), r..out.relocs.len());
 
             (frame, parts, code, relocs)
         };
@@ -232,100 +221,6 @@ fn lower_bodies<T: TargetLower>(
     }
 
     Ok(out)
-}
-
-/// Lowers every function in `bodies` through the arm64 text emitter and appends the text to
-/// `sink` in the order of `units`. Returns the frame description of each function. A function that
-/// uses the SHA instructions is preceded by the directives that let the assembler take them.
-///
-/// # Errors
-/// The first function that fails, or an object error.
-pub fn compile_a64_text(
-    env: &Env<'_>,
-    bodies: &[Mutex<Option<Func>>],
-    units: &[Vec<usize>],
-    caps: jaic::ir::Capabilities,
-    sink: &mut dyn ObjectSink<'_>,
-) -> Result<Vec<FrameRows>, Error> {
-    let section = sink.section(SectionKind::Text, 16);
-    let mut frames = Vec::new();
-
-    jaic::pool::units_in_order(
-        units.len(),
-        |u| {
-            let names = |sym: SymId, out: &mut String| env.symbols.write_name(sym, out);
-            let text = jaic_asm::a64::Text::new(&names, u as u32);
-            let text = if env.target.is_apple() {
-                text.mach_o()
-            } else {
-                text
-            };
-            let mut t = A64Lower::new(text, env);
-
-            lower_unit(&mut t, env, bodies, &units[u], caps, None)
-        },
-        |unit: Result<Unit, Error>| {
-            let unit = unit?;
-
-            for d in unit.done {
-                let text = &unit.text[d.code];
-                let text = if text.contains("\tsha") {
-                    std::borrow::Cow::Owned(format!(
-                        "\t.arch_extension sha2\n\t.arch_extension sha3\n{text}"
-                    ))
-                } else {
-                    std::borrow::Cow::Borrowed(text)
-                };
-                let at = sink.raw(section, &text).map_err(Error::from)?;
-
-                sink.define(d.sym, section, at, 1);
-                frames.push(d.frame);
-            }
-
-            Ok::<(), Error>(())
-        },
-    )?;
-    Ok(frames)
-}
-
-/// Lowers every function in `bodies` through the x86-64 text emitter and appends the text to
-/// `sink` in the order of `units`. Returns the frame description of each function.
-///
-/// # Errors
-/// The first function that fails, or an object error.
-pub fn compile_x64_text(
-    env: &Env<'_>,
-    bodies: &[Mutex<Option<Func>>],
-    units: &[Vec<usize>],
-    caps: jaic::ir::Capabilities,
-    sink: &mut dyn ObjectSink<'_>,
-) -> Result<Vec<FrameRows>, Error> {
-    let section = sink.section(SectionKind::Text, 16);
-    let mut frames = Vec::new();
-
-    jaic::pool::units_in_order(
-        units.len(),
-        |u| {
-            let names = |sym: SymId, out: &mut String| env.symbols.write_name(sym, out);
-            let elf = !env.target.is_apple() && env.target.os != jaic::target::TargetOs::Windows;
-            let mut t = X64Lower::new(Text::new(&names, u as u32).plt(elf), env);
-
-            lower_unit(&mut t, env, bodies, &units[u], caps, None)
-        },
-        |unit: Result<Unit, Error>| {
-            let unit = unit?;
-
-            for d in unit.done {
-                let at = sink.raw(section, &unit.text[d.code]).map_err(Error::from)?;
-
-                sink.define(d.sym, section, at, 1);
-                frames.push(d.frame);
-            }
-
-            Ok::<(), Error>(())
-        },
-    )?;
-    Ok(frames)
 }
 
 /// Lowers every function in `bodies` through the binary encoder of `env.arch` and appends the

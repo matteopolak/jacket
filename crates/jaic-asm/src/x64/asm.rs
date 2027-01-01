@@ -447,7 +447,7 @@ impl Code for Asm {
     }
 
     fn product(&self) -> Product<'_> {
-        Product::Bytes {
+        Product {
             bytes: self.buf.bytes(),
             relocs: self.buf.relocs(),
         }

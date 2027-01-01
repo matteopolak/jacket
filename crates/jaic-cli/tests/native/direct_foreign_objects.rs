@@ -1,15 +1,10 @@
 //! Ours: `-backend direct`'s Windows x64 and macOS x86-64 objects, read back on a host where
 //! neither runs (`crates/jaic-direct/src/lib.rs`, "Windows and macOS objects").
 //!
-//! Every corpus program is built twice for the target: through the binary encoders and object
-//! writers (the product), and as assembly text that clang's assembler (llvm-mc) turns into an
-//! object (`JAIC_DIRECT_ASSEMBLER`). The checks:
+//! Every corpus program is built for the target, and its object is checked:
 //!
-//! - llvm-objdump decodes every instruction of the product, and the instruction stream equals
-//!   llvm-mc's for the same text, branch targets and rip displacements aside (llvm-mc relaxes
-//!   branches to their short forms, so distances differ);
-//! - the relocations against undefined symbols are the same kinds, on the same symbols, as
-//!   llvm-mc's, and every relocation kind is one the format's linker takes for that section;
+//! - llvm-objdump decodes every instruction;
+//! - every relocation kind is one the format's linker takes for that section;
 //! - the sections are the format's (`.pdata`/`.xdata`, `__compact_unwind`);
 //! - the object links: with `lld-link` against an import library made from its undefined symbols
 //!   (no Windows SDK here), whose thunks every imported function gets, or with `ld64.lld`
@@ -45,9 +40,6 @@ const KEEP_LINKER: &str = "#!/bin/sh\n\
       last=$a\n\
     done\n";
 
-/// The assembler `JAIC_DIRECT_ASSEMBLER` runs: clang for the target (`TRIPLE`).
-const ASSEMBLER: &str = "#!/bin/sh\nexec \"$CLANG\" --target=\"$TRIPLE\" \"$@\"\n";
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Format {
     Coff,
@@ -82,52 +74,28 @@ fn script(dir: &Path, name: &str, text: &str) -> PathBuf {
     path
 }
 
-/// Builds `source` for `triple` with `-backend direct` and returns the object the link was given;
-/// `text`: through assembly text and clang's assembler instead of the binary encoders.
-fn object(
-    dir: &Path,
-    source: &Path,
-    id: &str,
-    triple: &str,
-    text: bool,
-) -> Result<PathBuf, String> {
-    let kind = if text {
-        "text"
-    } else {
-        "binary"
-    };
-    let keep = dir.join(format!("{id}-{kind}"));
+/// Builds `source` for `triple` with `-backend direct` and returns the object the link was given.
+fn object(dir: &Path, source: &Path, id: &str, triple: &str) -> Result<PathBuf, String> {
+    let keep = dir.join(format!("{id}-kept"));
     // Apart from the kept objects: the link's own object is beside the executable.
-    let out = dir.join(format!("{id}-{kind}-out"));
+    let out = dir.join(format!("{id}-out"));
 
     std::fs::create_dir_all(&keep).unwrap();
     std::fs::create_dir_all(&out).unwrap();
 
-    let mut command = jaic!();
-
-    command
+    let out = jaic!()
         .env("KEEP", &keep)
         .args(["-backend", "direct", "-target", triple, "-linker"])
         .arg(dir.join("keep-linker.sh"))
         .arg("-exe")
         .arg(out.join(id))
         .arg(source)
-        .current_dir(source.parent().unwrap());
-
-    if text {
-        command
-            .env("JAIC_DIRECT_ASSEMBLER", dir.join("assembler.sh"))
-            .env("CLANG", pinned("clang"))
-            .env("TRIPLE", triple);
-    }
-
-    let out = command.output().unwrap();
+        .current_dir(source.parent().unwrap())
+        .output()
+        .unwrap();
 
     if !out.status.success() {
-        return Err(format!(
-            "{id} ({kind}): {}",
-            String::from_utf8_lossy(&out.stderr)
-        ));
+        return Err(format!("{id}: {}", String::from_utf8_lossy(&out.stderr)));
     }
 
     let objects: Vec<PathBuf> = std::fs::read_dir(&keep)
@@ -138,68 +106,8 @@ fn object(
 
     match objects.as_slice() {
         [one] => Ok(one.clone()),
-        other => Err(format!("{id} ({kind}): the link was given {other:?}")),
+        other => Err(format!("{id}: the link was given {other:?}")),
     }
-}
-
-/// The instructions of every code section, in order, without addresses, the `int3` and `nop`
-/// filler between functions, branch targets and rip displacements.
-fn instructions(object: &Path) -> Vec<String> {
-    let text = tool(
-        "llvm-objdump",
-        &[
-            "-d".as_ref(),
-            "--no-show-raw-insn".as_ref(),
-            "--no-leading-addr".as_ref(),
-            object.as_os_str(),
-        ],
-    );
-    let mut out = Vec::new();
-
-    for line in text.lines() {
-        let line = line.trim();
-
-        if line.is_empty()
-            || line.ends_with(">:")
-            || line.starts_with("Disassembly")
-            || line.starts_with("...")
-            || line.contains("file format")
-        {
-            continue;
-        }
-
-        let line = line.split('#').next().unwrap().trim();
-        let (mnemonic, operands) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
-        let operands = operands.trim();
-
-        if mnemonic == "int3" || mnemonic.starts_with("nop") {
-            continue;
-        }
-
-        let operands = if (mnemonic.starts_with('j') || mnemonic.starts_with("call"))
-            && operands.starts_with("0x")
-        {
-            "T".to_string()
-        } else {
-            without_rip_displacement(operands.split(" <").next().unwrap())
-        };
-
-        out.push(format!("{mnemonic} {operands}"));
-    }
-
-    out
-}
-
-/// `operands` with `-0x12(%rip)` and `(%rip)` both written `D(%rip)`.
-fn without_rip_displacement(operands: &str) -> String {
-    let Some(at) = operands.find("(%rip)") else {
-        return operands.to_string();
-    };
-    let start = operands[..at]
-        .rfind(|c: char| !(c.is_ascii_hexdigit() || c == 'x' || c == '-'))
-        .map_or(0, |i| i + 1);
-
-    format!("{}D{}", &operands[..start], &operands[at..])
 }
 
 /// Each relocation as `(section, kind, symbol)`.
@@ -272,73 +180,32 @@ fn kind_allowed(format: Format, section: &str, kind: &str) -> bool {
     }
 }
 
-/// The object `binary` read against llvm-mc's `text` of the same program.
-fn same_as_llvm_mc(format: Format, id: &str, binary: &Path, text: &Path) {
+/// The object read back: every byte of code decodes, every relocation is a kind its linker takes,
+/// and the sections are the format's.
+fn reads_back(format: Format, id: &str, object: &Path) {
     let disassembly = tool(
         "llvm-objdump",
         &[
             "-d".as_ref(),
             "--no-show-raw-insn".as_ref(),
-            binary.as_os_str(),
+            object.as_os_str(),
         ],
     );
 
     assert!(
         !disassembly.contains("<unknown>") && !disassembly.contains("(bad)"),
         "{id}: llvm-objdump cannot decode some bytes of {}",
-        binary.display()
+        object.display()
     );
 
-    let (ours, theirs) = (instructions(binary), instructions(text));
-
-    if let Some(i) = (0..ours.len().max(theirs.len())).find(|&i| ours.get(i) != theirs.get(i)) {
-        panic!(
-            "{id}: instruction {i} differs from llvm-mc's: ours {:?}, llvm-mc {:?} ({} and {})",
-            ours.get(i.saturating_sub(2)..(i + 3).min(ours.len())),
-            theirs.get(i.saturating_sub(2)..(i + 3).min(theirs.len())),
-            binary.display(),
-            text.display()
-        );
-    }
-
-    // The text declares every runtime helper; the writer leaves out those nothing uses.
-    let externals = undefined(binary);
-    let declared = undefined(text);
-
-    for name in &externals {
-        assert!(
-            declared.binary_search(name).is_ok(),
-            "{id}: {name} is undefined only in ours"
-        );
-    }
-
-    let external = |relocs: Vec<(String, String, String)>| {
-        let mut counts = BTreeMap::new();
-
-        for (section, kind, symbol) in relocs {
-            if externals.binary_search(&symbol).is_ok() {
-                *counts.entry((section, kind, symbol)).or_insert(0) += 1;
-            }
-        }
-
-        counts
-    };
-    let ours = relocations(binary);
-
-    for (section, kind, symbol) in &ours {
+    for (section, kind, symbol) in &relocations(object) {
         assert!(
             kind_allowed(format, section, kind),
             "{id}: a {kind} relocation in {section} (to {symbol})"
         );
     }
 
-    assert_eq!(
-        external(ours),
-        external(relocations(text)),
-        "{id}: the relocations against undefined symbols differ from llvm-mc's"
-    );
-
-    let names = sections(binary);
+    let names = sections(object);
     let wanted: &[&str] = match format {
         Format::Coff => &[".text", ".pdata", ".xdata"],
         Format::MachO => &["__text", "__compact_unwind"],
@@ -624,28 +491,24 @@ fn read_back(triple: &str, format: Format) {
     let dir = TempDir::new(&format!("direct-objects-{triple}"));
 
     script(dir.path(), "keep-linker.sh", KEEP_LINKER);
-    script(dir.path(), "assembler.sh", ASSEMBLER);
 
     let mut checked = 0;
     let mut failures = Vec::new();
 
     for case in corpus_cases() {
-        let built = object(dir.path(), &case.source, &case.id, triple, false).and_then(|binary| {
-            object(dir.path(), &case.source, &case.id, triple, true).map(|text| (binary, text))
-        });
-        let (binary, text) = match built {
-            Ok(objects) => objects,
+        let object = match object(dir.path(), &case.source, &case.id, triple) {
+            Ok(object) => object,
             Err(e) => {
                 failures.push(e);
                 continue;
             }
         };
         let checks = std::panic::catch_unwind(|| {
-            same_as_llvm_mc(format, &case.id, &binary, &text);
+            reads_back(format, &case.id, &object);
 
             match format {
-                Format::Coff => coff_links(dir.path(), &case.id, &binary),
-                Format::MachO => macho_links(dir.path(), &case.id, &binary),
+                Format::Coff => coff_links(dir.path(), &case.id, &object),
+                Format::MachO => macho_links(dir.path(), &case.id, &object),
             }
         });
 
@@ -709,7 +572,6 @@ fn windows_objects_take_foreign_addresses_and_name_c_runtime_variables() {
                 &regressions.join(format!("{program}.jai")),
                 &id,
                 triple,
-                false,
             )
             .unwrap_or_else(|e| panic!("{e}"));
 
@@ -724,7 +586,6 @@ fn windows_objects_take_foreign_addresses_and_name_c_runtime_variables() {
             &regressions.join("rules-external-data.jai"),
             &id,
             triple,
-            false,
         )
         .unwrap_or_else(|e| panic!("{e}"));
         let names = undefined(&object);
