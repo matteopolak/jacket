@@ -11,6 +11,15 @@ import fuzz
 import seed_corpus
 
 
+class Matrix(unittest.TestCase):
+    def test_a_target_kept_out_of_the_nightly_job_is_still_a_target(self):
+        targets = {"a": {}, "b": {"not_nightly": "its tests fail"}}
+        with mock.patch.object(fuzz, "compiler_targets", return_value=targets), mock.patch("builtins.print") as printed:
+            fuzz.command_matrix(argparse.Namespace(kind="compiler"))
+            self.assertEqual(json.loads(printed.call_args.args[0]), {"target": ["a"]})
+            self.assertEqual(fuzz.kind_of("b"), "compiler")
+
+
 class CoverageList(unittest.TestCase):
     def test_the_checked_in_coverage_list_is_complete(self):
         self.assertEqual(ct.coverage_problems(fuzz.coverage_manifest(), fuzz.compiler_targets(), ct.workspace_crates()), [])
