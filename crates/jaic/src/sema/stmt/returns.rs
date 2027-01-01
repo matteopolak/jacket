@@ -1,6 +1,7 @@
 //! `return` statements and emitting deferred code.
 use crate::diagnostics::Code;
 use crate::ir::Ty;
+use crate::sema::calls::Returned;
 use crate::sema::convert::Site;
 use crate::sema::lower::{DeferAction, FnCtx, MacroFrame, Operand};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, ast, err};
@@ -66,14 +67,15 @@ impl Compiler {
                 return Err(Box::new(self.macro_too_many_returns(&types, values, span)));
             }
 
-            let returned = match ops.as_slice() {
+            let given_macro = match ops.as_slice() {
                 [Operand::Procs(procs)] if frame.result_slots.len() == 1 => {
                     procs.first().copied().filter(|&p| self.proc(p).is_macro)
                 }
                 _ => None,
             };
+            let returned = given_macro.map_or(Returned::Values, Returned::Macro);
 
-            if frame.returned.is_some_and(|before| before != returned) {
+            if frame.returned != Returned::NothingYet && frame.returned != returned {
                 return err(
                     Code::ProcMacro,
                     span,
@@ -83,10 +85,10 @@ impl Compiler {
             }
 
             if let Some(open) = f.macros.last_mut() {
-                open.returned = Some(returned);
+                open.returned = returned;
             }
 
-            if let Some(returned) = returned {
+            if let Returned::Macro(returned) = returned {
                 let signature = self.signature(returned, span)?;
 
                 if signature.ty != frame.result_slots[0].0 {

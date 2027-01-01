@@ -358,8 +358,8 @@ pub struct MacroFrame {
     pub caller_macro_depth: usize,
     /// For loop bodies inserted from `for_expansion`: name bindings of the loop.
     pub for_body: Option<ForBody>,
-    /// What its `return` statements gave so far; `Some(Some(m))`: the macro `m`.
-    pub returned: Option<Option<ProcId>>,
+    /// What its `return` statements gave so far.
+    pub(crate) returned: super::calls::Returned,
     /// The macro being expanded.
     pub proc: ProcId,
     /// The macro's body.

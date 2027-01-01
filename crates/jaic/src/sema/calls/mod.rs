@@ -52,6 +52,7 @@ mod slots;
 mod tightest_fit;
 mod type_lists;
 
+pub(crate) use macro_expand::Returned;
 pub(super) use operators::Overloaded;
 pub(crate) use operators::binop_text;
 

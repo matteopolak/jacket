@@ -11,6 +11,18 @@ use crate::ir::Val;
 use crate::sema::SourceState;
 use crate::sema::typed::Place;
 
+/// What the `return` statements of a macro expansion have given so far.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Returned {
+    /// No `return` has been checked yet.
+    #[default]
+    NothingYet,
+    /// Values the program has when it runs, or none.
+    Values,
+    /// A macro, which the call expands to: it is applied during compilation.
+    Macro(ProcId),
+}
+
 /// What the parameters of one macro expansion share.
 #[derive(Clone, Copy)]
 struct MacroCall<'a> {
@@ -751,7 +763,7 @@ impl Compiler {
             named_results,
             defer_depth,
             loop_depth: f.loops.len(),
-            returned: None,
+            returned: Returned::NothingYet,
             caller_macro_depth: f.macros.len(),
             for_body: f.pending_for_body.take(),
             proc,
@@ -800,7 +812,7 @@ impl Compiler {
         f.lifetime_scope_end(mscope, span);
 
         // A returned macro is not a value: what the call expands to is applied where it stands.
-        if let Some(Some(returned)) = frame.returned {
+        if let Returned::Macro(returned) = frame.returned {
             return Ok(Operand::Procs(vec![returned]));
         }
 
