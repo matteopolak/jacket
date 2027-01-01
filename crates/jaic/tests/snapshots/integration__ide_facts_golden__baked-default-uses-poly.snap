@@ -72,9 +72,9 @@ tests/compiler/regressions/baked-default-uses-poly.jai:669..683 Procs([P(program
 tests/compiler/regressions/baked-default-uses-poly.jai:99..109 Entity(E(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:99)) (compile-time entity) decl=true
 ## scopes (9)
 tests/compiler/regressions/baked-default-uses-poly.jai:187..255 S(tests/compiler/regressions/baked-default-uses-poly.jai:187..255)
-tests/compiler/regressions/baked-default-uses-poly.jai:193..237 S(tests/compiler/regressions/baked-default-uses-poly.jai:193..237)
-tests/compiler/regressions/baked-default-uses-poly.jai:201..237 S(tests/compiler/regressions/baked-default-uses-poly.jai:201..237)
-tests/compiler/regressions/baked-default-uses-poly.jai:222..237 S(tests/compiler/regressions/baked-default-uses-poly.jai:222..237)
+tests/compiler/regressions/baked-default-uses-poly.jai:193..238 S(tests/compiler/regressions/baked-default-uses-poly.jai:193..238)
+tests/compiler/regressions/baked-default-uses-poly.jai:201..238 S(tests/compiler/regressions/baked-default-uses-poly.jai:201..238)
+tests/compiler/regressions/baked-default-uses-poly.jai:222..238 S(tests/compiler/regressions/baked-default-uses-poly.jai:222..238)
 tests/compiler/regressions/baked-default-uses-poly.jai:334..340 S(tests/compiler/regressions/baked-default-uses-poly.jai:334..340)
 tests/compiler/regressions/baked-default-uses-poly.jai:350..477 S(tests/compiler/regressions/baked-default-uses-poly.jai:350..477)
 tests/compiler/regressions/baked-default-uses-poly.jai:398..456 S(tests/compiler/regressions/baked-default-uses-poly.jai:398..456)

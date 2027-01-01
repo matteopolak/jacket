@@ -93,7 +93,6 @@ mod lists;
 mod pointer_hint;
 mod procedure;
 mod scratch;
-mod spans;
 mod stmt;
 mod stub;
 mod syntax;
@@ -495,8 +494,6 @@ pub(crate) struct Parser<'a> {
     /// Where an unclosed block recovered at a token index ended (the next token's start, past
     /// trailing comments): a node that ends there covers its block (`prev_span`).
     unclosed_end: Option<(usize, u32)>,
-    /// The span of the statement parsed last (`written_to`).
-    last_stmt: Span,
     /// Notes parsed in the middle of a construct, attached when it completes.
     pending_notes: Vec<Note>,
     /// The lists being collected.
@@ -604,7 +601,6 @@ impl<'a> Parser<'a> {
             pending_operator: None,
             block_end: usize::MAX,
             unclosed_end: None,
-            last_stmt: Span::new(crate::source::FileId(0), 0, 0),
             pending_notes: Vec::new(),
             lists: lists::Stacks::default(),
             hoisted: Vec::new(),
@@ -836,6 +832,20 @@ impl<'a> Parser<'a> {
 
     fn span(&self) -> Span {
         self.token_at(0).span
+    }
+
+    /// The previous token's span; after an unclosed block recovered here, reaching to the
+    /// block's end, so a node ending with the block covers it.
+    fn prev_span(&self) -> Span {
+        let span = self.toks[self.pos.saturating_sub(1)].span;
+
+        match self.unclosed_end {
+            Some((pos, end)) if pos == self.pos && end > span.end => Span {
+                end,
+                ..span
+            },
+            _ => span,
+        }
     }
 
     fn newline_before(&self) -> bool {

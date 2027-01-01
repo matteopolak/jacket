@@ -151,9 +151,6 @@ impl Parser<'_> {
     /// A statement, plus any `@notes` following it (on the same or later lines).
     pub(super) fn parse_stmt(&mut self) -> PResult<Stmt> {
         let mut statement = self.nested(Self::parse_stmt_inner)?;
-
-        self.last_stmt = statement.span;
-
         let notes = self.parse_notes();
 
         self.attach_notes(&mut statement, notes);
@@ -401,7 +398,7 @@ impl Parser<'_> {
             Ok(())
         })?;
 
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
 
         Ok(stmt(
             StmtKind::Assign {
@@ -566,7 +563,7 @@ impl Parser<'_> {
         } else {
             None
         };
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
 
         Ok(stmt(
             StmtKind::If {
@@ -612,7 +609,7 @@ impl Parser<'_> {
 
         if assigns(&then_branch) || else_branch.as_ref().is_some_and(assigns) {
             self.end_stmt("after statement")?;
-            let span = self.written_to(start);
+            let span = start.to(self.prev_span());
 
             return Ok(stmt(
                 StmtKind::If {
@@ -639,7 +636,7 @@ impl Parser<'_> {
         };
         let then_value = Some(value(then_branch)?);
         let else_value = else_branch.map(value).transpose()?;
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
         let ifx = super::expr::mk(
             crate::ast::ExprKind::Ifx {
                 cond: Box::new(cond),
@@ -738,7 +735,7 @@ impl Parser<'_> {
 
         let header = start.to(self.span());
         let cases = self.parse_cases()?;
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
 
         Ok(stmt(
             StmtKind::Switch(Box::new(SwitchStmt {
@@ -769,7 +766,7 @@ impl Parser<'_> {
                 let start = self.span();
 
                 self.parse_stmt()?;
-                let span = self.written_to(start);
+                let span = start.to(self.prev_span());
 
                 if let Some(errors) = self.recovery.as_mut() {
                     errors.push(Diagnostic {
@@ -841,7 +838,7 @@ impl Parser<'_> {
             values,
             body,
             through,
-            span: self.written_to(start),
+            span: start.to(self.prev_span()),
         })
     }
 
@@ -881,7 +878,7 @@ impl Parser<'_> {
         self.skip_check_flags(&mut flags);
         self.eat_kw("then");
         let body = Box::new(no_checks_if(self.parse_stmt()?, check_bits(&flags)));
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
 
         Ok(stmt(
             StmtKind::While(Box::new(WhileStmt {
@@ -978,7 +975,7 @@ impl Parser<'_> {
         self.skip_check_flags(&mut flags);
         self.eat_kw("then");
         let body = Box::new(self.parse_stmt()?);
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
         let node = For {
             id: crate::ast::AstId::fresh(),
             it,
@@ -1074,7 +1071,7 @@ impl Parser<'_> {
         };
 
         self.end_stmt("after the statement")?;
-        Ok(stmt(make(label), self.written_to(start)))
+        Ok(stmt(make(label), start.to(self.prev_span())))
     }
 
     fn parse_return(&mut self, mut backtick: bool) -> PResult<Stmt> {
@@ -1139,7 +1136,7 @@ impl Parser<'_> {
                 backtick,
                 macro_constant,
             },
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -1186,7 +1183,7 @@ impl Parser<'_> {
                 backtick,
                 scope,
             },
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -1205,7 +1202,7 @@ impl Parser<'_> {
                     body,
                     bare: true,
                 })),
-                self.written_to(start),
+                start.to(self.prev_span()),
             ));
         }
 
@@ -1242,7 +1239,7 @@ impl Parser<'_> {
                     backtick,
                     scope,
                 })),
-                self.written_to(start),
+                start.to(self.prev_span()),
             ));
         }
 
@@ -1260,7 +1257,7 @@ impl Parser<'_> {
                 body,
                 bare: false,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -1298,7 +1295,7 @@ impl Parser<'_> {
                 value,
                 filter,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 

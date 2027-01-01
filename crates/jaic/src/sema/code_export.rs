@@ -73,6 +73,17 @@ struct Typechecked {
     structs: Vec<(i64, Vec<i64>)>,
 }
 
+/// Where the node of `span` ends: a statement's range leaves out the `;` that ends it, which
+/// the spans of `if`, `while`, `return` and the other statements with a keyword take in.
+fn node_end(text: &str, span: Span) -> u32 {
+    let written = text.get(span.start as usize..span.end as usize);
+
+    match written.and_then(|written| written.strip_suffix(';')) {
+        Some(body) => span.start + body.trim_end().len() as u32,
+        None => span.end,
+    }
+}
+
 pub(super) struct Exporter<'a> {
     /// `None` for `#code` exported from the interpreter (no types or locations).
     c: Option<&'a mut Compiler>,
@@ -242,7 +253,7 @@ impl Exporter<'_> {
             let file = c.file_record_in(self.r, span.file, module);
             let source = c.src.sources.get(span.file);
             let (l0, c0) = source.line_col(span.start);
-            let (l1, c1) = source.line_col(span.end);
+            let (l1, c1) = source.line_col(node_end(&source.text, span));
 
             rec.ptr(names.enclosing_load, file)
                 .int(names.l0, l0 as i64)

@@ -128,7 +128,7 @@ impl Parser<'_> {
                     complete: false,
                     header,
                 })),
-                self.written_to(start),
+                start.to(self.prev_span()),
             ));
         }
 
@@ -200,7 +200,7 @@ impl Parser<'_> {
                 then_arm,
                 else_arm,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -322,7 +322,7 @@ impl Parser<'_> {
             groups += 1;
         }
 
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
 
         Ok(stmt(
             StmtKind::Import(Arc::new(Import {
@@ -368,7 +368,10 @@ impl Parser<'_> {
         let run = self.parse_run_with(true)?;
 
         self.end_stmt("after `#run`")?;
-        Ok(stmt(StmtKind::Run(Box::new(run)), self.written_to(start)))
+        Ok(stmt(
+            StmtKind::Run(Box::new(run)),
+            start.to(self.prev_span()),
+        ))
     }
 
     fn parse_insert_stmt(&mut self) -> PResult<Stmt> {
@@ -387,7 +390,7 @@ impl Parser<'_> {
                 scope,
                 replacements,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -455,7 +458,7 @@ impl Parser<'_> {
                     message,
                     args,
                 })),
-                self.written_to(start),
+                start.to(self.prev_span()),
             ));
         }
 
@@ -481,7 +484,7 @@ impl Parser<'_> {
                 message,
                 args: Vec::new(),
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -498,7 +501,9 @@ impl Parser<'_> {
         let declaration = self.parse_simple_stmt()?;
 
         match declaration.kind {
-            StmtKind::Decl(decl) => Ok(stmt(StmtKind::AddContext(decl), self.written_to(start))),
+            StmtKind::Decl(decl) => {
+                Ok(stmt(StmtKind::AddContext(decl), start.to(self.prev_span())))
+            }
             _ => Err(crate::diagnostics::Diagnostic::new(
                 Code::ParseExpectedDeclaration,
                 declaration.span,
@@ -533,7 +538,7 @@ impl Parser<'_> {
                 runtime_params,
                 body,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -546,7 +551,10 @@ impl Parser<'_> {
         }
 
         self.end_stmt("after `#placeholder`")?;
-        Ok(stmt(StmtKind::Placeholder(names), self.written_to(start)))
+        Ok(stmt(
+            StmtKind::Placeholder(names),
+            start.to(self.prev_span()),
+        ))
     }
 
     /// `#scope_bind(scope)(a, b);`
@@ -575,7 +583,7 @@ impl Parser<'_> {
                 scope,
                 names,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -588,7 +596,7 @@ impl Parser<'_> {
         self.end_stmt("after `#place`")?;
         Ok(stmt(
             StmtKind::Place(Box::new(target)),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -683,7 +691,7 @@ impl Parser<'_> {
                 flags,
                 args,
             })),
-            self.written_to(start),
+            start.to(self.prev_span()),
         ))
     }
 
@@ -707,7 +715,7 @@ impl Parser<'_> {
             self.bump();
         }
 
-        let span = self.written_to(start);
+        let span = start.to(self.prev_span());
 
         Some(super::expr::mk(
             crate::ast::ExprKind::Ident(Sym::intern(&text), crate::ast::AstId::fresh()),
