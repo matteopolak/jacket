@@ -22,10 +22,10 @@
 )]
 
 use std::fs::File;
-use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::scratch::{self, Patcher, Spool, Wr, io_err};
 use crate::symbols::{SymSet, Symbols};
 use crate::{
     Binding, InPlace, Machine, ObjectError, ObjectSink, ObjectSpec, Piece, RelocKind, RelocTarget,
@@ -35,8 +35,8 @@ use crate::{
 mod piece;
 mod reloc;
 
-use reloc::{Patcher, pcrel_field, reloc_type};
 pub(crate) use reloc::{in_place_field, patch_field};
+use reloc::{pcrel_field, reloc_type};
 
 const SHF_WRITE: u64 = 1;
 const SHF_ALLOC: u64 = 2;
@@ -56,79 +56,6 @@ const SHN_XINDEX: u16 = 0xffff;
 const SECTION_TARGET: u32 = 1 << 31;
 /// Relocation records read from a spool at a time.
 const REC_RUN: u64 = 512;
-/// The size of the window the in-place patcher keeps of a section.
-const WINDOW: u64 = 1 << 20;
-
-static NEXT_TAG: AtomicU64 = AtomicU64::new(0);
-
-/// A file under the scratch directory that bytes are appended to; removed when dropped.
-struct Spool {
-    path: PathBuf,
-    writer: Option<BufWriter<File>>,
-    created: bool,
-}
-
-impl Spool {
-    fn new(path: PathBuf) -> Self {
-        Self {
-            path,
-            writer: None,
-            created: false,
-        }
-    }
-
-    fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
-        if bytes.is_empty() {
-            return Ok(());
-        }
-
-        if self.writer.is_none() {
-            self.writer = Some(BufWriter::new(File::create(&self.path)?));
-            self.created = true;
-        }
-
-        self.writer.as_mut().expect("opened above").write_all(bytes)
-    }
-
-    fn zeros(&mut self, mut n: u64) -> io::Result<()> {
-        const Z: [u8; 4096] = [0; 4096];
-
-        while n > 0 {
-            let k = n.min(Z.len() as u64) as usize;
-
-            self.write(&Z[..k])?;
-            n -= k as u64;
-        }
-
-        Ok(())
-    }
-
-    /// Flushes and closes the writer; the file can be read after this.
-    fn seal(&mut self) -> io::Result<()> {
-        match self.writer.take() {
-            Some(mut w) => w.flush(),
-            None => Ok(()),
-        }
-    }
-
-    fn reader(&self) -> io::Result<Option<BufReader<File>>> {
-        if self.created {
-            Ok(Some(BufReader::new(File::open(&self.path)?)))
-        } else {
-            Ok(None)
-        }
-    }
-}
-
-impl Drop for Spool {
-    fn drop(&mut self) {
-        self.writer = None;
-
-        if self.created {
-            let _ = std::fs::remove_file(&self.path);
-        }
-    }
-}
 
 struct Sec {
     name: String,
@@ -181,32 +108,6 @@ impl Rec {
 
     fn sym_target(self) -> Option<u32> {
         (self.ty & SECTION_TARGET == 0).then_some(self.target)
-    }
-}
-
-struct Wr {
-    w: BufWriter<File>,
-    pos: u64,
-    path: PathBuf,
-}
-
-impl Wr {
-    fn put(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.pos += bytes.len() as u64;
-        self.w.write_all(bytes)
-    }
-
-    fn pad(&mut self, align: u64) -> io::Result<()> {
-        let to = self.pos.next_multiple_of(align.max(1));
-        let zero = [0u8; 64];
-
-        while self.pos < to {
-            let k = ((to - self.pos) as usize).min(zero.len());
-
-            self.put(&zero[..k])?;
-        }
-
-        Ok(())
     }
 }
 
@@ -267,13 +168,6 @@ struct Sh {
     entsize: u64,
 }
 
-fn io_err(path: &Path) -> impl Fn(io::Error) -> ObjectError + '_ {
-    move |source| ObjectError::Io {
-        path: path.to_path_buf(),
-        source,
-    }
-}
-
 /// The ELF writer.
 pub(crate) struct ElfSink<'a> {
     spec: ObjectSpec,
@@ -300,11 +194,7 @@ impl ElfSink<'_> {
         }
 
         std::fs::create_dir_all(scratch).map_err(io_err(scratch))?;
-        let tag = format!(
-            "jaic-elf-{}-{}",
-            std::process::id(),
-            NEXT_TAG.fetch_add(1, Ordering::Relaxed)
-        );
+        let tag = scratch::tag("elf");
 
         Ok(Self {
             spec,
@@ -452,7 +342,9 @@ impl ElfSink<'_> {
                 let p = patcher
                     .as_mut()
                     .ok_or_else(|| self.out_of_range(sec, rec.off))?;
-                let word = p.word(rec.off).map_err(io_err(&self.secs[sec].data.path))?;
+                let word = p
+                    .field(rec.off, 4)
+                    .map_err(io_err(&self.secs[sec].data.path))?;
                 let field = pcrel_field(machine, rec.ty()).expect("resolves checked it");
 
                 if !patch_field(field, word, value) {

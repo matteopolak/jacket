@@ -43,11 +43,10 @@ mod plan;
 mod write;
 
 use std::collections::BTreeMap;
-use std::fs::File;
-use std::io::{self, BufReader, BufWriter, Write};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::scratch::{self, Spool, io_err};
 use crate::symbols::Symbols;
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
@@ -69,83 +68,6 @@ const KIND_SECTION: u8 = 3;
 const KIND_TABLE: u8 = 5;
 const STACK_POINTER: &str = "__stack_pointer";
 const FUNCTION_TABLE: &str = "__indirect_function_table";
-
-static NEXT_TAG: AtomicU64 = AtomicU64::new(0);
-
-/// A file under the scratch directory that bytes are appended to; removed when dropped.
-struct Spool {
-    path: PathBuf,
-    writer: Option<BufWriter<File>>,
-    created: bool,
-}
-
-impl Spool {
-    fn new(path: PathBuf) -> Self {
-        Self {
-            path,
-            writer: None,
-            created: false,
-        }
-    }
-
-    fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
-        if bytes.is_empty() {
-            return Ok(());
-        }
-
-        if self.writer.is_none() {
-            self.writer = Some(BufWriter::new(File::create(&self.path)?));
-            self.created = true;
-        }
-
-        self.writer.as_mut().expect("opened above").write_all(bytes)
-    }
-
-    fn zeros(&mut self, mut n: u64) -> io::Result<()> {
-        const Z: [u8; 4096] = [0; 4096];
-
-        while n > 0 {
-            let k = n.min(Z.len() as u64) as usize;
-
-            self.write(&Z[..k])?;
-            n -= k as u64;
-        }
-
-        Ok(())
-    }
-
-    fn seal(&mut self) -> io::Result<()> {
-        match self.writer.take() {
-            Some(mut w) => w.flush(),
-            None => Ok(()),
-        }
-    }
-
-    fn reader(&self) -> io::Result<Option<BufReader<File>>> {
-        if self.created {
-            Ok(Some(BufReader::new(File::open(&self.path)?)))
-        } else {
-            Ok(None)
-        }
-    }
-}
-
-impl Drop for Spool {
-    fn drop(&mut self) {
-        self.writer = None;
-
-        if self.created {
-            let _ = std::fs::remove_file(&self.path);
-        }
-    }
-}
-
-fn io_err(path: &Path) -> impl Fn(io::Error) -> ObjectError + '_ {
-    move |source| ObjectError::Io {
-        path: path.to_path_buf(),
-        source,
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Role {
@@ -369,11 +291,7 @@ impl WasmSink<'_> {
         }
 
         std::fs::create_dir_all(scratch).map_err(io_err(scratch))?;
-        let tag = format!(
-            "jaic-wasm-{}-{}",
-            std::process::id(),
-            NEXT_TAG.fetch_add(1, Ordering::Relaxed)
-        );
+        let tag = scratch::tag("wasm");
 
         Ok(Self {
             spec,

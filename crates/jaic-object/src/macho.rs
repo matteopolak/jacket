@@ -32,14 +32,12 @@
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 mod fix;
-mod spool;
 
 use fix::{By, Disp, Fix, Rec, SECTION_TARGET, fix_for};
-use spool::{Patcher, Spool, Wr, io_err};
 
+use crate::scratch::{self, Patcher, Spool, Wr, io_err};
 use crate::symbols::{SymSet, Symbols};
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
@@ -74,8 +72,6 @@ const N_WEAK_DEF: u16 = 0x80;
 const ARM64_RELOC_ADDEND: u32 = 10;
 /// The highest alignment a section can have: 2^15.
 const MAX_ALIGN: u64 = 1 << 15;
-
-static NEXT_TAG: AtomicU64 = AtomicU64::new(0);
 
 /// A section as the sink calls made it.
 struct Sec {
@@ -153,11 +149,7 @@ impl MachoSink<'_> {
         }
 
         std::fs::create_dir_all(scratch).map_err(io_err(scratch))?;
-        let tag = format!(
-            "jaic-macho-{}-{}",
-            std::process::id(),
-            NEXT_TAG.fetch_add(1, Ordering::Relaxed)
-        );
+        let tag = scratch::tag("macho");
 
         Ok(Self {
             spec,

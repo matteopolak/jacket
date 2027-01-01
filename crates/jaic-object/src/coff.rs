@@ -30,10 +30,10 @@
 )]
 
 use std::fs::File;
-use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::scratch::{self, Patcher, Spool, Wr, io_err};
 use crate::symbols::{Def, SymSet, Symbols};
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
@@ -59,79 +59,6 @@ const TYPE_FUNCTION: u16 = 0x20;
 const ABSOLUTE: i16 = -1;
 const MAX_SECTIONS: usize = 32767;
 const SECTION_TARGET: u8 = 1;
-/// The size of the window the in-place patcher keeps of a section.
-const WINDOW: u64 = 1 << 20;
-
-static NEXT_TAG: AtomicU64 = AtomicU64::new(0);
-
-/// A file under the scratch directory that bytes are appended to; removed when dropped.
-struct Spool {
-    path: PathBuf,
-    writer: Option<BufWriter<File>>,
-    created: bool,
-}
-
-impl Spool {
-    fn new(path: PathBuf) -> Self {
-        Self {
-            path,
-            writer: None,
-            created: false,
-        }
-    }
-
-    fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
-        if bytes.is_empty() {
-            return Ok(());
-        }
-
-        if self.writer.is_none() {
-            self.writer = Some(BufWriter::new(File::create(&self.path)?));
-            self.created = true;
-        }
-
-        self.writer.as_mut().expect("opened above").write_all(bytes)
-    }
-
-    fn zeros(&mut self, mut n: u64) -> io::Result<()> {
-        const Z: [u8; 4096] = [0; 4096];
-
-        while n > 0 {
-            let k = n.min(Z.len() as u64) as usize;
-
-            self.write(&Z[..k])?;
-            n -= k as u64;
-        }
-
-        Ok(())
-    }
-
-    /// Flushes and closes the writer; the file can be read after this.
-    fn seal(&mut self) -> io::Result<()> {
-        match self.writer.take() {
-            Some(mut w) => w.flush(),
-            None => Ok(()),
-        }
-    }
-
-    fn reader(&self) -> io::Result<Option<BufReader<File>>> {
-        if self.created {
-            Ok(Some(BufReader::new(File::open(&self.path)?)))
-        } else {
-            Ok(None)
-        }
-    }
-}
-
-impl Drop for Spool {
-    fn drop(&mut self) {
-        self.writer = None;
-
-        if self.created {
-            let _ = std::fs::remove_file(&self.path);
-        }
-    }
-}
 
 struct Sec {
     name: String,
@@ -268,90 +195,6 @@ enum Patch {
     Branch(u32),
 }
 
-/// A read-modify-write view of a section file, one window at a time.
-struct Patcher {
-    file: File,
-    start: u64,
-    buf: Vec<u8>,
-    dirty: bool,
-    len: u64,
-}
-
-impl Patcher {
-    fn open(path: &Path, len: u64) -> io::Result<Self> {
-        Ok(Self {
-            file: File::options().read(true).write(true).open(path)?,
-            start: 0,
-            buf: Vec::new(),
-            dirty: false,
-            len,
-        })
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        if self.dirty {
-            self.file.seek(SeekFrom::Start(self.start))?;
-            self.file.write_all(&self.buf)?;
-            self.dirty = false;
-        }
-
-        Ok(())
-    }
-
-    /// The `n` bytes at `off` (at most 8), in the window.
-    fn bytes(&mut self, off: u64, n: usize) -> io::Result<&mut [u8]> {
-        let inside = off >= self.start && off + n as u64 <= self.start + self.buf.len() as u64;
-
-        if !inside {
-            self.flush()?;
-            self.start = off - off % WINDOW;
-            let m = (WINDOW + 8).min(self.len - self.start) as usize;
-
-            self.buf.resize(m, 0);
-            self.file.seek(SeekFrom::Start(self.start))?;
-            self.file.read_exact(&mut self.buf)?;
-        }
-
-        self.dirty = true;
-        let at = (off - self.start) as usize;
-
-        Ok(&mut self.buf[at..at + n])
-    }
-}
-
-struct Wr {
-    w: BufWriter<File>,
-    pos: u64,
-    path: PathBuf,
-}
-
-impl Wr {
-    fn put(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.pos += bytes.len() as u64;
-        self.w.write_all(bytes)
-    }
-
-    fn pad(&mut self, align: u64) -> io::Result<()> {
-        let to = self.pos.next_multiple_of(align.max(1));
-        let zero = [0u8; 16];
-
-        while self.pos < to {
-            let k = ((to - self.pos) as usize).min(zero.len());
-
-            self.put(&zero[..k])?;
-        }
-
-        Ok(())
-    }
-}
-
-fn io_err(path: &Path) -> impl Fn(io::Error) -> ObjectError + '_ {
-    move |source| ObjectError::Io {
-        path: path.to_path_buf(),
-        source,
-    }
-}
-
 /// The characteristics bits for an alignment, or `None` above 8192.
 fn align_bits(align: u64) -> Option<u32> {
     let a = align.max(1).next_power_of_two();
@@ -449,11 +292,7 @@ impl CoffSink<'_> {
         }
 
         std::fs::create_dir_all(scratch).map_err(io_err(scratch))?;
-        let tag = format!(
-            "jaic-coff-{}-{}",
-            std::process::id(),
-            NEXT_TAG.fetch_add(1, Ordering::Relaxed)
-        );
+        let tag = scratch::tag("coff");
 
         Ok(Self {
             spec,
@@ -639,7 +478,7 @@ impl CoffSink<'_> {
                     return Err(self.out_of_range(sec, rec.off));
                 }
 
-                let field = at.bytes(rec.off, n).map_err(io_err(&path))?;
+                let field = at.field(rec.off, n as u64).map_err(io_err(&path))?;
 
                 match patch {
                     Patch::Set(_, v) => field.copy_from_slice(&v[..n]),

@@ -1,15 +1,9 @@
-//! ELF relocation types, the fields the writer resolves itself, and the patcher that writes them
-//! into spooled section bytes.
+//! ELF relocation types, the fields the writer resolves itself.
 #![allow(
     clippy::disallowed_methods,
     reason = "an ELF object for x86-64 and arm64 is little-endian, so its fields are written as such"
 )]
 
-use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
-
-use super::WINDOW;
 use crate::{Machine, RelocKind};
 
 /// The ELF relocation type for `kind`, or `None` when the machine has none.
@@ -98,61 +92,4 @@ pub(crate) enum Field {
     Word,
     /// The 26-bit word offset of `b` and `bl`.
     Branch26,
-}
-
-/// A read-modify-write view of a section file, one window at a time.
-pub(super) struct Patcher {
-    file: File,
-    start: u64,
-    buf: Vec<u8>,
-    dirty: bool,
-    len: u64,
-}
-
-impl Patcher {
-    pub(super) fn open(path: &Path, len: u64) -> io::Result<Self> {
-        Ok(Self {
-            file: File::options().read(true).write(true).open(path)?,
-            start: 0,
-            buf: Vec::new(),
-            dirty: false,
-            len,
-        })
-    }
-
-    pub(super) fn flush(&mut self) -> io::Result<()> {
-        if self.dirty {
-            self.file.seek(SeekFrom::Start(self.start))?;
-            self.file.write_all(&self.buf)?;
-            self.dirty = false;
-        }
-
-        Ok(())
-    }
-
-    /// The four bytes at `off`, in the window.
-    pub(super) fn word(&mut self, off: u64) -> io::Result<&mut [u8]> {
-        let inside = off >= self.start && off + 4 <= self.start + self.buf.len() as u64;
-
-        if !inside {
-            self.flush()?;
-            self.start = off - off % WINDOW;
-            let n = (WINDOW + 4).min(self.len - self.start) as usize;
-
-            // Read into the buffer's spare room, without zeroing it first.
-            self.buf.clear();
-            self.buf.reserve(n);
-            self.file.seek(SeekFrom::Start(self.start))?;
-            (&mut self.file).take(n as u64).read_to_end(&mut self.buf)?;
-
-            if self.buf.len() != n {
-                return Err(io::ErrorKind::UnexpectedEof.into());
-            }
-        }
-
-        self.dirty = true;
-        let at = (off - self.start) as usize;
-
-        Ok(&mut self.buf[at..at + 4])
-    }
 }

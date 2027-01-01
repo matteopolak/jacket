@@ -35,6 +35,7 @@ use symbols::SymSet;
 mod coff;
 mod elf;
 mod macho;
+mod scratch;
 mod symbols;
 pub mod text;
 pub mod unwind;
