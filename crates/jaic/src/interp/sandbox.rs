@@ -16,6 +16,8 @@ pub(super) use super::files::virtual_files::{absolute, host_path, join};
 use super::{HashMap, Host, ZeroedBlock, ir};
 use crate::interp::{ForeignCall, word_or_zero};
 
+#[cfg(any(unix, windows))]
+mod child_limits;
 #[cfg(unix)]
 mod children;
 pub(super) mod guest;

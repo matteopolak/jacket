@@ -32,6 +32,7 @@ use windows_sys::Win32::System::JobObjects::{
 };
 
 use super::SandboxHost;
+use super::child_limits::{LIMIT, OUTPUT_CAP};
 use super::guest::{read_bytes, read_u64, read_uint, write_bytes, write_u32, write_u64};
 use super::symbols::WinFn;
 use crate::fxhash::HashMap;
@@ -49,12 +50,6 @@ const USE_STD_HANDLES: u32 = 0x100;
 
 /// Handles this host makes are numbered from here, above those of the file layer.
 const FIRST_HANDLE: u64 = 0x5000_0000;
-
-/// How long a child may run.
-const LIMIT: Duration = Duration::from_secs(5);
-
-/// How many bytes one run may read from its children.
-const OUTPUT_CAP: usize = 1 << 20;
 
 /// How long a blocked call waits before it looks at the limits again.
 const SLICE: Duration = Duration::from_millis(2);

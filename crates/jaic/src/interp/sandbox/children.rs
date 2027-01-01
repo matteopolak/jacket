@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 use rustix::event::{PollFd, PollFlags};
 use rustix::io::FdFlags;
 
+use super::child_limits::{LIMIT, OUTPUT_CAP};
 use super::guest::{read_uint, write_i32, write_uint};
 use super::{LibcFn, SandboxHost, read_bytes, write_bytes};
 use crate::fxhash::HashMap;
@@ -42,12 +43,6 @@ const WNOHANG: u64 = 1;
 
 /// How long a blocked call waits before it looks at the limits again.
 const SLICE: Duration = Duration::from_millis(10);
-
-/// How long a child may run.
-const LIMIT: Duration = Duration::from_secs(5);
-
-/// How many bytes one run may read from its children.
-const OUTPUT_CAP: usize = 1 << 20;
 
 struct Live {
     child: Child,
