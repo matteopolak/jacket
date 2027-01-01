@@ -14,9 +14,9 @@ use crate::fxhash::HashMap;
 use crate::interp::clock::Clock;
 use crate::interp::clock::host::HostClock;
 use crate::interp::errno::Errno;
-#[cfg(any(unix, windows))]
-use crate::interp::foreign::SyncFn;
 use crate::interp::posix::PosixAbi;
+#[cfg(any(unix, windows))]
+use crate::interp::thread_calls::{Fails, SyncCall, SyncRequest};
 use crate::interp::windows_types::Handle;
 
 /// What the scheduler keeps for these calls. Thread-specific destructors are not run.
@@ -51,23 +51,28 @@ impl Interp {
     pub(in crate::interp) fn posix_sync(
         &mut self,
         abi: PosixAbi,
-        fun: SyncFn,
+        call: SyncCall,
         args: &[u64],
     ) -> Res<Option<u64>> {
-        use SyncFn as F;
+        use SyncRequest as R;
 
-        let arg = |i: usize| args.get(i).copied().unwrap_or(0);
-        let object = arg(0);
-        // The `pthread` calls return the error number; the semaphore calls set `errno`.
-        let number = |code: Errno| u64::from(abi.errno(code).0);
+        let (request, fails) = call.read(args);
+        // A call's failure, as its row reports it.
+        let fail = |interp: &mut Self, code: Errno| match fails {
+            Fails::Errno => interp.sync_failed(abi, code),
+            Fails::Returned => Ok(u64::from(abi.errno(code).0)),
+        };
+        let mach = |semaphore: u32| MACH_HANDLES | u64::from(semaphore);
 
-        Ok(Some(match fun {
-            F::SemInit => {
-                let count = arg(2) as u32;
-
+        Ok(Some(match request {
+            R::SemInit {
+                semaphore,
+                shared: _,
+                count,
+            } => {
                 self.with_sched(|s| {
                     s.objects.insert(
-                        Handle(object),
+                        Handle(semaphore),
                         Object::Semaphore {
                             count,
                             max: i32::MAX as u32,
@@ -76,27 +81,41 @@ impl Interp {
                 });
                 0
             }
-            F::SemDestroy => {
-                self.with_sched(|s| s.objects.remove(Handle(object)));
+            R::SemDestroy {
+                semaphore,
+            } => {
+                self.with_sched(|s| s.objects.remove(Handle(semaphore)));
                 0
             }
-            F::SemPost => {
-                if self.release_semaphore(object) {
+            R::SemPost {
+                semaphore,
+            } => {
+                if self.release_semaphore(semaphore) {
                     0
                 } else {
-                    self.sync_failed(abi, Errno::INVAL)?
+                    fail(self, Errno::INVAL)?
                 }
             }
-            F::SemWait => self.take_semaphore(abi, object, u32::MAX, Errno::AGAIN)?,
-            F::SemTryWait => self.take_semaphore(abi, object, 0, Errno::AGAIN)?,
-            F::SemTimedWait => {
-                let (seconds, nanos) = self.fetch_timespec(arg(1))?;
+            R::SemWait {
+                semaphore,
+            } => self.take_semaphore(abi, semaphore, u32::MAX, Errno::AGAIN)?,
+            R::SemTryWait {
+                semaphore,
+            } => self.take_semaphore(abi, semaphore, 0, Errno::AGAIN)?,
+            R::SemTimedWait {
+                semaphore,
+                deadline,
+            } => {
+                let (seconds, nanos) = self.fetch_timespec(deadline.0)?;
                 let wait = until(absolute_deadline(seconds, nanos));
 
-                self.take_semaphore(abi, object, wait, Errno::TIMEDOUT)?
+                self.take_semaphore(abi, semaphore, wait, Errno::TIMEDOUT)?
             }
-            F::SemGetValue => {
-                let count = self.with_sched(|s| match s.objects.get(Handle(object)) {
+            R::SemGetValue {
+                semaphore,
+                value,
+            } => {
+                let count = self.with_sched(|s| match s.objects.get(Handle(semaphore)) {
                     Some(Object::Semaphore {
                         count, ..
                     }) => Some(*count),
@@ -105,15 +124,18 @@ impl Interp {
 
                 match count {
                     Some(count) => {
-                        self.store(Ty::I32, arg(1), u64::from(count))?;
+                        self.store(Ty::I32, value.0, u64::from(count))?;
                         0
                     }
-                    None => self.sync_failed(abi, Errno::INVAL)?,
+                    None => fail(self, Errno::INVAL)?,
                 }
             }
-            // `semaphore_create(task, out, policy, value)`.
-            F::MachCreate => {
-                let count = arg(3) as u32;
+            R::MachCreate {
+                task: _,
+                semaphore,
+                policy: _,
+                count,
+            } => {
                 let name = self.with_sched(|s| {
                     s.next_object += 1;
                     let name = s.next_object;
@@ -128,36 +150,35 @@ impl Interp {
                     name as u32
                 });
 
-                self.store(Ty::I32, arg(1), u64::from(name))?;
+                self.store(Ty::I32, semaphore.0, u64::from(name))?;
                 0
             }
-            // `semaphore_destroy(task, semaphore)`.
-            F::MachDestroy => {
-                self.with_sched(|s| {
-                    s.objects
-                        .remove(Handle(MACH_HANDLES | arg(1) as u32 as u64))
-                });
+            R::MachDestroy {
+                task: _,
+                semaphore,
+            } => {
+                self.with_sched(|s| s.objects.remove(Handle(mach(semaphore))));
                 0
             }
-            F::MachSignal => {
-                u64::from(!self.release_semaphore(MACH_HANDLES | object as u32 as u64))
-            }
-            F::MachWait => {
-                self.wait_objects(
-                    &[Handle(MACH_HANDLES | object as u32 as u64)],
-                    false,
-                    u32::MAX,
-                )?;
+            R::MachSignal {
+                semaphore,
+            } => u64::from(!self.release_semaphore(mach(semaphore))),
+            R::MachWait {
+                semaphore,
+            } => {
+                self.wait_objects(&[Handle(mach(semaphore))], false, u32::MAX)?;
                 0
             }
             // The `mach_timespec_t` is passed by value: the argument is its address.
-            F::MachTimedWait => {
-                let seconds = self.load(Ty::I32, arg(1))?;
-                let nanos = self.load(Ty::I32, arg(1) + 4)?;
+            R::MachTimedWait {
+                semaphore,
+                time,
+            } => {
+                let seconds = self.load(Ty::I32, time.0)?;
+                let nanos = self.load(Ty::I32, time.0 + 4)?;
                 let wait = seconds as u32 as u64 * 1000 + (nanos as u32 as u64).div_ceil(1_000_000);
-                let handle = MACH_HANDLES | object as u32 as u64;
                 let result = self.wait_objects(
-                    &[Handle(handle)],
+                    &[Handle(mach(semaphore))],
                     false,
                     u32::try_from(wait).unwrap_or(u32::MAX - 1),
                 )?;
@@ -168,115 +189,104 @@ impl Interp {
                     KERN_TIMED_OUT
                 }
             }
-            // The attribute objects differ in size; only their first words are used.
-            F::MutexAttrInit | F::CondAttrInit => {
-                self.store(Ty::I32, object, 0)?;
+            request @ (R::MutexAttrInit {
+                ..
+            }
+            | R::CondAttrInit {
+                ..
+            }
+            | R::MutexAttrSetType {
+                ..
+            }
+            | R::MutexAttrGetType {
+                ..
+            }
+            | R::AttrInit {
+                ..
+            }
+            | R::AttrSetStackSize {
+                ..
+            }
+            | R::AttrGetStackSize {
+                ..
+            }
+            | R::AttrSetDetachState {
+                ..
+            }
+            | R::AttrGetDetachState {
+                ..
+            }) => self.sync_attributes(request)?,
+            R::Accept {} => 0,
+            R::RwInit {
+                lock,
+            } => {
+                self.with_sched(|s| s.rwlocks.init(lock));
                 0
             }
-            F::MutexAttrSetType => {
-                self.store(Ty::I32, object, arg(1))?;
-                0
+            R::RwTryRead {
+                lock,
             }
-            F::MutexAttrGetType => {
-                let kind = self.load(Ty::I32, object)?;
+            | R::RwTryWrite {
+                lock,
+            } => {
+                let write = call == SyncCall::RwTryWrite;
 
-                self.store(Ty::I32, arg(1), kind)?;
-                0
-            }
-            // The detach state at 0 and the stack size at 8: every `pthread_attr_t` has room.
-            F::AttrInit => {
-                self.store(Ty::I64, object, 0)?;
-                self.store(Ty::I64, object + 8, 0)?;
-                0
-            }
-            F::AttrSetStackSize => {
-                self.store(Ty::I64, object + 8, arg(1))?;
-                0
-            }
-            F::AttrGetStackSize => {
-                let size = self.load(Ty::I64, object + 8)?;
-
-                self.store(Ty::I64, arg(1), size)?;
-                0
-            }
-            F::AttrSetDetachState => {
-                self.store(Ty::I32, object, arg(1))?;
-                0
-            }
-            F::AttrGetDetachState => {
-                let state = self.load(Ty::I32, object)?;
-
-                self.store(Ty::I32, arg(1), state)?;
-                0
-            }
-            F::Accept => 0,
-            F::RwInit => {
-                self.with_sched(|s| s.rwlocks.init(object));
-                0
-            }
-            F::RwTryRead | F::RwTryWrite => {
-                if self.with_sched(|s| s.rwlocks.try_lock(object, fun == F::RwTryWrite)) {
+                if self.with_sched(|s| s.rwlocks.try_lock(lock, write)) {
                     0
                 } else {
-                    number(Errno::BUSY)
+                    fail(self, Errno::BUSY)?
                 }
             }
-            F::RwReadLock | F::RwWriteLock => {
-                while !self.with_sched(|s| s.rwlocks.try_lock(object, fun == F::RwWriteLock)) {
+            R::RwReadLock {
+                lock,
+            }
+            | R::RwWriteLock {
+                lock,
+            } => {
+                let write = call == SyncCall::RwWriteLock;
+
+                while !self.with_sched(|s| s.rwlocks.try_lock(lock, write)) {
                     self.block(Block::Object(Some(Instant::now() + POLL)))?;
                 }
 
                 0
             }
-            F::RwUnlock => {
-                self.with_sched(|s| s.rwlocks.unlock(object));
+            R::RwUnlock {
+                lock,
+            } => {
+                self.with_sched(|s| s.rwlocks.unlock(lock));
                 0
             }
-            F::KeyCreate => {
-                let key = self.with_sched(|s| {
-                    s.posix.next_key += 1;
-                    s.posix.next_key
-                });
-                // `pthread_key_t` is an `unsigned long` on macOS and an `int` elsewhere.
-                let width = if abi.darwin() {
-                    Ty::I64
-                } else {
-                    Ty::I32
+            request @ (R::KeyCreate {
+                ..
+            }
+            | R::KeyDelete {
+                ..
+            }
+            | R::SetSpecific {
+                ..
+            }
+            | R::GetSpecific {
+                ..
+            }) => self.sync_keys(abi, request)?,
+            R::Equal {
+                first,
+                second,
+            } => u64::from(first == second),
+            // Flag 1 is an absolute time.
+            R::ClockNanosleep {
+                clock,
+                flags,
+                request,
+            } => {
+                let Some(now) = abi.clock_kind(clock).and_then(|kind| HostClock.read(kind)) else {
+                    return Ok(Some(fail(self, Errno::INVAL)?));
+                };
+                let Some(mut wait) = self.fetch_sleep(request.0)? else {
+                    return Ok(Some(fail(self, Errno::INVAL)?));
                 };
 
-                self.store(width, object, key)?;
-                0
-            }
-            F::KeyDelete => {
-                self.with_sched(|s| s.posix.values.retain(|&(key, _), _| key != object));
-                0
-            }
-            F::SetSpecific => {
-                let value = arg(1);
-
-                self.with_sched(|s| {
-                    let thread = s.current().unwrap_or(0);
-
-                    s.posix.values.insert((object, thread), value);
-                });
-                0
-            }
-            F::GetSpecific => self.with_sched(|s| {
-                let thread = s.current().unwrap_or(0);
-
-                s.posix.values.get(&(object, thread)).copied().unwrap_or(0)
-            }),
-            F::Equal => u64::from(arg(0) == arg(1)),
-            // `clock_nanosleep(clock, flags, request, remaining)`; flag 1 is an absolute time.
-            F::ClockNanosleep => {
-                let Some(now) = abi.clock_kind(arg(0)).and_then(|kind| HostClock.read(kind)) else {
-                    return Ok(Some(number(Errno::INVAL)));
-                };
-                let Some(mut wait) = self.fetch_sleep(arg(2))? else {
-                    return Ok(Some(number(Errno::INVAL)));
-                };
-
-                if arg(1) & 1 != 0 {
+                if flags & 1 != 0 {
                     wait = wait.saturating_sub(now);
                 }
 
@@ -289,6 +299,125 @@ impl Interp {
                 0
             }
         }))
+    }
+
+    /// The attribute calls. The objects differ in size between libraries; only their first
+    /// words are used.
+    fn sync_attributes(&mut self, request: SyncRequest) -> Res<u64> {
+        use SyncRequest as R;
+
+        match request {
+            R::MutexAttrInit {
+                attributes,
+            }
+            | R::CondAttrInit {
+                attributes,
+            } => {
+                self.store(Ty::I32, attributes.0, 0)?;
+            }
+            R::MutexAttrSetType {
+                attributes,
+                kind,
+            } => {
+                self.store(Ty::I32, attributes.0, u64::from(kind))?;
+            }
+            R::MutexAttrGetType {
+                attributes,
+                kind,
+            } => {
+                let stored = self.load(Ty::I32, attributes.0)?;
+
+                self.store(Ty::I32, kind.0, stored)?;
+            }
+            // The detach state at 0 and the stack size at 8: every `pthread_attr_t` has room.
+            R::AttrInit {
+                attributes,
+            } => {
+                self.store(Ty::I64, attributes.0, 0)?;
+                self.store(Ty::I64, attributes.0 + 8, 0)?;
+            }
+            R::AttrSetStackSize {
+                attributes,
+                size,
+            } => {
+                self.store(Ty::I64, attributes.0 + 8, size)?;
+            }
+            R::AttrGetStackSize {
+                attributes,
+                size,
+            } => {
+                let stored = self.load(Ty::I64, attributes.0 + 8)?;
+
+                self.store(Ty::I64, size.0, stored)?;
+            }
+            R::AttrSetDetachState {
+                attributes,
+                state,
+            } => {
+                self.store(Ty::I32, attributes.0, u64::from(state))?;
+            }
+            R::AttrGetDetachState {
+                attributes,
+                state,
+            } => {
+                let stored = self.load(Ty::I32, attributes.0)?;
+
+                self.store(Ty::I32, state.0, stored)?;
+            }
+            _ => {}
+        }
+
+        Ok(0)
+    }
+
+    /// The thread-specific keys and values: the value got, 0 for the other calls.
+    fn sync_keys(&mut self, abi: PosixAbi, request: SyncRequest) -> Res<u64> {
+        use SyncRequest as R;
+
+        Ok(match request {
+            R::KeyCreate {
+                key,
+            } => {
+                let made = self.with_sched(|s| {
+                    s.posix.next_key += 1;
+                    s.posix.next_key
+                });
+                // `pthread_key_t` is an `unsigned long` on macOS and an `int` elsewhere.
+                let width = if abi.darwin() {
+                    Ty::I64
+                } else {
+                    Ty::I32
+                };
+
+                self.store(width, key.0, made)?;
+                0
+            }
+            R::KeyDelete {
+                key,
+            } => {
+                self.with_sched(|s| s.posix.values.retain(|&(k, _), _| k != key));
+                0
+            }
+            R::SetSpecific {
+                key,
+                value,
+            } => {
+                self.with_sched(|s| {
+                    let thread = s.current().unwrap_or(0);
+
+                    s.posix.values.insert((key, thread), value);
+                });
+                0
+            }
+            R::GetSpecific {
+                key,
+            } => self.with_sched(|s| {
+                let thread = s.current().unwrap_or(0);
+
+                s.posix.values.get(&(key, thread)).copied().unwrap_or(0)
+            }),
+            _ => 0,
+        })
     }
 
     /// Fail a call that reports through `errno` with Linux's error `code`; returns -1.

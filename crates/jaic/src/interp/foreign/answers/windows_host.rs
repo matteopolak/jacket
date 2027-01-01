@@ -21,7 +21,6 @@ use crate::interp::errno::Errno;
 use crate::interp::files::Fd;
 use crate::interp::files::calls::{self, FileCall};
 use crate::interp::files::host_files::{HostLibrary, HostWorld};
-use crate::interp::foreign::SyncFn;
 use crate::interp::foreign::reach::HostCall;
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::mapping::{self, MapCall, Mappings, Request};
@@ -29,6 +28,7 @@ use crate::interp::posix::PosixAbi;
 use crate::interp::processors;
 use crate::interp::rets::Rets;
 use crate::interp::sandbox::guest::{self, read_u8, write_uint};
+use crate::interp::thread_calls::SyncCall;
 use crate::interp::{Interp, Res};
 use crate::ir::{ForeignId, Program};
 
@@ -36,7 +36,7 @@ use crate::ir::{ForeignId, Program};
 #[derive(Clone, Copy, Default)]
 pub(in crate::interp) struct Answered {
     /// Answered by the thread scheduler, which may have to block.
-    sync: Option<SyncFn>,
+    sync: Option<SyncCall>,
     host: Option<HostCall>,
     time: Option<TimeCall>,
     file: Option<FileCall>,
@@ -48,7 +48,7 @@ impl Answered {
         let name = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
 
         Some(Answered {
-            sync: SyncFn::from_name(name),
+            sync: SyncCall::from_name(name),
             host: HostCall::from_name(name),
             time: TimeCall::from_name(name),
             file: FileCall::from_name(name),

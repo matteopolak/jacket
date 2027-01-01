@@ -7,7 +7,7 @@ use super::super::native;
 #[cfg(unix)]
 use super::super::posix;
 use super::super::sandbox::symbols::WinFn;
-use super::super::thread_calls::ThreadCall;
+use super::super::thread_calls::{SyncCall, ThreadCall};
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
 use crate::interp::mapping::MapCall;
@@ -393,51 +393,6 @@ call_table! {
     ProcessorCores = "GetLogicalProcessorInformationEx",
 }
 
-call_table! {
-    /// The synchronisation calls the thread scheduler answers (`threads/posix_sync.rs`) for a
-    /// program whose C library is not the machine's. `Accept` is an attribute setting or
-    /// release with nothing to do.
-    SyncFn:
-    SemInit = "sem_init",
-    SemDestroy = "sem_destroy",
-    SemPost = "sem_post",
-    SemWait = "sem_wait",
-    SemTryWait = "sem_trywait",
-    SemTimedWait = "sem_timedwait" | "__sem_timedwait64",
-    SemGetValue = "sem_getvalue",
-    MachCreate = "semaphore_create",
-    MachDestroy = "semaphore_destroy",
-    MachSignal = "semaphore_signal",
-    MachWait = "semaphore_wait",
-    MachTimedWait = "semaphore_timedwait",
-    MutexAttrInit = "pthread_mutexattr_init",
-    MutexAttrSetType = "pthread_mutexattr_settype",
-    MutexAttrGetType = "pthread_mutexattr_gettype",
-    CondAttrInit = "pthread_condattr_init",
-    AttrInit = "pthread_attr_init",
-    AttrSetStackSize = "pthread_attr_setstacksize",
-    AttrGetStackSize = "pthread_attr_getstacksize",
-    AttrSetDetachState = "pthread_attr_setdetachstate",
-    AttrGetDetachState = "pthread_attr_getdetachstate",
-    Accept = "pthread_attr_setguardsize"
-        | "pthread_attr_destroy"
-        | "pthread_mutexattr_destroy"
-        | "pthread_condattr_destroy"
-        | "pthread_rwlock_destroy",
-    RwInit = "pthread_rwlock_init",
-    RwReadLock = "pthread_rwlock_rdlock",
-    RwWriteLock = "pthread_rwlock_wrlock",
-    RwTryRead = "pthread_rwlock_tryrdlock",
-    RwTryWrite = "pthread_rwlock_trywrlock",
-    RwUnlock = "pthread_rwlock_unlock",
-    KeyCreate = "pthread_key_create",
-    KeyDelete = "pthread_key_delete",
-    SetSpecific = "pthread_setspecific",
-    GetSpecific = "pthread_getspecific",
-    Equal = "pthread_equal",
-    ClockNanosleep = "clock_nanosleep" | "__clock_nanosleep_time64",
-}
-
 /// The machines jaic runs on.
 const MACHINES: [Machine; 6] = {
     const fn on(os: TargetOs, cpu: TargetCpu) -> Machine {
@@ -558,7 +513,7 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
             && (HostCall::from_name(symbol).is_some()
                 || TimeCall::from_name(symbol).is_some()
                 || FileCall::from_name(symbol).is_some()
-                || SyncFn::from_name(symbol).is_some()
+                || SyncCall::from_name(symbol).is_some()
                 || MapCall::from_name(symbol).is_some_and(MapCall::on_windows));
 
         return Some(if answered {

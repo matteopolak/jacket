@@ -1,4 +1,5 @@
-//! The `pthread` calls both thread schedulers answer, each described once.
+//! The `pthread` calls the thread schedulers answer, and the synchronisation calls beside them,
+//! each described once.
 //!
 //! [`Scheduler`] is what a scheduler does: `threads/ops.rs` runs each thread on an OS thread of
 //! its own and blocks it, `threads_inline.rs` runs them all on one and suspends it. The table
@@ -7,6 +8,10 @@
 //! Mutexes and conditions are named by the address of the program's object. A call that has to
 //! wait returns a trap for the scheduler that waits by unwinding, so none of them is `?`-ed
 //! into a number before the scheduler has seen it.
+#![cfg_attr(
+    not(any(unix, windows)),
+    expect(dead_code, reason = "the browser answers no synchronisation call")
+)]
 use std::time::Duration;
 
 use super::errno::Errno;
@@ -39,6 +44,63 @@ calls! {
     Sleep(seconds: u32) = "sleep",
     Yield() = "sched_yield" | "pthread_yield_np",
     YieldForWait() = "jai_sched_yield_for_wait",
+}
+
+/// How a synchronisation call reports that it failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fails {
+    /// -1, with the error number in `errno`: the semaphores of POSIX.
+    Errno,
+    /// The error number, or Mach's code, is the result.
+    Returned,
+}
+
+calls! {
+    /// The synchronisation calls answered (`threads/posix_sync.rs`) for a program whose C
+    /// library is not the machine's. `Accept` is an attribute setting or release with nothing to
+    /// do. A `semaphore` or a `lock` is the address of the program's object, or Mach's number.
+    pub(super) enum SyncCall => SyncRequest, fails: Fails;
+    SemInit(semaphore: u64, shared: u32, count: u32) = "sem_init" => Fails::Errno,
+    SemDestroy(semaphore: u64) = "sem_destroy" => Fails::Errno,
+    SemPost(semaphore: u64) = "sem_post" => Fails::Errno,
+    SemWait(semaphore: u64) = "sem_wait" => Fails::Errno,
+    SemTryWait(semaphore: u64) = "sem_trywait" => Fails::Errno,
+    SemTimedWait(semaphore: u64, deadline: GuestAddr) = "sem_timedwait" | "__sem_timedwait64" => Fails::Errno,
+    SemGetValue(semaphore: u64, value: GuestAddr) = "sem_getvalue" => Fails::Errno,
+    MachCreate(task: u64, semaphore: GuestAddr, policy: u32, count: u32) = "semaphore_create" => Fails::Returned,
+    MachDestroy(task: u64, semaphore: u32) = "semaphore_destroy" => Fails::Returned,
+    MachSignal(semaphore: u32) = "semaphore_signal" => Fails::Returned,
+    MachWait(semaphore: u32) = "semaphore_wait" => Fails::Returned,
+    MachTimedWait(semaphore: u32, time: GuestAddr) = "semaphore_timedwait" => Fails::Returned,
+    MutexAttrInit(attributes: GuestAddr) = "pthread_mutexattr_init" => Fails::Returned,
+    MutexAttrSetType(attributes: GuestAddr, kind: u32) = "pthread_mutexattr_settype" => Fails::Returned,
+    MutexAttrGetType(attributes: GuestAddr, kind: GuestAddr) = "pthread_mutexattr_gettype" => Fails::Returned,
+    CondAttrInit(attributes: GuestAddr) = "pthread_condattr_init" => Fails::Returned,
+    AttrInit(attributes: GuestAddr) = "pthread_attr_init" => Fails::Returned,
+    AttrSetStackSize(attributes: GuestAddr, size: u64) = "pthread_attr_setstacksize" => Fails::Returned,
+    AttrGetStackSize(attributes: GuestAddr, size: GuestAddr) = "pthread_attr_getstacksize" => Fails::Returned,
+    AttrSetDetachState(attributes: GuestAddr, state: u32) = "pthread_attr_setdetachstate" => Fails::Returned,
+    AttrGetDetachState(attributes: GuestAddr, state: GuestAddr) = "pthread_attr_getdetachstate" => Fails::Returned,
+    Accept() = "pthread_attr_setguardsize" | "pthread_attr_destroy" | "pthread_mutexattr_destroy" | "pthread_condattr_destroy" | "pthread_rwlock_destroy" => Fails::Returned,
+    RwInit(lock: u64) = "pthread_rwlock_init" => Fails::Returned,
+    RwReadLock(lock: u64) = "pthread_rwlock_rdlock" => Fails::Returned,
+    RwWriteLock(lock: u64) = "pthread_rwlock_wrlock" => Fails::Returned,
+    RwTryRead(lock: u64) = "pthread_rwlock_tryrdlock" => Fails::Returned,
+    RwTryWrite(lock: u64) = "pthread_rwlock_trywrlock" => Fails::Returned,
+    RwUnlock(lock: u64) = "pthread_rwlock_unlock" => Fails::Returned,
+    KeyCreate(key: GuestAddr) = "pthread_key_create" => Fails::Returned,
+    KeyDelete(key: u64) = "pthread_key_delete" => Fails::Returned,
+    SetSpecific(key: u64, value: u64) = "pthread_setspecific" => Fails::Returned,
+    GetSpecific(key: u64) = "pthread_getspecific" => Fails::Returned,
+    Equal(first: u64, second: u64) = "pthread_equal" => Fails::Returned,
+    ClockNanosleep(clock: u64, flags: u32, request: GuestAddr) = "clock_nanosleep" | "__clock_nanosleep_time64" => Fails::Returned,
+}
+
+impl SyncCall {
+    /// The call with `args`, and how it fails.
+    pub(super) fn read(self, args: &[u64]) -> (SyncRequest, Fails) {
+        (self.request(args), self.fails())
+    }
 }
 
 /// The threads of one kind of scheduler.

@@ -21,13 +21,13 @@ use crate::interp::errno::{Errno, HostErrno, ProgramErrno};
 use crate::interp::files::Fd;
 use crate::interp::files::calls::{self, FileCall, FileRequest};
 use crate::interp::files::host_files::{HostLibrary, HostWorld};
-use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::mapping::{self, MapCall};
 use crate::interp::processors;
 use crate::interp::sandbox::guest::{read_uint, write_bytes, write_uint};
 use crate::interp::signals::SignalCall;
 use crate::interp::spawn::{self, SpawnCall};
+use crate::interp::thread_calls::SyncCall;
 
 /// A procedure answered here, by the name the program's C library gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +44,7 @@ pub(in crate::interp) enum PosixFn {
     Process(SpawnCall),
     Memory(MapCall),
     /// Answered by the thread scheduler (`threads/posix_sync.rs`), which may have to block.
-    Sync(SyncFn),
+    Sync(SyncCall),
 }
 
 impl PosixFn {
@@ -73,7 +73,7 @@ impl PosixFn {
                             .map(PosixFn::Process)
                     })
                     .or_else(|| MapCall::from_name(name).map(PosixFn::Memory))
-                    .or_else(|| SyncFn::from_name(name).map(PosixFn::Sync));
+                    .or_else(|| SyncCall::from_name(name).map(PosixFn::Sync));
             }
         })
     }
