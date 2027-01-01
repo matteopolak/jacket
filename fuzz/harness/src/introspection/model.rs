@@ -69,6 +69,8 @@ pub struct Node {
     pub name: String,
     /// Written where a constant condition means it never runs.
     pub dead: bool,
+    /// Written into a string: no node of the program.
+    pub forgotten: bool,
     /// Only the tag and position are checked.
     pub opaque: bool,
     pub span: Option<Span>,
@@ -94,6 +96,7 @@ impl Tree {
             flags: 0,
             name: String::new(),
             opaque: false,
+            forgotten: false,
             dead: self.dead > 0,
             span: None,
         });

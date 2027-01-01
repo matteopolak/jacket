@@ -14,7 +14,7 @@ use jaic::records::RecordTag;
 fn seed_bytes(seed: u64) -> Vec<u8> {
     let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
 
-    (0..300)
+    (0..600)
         .map(|_| {
             state ^= state << 13;
             state ^= state >> 7;
@@ -252,4 +252,107 @@ fn call_names_the_overload_that_runs() {
     let argument = refs(records, header, "arguments")[0];
 
     assert_eq!(source.type_of(argument), "string", "{}", source.text);
+}
+
+#[test]
+fn enum_covers_its_own_text() {
+    let source = compile("E :: enum u8 { A; B :: 5; }\nmain :: () { e := E.A; }\n");
+    let node = source.node(RecordTag::CodeDeclaration, "E ::");
+    let records = &source.export.records;
+    let body = child(records, node, "expression");
+
+    assert_eq!(
+        int(records, body, "c0"),
+        6,
+        "the column of `enum`\n{}",
+        source.text
+    );
+}
+
+#[test]
+fn enum_member_declaration_covers_its_value() {
+    let source = compile("E :: enum u8 { A; B :: 5; }\nmain :: () { e := E.A; }\n");
+    let node = source.node(RecordTag::CodeDeclaration, "B ::");
+
+    assert_eq!(
+        source.end(node),
+        source.place("B ::").1 + "B :: 5".len() as i64,
+        "{}",
+        source.text
+    );
+}
+
+#[test]
+fn enum_block_lists_its_members() {
+    let source = compile("E :: enum u8 { A; B; }\nmain :: () { e := E.A; }\n");
+    let node = source.export.own("declarations");
+    let records = &source.export.records;
+    let declaration = node
+        .into_iter()
+        .find(|&id| text(records, id, "name") == "E")
+        .expect("`E`");
+    let block = child(records, child(records, declaration, "expression"), "block");
+
+    assert_eq!(
+        refs(records, block, "members").len(),
+        2,
+        "the declarations among the statements\n{}",
+        source.text
+    );
+}
+
+#[test]
+fn notes_are_on_the_struct_and_the_enum() {
+    let source = compile(
+        "S :: struct { a: int; } @s\nE :: enum { A; } @e\nmain :: () { x: S; y := E.A; }\n",
+    );
+    let records = &source.export.records;
+    let found: Vec<usize> = ["S", "E"]
+        .iter()
+        .map(|name| {
+            let declaration = source
+                .export
+                .own("declarations")
+                .into_iter()
+                .find(|&id| text(records, id, "name") == *name)
+                .expect("the declaration");
+
+            refs(records, child(records, declaration, "expression"), "notes").len()
+        })
+        .collect();
+
+    assert_eq!(
+        found,
+        [1, 1],
+        "notes of the struct and of the enum\n{}",
+        source.text
+    );
+}
+
+#[test]
+fn inserting_statement_ends_before_its_semicolon() {
+    let source = compile("main :: () {\n    x := 0;\n    #insert \"x = 1;\";\n}\n");
+    let node = source.node(RecordTag::CodeDirectiveInsert, "#insert");
+
+    assert_eq!(
+        source.end(node),
+        5 + "#insert \"x = 1;\"".len() as i64,
+        "{}",
+        source.text
+    );
+}
+
+#[test]
+fn static_if_block_starts_at_its_brace() {
+    let source = compile("main :: () {\n    #if true { x := 1; }\n}\n");
+    let records = &source.export.records;
+    let node = source.node(RecordTag::CodeIf, "#if");
+    let block = child(records, node, "then_block");
+
+    assert_eq!(
+        int(records, block, "c0"),
+        source.place("{ x").1,
+        "{}",
+        source.text
+    );
 }

@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use jaic::records::{FieldRef, Records};
 
 use super::export::{Export, Files};
-use super::generate::Program;
+use super::generate::{FILES, Program};
 use super::model::{Expect, Id, Part, Tree, WRITTEN_FLAGS};
 use super::tree::{child, int, refs, tag, text, type_name};
 
@@ -26,7 +26,7 @@ pub struct Differences {
 }
 
 impl Differences {
-    fn add(&mut self, kind: impl Into<String>, detail: impl FnOnce() -> String) {
+    pub(super) fn add(&mut self, kind: impl Into<String>, detail: impl FnOnce() -> String) {
         self.found.entry(kind.into()).or_insert_with(detail);
     }
 }
@@ -71,7 +71,7 @@ struct Checker<'a> {
     /// Traced declaration to the types exported for it.
     types: BTreeMap<Id, BTreeSet<String>>,
     /// Procedure number by where its body's block starts.
-    bodies: BTreeMap<(i64, i64), usize>,
+    bodies: BTreeMap<(usize, i64, i64), usize>,
     /// Traced declarations.
     traced: BTreeSet<Id>,
 }
@@ -83,6 +83,14 @@ impl Checker<'_> {
 
     fn start(&self, id: i64) -> (i64, i64) {
         (int(self.records(), id, "l0"), int(self.records(), id, "c0"))
+    }
+
+    /// The index in `FILES` of the file `id` was read from, and where it starts.
+    fn place(&self, id: i64) -> (usize, i64, i64) {
+        let file = self.export.file_of(id).unwrap_or_default();
+        let file = FILES.iter().position(|f| *f == file).unwrap_or(FILES.len());
+        let (l0, c0) = self.start(id);
+        (file, l0, c0)
     }
 
     fn describe(&self, node: Id) -> String {
@@ -163,6 +171,16 @@ impl Checker<'_> {
         self.seen.insert(node);
 
         if let Some(span) = expected.span {
+            let file = self
+                .export
+                .file_of(actual)
+                .unwrap_or("no file of the program");
+
+            if file != FILES[span.file] {
+                let file = file.to_string();
+                self.differ(node, "enclosing_load", FILES[span.file], file);
+            }
+
             let got = (
                 self.start(actual),
                 (
@@ -385,7 +403,7 @@ impl Checker<'_> {
         let block = child(records, child(records, header, "body_or_null"), "block");
         let procedure = self
             .bodies
-            .get(&self.start(block))
+            .get(&self.place(block))
             .map_or_else(|| self.show(header), ToString::to_string);
         let mut reached = procedure;
 
@@ -406,7 +424,7 @@ impl Checker<'_> {
 
         for &(uid, _, body) in &program.procs {
             let span = self.tree.nodes[body].span.expect("a body is written");
-            self.bodies.insert((span.l0, span.c0), uid);
+            self.bodies.insert((span.file, span.l0, span.c0), uid);
         }
 
         let declarations = export.own("declarations");
@@ -418,7 +436,7 @@ impl Checker<'_> {
             let found = declarations
                 .iter()
                 .copied()
-                .find(|&id| self.start(id) == (span.l0, span.c0));
+                .find(|&id| self.place(id) == (span.file, span.l0, span.c0));
 
             match found {
                 Some(id) => self.compare(node, id),
@@ -436,7 +454,9 @@ impl Checker<'_> {
             let found: Vec<i64> = bodies
                 .iter()
                 .copied()
-                .filter(|&id| self.start(child(&export.records, id, "block")) == (span.l0, span.c0))
+                .filter(|&id| {
+                    self.place(child(&export.records, id, "block")) == (span.file, span.l0, span.c0)
+                })
                 .collect();
 
             let polymorphic = self.tree.nodes[header].fields.iter().any(|(field, expect)| {
@@ -445,8 +465,9 @@ impl Checker<'_> {
             });
 
             if found.is_empty() {
-                if polymorphic && !stdout.contains(&format!("E {uid} ")) {
-                    // Never instantiated, so there is no body to compare.
+                // A polymorph that is never called has no instance, and a module's procedure
+                // that is never used need not be checked.
+                if (polymorphic || span.file == 0) && !stdout.contains(&format!("E {uid} ")) {
                     self.skip(body);
                 } else {
                     self.differ(body, "unlisted", "a typechecked body", "none");
@@ -540,7 +561,7 @@ impl Checker<'_> {
         for id in 0..self.tree.nodes.len() {
             let node = &self.tree.nodes[id];
 
-            if node.span.is_none() || self.seen.contains(&id) {
+            if node.span.is_none() || node.forgotten || self.seen.contains(&id) {
                 continue;
             }
 
