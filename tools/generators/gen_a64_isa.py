@@ -44,6 +44,13 @@ WANTED = {
     "simd_dp/floatcmp": "FCMP",
     "simd_dp/floatsel": "FCSEL",
     "simd_dp/float2int": "FCVTZS FCVTZU SCVTF UCVTF FMOV",
+    "control/condbranch": "B",
+    "control/exception": "BRK",
+    "control/systemmove": "MRS",
+    "control/branch_reg": "BR BLR RET",
+    "control/branch_imm": "B BL",
+    "control/compbranch": "CBZ CBNZ",
+    "control/testbranch": "TBZ TBNZ",
     "control/hints": "NOP YIELD",
     "control/barriers": "DSB DMB ISB",
     "ldst/ldst_pos": "STRB LDRB LDRSB STR LDR STRH LDRH LDRSH LDRSW PRFM",
@@ -93,6 +100,9 @@ UNUSED = set(
     # A pair of float registers is not moved with the base updated.
     "STP_S_LDSTPAIR_PRE LDP_S_LDSTPAIR_PRE STP_D_LDSTPAIR_PRE LDP_D_LDSTPAIR_PRE STP_Q_LDSTPAIR_PRE LDP_Q_LDSTPAIR_PRE "
     "STP_S_LDSTPAIR_POST LDP_S_LDSTPAIR_POST STP_D_LDSTPAIR_POST LDP_D_LDSTPAIR_POST STP_Q_LDSTPAIR_POST LDP_Q_LDSTPAIR_POST".split())
+
+# `cbz` and `cbnz` of an `x` register are the `w` ones with bit 31 set.
+UNUSED |= {"CBZ_64_COMPBRANCH", "CBNZ_64_COMPBRANCH"}
 
 # The float groups also hold the half-precision forms, the compares with zero and the conversions within the vector
 # registers; only `S` and `D` with a general register are used.

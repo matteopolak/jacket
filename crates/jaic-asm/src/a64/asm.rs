@@ -444,7 +444,7 @@ impl Emit for Asm {
     }
 
     fn b(&mut self, to: Label) {
-        self.branch(0x1400_0000, to, FixupKind::Imm26);
+        self.branch(isa::B, to, FixupKind::Imm26);
     }
 
     fn adr(&mut self, dst: Gpr, to: Label) {
@@ -452,15 +452,15 @@ impl Emit for Asm {
     }
 
     fn b_cond(&mut self, cond: Cond, to: Label) {
-        self.branch(0x5400_0000 | cond as u32, to, FixupKind::Imm19);
+        self.branch(isa::B_COND | cond as u32, to, FixupKind::Imm19);
     }
 
     fn cbz(&mut self, size: Size, rt: Gpr, to: Label) {
-        self.branch(sf(size) | 0x3400_0000 | r(rt), to, FixupKind::Imm19);
+        self.branch(sf(size) | isa::CBZ | r(rt), to, FixupKind::Imm19);
     }
 
     fn cbnz(&mut self, size: Size, rt: Gpr, to: Label) {
-        self.branch(sf(size) | 0x3500_0000 | r(rt), to, FixupKind::Imm19);
+        self.branch(sf(size) | isa::CBNZ | r(rt), to, FixupKind::Imm19);
     }
 
     fn tbz(&mut self, rt: Gpr, bit: u8, to: Label) {
@@ -468,7 +468,7 @@ impl Emit for Asm {
         let b5 = u32::from(bit >> 5 & 1) << 31;
 
         self.branch(
-            b5 | 0x3600_0000 | (u32::from(bit & 31) << 19) | r(rt),
+            b5 | isa::TBZ | (u32::from(bit & 31) << 19) | r(rt),
             to,
             FixupKind::Imm14,
         );
@@ -479,29 +479,29 @@ impl Emit for Asm {
         let b5 = u32::from(bit >> 5 & 1) << 31;
 
         self.branch(
-            b5 | 0x3700_0000 | (u32::from(bit & 31) << 19) | r(rt),
+            b5 | isa::TBNZ | (u32::from(bit & 31) << 19) | r(rt),
             to,
             FixupKind::Imm14,
         );
     }
 
     fn br(&mut self, rn: Gpr) {
-        self.word(0xd61f_0000 | (r(rn) << 5));
+        self.word(isa::BR | (r(rn) << 5));
     }
 
     fn blr(&mut self, rn: Gpr) {
-        self.word(0xd63f_0000 | (r(rn) << 5));
+        self.word(isa::BLR | (r(rn) << 5));
     }
 
     fn bl_sym(&mut self, sym: SymId) {
         let at = self.buf.pos();
 
-        self.word(0x9400_0000);
+        self.word(isa::BL);
         self.buf.reloc(at, RelocKind::A64Call26, sym, 0);
     }
 
     fn ret(&mut self) {
-        self.word(0xd65f_03c0);
+        self.word(isa::RET);
     }
 
     fn adrp_add_sym(&mut self, dst: Gpr, sym: SymId, addend: i32) {
@@ -624,23 +624,19 @@ impl Emit for Asm {
     }
 
     fn dmb(&mut self, kind: Barrier) {
-        self.word(match kind {
-            Barrier::Ish => 0xd503_3bbf,
-            Barrier::IshLd => 0xd503_39bf,
-            Barrier::IshSt => 0xd503_3abf,
-        });
+        self.word(kind.word());
     }
 
     fn yield_(&mut self) {
-        self.word(0xd503_203f);
+        self.word(isa::YIELD);
     }
 
     fn isb(&mut self) {
-        self.word(0xd503_3fdf);
+        self.word(isa::ISB);
     }
 
     fn mrs_cntvct(&mut self, dst: Gpr) {
-        self.word(0xd53b_e040 | r(dst));
+        self.word(isa::MRS_CNTVCT | r(dst));
     }
 
     fn verbatim(&mut self, words: &[u32]) {
@@ -650,11 +646,11 @@ impl Emit for Asm {
     }
 
     fn brk(&mut self, imm: u16) {
-        self.word(0xd420_0000 | (u32::from(imm) << 5));
+        self.word(isa::BRK | (u32::from(imm) << 5));
     }
 
     fn nop(&mut self) {
-        self.word(0xd503_201f);
+        self.word(isa::NOP);
     }
 
     fn cnt_8b(&mut self, dst: Fpr, src: Fpr) {

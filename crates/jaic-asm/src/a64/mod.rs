@@ -1,8 +1,8 @@
 //! arm64 (AArch64): operand types, the [`Emit`] trait, the binary encoder's [`Asm`] and the
 //! assembly printer [`Text`].
 pub use jaic_isa::a64::{
-    AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, IntSize as Size, LogicOp, MovOp, Neon, Rint,
-    ShiftOp, Width,
+    AddSubOp, Barrier, BitmaskOp, Cond, FArith, FloatUnary, IntSize as Size, LogicOp, MovOp, Neon,
+    Rint, ShiftOp, Width,
 };
 use jaic_object::SymId;
 
@@ -81,17 +81,6 @@ impl Mem {
             disp,
         }
     }
-}
-
-/// A `dmb` option.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Barrier {
-    /// `ish`: loads and stores.
-    Ish,
-    /// `ishld`: loads.
-    IshLd,
-    /// `ishst`: stores.
-    IshSt,
 }
 
 /// Whether `imm` is a 12-bit `add`/`sub` immediate, optionally shifted left by 12, and which.
