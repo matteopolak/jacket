@@ -26,6 +26,7 @@
 //! Running with libFuzzer:
 //!   cd fuzz && cargo +nightly fuzz run introspection
 
+pub mod acting;
 pub mod check;
 pub mod coverage;
 pub mod export;
@@ -1063,7 +1064,8 @@ pub fn check_introspection(data: &[u8]) -> Vec<Violation> {
 
 /// libFuzzer entry point: panics on any introspection invariant violation.
 pub fn introspection(data: &[u8]) {
-    let differences = check_generated(data);
+    let mut differences = check_generated(data);
+    differences.found.extend(acting::check(data).found);
     assert!(
         differences.found.is_empty(),
         "the export differs from what was written:\n{}",
