@@ -167,7 +167,7 @@ impl Compiler {
                 let typed = own
                     || matches!(value, Value::Bytes(_))
                     || matches!(self.ty.types.kind(ty), crate::types::TypeKind::Enum(_))
-                    || (!untyped && matches!(value, Value::Int(_) | Value::Float(_, _)));
+                    || (!untyped && matches!(value, Value::Int(_) | Value::Float(_)));
 
                 (
                     value,

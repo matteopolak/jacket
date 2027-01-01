@@ -443,7 +443,7 @@ fn scalar_value(value: &SymValue) -> Option<Value> {
     match value {
         SymValue::Int(v) => Some(Value::Int(*v)),
         SymValue::Bool(v) => Some(Value::Bool(*v)),
-        SymValue::Float(bits, precision) => Some(Value::Float(f64::from_bits(*bits), *precision)),
+        SymValue::Float(v) => Some(Value::Float(v.clone())),
         SymValue::String(v) => Some(Value::String(v.as_slice().into())),
         _ => None,
     }

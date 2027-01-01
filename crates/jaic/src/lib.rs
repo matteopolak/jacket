@@ -109,8 +109,7 @@ pub mod target_features;
 pub mod test_expectations;
 pub mod test_notes;
 pub mod types;
-pub mod wide_float;
-
+pub use jaic_syntax::wide_float;
 // The front of the compiler lives in `jaic-syntax`; its modules and functions are re-exported at
 // this crate's root, so the rest of the compiler (and every downstream crate) names them as before.
 pub use jaic_syntax::*;

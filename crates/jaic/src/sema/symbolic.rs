@@ -241,10 +241,16 @@ impl Compiler {
             Value::Int(v) => {
                 b.text("int").number(*v as u64).number((*v >> 64) as u64);
             }
-            Value::Float(v, wide) => {
-                b.text("float").number(v.to_bits()).number(u64::from(
-                    *wide == crate::lexer::FloatLiteralPrecision::Float64,
-                ));
+            Value::Float(v) => {
+                b.text("float")
+                    .number(v.value().to_bits())
+                    .number(u64::from(
+                        v.precision() == crate::lexer::FloatLiteralPrecision::Float64,
+                    ));
+
+                if let Some(readings) = v.readings() {
+                    b.bytes(readings.as_flattened());
+                }
             }
             Value::Bool(v) => {
                 b.text("bool").number(u64::from(*v));

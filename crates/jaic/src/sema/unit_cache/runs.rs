@@ -345,7 +345,9 @@ impl Compiler {
         std::hash::Hasher::write(&mut print, &jaic_codec::to_bytes(&self.sym_type(ty)?));
 
         match value {
-            Value::Float(n, _) => std::hash::Hash::hash(&(0_u8, n.to_bits()), &mut print),
+            Value::Float(n) => {
+                std::hash::Hash::hash(&(0_u8, n.value().to_bits(), n.readings()), &mut print);
+            }
             Value::Null | Value::Void => std::hash::Hash::hash(&1_u8, &mut print),
             Value::Bytes(a) => {
                 std::hash::Hash::hash(&(2_u8, &a.bytes), &mut print);

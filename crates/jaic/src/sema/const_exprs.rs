@@ -178,9 +178,9 @@ impl Compiler {
             } => Ok(i != 0),
             // Nonzero is true, as for an integer.
             Operand::Const {
-                value: Value::Float(x, _),
+                value: Value::Float(x),
                 ..
-            } => Ok(x != 0.0),
+            } => Ok(x.value() != 0.0),
             Operand::Const {
                 value: Value::Null,
                 ..

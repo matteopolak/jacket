@@ -641,6 +641,7 @@ name = "jaic-syntax"
 version = "0.48.1"
 dependencies = [
  "jacket-config",
+ "jaic-codec",
  "pulldown-cmark",
  "rustix",
  "similar",

@@ -131,9 +131,9 @@ impl Exporter<'_> {
             E::Float(v, ..) => {
                 let mut rec = self.literal(span, 1);
 
-                rec.int("_float64", v.to_bits() as i64).int(
+                rec.int("_float64", v.value().to_bits() as i64).int(
                     "value_flags",
-                    self.literal_number_flags(span, Some(*v), false),
+                    self.literal_number_flags(span, Some(v.value()), false),
                 );
                 rec
             }
@@ -278,9 +278,9 @@ impl Exporter<'_> {
                     E::Float(v, ..) => {
                         let mut rec = self.literal(span, 1);
 
-                        rec.int("_float64", (-v).to_bits() as i64).int(
+                        rec.int("_float64", (-v.value()).to_bits() as i64).int(
                             "value_flags",
-                            self.literal_number_flags(span, Some(-v), true),
+                            self.literal_number_flags(span, Some(-v.value()), true),
                         );
                         rec
                     }

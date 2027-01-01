@@ -190,7 +190,6 @@ SKIP: dict[str, dict[str, str]] = {
         "sema::runtime_config::tests::declarations_that_read_no_runtime_storage_record_nothing": DLOPEN,
         "sema::state_groups::only_compiler_new_builds_state_groups": SLOW,
         "sema::view_slot_tests::": DLOPEN,
-        "wide_float::tests::decimal_text_rounds_once_to_binary128": SLOW,
     },
     "jaic-syntax": {
         "ast::walk::tests::extent_of_a_unary_chain_is_linear": SLOW,
@@ -198,6 +197,7 @@ SKIP: dict[str, dict[str, str]] = {
         "filesystem::tests::native_stamp_changes_when_an_edit_keeps_size_and_time": "sets a file's modified time, which Miri does not support",
         "intern::": SLOW,
         "lexer::tests::a_huge_here_string_can_be_stopped": SLOW,
+        "lexer::float_const::tests::a_literal_is_read_once_from_its_digits_in_every_format": SLOW,
         "lexer::tests::long_scans_that_are_not_stopped_still_lex_in_full": SLOW,
         "parser::tests::deferred::deferred_parts_of_the_standard_library_match_a_full_parse": SLOW,
         "parser::tests::recovery::deep_nesting_is_an_error_not_a_stack_overflow": SLOW,
@@ -207,6 +207,7 @@ SKIP: dict[str, dict[str, str]] = {
         "source::tests::char_columns_agree_with_counting_from_the_line_start": SLOW,
         "source::tests::updating_after_random_edits_matches_a_full_rebuild": SLOW,
         "source::tests::utf16_positions_agree_with_the_original_on_random_text": SLOW,
+        "wide_float::tests::decimal_text_rounds_once_to_binary128": SLOW,
     },
     "jai-language-server": {
         "auto_import::stdlib_reader::": PRIORITY,

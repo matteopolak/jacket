@@ -91,23 +91,6 @@ impl TypeState {
     }
 }
 
-/// The type, format and bits of the `0h` literal `text` when it has 4 hex digits (`float16`) or
-/// 32 (`float128`).
-pub(super) fn hex_wide_float(text: &str) -> Option<(TypeId, WideFloat, u128)> {
-    let digits = text.trim_start_matches('-');
-    let digits = digits
-        .strip_prefix("0h")
-        .or_else(|| digits.strip_prefix("0H"))?;
-    let digits: String = digits.chars().filter(|&c| c != '_').collect();
-    let (ty, fmt) = match digits.len() {
-        4 => (TypeId::F16, WideFloat::Binary16),
-        32 => (TypeId::F128, WideFloat::Binary128),
-        _ => return None,
-    };
-
-    Some((ty, fmt, u128::from_str_radix(&digits, 16).ok()?))
-}
-
 /// The number `value` as text when `float16` turns it into infinity or zero.
 pub(super) fn out_of_float16(value: &Value) -> Option<String> {
     let (number, bytes, written) = match value {
@@ -116,10 +99,10 @@ pub(super) fn out_of_float16(value: &Value) -> Option<String> {
             wide_float::from_i128(WideFloat::Binary16, *i),
             i.to_string(),
         ),
-        Value::Float(x, _) => (
-            *x,
-            wide_float::from_f64(WideFloat::Binary16, *x),
-            format!("{x:e}"),
+        Value::Float(x) => (
+            x.value(),
+            x.wide(WideFloat::Binary16),
+            format!("{:e}", x.value()),
         ),
         _ => return None,
     };
@@ -159,7 +142,7 @@ impl Compiler {
     pub(super) fn wide_const(&self, fmt: WideFloat, value: &Value) -> Option<Value> {
         let bytes = match value {
             Value::Int(i) => wide_float::from_i128(fmt, *i),
-            Value::Float(x, _) => wide_float::from_f64(fmt, *x),
+            Value::Float(x) => x.wide(fmt),
             _ => return None,
         };
 
@@ -171,11 +154,14 @@ impl Compiler {
     /// type, need an explicit cast. `float16` has too few digits to refuse one that is rounded.
     pub(super) fn check_float16_constant(value: &Value, origin: Origin, span: Span) -> Result<()> {
         let bits_of = match (value, origin) {
-            (Value::Float(_, FloatLiteralPrecision::Float32), _) => Some("float32"),
-            (
-                Value::Float(_, FloatLiteralPrecision::Float64),
-                Origin::Literal(crate::ast::Spelling::Radix),
-            ) => Some("float64"),
+            (Value::Float(v), _) if v.precision() == FloatLiteralPrecision::Float32 => {
+                Some("float32")
+            }
+            (Value::Float(v), Origin::Literal(crate::ast::Spelling::Radix))
+                if v.precision() == FloatLiteralPrecision::Float64 =>
+            {
+                Some("float64")
+            }
             _ => None,
         };
 
@@ -829,7 +815,7 @@ impl Compiler {
         };
 
         match self.ty.wide(ty) {
-            Some(Wide::Float(fmt)) => Ok(self.wide_float_fold(fmt, ty, op, lv, rv)),
+            Some(Wide::Float(fmt)) => self.wide_float_fold(fmt, ty, op, lv, rv),
             Some(Wide::Int(signed)) => self.wide_int_fold((ty, signed), op, (rt, lv, rv)),
             None => Ok(None),
         }
@@ -842,14 +828,25 @@ impl Compiler {
         op: BinOp,
         lv: &Value,
         rv: &Value,
-    ) -> Option<Operand> {
+    ) -> Result<Option<Operand>> {
         let bytes = |v: &Value| -> Option<wide_float::Bytes> {
             match v {
                 Value::Bytes(_) => self.float_bytes(fmt, v),
                 other => self.float_bytes(fmt, &self.wide_const(fmt, other)?),
             }
         };
-        let (a, b) = (bytes(lv)?, bytes(rv)?);
+        let (Some(a), Some(b)) = (bytes(lv), bytes(rv)) else {
+            return Ok(None);
+        };
+        let zero = wide_float::from_f64(fmt, 0.0);
+
+        if op == BinOp::Div
+            && wide_float::compare(fmt, &b, &zero) == Some(std::cmp::Ordering::Equal)
+        {
+            // The caller points it at the divisor.
+            return Err(Box::new(crate::sema::binary::division_by_zero(Span::NONE)));
+        }
+
         let arith = |kind| wide_float::arith(fmt, kind, &a, &b);
         let result = match op {
             BinOp::Add => arith(WideArith::Add),
@@ -866,19 +863,19 @@ impl Compiler {
                     BinOp::Le => matches!(order, Some(Less | Equal)),
                     BinOp::Gt => order == Some(Greater),
                     BinOp::Ge => matches!(order, Some(Greater | Equal)),
-                    _ => return None,
+                    _ => return Ok(None),
                 };
 
-                return Some(Operand::bool(yes));
+                return Ok(Some(Operand::bool(yes)));
             }
         };
 
-        Some(Operand::Const {
+        Ok(Some(Operand::Const {
             ty,
             value: self.float_value(fmt, result),
             untyped: false,
             origin: Origin::Computed,
-        })
+        }))
     }
 
     fn wide_int_fold(

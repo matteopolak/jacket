@@ -3,10 +3,12 @@ use super::{Binary, high_bit, num};
 use crate::ast::BinOp;
 use crate::diagnostics::Code;
 use crate::int_arith::{DivideByZero, IntOp, int_binop};
+use crate::lexer::FloatConst;
 use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, err};
 use crate::types::TypeKind;
+use crate::wide_float::Arith;
 
 impl Compiler {
     /// Folds an operation on two constants of which one has a 128-bit or wide float type.
@@ -119,7 +121,7 @@ fn single_num(value: &Value) -> f64 {
 }
 
 /// The error for a constant division whose divisor is zero, pointing at the divisor.
-fn division_by_zero(divisor: Span) -> Diagnostic {
+pub(in crate::sema) fn division_by_zero(divisor: Span) -> Diagnostic {
     Diagnostic::new(
         Code::BinaryDivisionZeroConstant,
         divisor,
@@ -190,7 +192,7 @@ impl Compiler {
         let precision = [lv, rv]
             .into_iter()
             .filter_map(|value| match value {
-                Value::Float(_, p) => Some(*p),
+                Value::Float(v) => Some(v.precision()),
                 _ => None,
             })
             .max()
@@ -226,37 +228,54 @@ impl Compiler {
                     |(t, _)| is_f32(t),
                 )
             };
-        let operand = |value: &Value, ty: TypeId, untyped: bool| {
-            if single || (!untyped && is_f32(ty)) {
-                single_num(value)
-            } else {
-                num(value)
+        // An untyped operand is read by whatever uses the result, so it keeps every format's
+        // reading. A typed one is its `float64` value.
+        let operand = |value: &Value, ty: TypeId, is_untyped: bool| {
+            if single || (!is_untyped && is_f32(ty)) {
+                return FloatConst::from_f64(single_num(value));
+            }
+
+            match value {
+                Value::Float(c) if is_untyped => c.clone(),
+                Value::Int(i) if is_untyped => FloatConst::from_int(*i),
+                other => FloatConst::from_f64(num(other)),
             }
         };
         let a = operand(lv, lt, lu);
         let b = operand(rv, rt, ru);
-        let float = |value: f64| {
-            if single {
-                Value::Float(f64::from(value as f32), precision)
-            } else if crate::lexer::has_big_float32_exponent(value) {
-                Value::Float(value, crate::lexer::FloatLiteralPrecision::Float64)
+        let float = |arith: Arith| {
+            let result = FloatConst::binary(arith, &a, &b);
+            let result = if single {
+                FloatConst::from_f64(f64::from(result.value() as f32))
+            } else if !untyped {
+                result.typed()
             } else {
-                Value::Float(value, precision)
-            }
+                result
+            };
+            let big = !single && crate::lexer::has_big_float32_exponent(result.value());
+
+            Value::Float(result.with_precision(if big {
+                crate::lexer::FloatLiteralPrecision::Float64
+            } else {
+                precision
+            }))
         };
 
         Ok(match op {
-            BinOp::Add => Some(float(a + b)),
-            BinOp::Sub => Some(float(a - b)),
-            BinOp::Mul => Some(float(a * b)),
+            BinOp::Add => Some(float(Arith::Add)),
+            BinOp::Sub => Some(float(Arith::Sub)),
+            BinOp::Mul => Some(float(Arith::Mul)),
             BinOp::Div => {
-                if b == 0.0 {
+                if b.is_zero() {
                     return Err(Box::new(division_by_zero(node.b.span)));
                 }
 
-                Some(float(a / b))
+                Some(float(Arith::Div))
             }
-            _ => a.partial_cmp(&b).and_then(|o| comparison(op, o)),
+            _ => a
+                .value()
+                .partial_cmp(&b.value())
+                .and_then(|o| comparison(op, o)),
         })
     }
 
@@ -485,7 +504,11 @@ impl Compiler {
                     _ if untyped && self.ty.types.is_float(*rt) => *rt,
                     // A comparison keeps the constant's own precision.
                     _ if is_cmp => TypeId::F64,
-                    Value::Float(_, crate::lexer::FloatLiteralPrecision::Float64) => TypeId::F64,
+                    Value::Float(v)
+                        if v.precision() == crate::lexer::FloatLiteralPrecision::Float64 =>
+                    {
+                        TypeId::F64
+                    }
                     _ => TypeId::F32,
                 },
                 |(t, _)| t,
@@ -495,7 +518,7 @@ impl Compiler {
             && !matches!((lv, rv), (Value::Bool(_), Value::Bool(_)) if !matches!(op, BinOp::Eq | BinOp::Ne))
         {
             TypeId::BOOL
-        } else if matches!(value, Value::Float(_, _)) && !self.ty.types.is_float(ty) {
+        } else if matches!(value, Value::Float(_)) && !self.ty.types.is_float(ty) {
             float_type
         } else if let (true, Value::Int(result)) = (untyped, &value) {
             self.ty.wide_enough(ty, *result)
@@ -503,7 +526,7 @@ impl Compiler {
             ty
         };
         let operand_ty = if !self.ty.types.is_float(ty)
-            && (matches!(lv, Value::Float(_, _)) || matches!(rv, Value::Float(_, _)))
+            && (matches!(lv, Value::Float(_)) || matches!(rv, Value::Float(_)))
         {
             float_type
         } else {

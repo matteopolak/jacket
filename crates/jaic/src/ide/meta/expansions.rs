@@ -322,8 +322,8 @@ impl Compiler {
     pub(super) fn ide_literal(&self, value: &Value) -> Option<String> {
         Some(match value {
             Value::Int(v) => v.to_string(),
-            Value::Float(v, _) => {
-                let text = format!("{v}");
+            Value::Float(v) => {
+                let text = format!("{}", v.value());
 
                 if text.contains(['.', 'e', 'i', 'N']) {
                     text

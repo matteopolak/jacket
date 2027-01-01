@@ -414,7 +414,7 @@ impl Compiler {
     pub fn type_of_value(&mut self, value: &Value) -> Result<TypeId> {
         Ok(match value {
             Value::Int(_) => TypeId::S64,
-            Value::Float(_, p) => crate::sema::expr::float_literal_type(*p),
+            Value::Float(v) => crate::sema::expr::float_literal_type(v.precision()),
             Value::Bool(_) => TypeId::BOOL,
             Value::String(_) => TypeId::STRING,
             Value::Type(_) => TypeId::TYPE,
@@ -480,10 +480,12 @@ impl Compiler {
             }
             None => ty,
         };
+        // A constant with no type of its own and none declared is read by whatever uses it.
+        let has_type = expected.is_some() || !untyped;
         let value = if self.ty.types.is_float(ty) {
             match value {
                 Value::Int(i) => Value::float(i as f64),
-                Value::Float(x, _)
+                Value::Float(x)
                     if untyped
                         && expected.is_some()
                         && matches!(
@@ -493,11 +495,19 @@ impl Compiler {
                             }
                         ) =>
                 {
-                    self.warn_float32_rounding(x, origin, value_span);
-                    Value::float(x as f32 as f64)
+                    self.warn_float32_rounding(x.value(), origin, value_span);
+                    Value::float(x.value() as f32 as f64)
                 }
+                Value::Float(x) if has_type => Value::Float(x.typed()),
                 v => v,
             }
+        } else if expected.is_some()
+            && matches!(value, Value::Float(_))
+            && let Some(fmt) = self.ty.types.wide_float(ty)
+            && let Some(bytes) = self.wide_const(fmt, &value)
+        {
+            // A `float16` or `float128` constant holds the bits of its format.
+            bytes
         } else if let Value::Int(i) = value
             && untyped
             && expected.is_some()
@@ -1201,9 +1211,9 @@ impl TypeState {
     /// untyped instead.
     pub fn declared_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
         match value {
-            Value::Float(x, p)
-                if *p != crate::lexer::FloatLiteralPrecision::Float64
-                    && !has_big_float32_exponent(*x) =>
+            Value::Float(x)
+                if x.precision() != crate::lexer::FloatLiteralPrecision::Float64
+                    && !has_big_float32_exponent(x.value()) =>
             {
                 TypeId::F32
             }
@@ -1214,11 +1224,13 @@ impl TypeState {
     /// The natural type of an untyped literal.
     pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
         match value {
-            Value::Float(_, crate::lexer::FloatLiteralPrecision::Float64) => TypeId::F64,
+            Value::Float(v) if v.precision() == crate::lexer::FloatLiteralPrecision::Float64 => {
+                TypeId::F64
+            }
             // A literal is `float64` (`float_literal_type`); a constant that came with a type of
             // its own, such as an element of a baked array, keeps it.
-            Value::Float(..) if ty == TypeId::F32 => ty,
-            Value::Float(..) => TypeId::F64,
+            Value::Float(_) if ty == TypeId::F32 => ty,
+            Value::Float(_) => TypeId::F64,
             Value::Int(_) if self.types.is_float(ty) => ty,
             // An integer a `#run` computed stays the type it had until context gives another.
             Value::Int(_) if matches!(self.types.kind(ty), TypeKind::Int { .. }) => ty,

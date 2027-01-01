@@ -30,9 +30,10 @@ pub struct CodeId(pub u32);
 #[derive(Clone, Debug)]
 pub enum Value {
     Int(i128),
-    /// The second component retains a lexical requirement for float64 through
-    /// untyped aliases and folding. Explicit/typed conversions clear it.
-    Float(f64, crate::lexer::FloatLiteralPrecision),
+    /// Its precision retains a lexical requirement for float64 through untyped aliases and
+    /// folding, and its wider readings keep `float128`'s digits there. A constant with a
+    /// `float32` or `float64` type has neither (`FloatConst::typed`).
+    Float(crate::lexer::FloatConst),
     Bool(bool),
     String(Arc<[u8]>),
     Type(TypeId),
@@ -85,7 +86,7 @@ impl PartialEq for Value {
 
         match (self, other) {
             (Int(a), Int(b)) => a == b,
-            (Float(a, ar), Float(b, br)) => a.to_bits() == b.to_bits() && ar == br,
+            (Float(a), Float(b)) => a == b,
             (Bool(a), Bool(b)) => a == b,
             (String(a), String(b)) => a == b,
             (Type(a), Type(b)) => a == b,
@@ -108,10 +109,7 @@ impl std::hash::Hash for Value {
 
         match self {
             Value::Int(v) => v.hash(state),
-            Value::Float(v, required) => {
-                v.to_bits().hash(state);
-                required.hash(state);
-            }
+            Value::Float(v) => v.hash(state),
             Value::Bool(v) => v.hash(state),
             Value::String(v) => v.hash(state),
             Value::Type(v) => v.hash(state),
@@ -130,12 +128,12 @@ impl std::hash::Hash for Value {
 impl Value {
     /// Returns a float with no `float64` requirement.
     pub fn float(value: f64) -> Value {
-        Value::Float(value, crate::lexer::FloatLiteralPrecision::default())
+        Value::Float(crate::lexer::FloatConst::from_f64(value))
     }
 
     /// Returns whether this is a float that must stay `float64` (see the second field of `Value::Float`).
     pub fn requires_float64(&self) -> bool {
-        matches!(self, Value::Float(_, precision) if *precision == crate::lexer::FloatLiteralPrecision::Float64)
+        matches!(self, Value::Float(v) if v.precision() == crate::lexer::FloatLiteralPrecision::Float64)
     }
 
     /// Whether the constant holds as a condition, as the same value would at run time. `None` for a
@@ -144,7 +142,7 @@ impl Value {
         match self {
             Value::Bool(b) => Some(*b),
             Value::Int(i) => Some(*i != 0),
-            Value::Float(x, _) => Some(*x != 0.0),
+            Value::Float(x) => Some(x.value() != 0.0),
             Value::String(s) => Some(!s.is_empty()),
             Value::Null => Some(false),
             _ => None,
@@ -185,7 +183,7 @@ impl Value {
                 format!("\"{}\"", String::from_utf8_lossy(s).escape_debug())
             }
             Value::Int(v) => v.to_string(),
-            Value::Float(v, _) => format!("{v}"),
+            Value::Float(v) => format!("{}", v.value()),
             Value::Bool(v) => v.to_string(),
             Value::String(s) => format!("\"{}\"", String::from_utf8_lossy(s)),
             Value::Type(t) if short => types.name(*t),

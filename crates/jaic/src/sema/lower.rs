@@ -956,7 +956,7 @@ impl Compiler {
                     ),
                 )
             }
-            Value::Float(v, _) => {
+            Value::Float(v) => {
                 let Some(t) = self.ir_ty(ty).filter(|t| t.is_float()) else {
                     return err(
                         Code::ConstantOutOfRange,
@@ -964,7 +964,7 @@ impl Compiler {
                         format!("float constant cannot have type {}", self.ty.types.name(ty)),
                     );
                 };
-                Ok(f.b.fconst(t, *v))
+                Ok(f.b.fconst(t, v.value()))
             }
             Value::Bool(v) => Ok(f.b.iconst(Ty::I8, *v as u64)),
             Value::Null => Ok(f.b.iconst(Ty::Ptr, 0)),

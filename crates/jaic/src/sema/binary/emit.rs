@@ -11,6 +11,7 @@ use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::Resolved;
 use crate::sema::{Compiler, Diagnostic, Result, Span, Sym, TypeId, Value, ast, err, ir};
 use crate::types::TypeKind;
+use crate::wide_float::WideFloat;
 
 impl Compiler {
     /// Convert both operands to the operation's type and load them. Returns that type, the
@@ -34,7 +35,7 @@ impl Compiler {
             matches!(
                 o,
                 Operand::Const {
-                    value: Value::Float(_, _),
+                    value: Value::Float(_),
                     untyped: true,
                     ..
                 }
@@ -57,17 +58,22 @@ impl Compiler {
         let float_for = |s: &Self, constant: &Operand| {
             let value = constant.const_value().unwrap();
             let fits = |t: TypeId| match &value {
-                Value::Float(x, p) => {
+                Value::Float(x) if s.ty.types.wide_float(t) == Some(WideFloat::Binary16) => {
+                    crate::sema::wide::out_of_float16(&Value::Float(x.clone())).is_none()
+                }
+                Value::Float(x) => {
                     t != TypeId::F32
-                        || (*p != crate::lexer::FloatLiteralPrecision::Float64
-                            && crate::sema::convert::float32_holds(*x))
+                        || (x.precision() != crate::lexer::FloatLiteralPrecision::Float64
+                            && crate::sema::convert::float32_holds(x.value()))
                 }
                 _ => true,
             };
 
             expected
                 .map(|t| s.ty.types.repr(t))
-                .filter(|&t| s.ty.types.is_float(t) && fits(t))
+                .filter(|&t| {
+                    (s.ty.types.is_float(t) || s.ty.types.wide_float(t).is_some()) && fits(t)
+                })
                 .unwrap_or_else(|| {
                     // A comparison keeps the constant's own precision, so no integer is rounded
                     // to compare with it.

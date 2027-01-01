@@ -2,6 +2,7 @@
 //! the lowered operation.
 mod emit;
 mod fold;
+pub(in crate::sema) use fold::division_by_zero;
 pub(in crate::sema) mod high_bit;
 mod logical;
 mod operands;
@@ -205,7 +206,7 @@ impl Compiler {
 fn num(v: &Value) -> f64 {
     match v {
         Value::Int(i) => *i as f64,
-        Value::Float(f, _) => *f,
+        Value::Float(f) => f.value(),
         _ => 0.0,
     }
 }

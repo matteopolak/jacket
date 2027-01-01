@@ -1055,7 +1055,7 @@ impl Compiler {
     fn sym_value(&mut self, w: &mut Writer, value: &Value) -> Result<SymValue, ExportError> {
         Ok(match value {
             Value::Int(v) => SymValue::Int(*v),
-            Value::Float(v, p) => SymValue::Float(v.to_bits(), *p),
+            Value::Float(v) => SymValue::Float(v.clone()),
             Value::Bool(v) => SymValue::Bool(*v),
             Value::String(v) => SymValue::String(v.to_vec()),
             Value::Type(t) => SymValue::Type(self.type_ref(w, *t)?),

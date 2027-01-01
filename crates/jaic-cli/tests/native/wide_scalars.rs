@@ -10,8 +10,13 @@ use super::{exe_path, jaic, repo_root};
 
 /// A program that loads the fixture and exits with `check()`.
 pub(super) fn wide_scalars_program(dir: &Path) -> std::path::PathBuf {
-    let fixture = repo_root().join("tests/compiler/semantics/wide-scalars.jai");
-    let program = dir.join("wide.jai");
+    checking_program(dir, "wide-scalars")
+}
+
+/// A program that loads `tests/compiler/semantics/<name>.jai` and exits with its `check()`.
+fn checking_program(dir: &Path, name: &str) -> std::path::PathBuf {
+    let fixture = repo_root().join(format!("tests/compiler/semantics/{name}.jai"));
+    let program = dir.join(format!("{name}.jai"));
 
     std::fs::write(
         &program,
@@ -26,8 +31,18 @@ pub(super) fn wide_scalars_program(dir: &Path) -> std::path::PathBuf {
 
 #[test]
 fn wide_scalars_run_natively() {
-    let dir = TempDir::new("native-wide-scalars");
-    let program = wide_scalars_program(&dir);
+    runs_natively("wide-scalars");
+}
+
+#[test]
+fn float128_constants_run_natively() {
+    runs_natively("float128-constants");
+}
+
+/// Builds the checking program of fixture `name` with and without optimization and runs it.
+fn runs_natively(name: &str) {
+    let dir = TempDir::new(&format!("native-{name}"));
+    let program = checking_program(&dir, name);
 
     for flag in ["-O0", "-O2"] {
         let exe = dir.join(format!("wide{flag}"));

@@ -39,12 +39,10 @@ impl ExprKind {
     }
 
     /// A float literal written as `text`.
-    pub fn float_literal(value: f64, text: &str) -> Self {
-        Self::Float(
-            value,
-            crate::lexer::float_literal_precision(text, value),
-            Spelling::of(text),
-        )
+    pub fn float_literal(value: &crate::lexer::FloatConst, text: &str) -> Self {
+        let precision = crate::lexer::float_literal_precision(text, value.value());
+
+        Self::Float(value.clone().with_precision(precision), Spelling::of(text))
     }
 }
 

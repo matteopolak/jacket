@@ -726,13 +726,15 @@ impl Compiler {
                     .layout
                     .write_uint(&mut agg.bytes[o..o + n], *i as u64);
             }
-            Value::Float(x, _) => {
+            Value::Float(x) => {
                 if r == TypeId::F32 {
                     self.options
                         .layout
-                        .write_f32(&mut agg.bytes[o..], *x as f32);
+                        .write_f32(&mut agg.bytes[o..], x.value() as f32);
                 } else {
-                    self.options.layout.write_f64(&mut agg.bytes[o..], *x);
+                    self.options
+                        .layout
+                        .write_f64(&mut agg.bytes[o..], x.value());
                 }
             }
             Value::Bool(b) => agg.bytes[o] = *b as u8,

@@ -52,14 +52,14 @@ impl Compiler {
                 let lf = matches!(
                     lhs,
                     Operand::Const {
-                        value: Value::Float(_, _),
+                        value: Value::Float(_),
                         ..
                     }
                 );
                 let rf = matches!(
                     rhs,
                     Operand::Const {
-                        value: Value::Float(_, _),
+                        value: Value::Float(_),
                         ..
                     }
                 );

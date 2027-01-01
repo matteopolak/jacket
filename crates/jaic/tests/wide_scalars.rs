@@ -1,9 +1,11 @@
 //! `s128`, `u128`, `float128` and `float16`: folded constants, `#run` and interpreted code agree
-//! (`tests/compiler/semantics/wide-scalars.jai`).
+//! (`tests/compiler/semantics/wide-scalars.jai`,
+//! `tests/compiler/semantics/float128-constants.jai`).
 use jaic::sema::ProgramSource;
 use test_support::compiler::bare_compiler as compiler;
 
 const SOURCE: &str = include_str!("../../../tests/compiler/semantics/wide-scalars.jai");
+const CONSTANTS: &str = include_str!("../../../tests/compiler/semantics/float128-constants.jai");
 
 fn compiles(source: &str) {
     let mut c = compiler();
@@ -26,6 +28,74 @@ fn wide_scalars_fold_run_and_interpret_alike() {
     compiles(&format!(
         "{SOURCE}\n#assert(check() == 0);\nmain :: () {{}}"
     ));
+}
+
+#[test]
+fn a_constant_divisor_that_is_zero_in_every_format_is_an_error_for_every_float_type() {
+    let mut sources: Vec<String> = ["float16", "float32", "float64", "float128"]
+        .iter()
+        .flat_map(|ty| {
+            [
+                format!("x: {ty} = 1.0 / 0.0;"),
+                format!("x: {ty} = 1.0 / (0.1 - 0.1);"),
+                format!("ONE: {ty} : 1; x := ONE / 0.0;"),
+                format!("ONE: {ty} : 1; ZERO: {ty} : 0; x := ONE / ZERO;"),
+            ]
+        })
+        .collect();
+
+    sources.push("x := 1.0 / -0.0;".into());
+
+    for body in sources {
+        let message = rejected(&format!("main :: () {{ {body} }}"));
+
+        assert!(message.contains("division by zero"), "{body}: {message}");
+    }
+}
+
+#[test]
+fn a_constant_parameter_with_a_float64_type_widens_from_float64() {
+    compiles(
+        "TENTH: float64 : 0.1;
+         WIDENED :: cast(float128) TENTH;
+         declared :: (x: float64) #expand {
+             #assert(cast(float128) x == WIDENED);
+         }
+         defaulted :: (x: float64 = 0.1) #expand {
+             #assert(cast(float128) x == WIDENED);
+         }
+         baked :: ($x: float64) {
+             #assert(cast(float128) x == WIDENED);
+         }
+         main :: () {
+             declared(0.1);
+             defaulted();
+             baked(0.1);
+         }",
+    );
+}
+
+#[test]
+fn an_untyped_float_constant_keeps_float128_digits() {
+    compiles(&format!(
+        "{CONSTANTS}\n#assert(check() == 0);\nmain :: () {{}}"
+    ));
+}
+
+#[test]
+fn an_imported_float_constant_keeps_float128_digits() {
+    compiles(
+        "#import,string \"C :: 0.1;\";
+        high :: (x: float128) -> u64 { return (cast(*u64) *x)[0]; }
+        #assert(high(C) == 0x9999_9999_9999_999a);
+        main :: () {}",
+    );
+    compiles(
+        "#import,string \"#module_parameters(X: float128 = 0.1, Y := 0.1);
+        low :: (x: float128) -> u64 { return (cast(*u64) *x)[0]; }
+        #assert(low(X) == 0x9999_9999_9999_999a);\"(X = 0.1 * 1);
+        main :: () {}",
+    );
 }
 
 #[test]
@@ -140,6 +210,8 @@ fn wide_float_constants_are_stored_in_the_targets_byte_order() {
 
     let source = "one: float128 = 1;
         half_one: float16 = 1;
+        C :: 0.1;
+        tenth: float128 = C;
         from_bits: float16 = cast,force(float16) cast(u16) 0x3555;
         main :: () {}";
 
@@ -168,6 +240,9 @@ fn wide_float_constants_are_stored_in_the_targets_byte_order() {
         one.extend([0xff, 0x3f]);
         assert_eq!(init("one"), one, "{cpu:?}");
         assert_eq!(init("half_one"), [0x00, 0x3c], "{cpu:?}");
+        let tenth = 0x3ffb_9999_9999_9999_9999_9999_9999_999a_u128;
+
+        assert_eq!(init("tenth"), tenth.to_le_bytes(), "{cpu:?}");
         assert_eq!(init("from_bits"), [0x55, 0x35], "{cpu:?}");
     }
 }

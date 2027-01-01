@@ -167,7 +167,7 @@ impl Compiler {
             matches!(
                 o,
                 Operand::Const {
-                    value: Value::Int(_) | Value::Float(_, _),
+                    value: Value::Int(_) | Value::Float(_),
                     untyped: true,
                     ..
                 }
@@ -737,11 +737,11 @@ impl Compiler {
                             matches!(
                                 o,
                                 Operand::Const {
-                                    value: Value::Float(x, p),
+                                    value: Value::Float(x),
                                     untyped: true,
                                     ..
-                                } if *p != crate::lexer::FloatLiteralPrecision::Float64
-                                    && crate::sema::convert::float32_holds(*x)
+                                } if x.precision() != crate::lexer::FloatLiteralPrecision::Float64
+                                    && crate::sema::convert::float32_holds(x.value())
                             )
                         }) =>
                 {

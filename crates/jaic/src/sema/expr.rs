@@ -443,48 +443,21 @@ impl Compiler {
                     }),
                 }
             }
-            // A decimal literal meeting a wide float is read again from its text, so it holds
-            // that format's nearest value rather than float64's. One that `float16` cannot hold
-            // stays untyped: a cast rounds it and any other conversion reports it.
-            E::Float(v, precision, ast::Spelling::Decimal | ast::Spelling::Fractional)
-                if let Some(to) = expected
-                    && let Some(fmt) = self.ty.types.wide_float(to)
-                    && let Some(bytes) = crate::wide_float::parse_decimal(
-                        fmt,
-                        self.src.sources.snippet(span).trim_start_matches('-'),
-                    )
-                    && !(self.ty.types.repr(to) == TypeId::F16
-                        && super::wide::out_of_float16(&Value::Float(*v, *precision))
-                            .is_some()) =>
-            {
-                Ok(Operand::Const {
-                    ty: to,
-                    value: self.float_value(fmt, bytes),
-                    untyped: false,
-                    origin: Origin::Computed,
-                })
-            }
             // A 4 or 32 digit `0h` bit pattern is a `float16` or `float128` with exactly those
-            // bits, which the `f64` the lexer keeps cannot hold.
-            E::Float(_, _, ast::Spelling::Radix)
-                if let Some((ty, fmt, bits)) =
-                    super::wide::hex_wide_float(self.src.sources.snippet(span)) =>
-            {
-                let mut bytes = [0u8; 16];
-                let size = fmt.size();
-
-                bytes[..size].copy_from_slice(&bits.to_le_bytes()[..size]);
-
-                Ok(Operand::Const {
-                    ty,
-                    value: self.float_value(fmt, bytes),
-                    untyped: false,
-                    origin: Origin::Literal(ast::Spelling::Radix),
-                })
-            }
-            E::Float(v, precision, spelling) => Ok(Operand::Const {
-                ty: float_literal_type(*precision),
-                value: Value::Float(*v, *precision),
+            // bits.
+            E::Float(v, _) if let Some((fmt, bytes)) = v.as_pattern() => Ok(Operand::Const {
+                ty: if fmt == crate::wide_float::WideFloat::Binary16 {
+                    TypeId::F16
+                } else {
+                    TypeId::F128
+                },
+                value: self.float_value(fmt, bytes),
+                untyped: false,
+                origin: Origin::Literal(ast::Spelling::Radix),
+            }),
+            E::Float(v, spelling) => Ok(Operand::Const {
+                ty: float_literal_type(v.precision()),
+                value: Value::Float(v.clone()),
                 untyped: true,
                 origin: Origin::Literal(*spelling),
             }),
@@ -781,9 +754,7 @@ impl Compiler {
                 // converted, so `cast(float32) (0 - w)` subtracts in `w`'s type. Only literals that
                 // have no type of their own (`.NAME`, `.{...}`, `.[...]`) are matched against
                 // the target.
-                let operand_expected = (cast_operand_needs_target(value)
-                    || (self.ty.types.wide_float(target).is_some() && is_decimal_literal(value)))
-                .then_some(target);
+                let operand_expected = cast_operand_needs_target(value).then_some(target);
                 let op = self.check_expr(f, scope, value, operand_expected);
                 let op = self.say_what_cast_covers(op, span, ty.is_some().then_some(target), value);
                 let op = self.modifier_as_value(value, target, op)?;
@@ -1233,14 +1204,6 @@ impl Compiler {
             _ => unreachable!("dispatched only for this group's operations"),
         }
     }
-}
-
-/// A float literal written in decimal, which a wide float target reads again from its text.
-fn is_decimal_literal(e: &ast::Expr) -> bool {
-    matches!(
-        e.kind,
-        E::Float(_, _, ast::Spelling::Decimal | ast::Spelling::Fractional)
-    )
 }
 
 /// Whether a cast operand has no type without context: an inferred `.NAME`, an untyped `.{...}`

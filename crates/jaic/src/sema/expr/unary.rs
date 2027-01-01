@@ -85,7 +85,7 @@ impl Compiler {
                 && let Some(&id) = self.lookup(scope, *name)?.first()
                 && matches!(
                     self.pr.local_consts.get(&id),
-                    Some((Value::Int(_) | Value::Float(_, _) | Value::Bool(_), _))
+                    Some((Value::Int(_) | Value::Float(_) | Value::Bool(_), _))
                 )
             {
                 self.reject_address_of_macro_constant(span, name.as_str());
@@ -440,7 +440,7 @@ impl Compiler {
                     _ => negated,
                 }))
             }
-            (UnOp::Neg, Value::Float(v, required)) => Some(Value::Float(-v, *required)),
+            (UnOp::Neg, Value::Float(v)) => Some(Value::Float(v.negated())),
             (UnOp::Not, Value::Bool(v)) => Some(Value::Bool(!v)),
             (UnOp::Not, Value::Int(v)) => Some(Value::Bool(*v == 0)),
             (UnOp::Not, Value::Null) => Some(Value::Bool(true)),
@@ -594,9 +594,9 @@ impl Compiler {
 
                     match &value {
                         Value::Int(_) => self.ty.types.is_integer(r) || self.ty.types.is_float(r),
-                        Value::Float(_, p) => {
+                        Value::Float(v) => {
                             self.ty.types.is_float(r)
-                                && !(*p == crate::lexer::FloatLiteralPrecision::Float64
+                                && !(v.precision() == crate::lexer::FloatLiteralPrecision::Float64
                                     && r == TypeId::F32)
                         }
                         Value::Null => {
@@ -624,6 +624,7 @@ impl Compiler {
                 let ty = target.unwrap_or_else(|| self.ty.default_untyped(ty, &value));
                 let value = match value {
                     Value::Int(i) if self.ty.types.is_float(ty) => Value::float(i as f64),
+                    Value::Float(v) if self.ty.types.is_float(ty) => Value::Float(v.typed()),
                     v => v,
                 };
 

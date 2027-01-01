@@ -15,7 +15,7 @@ use super::records::{
     StatementKind, StatementRecord, SymReloc, SymTarget, SymValue, TemplateKind, TemplateShape,
     TypeRecord, TypeRef, UnitRecords, UnitRef, WideFloatKind,
 };
-use crate::lexer::FloatLiteralPrecision;
+use crate::lexer::{FloatConst, FloatLiteralPrecision};
 use crate::parser::{StubForeign, StubKind, StubName, StubShape, StubValue};
 
 const MAGIC: &[u8; 8] = b"jaiunit5";
@@ -207,10 +207,18 @@ impl Out {
                 self.u8(0);
                 self.i128(*i);
             }
-            SymValue::Float(bits, precision) => {
+            SymValue::Float(v) => {
                 self.u8(1);
-                self.u64(*bits);
-                self.u8(*precision as u8);
+                self.u64(v.value().to_bits());
+                self.u8(v.precision() as u8);
+
+                let readings = v.readings();
+
+                self.bool(readings.is_some());
+
+                for reading in readings.iter().flatten() {
+                    self.bytes(reading);
+                }
             }
             SymValue::Bool(b) => {
                 self.u8(2);
@@ -695,15 +703,24 @@ impl In<'_> {
     fn sym_value(&mut self) -> Option<SymValue> {
         Some(match self.u8()? {
             0 => SymValue::Int(self.i128()?),
-            1 => SymValue::Float(
-                self.u64()?,
-                match self.u8()? {
+            1 => {
+                let value = f64::from_bits(self.u64()?);
+                let precision = match self.u8()? {
                     0 => FloatLiteralPrecision::Float32,
                     1 => FloatLiteralPrecision::Either,
                     2 => FloatLiteralPrecision::Float64,
                     _ => return None,
-                },
-            ),
+                };
+                let readings = if self.bool()? {
+                    let mut reading = || self.bytes()?.try_into().ok();
+
+                    Some([reading()?, reading()?, reading()?])
+                } else {
+                    None
+                };
+
+                SymValue::Float(FloatConst::from_parts(value, precision, readings))
+            }
             2 => SymValue::Bool(self.bool()?),
             3 => SymValue::String(self.bytes()?),
             4 => SymValue::Type(self.type_ref()?),

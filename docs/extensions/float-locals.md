@@ -40,3 +40,7 @@ A `float16` takes a constant the same way: `h: float16 = 0.1;` and `h * 0.1` are
 An integer meeting an untyped float constant becomes the float type the context expects, and otherwise `float32`: `v: float32 = n * 0.5`, `v := n * 0.5`, `v := ticks() / 1000.0` and `get_rect(x * 0.5, ...)` are all `float32`, and so is a typed integer constant in `WIDTH / 2.0 - 100`, while a comparison keeps the constant's own precision. The arms of an `ifx` that are untyped float constants are `float32` where nothing else types them, so `v * (ifx c then 0.9 else 1.0)` multiplies by a `float32`.
 
 A `$T` takes the type of a typed argument over an untyped constant, so `max(0.0, x)` and `max(x, 0.0)` with a `float32` `x` are `float32`, and with only untyped constants, `max(0.0, 1.0)` is too.
+
+## float128
+
+An untyped float constant gives the value its expression has in the format that uses it. Where that is `float128`, every literal is read from its digits and every operation is done in `float128`, also through names, arguments and defaults: with `C :: 0.1 * 3;`, `q: float128 = C;` holds `float128`'s three tenths. A constant that has a type keeps that type's value, so after `D: float64 : 0.1;`, `q: float128 = D;` holds `float64`'s nearest value to 0.1. Used as `float64` or `float32`, a constant is computed in `float64`. A `float16` literal is rounded from its digits; `float16` arithmetic on constants is done in `float64` and then rounded, as for `float32`. Code that a metaprogram rebuilds from its nodes has only `float64`'s digits, since a literal node holds `_float64`.

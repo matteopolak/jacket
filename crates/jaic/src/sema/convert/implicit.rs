@@ -413,7 +413,7 @@ impl Compiler {
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {
                 Value::float(int_to_float(high_bit::read_as(ty, *i), tr))
             }
-            Value::Float(x, precision)
+            Value::Float(x)
                 if self.ty.types.is_float(tr)
                     && (untyped || self.classify(ty, Facts::value(false), to).is_some()) =>
             {
@@ -428,12 +428,13 @@ impl Compiler {
 
                     // A literal outside float32's normal range would become infinity or lose
                     // its precision: it needs an explicit cast.
+                    let (x, precision) = (x.value(), x.precision());
                     let magnitude = x.abs();
 
                     // An 8 digit `0h` bit pattern, the only float constant that does not default
                     // to `float64`, is float32's own value (a denormal included) and not rounded.
-                    let exact_bits = *precision == crate::lexer::FloatLiteralPrecision::Float32
-                        && f64::from(*x as f32).to_bits() == x.to_bits();
+                    let exact_bits = precision == crate::lexer::FloatLiteralPrecision::Float32
+                        && f64::from(x as f32).to_bits() == x.to_bits();
 
                     if untyped
                         && !exact_bits
@@ -453,12 +454,12 @@ impl Compiler {
                     }
 
                     if untyped {
-                        self.warn_float32_rounding(*x, origin, span);
+                        self.warn_float32_rounding(x, origin, span);
                     }
 
-                    Value::float(*x as f32 as f64)
+                    Value::float(x as f32 as f64)
                 } else {
-                    Value::float(*x)
+                    Value::Float(x.typed())
                 }
             }
             Value::Null

@@ -6,6 +6,9 @@ cognitive-complexity-threshold = 40
 # Lower it as the remaining long dispatch functions are split.
 too-many-lines-threshold = 250
 
+# `FloatConst` reads its wider formats on first use; its `Eq` and `Hash` do not change with that.
+ignore-interior-mutability = ["bytes::Bytes", "jaic_syntax::lexer::FloatConst"]
+
 # Environment variables are declared in `jacket_config::env`, the one module that may read them, so a
 # misspelt name cannot silently do nothing and the reference page lists every one.
 disallowed-methods = [

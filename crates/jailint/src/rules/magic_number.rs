@@ -214,7 +214,7 @@ fn number(e: &Expr) -> Option<f64> {
         E::Unary(UnOp::Plus, inner) => number(inner),
         // `0xFF`, `0b1010`: written as a bit pattern on purpose.
         E::Int(v, spelling) => (*spelling != Spelling::Radix).then_some(v.get() as f64),
-        E::Float(v, ..) => Some(*v),
+        E::Float(v, _) => Some(v.value()),
         _ => None,
     }
 }

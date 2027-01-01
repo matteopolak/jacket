@@ -515,7 +515,7 @@ impl Compiler {
                 Value::String(_)
                     | Value::Int(_)
                     | Value::Bool(_)
-                    | Value::Float(_, _)
+                    | Value::Float(_)
                     | Value::Proc(_)
                     | Value::Type(_)
             ) && !self.src.text_may_write(body, name)

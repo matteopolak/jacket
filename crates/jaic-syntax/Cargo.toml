@@ -9,6 +9,7 @@ description = "Jai compiler front end: source files, diagnostics, lexer, parser 
 
 [dependencies]
 pulldown-cmark.workspace = true
+jaic-codec = { path = "../jaic-codec" }
 similar = { version = "2.7", default-features = false }
 jacket-config = { path = "../jacket-config" }
 structeq = { path = "../structeq" }

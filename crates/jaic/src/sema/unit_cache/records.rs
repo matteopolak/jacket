@@ -111,8 +111,8 @@ pub struct ProcShape {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SymValue {
     Int(i128),
-    /// The bits of the float and the three flags of how its literal converts.
-    Float(u64, crate::lexer::FloatLiteralPrecision),
+    /// The float in every format, and how its literal converts.
+    Float(crate::lexer::FloatConst),
     Bool(bool),
     String(Vec<u8>),
     Type(TypeRef),
@@ -164,7 +164,7 @@ impl std::hash::Hash for SymValue {
 
         match self {
             SymValue::Int(v) => v.hash(state),
-            SymValue::Float(bits, flags) => (bits, flags).hash(state),
+            SymValue::Float(v) => v.hash(state),
             SymValue::Bool(v) => v.hash(state),
             SymValue::String(v) | SymValue::Bytes(v) => v.hash(state),
             SymValue::Type(t) => t.hash(state),

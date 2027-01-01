@@ -782,6 +782,27 @@ impl Compiler {
         self.entity_operand(f, scope, ids[0], span)
     }
 
+    /// A constant that has the type `ty`, as a read of it gives it.
+    fn typed_constant(&self, ty: TypeId, value: Value) -> Operand {
+        Operand::Const {
+            ty,
+            value: self.value_of_type(ty, value),
+            untyped: false,
+            origin: Origin::Computed,
+        }
+    }
+
+    /// `value` once it has the type `ty`: a `float32` or `float64` widens to `float128` from its
+    /// own value, not from the digits it was written with.
+    fn value_of_type(&self, ty: TypeId, value: Value) -> Value {
+        match value {
+            Value::Float(x) if self.ty.types.is_float(self.ty.types.repr(ty)) => {
+                Value::Float(x.typed())
+            }
+            other => other,
+        }
+    }
+
     pub(in crate::sema) fn entity_operand(
         &mut self,
         f: &mut FnCtx,
@@ -811,24 +832,16 @@ impl Compiler {
                         return Ok(Operand::Type(t));
                     }
 
-                    return Ok(Operand::Const {
-                        ty,
-                        value,
-                        untyped: false,
-                        origin: Origin::Computed,
-                    }
-                    .with_callable(self.pr.callable_entities.get(&id).cloned()));
+                    return Ok(self
+                        .typed_constant(ty, value)
+                        .with_callable(self.pr.callable_entities.get(&id).cloned()));
                 }
 
                 if depth != self.scope(scope).proc_depth {
                     if let Some((value, ty)) = self.pr.local_consts.get(&id).cloned() {
-                        return Ok(Operand::Const {
-                            ty,
-                            value,
-                            untyped: false,
-                            origin: Origin::Computed,
-                        }
-                        .with_callable(self.pr.callable_entities.get(&id).cloned()));
+                        return Ok(self
+                            .typed_constant(ty, value)
+                            .with_callable(self.pr.callable_entities.get(&id).cloned()));
                     }
 
                     if f.type_only {
@@ -910,11 +923,17 @@ impl Compiler {
                 ty,
             } => {
                 let origin = self.constant_origin(id, &value)?;
+                let untyped = self.entity(id).untyped_const;
+                let value = if untyped {
+                    value
+                } else {
+                    self.value_of_type(ty, value)
+                };
 
                 Operand::Const {
                     ty,
                     value,
-                    untyped: self.entity(id).untyped_const,
+                    untyped,
                     origin,
                 }
             }
@@ -1254,7 +1273,9 @@ impl Meaning {
             }
             (Meaning::Constant(a, ta), Meaning::Constant(b, tb)) if ta == tb => match (a, b) {
                 (Value::Int(a), Value::Int(b)) => a == b,
-                (Value::Float(a, _), Value::Float(b, _)) => a.to_bits() == b.to_bits(),
+                (Value::Float(a), Value::Float(b)) => {
+                    a.value().to_bits() == b.value().to_bits() && a.readings() == b.readings()
+                }
                 (Value::Bool(a), Value::Bool(b)) => a == b,
                 (Value::String(a), Value::String(b)) => a == b,
                 (Value::Type(a), Value::Type(b)) => a == b,

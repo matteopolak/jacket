@@ -612,7 +612,7 @@ fn numeric_literals_record_how_they_were_written() {
         other => panic!("{other:?}"),
     };
     let float = |src: &str| match value(src).kind {
-        ExprKind::Float(_, _, spelling) => spelling,
+        ExprKind::Float(_, spelling) => spelling,
         other => panic!("{other:?}"),
     };
 
@@ -624,11 +624,14 @@ fn numeric_literals_record_how_they_were_written() {
     assert_eq!(float("x := 1e9;"), Spelling::Decimal);
     assert_eq!(float("x := 0h3f800000;"), Spelling::Radix);
     // The precision travels with the literal.
-    let ExprKind::Float(_, precision, _) = value("x := 1.12345678;").kind else {
+    let ExprKind::Float(float, _) = value("x := 1.12345678;").kind else {
         panic!()
     };
 
-    assert_ne!(precision, crate::lexer::FloatLiteralPrecision::Float32);
+    assert_ne!(
+        float.precision(),
+        crate::lexer::FloatLiteralPrecision::Float32
+    );
 }
 
 // -- declarations ---------------------------------------------------------------

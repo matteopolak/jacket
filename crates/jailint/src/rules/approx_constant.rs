@@ -63,10 +63,10 @@ impl Rule for ApproxConstant {
             return;
         }
 
-        if let E::Float(v, ..) = e.kind {
+        if let E::Float(v, _) = &e.kind {
             let text = cx.src(e.span).trim();
 
-            if let Some((name, wide)) = known(text, v) {
+            if let Some((name, wide)) = known(text, v.value()) {
                 let help = if name == wide {
                     format!("write `{name}` from `Math`")
                 } else {

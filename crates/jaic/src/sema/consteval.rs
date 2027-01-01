@@ -1080,7 +1080,7 @@ impl Compiler {
         for arg in args {
             shown.push(match self.eval_const_value(scope, arg)? {
                 Value::Int(i) => i.to_string(),
-                Value::Float(x, _) => x.to_string(),
+                Value::Float(x) => x.value().to_string(),
                 Value::Bool(b) => b.to_string(),
                 Value::String(s) => String::from_utf8_lossy(&s).into_owned(),
                 Value::Type(t) => self.ty.types.full_name(t),

@@ -350,8 +350,8 @@ pub enum ExprKind {
     },
     /// An integer literal and how it was written.
     Int(Int128, Spelling),
-    /// A float literal, how many digits it asked for and how it was written.
-    Float(f64, crate::lexer::FloatLiteralPrecision, Spelling),
+    /// A float literal (its value in every format) and how it was written.
+    Float(crate::lexer::FloatConst, Spelling),
     Str(Arc<[u8]>),
     Bool(bool),
     Null,

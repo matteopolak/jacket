@@ -1,6 +1,7 @@
 //! Tokenizer. Keywords are ordinary identifiers; the parser gives them meaning.
 mod api;
 mod conditions;
+mod float_const;
 mod floats;
 mod here;
 mod mark;
@@ -29,6 +30,7 @@ pub use self::api::{
     lexical_regions,
 };
 pub(crate) use self::api::{LazyLexer, lex_within};
+pub use self::float_const::FloatConst;
 pub use self::floats::{FloatLiteralPrecision, float_literal_precision, has_big_float32_exponent};
 pub use self::here::{LANGUAGE_TAGS, here_string_tag, names_language};
 pub use self::punct::{P, spellings as punctuation_spellings};
@@ -108,7 +110,7 @@ pub(crate) struct ConstantStatement {
 #[derive(Clone, Debug, Default)]
 pub struct Literals {
     ints: Vec<Int128>,
-    floats: Vec<f64>,
+    floats: Vec<FloatConst>,
     strs: Vec<Arc<[u8]>>,
     notes: Vec<Arc<str>>,
     constants: Vec<ConstantStatement>,
@@ -129,7 +131,7 @@ impl Literals {
         Self::next(&mut self.ints, value)
     }
 
-    pub(crate) fn add_float(&mut self, value: f64) -> Lit {
+    pub(crate) fn add_float(&mut self, value: FloatConst) -> Lit {
         Self::next(&mut self.floats, value)
     }
 
@@ -199,8 +201,8 @@ impl Literals {
     }
 
     /// The value of a [`Tok::Float`].
-    pub fn float(&self, lit: Lit) -> f64 {
-        self.floats[lit.0 as usize]
+    pub fn float(&self, lit: Lit) -> &FloatConst {
+        &self.floats[lit.0 as usize]
     }
 
     /// The bytes of a [`Tok::Str`], escapes read.
@@ -217,7 +219,7 @@ impl Literals {
     pub fn same_across(&self, a: Tok, other: &Self, b: Tok) -> bool {
         match (a, b) {
             (Tok::Int(a), Tok::Int(b)) => self.int(a) == other.int(b),
-            (Tok::Float(a), Tok::Float(b)) => self.float(a).to_bits() == other.float(b).to_bits(),
+            (Tok::Float(a), Tok::Float(b)) => self.float(a) == other.float(b),
             (Tok::Str(a), Tok::Str(b)) => self.str(a) == other.str(b),
             (Tok::Note(a), Tok::Note(b)) => self.note(a) == other.note(b),
             _ => a == b && !matches!(a, Tok::Int(_) | Tok::Float(_) | Tok::Str(_) | Tok::Note(_)),
@@ -230,7 +232,7 @@ impl Literals {
     pub fn same(&self, a: Tok, b: Tok) -> bool {
         match (a, b) {
             (Tok::Int(a), Tok::Int(b)) => self.int(a) == self.int(b),
-            (Tok::Float(a), Tok::Float(b)) => self.float(a).to_bits() == self.float(b).to_bits(),
+            (Tok::Float(a), Tok::Float(b)) => self.float(a) == self.float(b),
             (Tok::Str(a), Tok::Str(b)) => self.str(a) == self.str(b),
             (Tok::Note(a), Tok::Note(b)) => self.note(a) == self.note(b),
             _ => a == b && !matches!(a, Tok::Int(_) | Tok::Float(_) | Tok::Str(_) | Tok::Note(_)),
@@ -336,7 +338,7 @@ mod tests {
                 Tok::Directive(s) => Val::Directive(s),
                 Tok::Note(l) => Val::Note(lits.note(l).to_string()),
                 Tok::Int(l) => Val::Int(lits.int(l)),
-                Tok::Float(l) => Val::Float(lits.float(l)),
+                Tok::Float(l) => Val::Float(lits.float(l).value()),
                 Tok::Str(l) => Val::Str(lits.str(l).to_vec()),
                 Tok::Punct(p) => Val::Punct(p),
                 Tok::Constant(_) | Tok::LayoutCheck => unreachable!("only a lazy lexing makes one"),

@@ -335,7 +335,7 @@ impl Compiler {
                 Some(Value::Int(crate::int_arith::wrap(v, bits, signed)))
             }
             (None, Some(Wide::Int(signed))) => match value {
-                Value::Float(x, _) => Some(self.wide_int_value(int128::from_f64(signed, *x))),
+                Value::Float(x) => Some(self.wide_int_value(int128::from_f64(signed, x.value()))),
                 Value::Int(i) => Some(self.wide_int_value(*i as u128)),
                 _ => None,
             },

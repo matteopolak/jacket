@@ -278,11 +278,11 @@ impl Compiler {
         // with nothing to ask for one is `float64`.
         if untyped
             && let Operand::Const {
-                value: Value::Float(x, precision),
+                value: Value::Float(x),
                 ..
             } = op
-            && *precision != crate::lexer::FloatLiteralPrecision::Float64
-            && crate::sema::convert::float32_holds(*x)
+            && x.precision() != crate::lexer::FloatLiteralPrecision::Float64
+            && crate::sema::convert::float32_holds(x.value())
         {
             match self.ty.types.repr(param) {
                 TypeId::F32 => return Ok(convert::EXACT),
@@ -887,10 +887,10 @@ impl Compiler {
                 }));
             }
             Operand::Const {
-                value: Value::Float(_, crate::lexer::FloatLiteralPrecision::Float64),
+                value: value @ Value::Float(_),
                 untyped: true,
                 ..
-            } if self.ty.types.repr(param) == TypeId::F32 => {
+            } if value.requires_float64() && self.ty.types.repr(param) == TypeId::F32 => {
                 return err(
                     Code::BinaryFloatingLiteral,
                     arg.span,

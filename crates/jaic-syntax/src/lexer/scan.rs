@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::api::{Comment, CommentKind, FILL_BATCH, PlatformTarget};
 use super::mark::Mark;
 use super::punct::{INTEGER_TOO_BIG, P, match_punct};
-use super::{Literals, Tok, Token, TokenList};
+use super::{FloatConst, Literals, Tok, Token, TokenList};
 use crate::ast::Int128;
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
@@ -1003,14 +1003,7 @@ impl<'a> Lexer<'a> {
                         ));
                 }
 
-                // The checker reads the exact bits of a 4 or 32 digit pattern again from the
-                // source text; the value held here is only the nearest `f64`.
-                let float = match ndigits {
-                    4 => super::floats::half_to_f64(value as u16),
-                    8 => f64::from(f32::from_bits(value as u32)),
-                    16 => f64::from_bits(value as u64),
-                    _ => super::floats::quad_to_f64(value),
-                };
+                let float = FloatConst::hex_pattern(ndigits, value);
 
                 return Ok(Tok::Float(self.lits.add_float(float)));
             }
@@ -1075,7 +1068,9 @@ impl<'a> Lexer<'a> {
             // large for `f64` becomes infinity.
             let float = text.parse::<f64>().unwrap_or(f64::INFINITY);
 
-            Ok(Tok::Float(self.lits.add_float(float)))
+            Ok(Tok::Float(
+                self.lits.add_float(FloatConst::decimal(&text, float)),
+            ))
         } else {
             if let Ok(v) = text.parse::<u128>() {
                 return Ok(Tok::Int(self.lits.add_int(Int128::new(v))));

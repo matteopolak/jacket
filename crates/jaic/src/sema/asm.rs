@@ -898,7 +898,7 @@ impl Compiler {
                 value, ..
             } => match value {
                 Value::Int(v) => source(v),
-                Value::Float(v, _) => Ok(Operanded::Float(v)),
+                Value::Float(v) => Ok(Operanded::Float(v.value())),
                 Value::Bool(v) => source(i128::from(v)),
                 Value::Null => source(0),
                 _ => err_help(

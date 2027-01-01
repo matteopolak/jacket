@@ -452,14 +452,14 @@ impl Convert<'_, '_> {
                 let span = self.word(&digits);
                 let Some(value) = crate::lexer::lex(PLACEHOLDER_FILE, &digits).ok().and_then(
                     |tokens| match tokens.first()?.tok {
-                        Tok::Float(lit) => Some(tokens.literals().float(lit)),
+                        Tok::Float(lit) => Some(tokens.literals().float(lit).clone()),
                         _ => None,
                     },
                 ) else {
                     return Err(Trap::new("edited float literal does not spell a float"));
                 };
 
-                (negate, mk(ExprKind::float_literal(value, &digits), span))
+                (negate, mk(ExprKind::float_literal(&value, &digits), span))
             } else if self.has(at, ty, "value_flags", "HEX")?
                 || self.has(at, ty, "value_flags", "BINARY")?
             {
