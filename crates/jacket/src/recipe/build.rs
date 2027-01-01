@@ -15,6 +15,7 @@ use serde::Serialize;
 
 use super::cmake;
 use super::compile::{Compilers, import_library, version_of};
+use super::configured;
 use super::fetch::short;
 use super::format::SourceKind;
 use super::notices;
@@ -525,15 +526,16 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 impl Cache {
-    /// The source with the recipe's patches: a copy of the fetched one beside it, made once for
-    /// their texts, or the fetched one itself when there are none.
+    /// The source with the recipe's patches and configured headers: a copy of the fetched one beside it,
+    /// made once for them, or the fetched one itself when there are none.
     fn patched(&self, resolved: &Resolved, source: &Fetched) -> Result<PathBuf, String> {
-        if resolved.patches.is_empty() {
+        if resolved.patches.is_empty() && resolved.source.configured.is_empty() {
             return Ok(source.tree.clone());
         }
 
-        // Pairs of strings always serialize.
-        let text = serde_json::to_string(&resolved.patches).unwrap_or_default();
+        // Strings and pairs of them always serialize.
+        let text = serde_json::to_string(&(&resolved.patches, &resolved.source.configured))
+            .unwrap_or_default();
         let key = &crate::sha256::hex_of(text.as_bytes())[..24];
         let tree = source
             .tree
@@ -553,6 +555,15 @@ impl Cache {
             patch::apply(text, &copy).map_err(|e| {
                 format!(
                     "the {} recipe's `{name}` does not apply to {}: {e}",
+                    resolved.name, resolved.version
+                )
+            })?;
+        }
+
+        for name in &resolved.source.configured {
+            configured::write(name, &copy).map_err(|e| {
+                format!(
+                    "the {} recipe cannot configure {}: {e}",
                     resolved.name, resolved.version
                 )
             })?;

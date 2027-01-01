@@ -40,6 +40,9 @@ pub struct Source {
     pub notices: Vec<String>,
     /// Patches beside the recipe, applied in order to a copy of the source.
     pub patches: Vec<String>,
+    /// Headers of the source that its configure step writes from `<name>.in`: jacket writes each in the copy,
+    /// with nothing configured.
+    pub configured: Vec<String>,
 }
 
 /// A version of `[versions]`: a hash, or a table for a release whose archive `[source]` cannot

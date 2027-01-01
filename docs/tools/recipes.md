@@ -112,7 +112,7 @@ An unknown key is an error.
 | Table | Keys |
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for. After a change to one of these, `python3 tools/generators/generate_library_docs.py` writes [the table of libraries](c-libraries.md#the-libraries) again |
-| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright, or else name an `SPDX-License-Identifier` (an XML file's `<copyright>`), are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; finding none at all fails the build; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
+| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright, or else name an `SPDX-License-Identifier` (an XML file's `<copyright>`), are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; finding none at all fails the build; `patches`, [changes to the source](#patches); `configured`, [headers the project's configure step writes](#configured-headers); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) or [a list of files](#single-files) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` (or `files`) and `license`, and `notices` |
 | `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
@@ -280,6 +280,17 @@ patches = ["rpmalloc.heaps.patch"]
 ```
 
 Start the file with the reason, then the changes of each file as `--- a/<file>` and `+++ b/<file>`. A patch must fit exactly, line for line: one that does not is an error that names the line. When versions need different patches, set `source.patches` in a `[[when]]` table.
+
+### Configured headers
+
+Some projects write a header from a template when they are configured: CMake makes `config.h` from `config.h.in`, and the project's other headers include it. The generator reads headers before anything is configured, so name each such header in `configured`. jacket writes it in a copy of the source from `<name>.in`, as a configure step with every option off does: `#cmakedefine X` leaves `X` undefined and `#cmakedefine01 X` makes it 0.
+
+```toml
+[source]
+configured = ["include/assimp/config.h"]
+```
+
+A template that wants a value, such as `@VERSION_MAJOR@`, is an error. Use it only where the build's options leave the header the same.
 
 ### Exports
 

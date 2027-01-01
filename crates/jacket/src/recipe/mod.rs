@@ -29,6 +29,7 @@
 mod build;
 mod cmake;
 mod compile;
+mod configured;
 mod exports;
 mod fetch;
 mod files;

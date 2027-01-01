@@ -13,6 +13,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Bindings
 
 - `Bindings_Generator` runs with the libclang of LLVM 18 and newer, such as Ubuntu 24.04's.
+- Recipes can write the headers a project's configure step makes, with `source.configured`.
 - Box2D builds for WebAssembly, on one thread ([notes](docs/tools/c-libraries.md)).
 - The BasisUniversal recipe can build version 3.0. The shipped version stays 2.50.
 
