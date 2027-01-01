@@ -45,6 +45,7 @@ impl SymSet {
         self.0[id as usize / 64] |= 1 << (id % 64);
     }
 
+    #[inline]
     pub(crate) fn contains(&self, id: u32) -> bool {
         self.0
             .get(id as usize / 64)
@@ -126,6 +127,7 @@ impl<'a> Symbols<'a> {
         };
     }
 
+    #[inline]
     pub(crate) fn def(&self, id: u32) -> Option<Def> {
         self.defs
             .get(id as usize)
@@ -146,12 +148,14 @@ impl<'a> Symbols<'a> {
         &self.runs
     }
 
+    #[inline]
     pub(crate) fn run_of(&self, id: u32) -> &Run<'a> {
         &self.runs[self.runs.partition_point(|r| r.base <= id) - 1]
     }
 
     /// [`run_of`](Self::run_of) for ids asked in ascending order, which steps on from the last
     /// run instead of searching; an id below it starts over.
+    #[inline]
     pub(crate) fn cursor<'s>(&'s self) -> impl FnMut(u32) -> &'s Run<'a> {
         let mut run = 0;
 
@@ -169,6 +173,7 @@ impl<'a> Symbols<'a> {
     }
 
     /// The name of a symbol declared on its own.
+    #[inline]
     pub(crate) fn single_name(&self, run: &Run<'a>) -> Option<&str> {
         match run.names {
             Names::One {
@@ -180,12 +185,14 @@ impl<'a> Symbols<'a> {
     }
 
     /// Appends the name of `id`, which is in `run`.
+    #[inline]
     pub(crate) fn name_in(&self, run: &Run<'a>, id: u32, out: &mut String) {
-        match &run.names {
+        match run.names {
             Names::One {
-                ..
-            } => out.push_str(self.single_name(run).expect("a single symbol")),
-            Names::Run(f) => f(id - run.base, out),
+                start,
+                len,
+            } => out.push_str(&self.names[start as usize..(start + len) as usize]),
+            Names::Run(ref write) => write(id - run.base, out),
         }
     }
 
@@ -211,6 +218,7 @@ impl<'a> Symbols<'a> {
     ///
     /// # Errors
     /// A local that is referenced and not defined.
+    #[inline]
     pub(crate) fn table(&self, referenced: &SymSet) -> Result<[Vec<u32>; 2], ObjectError> {
         let mut table: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
         let mut run_of = self.cursor();
