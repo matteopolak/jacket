@@ -1,27 +1,24 @@
 //! Editor support for `Scope` values in macros: completion, hover, definition and errors for
 //! `scope.name`, which looks `name` up as if it were written in that scope.
-use jai_language_server::{CompletionItem, Session};
-use test_support::lsp::{at, cursor, file_uri, lean_session};
+use test_support::lsp::server::{
+    Completion, Doc,
+    Expect::{Has, Is},
+    Item, Server, Setup,
+};
 
-fn items(source: &str) -> Vec<CompletionItem> {
-    let (text, at) = cursor(source);
-    let mut session = lean_session();
-    let uri = file_uri("/scopes/main.jai");
+/// The completion items at the `|` of `source`.
+fn completion(source: &str) -> Completion {
+    let (mut server, main) = Setup::lean().open(&source.replace('|', ""));
 
-    session.open(uri.clone(), 1, text).unwrap();
-    session.completion(&uri, at).unwrap().items
+    server.completion(&main, source)
 }
 
-fn labels(source: &str) -> Vec<String> {
-    items(source).into_iter().map(|i| i.label).collect()
+fn items(source: &str) -> Vec<Item> {
+    completion(source).items
 }
 
-fn opened(text: &str) -> (Session, jai_language_server::DocumentUri) {
-    let mut session = lean_session();
-    let uri = file_uri("/scopes/main.jai");
-
-    session.open(uri.clone(), 1, text.into()).unwrap();
-    (session, uri)
+fn opened(text: &str) -> (Server, Doc) {
+    Setup::lean().open(text)
 }
 
 /// A macro that reads from a `Scope` argument, called from two procedures that each declare
@@ -32,23 +29,20 @@ second :: () {\n    depth := 1;\n    only_second := 1;\n    report(#scope_curren
 
 #[test]
 fn a_scope_parameter_offers_the_names_of_the_scope_it_is_given() {
-    let labels = labels(
+    completion(
         "report :: (outer: Scope) #expand {\n    x := outer.|depth;\n}\n\
          main :: () {\n    depth := 1;\n    other := 2;\n    report(#scope_current);\n}\n",
-    );
-
-    assert!(labels.contains(&"depth".to_string()), "{labels:?}");
-    assert!(labels.contains(&"other".to_string()), "{labels:?}");
+    )
+    .check(&["depth", "other"], &[]);
 }
 
 #[test]
 fn a_scope_caller_parameter_offers_the_names_of_the_call_site() {
-    let labels = labels(
+    completion(
         "report :: (inner := #scope_caller) #expand {\n    x := inner.|depth;\n}\n\
          main :: () {\n    depth := 1;\n    report();\n}\n",
-    );
-
-    assert!(labels.contains(&"depth".to_string()), "{labels:?}");
+    )
+    .check(&["depth"], &[]);
 }
 
 #[test]
@@ -56,7 +50,11 @@ fn names_found_at_every_call_site_are_offered_plainly() {
     let items = items(TWO_SITES);
     let depth = items.iter().find(|i| i.label == "depth").expect("depth");
 
-    assert!(!depth.detail.contains("call site"), "{}", depth.detail);
+    assert!(
+        !depth.detail.contains("call site"),
+        "{TWO_SITES}\n{}",
+        depth.detail
+    );
 }
 
 #[test]
@@ -69,7 +67,7 @@ fn names_found_at_some_call_sites_say_how_many() {
 
     assert!(
         first.detail.contains("1 of 2 call sites"),
-        "{}",
+        "{TWO_SITES}\n{}",
         first.detail
     );
 }
@@ -83,7 +81,7 @@ fn partial_names_sort_after_the_names_every_call_site_has() {
         item.sort_text.clone().unwrap_or_else(|| item.label.clone())
     };
 
-    assert!(key("depth") < key("only_first"), "{items:#?}");
+    assert!(key("depth") < key("only_first"), "{TWO_SITES}\n{items:#?}");
 }
 
 /// The macro of `TWO_SITES` with a file-level name beside it.
@@ -115,26 +113,21 @@ second :: () {\n    foo := 2.0;\n    report();\n}\n";
 
 #[test]
 fn definition_lists_the_declaration_at_each_call_site() {
-    let (session, uri) = opened(DISAGREE);
-    let found = session.definition(&uri, at(DISAGREE, "foo;")).unwrap();
+    let (mut server, main) = opened(DISAGREE);
+    let found = server.definition(&main, "foo;");
     let mut lines: Vec<u32> = found.iter().map(|l| l.range.start.line).collect();
 
     lines.sort_unstable();
-    assert_eq!(lines, [4, 8], "{found:?}");
+    assert_eq!(lines, [4, 8], "{DISAGREE}\n{found:?}");
 }
 
 #[test]
 fn hover_shows_the_declaration_at_each_call_site() {
-    let (session, uri) = opened(DISAGREE);
-    let text = session
-        .hover(&uri, at(DISAGREE, "foo;"))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value;
+    let (mut server, main) = opened(DISAGREE);
 
-    assert!(text.contains("s64"), "{text}");
-    assert!(text.contains("float"), "{text}");
+    server
+        .hover(&main, "foo;")
+        .check(&[Has("s64"), Has("float")]);
 }
 
 #[test]
@@ -142,45 +135,47 @@ fn a_name_missing_at_one_call_site_is_reported_there_with_a_note_in_the_body() {
     let text = "report :: (c := #scope_caller) #expand {\n    x := c.foo;\n}\n\
 first :: () {\n    foo := 1;\n    report();\n}\n\
 second :: () {\n    report();\n}\n";
-    let (session, uri) = opened(text);
-    let found = session.diagnostics(&uri).unwrap();
+    let (mut server, main) = opened(text);
+    let found = server.diagnostics(&main);
     let at_call = found
         .iter()
         .find(|d| d.range.start.line == 8)
-        .unwrap_or_else(|| panic!("{found:#?}"));
+        .unwrap_or_else(|| panic!("{text}\n{found:#?}"));
 
     assert!(
         at_call.message.contains("`foo` is not declared"),
-        "{at_call:?}"
+        "{text}\n{at_call:?}"
     );
-    assert_eq!(at_call.related.len(), 1, "{at_call:?}");
-    assert_eq!(at_call.related[0].range.start.line, 1, "{at_call:?}");
+    assert_eq!(at_call.related.len(), 1, "{text}\n{at_call:?}");
+    assert_eq!(
+        at_call.related[0].0.range.start.line, 1,
+        "{text}\n{at_call:?}"
+    );
+    // Severity 1 is an error.
     assert!(
-        !found.iter().any(|d| d.range.start.line == 5
-            && d.severity == jai_language_server::DiagnosticSeverity::Error),
-        "{found:#?}"
+        !found
+            .iter()
+            .any(|d| d.range.start.line == 5 && d.severity == 1),
+        "{text}\n{found:#?}"
     );
 }
 
 #[test]
 fn a_dot_with_nothing_typed_yet_offers_the_names_too() {
-    let labels = labels(
+    completion(
         "report :: (outer: Scope) #expand {\n    x := outer.|;\n}\n\
          main :: () {\n    depth := 1;\n    report(#scope_current);\n}\n",
-    );
-
-    assert!(labels.contains(&"depth".to_string()), "{labels:?}");
+    )
+    .check(&["depth"], &[]);
 }
 
 #[test]
 fn locals_declared_after_the_call_are_not_offered() {
-    let labels = labels(
+    completion(
         "report :: (outer: Scope) #expand {\n    x := outer.|;\n}\n\
          main :: () {\n    before := 1;\n    report(#scope_current);\n    after := 2;\n}\n",
-    );
-
-    assert!(labels.contains(&"before".to_string()), "{labels:?}");
-    assert!(!labels.contains(&"after".to_string()), "{labels:?}");
+    )
+    .check(&["before"], &["after"]);
 }
 
 /// The scope is handed on through a second macro before it is read.
@@ -190,22 +185,18 @@ main :: () {\n    depth := 7;\n    with_scope();\n}\n";
 
 #[test]
 fn a_scope_handed_on_by_another_macro_offers_the_names_of_the_original_call_site() {
-    let labels = labels(FORWARDED);
-
-    assert!(labels.contains(&"depth".to_string()), "{labels:?}");
+    completion(FORWARDED).check(&["depth"], &[]);
 }
 
 #[test]
 fn hover_and_definition_work_on_a_scope_handed_on_by_another_macro() {
     let text = FORWARDED.replace('|', "");
-    let (session, uri) = opened(&text);
-    let found = session.definition(&uri, at(&text, "depth;")).unwrap();
+    let (mut server, main) = opened(&text);
+    let found = server.definition(&main, "depth;");
 
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].range.start, at(&text, "depth := 7"), "{found:?}");
-    let hover = session.hover(&uri, at(&text, "depth;")).unwrap().unwrap();
-
-    assert_eq!(hover.contents.value, "depth: s64");
+    assert_eq!(found.len(), 1, "{text}\n{found:?}");
+    assert_eq!(found[0].range.start, main.position("depth := 7"), "{text}");
+    server.hover(&main, "depth;").check(&[Is("depth: s64")]);
 }
 
 #[test]
@@ -213,28 +204,19 @@ fn a_scope_in_a_loaded_file_of_a_program_with_many_imports_offers_the_names_of_t
     let loaded = "#import \"Basic\";\nread_depth :: (outer: Scope, label: string) #expand {\n    print(\"% depth is %\\n\", label, outer.|depth);\n}\n\
 with_scope :: (caller := #scope_caller) #expand {\n    read_depth(caller, \"caller\");\n}\n\
 demo :: () {\n    depth := 7;\n    with_scope();\n}\n";
-    let (loaded, position) = cursor(loaded);
-    let dir = test_support::lsp::project(
-        "scope-loaded",
-        &[
+    let part = loaded.replace('|', "");
+    let mut server = Setup::stdlib()
+        .project(&[
             (
                 "main.jai",
                 "#import \"Basic\";\n#import \"Math\";\n#load \"part.jai\";\nmain :: () {\n    demo();\n}\n",
             ),
-            ("part.jai", &loaded),
-        ],
-    );
-    let mut session = test_support::lsp::workspace_session(dir.path());
-    let (uri, _) = test_support::lsp::open_from_disk(&mut session, dir.path(), "part.jai");
-    let labels: Vec<String> = session
-        .completion(&uri, position)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
+            ("part.jai", &part),
+        ])
+        .start();
+    let doc = server.open_disk("part.jai");
 
-    assert!(labels.contains(&"depth".to_string()), "{labels:?}");
+    server.completion(&doc, loaded).check(&["depth"], &[]);
 }
 
 /// The folder is reached through a symbolic link, as a home folder on another disk is: the
@@ -244,10 +226,9 @@ demo :: () {\n    depth := 7;\n    with_scope();\n}\n";
 #[test]
 #[cfg_attr(miri, ignore)]
 fn names_of_this_file_rank_first_in_a_list_cut_short_when_the_folder_is_a_symbolic_link() {
-    let (loaded, position) = cursor(
-        "#import \"Basic\";\nread_depth :: (outer: Scope) #expand {\n    x := outer.|depth;\n}\n\
-demo :: () {\n    depth := 7;\n    read_depth(#scope_current);\n}\n",
-    );
+    let loaded = "#import \"Basic\";\nread_depth :: (outer: Scope) #expand {\n    x := outer.|depth;\n}\n\
+demo :: () {\n    depth := 7;\n    read_depth(#scope_current);\n}\n";
+    let part = loaded.replace('|', "");
     let real = test_support::lsp::project(
         "scope-link-real",
         &[
@@ -255,7 +236,7 @@ demo :: () {\n    depth := 7;\n    read_depth(#scope_current);\n}\n",
                 "main.jai",
                 "#import \"Basic\";\n#import \"Math\";\n#load \"part.jai\";\nmain :: () {\n    demo();\n}\n",
             ),
-            ("part.jai", &loaded),
+            ("part.jai", &part),
         ],
     );
     let links = test_support::TempDir::new("jailsp-scope-link");
@@ -263,38 +244,29 @@ demo :: () {\n    depth := 7;\n    read_depth(#scope_current);\n}\n",
 
     std::os::unix::fs::symlink(real.path(), &link).unwrap();
 
-    let mut session = test_support::lsp::workspace_session(&link);
-    let (uri, _) = test_support::lsp::open_from_disk(&mut session, &link, "part.jai");
-    let list = session.completion(&uri, position).unwrap();
+    let mut server = Setup::stdlib().workspace_at(&link).start();
+    let doc = server.open_disk("part.jai");
 
-    assert!(list.is_incomplete, "the list is not cut short");
-    let labels: Vec<String> = list.items.into_iter().map(|i| i.label).collect();
+    let list = server.completion(&doc, loaded);
 
-    assert_eq!(
-        labels.first().map(String::as_str),
-        Some("depth"),
-        "{labels:?}"
-    );
-    let hover = session.hover(&uri, position).unwrap().unwrap();
+    assert!(list.is_incomplete, "the list is not cut short: {loaded}");
+    assert_eq!(list.labels().first(), Some(&"depth"), "{loaded}");
+    server.hover(&doc, loaded).check(&[Is("depth: s64")]);
+    let found = server.definition(&doc, loaded);
 
-    assert_eq!(hover.contents.value, "depth: s64");
-    let found = session.definition(&uri, position).unwrap();
-
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].range.start, at(&loaded, "depth := 7"), "{found:?}");
+    assert_eq!(found.len(), 1, "{loaded}\n{found:?}");
+    assert_eq!(found[0].range.start, doc.position("depth := 7"), "{loaded}");
 }
 
 #[test]
 fn scope_names_sort_by_nearness_with_imports_last() {
-    let (text, position) = cursor(
-        "#import \"Basic\";\nglobal_count := 1;\n\
+    let source = "#import \"Basic\";\nglobal_count := 1;\n\
 report :: (outer: Scope) #expand {\n    x := outer.|;\n}\n\
-main :: (param: int) {\n    local := 1;\n    report(#scope_current);\n}\n",
-    );
-    let dir = test_support::lsp::project("scope-rank", &[("main.jai", &text)]);
-    let mut session = test_support::lsp::workspace_session(dir.path());
-    let (uri, _) = test_support::lsp::open_from_disk(&mut session, dir.path(), "main.jai");
-    let items = session.completion(&uri, position).unwrap().items;
+main :: (param: int) {\n    local := 1;\n    report(#scope_current);\n}\n";
+    let text = source.replace('|', "");
+    let mut server = Setup::stdlib().project(&[("main.jai", &text)]).start();
+    let main = server.open_disk("main.jai");
+    let items = server.completion(&main, source).items;
     let key = |label: &str| {
         let item = items
             .iter()
@@ -330,7 +302,7 @@ main :: (param: int) {\n    local := 1;\n    report(#scope_current);\n}\n",
     assert!(
         items
             .iter()
-            .filter(|i| !imported.contains(i))
+            .filter(|i| !imported.iter().any(|other| std::ptr::eq(*other, *i)))
             .all(|i| i.sort_text < imported[0].sort_text),
         "{items:#?}"
     );

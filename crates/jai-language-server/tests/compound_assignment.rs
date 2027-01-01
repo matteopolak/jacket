@@ -1,5 +1,5 @@
 //! Hover and definition on the target of a compound assignment (`p.x += 1`).
-use test_support::lsp::{at, open, uri};
+use test_support::lsp::server::Setup;
 
 const PROGRAM: &str = "Counter :: struct { next: int; }
 
@@ -17,18 +17,22 @@ main :: () {
 /// compiler's, so the name the user wrote is what hover and definition describe.
 #[test]
 fn the_target_through_a_pointer_is_the_users_name() {
-    let s = open(PROGRAM);
-    let use_site = at(PROGRAM, "counter.next +=");
-    let hover = s.hover(&uri(), use_site).unwrap().expect("hover");
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let use_site = "counter.next +=";
+    let hover = server.hover(&main, use_site);
 
-    assert!(hover.contents.value.contains("counter"), "{hover:?}");
-    assert!(!hover.contents.value.contains('\0'), "{hover:?}");
+    assert!(hover.text.contains("counter"), "{PROGRAM}\n{hover:?}");
+    assert!(!hover.text.contains('\0'), "{PROGRAM}\n{hover:?}");
     assert!(
         hover.range.end.character > hover.range.start.character,
-        "{hover:?}"
+        "{PROGRAM}\n{hover:?}"
     );
-    let definition = s.definition(&uri(), use_site).unwrap();
+    let definition = server.definition(&main, use_site);
 
-    assert_eq!(definition.len(), 1, "{definition:?}");
-    assert_eq!(definition[0].range.start, at(PROGRAM, "counter: *Counter"));
+    assert_eq!(definition.len(), 1, "{PROGRAM}\n{definition:?}");
+    assert_eq!(
+        definition[0].range.start,
+        main.position("counter: *Counter"),
+        "{PROGRAM}"
+    );
 }

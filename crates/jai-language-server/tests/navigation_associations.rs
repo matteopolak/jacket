@@ -1,120 +1,95 @@
 //! Independent compiler-owner reductions, checkpoint 36ea131e; strict authored source locations.
-use jai_language_server::{Position, Range, TextChange};
-use test_support::lsp::{file_uri, position, virtual_session};
+use jai_language_server::Position;
+use test_support::lsp::server::{Change, Doc, Server, Setup};
 
-fn check(source: &str, targets: &[(u32, u32, u32, u32)]) {
-    let uri = file_uri("/navigation-associations/main.jai");
-    let mut session = virtual_session(&[], &[], None);
+/// For each of `targets`, a cursor and the cursor of its declaration: the cursor has a hover and
+/// goes to that declaration alone, before, during and after an unfinished line is at the end.
+fn check(source: &str, targets: &[(&str, &str)]) {
+    const SUFFIX: &str = "\n// 😀 UTF-16 edit\nunrelated :: (";
 
-    session.open(uri.clone(), 1, source.into()).unwrap();
+    let (mut server, mut main) = Setup::lean().open(source);
+    // The positions in `source`: the edits are all after it.
+    let targets: Vec<_> = targets
+        .iter()
+        .map(|&(usage, declaration)| (usage, main.position(usage), main.position(declaration)))
+        .collect();
+    let append = format!("{source}|");
+    let remove = format!("{source}|{SUFFIX}|");
 
     for version in 1..=3 {
         if version > 1 {
-            let suffix = "\n// 😀 UTF-16 edit\nunrelated :: (";
-            let end = position(source, source.len());
-            let (range, text) = if version == 2 {
-                (
-                    Range {
-                        start: end,
-                        end,
-                    },
-                    suffix.to_owned(),
-                )
+            let (marked, new) = if version == 2 {
+                (append.as_str(), SUFFIX)
             } else {
-                (
-                    Range {
-                        start: end,
-                        end: {
-                            let grown = format!("{source}{suffix}");
-                            position(&grown, grown.len())
-                        },
-                    },
-                    String::new(),
-                )
+                (remove.as_str(), "")
             };
 
-            session
-                .change(
-                    &uri,
-                    version,
-                    &[TextChange {
-                        range: Some(range),
-                        range_length: None,
-                        text,
-                    }],
-                )
-                .unwrap();
-        }
-
-        let errors: Vec<_> = session
-            .diagnostics(&uri)
-            .unwrap()
-            .into_iter()
-            .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
-            .collect();
-
-        if version == 2 {
-            assert!(
-                !errors.is_empty(),
-                "the incomplete suffix must remain an error"
-            );
-        } else {
-            assert!(errors.is_empty(), "{errors:?}");
-        }
-
-        assert!(
-            errors
-                .iter()
-                .all(|d| d.range.start.line >= source.lines().count() as u32),
-            "{errors:?}"
-        );
-
-        for &(line, character, target_line, target_character) in targets {
-            let position = Position {
-                line,
-                character,
-            };
-
-            assert!(
-                session.hover(&uri, position).unwrap().is_some(),
-                "hover {position:?}, version {version}"
-            );
-            let definitions = session.definition(&uri, position).unwrap();
-
-            assert_eq!(
-                definitions.len(),
-                1,
-                "{position:?}, version {version}: {definitions:?}"
-            );
-            assert_eq!(definitions[0].uri, uri.as_str());
-            assert_eq!(
-                definitions[0].range.start,
-                Position {
-                    line: target_line,
-                    character: target_character
-                }
+            server.change(
+                &mut main,
+                &[Change {
+                    marked,
+                    new,
+                }],
             );
         }
+
+        check_version(&mut server, &main, source, version, &targets);
     }
 }
 
-fn check_names(source: &str, targets: &[(&str, &str)]) {
-    let targets: Vec<_> = targets
-        .iter()
-        .map(|&(usage, declaration)| {
-            let at = position(source, source.find(usage).unwrap());
-            let target = position(source, source.find(declaration).unwrap());
-
-            (at.line, at.character, target.line, target.character)
-        })
+fn check_version(
+    server: &mut Server,
+    main: &Doc,
+    source: &str,
+    version: i32,
+    targets: &[(&str, Position, Position)],
+) {
+    let text = main.text();
+    let errors: Vec<_> = server
+        .diagnostics(main)
+        .into_iter()
+        .filter(|d| d.severity == 1)
         .collect();
 
-    check(source, &targets);
+    if version == 2 {
+        assert!(
+            !errors.is_empty(),
+            "the incomplete suffix must remain an error:\n{text}"
+        );
+    } else {
+        assert!(errors.is_empty(), "{text}\n{errors:?}");
+    }
+
+    assert!(
+        errors
+            .iter()
+            .all(|d| d.range.start.line >= source.lines().count() as u32),
+        "{text}\n{errors:?}"
+    );
+
+    for &(usage, position, target) in targets {
+        assert!(
+            server.try_hover(main, position).is_some(),
+            "hover at {usage:?}, version {version}:\n{text}"
+        );
+        let definitions = server.definition(main, position);
+
+        assert_eq!(
+            definitions.len(),
+            1,
+            "{usage:?}, version {version}: {definitions:?}\n{text}"
+        );
+        assert_eq!(definitions[0].uri, main.uri(), "{usage:?}\n{text}");
+        assert_eq!(
+            definitions[0].range.start, target,
+            "{usage:?}, version {version}:\n{text}"
+        );
+    }
 }
 
 #[test]
 fn dependent_and_baked_struct_arguments_use_selected_parameter_declarations() {
-    check_names(
+    check(
         "Container :: struct (T: Type, callback: (value: T) -> T) { item: T; }\nidentity :: (actual: s64) -> s64 { return actual; }\nFixed :: #bake_arguments Container(T = s64);\nAlias :: Fixed;\nfirst: Container(T = s64, callback = identity);\nsecond: Alias(callback = identity);\nmain :: () {}\n",
         &[
             ("callback = identity);\nsecond", "callback:"),
@@ -125,7 +100,7 @@ fn dependent_and_baked_struct_arguments_use_selected_parameter_declarations() {
 
 #[test]
 fn nested_and_zero_overrides_keep_each_selected_member_source() {
-    check_names(
+    check(
         "Base :: struct { value: s64; }\nMiddle :: struct { using #as base: Base; }\nDerived :: struct {\nusing #as middle: Middle;\nmiddle.base.value = 0;\n}\nPromoted :: struct { using #as parent: Base; value = 1; }\nmain :: () { a: Derived; b: Promoted; }\n",
         &[
             ("middle.base", "middle: Middle"),
@@ -138,7 +113,7 @@ fn nested_and_zero_overrides_keep_each_selected_member_source() {
 
 #[test]
 fn structural_parameter_types_do_not_merge_authored_names() {
-    check_names(
+    check(
         "First :: #type (left: s64) -> (answer: s64);\nSecond :: #type (right: s64) -> (result: s64);\nmain :: () { first: First; second: Second; }\n",
         &[
             ("left:", "left:"),
@@ -156,7 +131,7 @@ fn procedure_type_parameters() {
 Record :: struct { callback: #type (item: s64) -> s64; }
 main :: () { record: Record; callback: Callback; }
 ",
-        &[(0, 19, 0, 19), (0, 30, 0, 30), (1, 36, 1, 36)],
+        &[("left:", "left:"), ("right:", "right:"), ("item:", "item:")],
     );
 }
 
@@ -168,7 +143,7 @@ identity :: (actual: s64) -> s64 { return actual; }
 box: Box(callback = identity);
 main :: () {}
 ",
-        &[(2, 9, 0, 15)],
+        &[("callback = identity", "callback:")],
     );
 }
 
@@ -182,6 +157,6 @@ Derived :: struct {
 }
 main :: () { record: Derived; result := record.value; }
 ",
-        &[(3, 9, 0, 17), (5, 47, 0, 17)],
+        &[("value = 7", "value: s64"), ("value; }\n", "value: s64")],
     );
 }

@@ -3,10 +3,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
+use jai_language_server::{Environment, Position};
 use jaic::ide::IdeFacts;
 use jaic::sema::{Compiler, FileSystem, Options, VirtualFs};
 use jaic::shared::Lock;
-use test_support::lsp::{file_uri, session_over};
+use test_support::lsp::server::{Change, Diagnostic, Doc, FileChange, Server, Setup};
 
 #[derive(Default)]
 struct CountingFs {
@@ -212,80 +213,79 @@ fn strict_resolution_does_not_reuse_editor_discovery_memo() {
     assert!(fs.listings.load(Relaxed) > after);
 }
 
+/// A server over `fs`, with `/lsp-test/modules` as the module search path.
+fn server(fs: Arc<CountingFs>) -> Server {
+    Setup::environment(Environment {
+        services: None,
+        fs,
+        options: Arc::new(|_| {
+            let mut options = Options::host();
+
+            options.runtime_support = false;
+            options.stack_trace = false;
+            options.import_paths = vec!["/lsp-test/modules".into()];
+            options
+        }),
+    })
+    .start()
+}
+
+/// Whether the diagnostics of `doc` have an error about `Unavailable`.
+fn reports_unavailable(server: &mut Server, doc: &Doc) -> (bool, Vec<Diagnostic>) {
+    let found = server.diagnostics(doc);
+    let reported = found
+        .iter()
+        .any(|e| e.severity == 1 && e.message.contains("Unavailable"));
+
+    (reported, found)
+}
+
 #[test]
 fn incremental_and_fresh_sessions_keep_imported_navigation_and_retry_discovery() {
-    use jai_language_server::{Position, Range, TextChange};
     let fs = Arc::new(CountingFs::default());
     let text = "// 🧭\n#import \"Unavailable\";\n#import \"Available\";\nmain :: () { value := published; }\n";
 
-    fs.insert("/discovery/main.jai", text);
-    fs.insert(
-        "/discovery/modules/Available/module.jai",
-        "published :: 42;",
-    );
-    let make_session = || session_over(fs.clone(), &["/discovery/modules"], None);
-    let uri = file_uri("/discovery/main.jai");
+    fs.insert("/lsp-test/main.jai", text);
+    fs.insert("/lsp-test/modules/Available/module.jai", "published :: 42;");
     let pos = Position {
         line: 3,
         character: text.lines().nth(3).unwrap().find("published").unwrap() as u32,
     };
-    let mut session = make_session();
+    let mut session = server(fs.clone());
+    let mut main = session.open("main.jai", text);
+    let (reported, errors) = reports_unavailable(&mut session, &main);
 
-    session.open(uri.clone(), 1, text.into()).unwrap();
-    assert!(session.diagnostics(&uri).unwrap().iter().any(|e| e.severity
-        == jai_language_server::DiagnosticSeverity::Error
-        && e.message.contains("Unavailable")));
-    assert!(session.hover(&uri, pos).unwrap().is_some());
-    let definitions = session.definition(&uri, pos).unwrap();
+    assert!(reported, "{text}: {errors:?}");
+    assert!(session.try_hover(&main, pos).is_some(), "{text}");
+    let definitions = session.definition(&main, pos);
 
     assert_eq!(definitions.len(), 1, "{definitions:?}");
     assert!(
         definitions[0].uri.ends_with("/Available/module.jai"),
         "{definitions:?}"
     );
-    assert!(
-        session
-            .completion(&uri, pos)
-            .unwrap()
-            .items
-            .iter()
-            .any(|item| item.label == "published")
+    let items = session.completion(&main, pos);
+
+    items.check(&["published"], &[]);
+
+    fs.insert("/lsp-test/modules/Unavailable/module.jai", "other :: 7;");
+    session.file_changed("modules/Unavailable/module.jai", FileChange::Created);
+    // Inserts a space at the UTF-16 boundary after the emoji.
+    session.change(
+        &mut main,
+        &[Change {
+            marked: "// 🧭|",
+            new: " ",
+        }],
     );
+    let (reported, errors) = reports_unavailable(&mut session, &main);
 
-    fs.insert("/discovery/modules/Unavailable/module.jai", "other :: 7;");
-    session.file_changed(Path::new("/discovery/modules/Unavailable/module.jai"), true);
-    let end = Position {
-        line: 0,
-        character: 5,
-    }; // UTF-16 boundary after the emoji.
+    assert!(!reported, "{}: {errors:?}", main.text());
+    assert_eq!(session.definition(&main, pos), definitions);
+    let mut fresh = server(fs.clone());
+    let main = fresh.open("main.jai", &text.replacen("🧭", "🧭 ", 1));
+    let (reported, errors) = reports_unavailable(&mut fresh, &main);
 
-    session
-        .change(
-            &uri,
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: end,
-                    end,
-                }),
-                range_length: Some(0),
-                text: " ".into(),
-            }],
-        )
-        .unwrap();
-    assert!(
-        !session.diagnostics(&uri).unwrap().iter().any(|e| e.severity
-            == jai_language_server::DiagnosticSeverity::Error
-            && e.message.contains("Unavailable"))
-    );
-    assert_eq!(session.definition(&uri, pos).unwrap(), definitions);
-    let mut fresh = make_session();
-
-    fresh
-        .open(uri.clone(), 1, text.replacen("🧭", "🧭 ", 1))
-        .unwrap();
-    assert!(!fresh.diagnostics(&uri).unwrap().iter().any(|e| e.severity
-        == jai_language_server::DiagnosticSeverity::Error
-        && e.message.contains("Unavailable")));
-    assert_eq!(fresh.definition(&uri, pos).unwrap(), definitions);
+    assert!(!reported, "{}: {errors:?}", main.text());
+    assert_eq!(fresh.definition(&main, pos), definitions);
 }

@@ -1,6 +1,6 @@
 //! What the sketch of a polymorph nothing instantiates answers, and what it does not run.
-use jai_language_server::TextChange;
-use test_support::lsp::{at, at_last, open, project, session, uri, uri_of};
+use test_support::lsp::project;
+use test_support::lsp::server::{Expect::*, Setup};
 
 /// `open` instantiates `Box` with its own `$T` while it is sketched; the `T` in `Box`'s body
 /// still names `Box`'s parameter.
@@ -10,15 +10,15 @@ fn a_struct_parameter_is_its_own_even_when_another_sketch_instantiates_it() {
 open :: (box: Box($T)) -> T { return box.v; }
 main :: () {}
 ";
-    let s = open(program);
-    let field = s.definition(&uri(), at(program, "T; }")).unwrap();
+    let (mut server, main) = Setup::stdlib().open(program);
+    let field = server.definition(&main, "T; }");
 
     assert_eq!(field.len(), 1, "{field:?}");
     assert_eq!(field[0].range.start.line, 0, "{field:?}");
-    let result = s.definition(&uri(), at_last(program, "T {")).unwrap();
+    let result = server.definition(&main, "-> |T {");
 
     assert_eq!(result.len(), 1, "{result:?}");
-    assert_eq!(result[0].range.start, at(program, "T)) ->"), "{result:?}");
+    assert_eq!(result[0].range.start, main.position("T)) ->"), "{result:?}");
 }
 
 /// A polymorph sketched with `*Box($T)` makes an instance of `Box` that nothing lays out, which
@@ -31,12 +31,12 @@ open :: (box: *Box($T)) {}
 close :: (flagged: Flagged($flag)) {}
 main :: () {}
 ";
-    let s = open(program);
+    let (mut server, main) = Setup::stdlib().open(program);
 
     for field in ["count", "size"] {
-        let hover = s.hover(&uri(), at(program, field)).unwrap().unwrap();
-
-        assert_eq!(hover.contents.value, format!("{field}: int"));
+        server
+            .hover(&main, field)
+            .check(&[Is(&format!("{field}: int"))]);
     }
 }
 
@@ -62,17 +62,14 @@ fn sketch_starts_a_program(name: &str, body: &str) -> bool {
          print(\"%\", after);\n}}\n#run run_command(\"{shell}\", \"{flag}\", \"exit 0\");\nmain :: () {{}}\n",
         body.replace("{start}", &start)
     );
-    let uri = uri_of(&dir.join("main.jai"));
-    let mut s = session();
+    let path = dir.join("main.jai");
+    let mut server = Setup::stdlib().start();
 
-    std::fs::write(dir.join("main.jai"), &program).unwrap();
-    s.open(uri.clone(), 1, program.clone()).unwrap();
-    let hover = s.hover(&uri, at_last(&program, "after)")).unwrap();
+    std::fs::write(&path, &program).unwrap();
+    let main = server.open(path.to_str().unwrap(), &program);
 
-    assert_eq!(hover.unwrap().contents.value, "after: s64");
-    let completion = s.completion(&uri, at_last(&program, "after)")).unwrap();
-
-    assert!(completion.items.iter().any(|i| i.label == "before"));
+    server.hover(&main, "after)").check(&[Is("after: s64")]);
+    server.completion(&main, "after)").check(&["before"], &[]);
     dir.join("started").exists()
 }
 
@@ -146,13 +143,10 @@ arm :: (code: Code) #expand {
 }
 main :: () {}
 ";
-    let s = open(program);
-    let completion = s.completion(&uri(), at_last(program, "made;")).unwrap();
+    let (mut server, main) = Setup::stdlib().open(program);
 
-    assert!(completion.items.iter().any(|i| i.label == "made"));
-    let hover = s.hover(&uri(), at(program, "used")).unwrap().unwrap();
-
-    assert_eq!(hover.contents.value, "used: s64");
+    server.completion(&main, "made;").check(&["made"], &[]);
+    server.hover(&main, "used").check(&[Is("used: s64")]);
 }
 
 /// What a sketch did not run is run, and its value seen, once something expands the macro.
@@ -173,24 +167,15 @@ fn expanding_a_sketched_macro_runs_its_compile_time_code() {
          arm :: () #expand {{\n    #insert #run started();\n}}\nmain :: () {{\n}}\n"
     );
     let used = unused.replace("main :: () {\n", "main :: () {\n    arm();\n");
-    let uri = uri_of(&dir.join("main.jai"));
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
+    let mut main = server.open(dir.join("main.jai").to_str().unwrap(), &unused);
 
-    s.open(uri.clone(), 1, unused.clone()).unwrap();
-    s.hover(&uri, at(&unused, "arm ::")).unwrap();
+    let _ = server.try_hover(&main, "arm ::");
+
     assert!(!dir.join("started").exists());
-    s.change(
-        &uri,
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: used.clone(),
-        }],
-    )
-    .unwrap();
-    let hover = s.hover(&uri, at(&used, "#run")).unwrap().unwrap();
+    server.replace(&mut main, &used);
+    let hover = server.hover(&main, "#run");
 
     assert!(dir.join("started").exists());
-    assert!(hover.contents.value.contains("yes := 1;"), "{hover:?}");
+    hover.check(&[Has("yes := 1;")]);
 }

@@ -1,35 +1,39 @@
 //! Completion that inserts call parentheses and statement skeletons as snippets.
-use jai_language_server::{
-    CallSnippets, CompletionItem, DocumentUri, JsonSession, Limits, Position, Range, Session,
-};
 use serde_json::{Value, json};
-use test_support::lsp::{cursor, file_uri, lean_environment, session as stdlib_session};
+use test_support::lsp::cursor;
+use test_support::lsp::server::{Completion, Doc, Item, Server, Setup};
 
-fn session(snippets: bool, mode: CallSnippets) -> Session {
-    let mut s = Session::new(Limits::default(), lean_environment());
+fn setup(snippets: bool, mode: &str) -> Setup {
+    let setup = Setup::lean().settings(mode_settings(mode));
 
-    s.set_snippet_support(snippets);
-    s.set_call_snippets(mode);
-    s
+    if snippets {
+        setup.snippets()
+    } else {
+        setup
+    }
 }
 
-/// The completion item `label` where `|` marks the cursor.
-fn item(s: &mut Session, source: &str, label: &str) -> Option<CompletionItem> {
+fn mode_settings(mode: &str) -> Value {
+    json!({ "completion": { "callSnippets": mode } })
+}
+
+/// The completion list where `|` marks the cursor.
+fn completion(setup: Setup, source: &str) -> Completion {
     let (text, at) = cursor(source);
-    let uri = file_uri("/call-snippets/main.jai");
-    let _ = s.close(&uri);
+    let (mut server, main) = setup.open(&text);
 
-    s.open(uri.clone(), 1, text.clone()).unwrap();
-    s.completion(&uri, at)
-        .unwrap()
-        .items
-        .into_iter()
-        .find(|i| i.label == label)
+    server.completion(&main, at)
 }
 
+/// The completion item `label` where `|` marks the cursor, if it is offered.
+fn item(setup: Setup, source: &str, label: &str) -> Option<Item> {
+    completion(setup, source).find(label).cloned()
+}
+
+/// [`item`] for a snippet client with the default setting, and what accepting it writes when
+/// that isn't the label.
 fn inserted(source: &str, label: &str) -> Option<String> {
-    let mut s = session(true, CallSnippets::AddParentheses);
-    item(&mut s, source, label).and_then(|i| i.insert_text)
+    item(setup(true, "addParentheses"), source, label).and_then(|i| i.insert)
 }
 
 const PROCEDURES: &str = "add :: (a: int, b: int) -> int { return a + b; }\n\
@@ -45,21 +49,21 @@ fn body(statement: &str) -> String {
 
 #[test]
 fn a_procedure_with_parameters_puts_the_cursor_inside_the_parentheses() {
-    let mut s = session(true, CallSnippets::AddParentheses);
-    let add = item(&mut s, &body("x := ad|"), "add").unwrap();
+    let source = body("x := ad|");
+    let add = item(setup(true, "addParentheses"), &source, "add").unwrap();
 
-    assert_eq!(add.insert_text.as_deref(), Some("add($0)"));
-    assert!(add.snippet);
-    assert!(add.trigger_signature_help);
+    assert_eq!(add.insert.as_deref(), Some("add($0)"), "{source}");
+    assert!(add.snippet, "{source}: {add:?}");
+    assert!(add.asks_signature_help, "{source}: {add:?}");
 }
 
 #[test]
 fn a_parameterless_procedure_gets_empty_parentheses() {
-    let mut s = session(true, CallSnippets::AddParentheses);
-    let now = item(&mut s, &body("x := no|"), "now").unwrap();
+    let source = body("x := no|");
+    let now = item(setup(true, "addParentheses"), &source, "now").unwrap();
 
-    assert_eq!(now.insert_text.as_deref(), Some("now()$0"));
-    assert!(!now.trigger_signature_help);
+    assert_eq!(now.insert.as_deref(), Some("now()$0"), "{source}");
+    assert!(!now.asks_signature_help, "{source}: {now:?}");
 }
 
 #[test]
@@ -73,32 +77,31 @@ fn overloads_are_empty_only_when_every_overload_is() {
 
 #[test]
 fn fill_arguments_adds_a_placeholder_for_each_required_parameter() {
-    let mut s = session(true, CallSnippets::FillArguments);
-    let add = item(&mut s, &body("x := ad|"), "add").unwrap();
+    for (statement, label, expected) in [
+        ("x := ad|", "add", "add(${1:a}, ${2:b})$0"),
+        // Parameters with a default or `..` varargs are left for the caller.
+        ("gre|", "greet", "greet(${1:name})$0"),
+        // Overloads cannot name their arguments.
+        ("twic|", "twice", "twice($0)"),
+    ] {
+        let found = item(setup(true, "fillArguments"), &body(statement), label).unwrap();
 
-    assert_eq!(add.insert_text.as_deref(), Some("add(${1:a}, ${2:b})$0"));
-    // Parameters with a default or `..` varargs are left for the caller.
-    let greet = item(&mut s, &body("gre|"), "greet").unwrap();
-
-    assert_eq!(greet.insert_text.as_deref(), Some("greet(${1:name})$0"));
-    // Overloads cannot name their arguments.
-    let twice = item(&mut s, &body("twic|"), "twice").unwrap();
-
-    assert_eq!(twice.insert_text.as_deref(), Some("twice($0)"));
+        assert_eq!(found.insert.as_deref(), Some(expected), "{statement}");
+    }
 }
 
 #[test]
 fn the_setting_none_and_a_client_without_snippets_leave_the_name_alone() {
-    let mut s = session(true, CallSnippets::None);
+    let source = body("x := ad|");
 
     assert_eq!(
-        item(&mut s, &body("x := ad|"), "add").unwrap().insert_text,
-        None
+        item(setup(true, "none"), &source, "add").unwrap().insert,
+        None,
+        "{source}"
     );
-    let mut s = session(false, CallSnippets::AddParentheses);
-    let add = item(&mut s, &body("x := ad|"), "add").unwrap();
+    let add = item(setup(false, "addParentheses"), &source, "add").unwrap();
 
-    assert_eq!((add.insert_text, add.snippet), (None, false));
+    assert_eq!((add.insert, add.snippet), (None, false), "{source}");
 }
 
 #[test]
@@ -129,10 +132,10 @@ fn no_parentheses_where_the_procedure_is_a_value() {
     // A global initialiser cannot call at run time.
     let global = format!("{PROCEDURES}handler := ad|;\nmain :: () {{}}\n");
 
-    assert_eq!(inserted(&global, "add"), None);
+    assert_eq!(inserted(&global, "add"), None, "{global}");
     let directive = body("#procedure_of_call ad|(1, 2);");
 
-    assert_eq!(inserted(&directive, "add"), None);
+    assert_eq!(inserted(&directive, "add"), None, "{directive}");
 }
 
 #[test]
@@ -170,215 +173,148 @@ fn builtins_that_take_arguments_get_parentheses() {
 fn named_arguments_and_paths_are_not_calls() {
     let source = "scale :: (factor: float, offset := 0.0) -> float { return factor; }\n\
         main :: () {\n    x := scale(fac|);\n}\n";
-    let mut s = session(true, CallSnippets::AddParentheses);
-    let named = item(&mut s, source, "factor").unwrap();
+    let named = item(setup(true, "addParentheses"), source, "factor").unwrap();
 
-    assert_eq!(named.insert_text.as_deref(), Some("factor = "));
-    assert!(!named.trigger_signature_help);
+    assert_eq!(named.insert.as_deref(), Some("factor = "), "{source}");
+    assert!(!named.asks_signature_help, "{source}: {named:?}");
     let import = "#import \"Bas|\";\n";
-    let mut s = session(true, CallSnippets::AddParentheses);
+    let basic = item(setup(true, "addParentheses"), import, "Basic");
 
-    assert!(item(&mut s, import, "Basic").is_none_or(|i| !i.snippet));
+    assert!(
+        basic.as_ref().is_none_or(|i| !i.snippet),
+        "{import}: {basic:?}"
+    );
 }
 
 #[test]
 fn statement_keywords_expand_to_a_skeleton() {
-    let mut s = session(true, CallSnippets::AddParentheses);
-    let for_loop = item(&mut s, &body("fo|"), "for").unwrap();
+    let keyword = |snippets, source: &str, label| {
+        item(setup(snippets, "addParentheses"), source, label).unwrap()
+    };
 
-    assert_eq!(
-        for_loop.insert_text.as_deref(),
-        Some("for ${1:iterable} {\n    $0\n}")
-    );
-    let while_loop = item(&mut s, &body("whi|"), "while").unwrap();
+    for (statement, label, expected) in [
+        ("fo|", "for", Some("for ${1:iterable} {\n    $0\n}")),
+        ("whi|", "while", Some("while ${1:condition} {\n    $0\n}")),
+        // In an expression the keyword stays a word, and so does one in front of existing code.
+        ("x := i|", "if", None),
+        ("i| x == 1 {}", "if", None),
+    ] {
+        let found = keyword(true, &body(statement), label);
 
-    assert_eq!(
-        while_loop.insert_text.as_deref(),
-        Some("while ${1:condition} {\n    $0\n}")
-    );
-    let branch = item(&mut s, &body("i|"), "if").unwrap();
+        assert_eq!(found.insert.as_deref(), expected, "{statement}");
+    }
 
-    assert!(branch.snippet);
-    // In an expression the keyword stays a word, and so does one in front of existing code.
-    assert_eq!(
-        item(&mut s, &body("x := i|"), "if").unwrap().insert_text,
-        None
-    );
-    assert_eq!(
-        item(&mut s, &body("i| x == 1 {}"), "if")
-            .unwrap()
-            .insert_text,
-        None
-    );
+    let branch = keyword(true, &body("i|"), "if");
+
+    assert!(branch.snippet, "{branch:?}");
     // Snippets are for clients that ask for them.
-    let mut plain = session(false, CallSnippets::AddParentheses);
-
-    assert_eq!(
-        item(&mut plain, &body("fo|"), "for").unwrap().insert_text,
-        None
-    );
+    assert_eq!(keyword(false, &body("fo|"), "for").insert, None);
 }
 
 #[test]
 fn case_expands_only_inside_the_braces_of_an_if_on_a_value() {
     let source = "main :: () {\n    x := 1;\n    if x == {\n        ca|\n    }\n}\n";
-    let mut s = session(true, CallSnippets::AddParentheses);
-    let case = item(&mut s, source, "case").unwrap();
+    let case = item(setup(true, "addParentheses"), source, "case").unwrap();
 
-    assert_eq!(case.insert_text.as_deref(), Some("case ${1:value};\n$0"));
-    let elsewhere = item(&mut s, &body("ca|"), "case").unwrap();
-
-    assert_eq!(elsewhere.insert_text, None);
-}
-
-fn request(session: &mut JsonSession, id: u64, method: &str, params: Value) -> Value {
-    let message = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-    let out = session.handle_json(&message.to_string()).unwrap();
-
-    out.iter()
-        .map(|m| serde_json::from_str::<Value>(m).unwrap())
-        .find(|m| m["id"] == json!(id))
-        .unwrap()
-}
-
-fn notify(session: &mut JsonSession, method: &str, params: Value) {
-    let message = json!({ "jsonrpc": "2.0", "method": method, "params": params });
-
-    session.handle_json(&message.to_string()).unwrap();
-}
-
-fn complete(session: &mut JsonSession, id: u64, text: &str, line: u32, character: u32) -> Value {
-    let uri = "file:///call-snippets/wire.jai";
-
-    notify(
-        session,
-        "textDocument/didOpen",
-        json!({ "textDocument": { "uri": uri, "languageId": "jai", "version": id, "text": text } }),
+    assert_eq!(
+        case.insert.as_deref(),
+        Some("case ${1:value};\n$0"),
+        "{source}"
     );
-    request(
-        session,
-        id,
-        "textDocument/completion",
-        json!({ "textDocument": { "uri": uri }, "position": { "line": line, "character": character } }),
-    )
+    let elsewhere = item(setup(true, "addParentheses"), &body("ca|"), "case").unwrap();
+
+    assert_eq!(elsewhere.insert, None);
 }
 
-fn find<'a>(reply: &'a Value, label: &str) -> &'a Value {
-    reply["result"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|i| i["label"] == label)
-        .unwrap_or_else(|| panic!("no {label} in {reply}"))
+/// `add` as the server sends it at the end of `ad`.
+fn wire_add(server: &mut Server, main: &Doc) -> Item {
+    server.completion(main, "    ad|\n").item("add").clone()
 }
 
 #[test]
 fn the_wire_item_is_a_snippet_that_asks_for_parameter_hints() {
     let text = "add :: (a: int, b: int) -> int { return a + b; }\nmain :: () {\n    ad\n}\n";
-    let mut s = JsonSession::new(Limits::default(), lean_environment());
+    let (mut server, main) = Setup::lean().snippets().open(text);
+    let add = wire_add(&mut server, &main);
 
-    request(
-        &mut s,
-        1,
-        "initialize",
-        json!({ "capabilities": { "textDocument": { "completion": {
-            "completionItem": { "snippetSupport": true } } } } }),
-    );
-    notify(&mut s, "initialized", json!({}));
-    let reply = complete(&mut s, 2, text, 2, 6);
-    let add = find(&reply, "add");
-
-    assert_eq!(add["textEdit"]["newText"], "add($0)");
-    assert_eq!(add["insertTextFormat"], 2);
+    assert_eq!(add.sent()["textEdit"]["newText"], "add($0)", "{text}");
+    assert_eq!(add.sent()["insertTextFormat"], 2, "{text}");
     assert_eq!(
-        add["command"]["command"],
-        "editor.action.triggerParameterHints"
+        add.sent()["command"]["command"],
+        "editor.action.triggerParameterHints",
+        "{text}"
     );
     // The setting arrives with `workspace/didChangeConfiguration`.
-    notify(
-        &mut s,
-        "workspace/didChangeConfiguration",
-        json!({ "settings": { "jai": { "completion": { "callSnippets": "fillArguments" } } } }),
-    );
-    let reply = complete(&mut s, 3, text, 2, 6);
+    server.configure(mode_settings("fillArguments"));
 
     assert_eq!(
-        find(&reply, "add")["textEdit"]["newText"],
-        "add(${1:a}, ${2:b})$0"
+        wire_add(&mut server, &main).sent()["textEdit"]["newText"],
+        "add(${1:a}, ${2:b})$0",
+        "{text}"
     );
-    notify(
-        &mut s,
-        "workspace/didChangeConfiguration",
-        json!({ "settings": { "jai": { "completion": { "callSnippets": "none" } } } }),
-    );
-    let reply = complete(&mut s, 4, text, 2, 6);
-    let add = find(&reply, "add");
+    server.configure(mode_settings("none"));
+    let add = wire_add(&mut server, &main);
 
-    assert_eq!(add["textEdit"]["newText"], "add");
-    assert!(add.get("command").is_none());
+    assert_eq!(add.sent()["textEdit"]["newText"], "add", "{text}");
+    assert!(add.sent().get("command").is_none(), "{text}: {add:?}");
 }
 
 #[test]
 fn a_client_without_snippet_support_gets_plain_text() {
     let text = "add :: (a: int) {}\nmain :: () {\n    ad\n}\n";
-    let mut s = JsonSession::new(Limits::default(), lean_environment());
+    let (mut server, main) = Setup::lean().open(text);
+    let add = wire_add(&mut server, &main);
 
-    request(&mut s, 1, "initialize", json!({ "capabilities": {} }));
-    notify(&mut s, "initialized", json!({}));
-    let reply = complete(&mut s, 2, text, 2, 6);
-    let add = find(&reply, "add");
-
-    assert_eq!(add["textEdit"]["newText"], "add");
-    assert!(add.get("insertTextFormat").is_none());
+    assert_eq!(add.sent()["textEdit"]["newText"], "add", "{text}");
+    assert!(
+        add.sent().get("insertTextFormat").is_none(),
+        "{text}: {add:?}"
+    );
 }
 
 #[test]
 fn an_auto_import_is_inserted_as_a_call_too() {
-    let mut s = stdlib_session();
-
-    s.set_snippet_support(true);
-    let print = item(&mut s, "main :: () {\n    prin|\n}\n", "print").unwrap();
+    let source = "main :: () {\n    prin|\n}\n";
+    let print = item(Setup::stdlib().snippets(), source, "print").unwrap();
 
     assert!(!print.additional_edits.is_empty(), "{print:?}");
-    assert_eq!(print.insert_text.as_deref(), Some("print($0)"));
+    assert_eq!(print.insert.as_deref(), Some("print($0)"), "{source}");
 }
 
-fn labels(s: &mut Session, source: &str, prefix: &str) -> Vec<String> {
-    let (text, at) = cursor(source);
-    let uri = file_uri("/call-snippets/main.jai");
-    let _ = s.close(&uri);
-
-    s.open(uri.clone(), 1, text.clone()).unwrap();
-    s.completion(&uri, at)
-        .unwrap()
+/// The labels starting with `prefix` of the items that write something other than the label.
+fn labels(snippets: bool, source: &str, prefix: &str) -> Vec<String> {
+    completion(setup(snippets, "addParentheses"), source)
         .items
         .into_iter()
-        .filter(|i| i.label.starts_with(prefix) && i.insert_text.is_some())
+        .filter(|i| i.label.starts_with(prefix) && i.insert.is_some())
         .map(|i| i.label)
         .collect()
 }
 
 #[test]
 fn postfix_templates_replace_the_receiver_and_the_word() {
-    let mut s = session(true, CallSnippets::AddParentheses);
     let source = "main :: () {\n    flag := true;\n    flag.i|\n}\n";
-    let item = item(&mut s, source, "if").unwrap();
+    let item = item(setup(true, "addParentheses"), source, "if").unwrap();
 
-    assert_eq!(item.insert_text.as_deref(), Some("if flag {\n    $0\n}"));
-    assert_eq!(item.filter_text.as_deref(), Some("flag.if"));
+    assert_eq!(
+        item.insert.as_deref(),
+        Some("if flag {\n    $0\n}"),
+        "{source}"
+    );
+    assert_eq!(item.filter_text.as_deref(), Some("flag.if"), "{source}");
     let range = item.replace.unwrap();
 
     assert_eq!(
         (range.start.line, range.start.character, range.end.character),
-        (2, 4, 10)
+        (2, 4, 10),
+        "{source}"
     );
 }
 
 #[test]
 fn statement_postfixes_stay_out_of_expressions() {
-    let mut s = session(true, CallSnippets::AddParentheses);
     let statement = "main :: () {\n    flag := true;\n    flag.|\n}\n";
-    let all = labels(&mut s, statement, "");
+    let all = labels(true, statement, "");
 
     for want in ["if", "while", "for", "return", "not", "ref"] {
         assert!(all.iter().any(|l| l == want), "{want} in {all:?}");
@@ -386,24 +322,25 @@ fn statement_postfixes_stay_out_of_expressions() {
 
     let expression = "main :: () {\n    flag := true;\n    other := flag.|\n}\n";
 
-    assert_eq!(labels(&mut s, expression, ""), ["not", "ref"]);
+    assert_eq!(labels(true, expression, ""), ["not", "ref"], "{expression}");
 }
 
 #[test]
 fn postfix_templates_need_a_value_receiver_and_a_snippet_client() {
-    let mut s = session(true, CallSnippets::AddParentheses);
     // A type's members are its constants, not something to wrap.
     let ty = "Vec :: struct { x: int; }\nmain :: () {\n    Vec.|\n}\n";
+    let found = labels(true, ty, "");
 
-    assert!(labels(&mut s, ty, "").is_empty());
+    assert!(found.is_empty(), "{ty}: {found:?}");
     // A call's result is a value.
     let call = "make :: () -> bool { return true; }\nmain :: () {\n    make().|\n}\n";
+    let found = labels(true, call, "");
 
-    assert!(labels(&mut s, call, "").contains(&"if".to_owned()));
-    let mut plain = session(false, CallSnippets::AddParentheses);
+    assert!(found.contains(&"if".to_owned()), "{call}: {found:?}");
     let source = "main :: () {\n    flag := true;\n    flag.|\n}\n";
+    let found = labels(false, source, "");
 
-    assert!(labels(&mut plain, source, "").is_empty());
+    assert!(found.is_empty(), "{source}: {found:?}");
 }
 
 fn long_procedure() -> String {
@@ -411,99 +348,72 @@ fn long_procedure() -> String {
     format!("big :: () {{\n{body}}}\n\nshort :: () {{\n    y := 2;\n}}\n")
 }
 
-fn closing_labels(s: &Session, uri: &DocumentUri, text: &str) -> Vec<(u32, String)> {
-    let end = Range {
-        start: Position {
-            line: 0,
-            character: 0,
-        },
-        end: Position {
-            line: text.lines().count() as u32,
-            character: 0,
-        },
-    };
-
-    s.inlay_hints(uri, end)
-        .unwrap()
+fn closing_labels(server: &mut Server, doc: &Doc) -> Vec<(u32, String)> {
+    server
+        .inlay_hints(doc)
         .into_iter()
-        .filter(|h| h.label.starts_with("// "))
-        .map(|h| (h.position.line, h.label))
+        .filter(|(_, label)| label.starts_with("// "))
+        .map(|(position, label)| (position.line, label))
         .collect()
+}
+
+fn closing_setting(lines: u32) -> Value {
+    json!({ "inlayHints": { "closingBraceMinLines": lines } })
 }
 
 #[test]
 fn a_long_procedure_names_its_closing_brace() {
-    let mut s = session(false, CallSnippets::AddParentheses);
-    let uri = file_uri("/call-snippets/main.jai");
     let text = long_procedure();
+    let (mut server, main) = setup(false, "addParentheses").open(&text);
 
-    s.open(uri.clone(), 1, text.clone()).unwrap();
-    assert_eq!(closing_labels(&s, &uri, &text), [(31, "// big".to_owned())]);
+    assert_eq!(
+        closing_labels(&mut server, &main),
+        [(31, "// big".to_owned())],
+        "{text}"
+    );
     // The threshold is a setting, and 0 turns the hints off.
-    s.set_closing_brace_min_lines(3);
-    let labels = closing_labels(&s, &uri, &text);
+    server.configure(closing_setting(3));
+    let labels = closing_labels(&mut server, &main);
 
     assert_eq!(labels.len(), 2, "{labels:?}");
-    s.set_closing_brace_min_lines(0);
-    assert!(closing_labels(&s, &uri, &text).is_empty());
+    server.configure(closing_setting(0));
+    let labels = closing_labels(&mut server, &main);
+
+    assert!(labels.is_empty(), "{labels:?}");
 }
 
 #[test]
 fn long_structs_and_enums_name_their_closing_brace_too() {
-    let mut s = session(false, CallSnippets::AddParentheses);
-    let uri = file_uri("/call-snippets/types.jai");
     let fields = "    field: int;\n".repeat(30);
     let members = "    MEMBER;\n".repeat(30);
     let text = format!(
         "Big :: struct {{\n{fields}}}\n\nKinds :: enum {{\n{members}}}\n\nSmall :: struct {{\n    x: int;\n}}\n"
     );
+    let (mut server, main) = setup(false, "addParentheses").open(&text);
 
-    s.open(uri.clone(), 1, text.clone()).unwrap();
     assert_eq!(
-        closing_labels(&s, &uri, &text),
-        [(31, "// Big".to_owned()), (64, "// Kinds".to_owned())]
+        closing_labels(&mut server, &main),
+        [(31, "// Big".to_owned()), (64, "// Kinds".to_owned())],
+        "{text}"
     );
 }
 
 #[test]
 fn the_closing_brace_setting_arrives_over_the_protocol() {
-    let mut s = JsonSession::new(Limits::default(), lean_environment());
-
-    request(
-        &mut s,
-        1,
-        "initialize",
-        json!({ "initializationOptions": { "inlayHints": { "closingBraceMinLines": 0 } } }),
-    );
-    notify(&mut s, "initialized", json!({}));
-    let uri = "file:///call-snippets/closing.jai";
-
-    notify(
-        &mut s,
-        "textDocument/didOpen",
-        json!({ "textDocument": { "uri": uri, "languageId": "jai", "version": 1, "text": long_procedure() } }),
-    );
-    let hints = |s: &mut JsonSession, id| {
-        request(
-            s,
-            id,
-            "textDocument/inlayHint",
-            json!({ "textDocument": { "uri": uri }, "range": {
-                "start": { "line": 0, "character": 0 }, "end": { "line": 36, "character": 0 } } }),
-        )
-    };
-    let off = hints(&mut s, 2);
+    let (mut server, main) = Setup::lean()
+        .settings(closing_setting(0))
+        .open(&long_procedure());
+    let off = server.inlay_hints(&main);
 
     assert!(
-        off["result"].is_array() && !off.to_string().contains("// big"),
-        "{off}"
+        !off.iter().any(|(_, label)| label.contains("// big")),
+        "{off:?}"
     );
-    notify(
-        &mut s,
-        "workspace/didChangeConfiguration",
-        json!({ "settings": { "jai": { "inlayHints": { "closingBraceMinLines": 25 } } } }),
-    );
-    let third = hints(&mut s, 3).to_string();
+    server.configure(closing_setting(25));
+    let on = server.inlay_hints(&main);
 
-    assert!(third.contains("// big"), "{third}");
+    assert!(
+        on.iter().any(|(_, label)| label.contains("// big")),
+        "{on:?}"
+    );
 }

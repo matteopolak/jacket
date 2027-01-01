@@ -1,20 +1,14 @@
 //! Member completion through struct constants, parameters and `using` member paths.
-use test_support::lsp::{cursor, file_uri, lean_session};
+use test_support::lsp::server::{Completion, Setup};
 
-fn labels(source: &str) -> Vec<String> {
-    let (text, at) = cursor(source);
-    let mut session = lean_session();
-    let uri = file_uri("/member-paths/main.jai");
+fn completion(source: &str) -> Completion {
+    let (mut server, main) = Setup::lean().open(&source.replace('|', ""));
 
-    session.open(uri.clone(), 1, text).unwrap();
-    let list = session.completion(&uri, at).unwrap();
-    list.items.into_iter().map(|i| i.label).collect()
+    server.completion(&main, source)
 }
 
 fn offers(source: &str, name: &str) {
-    let labels = labels(source);
-
-    assert!(labels.contains(&name.to_string()), "{name} in {labels:?}");
+    completion(source).check(&[name], &[]);
 }
 
 #[test]
@@ -63,10 +57,8 @@ fn a_using_member_path_reaches_the_nested_members() {
                   Tex :: struct { desc: Desc; }\n\
                   Tex2D :: struct { texture: Tex; using,only(width, height) texture.desc; }\n\
                   main :: () { t: Tex2D; x := t.|width; }";
-    let labels = labels(source);
 
-    assert!(labels.contains(&"height".to_string()), "{labels:?}");
-    assert!(!labels.contains(&"depth".to_string()), "{labels:?}");
+    completion(source).check(&["height"], &["depth"]);
 }
 
 #[test]

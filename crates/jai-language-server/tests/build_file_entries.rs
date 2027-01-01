@@ -2,8 +2,8 @@
 //! `src/main.jai` (the program that metaprogram builds) is checked and answered.
 use std::path::{Path, PathBuf};
 
-use jai_language_server::DiagnosticCode;
-use test_support::lsp::{at, open_file, project};
+use test_support::lsp::project;
+use test_support::lsp::server::{Doc, Server, Setup};
 
 const BUILD: &str = "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nbuild :: () {\n    \
     set_build_options_dc(.{do_output = false});\n    w := compiler_create_workspace(\"app\");\n    \
@@ -12,6 +12,16 @@ const BUILD: &str = "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nb
 
 const MAIN: &str = "#import \"Basic\";\nhelper :: (x: int) -> int { return x * 2; }\n\
     main :: () {\n    answer := helper(21);\n    print(\"%\\n\", answer);\n}\n";
+
+/// The messages of the type errors published for `doc`.
+fn check_errors(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
+        .into_iter()
+        .filter(|d| d.code == "check")
+        .map(|d| d.message)
+        .collect()
+}
 
 fn check(name: &str, toml: Option<&str>) {
     check_with(name, toml, "build.jai", BUILD);
@@ -42,31 +52,23 @@ fn check_via(
     let Some(editor_dir) = via(&dir) else {
         return;
     };
-    let (s, uri, text) = open_file(&editor_dir, "src/main.jai");
-    let errors: Vec<_> = s
-        .diagnostics(&uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
-        .map(|d| d.message)
-        .collect();
+    let mut server = Setup::stdlib().workspace_at(&editor_dir).start();
+    let main = server.open_disk("src/main.jai");
+    let errors = check_errors(&mut server, &main);
+    let input = format!("{name}: {files:#?}");
 
-    assert_eq!(errors, Vec::<String>::new(), "{name}");
-    let hover = s
-        .hover(&uri, at(&text, "answer :="))
-        .unwrap()
-        .unwrap_or_else(|| panic!("{name}: no hover"))
-        .contents
-        .value;
+    assert_eq!(errors, Vec::<String>::new(), "{input}");
+    let hover = server
+        .try_hover(&main, "answer :=")
+        .unwrap_or_else(|| panic!("{input}\nno hover"))
+        .text;
 
-    assert!(hover.contains("answer: s64"), "{name}: {hover}");
-    let def = s
-        .definition(&uri, at(&text, "helper(21)"))
-        .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    assert!(hover.contains("answer: s64"), "{input}\n{hover}");
+    let def = server.definition(&main, "helper(21)");
 
-    assert_eq!(def.len(), 1, "{name}: {def:?}");
-    assert_eq!(def[0].uri, uri.as_str(), "{name}");
-    assert_eq!(def[0].range.start, at(&text, "helper ::"), "{name}");
+    assert_eq!(def.len(), 1, "{input}\n{def:?}");
+    assert_eq!(def[0].uri, main.uri(), "{input}");
+    assert_eq!(def[0].range.start, main.position("helper ::"), "{input}");
 }
 
 #[test]
@@ -228,14 +230,13 @@ fn project_module_folders_the_build_file_passes_on() {
             ),
         ],
     );
-    let (s, uri, _) = open_file(&dir.join("app"), "tests/shared_tests.jai");
-    let errors: Vec<_> = s
-        .diagnostics(&uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
-        .map(|d| d.message)
-        .collect();
+    let app = dir.join("app");
+    let mut server = Setup::stdlib().workspace_at(&app).start();
+    let doc = server.open_disk("tests/shared_tests.jai");
 
-    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(
+        check_errors(&mut server, &doc),
+        Vec::<String>::new(),
+        "{build}\n{tests}"
+    );
 }

@@ -1,6 +1,5 @@
 //! Inlay hints and hovers inside polymorphic procedures nothing instantiates.
-use jai_language_server::{Position, Range};
-use test_support::lsp::{at_nth, open, uri};
+use test_support::lsp::server::{Expect::*, Setup};
 
 const PROGRAM: &str = r"find :: (array: [] $T, item: T) -> bool, s64 {
     return false, -1;
@@ -29,58 +28,43 @@ forward :: (x: $T) {
 }
 ";
 
-fn everything() -> Range {
-    Range {
-        start: Position {
-            line: 0,
-            character: 0,
-        },
-        end: Position {
-            line: PROGRAM.lines().count() as u32,
-            character: 0,
-        },
-    }
-}
-
 #[test]
 fn uninstantiated_polymorphic_body_hints_use_the_generic_signature() {
-    let s = open(PROGRAM);
-    let hints = s.inlay_hints(&uri(), everything()).unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let hints = server.inlay_hints(&main);
 
     assert!(
-        !hints.iter().any(|h| h.label.contains('?')),
-        "no hint may be `?`: {hints:?}"
+        !hints.iter().any(|(_, label)| label.contains('?')),
+        "no hint may be `?`: {hints:?}\n{PROGRAM}"
     );
-    let at = |needle: &str, offset| at_nth(PROGRAM, needle, 0, offset);
-    let label_at = |p| {
-        hints
+
+    // The hint is where the `|` is.
+    for (name, want) in [
+        ("found|, index :=", ": bool"),
+        ("index| :=", ": s64"),
+        ("ok|, at", ": bool"),
+        ("at| :=", ": s64"),
+        ("id| :=", ": T"),
+        ("list| :=", ": [] T"),
+        ("p| :=", ": *T"),
+        ("    f| := cb", ": (T, T) -> bool"),
+        ("renamed| :=", ": R"),
+    ] {
+        let place = main.position(name);
+        let label = hints
             .iter()
-            .find(|h| h.position == p)
-            .map(|h| h.label.clone())
-    };
+            .find(|(position, _)| *position == place)
+            .map(|(_, label)| label.as_str());
 
-    assert_eq!(label_at(at("found,", 5)).as_deref(), Some(": bool"));
-    assert_eq!(label_at(at("index :=", 5)).as_deref(), Some(": s64"));
-    assert_eq!(label_at(at("ok,", 2)).as_deref(), Some(": bool"));
-    assert_eq!(label_at(at("at :=", 2)).as_deref(), Some(": s64"));
-    assert_eq!(label_at(at("id :=", 2)).as_deref(), Some(": T"));
-    assert_eq!(label_at(at("list :=", 4)).as_deref(), Some(": [] T"));
-    assert_eq!(label_at(at("p :=", 1)).as_deref(), Some(": *T"));
-    assert_eq!(
-        label_at(at("    f := cb", 5)).as_deref(),
-        Some(": (T, T) -> bool")
-    );
-    assert_eq!(label_at(at("renamed :=", 7)).as_deref(), Some(": R"));
+        assert_eq!(label, Some(want), "{name:?}: {hints:?}\n{PROGRAM}");
+    }
 
-    for (marker, want) in [("found,", "bool"), ("index :=", "s64"), ("id :=", "T")] {
-        let hover = s
-            .hover(&uri(), at_nth(PROGRAM, marker, 0, 0))
-            .unwrap()
-            .expect("hover")
-            .contents
-            .value;
-
-        assert!(hover.contains(want) && !hover.contains('?'), "{hover}");
+    for (marker, want) in [
+        ("found, index :=", "bool"),
+        ("index :=", "s64"),
+        ("id :=", "T"),
+    ] {
+        server.hover(&main, marker).check(&[Has(want), Lacks("?")]);
     }
 }
 
@@ -93,32 +77,22 @@ main :: () {
 }
 ";
 
-    let s = open(TEXT);
-    let all = Range {
-        start: Position {
-            line: 0,
-            character: 0,
-        },
-        end: Position {
-            line: 5,
-            character: 0,
-        },
-    };
-    let hints = s.inlay_hints(&uri(), all).unwrap();
-    let at = at_nth(TEXT, "f :=", 0, 1);
+    let (mut server, main) = Setup::stdlib().open(TEXT);
+    let hints = server.inlay_hints(&main);
+    let place = main.position("f| :=");
     let label = hints
         .iter()
-        .find(|h| h.position == at)
-        .map(|h| h.label.clone());
+        .find(|(position, _)| *position == place)
+        .map(|(_, label)| label.as_str());
 
-    assert_eq!(label.as_deref(), Some(": (s64, s64) -> bool"), "{hints:?}");
+    assert_eq!(label, Some(": (s64, s64) -> bool"), "{TEXT}{hints:?}");
     // The compiler rejects the form; the editor still says so.
-    let diagnostics = s.diagnostics(&uri()).unwrap();
+    let diagnostics = server.diagnostics(&main);
 
     assert!(
         diagnostics
             .iter()
             .any(|d| d.message.contains("must be parenthesised")),
-        "{diagnostics:?}"
+        "{TEXT}{diagnostics:?}"
     );
 }

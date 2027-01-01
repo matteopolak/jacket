@@ -12,7 +12,7 @@
 //! An error answer or an error the server logs fails the test at once.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jai_language_server::{Environment, JsonSession, Limits, Position, Range};
 use jaic::target::TargetOs;
@@ -27,6 +27,7 @@ const EDITOR_ROOT: &str = "/lsp-test";
 pub struct Setup {
     environment: Environment,
     project: Option<TempDir>,
+    folder: Option<PathBuf>,
     options: Value,
     capabilities: Value,
     defer_compiles: bool,
@@ -38,6 +39,7 @@ impl Setup {
         Self {
             environment,
             project: None,
+            folder: None,
             options: json!({}),
             capabilities: json!({}),
             defer_compiles: false,
@@ -69,11 +71,51 @@ impl Setup {
         Self::new(environment)
     }
 
+    /// [`Setup::lean`] over an in-memory file system holding `files` (named relative to
+    /// `/lsp-test`), with its `modules` directory as the module search path.
+    #[must_use]
+    pub fn virtual_modules(files: &[(&str, &str)]) -> Self {
+        let mut fs = jaic::sema::VirtualFs::default();
+
+        for (name, text) in files {
+            fs.insert(format!("{EDITOR_ROOT}/{name}"), text.as_bytes());
+        }
+
+        Self::new(Environment {
+            services: None,
+            fs: std::sync::Arc::new(fs),
+            options: std::sync::Arc::new(|_| {
+                let mut options = jaic::sema::Options::host();
+
+                options.runtime_support = false;
+                options.stack_trace = false;
+                options.import_paths = vec![PathBuf::from(EDITOR_ROOT).join("modules")];
+                options.preload = None;
+                options
+            }),
+        })
+    }
+
+    /// The client's capabilities, merged over what is already set.
+    #[must_use]
+    pub fn capabilities(mut self, capabilities: Value) -> Self {
+        merge(&mut self.capabilities, capabilities);
+        self
+    }
+
     /// Writes `files` to a temporary folder and opens it as the workspace. The folder lives as
     /// long as the server.
     #[must_use]
     pub fn project(mut self, files: &[(&str, &str)]) -> Self {
         self.project = Some(super::project("project", files));
+        self
+    }
+
+    /// Opens a folder the test made itself as the workspace, by the path given (which may be a
+    /// symbolic link to it). The caller keeps it alive. Not with [`Setup::project`].
+    #[must_use]
+    pub fn workspace_at(mut self, folder: &Path) -> Self {
+        self.folder = Some(folder.to_path_buf());
         self
     }
 
@@ -116,10 +158,10 @@ impl Setup {
     /// Starts the server and does the `initialize` handshake.
     #[must_use]
     pub fn start(self) -> Server {
-        let root = self.project.as_ref().map_or_else(
-            || PathBuf::from(EDITOR_ROOT),
-            |dir| dir.path().to_path_buf(),
-        );
+        let folder = self
+            .folder
+            .or_else(|| self.project.as_ref().map(|dir| dir.path().to_path_buf()));
+        let root = folder.clone().unwrap_or_else(|| PathBuf::from(EDITOR_ROOT));
         let mut session = JsonSession::new(Limits::default(), self.environment);
 
         // Publications wait for `Server::diagnostics`, so a request compiles what it needs.
@@ -135,12 +177,10 @@ impl Setup {
             root,
             next_id: 0,
             published: BTreeMap::new(),
-            project: self.project,
+            _project: self.project,
         };
-        let folders = server
-            .project
-            .as_ref()
-            .map(|dir| json!([{ "uri": super::uri_of(dir.path()).as_str(), "name": "project" }]));
+        let folders =
+            folder.map(|path| json!([{ "uri": super::uri_of(&path).as_str(), "name": "project" }]));
 
         server.request(
             "initialize",
@@ -373,6 +413,14 @@ pub struct Item {
     sent: Value,
 }
 
+impl Item {
+    /// The item as the server sent it, for what no field here holds.
+    #[must_use]
+    pub fn sent(&self) -> &Value {
+        &self.sent
+    }
+}
+
 /// A completion list.
 #[derive(Debug)]
 pub struct Completion {
@@ -428,7 +476,8 @@ pub struct Server {
     root: PathBuf,
     next_id: i64,
     published: BTreeMap<String, Value>,
-    project: Option<TempDir>,
+    /// Removed with the server.
+    _project: Option<TempDir>,
 }
 
 impl Server {
@@ -449,14 +498,10 @@ impl Server {
         }
     }
 
-    /// Opens `name` of the project folder as it is on disk.
+    /// Opens `name` of the workspace folder as it is on disk.
     #[track_caller]
     pub fn open_disk(&mut self, name: &str) -> Doc {
-        let dir = self
-            .project
-            .as_ref()
-            .expect("the server has no project folder");
-        let text = std::fs::read_to_string(dir.path().join(name))
+        let text = std::fs::read_to_string(self.root.join(name))
             .unwrap_or_else(|error| panic!("{name}: {error}"));
 
         self.open(name, &text)
@@ -661,6 +706,27 @@ impl Server {
             .unwrap_or_else(|| panic!("nothing was published for {}", doc.uri));
 
         array(published).iter().map(diagnostic).collect()
+    }
+
+    /// The call hierarchy items at `cursor`: where each one is.
+    #[track_caller]
+    pub fn call_hierarchy(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/prepareCallHierarchy", at(doc, position));
+
+        array(&result).iter().map(location).collect()
+    }
+
+    /// The diagnostics of `doc`, asked for (`textDocument/diagnostic`). The server takes this from
+    /// a client whose [`Setup::capabilities`] name `textDocument.diagnostic`.
+    #[track_caller]
+    pub fn pull_diagnostics(&mut self, doc: &Doc) -> Vec<Diagnostic> {
+        let result = self.request(
+            "textDocument/diagnostic",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+
+        array(&result["items"]).iter().map(diagnostic).collect()
     }
 
     fn notify(&mut self, method: &str, params: Value) {

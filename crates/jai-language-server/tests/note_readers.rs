@@ -1,8 +1,7 @@
 //! Go to definition on a note leads to the compile-time code that read it: here a build
 //! metaprogram that intercepts the workspace compiling `main.jai` and looks at the notes of
 //! its procedure headers.
-use jai_language_server::Session;
-use test_support::lsp::{open_file, position, project};
+use test_support::lsp::server::{Doc, Server, Setup};
 
 const FIRST: &str = r#"#import "Basic";
 #import "Compiler";
@@ -37,20 +36,12 @@ build :: () {
 const MAIN: &str = "traced :: () {} @Traced\nsized :: () {} @Sized\nignored :: () {} @Unrelated\n\
                     main :: () { traced(); sized(); ignored(); }\n";
 
-/// The (line, character) of each place `definition` gives for the note at `marker`, in
-/// `first.jai` only.
-fn readers(
-    s: &Session,
-    uri: &jai_language_server::DocumentUri,
-    text: &str,
-    marker: &str,
-) -> Vec<u32> {
-    let at = text.find(marker).unwrap() + 1;
-    let mut lines: Vec<u32> = s
-        .definition(uri, position(text, at))
-        .unwrap()
+/// The lines of each place `definition` gives for the note at `cursor`, in `first.jai` only.
+fn readers(server: &mut Server, doc: &Doc, cursor: &str) -> Vec<u32> {
+    let mut lines: Vec<u32> = server
+        .definition(doc, cursor)
         .into_iter()
-        .filter(|l| l.uri.as_str().ends_with("first.jai"))
+        .filter(|l| l.uri.ends_with("first.jai"))
         .map(|l| l.range.start.line)
         .collect();
 
@@ -65,23 +56,31 @@ fn line_of(marker: &str) -> u32 {
 
 #[test]
 fn a_note_leads_to_the_code_that_read_it() {
-    let dir = project("note-readers", &[("first.jai", FIRST), ("main.jai", MAIN)]);
-    let (s, uri, text) = open_file(&dir, "main.jai");
+    let mut server = Setup::stdlib()
+        .project(&[("first.jai", FIRST), ("main.jai", MAIN)])
+        .start();
+    let main = server.open_disk("main.jai");
 
     // Two `==` compared `@Traced` equal: both are listed. The byte load read `@Sized`.
     assert_eq!(
-        readers(&s, &uri, &text, "@Traced"),
+        readers(&mut server, &main, "@|Traced"),
         vec![
             line_of("if note.text == \"Traced\" print"),
             line_of("if note.text == \"Traced\" seen")
-        ]
+        ],
+        "{FIRST}\n{MAIN}"
     );
     assert_eq!(
-        readers(&s, &uri, &text, "@Sized"),
-        vec![line_of("if note.text.count == 5")]
+        readers(&mut server, &main, "@|Sized"),
+        vec![line_of("if note.text.count == 5")],
+        "{FIRST}\n{MAIN}"
     );
     // `@Unrelated` has another length than either: no code looked at its text.
-    assert_eq!(readers(&s, &uri, &text, "@Unrelated"), Vec::<u32>::new());
+    assert_eq!(
+        readers(&mut server, &main, "@|Unrelated"),
+        Vec::<u32>::new(),
+        "{FIRST}\n{MAIN}"
+    );
 }
 
 const TYPE_INFO: &str = r#"#import "Basic";
@@ -99,21 +98,15 @@ Config :: struct @Saved {
 main :: () {}
 "#;
 
-/// The zero-based lines in `main.jai` that `definition` gives for the note at `marker`, each once.
-fn readers_here(
-    s: &Session,
-    uri: &jai_language_server::DocumentUri,
-    text: &str,
-    marker: &str,
-) -> Vec<u32> {
-    let at = text.find(marker).unwrap() + 1;
-    let mut lines: Vec<u32> = s
-        .definition(uri, position(text, at))
-        .unwrap()
+/// The zero-based lines in `main.jai` that `definition` gives for the note at `cursor`, each once.
+fn readers_here(server: &mut Server, doc: &Doc, cursor: &str) -> Vec<u32> {
+    let here = doc.position(cursor).line;
+    let mut lines: Vec<u32> = server
+        .definition(doc, cursor)
         .into_iter()
-        .filter(|l| l.uri.as_str().ends_with("main.jai"))
+        .filter(|l| l.uri.ends_with("main.jai"))
         .map(|l| l.range.start.line)
-        .filter(|&line| line != text[..at].matches('\n').count() as u32)
+        .filter(|&line| line != here)
         .collect();
 
     lines.sort_unstable();
@@ -123,8 +116,8 @@ fn readers_here(
 
 #[test]
 fn notes_read_through_type_info_lead_to_their_readers() {
-    let dir = project("note-readers-type-info", &[("main.jai", TYPE_INFO)]);
-    let (s, uri, text) = open_file(&dir, "main.jai");
+    let mut server = Setup::stdlib().project(&[("main.jai", TYPE_INFO)]).start();
+    let main = server.open_disk("main.jai");
     let line = |marker: &str| {
         TYPE_INFO[..TYPE_INFO.find(marker).unwrap()]
             .matches('\n')
@@ -132,15 +125,21 @@ fn notes_read_through_type_info_lead_to_their_readers() {
     };
 
     assert_eq!(
-        readers_here(&s, &uri, &text, "@json"),
-        vec![line("for note: member.notes")]
+        readers_here(&mut server, &main, "@|json"),
+        vec![line("for note: member.notes")],
+        "{TYPE_INFO}"
     );
     assert_eq!(
-        readers_here(&s, &uri, &text, "@Saved"),
-        vec![line("for info.notes")]
+        readers_here(&mut server, &main, "@|Saved"),
+        vec![line("for info.notes")],
+        "{TYPE_INFO}"
     );
     // `== "json"` compared `toml` and found it different: not a read.
-    assert_eq!(readers_here(&s, &uri, &text, "@toml"), Vec::<u32>::new());
+    assert_eq!(
+        readers_here(&mut server, &main, "@|toml"),
+        Vec::<u32>::new(),
+        "{TYPE_INFO}"
+    );
 }
 
 /// A note with arguments, found by its name: the prefix test reads it, whatever the arguments.
@@ -160,8 +159,10 @@ main :: () {}
 
 #[test]
 fn a_note_with_arguments_is_read_by_a_test_of_its_name() {
-    let dir = project("note-readers-arguments", &[("main.jai", WITH_ARGUMENTS)]);
-    let (s, uri, text) = open_file(&dir, "main.jai");
+    let mut server = Setup::stdlib()
+        .project(&[("main.jai", WITH_ARGUMENTS)])
+        .start();
+    let main = server.open_disk("main.jai");
     let line = |marker: &str| {
         WITH_ARGUMENTS[..WITH_ARGUMENTS.find(marker).unwrap()]
             .matches('\n')
@@ -169,8 +170,13 @@ fn a_note_with_arguments_is_read_by_a_test_of_its_name() {
     };
 
     assert_eq!(
-        readers_here(&s, &uri, &text, "@json"),
-        vec![line("for note: member.notes")]
+        readers_here(&mut server, &main, "@|json"),
+        vec![line("for note: member.notes")],
+        "{WITH_ARGUMENTS}"
     );
-    assert_eq!(readers_here(&s, &uri, &text, "@toml"), Vec::<u32>::new());
+    assert_eq!(
+        readers_here(&mut server, &main, "@|toml"),
+        Vec::<u32>::new(),
+        "{WITH_ARGUMENTS}"
+    );
 }

@@ -1,7 +1,7 @@
 //! What `#asm` may do in the compile-time code the editor sketches.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
-use jai_language_server::DiagnosticSeverity;
-use test_support::lsp::{at, project, session, uri_of};
+use test_support::lsp::project;
+use test_support::lsp::server::Setup;
 
 /// The sketch of a macro nothing expands runs its `#run` code. A `syscall` there does not reach
 /// the machine's files, and `cpuid` only describes the processor.
@@ -24,11 +24,10 @@ fn a_sketch_makes_no_system_call_from_asm() {
          arm :: () #expand {{\n    #insert #run create();\n}}\nmain :: () {{\n}}\n",
         marker.display()
     );
-    let uri = uri_of(&dir.join("main.jai"));
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
+    let main = server.open(dir.join("main.jai").to_str().unwrap(), &program);
 
-    s.open(uri.clone(), 1, program.clone()).unwrap();
-    assert!(s.hover(&uri, at(&program, "create ::")).unwrap().is_some());
+    server.hover(&main, "create ::");
     assert!(!marker.exists());
 }
 
@@ -76,16 +75,10 @@ fn unmapping_what_was_not_mapped_leaves_the_server_running() {
          #assert #run drop() == 15;\nmain :: () {{\n}}\n"
     );
     let program = format!("#import \"Basic\";\n{program}");
-    let uri = uri_of(&dir.join("main.jai"));
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
+    let main = server.open(dir.join("main.jai").to_str().unwrap(), &program);
+    let found = server.diagnostics(&main);
 
-    s.open(uri.clone(), 1, program.clone()).unwrap();
-    let found = s.diagnostics(&uri).unwrap();
-
-    assert!(
-        found
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error),
-        "{found:?}"
-    );
+    // 1 is an error.
+    assert!(found.iter().all(|d| d.severity != 1), "{found:?}");
 }

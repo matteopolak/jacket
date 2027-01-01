@@ -5,89 +5,68 @@ use std::sync::Arc;
 use jai_language_server::{DocumentUri, Environment, Limits, Position, Session};
 #[cfg(unix)]
 use test_support::TempDir;
+use test_support::lsp::server::Setup;
 use test_support::lsp::{at_last, file_uri, lean_session};
 
 #[test]
 fn definition_and_hierarchy_encode_reserved_native_filename_characters() {
-    let mut s = lean_session();
-    let uri = DocumentUri::parse("file:///file-uris/main%20%23%25%3F%C3%A9.jai").unwrap();
-    let text = "target :: () {}\nmain :: () { target(); }";
+    let mut server = Setup::lean().start();
+    let main = server.open("main #%?é.jai", "target :: () {}\nmain :: () { target(); }");
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    assert!(s.hover(&uri, at_last(text, "target()")).unwrap().is_some());
-    let definitions = s.definition(&uri, at_last(text, "target()")).unwrap();
+    assert_eq!(main.uri(), "file:///lsp-test/main%20%23%25%3F%C3%A9.jai");
+    server.hover(&main, "target();");
+
+    let definitions = server.definition(&main, "target();");
 
     assert_eq!(definitions.len(), 1, "{definitions:?}");
-    assert_eq!(definitions[0].uri, uri.as_str());
-    let hierarchy = s
-        .prepare_call_hierarchy(&uri, at_last(text, "target()"))
-        .unwrap();
+    assert_eq!(definitions[0].uri, main.uri());
+
+    let hierarchy = server.call_hierarchy(&main, "target();");
 
     assert_eq!(hierarchy.len(), 1, "{hierarchy:?}");
-    assert_eq!(hierarchy[0].uri, uri.as_str());
+    assert_eq!(hierarchy[0].uri, main.uri());
 }
 
 #[test]
 fn load_links_and_cross_file_definitions_use_encoded_destinations() {
-    let mut s = lean_session();
-    let main = file_uri("/file-uris/main.jai");
-    let helper = DocumentUri::parse("file:///file-uris/helper%20%23%25%C3%A9.jai").unwrap();
+    let mut server = Setup::lean().start();
+    let helper = server.open("helper #%é.jai", "answer :: 42;");
 
-    s.open(helper.clone(), 1, "answer :: 42;".into()).unwrap();
-    let text = "#load \"helper #%é.jai\";\nmain :: () { value := answer; }";
-
-    s.open(main.clone(), 1, text.into()).unwrap();
-    assert_eq!(
-        s.document_links(&main)
-            .unwrap()
-            .iter()
-            .map(|(_, target)| target.as_str())
-            .collect::<Vec<_>>(),
-        [helper.as_str()]
+    assert_eq!(helper.uri(), "file:///lsp-test/helper%20%23%25%C3%A9.jai");
+    let main = server.open(
+        "main.jai",
+        "#load \"helper #%é.jai\";\nmain :: () { value := answer; }",
     );
-    let definitions = s.definition(&main, at_last(text, "answer")).unwrap();
+    let targets: Vec<String> = server
+        .document_links(&main)
+        .into_iter()
+        .map(|(_, target)| target)
+        .collect();
+
+    assert_eq!(targets, [helper.uri()]);
+
+    let definitions = server.definition(&main, "answer;");
 
     assert_eq!(definitions.len(), 1, "{definitions:?}");
-    assert_eq!(definitions[0].uri, helper.as_str());
+    assert_eq!(definitions[0].uri, helper.uri());
 }
 
 #[test]
 fn auto_import_keeps_authored_docs_for_encoded_module_directory() {
-    let mut s = lean_session();
-    let module =
-        DocumentUri::parse("file:///file-uris/modules/Documented%20%23%25%C3%A9/module.jai")
-            .unwrap();
+    let mut server = Setup::lean().start();
 
-    s.open(
-        module,
-        1,
-        "/// A visible record.\nVisible_Record :: struct { value: int; }".into(),
-    )
-    .unwrap();
-    let main = file_uri("/file-uris/main.jai");
-    let text = "main :: () { value: Visible_; }";
-
-    s.open(main.clone(), 1, text.into()).unwrap();
-    let start = at_last(text, "Visible_");
-    let items = s
-        .completion(
-            &main,
-            Position {
-                character: start.character + 8,
-                ..start
-            },
-        )
-        .unwrap();
-    let item = items
-        .items
-        .iter()
-        .find(|item| item.label == "Visible_Record")
-        .expect("actual public module export");
+    server.open(
+        "modules/Documented #%é/module.jai",
+        "/// A visible record.\nVisible_Record :: struct { value: int; }",
+    );
+    let main = server.open("main.jai", "main :: () { value: Visible_; }");
+    let list = server.completion(&main, "Visible_|;");
+    let item = list.item("Visible_Record");
 
     assert!(
         item.additional_edits
             .iter()
-            .any(|edit| edit.new_text.contains("#import \"Documented #%é\";")),
+            .any(|edit| edit.text.contains("#import \"Documented #%é\";")),
         "{item:?}"
     );
     assert!(

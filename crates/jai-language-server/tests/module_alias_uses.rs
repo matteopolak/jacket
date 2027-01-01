@@ -1,8 +1,8 @@
 //! A module alias names its module wherever it is used, also in a body the checker could not
 //! finish (here the Windows procedures on a host without them): the answer must not depend on
 //! which statements happened to be checked, or the editor's answers change while typing.
-use jai_language_server::{Position, Range, TextChange};
-use test_support::lsp::{file_uri, session};
+use jai_language_server::Position;
+use test_support::lsp::server::{Change, Doc, Expect::*, Server, Setup};
 
 fn probe() {
     let root = test_support::repo::stdlib();
@@ -14,27 +14,22 @@ fn probe() {
         .canonicalize()
         .unwrap();
     let text = std::fs::read_to_string(&module).unwrap();
-    let mut session = session();
-    let config = file_uri(main.parent().unwrap().join("jacket.toml").to_str().unwrap());
+    let mut server = Setup::stdlib().start();
+    let config = main.parent().unwrap().join("jacket.toml");
 
-    session
-        .open(
-            config,
-            1,
-            "[project]\nentry = [\"windows-device-decoding.jai\"]\n".into(),
-        )
-        .unwrap();
-    let main_uri = file_uri(main.to_str().unwrap());
+    server.open(
+        config.to_str().unwrap(),
+        "[project]\nentry = [\"windows-device-decoding.jai\"]\n",
+    );
+    server.open(
+        main.to_str().unwrap(),
+        &std::fs::read_to_string(&main).unwrap(),
+    );
+    let mut doc = server.open(module.to_str().unwrap(), &text);
 
-    session
-        .open(main_uri, 1, std::fs::read_to_string(&main).unwrap())
-        .unwrap();
-    let uri = file_uri(module.to_str().unwrap());
-
-    session.open(uri.clone(), 1, text.clone()).unwrap();
-
-    let check = |session: &jai_language_server::Session, text: &str, label: &str| {
-        let _ = session.diagnostics(&uri);
+    let check = |server: &mut Server, doc: &Doc, label: &str| {
+        let _ = server.diagnostics(doc);
+        let text = doc.text();
         let mut uses = 0;
 
         for (line, content) in text.lines().enumerate() {
@@ -47,7 +42,7 @@ fn probe() {
                     line: line as u32,
                     character: column as u32,
                 };
-                let found = session.definition(&uri, position).unwrap();
+                let found = server.definition(doc, position);
 
                 assert_eq!(
                     found.len(),
@@ -62,15 +57,9 @@ fn probe() {
                     "{label}: `Windows_Api` at {position:?} went to {}",
                     found[0].uri
                 );
-                let hover = session.hover(&uri, position).unwrap().unwrap();
-
-                assert!(
-                    hover.contents.value.starts_with(
-                        "Windows_Api :: #import \"internal/bindings/windows-api/user\""
-                    ),
-                    "{label}: hover of `Windows_Api` at {position:?}: {}",
-                    hover.contents.value
-                );
+                server.hover(doc, position).check(&[StartsWith(
+                    "Windows_Api :: #import \"internal/bindings/windows-api/user\"",
+                )]);
                 uses += 1;
             }
         }
@@ -78,31 +67,18 @@ fn probe() {
         assert!(uses > 20, "{label}: only {uses} uses found");
     };
 
-    check(&session, &text, "as written");
+    check(&mut server, &doc, "as written");
     // A stray statement in the first procedure fails that body; the others must not change.
-    let at = Position {
-        line: 10,
-        character: 0,
-    };
-
-    session
-        .change(
-            &uri,
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: at,
-                    end: at,
-                }),
-                range_length: None,
-                text: "    __\n".into(),
-            }],
-        )
-        .unwrap();
-    let mut edited: Vec<&str> = text.lines().collect();
-
-    edited.insert(10, "    __");
-    check(&session, &edited.join("\n"), "after a stray statement");
+    // It goes in as line 10, before this one.
+    assert_eq!(doc.position("    if payload.dbch_devicetype").line, 10);
+    server.change(
+        &mut doc,
+        &[Change {
+            marked: "|    if payload.dbch_devicetype",
+            new: "    __\n",
+        }],
+    );
+    check(&mut server, &doc, "after a stray statement");
 }
 
 #[test]

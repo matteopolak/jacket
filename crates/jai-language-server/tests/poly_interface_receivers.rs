@@ -2,7 +2,8 @@
 //! hover shows the declared type, completion offers the members of `I` and then the members the
 //! instances add, and go to definition of a member lands on the member of `I`, however the value
 //! of type `T` was reached.
-use test_support::lsp::{at, at_offset, cursor, file_uri, lean_session, open, uri};
+use test_support::lsp::cursor;
+use test_support::lsp::server::Setup;
 
 const SHAPES: &str = "Has_Position :: struct { x, y: float; }
 Ship :: struct { name: string; x, y: float; }
@@ -16,13 +17,12 @@ fn program(restriction: &str, body: &str) -> String {
     )
 }
 
+/// The labels offered where `|` marks the cursor.
 fn labels(source: &str) -> Vec<String> {
     let (text, at) = cursor(source);
-    let mut session = lean_session();
-    let uri = file_uri("/interface_receivers/main.jai");
+    let (mut server, main) = Setup::lean().open(&text);
+    let list = server.completion(&main, at);
 
-    session.open(uri.clone(), 1, text).unwrap();
-    let list = session.completion(&uri, at).unwrap();
     list.items.into_iter().map(|i| i.label).collect()
 }
 
@@ -32,76 +32,75 @@ const RESTRICTIONS: [&str; 2] = ["interface Has_Position", "Has_Position"];
 fn hover_shows_the_declared_type() {
     for r in RESTRICTIONS {
         let p = program(r, "return thing.x;");
-        let s = open(&p);
-        let hover = s
-            .hover(&uri(), at_offset(&p, "thing.x", 0))
-            .unwrap()
-            .expect("hover");
-        let text = &hover.contents.value;
+        let (mut server, main) = Setup::stdlib().open(&p);
+        let text = server.hover(&main, "thing.x").text;
 
-        assert_eq!(text, &format!("thing: $T/{r}"));
+        assert_eq!(text, format!("thing: $T/{r}"), "{p}");
     }
 }
 
 #[test]
 fn completion_offers_the_interface_members_and_the_instances_own() {
-    let l = labels(&program("interface Has_Position", "return thing.|x;"));
+    let source = program("interface Has_Position", "return thing.|x;");
+    let l = labels(&source);
 
     for name in ["x", "y", "name", "mass"] {
-        assert!(l.contains(&name.to_string()), "{name}: {l:?}");
+        assert!(l.contains(&name.to_string()), "{source}\n{name}: {l:?}");
     }
 
     // `$T/Has_Position` is no interface: `T` is a `Has_Position`, nothing more is known of it.
-    let l = labels(&program("Has_Position", "return thing.|x;"));
+    let source = program("Has_Position", "return thing.|x;");
+    let l = labels(&source);
 
     assert!(
         l.contains(&"x".to_string()) && l.contains(&"y".to_string()),
-        "{l:?}"
+        "{source}\n{l:?}"
     );
-    assert!(!l.contains(&"name".to_string()), "{l:?}");
+    assert!(!l.contains(&"name".to_string()), "{source}\n{l:?}");
 }
 
 /// A marker interface declares none of the fields its body uses; they are the instances'.
 #[test]
 fn a_marker_interface_still_completes_the_fields_the_body_uses() {
-    let l = labels(
-        "Marker :: struct { IsShape :: true; }
+    let source = "Marker :: struct { IsShape :: true; }
 Ship :: struct { IsShape :: true; name: string; }
 Rock :: struct { IsShape :: true; mass: float; }
 reach :: (thing: $T/interface Marker) { v := thing.|mass; }
 main :: () { reach(Ship.{}); reach(Rock.{}); }
-",
-    );
+";
+    let l = labels(source);
 
     assert!(
         l.contains(&"IsShape".to_string())
             && l.contains(&"name".to_string())
             && l.contains(&"mass".to_string()),
-        "{l:?}"
+        "{source}\n{l:?}"
     );
 }
 
 #[test]
 fn completion_follows_copies_and_pointers() {
     for r in RESTRICTIONS {
-        let l = labels(&program(r, "t := thing; return t.|x;"));
+        let source = program(r, "t := thing; return t.|x;");
+        let l = labels(&source);
 
         // Only an `interface` leaves the body free to use what the instances add.
         assert!(
             l.contains(&"y".to_string())
                 && l.contains(&"name".to_string()) == r.starts_with("interface"),
-            "{r}: {l:?}"
+            "{source}\n{r}: {l:?}"
         );
     }
 
-    let l = labels(&format!(
+    let source = format!(
         "{SHAPES}reach :: (thing: *$T/interface Has_Position) -> float {{ return thing.|x; }}\n\
          main :: () {{ s: Ship; reach(*s); }}\n"
-    ));
+    );
+    let l = labels(&source);
 
     assert!(
         l.contains(&"y".to_string()) && l.contains(&"name".to_string()),
-        "{l:?}"
+        "{source}\n{l:?}"
     );
 }
 
@@ -109,24 +108,27 @@ fn completion_follows_copies_and_pointers() {
 fn definition_goes_to_the_interface_member() {
     for r in RESTRICTIONS {
         let p = program(r, "return thing.x;");
-        let s = open(&p);
-        let defs = s.definition(&uri(), at_offset(&p, "x;\n}", 0)).unwrap();
+        let (mut server, main) = Setup::stdlib().open(&p);
+        let defs = server.definition(&main, "x;\n}");
+        // The first of these is the one in `Has_Position`.
+        let declared = test_support::lsp::at(&p, "x, y: float");
 
-        assert_eq!(defs.len(), 1, "{r}: {defs:?}");
-        assert_eq!(defs[0].range.start, at(&p, "x, y: float"), "{r}: {defs:?}");
+        assert_eq!(defs.len(), 1, "{p}\n{r}: {defs:?}");
+        assert_eq!(defs[0].range.start, declared, "{p}\n{r}: {defs:?}");
     }
 }
 
 /// Without a constraint the body is checked once per instance and offers all of them.
 #[test]
 fn an_unconstrained_parameter_still_offers_every_instance() {
-    let l = labels(&format!(
+    let source = format!(
         "{SHAPES}reach :: (thing: $T) {{ v := thing.|x; }}\n\
          main :: () {{ reach(Ship.{{}}); reach(Rock.{{}}); }}\n"
-    ));
+    );
+    let l = labels(&source);
 
     assert!(
         l.contains(&"name".to_string()) && l.contains(&"mass".to_string()),
-        "{l:?}"
+        "{source}\n{l:?}"
     );
 }

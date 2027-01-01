@@ -1,16 +1,25 @@
 //! A file another module `#load`s is analysed as part of that module, so it sees the names the
 //! module declares or imports, even when the loader lives in another folder.
-use jai_language_server::{DiagnosticCode, DocumentUri, Position, Session};
 use test_support::TempDir;
-use test_support::lsp::{open_file, project};
+use test_support::lsp::project;
+use test_support::lsp::server::{Doc, Expect::Is, Server, Setup};
 
-fn check_errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
+/// The messages of the type errors published for `doc`.
+fn check_errors(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| d.message)
         .collect()
+}
+
+/// A server on `folder` with `file` of it open.
+fn open_file(folder: &TempDir, file: &str) -> (Server, Doc) {
+    let mut server = Setup::stdlib().workspace_at(folder.path()).start();
+    let doc = server.open_disk(file);
+
+    (server, doc)
 }
 
 const FRAGMENT: &str = "total :: () -> int {\n    p: Point;\n    p.x = LIMIT;\n    \
@@ -39,24 +48,16 @@ fn make(name: &str, files: &[(&str, String)]) -> TempDir {
 #[test]
 fn fragment_sees_its_loaders_struct_constant_and_imports() {
     let folder = make("names", &tree(&[]));
-    let (s, uri, text) = open_file(&folder, "internal/fragment.jai");
+    let (mut server, fragment) = open_file(&folder, "internal/fragment.jai");
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
-    let byte = text.find("LIMIT").unwrap();
-    let hover = s
-        .hover(
-            &uri,
-            Position {
-                line: 2,
-                character: (byte - jaic::source::line_start(&text, byte)) as u32,
-            },
-        )
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value;
-
-    assert_eq!(hover, "#scope_export LIMIT : s64 : 7");
+    assert_eq!(
+        check_errors(&mut server, &fragment),
+        Vec::<String>::new(),
+        "{FRAGMENT}"
+    );
+    server
+        .hover(&fragment, "= |LIMIT")
+        .check(&[Is("#scope_export LIMIT : s64 : 7")]);
 }
 
 #[test]
@@ -68,45 +69,63 @@ fn fragment_loaded_by_several_modules_gets_the_same_owner_each_time() {
     );
 
     for _ in 0..2 {
-        let (s, uri, _) = open_file(&folder, "internal/fragment.jai");
+        let (mut server, fragment) = open_file(&folder, "internal/fragment.jai");
 
-        assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+        assert_eq!(
+            check_errors(&mut server, &fragment),
+            Vec::<String>::new(),
+            "{FRAGMENT}"
+        );
     }
 }
 
 #[test]
 fn module_root_keeps_being_its_own_program() {
     let folder = make("root", &tree(&[]));
-    let (s, uri, _) = open_file(&folder, "Shapes/module.jai");
+    let (mut server, module) = open_file(&folder, "Shapes/module.jai");
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    assert_eq!(
+        check_errors(&mut server, &module),
+        Vec::<String>::new(),
+        "{}",
+        module.text()
+    );
 }
 
 #[test]
 fn editing_a_loaders_loads_moves_the_fragments_owner() {
     let folder = make("edited-loads", &tree(&[]));
-    let (mut s, fragment, _) = open_file(&folder, "internal/fragment.jai");
+    let (mut server, fragment) = open_file(&folder, "internal/fragment.jai");
 
-    assert_eq!(check_errors(&s, &fragment), Vec::<String>::new());
-    let module_path = folder.join("Shapes/module.jai");
-    let module = DocumentUri::from_path(&module_path).unwrap();
-    let text = std::fs::read_to_string(&module_path).unwrap();
-
-    s.open(module.clone(), 1, text.clone()).unwrap();
-    let full = |text: &str| jai_language_server::TextChange {
-        range: None,
-        range_length: None,
-        text: text.to_string(),
-    };
+    assert_eq!(
+        check_errors(&mut server, &fragment),
+        Vec::<String>::new(),
+        "{FRAGMENT}"
+    );
+    let mut module = server.open_disk("Shapes/module.jai");
+    let text = module.text().to_owned();
 
     // Edits that leave the `#load`s alone keep the owner.
-    s.change(&module, 2, &[full(&format!("// edited\n{text}"))])
-        .unwrap();
-    assert_eq!(check_errors(&s, &fragment), Vec::<String>::new());
+    server.replace(&mut module, &format!("// edited\n{text}"));
+    assert_eq!(
+        check_errors(&mut server, &fragment),
+        Vec::<String>::new(),
+        "{}",
+        module.text()
+    );
     // Without its `#load`, `Shapes` no longer owns the fragment, which cannot see `LIMIT`.
-    s.change(&module, 3, &[full(&text.replace("#load", "// #load"))])
-        .unwrap();
-    assert_ne!(check_errors(&s, &fragment), [] as [std::string::String; 0]);
-    s.change(&module, 4, &[full(&text)]).unwrap();
-    assert_eq!(check_errors(&s, &fragment), Vec::<String>::new());
+    server.replace(&mut module, &text.replace("#load", "// #load"));
+    assert_ne!(
+        check_errors(&mut server, &fragment),
+        [] as [std::string::String; 0],
+        "{}",
+        module.text()
+    );
+    server.replace(&mut module, &text);
+    assert_eq!(
+        check_errors(&mut server, &fragment),
+        Vec::<String>::new(),
+        "{}",
+        module.text()
+    );
 }

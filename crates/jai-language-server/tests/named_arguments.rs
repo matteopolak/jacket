@@ -1,137 +1,123 @@
 //! Original callable fixtures: parameter names come from compiler metadata, not library text.
-use jai_language_server::{CompletionItem, Range, Session, TextChange};
-use test_support::lsp::{cursor, file_uri, lean_session, position};
+use test_support::lsp::server::{Change, Item, Setup};
 
-fn complete(source: &str) -> Vec<CompletionItem> {
-    let (text, at) = cursor(source);
-    let mut session = lean_session();
-    let uri = file_uri("/named-arguments/main.jai");
+fn complete(source: &str) -> Vec<Item> {
+    let (mut server, main) = Setup::lean().open(&source.replace('|', ""));
 
-    session.open(uri.clone(), 1, text.clone()).unwrap();
-    session.completion(&uri, at).unwrap().items
+    server.completion(&main, source).items
+}
+
+/// The parameter names offered at the `|` of `source` are exactly `expected`, in order.
+#[track_caller]
+fn check(source: &str, expected: &[&str]) {
+    assert_eq!(names(source), expected, "{source}");
 }
 
 #[test]
 fn variadic_spread_defaults_and_generic_headers_use_actual_slots() {
     let decl = "f :: (first: int, rest: ..int, enabled := false) {}\nmain :: () { ";
 
-    assert_eq!(names(&format!("{decl}f(1, 2, 3, |); }}")), ["enabled"]);
-    assert_eq!(names(&format!("{decl}f(1, ..values, |); }}")), ["enabled"]);
-    assert_eq!(
-        names("f :: (value: $T, enabled := false) {}\nmain :: () { f(1, en|); }"),
-        ["enabled"]
+    check(&format!("{decl}f(1, 2, 3, |); }}"), &["enabled"]);
+    check(&format!("{decl}f(1, ..values, |); }}"), &["enabled"]);
+    check(
+        "f :: (value: $T, enabled := false) {}\nmain :: () { f(1, en|); }",
+        &["enabled"],
     );
-    assert_eq!(
-        names(
-            "Holder :: struct { callback: (option: bool) -> int; }\nmain :: () { holder: Holder; holder.callback(op|); }"
-        ),
-        ["option"]
+    check(
+        "Holder :: struct { callback: (option: bool) -> int; }\nmain :: () { holder: Holder; holder.callback(op|); }",
+        &["option"],
     );
 }
 
 #[test]
 fn resolved_overload_wins_and_member_completion_is_preserved() {
-    assert_eq!(
-        names(
-            "f :: (value: int, shared := false, integer_only := false) {}\nf :: (value: string, shared := false, string_only := false) {}\nmain :: () { f(1, |shared = true); }"
-        ),
-        ["integer_only", "shared"]
+    check(
+        "f :: (value: int, shared := false, integer_only := false) {}\nf :: (value: string, shared := false, string_only := false) {}\nmain :: () { f(1, |shared = true); }",
+        &["integer_only", "shared"],
     );
-    assert_eq!(
-        names(
-            "f :: (value: int, shared := false, integer_only := false) {}\nf :: (value: string, shared := false, string_only := false) {}\nmain :: () { f(1, sh|ared = true); }"
-        ),
-        ["shared"]
+    check(
+        "f :: (value: int, shared := false, integer_only := false) {}\nf :: (value: string, shared := false, string_only := false) {}\nmain :: () { f(1, sh|ared = true); }",
+        &["shared"],
     );
     let items = complete(
         "Record :: struct { field: int; }\nf :: (option := false) {}\nmain :: () { r: Record; f(r.fi|); }",
     );
 
-    assert!(items.iter().any(|i| i.label == "field"));
-    assert!(!items.iter().any(|i| i.detail.starts_with("parameter ")));
+    assert!(items.iter().any(|i| i.label == "field"), "{items:#?}");
+    assert!(
+        !items.iter().any(|i| i.detail.starts_with("parameter ")),
+        "{items:#?}"
+    );
 }
 
 #[test]
 fn known_argument_types_filter_unselected_overloads() {
-    assert_eq!(
-        names("f :: (byte: u8, enabled := false) {}\nmain :: () { f(\"x\", en|); }"),
-        ["enabled"]
+    check(
+        "f :: (byte: u8, enabled := false) {}\nmain :: () { f(\"x\", en|); }",
+        &["enabled"],
     );
-    assert_eq!(
-        names(
-            "Record :: struct { value: int; }\nf :: (record: Record, enabled := false) {}\nmain :: () { r: Record; f(*r, en|); }"
-        ),
-        ["enabled"]
+    check(
+        "Record :: struct { value: int; }\nf :: (record: Record, enabled := false) {}\nmain :: () { r: Record; f(*r, en|); }",
+        &["enabled"],
     );
-    assert_eq!(
-        names("f :: (code: Code, enabled := false) #expand {}\nmain :: () { f(1, en|); }"),
-        ["enabled"]
+    check(
+        "f :: (code: Code, enabled := false) #expand {}\nmain :: () { f(1, en|); }",
+        &["enabled"],
     );
     let declarations = "f :: (value: int, option_integer := false) {}\nf :: (value: string, option_string := false) {}\nmain :: () { ";
 
-    assert_eq!(
-        names(&format!("{declarations}f(1, opt|); }}")),
-        ["option_integer"]
+    check(
+        &format!("{declarations}f(1, opt|); }}"),
+        &["option_integer"],
     );
-    assert_eq!(
-        names(&format!("{declarations}f(\"text\", opt|); }}")),
-        ["option_string"]
+    check(
+        &format!("{declarations}f(\"text\", opt|); }}"),
+        &["option_string"],
     );
-    assert_eq!(
-        names("f :: (option: Missing_Type) {}\nmain :: () { f(op|); }"),
-        [] as [std::string::String; 0]
+    check(
+        "f :: (option: Missing_Type) {}\nmain :: () { f(op|); }",
+        &[],
     );
 }
 
 #[test]
 fn independent_callback_signatures_do_not_leak_other_parameter_names() {
     // The selected declaration's header wins even when a later field has an equal type.
-    assert_eq!(
-        names(
-            "Holder :: struct { callback: (public_option := false) -> int; }\nOther :: struct { callback: (private_option := false) -> int; }\nmain :: () { h: Holder; other: Other; h.callback(|); }"
-        ),
-        ["public_option"]
+    check(
+        "Holder :: struct { callback: (public_option := false) -> int; }\nOther :: struct { callback: (private_option := false) -> int; }\nmain :: () { h: Holder; other: Other; h.callback(|); }",
+        &["public_option"],
     );
 }
 
 #[test]
 fn utf16_incremental_edits_recompute_the_callee_without_stale_names() {
-    let mut s = lean_session();
-    let uri = file_uri("/named-arguments/main.jai");
-    let mut text = "f :: (first := false) {}\ng :: (other := false) {}\nmain :: () { unicode := \"😀\"; f( ); }".to_owned();
+    let text = "f :: (first := false) {}\ng :: (other := false) {}\nmain :: () { unicode := \"😀\"; f( ); }";
+    let (mut server, mut main) = Setup::lean().open(text);
+    let mut check = |main: &mut _, change: Option<Change>, cursor: &str, expected: &str| {
+        if let Some(change) = change {
+            server.change(main, &[change]);
+        }
 
-    s.open(uri.clone(), 1, text.clone()).unwrap();
-    let callee = text.rfind("f(").unwrap();
-    let byte = callee + 2;
-    let get = |s: &Session, text: &str| {
-        s.completion(&uri, position(text, byte))
-            .unwrap()
+        let names: Vec<String> = server
+            .completion(main, cursor)
             .items
             .into_iter()
             .filter(|i| i.detail.starts_with("parameter "))
             .map(|i| i.label)
-            .collect::<Vec<_>>()
+            .collect();
+
+        assert_eq!(names, [expected], "at {cursor:?} of:\n{}", main.text());
+    };
+    let to = |marked, new| {
+        Some(Change {
+            marked,
+            new,
+        })
     };
 
-    assert_eq!(get(&s, &text), ["first"]);
-
-    for (version, replacement, expected) in [(2, "g", "other"), (3, "f", "first")] {
-        s.change(
-            &uri,
-            version,
-            &[TextChange {
-                range: Some(Range {
-                    start: position(&text, callee),
-                    end: position(&text, callee + 1),
-                }),
-                range_length: Some(1),
-                text: replacement.into(),
-            }],
-        )
-        .unwrap();
-        text.replace_range(callee..=callee, replacement);
-        assert_eq!(get(&s, &text), [expected]);
-    }
+    check(&mut main, None, "f(| )", "first");
+    check(&mut main, to("|f|( )", "g"), "g(| )", "other");
+    check(&mut main, to("|g|( )", "f"), "f(| )", "first");
 }
 
 fn names(source: &str) -> Vec<String> {
@@ -149,14 +135,16 @@ fn incomplete_call_offers_remaining_defaults_and_preserves_expressions() {
 
     assert_eq!(
         collisions.iter().filter(|i| i.label == "enabled").count(),
-        2
+        2,
+        "{collisions:#?}"
     );
     assert_eq!(
         collisions
             .iter()
             .filter(|i| i.label == "enabled" && i.detail.starts_with("parameter "))
             .count(),
-        1
+        1,
+        "{collisions:#?}"
     );
     let items = complete(
         "emit :: (message: string, enabled := false) {}\nmain :: () { enabled_local := true; emit(\"x\", en|\n}",
@@ -166,33 +154,33 @@ fn incomplete_call_offers_remaining_defaults_and_preserves_expressions() {
         .find(|i| i.label == "enabled")
         .expect("named parameter");
 
-    assert_eq!(enabled.insert_text.as_deref(), Some("enabled = "));
-    assert!(items.iter().any(|i| i.label == "enabled_local"));
+    assert_eq!(enabled.insert.as_deref(), Some("enabled = "), "{items:#?}");
+    assert!(
+        items.iter().any(|i| i.label == "enabled_local"),
+        "{items:#?}"
+    );
 }
 
 #[test]
 fn supplied_arguments_filter_each_overload_and_parameters_after_cursor() {
     let decl = "f :: (first: int, second := 2, third := 3) {}\n";
 
-    assert_eq!(
-        names(&format!("{decl}main :: () {{ f(1, |); }}")),
-        ["second", "third"]
+    check(
+        &format!("{decl}main :: () {{ f(1, |); }}"),
+        &["second", "third"],
     );
-    assert_eq!(
-        names(&format!("{decl}main :: () {{ f(|, second = 2); }}")),
-        ["first", "third"]
+    check(
+        &format!("{decl}main :: () {{ f(|, second = 2); }}"),
+        &["first", "third"],
     );
-    assert_eq!(
-        names(&format!("{decl}main :: () {{ f(second = 2, 3, |); }}")),
-        ["first"]
+    check(
+        &format!("{decl}main :: () {{ f(second = 2, 3, |); }}"),
+        &["first"],
     );
-    assert_eq!(
-        names(&format!("{decl}main :: () {{ f(unknown = 1, |); }}")),
-        [] as [std::string::String; 0]
-    );
+    check(&format!("{decl}main :: () {{ f(unknown = 1, |); }}"), &[]);
     let overloads = "f :: (first: int, integer_option := false) {}\nf :: (first: string, text_option := false) {}\nmain :: () { f(|); }";
 
-    assert_eq!(names(overloads), ["first", "integer_option", "text_option"]);
+    check(overloads, &["first", "integer_option", "text_option"]);
 }
 
 #[test]
@@ -200,47 +188,34 @@ fn nested_calls_methods_aliases_and_selected_callback_fields() {
     let source = "Tools :: struct { emit :: (amount: int, enabled := false) {} }\nalias :: Tools.emit;\nHolder :: struct { callback: (value: int, option := false) -> int; }\nmain :: () { holder: Holder; ";
 
     for call in ["Tools.emit(en|)", "alias(en|)"] {
-        assert_eq!(names(&format!("{source}{call}; }}")), ["enabled"]);
+        check(&format!("{source}{call}; }}"), &["enabled"]);
     }
 
-    assert_eq!(
-        names(&format!("{source}holder.callback(op|); }}")),
-        ["option"]
-    );
-    assert_eq!(
-        names(
-            "f :: (outer: int) {}\ng :: (inner: int) -> int { return inner; }\nmain :: () { f(g(in|)); }"
-        ),
-        ["inner"]
+    check(&format!("{source}holder.callback(op|); }}"), &["option"]);
+    check(
+        "f :: (outer: int) {}\ng :: (inner: int) -> int { return inner; }\nmain :: () { f(g(in|)); }",
+        &["inner"],
     );
 }
 
 #[test]
 fn nested_incomplete_calls_resolve_from_the_original_scope() {
-    assert_eq!(
-        names(
-            "outer :: (value: int) {}\nTools :: struct { emit :: (enabled := false) -> int { return 1; } }\nmain :: () { outer(Tools.emit(en|\n}"
-        ),
-        ["enabled"]
+    check(
+        "outer :: (value: int) {}\nTools :: struct { emit :: (enabled := false) -> int { return 1; } }\nmain :: () { outer(Tools.emit(en|\n}",
+        &["enabled"],
     );
-    assert_eq!(
-        names(
-            "emit :: (text: string, enabled := false) {}\nmain :: () {\n    emit(\"x\", en|\n    healthy := 42;\n}"
-        ),
-        ["enabled"]
+    check(
+        "emit :: (text: string, enabled := false) {}\nmain :: () {\n    emit(\"x\", en|\n    healthy := 42;\n}",
+        &["enabled"],
     );
     assert!(names("emit :: (wrong_option := false) -> int { return 1; }\nHolder :: struct { emit: (own_option := false) -> int; }\nmain :: () { h: Holder; (h).emit(wr|\n}").is_empty(),"a complex receiver must never be truncated to an unrelated global name");
-    assert_eq!(
-        names(
-            "outer :: (value: int) {}\ninner :: (inner_option := false) -> int { return 1; }\nmain :: () { outer(inner(in|\n}"
-        ),
-        ["inner_option"]
+    check(
+        "outer :: (value: int) {}\ninner :: (inner_option := false) -> int { return 1; }\nmain :: () { outer(inner(in|\n}",
+        &["inner_option"],
     );
-    assert_eq!(
-        names(
-            "Tools :: struct { emit :: (enabled := false) -> int { return 1; } }\nmain :: () { Tools.emit(en|\n}"
-        ),
-        ["enabled"]
+    check(
+        "Tools :: struct { emit :: (enabled := false) -> int { return 1; } }\nmain :: () { Tools.emit(en|\n}",
+        &["enabled"],
     );
 }
 
@@ -260,9 +235,9 @@ fn values_members_comments_strings_and_unresolved_callees_do_not_invent_names() 
         assert!(names(&format!("{decl}{call}; }}")).is_empty(), "{call}");
     }
 
-    assert_eq!(
-        names(&format!("{decl}f(\"comma, )\", /* comma, ( */ en|); }}")),
-        ["enabled"]
+    check(
+        &format!("{decl}f(\"comma, )\", /* comma, ( */ en|); }}"),
+        &["enabled"],
     );
 }
 
@@ -281,11 +256,20 @@ fn insertion_replaces_whole_utf16_word_and_preserves_or_normalizes_separator() {
             .find(|i| i.label == "enabled")
             .unwrap();
 
-        assert_eq!(item.insert_text.as_deref(), Some(expected));
+        // `insert` is only there when it isn't the label.
+        assert_eq!(
+            item.insert.as_deref().unwrap_or(&item.label),
+            expected,
+            "{source}"
+        );
         let text = source.replace('|', "");
-        let start = text.find("f(en").unwrap() + 2;
+        let (_server, main) = Setup::lean().open(&text);
 
-        assert_eq!(item.replace.unwrap().start, position(&text, start));
+        assert_eq!(
+            item.replace.unwrap().start,
+            main.position("f(|en"),
+            "{source}"
+        );
     }
 }
 
@@ -302,30 +286,31 @@ fn named_arguments_rank_before_locals_and_file_names() {
         item.sort_text.clone().unwrap_or_else(|| item.label.clone())
     };
 
-    assert!(sort("to_standard_error") < sort("local"));
-    assert!(sort("local") < sort("main"));
+    assert!(sort("to_standard_error") < sort("local"), "{items:#?}");
+    assert!(sort("local") < sort("main"), "{items:#?}");
     // The first character says whether the name fits the expected type, the second its rank.
     let rank = |label: &str| sort(label).chars().nth(1);
 
-    assert!(rank("local") == Some('1') && rank("main") == Some('2'));
+    assert!(
+        rank("local") == Some('1') && rank("main") == Some('2'),
+        "{items:#?}"
+    );
     // A `__` name declared in this file is the user's own and ranks with the file's other names.
-    assert_eq!(rank("__hidden"), rank("main"));
+    assert_eq!(rank("__hidden"), rank("main"), "{items:#?}");
 }
 
 #[test]
 fn a_procedure_alias_offers_the_aliased_procedures_parameters() {
     let decl = "Impl :: struct { f :: (a: int, rest: ..int, flag := false) {} }\ng :: Impl.f;\nh :: g;\nmain :: () { ";
 
-    assert_eq!(names(&format!("{decl}g(1, 2, |); }}")), ["flag"]);
-    assert_eq!(names(&format!("{decl}h(1, 2, |); }}")), ["flag"]);
+    check(&format!("{decl}g(1, 2, |); }}"), &["flag"]);
+    check(&format!("{decl}h(1, 2, |); }}"), &["flag"]);
     let any = "f :: (format: string, args: ..Any, flag := false) {}\nmain :: () { ";
 
-    assert_eq!(names(&format!("{any}f(\"%\\n\", 1, |); }}")), ["flag"]);
-    assert_eq!(
-        names(
-            "f :: (format: string, args: ..Any, flag := false) {}\nmain :: () {\n    count := 3;\n    f(\"%\\n\", 1, |);\n}\n"
-        ),
-        ["flag"]
+    check(&format!("{any}f(\"%\\n\", 1, |); }}"), &["flag"]);
+    check(
+        "f :: (format: string, args: ..Any, flag := false) {}\nmain :: () {\n    count := 3;\n    f(\"%\\n\", 1, |);\n}\n",
+        &["flag"],
     );
 }
 
@@ -343,7 +328,13 @@ fn overloaded_callees_mark_which_overload_declares_a_parameter() {
             .clone()
     };
 
-    assert!(detail("integer_only").ends_with("(overload 1)"));
-    assert!(detail("string_only").ends_with("(overload 2)"));
-    assert!(detail("value").ends_with("(overloads 1, 2)"));
+    assert!(
+        detail("integer_only").ends_with("(overload 1)"),
+        "{items:#?}"
+    );
+    assert!(
+        detail("string_only").ends_with("(overload 2)"),
+        "{items:#?}"
+    );
+    assert!(detail("value").ends_with("(overloads 1, 2)"), "{items:#?}");
 }
