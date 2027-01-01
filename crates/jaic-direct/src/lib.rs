@@ -35,9 +35,10 @@
 //! | `jaic-direct` | `check` (what is refused, found before anything is released), `units` (tasks, one arena per task), `symbols`, `data`, `reg`, `func/*` (analysis, frame, the two allocators, calls, null checks, the lowering loop), `abi/*` (System V, Microsoft x64, AAPCS64 with its Apple and Windows variants, wasm), `x64/`, `a64/` and `wasm/` (the lowerings), `debug/` (the DWARF and `CodeView` writers). |
 //!
 //! Lowering is generic over the emitter, so the same code writes text (tests) and bytes (product).
-//! Which instruction an integer or float operation and a compare are is one table per target,
-//! `x64/select.rs` and `a64/select.rs`; the code beside it handles what is not one instruction
-//! (division, shifts, conversions).
+//! Which instruction an operation is (integer, float, compare, math function, conversion, lanes
+//! of a vector, atomic access) is one table per target, `x64/select.rs` and `a64/select.rs`. An
+//! entry that is not one instruction is a named outcome there, which the code beside it writes
+//! out.
 //! Lowering and encoding run in parallel over runs of functions (`units`), and the object is the same
 //! whatever the number of threads.
 //!
