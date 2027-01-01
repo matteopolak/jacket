@@ -408,7 +408,15 @@ impl Compiler {
                     );
                 }
 
-                Value::Int(complement.unwrap_or(*i))
+                let value = complement.unwrap_or(*i);
+
+                // A bit pattern that fills a signed type (`0x8000_0000` for `s32`) is the
+                // negative number its sign bit makes.
+                Value::Int(if signed {
+                    crate::int_arith::wrap(value, bits, signed)
+                } else {
+                    value
+                })
             }
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {
                 Value::float(int_to_float(high_bit::read_as(ty, *i), tr))

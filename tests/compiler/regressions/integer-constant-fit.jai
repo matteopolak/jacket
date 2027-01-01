@@ -8,7 +8,28 @@ take_s8 :: (x: s8) -> s8 {
     return x;
 }
 
+// A declared type takes the same values in a constant as in a variable.
+LOW: s8 : 0x80;
+ALL: s32 : 0xFFFF_FFFF;
+FULL: u8 : ~0;
+#assert(LOW == -128 && ALL == -1 && FULL == 255);
+
+// So do a parameter of a struct and a baked argument.
+Holder :: struct(H: s8 = 0x80) {
+    #assert(H == -128);
+}
+
+baked :: ($H: s8) -> bool {
+    #assert(H == -128);
+    return H == -128;
+}
+
 main :: () {
+    defaulted: Holder;
+    given: Holder(0x80);
+
+    assert(type_of(defaulted) == type_of(given) && baked(0x80));
+
     // Hex, binary and named constants may fill a signed type's bits.
     a: s8 = 0xff;
     b: s32 = 0xFFFF_FFFF;

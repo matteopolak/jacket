@@ -502,8 +502,13 @@ impl Compiler {
                 Value::Float(x) if has_type => Value::Float(x.typed()),
                 v => v,
             }
-        } else if expected.is_some() && self.ty.types.wide_float(ty).is_some() {
-            // A `float16` or `float128` converts as it does for a parameter or a default.
+        } else if expected.is_some()
+            && (self.ty.types.wide_float(ty).is_some()
+                || (untyped
+                    && matches!(value, Value::Int(_))
+                    && self.ty.types.int_info(self.ty.types.repr(ty)).is_some()))
+        {
+            // These convert as they do for a parameter or a default, which checks the range.
             let given = Operand::Const {
                 ty: from,
                 value,
@@ -513,17 +518,6 @@ impl Compiler {
             let scope = self.entity(id).home;
 
             self.const_value_of_operand(scope, given, ty, value_span)?
-        } else if let Value::Int(i) = value
-            && untyped
-            && expected.is_some()
-            && let Some((bits, signed)) = self.ty.types.int_info(self.ty.types.repr(ty))
-            && signed
-            && bits <= 64
-            && crate::sema::convert::int_fits(i, bits, signed)
-        {
-            // A bit pattern that fills a signed type (`0x8000_0000` for `s32`) is the
-            // negative number its sign bit makes.
-            Value::Int(crate::int_arith::wrap(i, bits, signed))
         } else {
             value
         };

@@ -64,6 +64,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A macro can return another macro.
 - Two files of a module can `#load` the same file; the second load is skipped.
 - A `float128` from a named or computed float constant keeps all its digits.
+- A typed integer constant that does not fit its type, such as `X: u8 : 1000;`, is an error.
 - A baked `float16` or `float128` constant has that type, so `H + S` no longer gives `Inf`.
 - A variable of a polymorphic procedure type gets the same clear error in a procedure as at file scope.
 - A struct in a C variadic call on Windows arm64 is passed where the callee reads it.
