@@ -18,8 +18,8 @@
 //!   left alone.
 //! - **Allocation through the default allocator.** `alloc`, `New`, `NewArray`, `array_add` and
 //!   `tprint` reached from `main`, a `#program_export` procedure or an `@Interrupt` procedure
-//!   on a path with no `push_allocator` or `push_context` (one that names a context) around
-//!   the call. A call into another file is followed, and the finding is at the call in this
+//!   on a path with no `push_allocator` or `push_context` (one that names a context, with or
+//!   without `,defer_pop`) around the call. A call into another file is followed, and the finding is at the call in this
 //!   file that leads to it.
 //! - **Interrupt handlers that do too much.** Inside an `@Interrupt` procedure and everything
 //!   it calls: allocation (even with an allocator pushed), `print`, `write_string`, `log`,
@@ -291,12 +291,18 @@ impl<'a, 'c> Graph<'a, 'c> {
     }
 
     /// The byte ranges of `body` that run with an allocator pushed: what follows a
-    /// `push_allocator(...)` in its block, and the body of a `push_context` that names a context.
+    /// `push_allocator(...)` or a `push_context,defer_pop` that names a context in its block,
+    /// and the body of a `push_context` that names one.
     fn guards(&self, body: &Block) -> Vec<(u32, u32)> {
         let mut out = Vec::new();
 
         statement_lists(&body.stmts, &mut |list| {
-            if let Some(at) = list.iter().position(|s| self.pushes_allocator(s)) {
+            let pushed = |s: &Stmt| {
+                matches!(&s.kind, S::PushContextDefer(push) if !push.bare)
+                    || self.pushes_allocator(s)
+            };
+
+            if let Some(at) = list.iter().position(pushed) {
                 let end = list.last().map_or(0, |s| s.span.end);
 
                 out.push((list[at].span.end, end));

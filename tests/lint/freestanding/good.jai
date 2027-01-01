@@ -33,6 +33,14 @@ factorial :: (n: int) -> int {
     return result;
 }
 
+// The pushed context lasts to the end of the block.
+make_deferred :: () -> *int {
+    push_context,defer_pop context;
+    context.allocator = temp;
+
+    return New(int);
+}
+
 buffer_work :: () {
     scratch: [64] u8;
     scratch[0] = 1;
@@ -47,5 +55,6 @@ main :: () {
     make_counter();
     collect();
     factorial(5);
+    make_deferred();
     buffer_work();
 }
