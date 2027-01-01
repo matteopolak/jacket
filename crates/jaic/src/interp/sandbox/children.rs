@@ -11,7 +11,9 @@
 //! is dropped. A program that was not given a pipe for a stream writes to nothing.
 
 use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
 use std::os::fd::{AsFd, OwnedFd};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -278,12 +280,15 @@ impl SandboxHost {
         envp: u64,
     ) -> u64 {
         let argv = self.read_argv(argv);
-        let mut program = cstr(program);
+        let mut program = os_string(program);
 
         // A name without a slash is a file of the working directory unless the call searches
         // `PATH` for it.
-        if !search && !program.contains('/') {
-            program.insert_str(0, "./");
+        if !search && !program.as_bytes().contains(&b'/') {
+            let mut path = OsString::from("./");
+
+            path.push(&program);
+            program = path;
         }
 
         let mut command = Command::new(&program);
@@ -297,7 +302,15 @@ impl SandboxHost {
         // so what it passes is set on top of it.
         let environment = self.read_argv(envp);
 
-        command.envs(environment.iter().filter_map(|entry| entry.split_once('=')));
+        command.envs(environment.iter().filter_map(|entry| {
+            let bytes = entry.as_bytes();
+            let at = bytes.iter().position(|&byte| byte == b'=')?;
+
+            Some((
+                OsStr::from_bytes(&bytes[..at]),
+                OsStr::from_bytes(&bytes[at + 1..]),
+            ))
+        }));
         command.current_dir(super::host_path(self.files.cwd()));
         command.process_group(0);
 
@@ -331,7 +344,7 @@ impl SandboxHost {
 
         command.stdin(input).stdout(output).stderr(error);
 
-        let line = argv.join(" ");
+        let line = argv.join(OsStr::new(" ")).to_string_lossy().into_owned();
 
         match command.spawn() {
             Ok(child) => {
@@ -357,7 +370,7 @@ impl SandboxHost {
         }
     }
 
-    fn read_argv(&self, mut at: u64) -> Vec<String> {
+    fn read_argv(&self, mut at: u64) -> Vec<OsString> {
         let mut argv = Vec::new();
         let width = u64::from(super::guest::layout().pointer_size);
 
@@ -368,7 +381,7 @@ impl SandboxHost {
                 break;
             }
 
-            argv.push(cstr(text));
+            argv.push(os_string(text));
             at += width;
         }
 
@@ -642,6 +655,11 @@ impl SandboxHost {
 
         ready as u64
     }
+}
+
+/// The string at `addr`, byte for byte.
+fn os_string(addr: u64) -> OsString {
+    OsString::from_vec(super::cbytes(addr))
 }
 
 fn read_i32(addr: u64) -> i32 {

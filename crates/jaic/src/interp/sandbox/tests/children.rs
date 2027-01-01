@@ -109,3 +109,50 @@ fn pipe2_keeps_the_nonblocking_flag() {
         assert_eq!(call(&mut h, "fcntl", &[end as u64, F_GETFL, 0]), O_NONBLOCK);
     }
 }
+
+/// A child gets the bytes of an argument, whether or not they are UTF-8.
+#[test]
+fn an_argument_that_is_not_utf8_reaches_the_child_unchanged() {
+    let mut h = trusted();
+    let program = cstring("/bin/sh");
+    let script = cstring("test \"$1\" = \"$(printf '\\377')\"");
+    let (shell, flag) = (cstring("sh"), cstring("-c"));
+    let byte = [0xffu8, 0];
+    let argv = [
+        shell.as_ptr() as u64,
+        flag.as_ptr() as u64,
+        script.as_ptr() as u64,
+        shell.as_ptr() as u64,
+        byte.as_ptr() as u64,
+        0,
+    ];
+    let envp = [0u64];
+    let (mut pid, mut status, mut actions) = (0u32, 0u32, 0u64);
+
+    call(
+        &mut h,
+        "posix_spawn_file_actions_init",
+        &[(&raw mut actions) as u64],
+    );
+    let spawned = call(
+        &mut h,
+        "posix_spawn",
+        &[
+            (&raw mut pid) as u64,
+            program.as_ptr() as u64,
+            (&raw const actions) as u64,
+            0,
+            argv.as_ptr() as u64,
+            envp.as_ptr() as u64,
+        ],
+    );
+
+    assert_eq!(spawned, 0, "the child starts");
+    let id = u64::from(read_u32((&raw const pid) as u64));
+
+    assert_eq!(
+        call(&mut h, "waitpid", &[id, (&raw mut status) as u64, 0]),
+        id
+    );
+    assert_eq!(read_u32((&raw const status) as u64), 0);
+}

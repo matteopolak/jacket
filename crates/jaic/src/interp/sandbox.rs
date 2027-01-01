@@ -304,8 +304,13 @@ impl World for SandboxHost {
 }
 
 fn cstr(ptr: u64) -> String {
+    String::from_utf8_lossy(&cbytes(ptr)).into_owned()
+}
+
+/// The bytes of the zero-terminated string at `ptr`; none for a null pointer.
+fn cbytes(ptr: u64) -> Vec<u8> {
     if ptr == 0 {
-        return String::new();
+        return Vec::new();
     }
 
     let mut bytes = Vec::new();
@@ -322,7 +327,7 @@ fn cstr(ptr: u64) -> String {
         p += 1;
     }
 
-    String::from_utf8_lossy(&bytes).into_owned()
+    bytes
 }
 
 impl Host for SandboxHost {
