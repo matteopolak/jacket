@@ -48,112 +48,128 @@ use jaic::sema::EntityId;
 use jaic::source::Span;
 use jaic::types::TypeKind;
 
-use super::{callee_procs, effects, finding, statement_lists, statement_range, suggesting};
+use super::paths::{Enter, Follow, follow};
+use super::{callee_procs, effects, finding, statement_range, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Whole};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "leaked_allocation",
-    check,
+    check: super::Check::nodes::<LeakedAllocation>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.clean || p.is_macro || changes_allocator(cx, p.header, &p.body.stmts) {
-            continue;
+#[derive(Default)]
+struct LeakedAllocation {
+    allocator: ChangesAllocator,
+}
+
+impl Rule for LeakedAllocation {
+    type Code = Whole;
+
+    const ON: &'static [Kind] = &[Kind::Decl];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let (Some(p), Some(stmt)) = (at.procedure, node.stmt()) else {
+            return;
+        };
+        let S::Decl(d) = &stmt.kind else {
+            return;
+        };
+        let Some(call) = allocation(cx, d) else {
+            return;
+        };
+
+        if !self.allocator.in_procedure(at) {
+            check_local(cx, p.body, d, call, at.following(stmt), out);
         }
+    }
+}
 
-        let mut decls: Vec<(&Decl, &Expr)> = Vec::new();
+/// Reports what happens to the memory the local of `d` holds, which `call` allocated; `rest`
+/// is what follows the declaration in its block.
+fn check_local<'a>(
+    cx: &Cx<'a>,
+    body: &'a Block,
+    d: &'a Decl,
+    call: &'a Expr,
+    rest: &'a [Stmt],
+    out: &mut Vec<Finding>,
+) {
+    let name = d.names[0];
+    let Some(var) = (if let [only] = &*cx.locals(name.span) {
+        Some(*only)
+    } else {
+        None
+    }) else {
+        return;
+    };
+    let Some(uses) = uses(cx, body, d, var) else {
+        return;
+    };
 
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(Stmt {
-                kind: S::Decl(d), ..
-            }) = n.stmt()
-                && let Some(call) = allocation(cx, d)
-            {
-                decls.push((d, call));
-            }
+    if uses.handling.is_empty() {
+        let callee = match &call.kind {
+            E::Call {
+                callee, ..
+            } => cx.whole_src(callee).trim(),
+            _ => "",
+        };
+        let message = format!(
+            "`{}` holds memory from `{callee}` that is never freed, returned or handed on",
+            name.name.as_str()
+        );
+        let help = format!(
+            "free it when done, for example `defer free({});` right after this line",
+            name.name.as_str()
+        );
+        let pointer = d
+            .value
+            .get()
+            .and_then(|v| cx.ty(v))
+            .is_some_and(|t| cx.compiler.ty.types.is_pointer(t));
 
-            true
+        out.push(if pointer {
+            let end = statement_range(cx, d.span).1;
+            let (_, indent) = cx.line_start(d.span.start as usize);
+
+            suggesting(
+                name.span,
+                message,
+                help,
+                "free it when the procedure ends",
+                vec![Edit {
+                    start: end,
+                    end,
+                    text: format!("\n{indent}defer free({});", name.name.as_str()),
+                }],
+            )
+        } else {
+            finding(name.span, message, Some(help))
         });
+    } else if let Some(exit) = early_exit(cx, d, call, &uses, rest) {
+        let name_text = name.name.as_str();
+        let mut leak = finding(
+            exit.span,
+            format!(
+                "this `{}` leaks the memory `{name_text}` holds",
+                match exit.kind {
+                    S::Break(_) => "break",
+                    S::Continue(_) => "continue",
+                    _ => "return",
+                }
+            ),
+            Some(format!(
+                "free `{name_text}` before leaving, or `defer free({name_text});` after \
+                 the allocation in place of the later release"
+            )),
+        );
 
-        for (d, call) in decls {
-            let name = d.names[0];
-            let Some(var) = (if let [only] = &*cx.locals(name.span) {
-                Some(*only)
-            } else {
-                None
-            }) else {
-                continue;
-            };
-
-            let Some(uses) = uses(cx, p.body, d, var) else {
-                continue;
-            };
-
-            if uses.handling.is_empty() {
-                let callee = match &call.kind {
-                    E::Call {
-                        callee, ..
-                    } => cx.whole_src(callee).trim(),
-                    _ => "",
-                };
-                let message = format!(
-                    "`{}` holds memory from `{callee}` that is never freed, returned or handed on",
-                    name.name.as_str()
-                );
-                let help = format!(
-                    "free it when done, for example `defer free({});` right after this line",
-                    name.name.as_str()
-                );
-                let pointer = d
-                    .value
-                    .get()
-                    .and_then(|v| cx.ty(v))
-                    .is_some_and(|t| cx.compiler.ty.types.is_pointer(t));
-
-                out.push(if pointer {
-                    let end = statement_range(cx, d.span).1;
-                    let (_, indent) = cx.line_start(d.span.start as usize);
-
-                    suggesting(
-                        name.span,
-                        message,
-                        help,
-                        "free it when the procedure ends",
-                        vec![Edit {
-                            start: end,
-                            end,
-                            text: format!("\n{indent}defer free({});", name.name.as_str()),
-                        }],
-                    )
-                } else {
-                    finding(name.span, message, Some(help))
-                });
-            } else if let Some(exit) = early_exit(cx, p.body, d, call, &uses) {
-                let name_text = name.name.as_str();
-                let mut leak = finding(
-                    exit.span,
-                    format!(
-                        "this `{}` leaks the memory `{name_text}` holds",
-                        match exit.kind {
-                            S::Break(_) => "break",
-                            S::Continue(_) => "continue",
-                            _ => "return",
-                        }
-                    ),
-                    Some(format!(
-                        "free `{name_text}` before leaving, or `defer free({name_text});` after \
-                         the allocation in place of the later release"
-                    )),
-                );
-
-                leak.secondary.push((name.span, "allocated here".into()));
-                out.push(leak);
-            }
-        }
+        leak.secondary.push((name.span, "allocated here".into()));
+        out.push(leak);
     }
 }
 
@@ -184,8 +200,36 @@ fn allocation<'a>(cx: &Cx, d: &'a Decl) -> Option<&'a Expr> {
     (effects::owned_return(cx, callee, args) && !args.iter().any(|a| a.context)).then_some(value)
 }
 
+/// [`changes_allocator`] of the procedure last asked about, so that it is worked out only
+/// for procedures that have something to report, and once.
+#[derive(Default)]
+pub(super) struct ChangesAllocator {
+    /// Where the procedure's body starts, and the answer.
+    last: Option<(u32, bool)>,
+}
+
+impl ChangesAllocator {
+    /// The answer for the procedure `at` is in; `true` outside any.
+    pub(super) fn in_procedure(&mut self, at: &At<'_, '_>) -> bool {
+        let Some(p) = at.procedure else {
+            return true;
+        };
+        let start = p.body.span.start;
+
+        match self.last {
+            Some((last, answer)) if last == start => answer,
+            _ => {
+                let answer = changes_allocator(at.cx, p.header, &p.body.stmts);
+
+                self.last = Some((start, answer));
+                answer
+            }
+        }
+    }
+}
+
 /// The procedure may run under another allocator, or does something the scan cannot follow.
-pub(super) fn changes_allocator(cx: &Cx, header: &ProcHeader, body: &[Stmt]) -> bool {
+fn changes_allocator(cx: &Cx, header: &ProcHeader, body: &[Stmt]) -> bool {
     if header.params.iter().any(|q| q.using) {
         return true;
     }
@@ -282,31 +326,20 @@ fn uses(cx: &Cx, body: &Block, decl: &Decl, var: EntityId) -> Option<Uses> {
 /// way there has handled it.
 fn early_exit<'a>(
     cx: &Cx,
-    body: &'a Block,
     decl: &Decl,
     call: &Expr,
     uses: &Uses,
+    rest: &'a [Stmt],
 ) -> Option<&'a Stmt> {
-    let mut rest: &[Stmt] = &[];
-
-    statement_lists(&body.stmts, &mut |list| {
-        if let Some(at) = list
-            .iter()
-            .position(|s| matches!(s.kind, S::Decl(_)) && s.span == decl.span)
-        {
-            rest = &list[at + 1..];
-        }
-    });
-
     let mut paths = Paths {
         uses,
         name: decl.names[0].name,
         reported: rest.first().and_then(|next| failure_check(cx, next, call)),
-        loops: Vec::new(),
         exit: None,
     };
 
-    paths.list(
+    follow(
+        &mut paths,
         rest,
         State {
             handled: false,
@@ -325,138 +358,85 @@ struct State {
     tested: bool,
 }
 
-/// A walk of the paths through the statements after the declaration.
+/// The paths through the statements after the declaration.
 struct Paths<'a, 'u> {
     uses: &'u Uses,
     /// The allocated local.
     name: Sym,
     /// The condition of an `if` that asks the call's own argument how the call went.
     reported: Option<Span>,
-    /// The names of the loops entered since the declaration.
-    loops: Vec<Sym>,
     exit: Option<&'a Stmt>,
 }
 
-impl<'a> Paths<'a, '_> {
-    /// The state where `stmts` falls through, or `None` when every path leaves.
-    fn list(&mut self, stmts: &'a [Stmt], mut state: State) -> Option<State> {
-        for s in stmts {
-            state = self.statement(s, state)?;
-        }
+impl<'a> Follow<'a> for Paths<'a, '_> {
+    type State = State;
 
-        Some(state)
+    fn step(&mut self, s: &'a Stmt, mut state: State) -> State {
+        state.handled |= self.handles(s.span);
+        state
     }
 
-    fn statement(&mut self, s: &'a Stmt, mut state: State) -> Option<State> {
-        match &s.kind {
-            S::Return {
-                ..
-            } => {
-                self.leave(s, state);
-                None
-            }
-            S::Break(label) | S::Continue(label) => {
-                let leaves = label.map_or(self.loops.is_empty(), |l| !self.loops.contains(&l.name));
+    fn exit(&mut self, s: &'a Stmt, state: State) -> Option<State> {
+        if !state.handled && !state.tested && !self.handles(s.span) && self.exit.is_none() {
+            self.exit = Some(s);
+        }
 
-                if leaves {
-                    self.leave(s, state);
-                }
+        None
+    }
 
-                None
-            }
-            S::Block(b) => self.list(&b.stmts, state),
+    fn enter(&mut self, s: &'a Stmt, mut state: State) -> Option<Enter<State>> {
+        let condition = match &s.kind {
             S::If {
-                cond,
-                then_branch,
-                else_branch,
+                cond, ..
             } => {
                 state.handled |= self.handles(cond.span);
-                let inner = State {
-                    tested: state.tested
-                        || self.mentions(cond.span)
-                        || self.reported == Some(cond.span),
-                    ..state
-                };
-                let then = self.statement(then_branch, inner);
-                let other = match else_branch {
-                    Some(e) => self.statement(e, inner),
-                    None => Some(inner),
-                };
-                let handled = match (then, other) {
-                    (None, None) => return None,
-                    (a, b) => a.is_some_and(|a| a.handled) || b.is_some_and(|b| b.handled),
-                };
-
-                // Whoever holds something left in the branch, so the rest runs without it.
-                let empty = then.is_none() && holds(cond, self.name);
-
-                Some(State {
-                    handled,
-                    tested: state.tested || empty,
-                })
+                Some(cond.span)
             }
-            S::While(w) => {
-                let tested = state.tested || self.mentions(w.cond.span);
-                let label = w.label.map(|l| l.name);
-
-                self.looped(
-                    label,
-                    &w.body,
-                    State {
-                        tested,
-                        ..state
-                    },
-                );
-                state.handled |= self.handles(s.span);
-                Some(state)
-            }
+            S::While(w) => Some(w.cond.span),
+            S::Switch(switch) => Some(switch.value.span),
             S::For(f) => {
-                let label = f.it.map_or_else(|| Sym::intern("it"), |i| i.name);
-
                 state.handled |= match &f.over {
                     ForOver::Collection(over) => self.handles(over.span),
                     ForOver::Range(a, b) => self.handles(a.span) || self.handles(b.span),
                 };
-                self.looped(Some(label), &f.body, state);
-                state.handled |= self.handles(s.span);
-                Some(state)
+                None
             }
-            S::Switch(switch) => {
-                let tested = state.tested || self.mentions(switch.value.span);
+            // An `#if` branch may not be compiled, and `push_context` changes the allocator.
+            _ => return None,
+        };
+        let tested = condition.is_some_and(|c| self.mentions(c) || self.reported == Some(c));
 
-                for case in &switch.cases {
-                    self.list(
-                        &case.body,
-                        State {
-                            tested,
-                            ..state
-                        },
-                    );
-                }
+        Some(Enter {
+            before: state,
+            inside: State {
+                tested: state.tested || tested,
+                ..state
+            },
+        })
+    }
 
-                state.handled |= self.handles(s.span);
-                Some(state)
-            }
-            _ => {
-                state.handled |= self.handles(s.span);
-                Some(state)
-            }
+    fn join(
+        &mut self,
+        cond: &'a Expr,
+        before: State,
+        then: Option<State>,
+        other: Option<State>,
+    ) -> Option<State> {
+        if then.is_none() && other.is_none() {
+            return None;
         }
-    }
 
-    fn looped(&mut self, label: Option<Sym>, body: &'a Stmt, state: State) {
-        // An unnamed `while` still keeps a bare `break` inside it.
-        self.loops.push(label.unwrap_or_else(|| Sym::intern("")));
-        self.statement(body, state);
-        self.loops.pop();
-    }
+        // Whoever holds something left in the branch, so the rest runs without it.
+        let empty = then.is_none() && holds(cond, self.name);
 
-    fn leave(&mut self, s: &'a Stmt, state: State) {
-        if !state.handled && !state.tested && !self.handles(s.span) && self.exit.is_none() {
-            self.exit = Some(s);
-        }
+        Some(State {
+            handled: then.is_some_and(|a| a.handled) || other.is_some_and(|b| b.handled),
+            tested: before.tested || empty,
+        })
     }
+}
 
+impl Paths<'_, '_> {
     fn mentions(&self, span: Span) -> bool {
         self.uses.all.iter().any(|&u| within(span, u))
     }

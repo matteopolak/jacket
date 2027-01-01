@@ -22,60 +22,69 @@
 //! `,,` context change, since the memory may then be temporary. Fix it by keeping the value in
 //! a local and freeing it (`defer free(s);`), or by using a temporary-storage procedure such as
 //! `tprint`.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 
-use super::leaked_allocation::changes_allocator;
+use super::leaked_allocation::ChangesAllocator;
 use super::{calls_noted, effects, finding};
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Whole};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "leaked_temporary",
-    check,
+    check: super::Check::nodes::<LeakedTemporary>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.clean || p.is_macro || changes_allocator(cx, p.header, &p.body.stmts) {
-            continue;
+#[derive(Default)]
+struct LeakedTemporary {
+    allocator: ChangesAllocator,
+}
+
+impl Rule for LeakedTemporary {
+    type Code = Whole;
+
+    const ON: &'static [Kind] = &[Kind::Call];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Node::Expr(e) = node else {
+            return;
+        };
+        let E::Call {
+            callee,
+            args,
+            ..
+        } = &e.kind
+        else {
+            return;
+        };
+
+        if args.iter().any(|a| a.context) || !effects::owned_return(cx, callee, args) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, chain| {
-            let Node::Expr(e) = n else {
-                return true;
-            };
-            let E::Call {
-                callee,
-                args,
-                ..
-            } = &e.kind
-            else {
-                return true;
-            };
+        let Some(how) = transient_use(cx, e, at.up) else {
+            return;
+        };
 
-            if args.iter().any(|a| a.context) || !effects::owned_return(cx, callee, args) {
-                return true;
-            }
+        if self.allocator.in_procedure(at) {
+            return;
+        }
 
-            if let Some(how) = transient_use(cx, e, chain) {
-                let name = cx.whole_src(callee).trim();
+        let name = cx.whole_src(callee).trim();
 
-                out.push(finding(
-                    e.span,
-                    format!("the memory `{name}` allocates is {how} and never freed"),
-                    Some(
-                        "keep it in a local and `defer free` it, or use a temporary-storage \
-                         procedure such as `tprint`"
-                            .into(),
-                    ),
-                ));
-            }
-
-            true
-        });
+        out.push(finding(
+            e.span,
+            format!("the memory `{name}` allocates is {how} and never freed"),
+            Some(
+                "keep it in a local and `defer free` it, or use a temporary-storage \
+                 procedure such as `tprint`"
+                    .into(),
+            ),
+        ));
     }
 }
 

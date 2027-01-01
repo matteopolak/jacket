@@ -5,7 +5,7 @@
 //! decides what a rule gets to see, so no rule repeats those tests:
 //!
 //! - **Procedures.** [`Code`] says which: every body as written, those outside macros, those
-//!   with one meaning.
+//!   with one meaning, or those the compiler checked whole.
 //! - **The top level** ([`Rule::TOP_LEVEL`]) and **generated files** ([`Rule::GENERATED`]).
 //! - **Reused findings.** A rule of procedure scope is not given the procedures whose findings
 //!   the last pass kept (`crate::reuse`).
@@ -87,6 +87,10 @@ pub(crate) struct OwnCode;
 /// check lacks the types of what was not reached, so a rule skips an expression with none.
 pub(crate) struct Typed;
 
+/// Bodies the compiler checked to the end, macros left out: for rules that must have seen
+/// everything the procedure does.
+pub(crate) struct Whole;
+
 impl Code for Written {
     fn admits(_: &ProcSite) -> bool {
         true
@@ -105,6 +109,12 @@ impl Code for Typed {
     }
 }
 
+impl Code for Whole {
+    fn admits(p: &ProcSite) -> bool {
+        p.clean && !p.is_macro
+    }
+}
+
 /// Where a node is: the file (through [`Cx`]), the ancestors and the procedure.
 pub(crate) struct At<'w, 'a> {
     pub cx: &'w Cx<'a>,
@@ -112,6 +122,29 @@ pub(crate) struct At<'w, 'a> {
     pub up: &'w [Node<'a>],
     /// The procedure whose body holds the node; `None` at the top level.
     pub procedure: Option<&'w ProcSite<'a>>,
+}
+
+impl<'a> At<'_, 'a> {
+    /// The statements that follow `s`, the node at hand, in its list.
+    pub(crate) fn following(&self, s: &'a Stmt) -> &'a [Stmt] {
+        let after = |list: &'a [Stmt]| {
+            let at = list.iter().position(|other| std::ptr::eq(other, s))?;
+
+            Some(&list[at + 1..])
+        };
+        let found = match self.up.last() {
+            None => self.procedure.and_then(|p| after(&p.body.stmts)),
+            Some(Node::Stmt(owner)) => {
+                let mut found = None;
+
+                inner_lists(owner, &mut |list| found = found.or_else(|| after(list)));
+                found
+            }
+            Some(Node::Expr(_)) => None,
+        };
+
+        found.unwrap_or_default()
+    }
 }
 
 impl<'a> std::ops::Deref for At<'_, 'a> {

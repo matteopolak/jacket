@@ -22,49 +22,139 @@
 //! branch that unlocks while its sibling does not, `#insert`, `using` and macro calls. A
 //! procedure that is itself `@Locks` is a wrapper and is not checked, and so is a lock taken
 //! inside a nested block.
-use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::source::Span;
 
 use super::frees::opaque;
+use super::paths::{Enter, Follow, follow};
 use super::{calls_noted, finding, has_note, statement_range, suggesting};
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, Rule, Whole};
 use crate::{Edit, Finding};
 
-/// What happens to a held lock along the statements that follow the call.
-enum Flow {
-    /// Still held when the statements run out.
+/// What a path knows of a lock taken before it. Only a lock still held can change: once the
+/// scan has seen it given back, or cannot tell, it says nothing more.
+#[derive(Clone, Copy, PartialEq)]
+enum Held {
     Locked,
-    /// Released on the way, and the path carries on.
     Unlocked,
-    /// Released, and the path ends in a `return`, `break` or `continue` of its own.
-    Exited,
-    /// A `return` at this span leaves it held.
-    Leak(Span),
-    /// The scan cannot tell.
     Unsure,
 }
 
+/// The paths from a call that locks `arg`.
+struct Lock<'w, 'c, 'a> {
+    cx: &'w Cx<'c>,
+    arg: &'a Expr,
+    /// The first `return` that leaves it held.
+    leak: Option<Span>,
+}
+
+impl<'a> Follow<'a> for Lock<'_, '_, 'a> {
+    type State = Held;
+
+    fn step(&mut self, s: &'a Stmt, held: Held) -> Held {
+        if held != Held::Locked {
+            return held;
+        }
+
+        match &s.kind {
+            S::Expr(e) if unlocks(self.cx, e, self.arg) => Held::Unlocked,
+            S::Defer {
+                body, ..
+            } if releases(self.cx, body, self.arg) => Held::Unlocked,
+            S::Defer {
+                ..
+            } => held,
+            _ if opaque(self.cx, s) => Held::Unsure,
+            _ => held,
+        }
+    }
+
+    fn exit(&mut self, s: &'a Stmt, held: Held) -> Option<Held> {
+        if held != Held::Locked || !matches!(s.kind, S::Return { .. }) {
+            return None;
+        }
+
+        // A `return` the scan cannot read may unlock on its way out.
+        if opaque(self.cx, s) {
+            return Some(Held::Unsure);
+        }
+
+        self.leak.get_or_insert(s.span);
+        None
+    }
+
+    fn enter(&mut self, s: &'a Stmt, held: Held) -> Option<Enter<Held>> {
+        if matches!(s.kind, S::If { .. }) {
+            return Some(Enter::same(held));
+        }
+
+        // A loop, `switch` or `#if` is followed only while the lock is held and nothing in it
+        // unlocks or does anything unseen.
+        if held != Held::Locked {
+            return None;
+        }
+
+        let unsure = opaque(self.cx, s)
+            || releases(self.cx, s, self.arg)
+            || defers_release(self.cx, s, self.arg);
+
+        Some(Enter::same(if unsure {
+            Held::Unsure
+        } else {
+            held
+        }))
+    }
+
+    fn join(
+        &mut self,
+        _: &'a Expr,
+        _: Held,
+        then: Option<Held>,
+        other: Option<Held>,
+    ) -> Option<Held> {
+        match (then, other) {
+            (Some(a), Some(b)) if a != b => Some(Held::Unsure),
+            (a, b) => a.or(b),
+        }
+    }
+
+    fn after(&mut self, _: &'a Stmt, before: Held) -> Held {
+        before
+    }
+}
+
+/// Some `defer` inside `s` releases `arg`.
+fn defers_release(cx: &Cx, s: &Stmt, arg: &Expr) -> bool {
+    super::any_stmt(
+        s,
+        &mut |t| matches!(&t.kind, S::Defer { body, .. } if releases(cx, body, arg)),
+    )
+}
+
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "unpaired_lock",
-    check,
+    check: super::Check::nodes::<UnpairedLock>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
-            continue;
-        }
+#[derive(Default)]
+struct UnpairedLock;
 
+impl Rule for UnpairedLock {
+    type Code = Whole;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         let wrapper = cx
             .procs_with_header(p.header.span)
             .iter()
             .any(|&id| has_note(cx, id, "Locks"));
 
         if wrapper {
-            continue;
+            return;
         }
 
         let list = &p.body.stmts;
@@ -81,27 +171,33 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 continue;
             }
 
+            let mut lock = Lock {
+                cx,
+                arg,
+                leak: None,
+            };
+            let end = follow(&mut lock, &list[k + 1..], Held::Locked);
             let shown = cx.whole_src(arg).trim();
-            // Deferring the unlock is offered when nothing below unlocks by hand (a second
-            // unlock would then run twice) and the call is spelled `lock(...)`.
-            let defer = (!list[k + 1..].iter().any(|t| releases(cx, t, arg)))
-                .then(|| deferred_unlock(cx, s))
-                .flatten();
-            let (message, help, at) = match flow_list(cx, arg, &list[k + 1..]) {
-                Flow::Locked => (
+            let (message, help, at) = match (lock.leak, end) {
+                (Some(at), _) => (
+                    format!("this `return` leaves `{shown}` locked"),
+                    "unlock it before returning, or `defer` the unlock right after locking",
+                    at,
+                ),
+                (None, Some(Held::Locked)) => (
                     format!(
                         "`{shown}` is locked here but the procedure can end without unlocking it"
                     ),
                     "unlock it on every path, or `defer` the unlock right after locking",
                     call,
                 ),
-                Flow::Leak(at) => (
-                    format!("this `return` leaves `{shown}` locked"),
-                    "unlock it before returning, or `defer` the unlock right after locking",
-                    at,
-                ),
-                Flow::Unlocked | Flow::Exited | Flow::Unsure => continue,
+                _ => continue,
             };
+            // Deferring the unlock is offered when nothing below unlocks by hand (a second
+            // unlock would then run twice) and the call is spelled `lock(...)`.
+            let defer = (!list[k + 1..].iter().any(|t| releases(cx, t, arg)))
+                .then(|| deferred_unlock(cx, s))
+                .flatten();
 
             out.push(match defer {
                 Some(text) => {
@@ -191,122 +287,4 @@ fn releases(cx: &Cx, s: &Stmt, arg: &Expr) -> bool {
         s,
         &mut |t| matches!(&t.kind, S::Expr(e) if unlocks(cx, e, arg)),
     )
-}
-
-fn flow_list(cx: &Cx, arg: &Expr, list: &[Stmt]) -> Flow {
-    for (k, s) in list.iter().enumerate() {
-        match flow_stmt(cx, arg, s) {
-            Flow::Locked => {}
-            Flow::Unlocked => {
-                let leaves = list[k + 1..]
-                    .iter()
-                    .any(|t| matches!(t.kind, S::Return { .. } | S::Break(_) | S::Continue(_)));
-
-                return if leaves {
-                    Flow::Exited
-                } else {
-                    Flow::Unlocked
-                };
-            }
-            other => return other,
-        }
-    }
-
-    Flow::Locked
-}
-
-fn flow_stmt(cx: &Cx, arg: &Expr, s: &Stmt) -> Flow {
-    match &s.kind {
-        S::Expr(e) if unlocks(cx, e, arg) => Flow::Unlocked,
-        S::Defer {
-            body, ..
-        } => {
-            if releases(cx, body, arg) {
-                Flow::Unlocked
-            } else {
-                Flow::Locked
-            }
-        }
-        S::Return {
-            ..
-        } if opaque(cx, s) => Flow::Unsure,
-        S::Return {
-            ..
-        } => Flow::Leak(s.span),
-        S::Break(_) | S::Continue(_) | S::Remove(_) => Flow::Unsure,
-        S::Block(b) => flow_list(cx, arg, &b.stmts),
-        S::If {
-            then_branch,
-            else_branch,
-            ..
-        } => {
-            let then = flow_stmt(cx, arg, then_branch);
-            let other = else_branch
-                .as_ref()
-                .map_or(Flow::Locked, |e| flow_stmt(cx, arg, e));
-
-            combine(then, other)
-        }
-        S::Expr(_)
-        | S::Decl(_)
-        | S::Assign {
-            ..
-        }
-        | S::Empty => {
-            if opaque(cx, s) {
-                Flow::Unsure
-            } else {
-                Flow::Locked
-            }
-        }
-        // Loops, `switch`, `#if` and the rest: followed only when they neither unlock nor
-        // do anything unseen.
-        _ => {
-            if opaque(cx, s) || releases(cx, s, arg) || defers_release(cx, s, arg) {
-                return Flow::Unsure;
-            }
-
-            match first_return(s) {
-                Some(at) => Flow::Leak(at),
-                None => Flow::Locked,
-            }
-        }
-    }
-}
-
-/// Some `defer` inside `s` releases `arg`.
-fn defers_release(cx: &Cx, s: &Stmt, arg: &Expr) -> bool {
-    super::any_stmt(
-        s,
-        &mut |t| matches!(&t.kind, S::Defer { body, .. } if releases(cx, body, arg)),
-    )
-}
-
-/// The first `return` inside `s` (nested procedures not entered).
-fn first_return(s: &Stmt) -> Option<Span> {
-    let mut found = None;
-    let mut stack = Vec::new();
-
-    walk_node(Node::Stmt(s), &mut stack, &mut |n, _| {
-        if let Node::Stmt(t) = n
-            && found.is_none()
-            && matches!(t.kind, S::Return { .. })
-        {
-            found = Some(t.span);
-        }
-
-        found.is_none()
-    });
-    found
-}
-
-fn combine(a: Flow, b: Flow) -> Flow {
-    match (a, b) {
-        (Flow::Leak(at), _) | (_, Flow::Leak(at)) => Flow::Leak(at),
-        (Flow::Unsure, _) | (_, Flow::Unsure) => Flow::Unsure,
-        (Flow::Exited, other) | (other, Flow::Exited) => other,
-        (Flow::Locked, Flow::Locked) => Flow::Locked,
-        (Flow::Unlocked, Flow::Unlocked) => Flow::Unlocked,
-        _ => Flow::Unsure,
-    }
 }

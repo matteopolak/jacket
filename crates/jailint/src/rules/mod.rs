@@ -23,6 +23,7 @@ mod lifetime_places;
 pub(crate) mod lifetime_summary;
 pub(crate) mod lifetime_targets;
 mod local_scopes;
+mod paths;
 
 use std::cell::RefCell;
 use std::rc::Rc;
