@@ -35,6 +35,7 @@ END
             if it.expression.header.name != "main" || replaced continue;
 
             builder: String_Builder;
+
             print_expression(*builder, it.expression);
             printed := builder_to_string(*builder);
             wanted := "while left := n {";
