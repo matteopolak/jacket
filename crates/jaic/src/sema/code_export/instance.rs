@@ -3,6 +3,7 @@ use super::Exporter;
 use super::constants::node;
 use super::flags::{decl_flags, value_flags};
 use super::names::declaration_span;
+use super::node_end;
 use crate::records::{Field, FieldRef, Item, RecordTag};
 use crate::sema::scope::Resolved;
 use crate::sema::value::Value;
@@ -18,6 +19,7 @@ impl Exporter<'_> {
         let Some(bindings) = c.proc(p).bindings else {
             return 0;
         };
+        let header = c.proc(p).lit.header.clone();
         let mut declarations = Vec::new();
 
         for (id, name) in c.declared(bindings) {
@@ -30,10 +32,21 @@ impl Exporter<'_> {
             else {
                 continue;
             };
-            let at = declaration_span(c.entity(id));
+            // A constant a parameter binds is declared by that whole parameter, as the
+            // header's argument is.
+            let parameter = header
+                .params
+                .iter()
+                .find(|p| (p.baked || p.auto_bake) && p.name.is_some_and(|n| n.name == name));
+            let at = parameter.map_or_else(|| declaration_span(c.entity(id)), |p| p.span);
             let Some(declaration) = self.entity_declaration(name, id) else {
                 continue;
             };
+
+            if parameter.is_some() {
+                self.cover(declaration, at);
+            }
+
             let written = matches!(
                 self.r.field(declaration, "expression"),
                 Some(FieldRef::Ref(expression)) if expression != 0
@@ -62,6 +75,27 @@ impl Exporter<'_> {
             .refs("members", declarations.clone())
             .refs("statements", declarations);
         self.add(block)
+    }
+
+    /// Gives the node `id` the range of `span`.
+    fn cover(&mut self, id: i64, span: Span) {
+        let Some(c) = self.c.as_deref() else {
+            return;
+        };
+
+        if span.file.0 as usize >= c.src.sources.len() {
+            return;
+        }
+
+        let source = c.src.sources.get(span.file);
+        let (l0, c0) = source.line_col(span.start);
+        let (l1, c1) = source.line_col(node_end(&source.text, span));
+
+        if let Some(record) = self.r.get_mut(id) {
+            for (name, at) in [("l0", l0), ("c0", c0), ("l1", l1), ("c1", c1)] {
+                record.set(name, Field::Item(Item::Int(at as i64)));
+            }
+        }
     }
 
     /// A literal of a bound constant's value, or the node of a bound type; 0 for a value

@@ -24,6 +24,12 @@ constants :: (header: *Code_Procedure_Header) -> string {
     if header.constants_block {
         for header.constants_block.members {
             declaration := cast(*Code_Declaration) it;
+            // `$count: int` is declared from its `$`, as the header's argument is.
+            for header.arguments if it.name == declaration.name {
+                assert(it.l0 == declaration.l0 && it.c0 == declaration.c0);
+                assert(it.l1 == declaration.l1 && it.c1 == declaration.c1);
+            }
+
             made := declaration.expression;
 
             // A made-up literal or type stands where the declaration does.
@@ -31,6 +37,7 @@ constants :: (header: *Code_Procedure_Header) -> string {
                 assert(made.l0 == declaration.l0 && made.c0 == declaration.c0);
                 assert(made.l1 == declaration.l1 && made.c1 == declaration.c1);
             }
+
             if declaration.expression && declaration.expression.kind == .TYPE_INSTANTIATION {
                 bound := (cast(*Code_Type_Instantiation) declaration.expression).result;
 
