@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- The sandbox's `strerror` names a macOS program's errors by macOS numbers.
 #### Language and compiler
 
 - A metaprogram gets every `TYPECHECKED` message before the last `TYPECHECKED_ALL_WE_CAN`.

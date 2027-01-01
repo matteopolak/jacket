@@ -93,3 +93,13 @@ fn openat_and_fstatat_resolve_against_the_working_directory() {
 
     assert!(refused.is_none());
 }
+
+#[test]
+fn strerror_reads_the_number_as_the_programs_system_does() {
+    let mut darwin = host();
+
+    darwin.set_file_target(crate::target::TargetOs::MacOS);
+    let text = call(&mut darwin, "strerror", &[66]);
+
+    assert_eq!(read_bytes(text, 20), b"Directory not empty\0");
+}

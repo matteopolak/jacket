@@ -98,7 +98,8 @@ impl SandboxHost {
                     return Some(text);
                 }
 
-                let message = match Errno(code as u32) {
+                // The number is the program's own.
+                let message = match self.abi().neutral_errno(code as u32) {
                     Errno(0) => "Success".to_string(),
                     Errno::NOENT => "No such file or directory".to_string(),
                     Errno::BADF => "Bad file descriptor".to_string(),

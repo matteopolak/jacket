@@ -442,7 +442,6 @@ impl PosixAbi {
     }
 
     /// The error this ABI numbers `code`.
-    #[cfg(any(unix, test))]
     pub(super) fn neutral_errno(self, code: u32) -> Errno {
         if !self.darwin {
             return Errno(code);
