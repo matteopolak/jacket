@@ -733,15 +733,10 @@ impl Emit for Text<'_> {
     }
 
     fn ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
-        let name = match op {
-            PackedShift::Psllw => "vpsllw",
-            PackedShift::Psrlw => "vpsrlw",
-            PackedShift::Psllq => "vpsllq",
-            PackedShift::Psrlq => "vpsrlq",
-        };
+        let name = op.name();
 
         self.line(format_args!(
-            "{name}\t${count}, %ymm{}, %ymm{}",
+            "v{name}\t${count}, %ymm{}, %ymm{}",
             dst.0, dst.0
         ));
     }
@@ -811,24 +806,13 @@ impl Emit for Text<'_> {
     }
 
     fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
-        let name = match op {
-            PackedImm::Pshufd => "pshufd",
-            PackedImm::Cmpps => "cmpps",
-            PackedImm::Cmppd => "cmppd",
-        };
+        let name = op.name();
 
         self.line(format_args!("{name}\t${imm}, %xmm{}, %xmm{}", src.0, dst.0));
     }
 
     fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
-        let name = match op {
-            PackedShift::Psllw => "psllw",
-            PackedShift::Psrlw => "psrlw",
-            PackedShift::Psllq => "psllq",
-            PackedShift::Psrlq => "psrlq",
-        };
-
-        self.line(format_args!("{name}\t${count}, %xmm{}", dst.0));
+        self.line(format_args!("{}\t${count}, %xmm{}", op.name(), dst.0));
     }
 
     fn lock_cmpxchg(&mut self, size: Size, dst: &Mem, src: Gpr) {

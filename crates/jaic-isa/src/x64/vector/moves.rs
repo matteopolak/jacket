@@ -2,6 +2,7 @@
 use super::super::float::{
     MOVAPS, MOVD_FROM_GPR, MOVD_TO_GPR, MOVDQU_MR, MOVDQU_RM, PMOVMSKB, load_scalar, store_scalar,
 };
+use super::super::packed::Packed;
 use super::super::row::Layout::{Mr, Zo};
 use super::super::row::Map::{M0F, M38};
 use super::super::row::Pp::{F2, F3, Np, P66};
@@ -16,7 +17,7 @@ pub(super) fn moves(r: &mut Rows) {
         ("movupd", "SSE2", false, P66, 0x10, 0x11),
         ("movaps", "SSE", false, MOVAPS.pp, MOVAPS.op, 0x29),
         ("movapd", "SSE2", false, P66, 0x28, 0x29),
-        ("movdqa", "SSE2", true, P66, 0x6f, 0x7f),
+        ("movdqa", "SSE2", true, P66, Packed::Movdqa.enc().op, 0x7f),
         (
             "movdqu",
             "SSE2",

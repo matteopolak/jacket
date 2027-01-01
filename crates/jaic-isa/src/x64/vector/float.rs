@@ -1,5 +1,6 @@
 //! Floating-point arithmetic.
 use super::super::float::{FArith, and_bits, compare, xor_bits};
+use super::super::packed::{Packed, PackedImm};
 use super::super::row::Map::{M0F, M3A, M38};
 use super::super::row::Pp::{Np, P66};
 use super::super::sem::{FmaKind, Lane, Ty, U1, VOp};
@@ -11,9 +12,9 @@ pub(super) fn float_math(r: &mut Rows) {
         ("add", Some(Lane::FAdd), FArith::Add.opcode()),
         ("mul", Some(Lane::FMul), FArith::Mul.opcode()),
         ("sub", Some(Lane::FSub), FArith::Sub.opcode()),
-        ("min", Some(Lane::FMin), 0x5d),
+        ("min", Some(Lane::FMin), Packed::Minps.enc().op),
         ("div", Some(Lane::FDiv), FArith::Div.opcode()),
-        ("max", Some(Lane::FMax), 0x5f),
+        ("max", Some(Lane::FMax), Packed::Maxps.enc().op),
         ("sqrt", None, FArith::Sqrt.opcode()),
     ] {
         for (suffix, ty, scalar, pp) in FLOATS {
@@ -49,7 +50,7 @@ pub(super) fn float_math(r: &mut Rows) {
         r.add(
             format!("cmp{suffix}"),
             VOp::FCmp(ty, scalar),
-            sse(precision(ty), false, (pp, M0F, 0xc2))
+            sse(precision(ty), false, (pp, M0F, PackedImm::Cmpps.enc().op))
                 .wide("AVX512F", lane_w(ty))
                 .imm(),
         );

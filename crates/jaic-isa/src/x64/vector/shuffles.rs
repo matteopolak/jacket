@@ -1,4 +1,5 @@
 //! Shuffles, blends, permutes, inserts and extracts.
+use super::super::packed::{Packed, PackedImm};
 use super::super::row::Layout::{Is4, Mr};
 use super::super::row::Map::{M0F, M3A, M38};
 use super::super::row::Pp::{F2, F3, Np, P66};
@@ -15,7 +16,9 @@ pub(super) fn shuffles(r: &mut Rows) {
         r.add(
             name,
             kind,
-            sse("SSE2", true, (pp, M0F, 0x70)).wide("AVX512F", W0).imm(),
+            sse("SSE2", true, (pp, M0F, PackedImm::Pshufd.enc().op))
+                .wide("AVX512F", W0)
+                .imm(),
         );
     }
 
@@ -70,11 +73,11 @@ pub(super) fn shuffles(r: &mut Rows) {
     }
 
     for (name, high, ty, op) in [
-        ("punpcklbw", false, Ty::I8, 0x60),
-        ("punpcklwd", false, Ty::I16, 0x61),
-        ("punpckldq", false, Ty::I32, 0x62),
-        ("punpcklqdq", false, Ty::I64, 0x6c),
-        ("punpckhbw", true, Ty::I8, 0x68),
+        ("punpcklbw", false, Ty::I8, Packed::Punpcklbw.enc().op),
+        ("punpcklwd", false, Ty::I16, Packed::Punpcklwd.enc().op),
+        ("punpckldq", false, Ty::I32, Packed::Punpckldq.enc().op),
+        ("punpcklqdq", false, Ty::I64, Packed::Punpcklqdq.enc().op),
+        ("punpckhbw", true, Ty::I8, Packed::Punpckhbw.enc().op),
         ("punpckhwd", true, Ty::I16, 0x69),
         ("punpckhdq", true, Ty::I32, 0x6a),
         ("punpckhqdq", true, Ty::I64, 0x6d),

@@ -873,31 +873,18 @@ impl Emit for Asm {
     }
 
     fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm) {
-        let (pre, code) = op.encoding();
-
-        self.sse(pre, false, code, dst.0, Rm::Reg(src.0));
+        self.sse_row(op.enc(), false, dst.0, Rm::Reg(src.0));
     }
 
     fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
-        let (pre, code) = match op {
-            PackedImm::Pshufd => (0x66, 0x70),
-            PackedImm::Cmpps => (0, 0xc2),
-            PackedImm::Cmppd => (0x66, 0xc2),
-        };
-
-        self.sse(pre, false, code, dst.0, Rm::Reg(src.0));
+        self.sse_row(op.enc(), false, dst.0, Rm::Reg(src.0));
         self.buf.put_u8(imm);
     }
 
     fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
-        let (code, digit) = match op {
-            PackedShift::Psllw => (0x71, 6),
-            PackedShift::Psrlw => (0x71, 2),
-            PackedShift::Psllq => (0x73, 6),
-            PackedShift::Psrlq => (0x73, 2),
-        };
+        let enc = op.enc();
 
-        self.sse(0x66, false, code, digit, Rm::Reg(dst.0));
+        self.sse_row(enc, false, enc.ext, Rm::Reg(dst.0));
         self.buf.put_u8(count);
     }
 

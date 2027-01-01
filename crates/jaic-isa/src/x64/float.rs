@@ -6,7 +6,7 @@ use super::row::Pp::{F2, F3, Np, P66};
 use super::row::{Enc, Pp};
 use crate::Prec;
 
-const fn with(pp: Pp, mut enc: Enc) -> Enc {
+pub(super) const fn with(pp: Pp, mut enc: Enc) -> Enc {
     enc.pp = pp;
     enc
 }

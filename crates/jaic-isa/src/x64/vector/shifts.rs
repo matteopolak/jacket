@@ -1,4 +1,5 @@
 //! Shifts and rotates.
+use super::super::packed::PackedShift;
 use super::super::row::Layout::Vm;
 use super::super::row::Map::{M0F, M38};
 use super::super::row::Pp::P66;
@@ -9,12 +10,40 @@ use super::{LANES, Rows, byte_word, evex, lane_w, sse, vex};
 pub(super) fn shifts(r: &mut Rows) {
     // By the low qword of a register or memory, and by an immediate (`/digit`).
     for (name, kind, ty, op, group, digit) in [
-        ("psllw", Shift::Left, Ty::I16, 0xf1, 0x71, 6),
+        (
+            "psllw",
+            Shift::Left,
+            Ty::I16,
+            0xf1,
+            PackedShift::Psllw.enc().op,
+            PackedShift::Psllw.enc().ext,
+        ),
         ("pslld", Shift::Left, Ty::I32, 0xf2, 0x72, 6),
-        ("psllq", Shift::Left, Ty::I64, 0xf3, 0x73, 6),
-        ("psrlw", Shift::Logical, Ty::I16, 0xd1, 0x71, 2),
+        (
+            "psllq",
+            Shift::Left,
+            Ty::I64,
+            0xf3,
+            PackedShift::Psllq.enc().op,
+            PackedShift::Psllq.enc().ext,
+        ),
+        (
+            "psrlw",
+            Shift::Logical,
+            Ty::I16,
+            0xd1,
+            PackedShift::Psrlw.enc().op,
+            PackedShift::Psrlw.enc().ext,
+        ),
         ("psrld", Shift::Logical, Ty::I32, 0xd2, 0x72, 2),
-        ("psrlq", Shift::Logical, Ty::I64, 0xd3, 0x73, 2),
+        (
+            "psrlq",
+            Shift::Logical,
+            Ty::I64,
+            0xd3,
+            PackedShift::Psrlq.enc().op,
+            PackedShift::Psrlq.enc().ext,
+        ),
         ("psraw", Shift::Arith, Ty::I16, 0xe1, 0x71, 4),
         ("psrad", Shift::Arith, Ty::I32, 0xe2, 0x72, 4),
     ] {

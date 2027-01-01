@@ -1,18 +1,24 @@
 //! Integer lane arithmetic and tests.
+use super::super::packed::Packed;
 use super::super::row::Map;
 use super::super::row::Map::{M0F, M3A, M38};
 use super::super::row::Pp::{F2, P66};
 use super::super::row::W::{W0, W1};
 use super::super::sem::{B2, Lane, Ty, VOp};
-use super::{LANES, Rows, byte_word, evex, lane_w, sse};
+use super::{LANES, Rows, byte_word, code, evex, lane_w, sse};
+
+/// The entry of a size family that the code generator's instruction defines.
+const fn sse2(op: Packed) -> (Option<&'static str>, Map, u8) {
+    (Some("SSE2"), op.enc().map, op.enc().op)
+}
 
 pub(super) fn integer_math(r: &mut Rows) {
     // Bitwise: the legacy and VEX forms, then the AVX-512 ones by lane size.
     for (name, lane, op) in [
-        ("pand", Lane::And, 0xdb),
-        ("pandn", Lane::AndNot, 0xdf),
-        ("por", Lane::Or, 0xeb),
-        ("pxor", Lane::Xor, 0xef),
+        ("pand", Lane::And, Packed::Pand.enc().op),
+        ("pandn", Lane::AndNot, Packed::Pandn.enc().op),
+        ("por", Lane::Or, Packed::Por.enc().op),
+        ("pxor", Lane::Xor, Packed::Pxor.enc().op),
     ] {
         let kind = VOp::Lanes(lane, Ty::I64, false);
 
@@ -34,7 +40,7 @@ pub(super) fn integer_math(r: &mut Rows) {
     r.add(
         "pmullw",
         VOp::Lanes(Lane::Mul, Ty::I16, false),
-        sse("SSE2", true, (P66, M0F, 0xd5)).wide("AVX512BW", W0),
+        sse("SSE2", true, code(Packed::Pmullw.enc())).wide("AVX512BW", W0),
     );
     r.add(
         "pmulld",
@@ -54,29 +60,29 @@ pub(super) fn integer_math(r: &mut Rows) {
             "padd",
             Lane::Add,
             [
-                (Some("SSE2"), M0F, 0xfc),
-                (Some("SSE2"), M0F, 0xfd),
-                (Some("SSE2"), M0F, 0xfe),
-                (Some("SSE2"), M0F, 0xd4),
+                sse2(Packed::Paddb),
+                sse2(Packed::Paddw),
+                sse2(Packed::Paddd),
+                sse2(Packed::Paddq),
             ],
         ),
         (
             "psub",
             Lane::Sub,
             [
-                (Some("SSE2"), M0F, 0xf8),
-                (Some("SSE2"), M0F, 0xf9),
-                (Some("SSE2"), M0F, 0xfa),
-                (Some("SSE2"), M0F, 0xfb),
+                sse2(Packed::Psubb),
+                sse2(Packed::Psubw),
+                sse2(Packed::Psubd),
+                sse2(Packed::Psubq),
             ],
         ),
         (
             "pcmpeq",
             Lane::CmpEq,
             [
-                (Some("SSE2"), M0F, 0x74),
-                (Some("SSE2"), M0F, 0x75),
-                (Some("SSE2"), M0F, 0x76),
+                sse2(Packed::Pcmpeqb),
+                sse2(Packed::Pcmpeqw),
+                sse2(Packed::Pcmpeqd),
                 (Some("SSE4_1"), M38, 0x29),
             ],
         ),
@@ -84,9 +90,9 @@ pub(super) fn integer_math(r: &mut Rows) {
             "pcmpgt",
             Lane::CmpGt,
             [
-                (Some("SSE2"), M0F, 0x64),
-                (Some("SSE2"), M0F, 0x65),
-                (Some("SSE2"), M0F, 0x66),
+                sse2(Packed::Pcmpgtb),
+                sse2(Packed::Pcmpgtw),
+                sse2(Packed::Pcmpgtd),
                 (Some("SSE4_2"), M38, 0x37),
             ],
         ),
@@ -95,7 +101,7 @@ pub(super) fn integer_math(r: &mut Rows) {
             Lane::MinS,
             [
                 (Some("SSE4_1"), M38, 0x38),
-                (Some("SSE2"), M0F, 0xea),
+                sse2(Packed::Pminsw),
                 (Some("SSE4_1"), M38, 0x39),
                 (None, M38, 0x39),
             ],
@@ -105,7 +111,7 @@ pub(super) fn integer_math(r: &mut Rows) {
             Lane::MaxS,
             [
                 (Some("SSE4_1"), M38, 0x3c),
-                (Some("SSE2"), M0F, 0xee),
+                sse2(Packed::Pmaxsw),
                 (Some("SSE4_1"), M38, 0x3d),
                 (None, M38, 0x3d),
             ],
@@ -114,7 +120,7 @@ pub(super) fn integer_math(r: &mut Rows) {
             "pminu",
             Lane::MinU,
             [
-                (Some("SSE2"), M0F, 0xda),
+                sse2(Packed::Pminub),
                 (Some("SSE4_1"), M38, 0x3a),
                 (Some("SSE4_1"), M38, 0x3b),
                 (None, M38, 0x3b),
@@ -124,7 +130,7 @@ pub(super) fn integer_math(r: &mut Rows) {
             "pmaxu",
             Lane::MaxU,
             [
-                (Some("SSE2"), M0F, 0xde),
+                sse2(Packed::Pmaxub),
                 (Some("SSE4_1"), M38, 0x3e),
                 (Some("SSE4_1"), M38, 0x3f),
                 (None, M38, 0x3f),
@@ -164,7 +170,7 @@ fn named_binary(r: &mut Rows) {
     for (name, b, ty, op) in [
         ("paddsb", B2::AddSatS, Ty::I8, 0xec),
         ("paddsw", B2::AddSatS, Ty::I16, 0xed),
-        ("paddusb", B2::AddSatU, Ty::I8, 0xdc),
+        ("paddusb", B2::AddSatU, Ty::I8, Packed::Paddusb.enc().op),
         ("paddusw", B2::AddSatU, Ty::I16, 0xdd),
         ("psubsb", B2::SubSatS, Ty::I8, 0xe8),
         ("psubsw", B2::SubSatS, Ty::I16, 0xe9),
@@ -206,7 +212,14 @@ fn named_binary(r: &mut Rows) {
     }
 
     for (name, kind, feature, map, op, w) in [
-        ("pmuludq", VOp::MulEven(false), "SSE2", M0F, 0xf4, W1),
+        (
+            "pmuludq",
+            VOp::MulEven(false),
+            "SSE2",
+            M0F,
+            Packed::Pmuludq.enc().op,
+            W1,
+        ),
         ("pmuldq", VOp::MulEven(true), "SSE4_1", M38, 0x28, W1),
         ("pmaddwd", VOp::Pmaddwd, "SSE2", M0F, 0xf5, W0),
         ("pmaddubsw", VOp::Pmaddubsw, "SSSE3", M38, 0x04, W0),

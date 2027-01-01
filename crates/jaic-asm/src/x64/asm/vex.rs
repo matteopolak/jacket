@@ -1,9 +1,10 @@
 //! The VEX-encoded (AVX and AVX2) instructions of [`super::Asm`].
 
+use jaic_isa::x64::{self as isa, Enc, Map};
 use jaic_object::RelocKind;
 
 use super::modrm::{modrm_mem, put_short};
-use super::{Asm, Rm};
+use super::{Asm, Rm, prefix};
 use crate::x64::{Base, Gpr, Mem, Packed, PackedImm, PackedShift, Size, Xmm};
 
 impl Asm {
@@ -75,16 +76,27 @@ impl Asm {
         self.buf.put_first(&out, n);
     }
 
-    pub(super) fn vex_ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm) {
-        let (pre, code) = op.encoding();
+    /// The 256-bit VEX form of a row; `vvvv` is the other source, 0 when there is none.
+    fn vex_row(&mut self, enc: Enc, reg: u8, vvvv: u8, rm: Rm<'_>) {
+        let map = match enc.map {
+            Map::M38 => 2,
+            _ => 1,
+        };
 
+        self.vex(map, prefix(enc), false, true, enc.op, reg, vvvv, rm);
+    }
+
+    pub(super) fn vex_ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm) {
         if op == Packed::Movdqa {
             // As `llvm-mc` does: the store opcode puts a high source in `R`, which the two-byte
             // prefix holds.
             if src.0 >= 8 && dst.0 < 8 {
-                self.vex(1, pre, false, true, 0x7f, src.0, 0, Rm::Reg(dst.0));
+                let mut store = op.enc();
+
+                store.op = 0x7f;
+                self.vex_row(store, src.0, 0, Rm::Reg(dst.0));
             } else {
-                self.vex(1, pre, false, true, code, dst.0, 0, Rm::Reg(src.0));
+                self.vex_row(op.enc(), dst.0, 0, Rm::Reg(src.0));
             }
 
             return;
@@ -97,14 +109,13 @@ impl Asm {
             (dst.0, src.0)
         };
 
-        self.vex(1, pre, false, true, code, dst.0, first, Rm::Reg(second));
+        self.vex_row(op.enc(), dst.0, first, Rm::Reg(second));
     }
 
     pub(super) fn vex_ypacked_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
-        let (pre, code, first) = match op {
-            PackedImm::Pshufd => (0x66, 0x70, 0),
-            PackedImm::Cmpps => (0, 0xc2, dst.0),
-            PackedImm::Cmppd => (0x66, 0xc2, dst.0),
+        let first = match op {
+            PackedImm::Pshufd => 0,
+            PackedImm::Cmpps | PackedImm::Cmppd => dst.0,
         };
 
         // `==` and `!=` (and their ordered counterparts) give the same lanes either way round.
@@ -115,64 +126,53 @@ impl Asm {
                 (first, src.0)
             };
 
-        self.vex(1, pre, false, true, code, dst.0, first, Rm::Reg(second));
+        self.vex_row(op.enc(), dst.0, first, Rm::Reg(second));
         self.buf.put_u8(imm);
     }
 
     pub(super) fn vex_ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
-        let (code, digit) = match op {
-            PackedShift::Psllw => (0x71, 6),
-            PackedShift::Psrlw => (0x71, 2),
-            PackedShift::Psllq => (0x73, 6),
-            PackedShift::Psrlq => (0x73, 2),
-        };
+        let enc = op.enc();
 
-        self.vex(1, 0x66, false, true, code, digit, dst.0, Rm::Reg(dst.0));
+        self.vex_row(enc, enc.ext, dst.0, Rm::Reg(dst.0));
         self.buf.put_u8(count);
     }
 
     pub(super) fn vex_ymovdqu_rm(&mut self, dst: Xmm, src: &Mem) {
-        self.vex(1, 0xf3, false, true, 0x6f, dst.0, 0, Rm::Mem(src));
+        self.vex_row(isa::MOVDQU_RM, dst.0, 0, Rm::Mem(src));
     }
 
     pub(super) fn vex_ymovdqu_mr(&mut self, dst: &Mem, src: Xmm) {
-        self.vex(1, 0xf3, false, true, 0x7f, src.0, 0, Rm::Mem(dst));
+        self.vex_row(isa::MOVDQU_MR, src.0, 0, Rm::Mem(dst));
     }
 
     pub(super) fn vex_ybroadcast(&mut self, size: Size, dst: Xmm, src: Xmm) {
-        let code = match size {
-            Size::B1 => 0x78,
-            Size::B2 => 0x79,
-            Size::B4 => 0x58,
-            Size::B8 => 0x59,
+        let lane = match size {
+            Size::B1 => 1,
+            Size::B2 => 2,
+            Size::B4 => 4,
+            Size::B8 => 8,
         };
 
-        self.vex(2, 0x66, false, true, code, dst.0, 0, Rm::Reg(src.0));
+        self.vex_row(isa::broadcast(lane), dst.0, 0, Rm::Reg(src.0));
     }
 
     pub(super) fn vex_ybroadcast16(&mut self, dst: Xmm, src: &Mem) {
-        self.vex(2, 0x66, false, true, 0x5a, dst.0, 0, Rm::Mem(src));
+        self.vex_row(isa::VEX_BROADCASTI128, dst.0, 0, Rm::Mem(src));
     }
 
     pub(super) fn vex_yshufb(&mut self, dst: Xmm, order: Xmm) {
-        self.vex(2, 0x66, false, true, 0x00, dst.0, dst.0, Rm::Reg(order.0));
+        self.vex_row(isa::VEX_PSHUFB, dst.0, dst.0, Rm::Reg(order.0));
     }
 
     pub(super) fn vex_ypmovmskb(&mut self, dst: Gpr, src: Xmm) {
-        self.vex(1, 0x66, false, true, 0xd7, dst.0, 0, Rm::Reg(src.0));
+        self.vex_row(isa::PMOVMSKB, dst.0, 0, Rm::Reg(src.0));
     }
 
     pub(super) fn vex_vmov_from_gpr(&mut self, size: Size, dst: Xmm, src: Gpr) {
-        self.vex(
-            1,
-            0x66,
-            size == Size::B8,
-            false,
-            0x6e,
-            dst.0,
-            0,
-            Rm::Reg(src.0),
-        );
+        let enc = isa::MOVD_FROM_GPR;
+        let w = size == Size::B8;
+
+        self.vex(1, prefix(enc), w, false, enc.op, dst.0, 0, Rm::Reg(src.0));
     }
 
     pub(super) fn vex_vzeroupper(&mut self) {

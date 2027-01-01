@@ -12,11 +12,12 @@
 //! (`minps` gives its second operand for a NaN or two zeros, as that does), and a comparison
 //! gives lanes of all ones or zeros, where only `!=` holds for a NaN. Every operand is read
 //! before the result is written: a vector of more than one piece is put together on the stack.
-use jaic::ir::{LaneKind, LaneOp, LaneSpec, Val};
+use jaic::ir::{LaneKind, LaneSpec, Val};
 use jaic_asm::Prec;
 use jaic_asm::x64::{Alu, Emit, Gpr, Mem, Packed, PackedImm, PackedShift, Size, Xmm};
 
 use super::lower::{X64Lower, plus, xmm};
+use super::select::{self, Lanes};
 use crate::func::cx::FuncCx;
 use crate::func::lower::TargetLower;
 use crate::reg::RegClass;
@@ -32,10 +33,6 @@ struct Regs {
     t: Xmm,
     s: Xmm,
     u: Xmm,
-}
-
-fn pick(spec: LaneSpec, ops: [Packed; 4]) -> Packed {
-    ops[spec.size.trailing_zeros() as usize]
 }
 
 impl<E: Emit> X64Lower<'_, E> {
@@ -84,9 +81,7 @@ impl<E: Emit> X64Lower<'_, E> {
                 _ => self.p(Packed::Movdqa, regs.x, regs.y),
             }
 
-            if spec.op != LaneOp::Splat {
-                self.lanes(spec, regs, first.as_ref(), width);
-            }
+            self.lanes(spec, regs, first.as_ref(), width);
 
             let out = if staged {
                 Mem::base(Gpr::RSP, at)
@@ -240,7 +235,7 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
-    /// `x` becomes `x op y`. `first` is where `x` was loaded from.
+    /// `x` becomes `x op y`, as [`select::lanes`] says. `first` is where `x` was loaded from.
     fn lanes(&mut self, spec: LaneSpec, r: Regs, first: Option<&Mem>, width: usize) {
         let Regs {
             x,
@@ -249,66 +244,42 @@ impl<E: Emit> X64Lower<'_, E> {
             ..
         } = r;
 
-        if spec.kind == LaneKind::Float {
-            return self.float_lanes(spec, r);
-        }
-
-        match spec.op {
-            LaneOp::Add => self.p(
-                pick(
-                    spec,
-                    [Packed::Paddb, Packed::Paddw, Packed::Paddd, Packed::Paddq],
-                ),
-                x,
-                y,
-            ),
-            LaneOp::Sub => self.p(
-                pick(
-                    spec,
-                    [Packed::Psubb, Packed::Psubw, Packed::Psubd, Packed::Psubq],
-                ),
-                x,
-                y,
-            ),
-            LaneOp::Mul => self.multiply(spec, r),
-            LaneOp::And => self.p(Packed::Pand, x, y),
-            LaneOp::Or => self.p(Packed::Por, x, y),
-            LaneOp::Xor => self.p(Packed::Pxor, x, y),
-            LaneOp::Not => self.not(x, t),
-            LaneOp::Eq => self.equal(spec, r),
-            LaneOp::Ne => {
-                self.equal(spec, r);
+        match select::lanes(spec) {
+            Lanes::Splat => {}
+            Lanes::Packed(op) => self.p(op, x, y),
+            Lanes::FloatCompare(op, predicate) => self.pi(op, x, y, predicate),
+            Lanes::FloatCompareSwapped(op, predicate) => {
+                self.p(Packed::Movdqa, t, y);
+                self.pi(op, t, x, predicate);
+                self.p(Packed::Movdqa, x, t);
+            }
+            Lanes::Not => self.not(x, t),
+            Lanes::NotEqual(equal) => {
+                self.p(equal, x, y);
                 self.not(x, t);
             }
-            LaneOp::Gt => self.greater(spec, r, false),
-            LaneOp::Lt => self.greater(spec, r, true),
-            // `a >= b` is not `b > a`, and `a <= b` is not `a > b`.
-            LaneOp::Ge => {
-                self.greater(spec, r, true);
-                self.not(x, t);
-            }
-            LaneOp::Le => {
-                self.greater(spec, r, false);
-                self.not(x, t);
-            }
-            LaneOp::Min | LaneOp::Max => {
-                let min = spec.op == LaneOp::Min;
-                let native = match (spec.size, spec.kind) {
-                    (1, LaneKind::Unsigned) => Some((Packed::Pminub, Packed::Pmaxub)),
-                    (2, LaneKind::Signed) => Some((Packed::Pminsw, Packed::Pmaxsw)),
-                    _ => None,
-                };
+            Lanes::EqualQwords {
+                negate,
+            } => {
+                self.equal_qwords(r);
 
-                if let Some((low, high)) = native {
-                    let op = if min {
-                        low
-                    } else {
-                        high
-                    };
-
-                    return self.p(op, x, y);
+                if negate {
+                    self.not(x, t);
                 }
+            }
+            Lanes::Greater {
+                swapped,
+                negate,
+            } => {
+                self.greater(spec, r, swapped);
 
+                if negate {
+                    self.not(x, t);
+                }
+            }
+            Lanes::Pick {
+                min,
+            } => {
                 // Where `a` is the one (`a < b` or `a > b`), then `a` there and `b` elsewhere.
                 self.greater(spec, r, min);
 
@@ -320,56 +291,10 @@ impl<E: Emit> X64Lower<'_, E> {
                 self.p(Packed::Pandn, x, y);
                 self.p(Packed::Por, x, t);
             }
-            LaneOp::Splat | LaneOp::ToBits | LaneOp::ReduceOr | LaneOp::ReduceAnd => {
-                unreachable!("not an operation of two vectors")
-            }
-        }
-    }
-
-    fn float_lanes(&mut self, spec: LaneSpec, r: Regs) {
-        let Regs {
-            x,
-            y,
-            t,
-            ..
-        } = r;
-        let double = spec.size == 8;
-        let op = |single, wide| {
-            if double {
-                wide
-            } else {
-                single
-            }
-        };
-        let compare = if double {
-            PackedImm::Cmppd
-        } else {
-            PackedImm::Cmpps
-        };
-
-        match spec.op {
-            LaneOp::Add => self.p(op(Packed::Addps, Packed::Addpd), x, y),
-            LaneOp::Sub => self.p(op(Packed::Subps, Packed::Subpd), x, y),
-            LaneOp::Mul => self.p(op(Packed::Mulps, Packed::Mulpd), x, y),
-            LaneOp::Min => self.p(op(Packed::Minps, Packed::Minpd), x, y),
-            LaneOp::Max => self.p(op(Packed::Maxps, Packed::Maxpd), x, y),
-            LaneOp::Eq => self.pi(compare, x, y, 0),
-            LaneOp::Lt => self.pi(compare, x, y, 1),
-            LaneOp::Le => self.pi(compare, x, y, 2),
-            LaneOp::Ne => self.pi(compare, x, y, 4),
-            // Only `<` and `<=` are there: compare the other way round.
-            LaneOp::Gt | LaneOp::Ge => {
-                let predicate = if spec.op == LaneOp::Gt {
-                    1
-                } else {
-                    2
-                };
-
-                self.p(Packed::Movdqa, t, y);
-                self.pi(compare, t, x, predicate);
-                self.p(Packed::Movdqa, x, t);
-            }
-            _ => unreachable!("not an operation of float lanes"),
+            Lanes::MultiplyBytes => self.multiply_bytes(r),
+            Lanes::MultiplyDwords => self.multiply_dwords(r),
+            Lanes::MultiplyQwords => self.multiply_qwords(r),
+            Lanes::NotElementwise => unreachable!("not an element-wise operation"),
         }
     }
 
@@ -378,7 +303,8 @@ impl<E: Emit> X64Lower<'_, E> {
         self.p(Packed::Pxor, x, t);
     }
 
-    fn equal(&mut self, spec: LaneSpec, r: Regs) {
+    /// Both dwords of a lane equal.
+    fn equal_qwords(&mut self, r: Regs) {
         let Regs {
             x,
             y,
@@ -386,21 +312,6 @@ impl<E: Emit> X64Lower<'_, E> {
             ..
         } = r;
 
-        if spec.size < 8 {
-            let op = pick(
-                spec,
-                [
-                    Packed::Pcmpeqb,
-                    Packed::Pcmpeqw,
-                    Packed::Pcmpeqd,
-                    Packed::Pcmpeqd,
-                ],
-            );
-
-            return self.p(op, x, y);
-        }
-
-        // Both dwords of a lane equal.
         self.p(Packed::Pcmpeqd, x, y);
         self.pi(PackedImm::Pshufd, t, x, 0xb1);
         self.p(Packed::Pand, x, t);
@@ -449,15 +360,7 @@ impl<E: Emit> X64Lower<'_, E> {
         };
 
         if spec.size < 8 {
-            let op = pick(
-                spec,
-                [
-                    Packed::Pcmpgtb,
-                    Packed::Pcmpgtw,
-                    Packed::Pcmpgtd,
-                    Packed::Pcmpgtd,
-                ],
-            );
+            let op = select::greater_than(spec.size);
 
             self.p(op, p, q);
 
@@ -481,7 +384,8 @@ impl<E: Emit> X64Lower<'_, E> {
         self.pi(PackedImm::Pshufd, x, t, 0xf5);
     }
 
-    fn multiply(&mut self, spec: LaneSpec, r: Regs) {
+    /// The even bytes and the odd ones, each in words.
+    fn multiply_bytes(&mut self, r: Regs) {
         let Regs {
             x,
             y,
@@ -490,46 +394,58 @@ impl<E: Emit> X64Lower<'_, E> {
             ..
         } = r;
 
-        match spec.size {
-            // The even bytes and the odd ones, each in words.
-            1 => {
-                self.p(Packed::Movdqa, t, x);
-                self.p(Packed::Pmullw, t, y);
-                self.p(Packed::Movdqa, s, y);
-                self.ps(PackedShift::Psrlw, s, 8);
-                self.ps(PackedShift::Psrlw, x, 8);
-                self.p(Packed::Pmullw, x, s);
-                self.ps(PackedShift::Psllw, x, 8);
-                self.ps(PackedShift::Psllw, t, 8);
-                self.ps(PackedShift::Psrlw, t, 8);
-                self.p(Packed::Por, x, t);
-            }
-            2 => self.p(Packed::Pmullw, x, y),
-            // `pmuludq` multiplies lanes 0 and 2: again for 1 and 3.
-            4 => {
-                self.p(Packed::Movdqa, t, x);
-                self.p(Packed::Pmuludq, t, y);
-                self.pi(PackedImm::Pshufd, x, x, 0xf5);
-                self.pi(PackedImm::Pshufd, s, y, 0xf5);
-                self.p(Packed::Pmuludq, x, s);
-                self.pi(PackedImm::Pshufd, t, t, 0x08);
-                self.pi(PackedImm::Pshufd, x, x, 0x08);
-                self.p(Packed::Punpckldq, t, x);
-                self.p(Packed::Movdqa, x, t);
-            }
-            // The low halves, plus the cross products moved up.
-            _ => {
-                self.p(Packed::Movdqa, t, x);
-                self.ps(PackedShift::Psrlq, t, 32);
-                self.p(Packed::Pmuludq, t, y);
-                self.p(Packed::Movdqa, s, y);
-                self.ps(PackedShift::Psrlq, s, 32);
-                self.p(Packed::Pmuludq, s, x);
-                self.p(Packed::Paddq, t, s);
-                self.ps(PackedShift::Psllq, t, 32);
-                self.p(Packed::Pmuludq, x, y);
-                self.p(Packed::Paddq, x, t);
-            }
-        }
+        self.p(Packed::Movdqa, t, x);
+        self.p(Packed::Pmullw, t, y);
+        self.p(Packed::Movdqa, s, y);
+        self.ps(PackedShift::Psrlw, s, 8);
+        self.ps(PackedShift::Psrlw, x, 8);
+        self.p(Packed::Pmullw, x, s);
+        self.ps(PackedShift::Psllw, x, 8);
+        self.ps(PackedShift::Psllw, t, 8);
+        self.ps(PackedShift::Psrlw, t, 8);
+        self.p(Packed::Por, x, t);
+    }
+
+    /// `pmuludq` multiplies lanes 0 and 2: again for 1 and 3.
+    fn multiply_dwords(&mut self, r: Regs) {
+        let Regs {
+            x,
+            y,
+            t,
+            s,
+            ..
+        } = r;
+
+        self.p(Packed::Movdqa, t, x);
+        self.p(Packed::Pmuludq, t, y);
+        self.pi(PackedImm::Pshufd, x, x, 0xf5);
+        self.pi(PackedImm::Pshufd, s, y, 0xf5);
+        self.p(Packed::Pmuludq, x, s);
+        self.pi(PackedImm::Pshufd, t, t, 0x08);
+        self.pi(PackedImm::Pshufd, x, x, 0x08);
+        self.p(Packed::Punpckldq, t, x);
+        self.p(Packed::Movdqa, x, t);
+    }
+
+    /// The low halves, plus the cross products moved up.
+    fn multiply_qwords(&mut self, r: Regs) {
+        let Regs {
+            x,
+            y,
+            t,
+            s,
+            ..
+        } = r;
+
+        self.p(Packed::Movdqa, t, x);
+        self.ps(PackedShift::Psrlq, t, 32);
+        self.p(Packed::Pmuludq, t, y);
+        self.p(Packed::Movdqa, s, y);
+        self.ps(PackedShift::Psrlq, s, 32);
+        self.p(Packed::Pmuludq, s, x);
+        self.p(Packed::Paddq, t, s);
+        self.ps(PackedShift::Psllq, t, 32);
+        self.p(Packed::Pmuludq, x, y);
+        self.p(Packed::Paddq, x, t);
     }
 }

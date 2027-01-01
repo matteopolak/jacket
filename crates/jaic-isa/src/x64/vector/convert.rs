@@ -1,5 +1,6 @@
 //! Conversions, widening, narrowing and packing.
 use super::super::float::{convert as convert_scalar, float_to_int, int_to_float};
+use super::super::packed::Packed;
 use super::super::row::Layout::Mr;
 use super::super::row::Map::{M0F, M3A, M38};
 use super::super::row::Pp;
@@ -330,7 +331,14 @@ fn widen_narrow(r: &mut Rows) {
     for (name, from, unsigned, feature, map, op) in [
         ("packsswb", Ty::I16, false, "SSE2", M0F, 0x63),
         ("packssdw", Ty::I32, false, "SSE2", M0F, 0x6b),
-        ("packuswb", Ty::I16, true, "SSE2", M0F, 0x67),
+        (
+            "packuswb",
+            Ty::I16,
+            true,
+            "SSE2",
+            M0F,
+            Packed::Packuswb.enc().op,
+        ),
         ("packusdw", Ty::I32, true, "SSE4_1", M38, 0x2b),
     ] {
         r.add(

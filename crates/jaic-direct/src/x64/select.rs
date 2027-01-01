@@ -1,7 +1,7 @@
 //! Which x86-64 instruction each IR operation is. Only what is not a one-to-one choice is
 //! written out as code ([`super::ops`]): division, shifts by a register, conversions.
-use jaic::ir::{BinOp, CmpOp, MathOp, UnOp};
-use jaic_asm::x64::{Alu, Cond, FArith, Shift, UnaryOp};
+use jaic::ir::{BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, UnOp};
+use jaic_asm::x64::{Alu, Cond, FArith, Packed, PackedImm, Shift, UnaryOp};
 
 use crate::select::Divide;
 use crate::symbols::Helper;
@@ -153,5 +153,185 @@ pub(super) const fn math(op: MathOp) -> Math {
         MathOp::RoundAway => Math::Call(Helper::Round, Helper::RoundF),
         MathOp::RoundEven => Math::Call(Helper::Nearbyint, Helper::NearbyintF),
         MathOp::Fma => Math::Call(Helper::Fma, Helper::FmaF),
+    }
+}
+
+/// How one piece of an element-wise vector operation is done: `x = x op y`, with SSE2 (or the
+/// same sequence on `ymm` registers).
+#[derive(Clone, Copy)]
+pub(super) enum Lanes {
+    /// `x` is already the broadcast scalar.
+    Splat,
+    /// One instruction.
+    Packed(Packed),
+    /// `cmpps` or `cmppd` with this predicate.
+    FloatCompare(PackedImm, u8),
+    /// A sequence: the compare with its operands the other way round.
+    FloatCompareSwapped(PackedImm, u8),
+    /// A sequence: every bit flipped.
+    Not,
+    /// A sequence: the instruction that compares for equality, then [`Lanes::Not`].
+    NotEqual(Packed),
+    /// A sequence for 64-bit lanes, which SSE2 cannot compare whole: `==` or, negated, `!=`.
+    EqualQwords {
+        negate: bool,
+    },
+    /// A sequence: `x > y`, or `y > x` when `swapped`, which `negate` turns into `<=` or `>=`.
+    Greater {
+        swapped: bool,
+        negate: bool,
+    },
+    /// A sequence: `x` where it is the smaller (`min`) or the larger, else `y`.
+    Pick {
+        min: bool,
+    },
+    /// A sequence: there is no `pmull` of bytes.
+    MultiplyBytes,
+    /// A sequence: `pmuludq` does the even lanes, so once more for the odd ones.
+    MultiplyDwords,
+    /// A sequence: the low halves and the cross products.
+    MultiplyQwords,
+    /// A reduction or `to_bits`: no [`Inst::Vector`](jaic::ir::Inst::Vector) has one.
+    NotElementwise,
+}
+
+/// The signed greater-than compare of lanes of `size` bytes; 64-bit lanes are put together from
+/// the 32-bit one.
+pub(super) const fn greater_than(size: u8) -> Packed {
+    match size {
+        1 => Packed::Pcmpgtb,
+        2 => Packed::Pcmpgtw,
+        _ => Packed::Pcmpgtd,
+    }
+}
+
+/// The integer instruction of `add` or `sub` for lanes of `size` bytes.
+const fn by_size(size: u8, ops: [Packed; 4]) -> Lanes {
+    Lanes::Packed(ops[size.trailing_zeros() as usize])
+}
+
+/// The instruction of float lanes, `ps` or `pd`.
+const fn float_of(size: u8, single: Packed, double: Packed) -> Lanes {
+    Lanes::Packed(if size == 8 {
+        double
+    } else {
+        single
+    })
+}
+
+const fn float_compare(size: u8, predicate: u8, swapped: bool) -> Lanes {
+    let op = if size == 8 {
+        PackedImm::Cmppd
+    } else {
+        PackedImm::Cmpps
+    };
+
+    if swapped {
+        Lanes::FloatCompareSwapped(op, predicate)
+    } else {
+        Lanes::FloatCompare(op, predicate)
+    }
+}
+
+const fn float_lanes(op: LaneOp, size: u8) -> Lanes {
+    match op {
+        LaneOp::Splat => Lanes::Splat,
+        LaneOp::Add => float_of(size, Packed::Addps, Packed::Addpd),
+        LaneOp::Sub => float_of(size, Packed::Subps, Packed::Subpd),
+        LaneOp::Mul => float_of(size, Packed::Mulps, Packed::Mulpd),
+        LaneOp::Min => float_of(size, Packed::Minps, Packed::Minpd),
+        LaneOp::Max => float_of(size, Packed::Maxps, Packed::Maxpd),
+        LaneOp::Eq => float_compare(size, 0, false),
+        LaneOp::Lt => float_compare(size, 1, false),
+        LaneOp::Le => float_compare(size, 2, false),
+        LaneOp::Ne => float_compare(size, 4, false),
+        // Only `<` and `<=` are there.
+        LaneOp::Gt => float_compare(size, 1, true),
+        LaneOp::Ge => float_compare(size, 2, true),
+        // Masks are integer lanes.
+        LaneOp::And => Lanes::Packed(Packed::Pand),
+        LaneOp::Or => Lanes::Packed(Packed::Por),
+        LaneOp::Xor => Lanes::Packed(Packed::Pxor),
+        LaneOp::Not => Lanes::Not,
+        LaneOp::ToBits | LaneOp::ReduceOr | LaneOp::ReduceAnd => Lanes::NotElementwise,
+    }
+}
+
+const fn int_lanes(op: LaneOp, size: u8, signed: bool) -> Lanes {
+    let equal = match size {
+        1 => Packed::Pcmpeqb,
+        2 => Packed::Pcmpeqw,
+        _ => Packed::Pcmpeqd,
+    };
+
+    match op {
+        LaneOp::Splat => Lanes::Splat,
+        LaneOp::Add => by_size(
+            size,
+            [Packed::Paddb, Packed::Paddw, Packed::Paddd, Packed::Paddq],
+        ),
+        LaneOp::Sub => by_size(
+            size,
+            [Packed::Psubb, Packed::Psubw, Packed::Psubd, Packed::Psubq],
+        ),
+        LaneOp::Mul => match size {
+            1 => Lanes::MultiplyBytes,
+            2 => Lanes::Packed(Packed::Pmullw),
+            4 => Lanes::MultiplyDwords,
+            _ => Lanes::MultiplyQwords,
+        },
+        LaneOp::And => Lanes::Packed(Packed::Pand),
+        LaneOp::Or => Lanes::Packed(Packed::Por),
+        LaneOp::Xor => Lanes::Packed(Packed::Pxor),
+        LaneOp::Not => Lanes::Not,
+        LaneOp::Eq if size == 8 => Lanes::EqualQwords {
+            negate: false,
+        },
+        LaneOp::Eq => Lanes::Packed(equal),
+        LaneOp::Ne if size == 8 => Lanes::EqualQwords {
+            negate: true,
+        },
+        LaneOp::Ne => Lanes::NotEqual(equal),
+        LaneOp::Gt => Lanes::Greater {
+            swapped: false,
+            negate: false,
+        },
+        LaneOp::Lt => Lanes::Greater {
+            swapped: true,
+            negate: false,
+        },
+        // `a >= b` is not `b > a`, and `a <= b` is not `a > b`.
+        LaneOp::Ge => Lanes::Greater {
+            swapped: true,
+            negate: true,
+        },
+        LaneOp::Le => Lanes::Greater {
+            swapped: false,
+            negate: true,
+        },
+        // SSE2 has these for unsigned bytes and signed words only.
+        LaneOp::Min => match (size, signed) {
+            (1, false) => Lanes::Packed(Packed::Pminub),
+            (2, true) => Lanes::Packed(Packed::Pminsw),
+            _ => Lanes::Pick {
+                min: true,
+            },
+        },
+        LaneOp::Max => match (size, signed) {
+            (1, false) => Lanes::Packed(Packed::Pmaxub),
+            (2, true) => Lanes::Packed(Packed::Pmaxsw),
+            _ => Lanes::Pick {
+                min: false,
+            },
+        },
+        LaneOp::ToBits | LaneOp::ReduceOr | LaneOp::ReduceAnd => Lanes::NotElementwise,
+    }
+}
+
+pub(super) const fn lanes(spec: LaneSpec) -> Lanes {
+    match spec.kind {
+        LaneKind::Float => float_lanes(spec.op, spec.size),
+        LaneKind::Signed => int_lanes(spec.op, spec.size, true),
+        LaneKind::Unsigned => int_lanes(spec.op, spec.size, false),
     }
 }
