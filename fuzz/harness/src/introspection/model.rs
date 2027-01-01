@@ -38,6 +38,8 @@ pub enum Expect {
     /// A pointer to this node, which is compared field by field.
     Node(Id),
     /// A list of these nodes, in order.
+    /// The type of one entry of a list of nodes.
+    TypeAt(usize, &'static str),
     Nodes(Vec<Id>),
     /// A pointer to the record of a node that is compared where it is written.
     Same(Id),
@@ -52,8 +54,7 @@ pub enum Expect {
 /// How closely a node's position is decided by the contract and the spec.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Place {
-    /// The text the node was written as. A closing `;` and, around a parenthesized operand, the
-    /// parentheses may or may not be counted.
+    /// The text the node was written as: without a closing `;` or the node's own parentheses.
     Written,
     /// A `struct` or `enum` body: it starts on its first line no later than its `{`, and ends
     /// where written or after the notes that follow.
@@ -130,15 +131,6 @@ impl Tree {
         id
     }
 
-    /// Whether `id` or anything it holds was written in parentheses.
-    pub fn parenthesized(&self, id: Id) -> bool {
-        self.nodes[id].flags & 0x10 != 0
-            || self.nodes[id]
-                .parts
-                .iter()
-                .any(|part| matches!(part, Part::Node(child) if self.parenthesized(*child)))
-    }
-
     /// A node's source text.
     pub fn text(&self, id: Id) -> String {
         self.nodes[id]
@@ -193,7 +185,7 @@ struct Writer {
 }
 
 impl Writer {
-    /// Generated programs are ASCII, so a column is a byte.
+    /// A column counts bytes.
     fn push(&mut self, text: &str) {
         for byte in text.bytes() {
             if byte == b'\n' {

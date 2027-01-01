@@ -1,6 +1,6 @@
 //! Writing blocks and the statements in them.
 
-use super::super::model::{Expect, Id, Part, Place};
+use super::super::model::{Expect, Id, Part};
 use super::{Gen, Ty, Var};
 
 impl Gen<'_> {
@@ -20,6 +20,15 @@ impl Gen<'_> {
         let block = self.block(vars, None, None, indent);
         self.tree.dead -= usize::from(dead);
         block
+    }
+
+    /// An assignment as a branch of `#if`: its block is the statement alone.
+    fn bare_branch(&mut self, dead: bool, vars: &[Var]) -> Option<Id> {
+        self.tree.dead += usize::from(dead);
+        let statement = self.assignment(vars);
+        self.tree.dead -= usize::from(dead);
+        let statement = statement?;
+        Some(self.block_node(vec![statement.into()], vec![statement], Vec::new()))
     }
 
     /// A braced block. `first` is written before the generated statements, and `ret` asks for a
@@ -261,7 +270,19 @@ impl Gen<'_> {
                 self.tree
                     .field(condition, "_s64", Expect::Int(value.into()));
                 self.tree.typed(condition, "bool");
-                let then_block = self.block_if(!value, vars, indent + 1);
+                // The branch may be one statement without braces.
+                let braceless = (self.bytes.below(3) == 2)
+                    .then(|| self.bare_branch(!value, vars))
+                    .flatten();
+                let end = if braceless.is_some() {
+                    "; "
+                } else {
+                    " "
+                };
+                let then_block = match braceless {
+                    Some(block) => block,
+                    None => self.block_if(!value, vars, indent + 1),
+                };
                 let else_block = self.block_if(value, vars, indent + 1);
                 let node = self.tree.add(
                     "Code_If",
@@ -270,7 +291,7 @@ impl Gen<'_> {
                         condition.into(),
                         " ".into(),
                         then_block.into(),
-                        " else ".into(),
+                        format!("{end}else ").into(),
                         else_block.into(),
                     ],
                 );
@@ -281,10 +302,6 @@ impl Gen<'_> {
                     .field(node, "else_block", Expect::Node(else_block));
                 // `IS_STATIC`, and `EVALUATED_AS_TRUE`.
                 self.tree.field(node, "if_flags", Expect::Int(0x4));
-
-                for block in [then_block, else_block] {
-                    self.tree.nodes[block].place = Place::Open;
-                }
                 self.tree
                     .field(node, "static_if_flags", Expect::Int(value.into()));
                 return (node, "\n");
