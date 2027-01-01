@@ -33,7 +33,7 @@
 //! | `Audit` | `ide_check_all` | what the audit reaches outside any other frame |
 //! | `Exits` | `ide_note_never_returns`, after `ide_check_all` and after each edit | the dead code after a call to a procedure that never returns, which depends on every body |
 //!
-//! An instance of a polymorphic struct is keyed by its arguments. When a declaration that is a type argument goes or is made again (`Cli` in `Help(Cli)`), `ide_forget_instances_made_for` takes the instances made for it out of the tables, and the edit retracts `Owner::Layout` of each, so what laying them out recorded is not kept for a type nothing asks about.
+//! An instance of a polymorphic struct is keyed by its arguments. When a declaration that is a type argument goes or is made again (`Cli` in `Help(Cli)`), `ide_forget_instances_made_for` takes the instances made for it out of the tables, and the edit retracts `Owner::Layout` of each, together with the instances only those asked for (`Help(Serve)`, a member of `Help(Cli)`), so what laying them out recorded is not kept for a type nothing asks about.
 //!
 //! Checking a body again declares its constants and writes its lambdas again, as new entities and procedures. `Compiler::ide_recheck_body` takes back the facts of the old ones (`Owner::Entity` of the constants, the lambdas' bodies and signatures) and the next `ide_drop_unused` takes back the instances only they used.
 //!

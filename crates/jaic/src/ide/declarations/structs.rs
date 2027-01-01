@@ -1,6 +1,7 @@
 //! Which structs a declaration made, so an edit finds the ones it makes again.
 use crate::ast;
 use crate::fxhash::{HashMap, HashSet};
+use crate::ide::Owner;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::{Compiler, Value};
 use crate::source::Span;
@@ -79,8 +80,90 @@ impl Compiler {
             }
         }
 
+        for instance in self.ide_instances_asked_only_by(&structs) {
+            for ps in &mut self.ty.poly_structs {
+                ps.instances.retain(|_, &mut t| t != instance);
+            }
+
+            instances.push(instance);
+
+            if let TypeKind::Struct(s) = *self.ty.types.kind(instance) {
+                structs.push(s);
+            }
+        }
+
         self.ide_forget_references_to_members(&instances);
         structs
+    }
+
+    /// The instances that laying out `gone` asked for, directly or through each other, and that
+    /// nothing else asks for (`Help(Serve)`, which only a member of a `Help(Cli)` names): a
+    /// check of the text as it is now does not make them.
+    fn ide_instances_asked_only_by(&mut self, gone: &[StructId]) -> Vec<TypeId> {
+        let mut layouts: HashMap<StructId, TypeId> = HashMap::default();
+
+        for ps in &self.ty.poly_structs {
+            for &t in ps.instances.values() {
+                if let TypeKind::Struct(s) = *self.ty.types.kind(t) {
+                    layouts.insert(s, t);
+                }
+            }
+        }
+
+        let Some(facts) = self.ed.facts() else {
+            return Vec::new();
+        };
+        // What the gone ones asked for, and what those ask for in turn.
+        let mut candidates: Vec<TypeId> = Vec::new();
+        let mut owners: Vec<StructId> = gone.to_vec();
+
+        for at in 0.. {
+            let Some(&s) = owners.get(at) else {
+                break;
+            };
+
+            for t in facts.struct_instances.of(Owner::Layout(s)) {
+                if let TypeKind::Struct(asked) = *self.ty.types.kind(t)
+                    && layouts.contains_key(&asked)
+                    && !gone.contains(&asked)
+                    && !candidates.contains(&t)
+                {
+                    candidates.push(t);
+                    owners.push(asked);
+                }
+            }
+        }
+
+        // One asked from outside them stays, and so does what it asks for.
+        let asked_by =
+            |t: TypeId, by: &dyn Fn(Owner) -> bool| facts.struct_instances.owners_of(&t).any(by);
+        let outside = |owner: Owner| match owner {
+            Owner::Layout(s) => !owners.contains(&s),
+            _ => true,
+        };
+        let mut kept: Vec<TypeId> = candidates
+            .iter()
+            .copied()
+            .filter(|&t| asked_by(t, &outside))
+            .collect();
+
+        for at in 0.. {
+            let Some(&t) = kept.get(at) else {
+                break;
+            };
+            let TypeKind::Struct(s) = *self.ty.types.kind(t) else {
+                continue;
+            };
+
+            for asked in facts.struct_instances.of(Owner::Layout(s)) {
+                if candidates.contains(&asked) && !kept.contains(&asked) {
+                    kept.push(asked);
+                }
+            }
+        }
+
+        candidates.retain(|t| !kept.contains(t));
+        candidates
     }
 
     /// Takes back the references to what the scopes of `types` declare (the parameters and

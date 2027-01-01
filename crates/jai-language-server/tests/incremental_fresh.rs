@@ -1083,3 +1083,22 @@ fn a_struct_removed_and_a_procedure_renamed_leave_the_tokens_of_its_calls() {
         assert_eq!(difference, None, "doc {doc}");
     }
 }
+
+/// `Cli` stops checking when `Client` goes, so nothing makes `Help(Cli)` or the `Help(Serve)`
+/// only its member asked for, and the notes laying that out read are read by nothing.
+#[test]
+fn an_instance_only_a_forgotten_instance_asked_for_is_forgotten_with_it() {
+    let difference = replay_with(
+        "tests/lsp/incremental/nested_help.jai",
+        vec![
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((8, 0), (8, 6), "Gone")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}
