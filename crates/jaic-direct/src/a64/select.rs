@@ -1,7 +1,7 @@
 //! Which arm64 instruction each IR operation is. Only what is not a one-to-one choice is written
 //! out as code: division, shifts and rotates at narrow widths, conversions.
-use jaic::ir::{BinOp, CmpOp, MathOp, UnOp};
-use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Rint, ShiftOp};
+use jaic::ir::{BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, UnOp};
+use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Neon, Rint, ShiftOp};
 
 use crate::select::Divide;
 use crate::symbols::Helper;
@@ -150,5 +150,80 @@ pub(super) const fn math(op: MathOp) -> Math {
         MathOp::Fma => Math::FusedMultiplyAdd,
         MathOp::Sin => Math::Call(Helper::Sin, Helper::SinF),
         MathOp::Cos => Math::Call(Helper::Cos, Helper::CosF),
+    }
+}
+
+/// How one piece of an element-wise vector operation is done: `x = x op y`.
+#[derive(Clone, Copy)]
+pub(super) enum Lanes {
+    /// `y`, the broadcast scalar, copied.
+    Splat,
+    /// One instruction.
+    One(Neon),
+    /// One instruction of the operands the other way round: there is no `<` or `<=`.
+    Swapped(Neon),
+    /// A sequence: the equality compare, then `not`.
+    NotEqual(Neon),
+    /// `mvn`.
+    Not,
+    /// A sequence: `x` where `x > y` (or, `swapped`, where `y > x`), else `y`, through `bsl`.
+    Pick {
+        greater: Neon,
+        swapped: bool,
+    },
+    /// A sequence: there is no 64-bit `mul`, so each lane goes through the general registers.
+    MultiplyQwords,
+    /// A reduction or `to_bits`: no [`Inst::Vector`](jaic::ir::Inst::Vector) has one.
+    NotElementwise,
+}
+
+/// `>` and `>=` for a lane type, and equality.
+const fn compares(kind: LaneKind) -> (Neon, Neon, Neon) {
+    match kind {
+        LaneKind::Float => (Neon::FCmGt, Neon::FCmGe, Neon::FCmEq),
+        LaneKind::Signed => (Neon::CmGt, Neon::CmGe, Neon::CmEq),
+        LaneKind::Unsigned => (Neon::CmHi, Neon::CmHs, Neon::CmEq),
+    }
+}
+
+pub(super) const fn lanes(spec: LaneSpec) -> Lanes {
+    let floating = matches!(spec.kind, LaneKind::Float);
+    let signed = matches!(spec.kind, LaneKind::Signed);
+    let (gt, ge, eq) = compares(spec.kind);
+    // Floats and 64-bit integers pick `min` and `max` by a comparison, as `a < b ? a : b`.
+    let compared = floating || spec.size == 8;
+
+    match spec.op {
+        LaneOp::Splat => Lanes::Splat,
+        LaneOp::Add if floating => Lanes::One(Neon::FAdd),
+        LaneOp::Add => Lanes::One(Neon::Add),
+        LaneOp::Sub if floating => Lanes::One(Neon::FSub),
+        LaneOp::Sub => Lanes::One(Neon::Sub),
+        LaneOp::Mul if floating => Lanes::One(Neon::FMul),
+        LaneOp::Mul if spec.size == 8 => Lanes::MultiplyQwords,
+        LaneOp::Mul => Lanes::One(Neon::Mul),
+        LaneOp::And => Lanes::One(Neon::And),
+        LaneOp::Or => Lanes::One(Neon::Orr),
+        LaneOp::Xor => Lanes::One(Neon::Eor),
+        LaneOp::Not => Lanes::Not,
+        LaneOp::Min if compared => Lanes::Pick {
+            greater: gt,
+            swapped: true,
+        },
+        LaneOp::Max if compared => Lanes::Pick {
+            greater: gt,
+            swapped: false,
+        },
+        LaneOp::Min if signed => Lanes::One(Neon::SMin),
+        LaneOp::Min => Lanes::One(Neon::UMin),
+        LaneOp::Max if signed => Lanes::One(Neon::SMax),
+        LaneOp::Max => Lanes::One(Neon::UMax),
+        LaneOp::Eq => Lanes::One(eq),
+        LaneOp::Ne => Lanes::NotEqual(eq),
+        LaneOp::Gt => Lanes::One(gt),
+        LaneOp::Ge => Lanes::One(ge),
+        LaneOp::Lt => Lanes::Swapped(gt),
+        LaneOp::Le => Lanes::Swapped(ge),
+        LaneOp::ToBits | LaneOp::ReduceOr | LaneOp::ReduceAnd => Lanes::NotElementwise,
     }
 }

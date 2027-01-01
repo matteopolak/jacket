@@ -846,7 +846,7 @@ impl Emit for Text<'_> {
     }
 
     fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr) {
-        let (name, shape) = (op.name(), op.arrangement(lane));
+        let (name, shape) = (op.name(), neon::operands(op, lane));
 
         self.line(format_args!(
             "{name}\tv{}.{shape}, v{}.{shape}, v{}.{shape}",

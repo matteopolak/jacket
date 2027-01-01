@@ -5,10 +5,11 @@
 //! and a comparison gives lanes of all ones or zeros, where only `!=` holds for a NaN. Every
 //! operand is read before the result is written: the results of all pieces wait in registers.
 
-use jaic::ir::{LaneKind, LaneOp, LaneSpec, Val};
+use jaic::ir::{LaneKind, LaneSpec, Val};
 use jaic_asm::a64::{BitmaskOp, Emit, Fpr, Gpr, LogicOp, Neon, ShiftOp, Size, Width};
 
 use super::lower::{A64Lower, S0, S1, fpr, gpr};
+use super::select::{self, Lanes};
 use crate::func::cx::{Addr, AddrBase, FuncCx};
 use crate::reg::RegClass;
 
@@ -101,18 +102,14 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.load_piece(y, b, offset, width);
             }
 
-            if spec.op == LaneOp::Splat {
-                self.e.neon(Neon::Orr, 1, x, y, y);
-            } else {
-                self.lanes(
-                    spec,
-                    Regs {
-                        x,
-                        y,
-                        t,
-                    },
-                );
-            }
+            self.lanes(
+                spec,
+                Regs {
+                    x,
+                    y,
+                    t,
+                },
+            );
 
             done.push((x, offset, width));
         }
@@ -122,7 +119,7 @@ impl<E: Emit> A64Lower<'_, E> {
         }
     }
 
-    /// `x = x op y`.
+    /// `x = x op y`, as [`select::lanes`] says.
     fn lanes(&mut self, spec: LaneSpec, regs: Regs) {
         let Regs {
             x,
@@ -130,36 +127,30 @@ impl<E: Emit> A64Lower<'_, E> {
             t,
         } = regs;
         let lane = spec.size;
-        let floating = spec.kind == LaneKind::Float;
-        let signed = spec.kind == LaneKind::Signed;
-        let pick = |float: Neon, int: Neon| {
-            if floating {
-                float
-            } else {
-                int
-            }
-        };
-        // `>` and `>=` for this lane type.
-        let gt = if floating {
-            Neon::FCmGt
-        } else if signed {
-            Neon::CmGt
-        } else {
-            Neon::CmHi
-        };
-        let ge = if floating {
-            Neon::FCmGe
-        } else if signed {
-            Neon::CmGe
-        } else {
-            Neon::CmHs
-        };
 
-        match spec.op {
-            LaneOp::Add => self.e.neon(pick(Neon::FAdd, Neon::Add), lane, x, x, y),
-            LaneOp::Sub => self.e.neon(pick(Neon::FSub, Neon::Sub), lane, x, x, y),
-            // There is no 64-bit multiply: each lane in the integer registers.
-            LaneOp::Mul if lane == 8 && !floating => {
+        match select::lanes(spec) {
+            Lanes::Splat => self.e.neon(Neon::Orr, 1, x, y, y),
+            Lanes::One(op) => self.e.neon(op, lane, x, x, y),
+            Lanes::Swapped(op) => self.e.neon(op, lane, x, y, x),
+            Lanes::NotEqual(equal) => {
+                self.e.neon(equal, lane, x, x, y);
+                self.e.neon_not(x, x);
+            }
+            Lanes::Not => self.e.neon_not(x, x),
+            Lanes::Pick {
+                greater,
+                swapped,
+            } => {
+                if swapped {
+                    self.e.neon(greater, lane, t, y, x);
+                } else {
+                    self.e.neon(greater, lane, t, x, y);
+                }
+
+                self.e.neon(Neon::Bsl, lane, t, x, y);
+                self.e.neon(Neon::Orr, 1, x, t, t);
+            }
+            Lanes::MultiplyQwords => {
                 for index in 0..2 {
                     self.e.neon_umov_d(S0, x, index);
                     self.e.neon_umov_d(S1, y, index);
@@ -167,53 +158,7 @@ impl<E: Emit> A64Lower<'_, E> {
                     self.e.neon_ins_d(x, index, S0);
                 }
             }
-            LaneOp::Mul => self.e.neon(pick(Neon::FMul, Neon::Mul), lane, x, x, y),
-            LaneOp::And => self.e.neon(Neon::And, lane, x, x, y),
-            LaneOp::Or => self.e.neon(Neon::Orr, lane, x, x, y),
-            LaneOp::Xor => self.e.neon(Neon::Eor, lane, x, x, y),
-            LaneOp::Not => self.e.neon_not(x, x),
-            // `a < b ? a : b` and `a > b ? a : b`: floats and 64-bit integers pick by the
-            // comparison.
-            LaneOp::Min | LaneOp::Max if floating || lane == 8 => {
-                if spec.op == LaneOp::Min {
-                    self.e.neon(gt, lane, t, y, x);
-                } else {
-                    self.e.neon(gt, lane, t, x, y);
-                }
-
-                self.e.neon(Neon::Bsl, lane, t, x, y);
-                self.e.neon(Neon::Orr, 1, x, t, t);
-            }
-            LaneOp::Min => {
-                let op = if signed {
-                    Neon::SMin
-                } else {
-                    Neon::UMin
-                };
-
-                self.e.neon(op, lane, x, x, y);
-            }
-            LaneOp::Max => {
-                let op = if signed {
-                    Neon::SMax
-                } else {
-                    Neon::UMax
-                };
-
-                self.e.neon(op, lane, x, x, y);
-            }
-            LaneOp::Eq => self.e.neon(pick(Neon::FCmEq, Neon::CmEq), lane, x, x, y),
-            LaneOp::Ne => {
-                self.e.neon(pick(Neon::FCmEq, Neon::CmEq), lane, x, x, y);
-                self.e.neon_not(x, x);
-            }
-            LaneOp::Lt => self.e.neon(gt, lane, x, y, x),
-            LaneOp::Gt => self.e.neon(gt, lane, x, x, y),
-            LaneOp::Le => self.e.neon(ge, lane, x, y, x),
-            LaneOp::Ge => self.e.neon(ge, lane, x, x, y),
-            LaneOp::Splat | LaneOp::ToBits | LaneOp::ReduceOr | LaneOp::ReduceAnd => {
-                unreachable!("not an element-wise operation")
-            }
+            Lanes::NotElementwise => unreachable!("not an element-wise operation"),
         }
     }
 

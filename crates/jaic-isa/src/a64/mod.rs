@@ -9,6 +9,7 @@ mod float;
 mod insn;
 mod int;
 mod mem;
+mod neon;
 mod table;
 
 use std::sync::LazyLock;
@@ -20,6 +21,7 @@ pub use float::*;
 pub use insn::{Insn, Memory, Operand, Size, Sizes};
 pub use int::*;
 pub use mem::*;
+pub use neon::*;
 pub use table::{Sem, VOp, Widen};
 
 /// One generated encoding.

@@ -180,9 +180,15 @@ impl Asm {
         self.dn(code, d, n, r(m) << 16);
     }
 
-    /// As [`Self::dn`], for register fields that may name float registers.
+    /// A base word with `d` in `Rd`, `n` in `Rn` and the other fields in `rest`, for register
+    /// fields that may name vector registers.
+    fn rdn(&mut self, base: u32, d: u32, n: u32, rest: u32) {
+        self.word(base | rest | (n << 5) | d);
+    }
+
+    /// As [`Self::rdn`], of a generated encoding.
     fn float_dn(&mut self, code: Encoding, d: u32, n: u32, rest: u32) {
-        self.word(code.bits | rest | (n << 5) | d);
+        self.rdn(code.bits, d, n, rest);
     }
 
     /// A conditional-branch style instruction with a label in bits 5 and up.
@@ -652,43 +658,43 @@ impl Emit for Asm {
     }
 
     fn cnt_8b(&mut self, dst: Fpr, src: Fpr) {
-        self.word(0x0e20_5800 | (v(src) << 5) | v(dst));
+        self.rdn(isa::CNT_8B, v(dst), v(src), 0);
     }
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr) {
-        self.word(0x0e31_b800 | (v(src) << 5) | v(dst));
+        self.rdn(isa::ADDV_8B, v(dst), v(src), 0);
     }
 
     fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr) {
-        self.word(op.word(lane) | (v(b) << 16) | (v(a) << 5) | v(dst));
+        self.rdn(op.word(lane), v(dst), v(a), v(b) << 16);
     }
 
     fn neon_not(&mut self, dst: Fpr, src: Fpr) {
-        self.word(0x6e20_5800 | (v(src) << 5) | v(dst));
+        self.rdn(isa::NOT, v(dst), v(src), 0);
     }
 
     fn neon_dup(&mut self, lane: u8, dst: Fpr, src: Gpr) {
-        self.word(0x4e00_0c00 | (u32::from(lane) << 16) | (r(src) << 5) | v(dst));
+        self.rdn(isa::dup_from_gpr(lane), v(dst), r(src), 0);
     }
 
     fn neon_dup_lane(&mut self, lane: u8, dst: Fpr, src: Fpr) {
-        self.word(0x4e00_0400 | (u32::from(lane) << 16) | (v(src) << 5) | v(dst));
+        self.rdn(isa::dup_lane(lane), v(dst), v(src), 0);
     }
 
     fn neon_umov_d(&mut self, dst: Gpr, src: Fpr, index: u8) {
-        self.word(0x4e08_3c00 | (u32::from(index) << 20) | (v(src) << 5) | r(dst));
+        self.rdn(isa::umov_d(index), r(dst), v(src), 0);
     }
 
     fn neon_ins_d(&mut self, dst: Fpr, index: u8, src: Gpr) {
-        self.word(0x4e08_1c00 | (u32::from(index) << 20) | (r(src) << 5) | v(dst));
+        self.rdn(isa::ins_d(index), v(dst), r(src), 0);
     }
 
     fn neon_tbl(&mut self, dst: Fpr, table: Fpr, indices: Fpr) {
-        self.word(0x4e00_0000 | (v(indices) << 16) | (v(table) << 5) | v(dst));
+        self.rdn(isa::TBL, v(dst), v(table), v(indices) << 16);
     }
 
     fn neon_sign_bytes(&mut self, dst: Fpr, src: Fpr) {
-        self.word(0x4f09_0400 | (v(src) << 5) | v(dst));
+        self.rdn(isa::SIGN_BYTES, v(dst), v(src), 0);
     }
 }
 
