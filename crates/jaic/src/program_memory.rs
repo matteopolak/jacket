@@ -14,10 +14,10 @@
 //!
 //! ```
 //! use jaic::ir::Ty;
-//! use jaic::program_memory::ProgramMemory;
+//! use jaic::program_memory::{HostAddr, ProgramMemory};
 //!
 //! let mut buffer = [0u8; 16];
-//! let base = buffer.as_mut_ptr().expose_provenance() as u64;
+//! let base = HostAddr(buffer.as_mut_ptr().expose_provenance() as u64);
 //! // SAFETY: every address below lies inside `buffer`, which outlives `memory`.
 //! let memory = unsafe { ProgramMemory::new() };
 //!
