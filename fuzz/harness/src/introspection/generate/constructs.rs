@@ -327,8 +327,6 @@ impl Gen<'_> {
         let type_inst = self
             .tree
             .add("Code_Type_Instantiation", vec!["..int".into()]);
-        // Nothing says whether the type's range takes in the `..`.
-        self.tree.nodes[type_inst].place = Place::Open;
         // `VARARGS`. Which field holds the element type is not stated.
         self.tree.field(type_inst, "inst_flags", Expect::Int(0x1));
 
@@ -403,8 +401,8 @@ impl Gen<'_> {
 
         let rest = if spread {
             let var = arrays[self.bytes.below(arrays.len())].clone();
-            // Nothing says whether a spread array has its own type or the parameter's.
-            let array = self.ident(&var.name, Some(var.decl), None);
+            // The node keeps the array's own type; what is passed for the parameter is a slice.
+            let array = self.ident(&var.name, Some(var.decl), Some(var.ty.name()));
             // `EXPRESSION_IS_SPREAD`.
             self.tree.nodes[array].flags |= 0x1;
             parts.extend([", ..".into(), array.into()]);
@@ -437,6 +435,11 @@ impl Gen<'_> {
             .field(call, "arguments_unsorted", Expect::Nodes(unsorted));
         self.tree
             .field(call, "arguments_sorted", Expect::Nodes(vec![site, rest]));
+        if spread {
+            self.tree
+                .field(call, "arguments_sorted", Expect::TypeAt(1, "[] s64"));
+        }
+
         self.tree.field(
             call,
             "resolved_procedure_expression",

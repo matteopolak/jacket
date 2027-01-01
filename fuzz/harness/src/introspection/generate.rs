@@ -409,6 +409,7 @@ impl Gen<'_> {
                 let v = self.bytes.below(100) as i64;
                 (v.to_string(), 1, "_s64", Expect::Int(v), 1)
             }
+            // A float literal is the `float32` its variable takes; a constant's stays `float64`.
             Ty::Float => {
                 let v = self.bytes.below(40) as f64 + 0.5;
                 let bits = Expect::Int(v.to_bits() as i64);
@@ -419,7 +420,7 @@ impl Gen<'_> {
                 (v.to_string(), 3, "_s64", Expect::Int(v.into()), 0)
             }
             Ty::Str => {
-                let v = ["", "a", "bc", "d e"][self.bytes.below(4)];
+                let v = ["", "a", "bc", "d é"][self.bytes.below(4)];
                 (format!("\"{v}\""), 2, "_string", Expect::Str(v.into()), 0)
             }
             Ty::Struct(i) => return self.struct_literal(*i),
@@ -430,13 +431,7 @@ impl Gen<'_> {
         self.tree.field(node, "value_type", Expect::Int(value_type));
         self.tree.field(node, field, value);
         self.tree.field(node, "value_flags", Expect::Int(flags));
-        // Nothing says whether a float literal is the `float32` its variable takes.
-        let written = if *ty == Ty::Float {
-            "float?".to_string()
-        } else {
-            ty.name()
-        };
-        self.tree.typed(node, written)
+        self.tree.typed(node, ty.name())
     }
 
     /// An integer literal below `limit`.

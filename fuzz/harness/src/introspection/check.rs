@@ -234,12 +234,6 @@ impl Checker<'_> {
 
         let wanted_type = match expected.ty.as_deref() {
             Some("$T") => self.subst.clone(),
-            // A float literal: `float32` where a variable takes it, `float64` where it stays
-            // untyped, and nothing says which the literal itself reports.
-            Some("float?") => Some(match &got_type {
-                Some(ty) if ty == "float64" => "float64".to_string(),
-                _ => "float32".to_string(),
-            }),
             other => other.map(str::to_string),
         };
 
@@ -363,11 +357,9 @@ impl Checker<'_> {
             Some("Code_While") => &[Some("Code_While")],
             Some("Code_For") => &[Some("Code_For")],
             // Not among the bodies the contract lists.
-            Some("Code_Defer") => &[None, Some("Code_Defer")],
-            Some("Code_Push_Context") => &[None, Some("Code_Push_Context")],
+            Some("Code_Defer") => &[Some("Code_Defer")],
+            Some("Code_Push_Context") => &[Some("Code_Push_Context")],
             None | Some("Code_Procedure_Header") => &[Some("Code_Procedure_Body")],
-            // A type's body is not among the bodies the contract lists either.
-            Some("Code_Struct") => &[None, Some("Code_Struct")],
             Some("Code_Enum") => &[None, Some("Code_Enum")],
             _ => &[None],
         };
@@ -416,6 +408,28 @@ impl Checker<'_> {
             Expect::Node(wanted) => {
                 let got = child(records, actual, field);
                 self.compare(*wanted, got);
+            }
+            Expect::TypeAt(at, wanted) => {
+                let item = match records.field(actual, field) {
+                    Some(FieldRef::List(list)) => match list.get(*at) {
+                        Some(jaic::records::Item::Ref(id)) => id,
+                        _ => 0,
+                    },
+                    _ => 0,
+                };
+                let ty = if item == 0 {
+                    0
+                } else {
+                    child(records, item, "type")
+                };
+                let got = match ty {
+                    0 => "no type".to_string(),
+                    ty => type_name(records, ty),
+                };
+
+                if got != *wanted {
+                    self.differ(node, field, format!("entry {at} of type {wanted}"), got);
+                }
             }
             Expect::Nodes(wanted) => {
                 let got = match records.field(actual, field) {
@@ -745,29 +759,34 @@ impl Checker<'_> {
                             .all(|word| word.is_empty() || word.starts_with('@'))
                     })
             }
-            Place::Written => {
-                let parens = self.tree.parenthesized(node);
-                let loose = |c: char| c.is_whitespace() || parens && matches!(c, '(' | ')');
-                let trimmed = |from: (i64, i64), to: (i64, i64)| {
-                    let (from, to) = (offset(from)?, offset(to)?);
-                    let text = source.get(from..to)?;
-                    let head = text.len() - text.trim_start_matches(loose).len();
-                    let tail = text.trim_end_matches(|c| loose(c) || c == ';').len();
-                    Some((from + head, from + tail))
-                };
-
-                trimmed(start, end).is_some_and(|got| Some(got) == trimmed(written.0, written.1))
-            }
+            Place::Written => false,
         }
     }
 
     /// Count `node` and what it holds as reported.
     fn skip(&mut self, node: Id) {
-        self.seen.insert(node);
+        if !self.seen.insert(node) {
+            return;
+        }
 
-        for part in &self.tree.nodes[node].parts {
+        let tree = self.tree;
+
+        for part in &tree.nodes[node].parts {
             if let Part::Node(child) = part {
                 self.skip(*child);
+            }
+        }
+
+        // A node the compiler makes is not written: what it holds is named by its fields only.
+        for (_, expect) in &tree.nodes[node].fields {
+            match expect {
+                Expect::Node(child) => self.skip(*child),
+                Expect::Nodes(children) => {
+                    for &child in children {
+                        self.skip(child);
+                    }
+                }
+                _ => {}
             }
         }
     }

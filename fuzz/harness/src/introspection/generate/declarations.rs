@@ -202,7 +202,6 @@ impl Gen<'_> {
             vec!["enum ".into(), type_inst.into(), " ".into(), block.into()],
         );
         self.tree.nodes[block].place = Place::Body;
-        self.tree.nodes[node].place = Place::Body;
         self.tree.field(node, "block", Expect::Node(block));
         self.tree
             .field(node, "internal_type_inst", Expect::Node(type_inst));
@@ -579,10 +578,7 @@ impl Gen<'_> {
         self.tree
             .field(header, "polymorph_source_header", Expect::Skip);
 
-        if !poly && params.iter().any(|p| p.bake == 2) && params.iter().all(|p| p.bake != 1) {
-            // Nothing says whether `$$` alone makes a procedure polymorphic.
-            self.tree.field(header, "procedure_flags", Expect::Skip);
-        } else if poly || params.iter().any(|p| p.bake == 1) {
+        if poly || params.iter().any(|p| p.bake > 0) {
             // Polymorphic.
             self.tree.field(header, "procedure_flags", Expect::Int(0x4));
         }
