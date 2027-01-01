@@ -1988,6 +1988,12 @@ https://github.com/ostef/ohmygui
 
 Commit: 89729c59c492dc96f1d61cbc2606439aadc80b20
 
+## ostef/ohmygui-fc4bed604cb
+
+https://github.com/ostef/OhMyGUI
+
+Commit: fc4bed604cb10e53e4c6c87b4f47c99a831b9d93
+
 ## ostef/skeletal-animation-example
 
 https://github.com/ostef/skeletal-animation-example
@@ -1999,6 +2005,12 @@ Commit: 01a0490f1c5ad987ff191ec119449e392250f497
 https://github.com/ostef/Vk-Engine
 
 Commit: cc91b617d93d13144c947fba925c6c64594ac1d7
+
+## ostef/vk-engine-416c41e440c
+
+https://github.com/ostef/Vk-Engine
+
+Commit: 416c41e440c878f753e0b80aad46c5c3169a05b8
 
 ## pashaukolov/jai-opengl-triangle
 

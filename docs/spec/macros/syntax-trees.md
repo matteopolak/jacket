@@ -10,31 +10,37 @@ Code nodes can be seen only at compile time by default. The compiled program omi
 
 Each syntax tree node holds the information the parser produced for it, along with information that later stages add, such as the result of type checking. Parsing a program needs no type information. The nodes a metaprogram receives for type checked code carry the type of each expression.[3][4][5][6]
 
+## Node locations
+
+A node records the file it was read from and where it starts (`l0`, `c0`) and ends (`l1`, `c1`) in it. Lines and columns count from 1, columns count bytes, and the end column is one past the last byte.[7][8]
+
+An expression written inside parentheses has no node of its own for them: the node inside them has the flag `IS_PARENTHESIZED` in `node_flags`.[9]
+
 ## Getting syntax trees
 
-`compiler_get_nodes` takes a `Code` value and returns its syntax tree. It returns two results: the root node and a flat array of the expressions. Each call returns a new copy of the code, which may be modified destructively.[7][8][9]
+`compiler_get_nodes` takes a `Code` value and returns its syntax tree. It returns two results: the root node and a flat array of the expressions. Each call returns a new copy of the code, which may be modified destructively.[10][11][12]
 
 ```jai
 dummy, dummy_exprs := Compiler.compiler_get_nodes(result_code);
 ```
 
-When the value is a procedure header, the call also produces the nodes of the procedure's body, which are reached through the header's `body_or_null`. This happens only if the body has already been compiled. Otherwise `body_or_null` is null, and the call does not wait for the body.[10]
+When the value is a procedure header, the call also produces the nodes of the procedure's body, which are reached through the header's `body_or_null`. This happens only if the body has already been compiled. Otherwise `body_or_null` is null, and the call does not wait for the body.[13]
 
-When the value is a macro expansion, the result does not include the expanded block of the macro.[11]
+When the value is a macro expansion, the result does not include the expanded block of the macro.[14]
 
-With `code_of`, a program can inspect its own procedures without a separate metaprogram. The types that a metaprogram sees on the nodes are not available this way.[10]
+With `code_of`, a program can inspect its own procedures without a separate metaprogram. The types that a metaprogram sees on the nodes are not available this way.[13]
 
 ## Modifying syntax trees
 
-The compiler lets compile-time code read a procedure's syntax tree, change it and submit it again. A procedure's tree can be intercepted after type inference and passed back to the inference stage.[12][13][14]
+The compiler lets compile-time code read a procedure's syntax tree, change it and submit it again. A procedure's tree can be intercepted after type inference and passed back to the inference stage.[15][16][17]
 
 ### Sources of syntax trees
 
-Syntax trees can reach the compiler from sources besides the parser. A user-submitted tree may skip parsing entirely.[15][16]
+Syntax trees can reach the compiler from sources besides the parser. A user-submitted tree may skip parsing entirely.[18][19]
 
 ### Metaprogram representation
 
-Changing the syntax tree inside a metaprogram makes compilation slower. The compiler gives metaprograms a remapped representation of the syntax tree. It exports a protocol-stable form so that the compiler can evolve while programs built on it keep working.[17][6][5]
+Changing the syntax tree inside a metaprogram makes compilation slower. The compiler gives metaprograms a remapped representation of the syntax tree. It exports a protocol-stable form so that the compiler can evolve while programs built on it keep working.[20][6][5]
 
 [1]: @jblow-stream-2021-07-21-discussion-about-notes 1:40:00
 [2]: @jblow-stream-2021-12-10-documenting-continued 1:13:33
@@ -42,14 +48,17 @@ Changing the syntax tree inside a metaprogram makes compilation slower. The comp
 [4]: @jblow-2015-04-09-rewriting-dependency-system 0:39:55
 [5]: @jblow-clips-2026-09-29-jonathan-blow-visualizing-code-complexity 0:04:17
 [6]: @jblow-stream-2020-06-22-programming-discussion-making-programming 2:28:34
-[7]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 3:53:44
-[8]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:03:18
-[9]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:40:49
-[10]: @jblow-stream-2022-03-10-twitch-partner-swag-unboxing 1:27:31
-[11]: @jblow-stream-2026-01-27-compilersgiving 2:13:18
-[12]: @jblow-2017-01-31-game-engine-programming-console-commands-cool 3:23:11
-[13]: @jblow-2016-03-04-demo-code-modification 0:08:12
-[14]: @jblow-2020-04-06-programming-discussion-speed-w-special-guest 0:38:00
-[15]: @jblow-2020-04-06-programming-discussion-speed-w-special-guest 0:38:11
-[16]: @jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery 1:03:08
-[17]: @jblow-stream-2021-07-21-discussion-about-notes 2:19:37
+[7]: @kevinw/peel-c94c182cff8 src/ui/persist_controls.jai:166
+[8]: @ostef/ohmygui-fc4bed604cb generate_docs.jai:208
+[9]: @ostef/vk-engine-416c41e440c Modules/Build_Utils/generate_api.jai:151
+[10]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 3:53:44
+[11]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:03:18
+[12]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:40:49
+[13]: @jblow-stream-2022-03-10-twitch-partner-swag-unboxing 1:27:31
+[14]: @jblow-stream-2026-01-27-compilersgiving 2:13:18
+[15]: @jblow-2017-01-31-game-engine-programming-console-commands-cool 3:23:11
+[16]: @jblow-2016-03-04-demo-code-modification 0:08:12
+[17]: @jblow-2020-04-06-programming-discussion-speed-w-special-guest 0:38:00
+[18]: @jblow-2020-04-06-programming-discussion-speed-w-special-guest 0:38:11
+[19]: @jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery 1:03:08
+[20]: @jblow-stream-2021-07-21-discussion-about-notes 2:19:37
