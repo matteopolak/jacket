@@ -32,6 +32,18 @@ either_value :: (n: int) -> int {
     return n + either_value(n - 1);
 }
 
+pushes :: () {
+    push_context {
+        pushes();
+    }
+}
+
+compiled :: () {
+    #if true {
+        compiled();
+    }
+}
+
 main :: () {
     pool := New(Pool);
 
@@ -39,4 +51,6 @@ main :: () {
     forever(1);
     either(true);
     in_condition(1);
+    pushes();
+    compiled();
 }

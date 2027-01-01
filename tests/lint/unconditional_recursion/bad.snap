@@ -40,3 +40,23 @@ error[unconditional_recursion]: `either_value` calls itself on every path, so it
    = help: if a different procedure was meant, give the call an argument that selects it (`free(cast(*void) p)`); otherwise end the recursion with a condition
    = note: `unconditional_recursion` is `deny` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unconditional_recursion
+
+error[unconditional_recursion]: `pushes` calls itself on every path, so it never returns
+  --> tests/lint/unconditional_recursion/bad.jai:37:9
+   |
+37 |         pushes();
+   |         ^^^^^^
+   |
+   = help: if a different procedure was meant, give the call an argument that selects it (`free(cast(*void) p)`); otherwise end the recursion with a condition
+   = note: `unconditional_recursion` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unconditional_recursion
+
+error[unconditional_recursion]: `compiled` calls itself on every path, so it never returns
+  --> tests/lint/unconditional_recursion/bad.jai:43:9
+   |
+43 |         compiled();
+   |         ^^^^^^^^
+   |
+   = help: if a different procedure was meant, give the call an argument that selects it (`free(cast(*void) p)`); otherwise end the recursion with a condition
+   = note: `unconditional_recursion` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unconditional_recursion

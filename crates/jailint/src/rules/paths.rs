@@ -185,7 +185,7 @@ impl<'a, F: Follow<'a>> Walker<'_, '_, F> {
 }
 
 /// The statements of the only arm of `branches` that is ever compiled, when there is one.
-fn compiled_arm<'a>(cx: &Cx, branches: &'a StaticIfStmt) -> Option<&'a [Stmt]> {
+pub(crate) fn compiled_arm<'a>(cx: &Cx, branches: &'a StaticIfStmt) -> Option<&'a [Stmt]> {
     let facts = cx.compiler.ed.facts()?;
     let then = branches.then_arm;
 

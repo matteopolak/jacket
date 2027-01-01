@@ -14,13 +14,15 @@
 //!
 //! Fires when the first statement that cannot be skipped is a call to the procedure itself in a
 //! place that always runs: nothing before it returns, and for an `if` both branches must do so.
-//! A call under `&&`, `||`, an `ifx` branch, a loop body, a `switch` case or a nested procedure
+//! A `push_context` block and the compiled arm of a constant `#if` always run. A call under
+//! `&&`, `||`, an `ifx` branch, a loop body, a `switch` case or a nested procedure
 //! does not count, and neither does a procedure with a condition that could end the recursion.
 //! Polymorphic procedures and macros are not checked.
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::source::Span;
 
+use super::paths::compiled_arm;
 use super::{any_stmt, callee_procs, finding};
 use crate::Finding;
 use crate::syntax::{Cx, ProcSite};
@@ -170,6 +172,10 @@ fn stmt_calls(cx: &Cx, me: jaic::sema::ProcId, s: &Stmt, at: &mut Option<Span>) 
                     always_calls(cx, me, std::slice::from_ref(then_branch), at)
                         && always_calls(cx, me, std::slice::from_ref(other), at)
                 })
+        }
+        S::PushContext(push) => stmt_calls(cx, me, &push.body, at),
+        S::StaticIf(branches) => {
+            compiled_arm(cx, branches).is_some_and(|arm| always_calls(cx, me, arm, at))
         }
         S::Switch(sw) => calls(cx, me, &sw.value, at),
         S::While(w) => calls(cx, me, &w.cond, at),
