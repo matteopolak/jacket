@@ -7,10 +7,12 @@
 //!   output, its file, stream and directory calls over its own files (`interp/files`), and its
 //!   semaphores, read-write locks and thread keys on the thread scheduler.
 //! - A build of the compiler without either (the browser) has no native calls to make.
+#[cfg(not(any(unix, windows)))]
+pub(in crate::interp) use no_host::Answered;
 #[cfg(unix)]
-pub(in crate::interp) use posix_host::HostState;
+pub(in crate::interp) use posix_host::{Answered, HostState};
 #[cfg(windows)]
-pub(in crate::interp) use windows_host::HostState;
+pub(in crate::interp) use windows_host::{Answered, HostState};
 
 #[cfg(not(any(unix, windows)))]
 mod no_host;

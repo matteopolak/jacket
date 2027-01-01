@@ -15,7 +15,7 @@
 use std::cell::RefCell;
 
 use jaic::fxhash::HashMap;
-use jaic::interp::{Host, SharedHost};
+use jaic::interp::{ForeignCall, Host, SharedHost, StandIn};
 use jaic::ir;
 
 /// Bytes asked of the page per standard input read.
@@ -118,13 +118,19 @@ impl Host for PlayHost {
         self.shared.write(bytes, to_stderr);
     }
 
+    fn stand_in(&mut self, symbol: &str) -> Option<StandIn> {
+        self.shared.stand_in(symbol)
+    }
+
     fn foreign(
         &mut self,
-        symbol: &str,
+        call: ForeignCall<'_>,
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {
-        while self.shared.0.borrow().stdin_wants_data(symbol, args) {
+        let symbol = call.symbol;
+
+        while self.shared.0.borrow().stdin_wants_data(call, args) {
             if !self.fill_stdin() {
                 break;
             }
@@ -134,7 +140,7 @@ impl Host for PlayHost {
         // that nothing is provided, which the sandbox says too.
         let ask_page_first = symbol == "jai_host_provides";
 
-        if !ask_page_first && let Some(result) = self.shared.foreign(symbol, args, sig) {
+        if !ask_page_first && let Some(result) = self.shared.foreign(call, args, sig) {
             return Some(result);
         }
 
@@ -149,7 +155,7 @@ impl Host for PlayHost {
                 Some(Ok(results))
             }
             Some(Err(message)) => Some(Err(format!("{symbol}: {message}"))),
-            None if ask_page_first => self.shared.foreign(symbol, args, sig),
+            None if ask_page_first => self.shared.foreign(call, args, sig),
             None => None,
         }
     }

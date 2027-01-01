@@ -46,6 +46,8 @@
 //!
 //! ### Hosts
 //!
+//! What answers a foreign procedure is found by its name once, on its first call (`ForeignTarget` in `foreign.rs`): the host's stand-in (`Host::stand_in`), the library call a machine answers for another system, the Win32 procedure and the memory check. Later calls match no names.
+//!
 //! `Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins trap on them as a use after free or heap buffer overflow. The stand-ins check every byte they touch before they run (`Interp::check_libc_access`): the null page, an address no memory has, a write to read-only data, the stack of a procedure that has returned, and the heap guards. The trap is the one an interpreted access gets, with ``(in the call to `strlen`)`` added. Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
 //!
 //! ### File calls
@@ -284,7 +286,7 @@ pub use native::{
     add_library_dir, extra_library_dirs, homebrew_lib_dir, library_dirs, missing_library,
     set_library_dirs, set_missing_libraries,
 };
-pub use sandbox::{SandboxHost, SharedHost};
+pub use sandbox::{SandboxHost, SharedHost, StandIn};
 
 /// The machine's name for `path` as compile-time code spells it: a POSIX program or a sandbox on a
 /// Windows host names the files of drive `C:` `/C:/...`, which the host's file calls do not take.
@@ -302,7 +304,9 @@ use self::calls::{FrameExit, suspended};
 use self::frames::{ExecState, Frame, ValueStack};
 use self::globals::GlobalMem;
 pub(crate) use self::globals::ZeroedBlock;
-pub use self::host::{Effects, Hook, Host, LocationLayout, NativeHost, PendingDataGlobal};
+pub use self::host::{
+    Effects, ForeignCall, Hook, Host, LocationLayout, NativeHost, PendingDataGlobal,
+};
 pub use self::rets::Rets;
 pub use self::trap::{Trap, TrapDetails, TrapFrame, TrapKind};
 pub use self::window::Window;
@@ -396,6 +400,8 @@ pub struct Interp {
     foreign_addrs: Vec<u64>,
     /// What each foreign procedure's calls do (`foreign_effects`); 0 until looked at.
     foreign_flags: Vec<u8>,
+    /// What answers each foreign procedure's calls; filled with its flags.
+    foreign_targets: Vec<foreign::ForeignTarget>,
     /// What the run in progress did that a cached module could not replay (`unit_events`).
     pub unit_events: unit_events::UnitEvents,
     /// How each foreign procedure is called, made on its first native call.
@@ -701,6 +707,8 @@ impl Interp {
 
         self.heap = host.heap_view();
         self.host = host;
+        // The stand-ins found so far were the old host's.
+        self.foreign_flags.clear();
     }
 
     /// The pointer size of the program's address space in bytes, 8 when it is the host's: the
@@ -771,6 +779,7 @@ impl Interp {
             compile_time: true,
             described: None,
             foreign_flags: Vec::new(),
+            foreign_targets: Vec::new(),
             unit_events: unit_events::UnitEvents::default(),
             foreign_plans: Vec::new(),
             libraries_loaded: 0,

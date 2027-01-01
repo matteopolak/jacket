@@ -2,8 +2,33 @@
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use super::files::host_files::HostFiles;
+#[cfg(unix)]
+use super::foreign::SystemCall;
 use super::sandbox::symbols::WinFn;
 use super::windows::{WindowsBackend, WindowsCalls};
+
+/// What answers one procedure of Windows on a machine that is not.
+#[derive(Clone, Copy)]
+pub(super) enum WindowsCall {
+    /// A call about the process or the machine (`windows_system`).
+    #[cfg(unix)]
+    System(SystemCall),
+    Win32(WinFn),
+}
+
+impl WindowsCall {
+    pub(super) fn from_name(symbol: &str) -> Option<WindowsCall> {
+        #[cfg(unix)]
+        if let Some(call) = SystemCall::from_name(symbol) {
+            return Some(WindowsCall::System(call));
+        }
+
+        // Refusing a process call would be a silent failure here: the compile reports it.
+        WinFn::from_name(symbol)
+            .filter(|fun| fun.answered_on_posix())
+            .map(WindowsCall::Win32)
+    }
+}
 
 #[derive(Default)]
 pub(super) struct NativeWindows {
@@ -20,23 +45,23 @@ impl NativeWindows {
 
     pub(super) fn foreign(
         &mut self,
-        symbol: &str,
+        call: WindowsCall,
         args: &[u64],
         sig: &crate::ir::Sig,
     ) -> Option<u64> {
-        #[cfg(unix)]
-        if let Some(answer) = super::windows_system::answer(symbol, args) {
-            if let Some(error) = answer.error {
-                self.calls.last_error = u64::from(error);
+        match call {
+            #[cfg(unix)]
+            WindowsCall::System(call) => {
+                let answer = super::windows_system::answer(call, args)?;
+
+                if let Some(error) = answer.error {
+                    self.calls.last_error = u64::from(error);
+                }
+
+                Some(answer.value)
             }
-
-            return Some(answer.value);
+            WindowsCall::Win32(fun) => self.calls.foreign(&mut self.backend, fun, args, sig),
         }
-
-        // Refusing a process call would be a silent failure here: the compile reports it.
-        let fun = WinFn::from_name(symbol).filter(|fun| fun.answered_on_posix())?;
-
-        self.calls.foreign(&mut self.backend, fun, args, sig)
     }
 }
 

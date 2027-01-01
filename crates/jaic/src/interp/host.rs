@@ -1,5 +1,6 @@
 //! The interface an embedder supplies to the interpreter, and the host that runs on the real machine.
 use super::globals::ZeroedBlock;
+use super::sandbox::StandIn;
 use crate::ir::{self};
 
 /// Compiler-host operations for metaprograms and explicit private runtime transports.
@@ -86,6 +87,15 @@ pub struct LocationLayout {
     pub column: u64,
 }
 
+
+/// A foreign procedure a program calls: the name it was declared with, and what
+/// [`Host::stand_in`] said of it.
+#[derive(Clone, Copy, Debug)]
+pub struct ForeignCall<'a> {
+    pub symbol: &'a str,
+    pub stand_in: Option<StandIn>,
+}
+
 /// Where program output and platform services go.
 pub trait Host: Send {
     /// Writes `bytes` of program output to standard error when `to_stderr` is set, else to standard
@@ -99,10 +109,15 @@ pub trait Host: Send {
         None
     }
 
+    /// What this host does for the foreign procedure named `symbol`, found once per procedure
+    /// and handed back on each call. `None` for one the sandbox has no stand-in for; a host
+    /// that wraps a `SandboxHost` passes the question on.
+    fn stand_in(&mut self, symbol: &str) -> Option<StandIn>;
+
     /// Implement a foreign procedure without native linking. `None` = not provided.
     fn foreign(
         &mut self,
-        symbol: &str,
+        call: ForeignCall<'_>,
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>>;
@@ -281,9 +296,13 @@ impl Host for NativeHost {
         }
     }
 
+    fn stand_in(&mut self, _symbol: &str) -> Option<StandIn> {
+        None
+    }
+
     fn foreign(
         &mut self,
-        _symbol: &str,
+        _call: ForeignCall<'_>,
         _args: &[u64],
         _sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {

@@ -16,6 +16,31 @@ pub(super) struct FrameChecks {
     dead_len: u64,
 }
 
+/// The stand-ins that read or write the program's memory through its pointers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MemoryCheck {
+    Copy,
+    Set,
+    Compare,
+    Length,
+    Strings,
+    BoundedStrings,
+}
+
+impl MemoryCheck {
+    pub(super) fn of(symbol: &str) -> Option<MemoryCheck> {
+        Some(match symbol {
+            "memcpy" | "memmove" => MemoryCheck::Copy,
+            "memset" => MemoryCheck::Set,
+            "memcmp" => MemoryCheck::Compare,
+            "strlen" => MemoryCheck::Length,
+            "strcmp" => MemoryCheck::Strings,
+            "strncmp" => MemoryCheck::BoundedStrings,
+            _ => return None,
+        })
+    }
+}
+
 impl Interp {
     /// The checks of the innermost frame.
     #[inline]
@@ -414,22 +439,27 @@ impl Interp {
     /// returned, or a freed block or the guard after one (`heap_arena`). The stand-ins read and
     /// write host memory directly, so the check runs before them, over exactly the bytes each one
     /// would touch, and the trap names the call.
-    pub(super) fn check_libc_access(&self, symbol: &str, args: &[u64]) -> Res<()> {
+    pub(super) fn check_libc_access(
+        &self,
+        check: MemoryCheck,
+        symbol: &str,
+        args: &[u64],
+    ) -> Res<()> {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
         let range =
             |access: &str, at: u64, len: u64| self.check_libc_range(symbol, access, at, len);
 
-        match symbol {
-            "memcpy" | "memmove" => {
+        match check {
+            MemoryCheck::Copy => {
                 range("write", arg(0), arg(2))?;
                 range("read", arg(1), arg(2))
             }
-            "memset" => range("write", arg(0), arg(2)),
-            "memcmp" => {
+            MemoryCheck::Set => range("write", arg(0), arg(2)),
+            MemoryCheck::Compare => {
                 range("read", arg(0), arg(2))?;
                 range("read", arg(1), arg(2))
             }
-            "strlen" => {
+            MemoryCheck::Length => {
                 let mut n = 0;
 
                 loop {
@@ -442,8 +472,8 @@ impl Interp {
                     n += 1;
                 }
             }
-            "strcmp" | "strncmp" => {
-                let limit = if symbol == "strncmp" {
+            MemoryCheck::Strings | MemoryCheck::BoundedStrings => {
+                let limit = if check == MemoryCheck::BoundedStrings {
                     arg(2)
                 } else {
                     u64::MAX
@@ -468,7 +498,6 @@ impl Interp {
 
                 Ok(())
             }
-            _ => Ok(()),
         }
     }
 

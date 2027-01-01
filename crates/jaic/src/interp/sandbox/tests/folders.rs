@@ -88,7 +88,7 @@ fn openat_and_fstatat_resolve_against_the_working_directory() {
 
     assert_eq!(call(&mut h, "fstatat", &[here, path, out, 0]), 0);
     // No folder is open, so nothing is relative to one.
-    let refused = h.foreign("openat", &[fd, path, 0, 0], &sig());
+    let refused = foreign(&mut h, "openat", &[fd, path, 0, 0]);
 
     assert!(refused.is_none());
 }

@@ -186,13 +186,17 @@ fn host_effects_are_not_replayed_after_an_unresolved_target_body() {
             panic!("unexpected write");
         }
 
+        fn stand_in(&mut self, _: &str) -> Option<jaic::interp::StandIn> {
+            None
+        }
+
         fn foreign(
             &mut self,
-            symbol: &str,
+            call: jaic::interp::ForeignCall<'_>,
             _: &[u64],
             _: &jaic::ir::Sig,
         ) -> Option<Result<Vec<u64>, String>> {
-            if symbol != "observe_host" {
+            if call.symbol != "observe_host" {
                 return None;
             }
 
@@ -229,9 +233,13 @@ fn custom_provider_without_isolation_cannot_fall_back_to_native_execution() {
             panic!("unexpected host write");
         }
 
+        fn stand_in(&mut self, _: &str) -> Option<jaic::interp::StandIn> {
+            None
+        }
+
         fn foreign(
             &mut self,
-            _: &str,
+            _: jaic::interp::ForeignCall<'_>,
             _: &[u64],
             _: &jaic::ir::Sig,
         ) -> Option<Result<Vec<u64>, String>> {

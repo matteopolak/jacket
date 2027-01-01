@@ -8,7 +8,9 @@
 use std::collections::VecDeque;
 
 use super::guest::{read_size, read_word, write_size, write_word};
+use super::symbols::SandboxCall;
 use super::{LibcFn, SandboxHost, write_bytes};
+use crate::interp::ForeignCall;
 use crate::interp::files::{Fd, Files};
 use crate::interp::word_or_zero;
 
@@ -79,14 +81,17 @@ impl SandboxHost {
 
     /// Whether `symbol(args)` reads standard input and would find too little buffered, so an
     /// embedder that can wait should feed more (or end the input) before the call.
-    pub fn stdin_wants_data(&self, symbol: &str, args: &[u64]) -> bool {
+    pub fn stdin_wants_data(&self, call: ForeignCall<'_>, args: &[u64]) -> bool {
         let stdin = &self.stdin;
 
         if stdin.closed || stdin.end_pending {
             return false;
         }
 
-        let Some(fun) = LibcFn::from_name(symbol) else {
+        let Some(SandboxCall::Library {
+            area: Some(fun), ..
+        }) = call.stand_in.map(|s| s.0)
+        else {
             return false;
         };
         let arg = |i: usize| word_or_zero(args, i);

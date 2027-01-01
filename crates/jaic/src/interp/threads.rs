@@ -178,9 +178,13 @@ mod worker_lifetime_tests {
                 panic!("teardown-only observer must not execute");
             }
 
+            fn stand_in(&mut self, _: &str) -> Option<crate::interp::StandIn> {
+                None
+            }
+
             fn foreign(
                 &mut self,
-                _: &str,
+                _: crate::interp::ForeignCall<'_>,
                 _: &[u64],
                 _: &ir::Sig,
             ) -> Option<Result<Vec<u64>, String>> {

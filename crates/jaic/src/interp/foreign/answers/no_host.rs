@@ -3,6 +3,16 @@ use crate::interp::rets::Rets;
 use crate::interp::{Interp, Res};
 use crate::ir::{ForeignId, Program};
 
+/// Nothing is answered here.
+#[derive(Clone, Copy)]
+pub(in crate::interp) enum Answered {}
+
+impl Answered {
+    pub(in crate::interp) fn from_name(_symbol: &str) -> Option<Answered> {
+        None
+    }
+}
+
 impl Interp {
     pub(in crate::interp::foreign) fn library_data(&mut self, _symbol: &str) -> Option<u64> {
         None

@@ -31,6 +31,27 @@ use crate::interp::sandbox::guest::{self, fill, read_u8, read_uint, write_uint};
 use crate::interp::{Interp, Res};
 use crate::ir::{ForeignId, Program};
 
+/// What this host does for one procedure of a POSIX library.
+#[derive(Clone, Copy, Default)]
+pub(in crate::interp) struct Answered {
+    /// Answered by the thread scheduler, which may have to block.
+    sync: Option<SyncFn>,
+    host: Option<HostCall>,
+    file: Option<FileCall>,
+}
+
+impl Answered {
+    pub(in crate::interp) fn from_name(symbol: &str) -> Option<Answered> {
+        let name = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
+
+        Some(Answered {
+            sync: SyncFn::from_name(name),
+            host: HostCall::from_name(name),
+            file: FileCall::from_name(name),
+        })
+    }
+}
+
 #[derive(Default)]
 pub(in crate::interp) struct HostState {
     /// The program's `errno`; made when it is first set or asked for.
@@ -658,15 +679,14 @@ impl Interp {
         id: ForeignId,
         args: &[u64],
     ) -> Res<Rets> {
-        let symbol = program.foreigns[id.0 as usize].symbol.as_str();
+        let answered = self.foreign_target(id).answered.unwrap_or_default();
         let abi = program
             .target_os
             .zip(program.target_cpu)
             .and_then(|(os, cpu)| PosixAbi::of(os, cpu));
-        let symbol = symbol.strip_suffix("$INODE64").unwrap_or(symbol);
 
         // Answered by the thread scheduler, which may have to block.
-        if let (Some(abi), Some(fun)) = (abi, SyncFn::from_name(symbol))
+        if let (Some(abi), Some(fun)) = (abi, answered.sync)
             && let Some(value) = self.posix_sync(abi, fun, args)?
         {
             return Ok(Rets::from(vec![value]));
@@ -678,12 +698,11 @@ impl Interp {
             guest::with_memory(self.memory, self.addresses, self.layout, || {
                 let host = &mut self.foreign_host;
 
-                if let Some(call) = HostCall::from_name(symbol) {
+                if let Some(call) = answered.host {
                     return host.answer(abi, window.as_ref(), call, args);
                 }
 
-                let call = FileCall::from_name(symbol)?;
-
+                let call = answered.file?;
                 let mut world = HostWorld::new(&mut host.files, abi, window.as_ref());
 
                 match calls::answer(&mut world, call, args)? {

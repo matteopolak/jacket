@@ -14,6 +14,8 @@ fn host_libraries(target: posix::PosixAbi) -> Option<posix::Libraries> {
     })
 }
 
+pub(in crate::interp) use posix::native::PosixFn as Answered;
+
 #[derive(Default)]
 pub(in crate::interp) struct HostState {
     pub(in crate::interp) posix: posix::native::NativePosix,
@@ -36,11 +38,8 @@ impl Interp {
         id: ForeignId,
         args: &[u64],
     ) -> Res<Rets> {
-        let symbol = program.foreigns[id.0 as usize].symbol.as_str();
-        let answer = match (
-            other_posix_library(program),
-            posix::native::PosixFn::from_name(symbol),
-        ) {
+        let answered = self.foreign_target(id).answered;
+        let answer = match (other_posix_library(program), answered) {
             (Some(libraries), Some(posix::native::PosixFn::Sync(fun))) => {
                 self.posix_sync(libraries.target, fun, args)?
             }

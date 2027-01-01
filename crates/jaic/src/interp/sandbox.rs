@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 pub(super) use super::files::virtual_files::from_windows;
 pub(super) use super::files::virtual_files::{absolute, host_path, join};
 use super::{HashMap, Host, ZeroedBlock, ir};
-use crate::interp::word_or_zero;
+use crate::interp::{ForeignCall, word_or_zero};
 
 #[cfg(unix)]
 mod children;
@@ -41,7 +41,7 @@ use guest::{
     copy, fill, read_bytes, read_i64, read_u8, read_u64, write_bytes, write_i32, write_u32,
     write_u64,
 };
-use symbols::{LibcFn, SandboxFn};
+use symbols::{LibcFn, SandboxCall};
 
 use super::errno::{EAGAIN, EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
 use super::files::calls::{self, CLibrary, FileCall, World};
@@ -49,6 +49,10 @@ use super::files::virtual_files::VirtualFiles;
 use super::posix::PosixAbi;
 use crate::sema::SharedFs;
 use crate::shared::Shared;
+
+/// The sandbox's description of one foreign procedure ([`Host::stand_in`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StandIn(SandboxCall);
 
 /// What a `SandboxHost` offers that reaches outside it: services, the real environment and
 /// real programs.
@@ -354,34 +358,39 @@ impl Host for SandboxHost {
         }
     }
 
+    fn stand_in(&mut self, symbol: &str) -> Option<StandIn> {
+        SandboxCall::lookup(symbol).map(StandIn)
+    }
+
     fn foreign(
         &mut self,
-        symbol: &str,
+        call: ForeignCall<'_>,
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {
+        let (area, file) = match call.stand_in?.0 {
+            SandboxCall::Windows(fun) => {
+                return self.windows_foreign(fun, args, sig).map(|r| Ok(vec![r]));
+            }
+            SandboxCall::Objc(fun) => return Some(Ok(vec![self.objc_foreign(fun, args)])),
+            SandboxCall::Library {
+                area,
+                file,
+            } => (area, file),
+        };
+
         // Linux arm64 reaches the stat family through syscall(2)
         // (stdlib/internal/bindings/posix/files/stat.jai); its other numbers are another area's.
-        if symbol == "syscall"
+        if file == Some(FileCall::SystemCall)
             && let Some(value) = self.file_call(FileCall::SystemCall, args)
         {
             return Some(Ok(vec![value]));
         }
 
-        let libc = match SandboxFn::lookup(symbol) {
-            Some(SandboxFn::Windows(fun)) => {
-                return self.windows_foreign(fun, args, sig).map(|r| Ok(vec![r]));
-            }
-            Some(SandboxFn::Objc(fun)) => {
-                return Some(Ok(vec![self.objc_foreign(fun, args)]));
-            }
-            Some(SandboxFn::Libc(fun)) => Some(fun),
-            None => None,
-        };
         let arg = |i: usize| word_or_zero(args, i);
         // Each area answers the procedures it implements and passes on the rest. The standard
         // input, sockets and children's pipes come before the files: they take descriptors too.
-        let served = libc.and_then(|fun| {
+        let served = area.and_then(|fun| {
             self.stdin_foreign(fun, args)
                 .or_else(|| self.memory_call(fun, arg))
                 .or_else(|| self.virtual_memory_call(fun, arg))
@@ -392,8 +401,7 @@ impl Host for SandboxHost {
                 .map(Ok)
                 .or_else(|| self.process_call(fun, arg))
         });
-        let served =
-            served.or_else(|| self.file_call(FileCall::from_name(symbol)?, args).map(Ok))?;
+        let served = served.or_else(|| self.file_call(file?, args).map(Ok))?;
 
         Some(served.map(|value| vec![value]))
     }
@@ -505,13 +513,17 @@ impl Host for SharedHost {
         self.0.borrow_mut().write(bytes, to_stderr);
     }
 
+    fn stand_in(&mut self, symbol: &str) -> Option<StandIn> {
+        self.0.borrow_mut().stand_in(symbol)
+    }
+
     fn foreign(
         &mut self,
-        symbol: &str,
+        call: ForeignCall<'_>,
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {
-        self.0.borrow_mut().foreign(symbol, args, sig)
+        self.0.borrow_mut().foreign(call, args, sig)
     }
 
     fn foreign_data(&mut self, symbol: &str) -> Option<u64> {

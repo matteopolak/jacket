@@ -24,7 +24,16 @@ impl Host for Observer {
         true
     }
 
-    fn foreign(&mut self, _: &str, _: &[u64], _: &ir::Sig) -> Option<Result<Vec<u64>, String>> {
+    fn stand_in(&mut self, _: &str) -> Option<jaic::interp::StandIn> {
+        None
+    }
+
+    fn foreign(
+        &mut self,
+        _: jaic::interp::ForeignCall<'_>,
+        _: &[u64],
+        _: &ir::Sig,
+    ) -> Option<Result<Vec<u64>, String>> {
         None
     }
 

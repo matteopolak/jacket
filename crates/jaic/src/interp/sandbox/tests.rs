@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::guest::read_u32;
 use super::*;
+use crate::interp::ForeignCall;
 use crate::interp::files::virtual_files::{BASE_MTIME, from_windows, to_windows};
 use crate::interp::posix::records::{S_IFDIR, S_IFREG};
 
@@ -49,8 +50,34 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
+/// `symbol` called as the interpreter calls it: resolved, then answered.
+fn foreign(host: &mut SandboxHost, symbol: &str, args: &[u64]) -> Option<Result<Vec<u64>, String>> {
+    let stand_in = host.stand_in(symbol);
+
+    host.foreign(
+        ForeignCall {
+            symbol,
+            stand_in,
+        },
+        args,
+        &sig(),
+    )
+}
+
+fn wants_data(host: &mut SandboxHost, symbol: &str, args: &[u64]) -> bool {
+    let stand_in = host.stand_in(symbol);
+
+    host.stdin_wants_data(
+        ForeignCall {
+            symbol,
+            stand_in,
+        },
+        args,
+    )
+}
+
 fn call(host: &mut SandboxHost, symbol: &str, args: &[u64]) -> u64 {
-    host.foreign(symbol, args, &sig())
+    foreign(host, symbol, args)
         .unwrap_or_else(|| panic!("{symbol} is not provided"))
         .unwrap()[0]
 }
@@ -903,43 +930,47 @@ fn stdin_wants_data_only_while_a_read_would_find_too_little() {
     let stream = stdin_stream(&mut h);
     let line = [0, 32, stream];
 
-    assert!(h.stdin_wants_data("read", &[0, 0, 8]));
-    assert!(!h.stdin_wants_data("read", &[0, 0, 0]));
-    assert!(!h.stdin_wants_data("read", &[5, 0, 8]));
-    assert!(h.stdin_wants_data("fread", &[0, 2, 4, stream]));
-    assert!(!h.stdin_wants_data("fread", &[0, 0, 4, stream]));
-    assert!(!h.stdin_wants_data("fread", &[0, 1, 4, stream + 8]));
-    assert!(h.stdin_wants_data("fgets", &line));
-    assert!(!h.stdin_wants_data("fgets", &[0, 1, stream]));
-    assert!(h.stdin_wants_data("getline", &[0, 0, stream]));
-    assert!(h.stdin_wants_data("getdelim", &[0, 0, b';' as u64, stream]));
-    assert!(h.stdin_wants_data("fgetc", &[stream]));
-    assert!(h.stdin_wants_data("getc_unlocked", &[stream]));
-    assert!(h.stdin_wants_data("getchar", &[]));
-    assert!(!h.stdin_wants_data("malloc", &[8]));
-    assert!(!h.stdin_wants_data("no_such_function", &[]));
+    assert!(wants_data(&mut h, "read", &[0, 0, 8]));
+    assert!(!wants_data(&mut h, "read", &[0, 0, 0]));
+    assert!(!wants_data(&mut h, "read", &[5, 0, 8]));
+    assert!(wants_data(&mut h, "fread", &[0, 2, 4, stream]));
+    assert!(!wants_data(&mut h, "fread", &[0, 0, 4, stream]));
+    assert!(!wants_data(&mut h, "fread", &[0, 1, 4, stream + 8]));
+    assert!(wants_data(&mut h, "fgets", &line));
+    assert!(!wants_data(&mut h, "fgets", &[0, 1, stream]));
+    assert!(wants_data(&mut h, "getline", &[0, 0, stream]));
+    assert!(wants_data(&mut h, "getdelim", &[0, 0, b';' as u64, stream]));
+    assert!(wants_data(&mut h, "fgetc", &[stream]));
+    assert!(wants_data(&mut h, "getc_unlocked", &[stream]));
+    assert!(wants_data(&mut h, "getchar", &[]));
+    assert!(!wants_data(&mut h, "malloc", &[8]));
+    assert!(!wants_data(&mut h, "no_such_function", &[]));
 
     // Enough buffered input, or a delimiter in it, satisfies the call.
     h.feed_stdin(b"ab;");
-    assert!(!h.stdin_wants_data("read", &[0, 0, 8]));
-    assert!(h.stdin_wants_data("fread", &[0, 1, 4, stream]));
-    assert!(!h.stdin_wants_data("fread", &[0, 1, 3, stream]));
-    assert!(h.stdin_wants_data("fgets", &line));
-    assert!(!h.stdin_wants_data("getdelim", &[0, 0, b';' as u64, stream]));
-    assert!(h.stdin_wants_data("getline", &[0, 0, stream]));
+    assert!(!wants_data(&mut h, "read", &[0, 0, 8]));
+    assert!(wants_data(&mut h, "fread", &[0, 1, 4, stream]));
+    assert!(!wants_data(&mut h, "fread", &[0, 1, 3, stream]));
+    assert!(wants_data(&mut h, "fgets", &line));
+    assert!(!wants_data(
+        &mut h,
+        "getdelim",
+        &[0, 0, b';' as u64, stream]
+    ));
+    assert!(wants_data(&mut h, "getline", &[0, 0, stream]));
     h.feed_stdin(b"\n");
-    assert!(!h.stdin_wants_data("fgets", &line));
-    assert!(!h.stdin_wants_data("getline", &[0, 0, stream]));
+    assert!(!wants_data(&mut h, "fgets", &line));
+    assert!(!wants_data(&mut h, "getline", &[0, 0, stream]));
 
     // Once the input is over, nothing waits.
     let mut ended = host();
 
     ended.end_stdin();
-    assert!(!ended.stdin_wants_data("getchar", &[]));
+    assert!(!wants_data(&mut ended, "getchar", &[]));
     let mut closed = host();
 
     closed.close_stdin();
-    assert!(!closed.stdin_wants_data("getchar", &[]));
+    assert!(!wants_data(&mut closed, "getchar", &[]));
 }
 
 #[test]
@@ -953,7 +984,7 @@ fn stdin_end_marker_is_consumed_by_the_read_that_finds_nothing() {
     assert_eq!(call(&mut h, "getc", &[stream]), u64::MAX);
     assert_eq!(call(&mut h, "feof", &[stream]), 1);
     // The end was reported once; later input can still arrive.
-    assert!(h.stdin_wants_data("getchar", &[]));
+    assert!(wants_data(&mut h, "getchar", &[]));
     h.feed_stdin(b"y");
     assert_eq!(call(&mut h, "getchar", &[]), b'y' as u64);
     assert_eq!(call(&mut h, "feof", &[stream]), 0);

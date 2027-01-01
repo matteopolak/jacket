@@ -121,14 +121,14 @@ fn variable(name: u64, utf16: bool) -> u64 {
     }
 }
 
-/// Answer `symbol`, or `None` when it is not one of these calls. Runs inside
+/// Answer `call`, or `None` when it has no answer for these arguments. Runs inside
 /// `guest::with_memory`.
-pub(super) fn answer(symbol: &str, args: &[u64]) -> Option<Answer> {
+pub(super) fn answer(call: SystemCall, args: &[u64]) -> Option<Answer> {
     const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
 
     let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
-    match SystemCall::from_name(symbol)? {
+    match call {
         SystemCall::InitCriticalSection => done(1),
         SystemCall::SystemInfo => {
             let processors = processors::count();

@@ -2,9 +2,11 @@
 //!
 //! A symbol belongs to one operating system API ([`Api`]): the C library, Win32 (answered so
 //! the editor can check a metaprogram written for Windows) or the Objective-C runtime. The
-//! sandbox answers all of them whatever the host is, so `SandboxFn::lookup` is the one place
-//! that maps a name to what implements it; the areas match on enum members, never on text.
+//! sandbox answers all of them whatever the host is, so `SandboxCall::lookup` is the one place
+//! that maps a name to what implements it; the areas match on enum members, never on text. File
+//! calls are named in `files/calls.rs`.
 
+use crate::interp::files::calls::FileCall;
 use crate::macros::raw_enum;
 
 raw_enum! {
@@ -262,26 +264,42 @@ impl WinFn {
     }
 }
 
-/// A symbol the sandbox answers, with the API it comes from: the C library, Win32 (answered so
-/// the editor can check a metaprogram written for Windows on any host) or the Objective-C
-/// runtime.
+/// What the sandbox does for a foreign symbol: the API it comes from (the C library, Win32,
+/// answered so the editor can check a metaprogram written for Windows on any host, or the
+/// Objective-C runtime) and the procedure there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::interp) enum SandboxFn {
-    Libc(LibcFn),
+pub(in crate::interp) enum SandboxCall {
     Windows(WinFn),
     Objc(ObjcFn),
+    /// A C library procedure: what one of the sandbox's areas does for it (`area`) and the file
+    /// operation it is (`file`). It has at least one; a descriptor may be a pipe's or the
+    /// standard input's, which the areas answer before the files.
+    Library {
+        area: Option<LibcFn>,
+        file: Option<FileCall>,
+    },
 }
 
-impl SandboxFn {
-    /// The implementation of the foreign symbol `name`; macOS's x86-64 names
-    /// (`stat$INODE64`) are those of the 64-bit-inode records, the only ones answered.
+impl SandboxCall {
+    /// The description of the foreign symbol `name`; macOS's x86-64 names (`stat$INODE64`) are
+    /// those of the 64-bit-inode records, the only ones answered.
     pub(in crate::interp) fn lookup(name: &str) -> Option<Self> {
         let name = name.strip_suffix("$INODE64").unwrap_or(name);
 
-        WinFn::from_name(name)
-            .map(Self::Windows)
-            .or_else(|| ObjcFn::from_name(name).map(Self::Objc))
-            .or_else(|| LibcFn::from_name(name).map(Self::Libc))
+        if let Some(fun) = WinFn::from_name(name) {
+            return Some(Self::Windows(fun));
+        }
+
+        if let Some(fun) = ObjcFn::from_name(name) {
+            return Some(Self::Objc(fun));
+        }
+
+        let (area, file) = (LibcFn::from_name(name), FileCall::from_name(name));
+
+        (area.is_some() || file.is_some()).then_some(Self::Library {
+            area,
+            file,
+        })
     }
 }
 
@@ -300,7 +318,7 @@ mod tests {
 
         for name in names {
             assert!(seen.insert(name), "`{name}` is registered twice");
-            assert!(SandboxFn::lookup(name).is_some());
+            assert!(SandboxCall::lookup(name).is_some());
         }
     }
 }
