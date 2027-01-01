@@ -46,6 +46,8 @@ mod closed_output;
 mod code_nodes_after_output;
 #[path = "code_roundtrips.rs"]
 mod code_roundtrips;
+#[path = "command_app.rs"]
+mod command_app;
 #[path = "compile_time_services.rs"]
 mod compile_time_services;
 #[path = "compiler_catalogue.rs"]

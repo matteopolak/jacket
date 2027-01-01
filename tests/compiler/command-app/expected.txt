@@ -1,0 +1,23 @@
+command greet (name): greets someone
+command help: lists the commands
+command shapes: prints the sample shapes
+serializer for Pair, members 2
+serializer for Point, members 2
+serializer for Shape, members 5
+serializer for Style, members 2
+> app
+    Shape{name=roof kind=SQUARE style=Style{filled=true label=red} corners=[Point{x=0 y=0} Point{x=2 y=0} Point{x=1 y=1}] sizes=[4 16]}
+    Pair{first=1 second=2}
+    Pair{first=Point{x=0 y=0} second=Point{x=5 y=6}}
+> app greet
+    hello world
+> app help
+    greet: greets someone
+    help: lists the commands
+    shapes: prints the sample shapes
+> app shapes
+    Shape{name=roof kind=SQUARE style=Style{filled=true label=red} corners=[Point{x=0 y=0} Point{x=2 y=0} Point{x=1 y=1}] sizes=[4 16]}
+    Pair{first=1 second=2}
+    Pair{first=Point{x=0 y=0} second=Point{x=5 y=6}}
+> app internal
+    unknown command internal
