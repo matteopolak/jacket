@@ -81,6 +81,22 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "gamenetworkingsockets",
+        include_str!("../../../../tools/bindings/recipes/gamenetworkingsockets.toml"),
+        &[
+            (
+                "prelude.cmake",
+                include_str!(
+                    "../../../../tools/bindings/recipes/gamenetworkingsockets/prelude.cmake"
+                ),
+            ),
+            (
+                "link.cmake",
+                include_str!("../../../../tools/bindings/recipes/gamenetworkingsockets/link.cmake"),
+            ),
+        ],
+    ),
+    (
         "gl",
         include_str!("../../../../tools/bindings/recipes/gl.toml"),
         &[

@@ -1,0 +1,92 @@
+# Valve's GameNetworkingSockets. docs/tools/recipes.md describes the format.
+#
+# Cryptography is Windows' own there and the system's OpenSSL on Linux, which the build and the program need.
+description = "Reliable and unreliable messages over UDP, encrypted, for games"
+module = "GameNetworkingSockets"
+default = "1.6.1"
+systems = ["linux", "windows"]
+
+[source]
+repository = "https://github.com/ValveSoftware/GameNetworkingSockets"
+tag = "v{version}"
+url = "https://github.com/ValveSoftware/GameNetworkingSockets/archive/refs/tags/{tag}.tar.gz"
+root = "GameNetworkingSockets-{version}"
+license = ["LICENSE"]
+# What the bundled sources say in comments.
+notices = [
+    "src/external/sha1-wpa/sha1-internal.c",
+    "src/external/sha1-wpa/sha1.c",
+    "src/external/curve25519-donna/*.c",
+    "src/external/ed25519-donna/*.h",
+]
+
+# 21.12 is the last release that does not need Abseil.
+[sources.protobuf]
+version = "21.12"
+url = "https://github.com/protocolbuffers/protobuf/archive/refs/tags/v{version}.tar.gz"
+root = "protobuf-{version}"
+sha256 = "22fdaf641b31655d4b2297f9981fa5203b2866f8332d3c6333f6b0107bb320de"
+license = ["LICENSE"]
+
+[versions]
+"1.6.1" = "4091ddcb5285134d5d0e97385ae4792b828e5b103c8ae2c79652dc7d177366d9"
+
+[bindings]
+headers = ["include/steam/steamnetworkingsockets.h", "include/steam/steamnetworkingsockets_flat.h"]
+includes = ["include"]
+cplusplus = true
+library = "libgamenetworkingsockets"
+# The headers declare what only Steam's own library defines: a game server's accessors, Steam's relay network and
+# dedicated servers, and a few members of its identifiers.
+omit-functions = [
+    "SteamGameServerNetworkingSockets",
+    "SteamGameServerNetworkingSockets_Lib",
+    "SteamGameServerNetworkingSockets_LibV12",
+    "SteamGameServerNetworkingMessages",
+    "SteamGameServerNetworkingMessages_Lib",
+    "SteamGameServerNetworkingMessages_LibV2",
+    "SteamAPI_ISteamNetworkingSockets_ConnectToHostedDedicatedServer",
+    "SteamAPI_ISteamNetworkingSockets_CreateHostedDedicatedServerListenSocket",
+    "SteamAPI_ISteamNetworkingSockets_FindRelayAuthTicketForServer",
+    "SteamAPI_ISteamNetworkingSockets_GetGameCoordinatorServerLogin",
+    "SteamAPI_ISteamNetworkingSockets_GetHostedDedicatedServerAddress",
+    "SteamAPI_ISteamNetworkingSockets_GetHostedDedicatedServerPOPID",
+    "SteamAPI_ISteamNetworkingSockets_GetHostedDedicatedServerPort",
+    "SteamAPI_ISteamNetworkingSockets_ReceivedRelayAuthTicket",
+    "SteamAPI_ISteamNetworkingUtils_CheckPingDataUpToDate",
+    "SteamAPI_ISteamNetworkingUtils_ConvertPingLocationToString",
+    "SteamAPI_ISteamNetworkingUtils_EstimatePingTimeBetweenTwoLocations",
+    "SteamAPI_ISteamNetworkingUtils_EstimatePingTimeFromLocalHost",
+    "SteamAPI_ISteamNetworkingUtils_GetDirectPingToPOP",
+    "SteamAPI_ISteamNetworkingUtils_GetLocalPingLocation",
+    "SteamAPI_ISteamNetworkingUtils_GetPOPCount",
+    "SteamAPI_ISteamNetworkingUtils_GetPOPList",
+    "SteamAPI_ISteamNetworkingUtils_GetPingToDataCenter",
+    "SteamAPI_ISteamNetworkingUtils_GetRelayNetworkStatus",
+    "SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess",
+    "SteamAPI_ISteamNetworkingUtils_ParsePingLocationString",
+    "SteamNetworkingSockets_SetCustomMemoryAllocator",
+    "CSteamID.Constructor",
+    "CSteamID.Render",
+    "CSteamID.SetFromString",
+    "CSteamID.SetFromStringStrict",
+    "CSteamID.BValidExternalSteamID",
+    "CGameID.Constructor",
+    "CGameID.Render",
+    "ISteamNetworkingSockets.Destructor",
+    "ISteamNetworkingUtils.Destructor",
+]
+
+[build.cmake]
+static = "GameNetworkingSockets_s"
+shared = "GameNetworkingSockets"
+prelude = "prelude.cmake"
+script = "link.cmake"
+# Its install rules ask for the Protocol Buffers in its export set, and nothing here installs it.
+options = ["-DCMAKE_SKIP_INSTALL_RULES=ON"]
+
+[build.linux]
+libraries = ["crypto", "stdc++", "pthread"]
+
+[build.windows]
+libraries = ["ws2_32", "bcrypt", "winmm", "iphlpapi"]

@@ -16,6 +16,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - Recipes can write the headers a project's configure step makes, with `source.configured`.
 - An ozz-animation recipe samples and blends skeletal animation.
 - A Steam Audio recipe adds HRTF, occlusion, reflections and reverb.
+- A GameNetworkingSockets recipe sends encrypted messages over UDP on Linux and Windows.
 - CMake recipes can name their project's folder and include a file before it.
 - A Jolt recipe simulates 3D rigid bodies through the joltc C interface.
 - An Assimp recipe imports and exports 3D models ([notes](docs/tools/c-libraries.md)).

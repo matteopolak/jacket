@@ -50,6 +50,7 @@ Two commands sound alike:
 | [`enet`](https://github.com/lsalzman/enet) | `ENet` | Reliable UDP networking | macOS, Linux, Windows |
 | [`evdev`](https://gitlab.freedesktop.org/libevdev/libevdev) | `Evdev` | Linux input devices, by the system's libevdev | Linux |
 | [`freetype`](https://github.com/freetype/freetype) | `FreeType` | Font rasterizer | macOS, Linux, Windows, Web |
+| [`gamenetworkingsockets`](https://github.com/ValveSoftware/GameNetworkingSockets) | `GameNetworkingSockets` | Reliable and unreliable messages over UDP, encrypted | Linux, Windows |
 | [`gl`](https://github.com/KhronosGroup/OpenGL-Registry) | `GL` | OpenGL, by the system's library, with a struct for the functions that a program looks up | macOS, Linux, Windows |
 | [`glfw`](https://github.com/glfw/glfw) | `GLFW` | Windows, OpenGL contexts and input | macOS, Linux, Windows |
 | [`harfbuzz`](https://github.com/harfbuzz/harfbuzz) | `HarfBuzz` | Text shaping | macOS, Linux, Windows, Web |
@@ -179,6 +180,8 @@ Assimp's module is its C API, and it is built with CMake. A material key that th
 Jolt's module is [joltc](https://github.com/amerkoleci/joltc), a C interface to it, not Jolt's C++ classes. A program calls `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes` first. It is built for SSE2 and NEON, without the GPU compute backends, and its module names no version.
 
 ozz-animation's module, `Ozz`, is a small C interface that comes with the recipe, since ozz's own is C++ templates and SIMD types. It loads the `.ozz` files that ozz's tools write, samples and blends them, and gives each joint's model-space matrix. Inverse kinematics, tracks, skinning and building assets are not covered.
+
+gamenetworkingsockets is Valve's library for sending messages over UDP. It encrypts with Windows' own cryptography there and with OpenSSL on Linux, which building the library or a program that uses it needs (`libssl-dev` on Debian and Ubuntu). Only the open-source library is bound: Steam's relay network and dedicated-server functions are not in it. macOS is not covered, since it has no OpenSSL of its own.
 
 steam-audio is Steam Audio's core with its C interface, `phonon.h`. It is built with PFFFT for its transforms. Intel's IPP and Embree, and AMD's Radeon Rays and TrueAudio Next, are left out, since they come as binaries under their own terms. So ray tracing runs on Steam Audio's own tracer or on yours, on the CPU. The FMOD, Wwise, Unity and Unreal plugins are not included.
 
