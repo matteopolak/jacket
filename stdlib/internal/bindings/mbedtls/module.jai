@@ -1295,7 +1295,8 @@ mbedtls_ssl_session :: struct {
     private_resumption_key_len: u8; // `resumption_key` length
     private_resumption_key: [48] u8;
     private_hostname: *u8; // host name binded with tickets
-    private_ticket_reception_time: mbedtls_ms_time_t; // Time in milliseconds when the last ticket was received.
+    // Time in milliseconds when the last ticket was received.
+    private_ticket_reception_time: mbedtls_ms_time_t;
     private_encrypt_then_mac: s32; // flag for EtM activation
     private_app_secrets: mbedtls_ssl_tls13_application_secrets;
 }
@@ -1328,7 +1329,8 @@ mbedtls_ssl_context :: struct {
     // This field is multipurpose in order to preserve the ABI in the Mbed TLS 3.6 LTS branch. Until
     // 3.6.2, it was only used in DTLS and called `badmac_seen`.
     private_badmac_seen_or_in_hsfraglen: u32;
-    private_f_vrfy: (unknown0: *void, unknown1: *mbedtls_x509_crt, unknown2: s32, unknown3: *u32) -> s32 #c_call; // Callback to customize X.509 certificate chain verification
+    // Callback to customize X.509 certificate chain verification
+    private_f_vrfy: (unknown0: *void, unknown1: *mbedtls_x509_crt, unknown2: s32, unknown3: *u32) -> s32 #c_call;
     private_p_vrfy: *void; // context for X.509 verify callback
     private_f_send: mbedtls_ssl_send_t; // Callback for network send
     private_f_recv: mbedtls_ssl_recv_t; // Callback for network receive
@@ -1442,7 +1444,8 @@ mbedtls_ssl_context :: struct {
     // This indicates whether the CID extension should be negotiated in the next handshake or not.
     // Possible values are #MBEDTLS_SSL_CID_ENABLED and #MBEDTLS_SSL_CID_DISABLED.
     private_negotiate_cid: u8;
-    private_f_export_keys: mbedtls_ssl_export_keys_t; // Callback to export key block and master secret
+    // Callback to export key block and master secret
+    private_f_export_keys: mbedtls_ssl_export_keys_t;
     private_p_export_keys: *void; // context for key export callback
     // User data pointer or handle.
     //
@@ -1475,26 +1478,39 @@ mbedtls_ssl_config :: struct {
     private_respect_cli_pref: u8;
     // Should DTLS record with unexpected CID lead to failure?
     private_ignore_unexpected_cid: u8;
-    private_ciphersuite_list: *s32; // Allowed ciphersuites for (D)TLS 1.2 (0-terminated)
-    private_tls13_kex_modes: s32; // Allowed TLS 1.3 key exchange modes.
-    private_f_dbg: (unknown0: *void, unknown1: s32, unknown2: *u8, unknown3: s32, unknown4: *u8) -> void #c_call; // Callback for printing debug output
+    // Allowed ciphersuites for (D)TLS 1.2 (0-terminated)
+    private_ciphersuite_list: *s32;
+    // Allowed TLS 1.3 key exchange modes.
+    private_tls13_kex_modes: s32;
+    // Callback for printing debug output
+    private_f_dbg: (unknown0: *void, unknown1: s32, unknown2: *u8, unknown3: s32, unknown4: *u8) -> void #c_call;
     private_p_dbg: *void; // context for the debug function
-    private_f_rng: (unknown0: *void, unknown1: *u8, unknown2: u64) -> s32 #c_call; // Callback for getting (pseudo-)random numbers
+    // Callback for getting (pseudo-)random numbers
+    private_f_rng: (unknown0: *void, unknown1: *u8, unknown2: u64) -> s32 #c_call;
     private_p_rng: *void; // context for the RNG function
-    private_f_get_cache: mbedtls_ssl_cache_get_t; // Callback to retrieve a session from the cache
-    private_f_set_cache: mbedtls_ssl_cache_set_t; // Callback to store a session into the cache
+    // Callback to retrieve a session from the cache
+    private_f_get_cache: mbedtls_ssl_cache_get_t;
+    // Callback to store a session into the cache
+    private_f_set_cache: mbedtls_ssl_cache_set_t;
     private_p_cache: *void; // context for cache callbacks
-    private_f_sni: (unknown0: *void, unknown1: *mbedtls_ssl_context, unknown2: *u8, unknown3: u64) -> s32 #c_call; // Callback for setting cert according to SNI extension
+    // Callback for setting cert according to SNI extension
+    private_f_sni: (unknown0: *void, unknown1: *mbedtls_ssl_context, unknown2: *u8, unknown3: u64) -> s32 #c_call;
     private_p_sni: *void; // context for SNI callback
-    private_f_vrfy: (unknown0: *void, unknown1: *mbedtls_x509_crt, unknown2: s32, unknown3: *u32) -> s32 #c_call; // Callback to customize X.509 certificate chain verification
+    // Callback to customize X.509 certificate chain verification
+    private_f_vrfy: (unknown0: *void, unknown1: *mbedtls_x509_crt, unknown2: s32, unknown3: *u32) -> s32 #c_call;
     private_p_vrfy: *void; // context for X.509 verify calllback
-    private_f_psk: (unknown0: *void, unknown1: *mbedtls_ssl_context, unknown2: *u8, unknown3: u64) -> s32 #c_call; // Callback to retrieve PSK key from identity
+    // Callback to retrieve PSK key from identity
+    private_f_psk: (unknown0: *void, unknown1: *mbedtls_ssl_context, unknown2: *u8, unknown3: u64) -> s32 #c_call;
     private_p_psk: *void; // context for PSK callback
-    private_f_cookie_write: (unknown0: *void, unknown1: **u8, unknown2: *u8, unknown3: *u8, unknown4: u64) -> s32 #c_call; // Callback to create & write a cookie for ClientHello verification
-    private_f_cookie_check: (unknown0: *void, unknown1: *u8, unknown2: u64, unknown3: *u8, unknown4: u64) -> s32 #c_call; // Callback to verify validity of a ClientHello cookie
+    // Callback to create & write a cookie for ClientHello verification
+    private_f_cookie_write: (unknown0: *void, unknown1: **u8, unknown2: *u8, unknown3: *u8, unknown4: u64) -> s32 #c_call;
+    // Callback to verify validity of a ClientHello cookie
+    private_f_cookie_check: (unknown0: *void, unknown1: *u8, unknown2: u64, unknown3: *u8, unknown4: u64) -> s32 #c_call;
     private_p_cookie: *void; // context for the cookie callbacks
-    private_f_ticket_write: (unknown0: *void, unknown1: *mbedtls_ssl_session, unknown2: *u8, unknown3: *u8, unknown4: *u64, unknown5: *u32) -> s32 #c_call; // Callback to create & write a session ticket
-    private_f_ticket_parse: (unknown0: *void, unknown1: *mbedtls_ssl_session, unknown2: *u8, unknown3: u64) -> s32 #c_call; // Callback to parse a session ticket into a session structure
+    // Callback to create & write a session ticket
+    private_f_ticket_write: (unknown0: *void, unknown1: *mbedtls_ssl_session, unknown2: *u8, unknown3: *u8, unknown4: *u64, unknown5: *u32) -> s32 #c_call;
+    // Callback to parse a session ticket into a session structure
+    private_f_ticket_parse: (unknown0: *void, unknown1: *mbedtls_ssl_session, unknown2: *u8, unknown3: u64) -> s32 #c_call;
     private_p_ticket: *void; // context for the ticket callbacks
     private_cid_len: u64; // The length of CIDs for incoming DTLS records.
     private_cert_profile: *mbedtls_x509_crt_profile; // verification profile
