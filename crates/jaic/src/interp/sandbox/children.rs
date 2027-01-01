@@ -188,7 +188,9 @@ impl SandboxHost {
                 self.add_action(arg(0), Action::Chdir(cstr(arg(1))))
             }
             LibcFn::PosixSpawn | LibcFn::PosixSpawnp => {
-                self.spawn(arg(0), arg(1), arg(2), arg(4), arg(5))
+                let search = fun == LibcFn::PosixSpawnp;
+
+                self.spawn(search, arg(0), arg(1), arg(2), arg(4), arg(5))
             }
             LibcFn::Waitpid => self.wait(arg(0) as i32 as i64, arg(1), arg(2)),
             LibcFn::Kill => self.signal(arg(0) as i32 as i64, arg(1) as i32),
@@ -263,11 +265,26 @@ impl SandboxHost {
         }
     }
 
-    /// `posix_spawn(pid, path, actions, attributes, argv, environment)`: the error number, or 0
-    /// with the child's id at `pid`.
-    fn spawn(&mut self, pid: u64, program: u64, actions: u64, argv: u64, envp: u64) -> u64 {
+    /// `posix_spawn(pid, path, actions, attributes, argv, environment)`, and with `search`
+    /// `posix_spawnp`: the error number, or 0 with the child's id at `pid`.
+    fn spawn(
+        &mut self,
+        search: bool,
+        pid: u64,
+        program: u64,
+        actions: u64,
+        argv: u64,
+        envp: u64,
+    ) -> u64 {
         let argv = self.read_argv(argv);
-        let program = cstr(program);
+        let mut program = cstr(program);
+
+        // A name without a slash is a file of the working directory unless the call searches
+        // `PATH` for it.
+        if !search && !program.contains('/') {
+            program.insert_str(0, "./");
+        }
+
         let mut command = Command::new(&program);
 
         if let Some(first) = argv.first() {

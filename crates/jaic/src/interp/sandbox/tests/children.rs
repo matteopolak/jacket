@@ -77,3 +77,16 @@ fn the_environment_a_program_passes_reaches_the_child() {
 
     assert_eq!((spawned, status), (0, Some(0)));
 }
+
+/// `posix_spawn` takes a path; only `posix_spawnp` looks along `PATH`.
+#[test]
+fn posix_spawn_does_not_search_the_path() {
+    let arguments = ["sh", "-c", "exit 0"];
+    let mut h = trusted();
+
+    assert_eq!(run(&mut h, "posix_spawn", "sh", &arguments, &[]), (2, None));
+    assert_eq!(
+        run(&mut h, "posix_spawnp", "sh", &arguments, &[]),
+        (0, Some(0))
+    );
+}
