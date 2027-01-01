@@ -224,6 +224,12 @@ check :: () {
 
         assert(own == "[3] s64", "`three` is spread as a %", own);
         assert(passed == "[] s64", "`values` receives a %", passed);
+
+        // They are two nodes, each with its own number.
+        copy := call.arguments_sorted[0].serial;
+        original := call.arguments_unsorted[0].expression.serial;
+
+        assert(copy != original, "both nodes are numbered %", copy);
     }
 
     // The block of an `#if` branch runs over its braces; without them, over its statement.
