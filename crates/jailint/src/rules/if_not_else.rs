@@ -20,7 +20,7 @@ use jaic::source::Span;
 use super::needless_bool::condition;
 use super::{finding, suggesting};
 use crate::syntax::Cx;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
@@ -34,7 +34,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct IfNotElse;
 
 impl Rule for IfNotElse {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::If, Kind::Ifx];
     const TOP_LEVEL: bool = true;

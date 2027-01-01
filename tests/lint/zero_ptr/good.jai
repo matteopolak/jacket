@@ -4,13 +4,9 @@ Node :: struct {
     next: *Node;
 }
 
-// A macro may be expanded where `null` would not convert.
+// `T` need not be a pointer.
 zero :: ($T: Type) -> T #expand {
     return cast(T) 0;
-}
-
-nothing :: () -> *u8 #expand {
-    return cast(*u8) 0;
 }
 
 main :: () {
@@ -19,7 +15,7 @@ main :: () {
     p: *u8 = null;
     address := cast(u64) 0;
     n := zero(int);
-    m := nothing();
+    m: *u8;
     other := cast(*Node) address;
     base := cast(*u8) 4096;
 

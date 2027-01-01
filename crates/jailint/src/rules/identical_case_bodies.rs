@@ -23,7 +23,7 @@ use jaic::source::Span;
 
 use super::suggesting;
 use crate::syntax::Cx;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
@@ -37,7 +37,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct IdenticalCaseBodies;
 
 impl Rule for IdenticalCaseBodies {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::Switch];
     const TOP_LEVEL: bool = true;

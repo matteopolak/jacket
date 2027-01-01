@@ -13,14 +13,13 @@
 //! Fires on a `while true` whose body starts with an `if` that has no `else` and only an
 //! unlabelled `break`, in or out of braces. The fix moves the negated test into the header
 //! (`!c` becomes `c`, a comparison of numbers, pointers or enums turns into the opposite one) and
-//! removes the `if`; it is machine-applicable unless a comment sits inside the `if` or before it in the loop. Macros are
-//! left alone.
+//! removes the `if`; it is machine-applicable unless a comment sits inside the `if` or before it in the loop.
 use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 
 use super::needless_bool::condition;
 use crate::syntax::Cx;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
@@ -34,7 +33,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct LoopWithBreakCondition;
 
 impl Rule for LoopWithBreakCondition {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::While];
 

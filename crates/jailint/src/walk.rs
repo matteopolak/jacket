@@ -85,7 +85,8 @@ pub(crate) trait Code {
 /// For rules about spelling, which read no types or treat a missing type as unknown.
 pub(crate) struct Written;
 
-/// Written code outside macros, whose expansion sites may need it written as it is.
+/// Written code outside macros: for rules that read what names mean, which in a macro's body is
+/// up to where it is expanded.
 pub(crate) struct OwnCode;
 
 /// Bodies whose types mean one thing: neither polymorphic nor a macro. A body that failed to

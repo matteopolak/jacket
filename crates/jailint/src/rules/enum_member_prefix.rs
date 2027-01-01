@@ -23,7 +23,7 @@ use jaic::ast::{DeclKind, EnumItem, ExprKind as E, StmtKind as S};
 
 use super::finding;
 use crate::Finding;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
@@ -36,7 +36,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct EnumMemberPrefix;
 
 impl Rule for EnumMemberPrefix {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::Expr];
     const TOP_LEVEL: bool = true;

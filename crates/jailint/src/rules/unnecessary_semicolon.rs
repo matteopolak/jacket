@@ -10,7 +10,7 @@
 //!
 //! Fires on an empty statement in a block, a `case`, a procedure body or at the top of a file.
 //! The `;` that is the whole body of a loop (`while poll() ;`), or of an `if` with an `else`, is
-//! how an empty body is written, and is left alone. Macros and generated files are skipped. The
+//! how an empty body is written, and is left alone. Generated files are skipped. The
 //! fix removes the `;` (and its line when it is alone on one). The `;` that is the whole body of
 //! an `#if` or its `else` (`#if debug;`) is left alone for the same reason.
 use jaic::ast::StmtKind as S;
@@ -18,7 +18,7 @@ use jaic::ast::walk::Node;
 
 use super::replacing;
 use crate::Finding;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
@@ -31,7 +31,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct UnnecessarySemicolon;
 
 impl Rule for UnnecessarySemicolon {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::Stmt];
     const TOP_LEVEL: bool = true;

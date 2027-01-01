@@ -540,9 +540,7 @@ impl ModuleCalls {
         else {
             return None;
         };
-        let applies = *self
-            .in_module
-            .get_or_insert_with(|| cx.in_module());
+        let applies = *self.in_module.get_or_insert_with(|| cx.in_module());
 
         (applies && effects::calls(cx, callee, effect)).then_some(e.span)
     }

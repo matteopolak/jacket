@@ -65,3 +65,16 @@ help: write `null`
    |
    = note: `zero_ptr` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/zero_ptr
+
+warning[zero_ptr]: `cast(*u8) 0` is a null pointer
+  --> tests/lint/zero_ptr/bad.jai:23:12
+   |
+23 |     return cast(*u8) 0;
+   |            ^^^^^^^^^^^
+   |
+help: write `null`
+   |
+23 ~     return null;
+   |
+   = note: `zero_ptr` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/zero_ptr

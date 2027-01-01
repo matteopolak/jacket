@@ -20,7 +20,7 @@ use jaic::ast::{Stmt, StmtKind as S};
 
 use super::{finding, replacing};
 use crate::Finding;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
@@ -33,7 +33,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct NeedlessContinue;
 
 impl Rule for NeedlessContinue {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::For, Kind::While];
     const TOP_LEVEL: bool = true;

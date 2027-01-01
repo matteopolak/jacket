@@ -19,7 +19,7 @@ use jaic::source::Span;
 
 use super::{statement_range, suggesting};
 use crate::syntax::Cx;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
@@ -33,7 +33,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct SingleCaseSwitch;
 
 impl Rule for SingleCaseSwitch {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::Switch];
     const TOP_LEVEL: bool = true;

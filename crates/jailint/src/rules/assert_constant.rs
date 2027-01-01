@@ -11,14 +11,14 @@
 //! a path must not be reached, and is never reported.
 //!
 //! The call must be to a procedure declared with the note `@AssertsArgument` (the library's
-//! `assert`), whatever it is called where it is used. Macros and generated files are left alone. The fix removes the
+//! `assert`), whatever it is called where it is used. Generated files are left alone. The fix removes the
 //! statement when it stands in a block and its other arguments have no side effects.
 use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E, StmtKind as S};
 
 use super::{calls_noted, finding, pure, replacing};
 use crate::Finding;
-use crate::walk::{At, Kind, OwnCode, Rule};
+use crate::walk::{At, Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
@@ -31,7 +31,7 @@ pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
 struct AssertConstant;
 
 impl Rule for AssertConstant {
-    type Code = OwnCode;
+    type Code = Written;
 
     const ON: &'static [Kind] = &[Kind::Stmt];
     const TOP_LEVEL: bool = true;

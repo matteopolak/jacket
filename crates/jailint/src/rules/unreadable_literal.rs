@@ -17,7 +17,7 @@
 //! - six or more digits before the point of a float (`1_234_567.5`).
 //!
 //! A literal with any `_` is taken as grouped the way its author wanted. Octal literals, floats
-//! with an exponent, literals in macros and generated files are skipped. The fix adds the
+//! with an exponent and literals in generated files are skipped. The fix adds the
 //! separators and is machine-applicable.
 use jaic::lexer::Tok;
 use jaic::source::Span;
@@ -44,10 +44,6 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         let Some(grouped) = grouped else {
             continue;
         };
-
-        if cx.in_macro(t.span.start as usize) {
-            continue;
-        }
 
         out.push(replacing(
             Span::new(cx.file, t.span.start as usize, t.span.end as usize),

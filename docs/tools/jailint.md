@@ -452,7 +452,7 @@ Reports a local holding newly allocated memory that the procedure never frees, r
 Reports a call of a procedure that allocates its result (`sprint`, `join`, `copy_string`, ...) where the result is read on the spot and dropped: an operand of a comparison, the receiver of `.count` or of an index, or a value argument of a `@PrintLike` call.
 
 ### loop_with_break_condition
-Reports a `while true` (not one in a macro) whose body starts with an `if`, without an `else`, that only does an unlabelled `break`, with or without braces. The condition belongs on the `while`.
+Reports a `while true` whose body starts with an `if`, without an `else`, that only does an unlabelled `break`, with or without braces. The condition belongs on the `while`.
 
 ### lossy_xx
 Reports `xx` converting a number to a type that can't hold every value of it. Constants, `xx` with a modifier and values masked or shifted to fit aren't reported. Off by default, since narrowing with `xx` is ordinary Jai style.
@@ -485,7 +485,7 @@ Reports `a op= a op b`, with the same operator on both sides and a side-effect-f
 Reports an exported top-level procedure, struct, enum or union (everything before `#scope_file` or `#scope_module`) with no comment directly above it.
 
 ### mixed_case_hex_literals
-Reports a hexadecimal literal that mixes upper and lower case. It reads tokens, so it needs no types, and literals in macros and generated files are skipped.
+Reports a hexadecimal literal that mixes upper and lower case. It reads tokens, so it needs no types, and literals in generated files are skipped.
 
 ### modified_range_bound
 Reports a loop that changes the local named as the end of its own range, such as `n` in `0..n-1`, which was read once before the loop began. Bounds like `xs.count` are left alone.

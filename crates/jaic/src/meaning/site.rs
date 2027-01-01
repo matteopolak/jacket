@@ -250,13 +250,6 @@ impl<'a> Site<'a> {
                 .all(|(x, y)| self.src(x.span) == self.src(y.span))
     }
 
-    /// The byte offset lies in the body of a macro (an `#expand` procedure, or one nested in it).
-    pub fn in_macro(&self, at: usize) -> bool {
-        self.procs.iter().any(|p| {
-            p.is_macro && (p.body.span.start as usize) <= at && at < p.body.span.end as usize
-        })
-    }
-
     /// The file is library code of a module: it, or a directory above it, holds a `module.jai`,
     /// and no `tests` or `test` folder lies between that directory and the file (those hold
     /// programs that use the module). A library is used by programs that decide what is printed

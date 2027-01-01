@@ -494,6 +494,29 @@ fn a_restriction_rule_runs_in_a_generated_file() {
 }
 
 #[test]
+fn rules_about_spelling_read_macro_bodies() {
+    let file = repo().join("tests/lint/mixed_case_hex_literals/macro.jai");
+    let levels = [
+        ("assert_constant", Level::Warn),
+        ("mixed_case_hex_literals", Level::Warn),
+        ("unnecessary_semicolon", Level::Warn),
+    ];
+    let (lints, text) = lint(&file, &levels);
+    let rules: Vec<&str> = lints.iter().map(|l| l.rule).collect();
+
+    assert_eq!(
+        rules,
+        [
+            "assert_constant",
+            "mixed_case_hex_literals",
+            "unnecessary_semicolon"
+        ],
+        "{}",
+        rendered(&lints, &text, &file)
+    );
+}
+
+#[test]
 fn comments_a_generator_copied_from_a_header_hold_no_links() {
     let file = repo().join("tests/lint/broken_doc_link/generated.jai");
     let (lints, text) = lint(&file, &[("broken_doc_link", Level::Warn)]);

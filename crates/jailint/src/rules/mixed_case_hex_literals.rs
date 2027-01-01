@@ -8,7 +8,7 @@
 //! read and to search for. Pick one case for the whole literal.
 //!
 //! Fires on a `0x` literal whose digits `a`-`f` appear both as lower and as upper case. Literals
-//! in macros and generated files are skipped. The editor offers the literal in the case most of
+//! in generated files are skipped. The editor offers the literal in the case most of
 //! its letters already use (lower on a tie); the choice is a matter of taste, so `--fix` leaves
 //! it.
 use jaic::lexer::Tok;
@@ -38,7 +38,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         let lower = digits.chars().filter(|c| matches!(c, 'a'..='f')).count();
         let upper = digits.chars().filter(|c| matches!(c, 'A'..='F')).count();
 
-        if lower == 0 || upper == 0 || cx.in_macro(t.span.start as usize) {
+        if lower == 0 || upper == 0 {
             continue;
         }
 

@@ -15,4 +15,10 @@ main :: () {
     if node.next == cast(*Node) 0 print("end\n");
 
     print("% % %\n", p, q, global);
+    print("%\n", nothing());
+}
+
+// A macro's body is read like any other.
+nothing :: () -> *u8 #expand {
+    return cast(*u8) 0;
 }

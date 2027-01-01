@@ -2,11 +2,6 @@
 
 TIMEOUT :: 1_000_000;
 
-// A macro may paste a literal as it was given.
-big :: () -> int #expand {
-    return 12345678;
-}
-
 main :: () {
     a := 12345;
     b := 65536;
@@ -20,5 +15,5 @@ main :: () {
     j := 1000_000;
 
     print("% % % % % % % % % %\n", TIMEOUT, a, b, c, d, e, f, g, h, i);
-    print("% %\n", j, big());
+    print("%\n", j);
 }
