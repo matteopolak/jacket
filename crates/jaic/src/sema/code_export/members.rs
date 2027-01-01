@@ -10,7 +10,9 @@ impl Exporter<'_> {
     pub(super) fn member_ident(&mut self, node: ast::AstId, name: ast::Ident) -> i64 {
         let mut rec = self.node(RecordTag::CodeIdent, node::IDENT, name.span);
 
-        rec.str("name", name.name.as_str().as_bytes());
+        rec.str("name", name.name.as_str().as_bytes())
+            // `IS_RHS_OF_DOT_DEREFERENCE`.
+            .int("flags", 0x2);
 
         // Only a reader of `resolved_declaration` pays for the declaration.
         let checked = self.typed_name(node);

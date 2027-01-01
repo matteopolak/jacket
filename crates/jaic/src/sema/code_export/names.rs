@@ -125,7 +125,13 @@ impl Exporter<'_> {
         }
 
         let entity = c.entity(id);
-        let span = entity.span;
+        // A constant's declaration runs from its name to the end of its value.
+        let span = match &entity.kind {
+            EntityKind::Decl {
+                decl, ..
+            } => decl.span,
+            _ => entity.span,
+        };
         let (ty, header, flags) = match entity.kind.clone() {
             EntityKind::Local {
                 ty, ..

@@ -161,30 +161,23 @@ impl Exporter<'_> {
     }
 
     /// A `Code_Procedure_Body` record for `body`, belonging to header record `header_id`.
-    fn body(&mut self, body: &ast::Block, header_id: i64, proc: Option<ProcId>) -> i64 {
+    fn body(
+        &mut self,
+        body: &ast::Block,
+        header_id: i64,
+        parameters: &[i64],
+        proc: Option<ProcId>,
+    ) -> i64 {
         // The header's arguments and named returns are in scope in the body.
         let locals = self.locals.len();
 
-        for list in ["arguments", "returns"] {
-            let Some(FieldRef::List(items)) = self.r.field(header_id, list) else {
-                continue;
-            };
-            let decls: Vec<i64> = items
-                .iter()
-                .filter_map(|i| match i {
-                    Item::Ref(d) => Some(d),
-                    _ => None,
-                })
-                .collect();
+        for &declaration in parameters {
+            if let Some(FieldRef::Str(name)) = self.r.field(declaration, "name")
+                && !name.is_empty()
+            {
+                let name = Sym::intern(&String::from_utf8_lossy(name));
 
-            for d in decls {
-                if let Some(FieldRef::Str(name)) = self.r.field(d, "name")
-                    && !name.is_empty()
-                {
-                    let name = Sym::intern(&String::from_utf8_lossy(name));
-
-                    self.locals.push((name, d));
-                }
+                self.locals.push((name, declaration));
             }
         }
 
@@ -532,7 +525,11 @@ impl Exporter<'_> {
         } else if let Some(body) = exported_body {
             body_id = match self.r.field(header_id, "body_or_null") {
                 Some(FieldRef::Ref(body)) if body != 0 => body,
-                _ => self.body(body, header_id, procedure),
+                _ => {
+                    let parameters = [arguments.as_slice(), &returns].concat();
+
+                    self.body(body, header_id, &parameters, procedure)
+                }
             };
         }
 

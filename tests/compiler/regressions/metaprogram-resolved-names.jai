@@ -21,7 +21,12 @@ members :: () {
     for items { d := it; }
     local :: (amount: int) {}
     local(1);
+    later();
 }
+later :: () {
+}
+// Never expanded, and written after everything else.
+unused :: (code: Code) #expand { #insert code; }
 main :: () { held(true); held("s"); members(); }
 JAI
 
@@ -67,6 +72,42 @@ check :: () {
     header := cast(*Code_Procedure_Header) local.expression;
 
     assert(header.name == "local" && header.arguments[0].type == type_info(int), "header `%`", header.name);
+
+    laters := 0;
+
+    for body.subexpressions {
+        if it.kind != .IDENT continue;
+
+        name := cast(*Code_Ident) it;
+
+        if name.name == "later" {
+            // The declaration covers its value, not only its name.
+            declaration := name.resolved_declaration;
+
+            assert(declaration.l1 == declaration.expression.l1, "`later` ends on line %, its value on %", declaration.l1, declaration.expression.l1);
+        }
+
+        if name.name == "id" assert(cast(bool)(name.flags & .IS_RHS_OF_DOT_DEREFERENCE));
+        if name.name == "later" laters += 1;
+    }
+
+    assert(laters > 0, "no use of `later`");
+
+    unused := 0;
+
+    for program.declarations if it.expression.name == "unused" {
+        header := cast(*Code_Procedure_Header) it.expression.expression;
+
+        if !header.body_or_null continue;
+
+        inserted := cast(*Code_Directive_Insert) header.body_or_null.block.statements[0];
+        code := cast(*Code_Ident) inserted.expression;
+
+        assert(code.resolved_declaration != null, "`code` names no parameter");
+        unused += 1;
+    }
+
+    assert(unused == 1, "the macro's body was not reported");
 }
 
 #run check();
