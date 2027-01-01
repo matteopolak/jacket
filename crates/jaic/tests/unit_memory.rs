@@ -50,7 +50,7 @@ impl FileSystem for Epoch {
     }
 }
 
-const PROGRAM: &str = "#import \"Basic\";\n#if OS == .WINDOWS { #import \"Windows\"; } else { #import \"Linux\"; }\n\
+const PROGRAM: &str = "#import \"Basic\";\n\
     main :: () { print(\"hi\\n\"); x: s64 = \"not a number\"; }\n";
 
 struct Run {
@@ -183,6 +183,11 @@ fn units_made_from_the_compile_that_declared_them_are_those_a_compile_of_each_ma
     assert!(compared > 5, "{compared} units compared");
 }
 
+/// [`PROGRAM`] with this target's platform module too, whose declarations are thousands.
+const PLATFORM_PROGRAM: &str = "#import \"Basic\";\n\
+    #if OS == .WINDOWS { #import \"Windows\"; } else #if OS == .MACOS { #import \"macOS\"; } else { #import \"Linux\"; }\n\
+    main :: () { print(\"hi\\n\"); x: s64 = \"not a number\"; }\n";
+
 /// How many declarations of the library units a compile for `os` kept have a stub, and the files
 /// of those that have none.
 fn declarations_kept(os: Option<TargetOs>) -> (usize, Vec<String>) {
@@ -193,7 +198,7 @@ fn declarations_kept(os: Option<TargetOs>) -> (usize, Vec<String>) {
     let cache = Arc::new(UnitCache::default());
     let stdlib = test_support::repo::root().join("stdlib");
 
-    run_in(&fs, &cache, &dir, &stdlib, PROGRAM, os);
+    run_in(&fs, &cache, &dir, &stdlib, PLATFORM_PROGRAM, os);
 
     let (mut stubs, mut read) = (0, Vec::new());
 
