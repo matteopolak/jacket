@@ -365,7 +365,7 @@
         return size.QuadPart;
     }
 
-    // POSIX-only calls, which the readiness backends make and no Windows backend ever reaches.
+    // POSIX-only calls, which the readiness backends make and no Windows backend ever reaches
 
     sys_pipe :: (fds: *[2] s32, nonblocking: bool) -> s64 {
         return -E_UNSUPPORTED;

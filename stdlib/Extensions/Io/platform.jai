@@ -428,7 +428,7 @@ MAX_TRANSFER :: 0x4000_0000;
         return count;
     }
 
-    // One attempt at each operation, never blocking. `E_AGAIN` means "not now".
+    // One attempt at each operation, never blocking (`E_AGAIN` means "not now")
 
     sys_accept :: (fd: s64, address: *Sock_Storage, length: *u32) -> s64 {
         while true {
