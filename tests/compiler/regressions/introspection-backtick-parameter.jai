@@ -1,5 +1,6 @@
 // A name with a backtick in a macro's body refers to the caller's parameter or named return,
 // not to the macro's own variable of the same name.
+// Ours: a name with a backtick reaches the caller.
 #import "Basic";
 #import "Compiler";
 
