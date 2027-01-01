@@ -7,7 +7,7 @@ use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Shift, Size, UnaryOp, Xmm};
 use super::lower::{
     Opnd, X64Lower, arith_size, bits_of, gpr, imm_at, mask, prec, sext, size_of, xmm,
 };
-use super::select::{self, Bin, Compare, IntOp};
+use super::select::{self, Bin, Compare, FromInt, IntOp, ToInt};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass, RegSet};
 use crate::select::Divide;
@@ -410,31 +410,27 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
-    /// `d` = the integer `s` of type `from` as a float.
+    /// `d` = the integer `s` of type `from` as a float, as [`select::from_int`] says.
     fn int_to_float(&mut self, signed: bool, from: Ty, p: Prec, d: Xmm, s: Gpr) {
-        if signed {
-            if size_of(from) == Size::B8 {
-                self.e.cvt_int_to_f(Size::B8, p, d, s);
-            } else {
-                self.e.movsx_rr(size_of(from), Size::B8, Gpr::R11, s);
+        match select::from_int(signed, size_of(from)) {
+            FromInt::Signed64 => self.e.cvt_int_to_f(Size::B8, p, d, s),
+            FromInt::SignExtend(size) => {
+                self.e.movsx_rr(size, Size::B8, Gpr::R11, s);
                 self.e.cvt_int_to_f(Size::B8, p, d, Gpr::R11);
             }
+            FromInt::ZeroExtend(size) => {
+                match size {
+                    Size::B1 | Size::B2 => self.e.movzx_rr(size, Gpr::R11, s),
+                    _ => self.e.mov_rr(Size::B4, Gpr::R11, s),
+                }
 
-            return;
-        }
-
-        if size_of(from) != Size::B8 {
-            match size_of(from) {
-                Size::B1 => self.e.movzx_rr(Size::B1, Gpr::R11, s),
-                Size::B2 => self.e.movzx_rr(Size::B2, Gpr::R11, s),
-                _ => self.e.mov_rr(Size::B4, Gpr::R11, s),
+                self.e.cvt_int_to_f(Size::B8, p, d, Gpr::R11);
             }
-
-            self.e.cvt_int_to_f(Size::B8, p, d, Gpr::R11);
-
-            return;
+            FromInt::Unsigned64 => self.unsigned64_to_float(p, d, s),
         }
+    }
 
+    fn unsigned64_to_float(&mut self, p: Prec, d: Xmm, s: Gpr) {
         // The top bit set: halve with the lost bit kept as a sticky bit, convert, double.
         let (big, done) = (self.e.label(), self.e.label());
 
@@ -454,45 +450,54 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.bind(done);
     }
 
-    /// `d` = the float `s` truncated toward zero and saturated to `to`; NaN is 0. `t` is a free
-    /// float register.
+    /// `d` = the float `s` truncated toward zero and saturated to `to`, as [`select::to_int`]
+    /// says. `t` is a free float register.
     fn float_to_int(&mut self, signed: bool, p: Prec, to: Ty, d: Gpr, s: Xmm, t: Xmm) {
-        let done = self.e.label();
-
-        if !signed && size_of(to) == Size::B8 {
-            // At or above 2^63: convert x - 2^63 and set the top bit; 2^64 and above saturate.
-            let (big, sat) = (self.e.label(), self.e.label());
-            let two63 = match p {
-                Prec::F32 => u64::from((9_223_372_036_854_775_808.0f32).to_bits()),
-                Prec::F64 => (9_223_372_036_854_775_808.0f64).to_bits(),
-            };
-
-            self.e.mov_ri(Size::B8, Gpr::R11, two63 as i64);
-            self.e.fbits_from_gpr(p, self.xs, Gpr::R11);
-            self.e.fcmp(p, s, self.xs);
-            self.e.jcc(Cond::Ae, big);
-            self.e.cvt_f_to_int_trunc(p, Size::B8, d, s);
-            self.e.alu_rr(Alu::Xor, Size::B4, Gpr::R11, Gpr::R11);
-            self.e.test_rr(Size::B8, d, d);
-            self.e.cmovcc(Cond::S, Size::B8, d, Gpr::R11);
-            self.e.jmp(done);
-            self.e.bind(big);
-            self.e.fmov_rr(Prec::F64, t, s);
-            self.e.farith(FArith::Sub, p, t, self.xs);
-            self.e.cvt_f_to_int_trunc(p, Size::B8, d, t);
-            self.e.alu_ri(Alu::Cmp, Size::B8, d, 1);
-            self.e.jcc(Cond::O, sat);
-            self.e.mov_ri(Size::B8, Gpr::R11, i64::MIN);
-            self.e.alu_rr(Alu::Xor, Size::B8, d, Gpr::R11);
-            self.e.jmp(done);
-            self.e.bind(sat);
-            self.e.mov_ri(Size::B8, d, -1);
-            self.e.bind(done);
-
-            return;
+        match select::to_int(signed, to) {
+            ToInt::Signed64 => self.float_to_signed(p, None, to, d, s),
+            ToInt::Clamped {
+                lo,
+                hi,
+            } => self.float_to_signed(p, Some((lo, hi)), to, d, s),
+            ToInt::Unsigned64 => self.float_to_unsigned64(p, d, s, t),
         }
+    }
 
-        // A signed 64-bit conversion; `i64::MIN` back means NaN or out of range.
+    fn float_to_unsigned64(&mut self, p: Prec, d: Gpr, s: Xmm, t: Xmm) {
+        let done = self.e.label();
+        // At or above 2^63: convert x - 2^63 and set the top bit; 2^64 and above saturate.
+        let (big, sat) = (self.e.label(), self.e.label());
+        let two63 = match p {
+            Prec::F32 => u64::from((9_223_372_036_854_775_808.0f32).to_bits()),
+            Prec::F64 => (9_223_372_036_854_775_808.0f64).to_bits(),
+        };
+
+        self.e.mov_ri(Size::B8, Gpr::R11, two63 as i64);
+        self.e.fbits_from_gpr(p, self.xs, Gpr::R11);
+        self.e.fcmp(p, s, self.xs);
+        self.e.jcc(Cond::Ae, big);
+        self.e.cvt_f_to_int_trunc(p, Size::B8, d, s);
+        self.e.alu_rr(Alu::Xor, Size::B4, Gpr::R11, Gpr::R11);
+        self.e.test_rr(Size::B8, d, d);
+        self.e.cmovcc(Cond::S, Size::B8, d, Gpr::R11);
+        self.e.jmp(done);
+        self.e.bind(big);
+        self.e.fmov_rr(Prec::F64, t, s);
+        self.e.farith(FArith::Sub, p, t, self.xs);
+        self.e.cvt_f_to_int_trunc(p, Size::B8, d, t);
+        self.e.alu_ri(Alu::Cmp, Size::B8, d, 1);
+        self.e.jcc(Cond::O, sat);
+        self.e.mov_ri(Size::B8, Gpr::R11, i64::MIN);
+        self.e.alu_rr(Alu::Xor, Size::B8, d, Gpr::R11);
+        self.e.jmp(done);
+        self.e.bind(sat);
+        self.e.mov_ri(Size::B8, d, -1);
+        self.e.bind(done);
+    }
+
+    /// A signed 64-bit conversion; `i64::MIN` back means NaN or out of range.
+    fn float_to_signed(&mut self, p: Prec, clamp: Option<(i64, i64)>, to: Ty, d: Gpr, s: Xmm) {
+        let done = self.e.label();
         let (fix, nan, ok) = (self.e.label(), self.e.label(), self.e.label());
 
         self.e.cvt_f_to_int_trunc(p, Size::B8, d, s);
@@ -500,17 +505,7 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.jcc(Cond::O, fix);
         self.e.bind(ok);
 
-        let (lo, hi): (i64, i64) = match (signed, to) {
-            (true, Ty::I8) => (i64::from(i8::MIN), i64::from(i8::MAX)),
-            (true, Ty::I16) => (i64::from(i16::MIN), i64::from(i16::MAX)),
-            (true, Ty::I32) => (i64::from(i32::MIN), i64::from(i32::MAX)),
-            (true, _) => (i64::MIN, i64::MAX),
-            (false, Ty::I8) => (0, i64::from(u8::MAX)),
-            (false, Ty::I16) => (0, i64::from(u16::MAX)),
-            (false, _) => (0, i64::from(u32::MAX)),
-        };
-
-        if size_of(to) != Size::B8 || !signed {
+        if let Some((lo, hi)) = clamp {
             self.e.mov_ri(Size::B8, Gpr::R11, hi);
             self.e.alu_rr(Alu::Cmp, Size::B8, d, Gpr::R11);
             self.e.cmovcc(Cond::G, Size::B8, d, Gpr::R11);

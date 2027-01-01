@@ -1,7 +1,9 @@
 //! Which x86-64 instruction each IR operation is. Only what is not a one-to-one choice is
-//! written out as code ([`super::ops`]): division, shifts by a register, conversions.
-use jaic::ir::{AtomicOp, BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, ORDER_SEQ_CST, UnOp};
-use jaic_asm::x64::{Alu, Cond, FArith, Packed, PackedImm, Shift, UnaryOp};
+//! written out as code ([`super::ops`]): division, shifts by a register, and most conversions.
+use jaic::ir::{
+    AtomicOp, BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, ORDER_SEQ_CST, Ty, UnOp,
+};
+use jaic_asm::x64::{Alu, Cond, FArith, Packed, PackedImm, Shift, Size, UnaryOp};
 
 use crate::select::Divide;
 use crate::symbols::Helper;
@@ -376,5 +378,63 @@ pub(super) const fn rmw(op: AtomicOp) -> Rmw {
         AtomicOp::And => Rmw::Loop(Alu::And),
         AtomicOp::Or => Rmw::Loop(Alu::Or),
         AtomicOp::Xor => Rmw::Loop(Alu::Xor),
+    }
+}
+
+/// How an integer becomes a float. `cvtsi2ss` and `cvtsi2sd` read a signed 64-bit register.
+#[derive(Clone, Copy)]
+pub(super) enum FromInt {
+    /// The instruction on the register as it is.
+    Signed64,
+    /// A sequence: `movsx` to 64 bits first.
+    SignExtend(Size),
+    /// A sequence: zero-extended to 64 bits first, which makes it a positive signed number.
+    ZeroExtend(Size),
+    /// A sequence: with the top bit set, halve (keeping the lost bit as a sticky bit), convert
+    /// and double.
+    Unsigned64,
+}
+
+pub(super) const fn from_int(signed: bool, size: Size) -> FromInt {
+    match (signed, size) {
+        (true, Size::B8) => FromInt::Signed64,
+        (true, _) => FromInt::SignExtend(size),
+        (false, Size::B8) => FromInt::Unsigned64,
+        (false, _) => FromInt::ZeroExtend(size),
+    }
+}
+
+/// How a float is truncated toward zero and saturated to an integer type, NaN becoming 0.
+/// `cvttsd2si` converts to a signed register and answers `i64::MIN` for NaN and out of range.
+#[derive(Clone, Copy)]
+pub(super) enum ToInt {
+    /// A sequence: convert, and sort out an answer of `i64::MIN`.
+    Signed64,
+    /// The same, then clamp to the type's range.
+    Clamped {
+        lo: i64,
+        hi: i64,
+    },
+    /// A sequence: from 2^63 up, convert `x - 2^63` and set the top bit.
+    Unsigned64,
+}
+
+const fn clamped(lo: i64, hi: i64) -> ToInt {
+    ToInt::Clamped {
+        lo,
+        hi,
+    }
+}
+
+pub(super) const fn to_int(signed: bool, to: Ty) -> ToInt {
+    match (signed, to) {
+        (true, Ty::I8) => clamped(i8::MIN as i64, i8::MAX as i64),
+        (true, Ty::I16) => clamped(i16::MIN as i64, i16::MAX as i64),
+        (true, Ty::I32) => clamped(i32::MIN as i64, i32::MAX as i64),
+        (true, _) => ToInt::Signed64,
+        (false, Ty::I8) => clamped(0, u8::MAX as i64),
+        (false, Ty::I16) => clamped(0, u16::MAX as i64),
+        (false, Ty::I32) => clamped(0, u32::MAX as i64),
+        (false, _) => ToInt::Unsigned64,
     }
 }

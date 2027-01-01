@@ -3,7 +3,8 @@ use jaic::ir::{BlockId, ConvOp, Ty, Val};
 use jaic_asm::Label;
 use jaic_asm::a64::{AddSubOp, Cond, Emit, Gpr, Mem, Size, Width};
 
-use super::lower::{A64Lower, F0, S0, S1, S2, bits, call_clobbers, fpr, gpr, masked, prec, size};
+use super::lower::{A64Lower, F0, S0, S1, S2, call_clobbers, fpr, gpr, masked, prec};
+use super::select::{self, ToInt};
 use crate::func::cx::{Addr, FuncCx, Moves};
 use crate::func::parts::copy_parts;
 use crate::reg::PReg;
@@ -61,39 +62,34 @@ impl<E: Emit> A64Lower<'_, E> {
             ConvOp::FToS | ConvOp::FToU => {
                 let signed = op == ConvOp::FToS;
                 let r = fpr(cx.use_reg(self, src));
-                let n = bits(to);
+                let p = prec(from);
 
-                // `fcvtz*` saturates at 32 and 64 bits and turns NaN into 0; narrower types are
-                // clamped after a 32-bit conversion.
-                if n >= 32 {
-                    let d = gpr(cx.def_reg(self, dst));
+                match select::to_int(signed, to) {
+                    ToInt::Register(size) => {
+                        let d = gpr(cx.def_reg(self, dst));
 
-                    if signed {
-                        self.e.fcvtzs(prec(from), size(to), d, r);
-                    } else {
-                        self.e.fcvtzu(prec(from), size(to), d, r);
+                        if signed {
+                            self.e.fcvtzs(p, size, d, r);
+                        } else {
+                            self.e.fcvtzu(p, size, d, r);
+                        }
+
+                        return;
                     }
-
-                    return;
-                }
-
-                if signed {
-                    self.e.fcvtzs(prec(from), Size::W, S0, r);
-
-                    let hi = (1u64 << (n - 1)) - 1;
-                    let lo = (-(1i64 << (n - 1))) as u32;
-
-                    self.e.mov_imm(Size::W, S1, hi);
-                    self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
-                    self.e.csel(Size::W, Cond::Gt, S0, S1, S0);
-                    self.e.mov_imm(Size::W, S1, u64::from(lo));
-                    self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
-                    self.e.csel(Size::W, Cond::Lt, S0, S1, S0);
-                } else {
-                    self.e.fcvtzu(prec(from), Size::W, S0, r);
-                    self.e.mov_imm(Size::W, S1, (1u64 << n) - 1);
-                    self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
-                    self.e.csel(Size::W, Cond::Hi, S0, S1, S0);
+                    ToInt::ClampSigned {
+                        lo,
+                        hi,
+                    } => {
+                        self.e.fcvtzs(p, Size::W, S0, r);
+                        self.clamp(hi as u32, Cond::Gt);
+                        self.clamp(lo as u32, Cond::Lt);
+                    }
+                    ToInt::ClampUnsigned {
+                        hi,
+                    } => {
+                        self.e.fcvtzu(p, Size::W, S0, r);
+                        self.clamp(hi, Cond::Hi);
+                    }
                 }
 
                 let d = gpr(cx.def_reg(self, dst));
@@ -121,6 +117,13 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.e.fcvt(prec(from), d, r);
             }
         }
+    }
+
+    /// `S0 = bound` where `S0` compares to `bound` as `cond` says.
+    fn clamp(&mut self, bound: u32, cond: Cond) {
+        self.e.mov_imm(Size::W, S1, u64::from(bound));
+        self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
+        self.e.csel(Size::W, cond, S0, S1, S0);
     }
 
     /// Copies or zeroes `size` bytes: unrolled up to 128 bytes, a 16-byte loop up to 512, then

@@ -2,9 +2,11 @@
 //! out as code: division, shifts and rotates at narrow widths, conversions.
 use jaic::ir::{
     AtomicOp, BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, ORDER_ACQ_REL, ORDER_ACQUIRE,
-    ORDER_RELEASE, ORDER_SEQ_CST, UnOp,
+    ORDER_RELEASE, ORDER_SEQ_CST, Ty, UnOp,
 };
-use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Neon, Rint, ShiftOp};
+use jaic_asm::a64::{
+    AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Neon, Rint, ShiftOp, Size,
+};
 
 use crate::select::Divide;
 use crate::symbols::Helper;
@@ -286,5 +288,44 @@ pub(super) const fn rmw(op: AtomicOp) -> Rmw {
         AtomicOp::And => Rmw::Logic(LogicOp::And),
         AtomicOp::Or => Rmw::Logic(LogicOp::Orr),
         AtomicOp::Xor => Rmw::Logic(LogicOp::Eor),
+    }
+}
+
+/// How a float is truncated toward zero and saturated to an integer type, NaN becoming 0.
+/// `fcvtzs` and `fcvtzu` do so for 32- and 64-bit registers.
+#[derive(Clone, Copy)]
+pub(super) enum ToInt {
+    /// One instruction.
+    Register(Size),
+    /// A sequence: convert to 32 bits, then clamp to a narrow signed type.
+    ClampSigned {
+        lo: i32,
+        hi: i32,
+    },
+    /// A sequence: the same for a narrow unsigned type, which has only the upper end to clamp.
+    ClampUnsigned {
+        hi: u32,
+    },
+}
+
+const fn clamp_signed(lo: i32, hi: i32) -> ToInt {
+    ToInt::ClampSigned {
+        lo,
+        hi,
+    }
+}
+
+pub(super) const fn to_int(signed: bool, to: Ty) -> ToInt {
+    match (signed, to) {
+        (true, Ty::I8) => clamp_signed(i8::MIN as i32, i8::MAX as i32),
+        (true, Ty::I16) => clamp_signed(i16::MIN as i32, i16::MAX as i32),
+        (false, Ty::I8) => ToInt::ClampUnsigned {
+            hi: u8::MAX as u32,
+        },
+        (false, Ty::I16) => ToInt::ClampUnsigned {
+            hi: u16::MAX as u32,
+        },
+        (_, Ty::I32) => ToInt::Register(Size::W),
+        _ => ToInt::Register(Size::X),
     }
 }
