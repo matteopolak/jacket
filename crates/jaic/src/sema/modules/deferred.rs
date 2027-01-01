@@ -253,7 +253,7 @@ impl Compiler {
 
     /// Leaves import `index` of `scope` for the first lookup of a name it may bring in. `false`
     /// when it is to be loaded now.
-    pub(super) fn defer_import(&mut self, scope: ScopeId, index: usize) -> bool {
+    pub(in crate::sema) fn defer_import(&mut self, scope: ScopeId, index: usize) -> bool {
         let entry = &self.scope(scope).imports[index];
 
         if entry.deferred.is_some() {

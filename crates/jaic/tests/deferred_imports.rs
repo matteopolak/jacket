@@ -459,3 +459,25 @@ fn the_first_error_is_the_first_in_the_file() {
         assert!(error.contains("unknown identifier `assert`"), "{error}");
     }
 }
+
+// A lookup can reach a module's imports while the module is being loaded for it, before the
+// expansion that decides which of them wait has come to the module.
+#[test]
+fn a_lookup_ahead_of_expansion_leaves_the_imports_it_passes_unloaded() {
+    let modules = [
+        (
+            "Facade",
+            "using #import \"Other\";\nusing #import \"Needed\";\n",
+        ),
+        ("Needed", "WIDE :: true;\n"),
+        ("Other", "unused :: () {}\n"),
+    ];
+    let compiler = compile(
+        "#import \"Facade\";\n#if WIDE { W :: 1; } else { W :: 2; }\nmain :: () {}\n",
+        &modules,
+        DeadCode::ModulesOnly,
+    );
+
+    assert!(loaded(&compiler, "Needed"));
+    assert!(!loaded(&compiler, "Other"));
+}

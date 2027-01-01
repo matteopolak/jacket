@@ -199,7 +199,12 @@ impl Compiler {
 
     /// Whether import `index` of `scope` waits for a use and does not show `name`, so that a lookup
     /// of the name need not load it.
-    pub(super) fn waits_without(&self, scope: ScopeId, index: usize, name: Sym) -> bool {
+    pub(super) fn waits_without(&mut self, scope: ScopeId, index: usize, name: Sym) -> bool {
+        // A lookup can come to an import before `expand_all` does.
+        if self.src.outlines.defers {
+            self.defer_import(scope, index);
+        }
+
         let import = &self.scope(scope).imports[index];
 
         import.deferred.is_some()
