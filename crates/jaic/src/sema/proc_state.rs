@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::lower::Operand;
 use super::{EntityId, ProcId, ProcTypeParams, ScopeId, Value, asm, calls, lower, procs};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
@@ -20,6 +21,14 @@ pub enum CodeHome {
     /// `code_of(f)`: the header and body of this procedure.
     Procedure(ProcId),
 }
+
+/// The result of each nested call that was typed without being lowered, by what was written, where,
+/// and what was expected of it. A call inside an argument is typed once to rank the overloads that
+/// could take the argument and again once one is picked, so without this each level of nesting
+/// doubles the work. What is kept lasts while the outermost call is resolved, and no longer than the
+/// statement it was asked in (`check_stmt`): declarations between statements can change it.
+pub(super) type NestedCalls =
+    HashMap<(ast::AstId, ScopeId, Option<TypeId>), super::Result<Operand>>;
 
 /// Procedures and code bodies, the queue of bodies waiting to be checked and lowered, and the failures remembered per body.
 #[derive(Default)]
@@ -130,6 +139,12 @@ pub struct ProcState {
     /// User-written calls being emitted, innermost last: `#caller_code` evaluates to the
     /// innermost one. Only calls to procedures that use `#caller_code` are recorded.
     pub calls_in_flight: Vec<(Arc<ast::Expr>, ScopeId)>,
+    /// How many calls were checked, each time one was.
+    pub calls_checked: u64,
+    /// How many calls are being checked, one inside another.
+    pub call_depth: u32,
+    /// What the calls nested in the call being checked turned out to be.
+    pub nested_calls: NestedCalls,
     /// Macro parameters whose argument was a compile-time constant: compile-time code in
     /// the macro (`#insert -> string { ... }`) reads them even though they are locals.
     pub local_consts: HashMap<EntityId, (Value, TypeId)>,

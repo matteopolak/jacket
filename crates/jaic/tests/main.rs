@@ -276,6 +276,8 @@ mod overload_integer_constants;
 mod overload_literal_fit;
 #[path = "overload_near_misses.rs"]
 mod overload_near_misses;
+#[path = "overload_work.rs"]
+mod overload_work;
 #[path = "parser_hints.rs"]
 mod parser_hints;
 #[path = "pending_expansion.rs"]

@@ -554,6 +554,20 @@ impl Compiler {
     }
 
     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
+        // A statement checked inside a call (of a macro's body) keeps its own nested calls.
+        if self.pr.call_depth > 0 {
+            let outer = std::mem::take(&mut self.pr.nested_calls);
+            let result = self.check_stmt_here(f, scope, stmt);
+
+            self.pr.nested_calls = outer;
+
+            return result;
+        }
+
+        self.check_stmt_here(f, scope, stmt)
+    }
+
+    fn check_stmt_here(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
         if f.struct_members.is_some() && !f.macros.is_empty() {
             return self.check_struct_macro_stmt(f, scope, stmt);
         }

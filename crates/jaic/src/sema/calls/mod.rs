@@ -343,10 +343,90 @@ impl Compiler {
         self.check_call(f, scope, callee, args, site, expected)
     }
 
+    /// How many calls this compile checked, counting a call each time: what resolving overloads
+    /// costs, in a measure that tests can compare.
+    #[must_use]
+    pub fn calls_checked(&self) -> u64 {
+        self.pr.calls_checked
+    }
+
+    /// [`Self::check_call_afresh`], unless the call is nested in another one, is only typed, and was
+    /// typed the same way before (see [`NestedCalls`]).
+    pub fn check_call(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        callee: &ast::Expr,
+        args: &[ast::Arg],
+        site: CallSite,
+        expected: Option<TypeId>,
+    ) -> Result<Operand> {
+        let nested = self.pr.call_depth > 0;
+        let key = site
+            .node
+            .filter(|_| nested && f.type_only)
+            .map(|node| (node, scope, expected));
+
+        if let Some(known) = key.and_then(|key| self.pr.nested_calls.get(&key)) {
+            let known = known.clone();
+
+            return self.replay_call(f, known?, site.span);
+        }
+
+        self.pr.call_depth += 1;
+        let result = self.check_call_afresh(f, scope, callee, args, site, expected);
+
+        self.pr.call_depth -= 1;
+
+        if !nested {
+            self.pr.nested_calls.clear();
+        } else if let Some(key) = key {
+            let keeps = matches!(
+                result,
+                Err(_)
+                    | Ok(Operand::Value { .. }
+                        | Operand::Place { .. }
+                        | Operand::Const { .. }
+                        | Operand::Type(_)
+                        | Operand::Void)
+            );
+
+            if keeps {
+                self.pr.nested_calls.insert(key, result.clone());
+            }
+        }
+
+        result
+    }
+
+    /// A kept result as a value of `f`, which is not the procedure that first typed the call.
+    fn replay_call(&mut self, f: &mut FnCtx, known: Operand, span: Span) -> Result<Operand> {
+        Ok(match known {
+            Operand::Value {
+                ty, ..
+            } => Operand::Value {
+                ty,
+                val: self.zero_param(f, ty, span)?,
+            },
+            Operand::Place {
+                ty, ..
+            } => {
+                let size = self.size_of(ty, span)?;
+                let align = self.align_of(ty, span)?;
+
+                Operand::Place {
+                    ty,
+                    addr: f.b.alloca(size.max(1), align),
+                }
+            }
+            other => other,
+        })
+    }
+
     /// Checks the call `callee(args)`, emits it into `f` and returns its result. `expected` is the type the context wants, if known.
     ///
     /// A call with `,,` arguments runs with a modified copy of the context. A type as the callee fails with `CallCannotType`, except a polymorphic struct's name, which instantiates it.
-    pub fn check_call(
+    fn check_call_afresh(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
@@ -361,6 +441,8 @@ impl Compiler {
         } = site;
         // Calls in the callee, the arguments and the context overrides are calls of their own.
         let hint = std::mem::take(&mut f.call_hint);
+
+        self.pr.calls_checked += 1;
 
         if args.iter().any(|a| a.context) {
             // `f(x,, allocator = temp)`: call with a modified copy of the context.
