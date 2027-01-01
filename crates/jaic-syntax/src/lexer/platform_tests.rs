@@ -143,3 +143,34 @@ fn an_else_without_a_block_does_not_hide_the_next_block() {
     assert!(found.contains(&"inside".to_string()), "{found:?}");
     assert!(found.contains(&"after".to_string()), "{found:?}");
 }
+
+#[test]
+fn a_quoted_part_of_a_note_is_one_piece_on_the_skipping_paths() {
+    // A brace, a quote or a backslash inside a note's quoted text must not end the branch or the
+    // body that is stepped over.
+    let note = r#"@J(r="a\"b } {", s="\\") @k="a\"}b""#;
+
+    let found = idents(&format!(
+        "#if OS == .WINDOWS {{ dead: int; {note}\n }} else {{ live :: 2; }} after :: 3;"
+    ));
+
+    assert_eq!(found, ["false", "else", "live", "after"]);
+
+    let body = format!("{{ dead: int; {note}\n }} after");
+    let end = super::skip::skip_body(body.as_bytes(), 1, &[]).expect("the body is stepped over");
+
+    assert_eq!(&body[end.close..], "} after");
+
+    let text = format!("a: int; {note} b");
+    let names = super::skip::identifier_counts(&text).expect("the names are counted");
+    let names: Vec<&str> = names.iter().map(|&(name, _)| name).collect();
+
+    assert!(
+        names.contains(&"b") && !names.contains(&"dead"),
+        "{names:?}"
+    );
+
+    // One that is never closed is not stepped over: the lexer reports it.
+    assert!(super::skip::skip_body(b"{ x: int; @J(r=\"a\\\") }", 1, &[]).is_none());
+    assert!(super::skip::identifier_counts(r#"a: int; @k="a\""#).is_none());
+}

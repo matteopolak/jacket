@@ -286,13 +286,17 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
                             closers.count = it_index;
                             break;
                         }
-                    } else if closers.count > 0 && d == #char "\"" {
-                        // A string inside a group is one piece, whatever it holds.
+                    } else if d == #char "\"" {
+                        // Quoted text is one piece, whatever it holds, and closes before the note
+                        // ends: at whitespace outside brackets, at the line's end inside them.
                         at += 1;
-                        while at < src.count && src[at] != #char "\"" && src[at] != #char "\n" {
-                            if src[at] == #char "\\" at += 1;
+
+                        while at < src.count && src[at] != #char "\"" && !ends_quote(src[at], closers.count > 0) {
+                            if src[at] == #char "\\" && at + 1 < src.count && !ends_quote(src[at + 1], closers.count > 0) at += 1;
                             at += 1;
                         }
+
+                        if at >= src.count || src[at] != #char "\"" fail("unterminated note", tok.start);
                     }
 
                     at += 1;
@@ -350,6 +354,13 @@ block_comment_end :: (src: string, start: s64) -> s64 {
 }
 
 #scope_file
+
+// Whether `c` leaves a note's quoted text unclosed.
+ends_quote :: (c: u8, grouped: bool) -> bool {
+    if c == #char "\n" return true;
+
+    return !grouped && (c == #char " " || c == #char "\t" || c == #char "\r" || c == 0x0c);
+}
 
 lex_ident :: (src: string, at: *s64) {
     while at.* < src.count && name_continues(src, at.*) at.* += 1;

@@ -822,7 +822,7 @@ read_note_text :: (lexer: *J.Lexer) -> string {
     open: [..] u8;
 
     defer Basic.array_free(open);
-    quotes := 0;
+    unclosed_quote := false;
 
     while look(lexer, 0) >= 0 {
         c := look(lexer, 0);
@@ -841,27 +841,44 @@ read_note_text :: (lexer: *J.Lexer) -> string {
                 break;
             }
         } else if c == #char "\"" {
-            quotes += 1;
-
-            if open.count {
-                eat_character(lexer);
-
-                while look(lexer, 0) >= 0 && look(lexer, 0) != #char "\"" {
-                    if look(lexer, 0) == #char "\\" eat_character(lexer);
-                    eat_character(lexer);
-                }
-
-                if look(lexer, 0) == #char "\"" quotes += 1;
+            if !skip_note_quote(lexer, open.count > 0) {
+                unclosed_quote = true;
+                break;
             }
+
+            continue;
         }
 
         eat_character(lexer);
     }
 
-    if open.count report_parse_error(lexer, "a note's bracket is not closed on its line");
-    else if quotes % 2 report_parse_error(lexer, "a quote in a note is not closed before the next whitespace");
+    if unclosed_quote && open.count report_parse_error(lexer, "a quote in a note is not closed on its line");
+    else if unclosed_quote report_parse_error(lexer, "a quote in a note is not closed before the next whitespace");
+    else if open.count report_parse_error(lexer, "a note's bracket is not closed on its line");
 
     return Basic.copy_string(.{ lexer.input_cursor - start, lexer.input.data + start });
+}
+
+// Eats a note's quoted text from its opening `"`, as a string literal is read: a backslash keeps the
+// byte after it from closing the text. Whitespace ends a note outside brackets, and a line end
+// inside them; returns false if the text meets one, or the end, before it is closed.
+skip_note_quote :: (lexer: *J.Lexer, grouped: bool) -> bool {
+    eat_character(lexer);
+    escaped := false;
+
+    while look(lexer, 0) >= 0 {
+        c := look(lexer, 0);
+
+        if c == 10 || (!grouped && c <= 32) return false;
+
+        eat_character(lexer);
+
+        if escaped escaped = false;
+        else if c == #char "\\" escaped = true;
+        else if c == #char "\"" return true;
+    }
+
+    return false;
 }
 
 // Returns the token `lookahead_index` places ahead without consuming it; 0 is the next token. The index must be below `TOKEN_WINDOW`, and the pointer stays valid until you eat past it.

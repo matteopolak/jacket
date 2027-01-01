@@ -3,9 +3,9 @@
 use super::Tok;
 use super::api::PlatformTarget;
 use super::conditions::fold_or;
+use super::note::{note_end, skip_string};
 use super::punct::P;
 use super::scan::Lexer;
-use super::scan::{note_end, skip_string};
 
 /// The bytes `skip_block` acts on: braces, a new line, the start of a string, note or comment, and
 /// `#` (a here-string).
@@ -151,7 +151,7 @@ impl Lexer<'_> {
                         at = skip_string(src, at + 2);
                     } else {
                         at = match note_end(src, at + 1) {
-                            Ok(end) | Err(end) => end - 1,
+                            Ok(end) | Err((end, _)) => end - 1,
                         };
                     }
                 }

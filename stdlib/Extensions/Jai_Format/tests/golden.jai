@@ -200,6 +200,8 @@ check_refusals :: () {
         "x := 1 \x01 2;\n", // a byte the lexer does not know
         "t := #string END /* c\nbody\nEND;\n", // text after a here-string's terminator name
         "t := #string END // c\nbody\nEND;\n",
+        "x := 1; @J(r=\"a\\\")\n", // an escaped quote does not close a note's quoted text
+        "x := 1; @help\"two words\"\n", // whitespace ends a note outside brackets
     ];
     for bad {
         _, failure_ok := format_source(it);
@@ -215,6 +217,9 @@ check_unparsed_tokens :: () {
         "d := 1.2.3;\nx := v.5;\n", "d := 1.2 . 3;\nx := v. 5;\n",
         // A note runs to the next whitespace, so `@@b` is one token.
         "a@@b := 0;\n", "a @@b := 0;\n",
+        // Quoted text in a note reads as in a string literal, and is kept as written.
+        "x:=1;  @J(r=\"q\\\"c d\",s=\"a\\\\\")  @k=\"a\\\"b\"  @\"x\\\"y\"  @P(\"( ]\")\n",
+        "x := 1; @J(r=\"q\\\"c d\",s=\"a\\\\\") @k=\"a\\\"b\" @\"x\\\"y\" @P(\"( ]\")\n",
     ];
     i := 0;
 

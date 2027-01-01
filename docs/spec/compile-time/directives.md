@@ -81,6 +81,8 @@ A note is written as `@` followed by text, which is parsed as a string. The text
 @v2
 ```
 
+[Metaprogram extensions](../extensions/metaprogram-extensions.md#quotes-in-notes): quotes in notes.
+
 ### Compile-time meaning
 
 A note has no effect by itself. Metaprograms or runtime programs can search for notes and decide what to do based on them. At compile time, notes can be read through type information or through code structures that expose declarations.[33][34][35]

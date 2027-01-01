@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::api::{Comment, CommentKind, FILL_BATCH, PlatformTarget};
 use super::mark::Mark;
+use super::note::{OpenInNote, note_end};
 use super::punct::{INTEGER_TOO_BIG, P, match_punct};
 use super::{FloatConst, Literals, Tok, Token, TokenList};
 use crate::ast::Int128;
@@ -73,63 +74,6 @@ const SCAN_UNIT: usize = 64;
 
 /// A long scan pays into the countdown once per this many bytes, not per byte.
 pub(super) const SCAN_CHUNK: usize = 4096;
-
-/// The offset just past the closing quote of a string whose body starts at `at`.
-pub(super) fn skip_string(src: &[u8], mut at: usize) -> usize {
-    while at < src.len() && src[at] != b'"' {
-        if src[at] == b'\\' {
-            at += 1;
-        }
-
-        at += 1;
-    }
-
-    at
-}
-
-/// Where the text of a note ends, given the position just after its `@`. The text stops at
-/// whitespace and at a `)`, `]` or `}` that closes nothing the note opened (`,` and `;` are part of the text). A `(`,
-/// `[` or `{` starts a group that runs, spaces and strings included, to its closer.
-/// `Err` carries the end of the line when a group is still open there.
-pub(super) fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
-    let mut closers: Vec<u8> = Vec::new();
-    let mut at = from;
-
-    while at < src.len() {
-        let b = src[at];
-
-        if closers.is_empty() {
-            if b.is_ascii_whitespace() || matches!(b, b')' | b']' | b'}') {
-                break;
-            }
-        } else if b == b'\n' {
-            return Err(at);
-        }
-
-        match b {
-            b'(' => closers.push(b')'),
-            b'[' => closers.push(b']'),
-            b'{' => closers.push(b'}'),
-            // A closer ends the innermost group of its kind, and any group opened inside it
-            // (`@a(.{x=1,)`); one that matches nothing open is plain text.
-            b')' | b']' | b'}' => {
-                if let Some(i) = closers.iter().rposition(|&c| c == b) {
-                    closers.truncate(i);
-                }
-            }
-            b'"' if !closers.is_empty() => at = skip_string(src, at + 1).min(src.len() - 1),
-            _ => {}
-        }
-
-        at += 1;
-    }
-
-    if closers.is_empty() {
-        Ok(at)
-    } else {
-        Err(at)
-    }
-}
 
 /// Which bytes can continue an identifier: letters, digits, `_` and every non-ASCII byte. A table
 /// lookup, since identifiers are most of what the lexer reads.
@@ -565,16 +509,27 @@ impl<'a> Lexer<'a> {
 
             match note_end(self.src, self.at) {
                 Ok(end) => self.at = end,
-                Err(end) => {
+                Err((end, open)) => {
                     self.at = end;
 
-                    return Err(self
-                        .err(
-                            Code::LexUnterminatedNote,
-                            start,
+                    let (message, help) = match open {
+                        OpenInNote::Bracket => (
                             "a note's bracket is not closed on its line",
-                        )
-                        .with_help("close the bracket, or write the note without one"));
+                            "close the bracket, or write the note without one",
+                        ),
+                        OpenInNote::Quote => (
+                            "a quote in a note is not closed before the next whitespace",
+                            "put the text in parentheses, such as `@help(\"two words\")`",
+                        ),
+                        OpenInNote::GroupedQuote => (
+                            "a quote in a note is not closed on its line",
+                            "close the quote before the line ends",
+                        ),
+                    };
+
+                    return Err(self
+                        .err(Code::LexUnterminatedNote, start, message)
+                        .with_help(help));
                 }
             }
 
@@ -590,24 +545,6 @@ impl<'a> Lexer<'a> {
                     .with_help(
                         "write the note's name right after it, such as `@Note`, or remove the `@`",
                     ));
-            }
-
-            // `@help"two words"`: the note stops at the space, and the leftover quote
-            // would start a string.
-            #[expect(
-                clippy::naive_bytecount,
-                reason = "the text is one short word; a bytecount dependency is not worth it"
-            )]
-            let odd_quotes = text.iter().filter(|&&b| b == b'"').count() % 2 == 1;
-
-            if odd_quotes {
-                return Err(self
-                    .err(
-                        Code::LexUnterminatedNote,
-                        start,
-                        "a quote in a note is not closed before the next whitespace",
-                    )
-                    .with_help("put the text in parentheses, such as `@help(\"two words\")`"));
             }
 
             let note: Arc<str> = String::from_utf8_lossy(text).into();

@@ -18,8 +18,9 @@ pub use self::outline::{
     ImportKind, Names, Outline, OutlineImport, Read, name_key, reads_are_inert,
 };
 use super::here;
+use super::note::note_end;
 use super::punct::{P, match_punct};
-use super::scan::{is_ident_char, is_ident_start, note_end, word_end};
+use super::scan::{is_ident_char, is_ident_start, word_end};
 
 /// A table of the bytes a scan stops at.
 const fn stops(bytes: &[u8]) -> [bool; 256] {
@@ -236,12 +237,7 @@ fn note(src: &[u8], at: usize) -> Option<usize> {
         return string_end(src, at + 2);
     }
 
-    let end = note_end(src, at + 1).ok()?;
-    let quotes = src[at + 1..end]
-        .iter()
-        .fold(0usize, |n, &b| n + usize::from(b == b'"'));
-
-    (quotes % 2 == 0).then_some(end)
+    note_end(src, at + 1).ok()
 }
 
 /// Whether `chunk` may hold a byte of `BODY_STOPS` or `NESTED_STOPS`. It looks at every byte, with
@@ -708,17 +704,7 @@ pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
                 at = if src.get(stop + 1) == Some(&b'"') {
                     string_end(src, stop + 2)?
                 } else {
-                    let end = note_end(src, stop + 1).ok()?;
-
-                    let quotes = src[stop + 1..end]
-                        .iter()
-                        .fold(0usize, |n, &b| n + usize::from(b == b'"'));
-
-                    if quotes % 2 == 1 {
-                        return None;
-                    }
-
-                    end
+                    note_end(src, stop + 1).ok()?
                 };
                 plain = at;
             }

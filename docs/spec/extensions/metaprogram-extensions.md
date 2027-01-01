@@ -1,8 +1,8 @@
 # Metaprogram extensions
 
-How `jaic` starts a build, runs plugins, orders its messages, fills syntax nodes, treats unknown `#compiler` procedures and debugs compile-time code.
+How `jaic` starts a build, runs plugins, orders its messages, fills syntax nodes, reads quotes in notes, treats unknown `#compiler` procedures and debugs compile-time code.
 
-Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](../compile-time/messages.md), [Compilation model and the default metaprogram](../compile-time/compilation-model.md), [Compile-time procedures](../compile-time/compile-time-procedures.md), [Code values](../macros/code-values.md) and [Plugins and test runners](../compile-time/plugins.md).
+Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](../compile-time/messages.md), [Directives and notes](../compile-time/directives.md), [Compilation model and the default metaprogram](../compile-time/compilation-model.md), [Compile-time procedures](../compile-time/compile-time-procedures.md), [Code values](../macros/code-values.md) and [Plugins and test runners](../compile-time/plugins.md).
 
 ## No default metaprogram
 
@@ -24,6 +24,15 @@ What the fields of a syntax node hold where no public source says. These are `ja
 - The block of every statement that holds one, `defer` and `push_context` included, has that statement in `owning_statement`. A struct's block has `belongs_to_struct` instead, and a null `owning_statement`.
 - `Code_Procedure_Header.constants_block` of an instance of a polymorphic procedure declares each constant the instance binds. A number, string or `bool` is a literal, and a type is a type instantiation whose `result` is the type. The field is null for other procedures.
 - The node of a spread argument, `..a`, has the type of `a`. The slice the parameter receives is the type of the argument in `arguments_sorted`.
+
+## Quotes in notes
+
+No public source states the rules in this section. They are `jaic`'s choice and may change; [Notes](../compile-time/directives.md#notes) has the rest of a note's syntax.
+
+- Quoted text in a note is read as in a string literal: a backslash keeps the next byte from ending it, and `)`, `]` and `}` inside it close nothing.
+- The note's text is what is written, quotes and backslashes included. A program that reads the quoted text resolves its escapes itself.
+- A quote closes before the note ends. Outside brackets a note ends at whitespace, so `@help"two words"` is an error; inside brackets the quote closes on its line.
+- A note written as one string, `@"text"`, is read as a string literal, and its text is the string's value.
 
 ## Empty code and blocks
 

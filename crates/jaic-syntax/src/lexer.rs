@@ -5,6 +5,7 @@ mod float_const;
 mod floats;
 mod here;
 mod mark;
+mod note;
 mod platform_skip;
 #[cfg(test)]
 mod platform_tests;
@@ -555,6 +556,49 @@ mod tests {
     #[test]
     fn a_note_parenthesis_must_close_on_its_line() {
         for text in ["@note(", "@note(a b\nc)", "@note(\"a)", "@a(", "@a{ b"] {
+            let error = lex(FileId(0), text).unwrap_err();
+
+            assert_eq!(
+                error.code,
+                crate::diagnostics::Code::LexUnterminatedNote,
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_backslash_in_a_quoted_part_of_a_note_keeps_the_next_byte() {
+        for text in [
+            r#"J(r="q\"c")"#,
+            r#"J(r="q\"c d")"#,
+            r#"J(r="a\\")"#,
+            r#"J(r="a\\", s="(")"#,
+            r#"J(r="\") ] }", n(1)) "#,
+            r#"J(r="( \" [", s)"#,
+            r#"k="a\"b""#,
+            r"path=a\b",
+            r#"a\"b""#,
+        ] {
+            let source = format!("@{text} x");
+            let t = kinds(&source);
+
+            assert!(
+                matches!(&t[0], Val::Note(n) if n.as_str() == text.trim_end()),
+                "{text:?}: {:?}",
+                t[0]
+            );
+            assert_eq!(t[1], Val::Ident(Sym::intern("x")), "{text:?}");
+        }
+
+        // The form with the whole note quoted resolves its escapes, as a string does.
+        let t = kinds(r#"@"J(r=\"a)b\")" x"#);
+
+        assert!(matches!(&t[0], Val::Note(n) if n.as_str() == r#"J(r="a)b")"#));
+    }
+
+    #[test]
+    fn a_quote_in_a_note_that_is_never_closed_is_an_error() {
+        for text in [r#"@k="a"#, r#"@k="a\""#, r#"@J(r="a\")"#, r#"@J(r="a\\\")"#] {
             let error = lex(FileId(0), text).unwrap_err();
 
             assert_eq!(
