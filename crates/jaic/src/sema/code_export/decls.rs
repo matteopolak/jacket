@@ -207,7 +207,7 @@ impl Exporter<'_> {
                     ast::ExprKind::Proc(lit) => {
                         let declared = (d.kind == ast::DeclKind::Const).then_some(name);
 
-                        self.literal_proc(lit, &d.notes, declared, v.span)
+                        self.literal_proc(lit, &d.notes, declared, None, v.span)
                     }
                     // `Name :: struct { ... }` inside a body or a struct: the literal is the
                     // type the name stands for.

@@ -217,6 +217,11 @@ impl TypedTrees {
     }
 
     /// Forgets `unit`'s tree.
+    /// Whether checking left a tree for `unit`.
+    pub(in crate::sema) fn has(&self, unit: Unit) -> bool {
+        self.trees.contains_key(&unit)
+    }
+
     pub(in crate::sema) fn remove(&mut self, unit: Unit) {
         self.trees.remove(&unit);
     }

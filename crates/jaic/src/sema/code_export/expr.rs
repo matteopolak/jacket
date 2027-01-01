@@ -529,7 +529,7 @@ impl Exporter<'_> {
             | E::TypeDirective {
                 ..
             } => return Err(self.type_inst(e)),
-            E::Proc(lit) => return Err(self.literal_proc(lit, &[], None, span)),
+            E::Proc(lit) => return Err(self.literal_proc(lit, &[], None, None, span)),
             E::Lambda {
                 header,
                 body,

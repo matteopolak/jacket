@@ -258,7 +258,7 @@ impl Exporter<'_> {
         resolved: Option<(ProcId, Option<Arc<procs::Signature>>)>,
         span: Span,
     ) -> i64 {
-        self.proc_flagged(lit, decl_notes, resolved, span, 0)
+        self.proc_flagged(lit, decl_notes, resolved, None, span, 0)
     }
 
     /// A procedure written as a value in the code being exported, `name :: (...) { ... }` or an
@@ -268,9 +268,10 @@ impl Exporter<'_> {
         lit: &ast::ProcLit,
         decl_notes: &[ast::Note],
         name: Option<Sym>,
+        known: Option<ProcId>,
         span: Span,
     ) -> i64 {
-        let id = self.proc_flagged(lit, decl_notes, None, span, 0);
+        let id = self.proc_flagged(lit, decl_notes, None, known, span, 0);
 
         // A literal nothing resolved is named by its declaration; an anonymous one has no name.
         if let Some(name) = name
@@ -289,7 +290,7 @@ impl Exporter<'_> {
     /// The header of a procedure type written in a type position (`(int) -> int`): it has no
     /// body and no name, and its `procedure_flags` carry [`header_flags::TYPE_ONLY`].
     pub(super) fn proc_type(&mut self, lit: &ast::ProcLit, span: Span) -> i64 {
-        self.proc_flagged(lit, &[], None, span, header_flags::TYPE_ONLY)
+        self.proc_flagged(lit, &[], None, None, span, header_flags::TYPE_ONLY)
     }
 
     /// The reported parameter declarations of a header, and the `Code_Using` of those written
@@ -437,6 +438,8 @@ impl Exporter<'_> {
         lit: &ast::ProcLit,
         decl_notes: &[ast::Note],
         resolved: Option<(ProcId, Option<Arc<procs::Signature>>)>,
+        // The procedure the literal is, where the caller knows it (`code_of(f)`).
+        known: Option<ProcId>,
         span: Span,
         extra: i64,
     ) -> i64 {
@@ -445,11 +448,11 @@ impl Exporter<'_> {
         // A literal nobody resolved for us may still be a procedure checking made.
         let literal = match &resolved {
             Some(_) => None,
-            None => self
-                .c
-                .as_deref()
-                .zip(self.place())
-                .and_then(|(c, place)| c.literal_proc(place, h.id)),
+            None => known.or_else(|| {
+                let c = self.c.as_deref()?;
+
+                c.literal_proc(self.place()?, h.id)
+            }),
         };
         let sig = match &resolved {
             Some((_, sig)) => sig.clone(),
@@ -831,9 +834,18 @@ pub(super) fn export_code_in(
     });
     let root = match body {
         ast::CodeBody::Expr(e)
-            if let (Some((name, _)), ast::ExprKind::Proc(lit)) = (named, &e.kind) =>
+            if let (Some((name, p)), ast::ExprKind::Proc(lit)) = (named, &e.kind) =>
         {
-            ex.literal_proc(lit, &[], Some(name), e.span)
+            // The body's names and declarations were checked as `f`'s, not as this code's.
+            if ex
+                .c
+                .as_deref()
+                .is_some_and(|c| c.meta.typed.has(Unit::Body(p)))
+            {
+                ex.at = Some(Place::root(Unit::Body(p)));
+            }
+
+            ex.literal_proc(lit, &[], Some(name), Some(p), e.span)
         }
         ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => ex.expr(e),
         ast::CodeBody::Stmt(stmt) => match ex.stmt(stmt) {
