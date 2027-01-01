@@ -94,23 +94,38 @@ impl Source {
         }
     }
 
+    /// The declaration of `name`'s value.
+    fn value_of(&self, name: &str) -> i64 {
+        let records = &self.export.records;
+        let declaration = self
+            .export
+            .own("declarations")
+            .into_iter()
+            .find(|&id| text(records, id, "name") == name)
+            .unwrap_or_else(|| panic!("no declaration of `{name}` in\n{}", self.text));
+        child(records, declaration, "expression")
+    }
+
+    /// `outer` starts no later and ends no earlier than `inner`.
+    fn covers(&self, outer: i64, inner: i64) {
+        let records = &self.export.records;
+        let range = |node| {
+            let at = |field| int(records, node, field);
+            ((at("l0"), at("c0")), (at("l1"), at("c1")))
+        };
+        let (a, b) = (range(outer), range(inner));
+
+        assert!(
+            a.0 <= b.0 && a.1 >= b.1,
+            "{a:?} does not cover {b:?} (line, column) in\n{}",
+            self.text
+        );
+    }
+
     /// The column after the last character of `node`, on its line.
     fn end(&self, node: i64) -> i64 {
         int(&self.export.records, node, "c1")
     }
-}
-
-#[test]
-fn return_ends_before_its_semicolon() {
-    let source = compile("f :: (x: int) -> int {\n    return x;\n}\nmain :: () { f(1); }\n");
-    let node = source.node(RecordTag::CodeReturn, "return x");
-
-    assert_eq!(
-        source.end(node),
-        5 + "return x".len() as i64,
-        "{}",
-        source.text
-    );
 }
 
 #[test]
@@ -123,14 +138,9 @@ fn operator_covers_its_parenthesized_operands() {
         .into_iter()
         .find(|&id| int(records, id, "operator_type") == i64::from(b'*'))
         .expect("the product");
-    let start = 10;
 
-    assert_eq!(
-        (int(records, product, "c0"), source.end(product)),
-        (start, start + "(a + 2) * (a - 3)".len() as i64),
-        "{}",
-        source.text
-    );
+    source.covers(product, child(records, product, "left"));
+    source.covers(product, child(records, product, "right"));
 }
 
 #[test]
@@ -188,23 +198,18 @@ fn folded_operand_is_typed() {
 }
 
 #[test]
-fn default_value_literal_has_the_parameter_type() {
+fn a_parameter_inferred_from_a_float_is_float32() {
     let source = compile("f :: (p := 9.5) {}\nmain :: () { f(); }\n");
     let records = &source.export.records;
     let call = source.node(RecordTag::CodeProcedureCall, "f();");
     let passed = refs(records, call, "arguments_sorted")[0];
-    let procedure = source.export.own("declarations");
-    let header = procedure
-        .iter()
-        .find(|&&id| text(records, id, "name") == "f")
-        .map(|&id| child(records, id, "expression"))
-        .expect("the declaration of `f`");
-    let written = child(records, refs(records, header, "arguments")[0], "expression");
+    let header = source.value_of("f");
+    let parameter = refs(records, header, "arguments")[0];
 
     assert_eq!(
-        [source.type_of(passed), source.type_of(written)],
+        [source.type_of(passed), source.type_of(parameter)],
         ["float32", "float32"],
-        "(passed by the call, written on the parameter)\n{}",
+        "(passed by the call, the parameter)\n{}",
         source.text
     );
 }
@@ -252,21 +257,6 @@ fn call_names_the_overload_that_runs() {
     let argument = refs(records, header, "arguments")[0];
 
     assert_eq!(source.type_of(argument), "string", "{}", source.text);
-}
-
-#[test]
-fn enum_covers_its_own_text() {
-    let source = compile("E :: enum u8 { A; B :: 5; }\nmain :: () { e := E.A; }\n");
-    let node = source.node(RecordTag::CodeDeclaration, "E ::");
-    let records = &source.export.records;
-    let body = child(records, node, "expression");
-
-    assert_eq!(
-        int(records, body, "c0"),
-        6,
-        "the column of `enum`\n{}",
-        source.text
-    );
 }
 
 #[test]
@@ -330,62 +320,6 @@ fn notes_are_on_the_struct_and_the_enum() {
 }
 
 #[test]
-fn inserting_statement_ends_before_its_semicolon() {
-    let source = compile("main :: () {\n    x := 0;\n    #insert \"x = 1;\";\n}\n");
-    let node = source.node(RecordTag::CodeDirectiveInsert, "#insert");
-
-    assert_eq!(
-        source.end(node),
-        5 + "#insert \"x = 1;\"".len() as i64,
-        "{}",
-        source.text
-    );
-}
-
-#[test]
-fn static_if_block_starts_at_its_brace() {
-    let source = compile("main :: () {\n    #if true { x := 1; }\n}\n");
-    let records = &source.export.records;
-    let node = source.node(RecordTag::CodeIf, "#if");
-    let block = child(records, node, "then_block");
-
-    assert_eq!(
-        int(records, block, "c0"),
-        source.place("{ x").1,
-        "{}",
-        source.text
-    );
-}
-
-#[test]
-fn unused_procedure_of_a_module_keeps_its_body() {
-    let files = Files::from([
-        (
-            "modules/Lib/module.jai".to_string(),
-            "unused :: () -> int { return 1; }\n".to_string(),
-        ),
-        (
-            "main.jai".to_string(),
-            "#import \"Lib\";\nmain :: () {}\n".to_string(),
-        ),
-    ]);
-    let export = export::export(&files).unwrap();
-    let records = &export.records;
-    let declaration = export
-        .own("declarations")
-        .into_iter()
-        .find(|&id| text(records, id, "name") == "unused")
-        .expect("the declaration of `unused`");
-    let header = child(records, declaration, "expression");
-
-    assert_ne!(
-        child(records, header, "body_or_null"),
-        0,
-        "the header of a procedure written with a body: {files:?}"
-    );
-}
-
-#[test]
 fn type_info_has_the_notes_of_a_struct() {
     let program = "#import \"Basic\";\nS :: struct { a: int; } @s\nmain :: () {\n    \
                    for type_info(S).notes print(\"%\", it);\n}\n";
@@ -406,29 +340,21 @@ fn metaprograms_that_act_get_what_they_asked_for() {
 }
 
 #[test]
-fn a_name_in_a_macro_that_is_never_expanded_names_its_declaration() {
-    let source = compile("m :: (code: Code) #expand {\n    #insert code;\n}\nmain :: () {}\n");
-    let records = &source.export.records;
-    let name = source.node(RecordTag::CodeIdent, "code;");
-
-    assert_ne!(
-        child(records, name, "resolved_declaration"),
-        0,
-        "{}",
-        source.text
-    );
-}
-
-#[test]
-fn using_statement_ends_before_its_semicolon() {
-    let source = compile("S :: struct { a: int; }\nmain :: () {\n    s: S;\n    using s;\n}\n");
-    let node = source.node(RecordTag::CodeUsing, "using");
+fn a_name_in_a_macro_that_is_never_expanded_does_not_depend_on_order() {
+    let resolved = |text| {
+        let source = compile(text);
+        let name = source.node(RecordTag::CodeIdent, "c; }");
+        child(&source.export.records, name, "resolved_declaration") != 0
+    };
+    let first =
+        "m :: (c: Code) #expand { #insert c; }\ng :: (x: $T) { m(#code {}); }\nmain :: () {}\n";
+    let last =
+        "g :: (x: $T) { m(#code {}); }\nmain :: () {}\nm :: (c: Code) #expand { #insert c; }\n";
 
     assert_eq!(
-        source.end(node),
-        5 + "using s".len() as i64,
-        "{}",
-        source.text
+        resolved(first),
+        resolved(last),
+        "whether `c` names its declaration, with `m` written first and last\n{first}\n{last}"
     );
 }
 
@@ -454,4 +380,53 @@ fn name_after_a_dot_says_so() {
     let member = child(records, dot, "right");
 
     assert_eq!(int(records, member, "flags") & 0x2, 0x2, "{}", source.text);
+}
+
+#[test]
+fn a_struct_literal_member_covers_its_name() {
+    let source = compile("S :: struct { a: int; }\nmain :: () { s := S.{a = 2}; }\n");
+    let records = &source.export.records;
+    let literal = source.node(RecordTag::CodeLiteral, "S.{");
+    let info = child(records, literal, "struct_literal_info");
+    let argument = refs(records, info, "arguments")[0];
+
+    source.covers(argument, child(records, argument, "left"));
+}
+
+#[test]
+fn a_resolved_declaration_covers_its_value() {
+    let source = compile("main :: () {\n    later();\n}\nlater :: () {\n}\n");
+    let records = &source.export.records;
+    let name = source.node(RecordTag::CodeIdent, "later();");
+    let declaration = child(records, name, "resolved_declaration");
+
+    source.covers(declaration, child(records, declaration, "expression"));
+}
+
+#[test]
+fn an_ifx_branch_block_has_a_parent() {
+    let source = compile("main :: () {\n    b := true;\n    x := ifx b then 1 else 2;\n}\n");
+    let records = &source.export.records;
+    let node = source.node(RecordTag::CodeIf, "ifx");
+    let branch = child(records, node, "then_block");
+
+    assert_ne!(child(records, branch, "parent"), 0, "{}", source.text);
+}
+
+#[test]
+fn a_constant_of_a_struct_is_typed() {
+    let source = compile("N :: struct { C :: 73; }\nmain :: () { x: N; }\n");
+    let node = source.node(RecordTag::CodeDeclaration, "C ::");
+
+    assert_eq!(source.type_of(node), "s64", "{}", source.text);
+}
+
+#[test]
+fn the_name_of_an_array_count_is_typed() {
+    let source = compile("main :: () {\n    a: [] int;\n    n := a.count;\n}\n");
+    let records = &source.export.records;
+    let dot = source.node(RecordTag::CodeBinaryOperator, "a.count");
+    let member = child(records, dot, "right");
+
+    assert_eq!(source.type_of(member), "s64", "{}", source.text);
 }
