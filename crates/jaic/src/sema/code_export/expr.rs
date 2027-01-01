@@ -247,6 +247,27 @@ impl Exporter<'_> {
         }
     }
 
+    fn cast_record(
+        &mut self,
+        ty: Option<&ast::Expr>,
+        value: &ast::Expr,
+        flags: ast::CastFlags,
+        span: crate::source::Span,
+    ) -> Record {
+        let target = ty.map_or(0, |t| self.type_inst(t));
+        let value = self.expr(value);
+        let cast_flags = (i64::from(ty.is_none()) * cast::IS_AUTO)
+            | (i64::from(flags.no_check) * cast::NO_BOUNDS_CHECK)
+            | (i64::from(flags.truncate) * cast::TRUNCATE)
+            | (i64::from(flags.force) * cast::FORCE);
+        let mut rec = self.node(RecordTag::CodeCast, node::CAST, span);
+
+        rec.ptr("target_type", target)
+            .ptr("expression", value)
+            .int("cast_flags", cast_flags);
+        rec
+    }
+
     fn expr_operator_record(&mut self, e: &ast::Expr) -> std::result::Result<Record, i64> {
         use ast::ExprKind as E;
         let span = e.span;
@@ -412,34 +433,7 @@ impl Exporter<'_> {
                 ty,
                 value,
                 flags,
-            } => {
-                let target = ty.as_ref().map_or(0, |t| self.type_inst(t));
-                let value = self.expr(value);
-                let mut cast_flags = 0;
-
-                if ty.is_none() {
-                    cast_flags |= cast::IS_AUTO;
-                }
-
-                if flags.no_check {
-                    cast_flags |= cast::NO_BOUNDS_CHECK;
-                }
-
-                if flags.truncate {
-                    cast_flags |= cast::TRUNCATE;
-                }
-
-                if flags.force {
-                    cast_flags |= cast::FORCE;
-                }
-
-                let mut rec = self.node(RecordTag::CodeCast, node::CAST, span);
-
-                rec.ptr("target_type", target)
-                    .ptr("expression", value)
-                    .int("cast_flags", cast_flags);
-                rec
-            }
+            } => self.cast_record(ty.as_deref(), value, *flags, span),
             E::Ifx {
                 cond,
                 then_value,
