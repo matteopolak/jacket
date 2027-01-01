@@ -300,28 +300,54 @@ help: remove the statement
    = note: `identity_op` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/identity_op
 
-warning[identity_op]: `values[x] += 0` changes nothing
-  --> tests/lint/identity_op/bad.jai:35:5
+warning[identity_op]: `total += 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:37:13
    |
-35 |     values[x] += 0;
+37 |             total += 0;
+   |             ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+37 -             total += 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total *= 1` changes nothing
+  --> tests/lint/identity_op/bad.jai:41:9
+   |
+41 |         total *= 1;
+   |         ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+41 -         total *= 1;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `values[x] += 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:45:5
+   |
+45 |     values[x] += 0;
    |     ^^^^^^^^^^^^^^
    |
 help: remove the statement
    |
-35 -     values[x] += 0;
+45 -     values[x] += 0;
    |
    = note: `identity_op` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/identity_op
 
 warning[identity_op]: `values[x] = values[x] * 1` changes nothing
-  --> tests/lint/identity_op/bad.jai:36:5
+  --> tests/lint/identity_op/bad.jai:46:5
    |
-36 |     values[x] = values[x] * 1;
+46 |     values[x] = values[x] * 1;
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
    |
 help: remove the statement
    |
-36 -     values[x] = values[x] * 1;
+46 -     values[x] = values[x] * 1;
    |
    = note: `identity_op` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/identity_op

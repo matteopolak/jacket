@@ -46,8 +46,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         walk(&p.body.stmts, &mut |n, chain| {
             if let Some(s) = n.stmt() {
                 // A bare `if c x += 0;` body cannot lose its statement.
-                let bare_body =
-                    matches!(chain.last(), Some(Node::Stmt(p)) if !matches!(p.kind, S::Block(_)));
+                let bare_body = matches!(chain.last(), Some(Node::Stmt(p)) if !matches!(
+                    p.kind,
+                    S::Block(_) | S::Switch(_) | S::StaticSwitch(_) | S::StaticIf(_)
+                ));
 
                 if !bare_body
                     && let Some((target, value)) = no_op_assignment(cx, &s.kind)

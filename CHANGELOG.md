@@ -68,6 +68,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `jailint` no longer reports a literal write after `#insert` or a macro changed the local.
 - `unpaired_lock` is quiet after a `while true` that nothing breaks out of.
 - `freestanding` counts `push_context,defer_pop` as a pushed allocator.
+- `identity_op` reports statements in `case` bodies and `#if` branches.
 - In the playground and editor, a path under a file or a missing folder now fails.
 - In the playground and editor, `open` now honours `O_NOFOLLOW`, `O_DIRECTORY` and `O_EXCL` on folders.
 - In the playground and editor, new files and folders now keep the permissions asked for.

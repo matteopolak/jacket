@@ -31,6 +31,16 @@ main :: () {
         total += 0;
     } // only the statement goes
 
+    // A `case` and an `#if` branch hold statement lists, as a block does.
+    if x == {
+        case 7;
+            total += 0;
+    }
+
+    #if OS != .NONE {
+        total *= 1;
+    }
+
     values: [4] int;
     values[x] += 0;
     values[x] = values[x] * 1;

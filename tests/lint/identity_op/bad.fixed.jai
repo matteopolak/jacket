@@ -13,6 +13,14 @@ main :: () {
     if x > 1 {
     } // only the statement goes
 
+    // A `case` and an `#if` branch hold statement lists, as a block does.
+    if x == {
+        case 7;
+    }
+
+    #if OS != .NONE {
+    }
+
     values: [4] int;
 
     print("% % % % % % %\n", a, b, c, d, e, total, values[0]);
