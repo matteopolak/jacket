@@ -16,6 +16,7 @@ mod decls;
 mod expr;
 mod files;
 mod flags;
+mod instance;
 mod kept;
 mod members;
 mod modify;

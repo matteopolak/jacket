@@ -89,6 +89,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A metaprogram reading `TYPECHECKED` messages no longer fails a build that waits on a `#placeholder`.
 - Metaprograms see each polymorphic instance's own local types. (#127, @max3a3)
 - `code_of`, `type_info` and messages all report the notes after a declaration's `}`. (#129, @max3a3)
+- The header of a polymorphic instance lists its bound constants in `constants_block`. (#128, @max3a3)
 - A metaprogram sees an expression's range cover the parentheses around its operands.
 - A metaprogram sees no statement's range include its `;`.
 - A metaprogram sees an enum's range start at `enum`, not at the declaration's name.

@@ -385,7 +385,14 @@ impl Exporter<'_> {
             Vec::new()
         };
         let source = generic.map(|g| self.resolved_header(g));
+        let constants = if self.follows("Code_Procedure_Header", "constants_block") {
+            self.constants_block(p, span)
+        } else {
+            0
+        };
         let mut rec = self.node(RecordTag::CodeProcedureHeader, node::PROCEDURE_HEADER, span);
+
+        rec.ptr("constants_block", constants);
 
         if let Some(source) = source {
             rec.ptr("polymorph_source_header", source);

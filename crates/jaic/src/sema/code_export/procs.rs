@@ -568,6 +568,12 @@ impl Exporter<'_> {
             };
         }
 
+        let constants = match procedure {
+            Some(p) if self.follows("Code_Procedure_Header", "constants_block") => {
+                self.constants_block(p, span)
+            }
+            _ => 0,
+        };
         let source = resolved
             .as_ref()
             .and_then(|(p, _)| self.c.as_deref()?.proc(*p).generic)
@@ -601,6 +607,7 @@ impl Exporter<'_> {
             extra_flags.push_str(&format!(" #{}", flag.name));
         }
 
+        rec.ptr("constants_block", constants);
         rec.refs("arguments", arguments)
             .refs("parameter_usings", usings)
             .refs("returns", returns)
