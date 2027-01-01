@@ -675,8 +675,9 @@ impl TypecheckedState {
     }
 }
 
-/// Some source names `Message_Typechecked` outside the files that define and deliver it:
-/// no code can look inside a TYPECHECKED message when none does, and the contents are not
+/// Some source names `Message_Typechecked`, or the count of what still waits to be checked,
+/// outside the files that define and deliver them: bodies are checked ahead for such a reader.
+/// No code can look inside a TYPECHECKED message when none does, and the contents are not
 /// exported.
 pub const TYPECHECKED_NAMED: u8 = 1;
 
@@ -700,8 +701,9 @@ const MESSAGES_TAKEN: u8 = 32;
 const TYPE_TABLE_NAMED: u8 = 64;
 
 /// The names a source is searched for, each with the bit that asks for it and says it was found.
-const NAMES: [(u8, &[u8]); 4] = [
+const NAMES: [(u8, &[u8]); 5] = [
     (TYPECHECKED_NAMED, b"Message_Typechecked"),
+    (TYPECHECKED_NAMED, b"num_items_waiting_to_typecheck"),
     (CODE_NODES_NAMED, b"compiler_get_nodes"),
     (TYPE_TABLE_NAMED, b"get_type_table"),
     (TYPE_TABLE_NAMED, b"get_runtime_info"),
