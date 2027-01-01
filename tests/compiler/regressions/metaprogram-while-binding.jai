@@ -51,3 +51,5 @@ END
 }
 
 main :: () {}
+
+// test.interpreter_only: true

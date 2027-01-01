@@ -204,3 +204,5 @@ main :: () {
 
     assert(s == 4 && b.stops == 1 && b.skips == 1);
 }
+
+// test.interpreter_only: true

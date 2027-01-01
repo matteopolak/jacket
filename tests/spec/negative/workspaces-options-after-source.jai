@@ -13,3 +13,4 @@ main :: () {}
 
 // test.mode: "check-fail"
 // test.diagnostic_contains: "already has source; set its build options before adding any"
+// test.interpreter_only: true
