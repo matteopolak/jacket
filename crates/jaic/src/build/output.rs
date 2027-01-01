@@ -472,6 +472,19 @@ pub fn hand_over_kept(shared: &SharedWorkspaces) {
     }
 }
 
+/// Say why the build fails where only the metaprogram's `compiler_set_workspace_status` does:
+/// nothing else has been printed, and until now the metaprogram could still set it back to OK.
+fn report_marked_failed(shared: &SharedWorkspaces) {
+    let mut reg = shared.borrow_mut();
+
+    if reg.list.iter().any(|ws| ws.failed && ws.status_failed) {
+        (reg.env.report)(
+            ReportSeverity::Error,
+            "error: the metaprogram marked the workspace as failed",
+        );
+    }
+}
+
 /// Compile every workspace created but never driven by a message loop
 /// (Jai compiles them after the metaprogram's `#run` returns). Their compile-time code draws
 /// from `budget`, the top-level compiler's interpreter budget.
@@ -498,6 +511,7 @@ pub fn finish_all(shared: &SharedWorkspaces, budget: &mut Option<u64>) -> Result
         id += 1;
     }
 
+    report_marked_failed(shared);
     hand_over_kept(shared);
     Ok(())
 }

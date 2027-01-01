@@ -57,6 +57,9 @@ pub(super) struct Workspace {
     pub(super) failed_load: Option<FailedLoad>,
     /// A source was added: the workspace's build options can no longer change.
     pub(super) source_added: bool,
+    /// `failed` is set because the metaprogram said so (`compiler_set_workspace_status`), with no
+    /// diagnostic of its own: `finish_all` says why if it stays that way.
+    pub(super) status_failed: bool,
     /// `compiler_destroy_workspace` was called on it.
     pub(super) destroyed: bool,
     /// The sources the `Parsed` stage was reached with, loaded again if its settling fails on
@@ -122,6 +125,7 @@ impl Workspace {
             live: Vec::new(),
             failed_load: None,
             source_added: false,
+            status_failed: false,
             destroyed: false,
             parsed_sources: Vec::new(),
         }

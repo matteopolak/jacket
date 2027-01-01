@@ -47,6 +47,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - The help for a bare enum member names its enum even when nothing else uses that enum.
 - Code rebuilt from `compiler_get_code` keeps the procedures its constants hold.
 - C can call a procedure that the same `#run` completed with `add_build_string`.
+- `compiler_set_workspace_status` can set a failed build back to OK, and `COMPLETE` reports the status.
 
 #### Bindings
 

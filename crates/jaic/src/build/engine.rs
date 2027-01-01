@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::state::{INTERCEPT_REPORT_POLYMORPHS, INTERCEPT_REPORT_RUNS};
+use super::state::{EVENT_COMPLETE, INTERCEPT_REPORT_POLYMORPHS, INTERCEPT_REPORT_RUNS};
 use super::{
     DataSegment, Event, Interp, ProgramSource, ProvidedImport, ReportSeverity, SharedWorkspaces,
     Stage, TOP_LEVEL_WORKSPACE, Trap, Workspace, Workspaces, option_snapshot::Snapshot, step,
@@ -73,19 +73,17 @@ impl Workspaces {
         let ws = self.workspace(id)?;
 
         match status {
-            0 if ws.failed => Err(trap("a failed workspace cannot be reset to OK".into())),
-            0 => Ok(()),
-            1 if ws.failed => Ok(()),
-            1 => {
-                ws.failed = true;
-                // Nothing else says why the build fails, so say it here.
-                (self.env.report)(
-                    ReportSeverity::Error,
-                    "error: the metaprogram marked the workspace as failed",
-                );
+            0 => {
+                ws.failed = false;
+                ws.status_failed = false;
                 Ok(())
             }
-            status => Err(trap(format!("invalid workspace status {status}"))),
+            1 => {
+                ws.status_failed |= !ws.failed;
+                ws.failed = true;
+                Ok(())
+            }
+            other => Err(trap(format!("unknown workspace status {other}"))),
         }
     }
 
@@ -309,7 +307,13 @@ pub(super) fn next_event(
         let mut reg = shared.borrow_mut();
         let ws = reg.workspace(id)?;
 
-        if let Some(event) = ws.events.pop_front() {
+        if let Some(mut event) = ws.events.pop_front() {
+            // `COMPLETE` carries the status of the build as it is now, which the metaprogram
+            // may have changed since the message was queued.
+            if event.kind == EVENT_COMPLETE {
+                event.ints = vec![ws.failed as i64];
+            }
+
             return Ok(Some(event));
         }
 

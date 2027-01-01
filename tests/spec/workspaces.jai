@@ -235,9 +235,8 @@ check_messages :: () {
     compiler_end_intercept(b);
     assert(seen_a && seen_b, "one listener receives messages about several workspaces");
 
-    // Build status can be switched to failed and back to okay.
-    // not yet: a failed workspace cannot be reset to OK (the compiler traps on `.OK` after `.FAILED`)
-    #if false {
+    // Build status can be switched to failed and back to okay, and COMPLETE carries the status the build ends with.
+    {
         recovering := make_workspace("recovering");
 
         compiler_begin_intercept(recovering);

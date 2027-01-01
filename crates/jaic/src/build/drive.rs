@@ -593,6 +593,8 @@ fn store_step(
 
         ws.events.extend(file_events);
         ws.failed |= failed;
+        // The errors of this step say why it fails.
+        ws.status_failed &= !failed;
         ws.stage = next;
 
         if next == Stage::Parsed {
