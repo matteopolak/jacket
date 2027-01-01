@@ -105,6 +105,8 @@ Reading :: struct(Note_Type: Type) {
 //
 // - notes: note texts without their `@`.
 read_note :: (notes: [] string, $N: Type) -> Reading(N) {
+    SCHEMA :: #run schema_of(cast(*Type_Info_Struct) type_info(N));
+
     reading: Reading(N);
     info := cast(*Type_Info_Struct) type_info(N);
     given: [..] string;
@@ -127,7 +129,7 @@ read_note :: (notes: [] string, $N: Type) -> Reading(N) {
         }
 
         reading.found = true;
-        given = read_into(it, info, cast(*u8) *reading.value, *problems);
+        given = read_into(it, info, SCHEMA, cast(*u8) *reading.value, *problems);
     }
 
     reading.given = given;
@@ -149,6 +151,8 @@ read_note :: (notes: [] string, $N: Type) -> Reading(N) {
 // assert(aliases.count == 2 && aliases[1].value.name == "b");
 // ```
 read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
+    SCHEMA :: #run schema_of(cast(*Type_Info_Struct) type_info(N));
+
     readings: [..] Reading(N);
     info := cast(*Type_Info_Struct) type_info(N);
     schema_problems: [..] Problem;
@@ -161,7 +165,7 @@ read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
         reading: Reading(N);
         reading.found = true;
         problems: [..] Problem;
-        given := read_into(it, info, cast(*u8) *reading.value, *problems);
+        given := read_into(it, info, SCHEMA, cast(*u8) *reading.value, *problems);
 
         reading.given = given;
         reading.problems = problems;
@@ -204,7 +208,7 @@ misspells :: (head: string, name: string) -> bool {
 }
 
 // Reads one note whose name has matched into the note struct at `target`.
-read_into :: (text: string, info: *Type_Info_Struct, target: *u8, problems: *[..] Problem) -> given: [..] string {
+read_into :: (text: string, info: *Type_Info_Struct, schema: Schema, target: *u8, problems: *[..] Problem) -> given: [..] string {
     note, problem := parse_note(text,, temp);
 
     if problem {
@@ -214,7 +218,7 @@ read_into :: (text: string, info: *Type_Info_Struct, target: *u8, problems: *[..
         return given;
     }
 
-    return bind_arguments(info, target, note.arguments, problems);
+    return bind_arguments(info, schema, target, note.arguments, problems);
 }
 
 add_problem :: (problems: *[..] Problem, field: string, message: string, args: ..Any) {

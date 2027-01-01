@@ -128,7 +128,7 @@ rules_of :: (notes: [] string, $Rules: Type, problems: *[..] string) -> Rules {
 
             bound: [..] Problem;
             bound.allocator = temp;
-            bind_arguments(info, cast(*u8) *rules, .[argument], *bound);
+            bind_arguments(info, schema_of(info), cast(*u8) *rules, .[argument], *bound);
 
             for bound array_add(problems, tprint("`@%`: %", note, it.message));
 
@@ -142,22 +142,39 @@ rules_of :: (notes: [] string, $Rules: Type, problems: *[..] string) -> Rules {
 // Sets the fields of the struct at `target`, described by `info`, from `arguments`. Returns the
 // names of the fields that were given. Strings with escapes and lists are allocated with
 // `context.allocator`.
-bind_arguments :: (info: *Type_Info_Struct, target: *u8, arguments: [] Argument, problems: *[..] Problem) -> given: [..] string {
-    schema: [..] string;
-    schema.allocator = temp;
+// What a note struct accepts: its fields with their rules, and what is wrong with the struct itself.
+Schema :: struct {
+    fields: [] Field;
+    problems: [] string;
+}
+
+// Reading the rules means reading the notes of every field, so a note type's are built once: as a
+// constant where the type is known (`read_note`), and per read for a nested struct.
+schema_of :: (info: *Type_Info_Struct) -> Schema {
+    problems: [..] string;
+    problems.allocator = temp;
     fields: [..] Field;
     fields.allocator = temp;
-    note_fields(info, *schema, *fields);
+    note_fields(info, *problems, *fields);
 
-    if !schema.count check_positionals(info, fields, *schema);
+    if !problems.count check_positionals(info, fields, *problems);
 
+    return .{ fields, problems };
+}
+
+bind_arguments :: (info: *Type_Info_Struct, schema: Schema, target: *u8, arguments: [] Argument, problems: *[..] Problem) -> given: [..] string {
     given: [..] string;
 
-    if schema.count {
-        for schema add_problem(problems, "", "%", it);
+    if schema.problems.count {
+        for schema.problems add_problem(problems, "", "%", it);
 
         return given;
     }
+
+    // A copy, to mark which are set.
+    fields: [..] Field;
+    fields.allocator = temp;
+    for schema.fields array_add(*fields, it);
 
     named := false;
     position := 0;
@@ -284,7 +301,9 @@ bind_named :: (fields: [] Field, argument: Argument, target: *u8, problems: *[..
     } else if is_nested(field.info) {
         inner: [..] Problem;
         inner.allocator = temp;
-        bind_arguments(cast(*Type_Info_Struct) field.info, at, argument.arguments, *inner);
+        nested := cast(*Type_Info_Struct) field.info;
+
+        bind_arguments(nested, schema_of(nested), at, argument.arguments, *inner);
 
         for inner {
             add_problem(problems, name, "in `%(...)`: %", name, it.message);

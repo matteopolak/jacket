@@ -140,7 +140,8 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
     field.long = kebab(member.name);
     name := member.name;
 
-    is_subcommand := arg_note(member).value.subcommand;
+    reading := arg_note(member);
+    is_subcommand := reading.value.subcommand;
     info := member.type;
 
     if info.type == .ARRAY {
@@ -178,8 +179,6 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
             complain(analysis, name, tprint("unsupported field type: %. Use bool, an integer, a float, a string, an enum, a `[..] T` of those, or a struct marked `@Arg(subcommand)`", type_label(info)));
         }
     }
-
-    reading := arg_note(member);
 
     for reading.problems complain(analysis, name, tprint("`@Arg`: %", it.message));
     for member.notes check_bare_note(analysis, name, it);
