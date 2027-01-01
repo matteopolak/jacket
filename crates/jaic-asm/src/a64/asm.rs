@@ -1,15 +1,17 @@
 //! The binary encoder (part A2): `impl Emit for Asm`, written from the Arm Architecture Reference
-//! Manual and checked against `llvm-mc` fixtures (`tests/a64_fixtures.rs`).
+//! Manual and checked against `llvm-mc` fixtures (`tests/a64_fixtures.rs`). Integer data
+//! processing takes its bits from the generated encodings, through the rows of `jaic_isa::a64`.
 //!
 //! Where the trait leaves a choice, the encoder follows what [`Text`](super::Text) prints, so the
 //! two emitters mean the same instruction: register 31 is `sp` or `xzr` exactly as `Text` names
 //! it, a load offset takes the scaled form when it can and the unscaled one otherwise, and
 //! `add`/`sub` with `sp` as an operand use the extended-register form the assembler picks.
+use jaic_isa::a64::{self as isa, BitOp, Code as Encoding};
 use jaic_object::{RelocKind, SymId};
 
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, MovOp, Neon, Rint, ShiftOp,
-    Size, Width, mov_sequence,
+    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, Fpr, Gpr, LogicOp, Mem, Neon, Rint,
+    ShiftOp, Size, Width, mov_sequence,
 };
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
@@ -175,47 +177,37 @@ impl Asm {
         );
     }
 
-    /// `add`/`sub` of two registers. With no `shift`, register 31 is `sp` as an operand `Text` names
-    /// `sp`, which takes the extended-register form; with one, it is the zero register.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "one operand per field of the instruction"
-    )]
-    fn addsub_reg(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        d: Gpr,
-        a: Gpr,
-        b: Gpr,
-        shift: Option<u8>,
-    ) {
-        let head = sf(size) | (u32::from(op == AddSub::Sub) << 30) | (u32::from(flags) << 29);
-
+    /// `add`/`sub` of two registers. With no `shift`, register 31 is `sp` as an operand `Text`
+    /// names `sp`, which takes the extended-register form; with one, it is the zero register.
+    fn addsub_reg(&mut self, op: AddSubOp, size: Size, d: Gpr, a: Gpr, b: Gpr, shift: Option<u8>) {
         match shift {
-            None if a.0 == 31 || (d.0 == 31 && !flags) => {
+            None if a.0 == 31 || (d.0 == 31 && !op.sets_flags()) => {
+                // `uxtx` or `uxtw`: the register as it is.
                 let option = if size == Size::X {
                     0b011
                 } else {
                     0b010
                 };
 
-                self.word(head | 0x0b20_0000 | (r(b) << 16) | (option << 13) | (r(a) << 5) | r(d));
+                self.dn(op.extended(size), d, a, (r(b) << 16) | (option << 13));
             }
             _ => {
-                let sh = u32::from(shift.unwrap_or(0));
+                let shift = u32::from(shift.unwrap_or(0));
 
-                debug_assert!(
-                    sh < if size == Size::X {
-                        64
-                    } else {
-                        32
-                    }
-                );
-                self.word(head | 0x0b00_0000 | (r(b) << 16) | (sh << 10) | (r(a) << 5) | r(d));
+                debug_assert!(shift < size.bits());
+                self.dn(op.shifted(size), d, a, (r(b) << 16) | (shift << 10));
             }
         }
+    }
+
+    /// An instruction of a row: `d` and `n` in their fields, `rest` the other operands.
+    fn dn(&mut self, code: Encoding, d: Gpr, n: Gpr, rest: u32) {
+        self.word(code.bits | rest | (r(n) << 5) | r(d));
+    }
+
+    /// `d, n, m`.
+    fn dnm(&mut self, code: Encoding, d: Gpr, n: Gpr, m: Gpr) {
+        self.dn(code, d, n, r(m) << 16);
     }
 
     /// A conditional-branch style instruction with a label in bits 5 and up.
@@ -279,9 +271,10 @@ impl Emit for Asm {
     fn mov_rr(&mut self, size: Size, dst: Gpr, src: Gpr) {
         if dst.0 == 31 || src.0 == 31 {
             // `add dst, src, #0`: the only form that reads or writes `sp`.
-            self.word(sf(size) | 0x1100_0000 | (r(src) << 5) | r(dst));
+            self.dn(AddSubOp::Add.immediate(size), dst, src, 0);
         } else {
-            self.word(sf(size) | 0x2a00_03e0 | (r(src) << 16) | r(dst));
+            // `orr dst, zr, src`.
+            self.dnm(LogicOp::Orr.shifted(size), dst, Gpr::ZR, src);
         }
     }
 
@@ -289,15 +282,8 @@ impl Emit for Asm {
         debug_assert!(size == Size::X || imm >> 32 == 0, "{imm:#x} is not 32 bits");
 
         for piece in mov_sequence(size, imm) {
-            let op = match piece.op {
-                MovOp::N => 0x1280_0000,
-                MovOp::Z => 0x5280_0000,
-                MovOp::K => 0x7280_0000,
-            };
-
             self.word(
-                sf(size)
-                    | op
+                piece.op.code(size).bits
                     | (u32::from(piece.shift / 16) << 21)
                     | (u32::from(piece.imm16) << 5)
                     | r(dst),
@@ -350,132 +336,65 @@ impl Emit for Asm {
         self.mem_op(size, log2(width), opc, true, v(src), *mem);
     }
 
-    fn add_sub_rr(&mut self, op: AddSub, flags: bool, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
-        self.addsub_reg(op, flags, size, dst, a, b, None);
+    fn add_sub_rr(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
+        self.addsub_reg(op, size, dst, a, b, None);
     }
 
-    fn add_sub_rr_lsl(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        dst: Gpr,
-        a: Gpr,
-        b: Gpr,
-        shift: u8,
-    ) {
-        self.addsub_reg(op, flags, size, dst, a, b, Some(shift));
+    fn add_sub_rr_lsl(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr, shift: u8) {
+        self.addsub_reg(op, size, dst, a, b, Some(shift));
     }
 
-    fn add_sub_ri(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        dst: Gpr,
-        a: Gpr,
-        imm: u16,
-        shifted: bool,
-    ) {
+    fn add_sub_ri(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, imm: u16, shifted: bool) {
         debug_assert!(imm < 4096, "{imm} is not 12 bits");
-        self.word(
-            sf(size)
-                | (u32::from(op == AddSub::Sub) << 30)
-                | (u32::from(flags) << 29)
-                | 0x1100_0000
-                | (u32::from(shifted) << 22)
-                | (u32::from(imm & 0xfff) << 10)
-                | (r(a) << 5)
-                | r(dst),
-        );
+        let operand = (u32::from(shifted) << 22) | (u32::from(imm & 0xfff) << 10);
+
+        self.dn(op.immediate(size), dst, a, operand);
     }
 
-    fn logic_rr(&mut self, op: Logic, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
-        let (opc, n) = match op {
-            Logic::And => (0, 0),
-            Logic::Orr => (1, 0),
-            Logic::Eor => (2, 0),
-            Logic::Ands => (3, 0),
-            Logic::Bic => (0, 1),
-            Logic::Orn => (1, 1),
-            Logic::Eon => (2, 1),
-            Logic::Bics => (3, 1),
-        };
-
-        self.word(
-            sf(size) | (opc << 29) | 0x0a00_0000 | (n << 21) | (r(b) << 16) | (r(a) << 5) | r(dst),
-        );
+    fn logic_rr(&mut self, op: LogicOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
+        self.dnm(op.shifted(size), dst, a, b);
     }
 
-    fn logic_ri(&mut self, op: Logic, size: Size, dst: Gpr, a: Gpr, imm: u64) {
-        let opc = match op {
-            Logic::And => 0,
-            Logic::Orr => 1,
-            Logic::Eor => 2,
-            Logic::Ands => 3,
-            _ => {
-                debug_assert!(false, "{op:?} has no immediate form");
-                return;
-            }
-        };
+    fn logic_ri(&mut self, op: BitmaskOp, size: Size, dst: Gpr, a: Gpr, imm: u64) {
         let Some((n, immr, imms)) = super::logical_imm(size, imm) else {
             debug_assert!(false, "{imm:#x} is not a bitmask immediate");
             return;
         };
+        let operand = (u32::from(n) << 22) | (u32::from(immr) << 16) | (u32::from(imms) << 10);
 
-        self.word(
-            sf(size)
-                | (opc << 29)
-                | 0x1200_0000
-                | (u32::from(n) << 22)
-                | (u32::from(immr) << 16)
-                | (u32::from(imms) << 10)
-                | (r(a) << 5)
-                | r(dst),
-        );
+        self.dn(op.immediate(size), dst, a, operand);
     }
 
     fn madd(&mut self, size: Size, dst: Gpr, a: Gpr, b: Gpr, acc: Gpr) {
-        self.word(sf(size) | 0x1b00_0000 | (r(b) << 16) | (r(acc) << 10) | (r(a) << 5) | r(dst));
+        self.dn(isa::MADD.of(size), dst, a, (r(b) << 16) | (r(acc) << 10));
     }
 
     fn msub(&mut self, size: Size, dst: Gpr, a: Gpr, b: Gpr, acc: Gpr) {
-        self.word(sf(size) | 0x1b00_8000 | (r(b) << 16) | (r(acc) << 10) | (r(a) << 5) | r(dst));
+        self.dn(isa::MSUB.of(size), dst, a, (r(b) << 16) | (r(acc) << 10));
     }
 
     fn sdiv(&mut self, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
-        self.word(sf(size) | 0x1ac0_0c00 | (r(b) << 16) | (r(a) << 5) | r(dst));
+        self.dnm(isa::SDIV.of(size), dst, a, b);
     }
 
     fn udiv(&mut self, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
-        self.word(sf(size) | 0x1ac0_0800 | (r(b) << 16) | (r(a) << 5) | r(dst));
+        self.dnm(isa::UDIV.of(size), dst, a, b);
     }
 
     fn umulh(&mut self, dst: Gpr, a: Gpr, b: Gpr) {
-        self.word(0x9bc0_7c00 | (r(b) << 16) | (r(a) << 5) | r(dst));
+        self.dnm(isa::UMULH, dst, a, b);
     }
 
     fn smulh(&mut self, dst: Gpr, a: Gpr, b: Gpr) {
-        self.word(0x9b40_7c00 | (r(b) << 16) | (r(a) << 5) | r(dst));
+        self.dnm(isa::SMULH, dst, a, b);
     }
 
     fn shift_rr(&mut self, op: ShiftOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
-        let base = match op {
-            ShiftOp::Lsl => 0x1ac0_2000,
-            ShiftOp::Lsr => 0x1ac0_2400,
-            ShiftOp::Asr => 0x1ac0_2800,
-            ShiftOp::Ror => 0x1ac0_2c00,
-        };
-
-        self.word(sf(size) | base | (r(b) << 16) | (r(a) << 5) | r(dst));
+        self.dnm(op.register(size), dst, a, b);
     }
 
     fn shift_ri(&mut self, op: ShiftOp, size: Size, dst: Gpr, a: Gpr, amount: u8) {
-        let bits = if size == Size::X {
-            64
-        } else {
-            32
-        };
+        let bits = size.bits();
         let amount = u32::from(amount);
 
         debug_assert!(amount < bits, "a shift by {amount} of {bits} bits");
@@ -495,72 +414,54 @@ impl Emit for Asm {
     }
 
     fn ubfm(&mut self, size: Size, dst: Gpr, src: Gpr, immr: u8, imms: u8) {
-        self.bitfield(0x5300_0000, size, dst, src, immr, imms);
+        self.bitfield(isa::UBFM.of(size), size, dst, src, immr, imms);
     }
 
     fn sbfm(&mut self, size: Size, dst: Gpr, src: Gpr, immr: u8, imms: u8) {
-        self.bitfield(0x1300_0000, size, dst, src, immr, imms);
+        self.bitfield(isa::SBFM.of(size), size, dst, src, immr, imms);
     }
 
     fn extr(&mut self, size: Size, dst: Gpr, a: Gpr, b: Gpr, lsb: u8) {
-        debug_assert!(
-            u32::from(lsb)
-                < if size == Size::X {
-                    64
-                } else {
-                    32
-                }
-        );
-        let n = if size == Size::X {
-            1 << 22
-        } else {
-            0
-        };
-
-        self.word(
-            sf(size)
-                | 0x1380_0000
-                | n
-                | (r(b) << 16)
-                | (u32::from(lsb) << 10)
-                | (r(a) << 5)
-                | r(dst),
+        debug_assert!(u32::from(lsb) < size.bits());
+        self.dn(
+            isa::EXTR.of(size),
+            dst,
+            a,
+            (r(b) << 16) | (u32::from(lsb) << 10),
         );
     }
 
     fn clz(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        self.word(sf(size) | 0x5ac0_1000 | (r(src) << 5) | r(dst));
+        self.dn(BitOp::Clz.code(size), dst, src, 0);
     }
 
     fn rbit(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        self.word(sf(size) | 0x5ac0_0000 | (r(src) << 5) | r(dst));
+        self.dn(BitOp::Rbit.code(size), dst, src, 0);
     }
 
     fn rev(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        // `rev` is opcode 3 on x registers and 2 on w registers.
-        let op = if size == Size::X {
-            0x0c00
-        } else {
-            0x0800
-        };
-
-        self.word(sf(size) | 0x5ac0_0000 | op | (r(src) << 5) | r(dst));
+        self.dn(BitOp::Rev.code(size), dst, src, 0);
     }
 
     fn rev16(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        self.word(sf(size) | 0x5ac0_0400 | (r(src) << 5) | r(dst));
+        self.dn(BitOp::Rev16.code(size), dst, src, 0);
     }
 
     fn csel(&mut self, size: Size, cond: Cond, dst: Gpr, a: Gpr, b: Gpr) {
-        self.word(
-            sf(size) | 0x1a80_0000 | (r(b) << 16) | ((cond as u32) << 12) | (r(a) << 5) | r(dst),
+        self.dn(
+            isa::CSEL.of(size),
+            dst,
+            a,
+            (r(b) << 16) | ((cond as u32) << 12),
         );
     }
 
     fn cset(&mut self, size: Size, cond: Cond, dst: Gpr) {
         debug_assert!(!matches!(cond, Cond::Al | Cond::Nv), "cset takes no always");
         // `csinc dst, zr, zr, !cond`.
-        self.word(sf(size) | 0x1a9f_07e0 | (((cond as u32) ^ 1) << 12) | r(dst));
+        let operand = (r(Gpr::ZR) << 16) | ((cond.negate() as u32) << 12);
+
+        self.dn(isa::CSINC.of(size), dst, Gpr::ZR, operand);
     }
 
     fn b(&mut self, to: Label) {
@@ -631,7 +532,7 @@ impl Emit for Asm {
         self.word(0x9000_0000 | r(dst));
         self.buf
             .reloc(at, RelocKind::A64Page21, sym, i64::from(addend));
-        self.word(0x9100_0000 | (r(dst) << 5) | r(dst));
+        self.dn(AddSubOp::Add.immediate(Size::X), dst, dst, 0);
         self.buf.reloc(
             at + 4,
             RelocKind::A64PageOff12 {
@@ -655,8 +556,11 @@ impl Emit for Asm {
     fn sub_sp_patchable(&mut self) -> u32 {
         let at = self.buf.pos();
 
-        self.word(0xd140_03ff);
-        self.word(0xd100_03ff);
+        // `sub sp, sp, #0, lsl #12` then `sub sp, sp, #0`.
+        let sub = AddSubOp::Sub.immediate(Size::X);
+
+        self.dn(sub, Gpr::SP, Gpr::SP, 1 << 22);
+        self.dn(sub, Gpr::SP, Gpr::SP, 0);
         at
     }
 
@@ -860,28 +764,18 @@ impl Emit for Asm {
 }
 
 impl Asm {
-    fn bitfield(&mut self, base: u32, size: Size, dst: Gpr, src: Gpr, immr: u8, imms: u8) {
-        let limit = if size == Size::X {
-            64
-        } else {
-            32
-        };
+    fn bitfield(&mut self, code: Encoding, size: Size, dst: Gpr, src: Gpr, immr: u8, imms: u8) {
+        let limit = size.bits();
 
-        debug_assert!(immr < limit && imms < limit, "bitfield {immr}, {imms}");
-        let n = if size == Size::X {
-            1 << 22
-        } else {
-            0
-        };
-
-        self.word(
-            sf(size)
-                | base
-                | n
-                | (u32::from(immr) << 16)
-                | (u32::from(imms) << 10)
-                | (r(src) << 5)
-                | r(dst),
+        debug_assert!(
+            u32::from(immr) < limit && u32::from(imms) < limit,
+            "bitfield {immr}, {imms}"
+        );
+        self.dn(
+            code,
+            dst,
+            src,
+            (u32::from(immr) << 16) | (u32::from(imms) << 10),
         );
     }
 }

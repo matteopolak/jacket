@@ -17,13 +17,14 @@ use jaic::ir::{BinOp, BlockId, Callee, CmpOp, Func, Inst, IntrinsicInst};
 use jaic::ir::{Extend, Term, Ty, Val};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_asm::a64::{
-    AddSub, Cond, Emit, Fpr, Gpr, Logic, Mem, ShiftOp, Size, Width, add_imm_ok, load_offset_ok,
-    logical_imm_ok,
+    AddSubOp, BitmaskOp, Cond, Emit, Fpr, Gpr, LogicOp, Mem, ShiftOp, Size, Width, add_imm_ok,
+    load_offset_ok, logical_imm_ok,
 };
 use jaic_asm::{Code, Label, Prec};
 use jaic_object::{Epilogue, FrameDesc, SymId};
 
 use super::refusals::{refuses_definition, refuses_sig};
+use super::select::{self, Un};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
 use crate::check::{Refusal, Rule};
 use crate::func::calls::CallTarget;
@@ -194,26 +195,6 @@ pub(super) fn masked(ty: Ty, value: u64) -> u64 {
     }
 }
 
-fn int_cond(op: CmpOp) -> Cond {
-    match op {
-        CmpOp::Eq | CmpOp::FEq => Cond::Eq,
-        CmpOp::Ne | CmpOp::FNe => Cond::Ne,
-        CmpOp::SLt => Cond::Lt,
-        CmpOp::SLe => Cond::Le,
-        CmpOp::SGt => Cond::Gt,
-        CmpOp::SGe => Cond::Ge,
-        CmpOp::ULt => Cond::Lo,
-        CmpOp::ULe => Cond::Ls,
-        CmpOp::UGt => Cond::Hi,
-        CmpOp::UGe => Cond::Hs,
-        // After `fcmp`, these are false when either operand is NaN.
-        CmpOp::FLt => Cond::Mi,
-        CmpOp::FLe => Cond::Ls,
-        CmpOp::FGt => Cond::Gt,
-        CmpOp::FGe => Cond::Ge,
-    }
-}
-
 pub(super) fn signed_cmp(op: CmpOp) -> bool {
     matches!(op, CmpOp::SLt | CmpOp::SLe | CmpOp::SGt | CmpOp::SGe)
 }
@@ -359,17 +340,15 @@ impl<'p, E: Emit> A64Lower<'p, E> {
             }
         } else if let Some((imm, shifted)) = add_imm_ok(value.unsigned_abs()) {
             let op = if value < 0 {
-                AddSub::Sub
+                AddSubOp::Sub
             } else {
-                AddSub::Add
+                AddSubOp::Add
             };
 
-            self.e
-                .add_sub_ri(op, false, Size::X, dst, base, imm, shifted);
+            self.e.add_sub_ri(op, Size::X, dst, base, imm, shifted);
         } else {
             self.e.mov_imm(Size::X, S1, value as u64);
-            self.e
-                .add_sub_rr(AddSub::Add, false, Size::X, dst, base, S1);
+            self.e.add_sub_rr(AddSubOp::Add, Size::X, dst, base, S1);
         }
     }
 
@@ -377,10 +356,10 @@ impl<'p, E: Emit> A64Lower<'p, E> {
     pub(super) fn cmp_const(&mut self, sz: Size, a: Gpr, value: u64) {
         if let Some((imm, shifted)) = add_imm_ok(value) {
             self.e
-                .add_sub_ri(AddSub::Sub, true, sz, Gpr::ZR, a, imm, shifted);
+                .add_sub_ri(AddSubOp::Subs, sz, Gpr::ZR, a, imm, shifted);
         } else {
             self.e.mov_imm(sz, S1, value);
-            self.e.add_sub_rr(AddSub::Sub, true, sz, Gpr::ZR, a, S1);
+            self.e.add_sub_rr(AddSubOp::Subs, sz, Gpr::ZR, a, S1);
         }
     }
 
@@ -438,7 +417,7 @@ impl<'p, E: Emit> A64Lower<'p, E> {
             }
 
             self.e
-                .add_sub_rr_lsl(AddSub::Add, false, Size::X, S0, S0, gpr(index), shift);
+                .add_sub_rr_lsl(AddSubOp::Add, Size::X, S0, S0, gpr(index), shift);
 
             return Mem::offset(S0, 0);
         }
@@ -534,8 +513,7 @@ impl<E: Emit> A64Lower<'_, E> {
             self.add_const(dst, base, value);
         } else {
             self.e.mov_imm(Size::X, tmp, value as u64);
-            self.e
-                .add_sub_rr(AddSub::Add, false, Size::X, dst, base, tmp);
+            self.e.add_sub_rr(AddSubOp::Add, Size::X, dst, base, tmp);
         }
     }
 }
@@ -590,7 +568,7 @@ impl<E: Emit> Moves for A64Lower<'_, E> {
 
         if let Some((index, shift)) = addr.index {
             self.e
-                .add_sub_rr_lsl(AddSub::Add, false, Size::X, d, d, gpr(index), shift);
+                .add_sub_rr_lsl(AddSubOp::Add, Size::X, d, d, gpr(index), shift);
         }
     }
 }
@@ -792,25 +770,24 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 op,
                 ty,
                 a,
-            } => match op {
-                jaic::ir::UnOp::FNeg => {
+            } => match select::unary(*op) {
+                Un::FloatNeg => {
                     let r = fpr(cx.use_reg(self, *a));
                     let d = fpr(cx.def_reg(self, *dst));
 
                     self.e.fneg(prec(*ty), d, r);
                 }
-                jaic::ir::UnOp::Neg => {
+                Un::FromZero(op) => {
                     let r = gpr(cx.use_reg(self, *a));
                     let d = gpr(cx.def_reg(self, *dst));
 
-                    self.e
-                        .add_sub_rr_lsl(AddSub::Sub, true, size(*ty), d, Gpr::ZR, r, 0);
+                    self.e.add_sub_rr_lsl(op, size(*ty), d, Gpr::ZR, r, 0);
                 }
-                jaic::ir::UnOp::Not => {
+                Un::WithZero(op) => {
                     let r = gpr(cx.use_reg(self, *a));
                     let d = gpr(cx.def_reg(self, *dst));
 
-                    self.e.logic_rr(Logic::Orn, size(*ty), d, Gpr::ZR, r);
+                    self.e.logic_rr(op, size(*ty), d, Gpr::ZR, r);
                 }
             },
             Inst::Cmp {
@@ -829,7 +806,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
 
                 let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.cset(Size::W, int_cond(*op), d);
+                self.e.cset(Size::W, select::cond(*op), d);
             }
             Inst::Conv {
                 dst,
@@ -855,8 +832,13 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                             ..addr
                         },
                     );
-                    self.e
-                        .logic_ri(Logic::And, Size::X, gpr(d), gpr(d), align.wrapping_neg());
+                    self.e.logic_ri(
+                        BitmaskOp::And,
+                        Size::X,
+                        gpr(d),
+                        gpr(d),
+                        align.wrapping_neg(),
+                    );
                 } else {
                     self.lea(d, &addr);
                 }
@@ -937,9 +919,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 let d = gpr(cx.def_reg(self, *dst));
 
                 match so {
-                    Src::Reg(r) => self
-                        .e
-                        .add_sub_rr(AddSub::Add, false, Size::X, d, rb, gpr(r)),
+                    Src::Reg(r) => self.e.add_sub_rr(AddSubOp::Add, Size::X, d, rb, gpr(r)),
                     Src::Imm(i) => self.add_const(d, rb, i),
                 }
             }
@@ -1008,11 +988,11 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 }) = cx.lazy_def(*cond)
                 {
                     self.compare(cx, op, ty, a, b);
-                    int_cond(op)
+                    select::cond(op)
                 } else {
                     let c = gpr(cx.use_reg(self, *cond));
 
-                    self.e.logic_ri(Logic::Ands, Size::W, Gpr::ZR, c, 0xff);
+                    self.e.logic_ri(BitmaskOp::Ands, Size::W, Gpr::ZR, c, 0xff);
                     Cond::Ne
                 };
 
@@ -1191,7 +1171,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 if done > 0 {
                     self.e
                         .shift_ri(ShiftOp::Lsl, Size::X, d, d, (8 * done) as u8);
-                    self.e.logic_rr(Logic::Orr, Size::X, S2, S2, d);
+                    self.e.logic_rr(LogicOp::Orr, Size::X, S2, S2, d);
                 }
 
                 done += w.bytes();

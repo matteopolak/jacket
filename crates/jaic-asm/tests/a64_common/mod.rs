@@ -4,8 +4,8 @@
 #![allow(clippy::too_many_lines, reason = "one arm per Emit method")]
 
 use jaic_asm::a64::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Neon, Rint, ShiftOp, Size,
-    Text, Width,
+    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, Fpr, Gpr, LogicOp, Mem, Neon, Rint,
+    ShiftOp, Size, Text, Width,
 };
 use jaic_asm::{Code, Label, Prec, Product};
 use jaic_object::SymId;
@@ -339,10 +339,15 @@ impl<'a> Args<'a> {
         }
     }
 
-    fn addsub(&mut self) -> AddSub {
-        match self.next() {
-            "Add" => AddSub::Add,
-            _ => AddSub::Sub,
+    /// `Add` or `Sub`, then whether it sets the flags.
+    fn addsub(&mut self) -> AddSubOp {
+        let add = self.next() == "Add";
+
+        match (add, self.boolean()) {
+            (true, false) => AddSubOp::Add,
+            (true, true) => AddSubOp::Adds,
+            (false, false) => AddSubOp::Sub,
+            (false, true) => AddSubOp::Subs,
         }
     }
 
@@ -438,22 +443,22 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
             e.fstore(w, d, &m);
         }
         "add_sub_rr" => {
-            let (o, f, s) = (a.addsub(), a.boolean(), a.size());
+            let (o, s) = (a.addsub(), a.size());
             let (d, x, y) = (a.gpr(), a.gpr(), a.gpr());
 
-            e.add_sub_rr(o, f, s, d, x, y);
+            e.add_sub_rr(o, s, d, x, y);
         }
         "add_sub_rr_lsl" => {
-            let (o, f, s) = (a.addsub(), a.boolean(), a.size());
+            let (o, s) = (a.addsub(), a.size());
             let (d, x, y, sh) = (a.gpr(), a.gpr(), a.gpr(), a.int() as u8);
 
-            e.add_sub_rr_lsl(o, f, s, d, x, y, sh);
+            e.add_sub_rr_lsl(o, s, d, x, y, sh);
         }
         "add_sub_ri" => {
-            let (o, f, s) = (a.addsub(), a.boolean(), a.size());
+            let (o, s) = (a.addsub(), a.size());
             let (d, x, i, sh) = (a.gpr(), a.gpr(), a.int() as u16, a.boolean());
 
-            e.add_sub_ri(o, f, s, d, x, i, sh);
+            e.add_sub_ri(o, s, d, x, i, sh);
         }
         "logic_rr" => {
             let (o, s, d, x, y) = (a.word(), a.size(), a.gpr(), a.gpr(), a.gpr());
@@ -463,7 +468,7 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
         "logic_ri" => {
             let (o, s, d, x, i) = (a.word(), a.size(), a.gpr(), a.gpr(), a.int() as u64);
 
-            e.logic_ri(logic(o), s, d, x, i);
+            e.logic_ri(bitmask(o), s, d, x, i);
         }
         "madd" => {
             let (s, d, x, y, z) = (a.size(), a.gpr(), a.gpr(), a.gpr(), a.gpr());
@@ -822,17 +827,27 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
     }
 }
 
-fn logic(name: &str) -> Logic {
+fn logic(name: &str) -> LogicOp {
     match name {
-        "And" => Logic::And,
-        "Orr" => Logic::Orr,
-        "Eor" => Logic::Eor,
-        "Ands" => Logic::Ands,
-        "Bic" => Logic::Bic,
-        "Orn" => Logic::Orn,
-        "Eon" => Logic::Eon,
-        "Bics" => Logic::Bics,
+        "And" => LogicOp::And,
+        "Orr" => LogicOp::Orr,
+        "Eor" => LogicOp::Eor,
+        "Ands" => LogicOp::Ands,
+        "Bic" => LogicOp::Bic,
+        "Orn" => LogicOp::Orn,
+        "Eon" => LogicOp::Eon,
+        "Bics" => LogicOp::Bics,
         other => panic!("logic operation {other:?}"),
+    }
+}
+
+fn bitmask(name: &str) -> BitmaskOp {
+    match name {
+        "And" => BitmaskOp::And,
+        "Orr" => BitmaskOp::Orr,
+        "Eor" => BitmaskOp::Eor,
+        "Ands" => BitmaskOp::Ands,
+        other => panic!("bitmask operation {other:?}"),
     }
 }
 

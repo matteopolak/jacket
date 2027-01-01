@@ -9,7 +9,9 @@ use jaic::ir::{
 };
 use jaic::target::Target;
 use jaic_asm::Prec;
-use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Logic, Mem, Rint, ShiftOp, Size, Width};
+use jaic_asm::a64::{
+    AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, Mem, Rint, ShiftOp, Size, Width,
+};
 
 use super::checks::Opnd;
 use super::lower::{A64Lower, F0, S0, S1, call_clobbers, fpr, gpr, prec, width};
@@ -103,14 +105,14 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.call_helper(cx, Helper::Memcmp, &a[..3], None);
                 // -1, 0 or 1 from the sign of `memcmp`'s result.
                 self.e
-                    .add_sub_ri(AddSub::Sub, true, Size::W, Gpr::ZR, Gpr(0), 0, false);
+                    .add_sub_ri(AddSubOp::Subs, Size::W, Gpr::ZR, Gpr(0), 0, false);
                 self.e.cset(Size::W, Cond::Gt, S0);
                 self.e.cset(Size::W, Cond::Lt, S1);
 
                 if let Some(&r) = res.first() {
                     let d = gpr(cx.def_reg(self, r));
 
-                    self.e.add_sub_rr(AddSub::Sub, false, Size::W, d, S0, S1);
+                    self.e.add_sub_rr(AddSubOp::Sub, Size::W, d, S0, S1);
                 }
             }
             Intrinsic::CompareAndSwap => self.cas(cx, inst, ORDER_SEQ_CST, ORDER_SEQ_CST),
@@ -137,10 +139,10 @@ impl<E: Emit> A64Lower<'_, E> {
                 let n = gpr(cx.use_reg(self, a[1]));
                 let label = self.stub(CheckReason::Bounds as u64, Opnd::Reg(i), Opnd::Reg(n));
 
-                self.e.add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, i, n);
+                self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, i, n);
                 self.bcond(Cond::Ge, label);
                 self.e
-                    .add_sub_ri(AddSub::Sub, true, Size::X, Gpr::ZR, i, 0, false);
+                    .add_sub_ri(AddSubOp::Subs, Size::X, Gpr::ZR, i, 0, false);
                 self.bcond(Cond::Lt, label);
             }
             Intrinsic::CheckFailed => self.check_failed(cx, a),
@@ -237,18 +239,16 @@ impl<E: Emit> A64Lower<'_, E> {
                 if inst.op == Intrinsic::Ctlz {
                     // The leading zeros of the 64-bit word, less the bits above the width.
                     self.e.clz(Size::X, S0, S0);
-                    self.e.add_sub_rr(AddSub::Add, false, Size::X, S0, S0, n);
+                    self.e.add_sub_rr(AddSubOp::Add, Size::X, S0, S0, n);
 
                     let d = gpr(cx.def_reg(self, res[0]));
 
-                    self.e
-                        .add_sub_ri(AddSub::Sub, false, Size::X, d, S0, 64, false);
+                    self.e.add_sub_ri(AddSubOp::Sub, Size::X, d, S0, 64, false);
                 } else {
                     // The trailing zeros of the word (64 for zero), at most the width.
                     self.e.rbit(Size::X, S0, S0);
                     self.e.clz(Size::X, S0, S0);
-                    self.e
-                        .add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, S0, n);
+                    self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, S0, n);
 
                     let d = gpr(cx.def_reg(self, res[0]));
 
@@ -262,7 +262,7 @@ impl<E: Emit> A64Lower<'_, E> {
                 // Reversed, the value's bytes are at the top and what was above it at the bottom.
                 self.e.rev(Size::X, S0, r);
                 self.e.mov_imm(Size::X, S1, 64);
-                self.e.add_sub_rr(AddSub::Sub, false, Size::X, S1, S1, n);
+                self.e.add_sub_rr(AddSubOp::Sub, Size::X, S1, S1, n);
 
                 let d = gpr(cx.def_reg(self, res[0]));
 
@@ -327,7 +327,7 @@ impl<E: Emit> A64Lower<'_, E> {
 
             let f = gpr(cx.use_reg(self, a[3]));
 
-            self.e.logic_ri(Logic::Ands, Size::W, Gpr::ZR, f, 0xff);
+            self.e.logic_ri(BitmaskOp::Ands, Size::W, Gpr::ZR, f, 0xff);
             self.bcond(Cond::Ne, label);
         }
 
@@ -468,19 +468,19 @@ impl<E: Emit> A64Lower<'_, E> {
                     AtomicOp::Xchg => val,
                     AtomicOp::Add | AtomicOp::Sub => {
                         let add = if op == AtomicOp::Add {
-                            AddSub::Add
+                            AddSubOp::Add
                         } else {
-                            AddSub::Sub
+                            AddSubOp::Sub
                         };
 
-                        self.e.add_sub_rr(add, false, Size::X, S0, S1, val);
+                        self.e.add_sub_rr(add, Size::X, S0, S1, val);
                         S0
                     }
                     AtomicOp::And | AtomicOp::Or | AtomicOp::Xor => {
                         let logic = match op {
-                            AtomicOp::And => Logic::And,
-                            AtomicOp::Or => Logic::Orr,
-                            _ => Logic::Eor,
+                            AtomicOp::And => LogicOp::And,
+                            AtomicOp::Or => LogicOp::Orr,
+                            _ => LogicOp::Eor,
                         };
 
                         self.e.logic_rr(logic, Size::X, S0, S1, val);
@@ -525,8 +525,7 @@ impl<E: Emit> A64Lower<'_, E> {
             self.e.ldxr(w, S1, p);
         }
 
-        self.e
-            .add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, S1, S0);
+        self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, S1, S0);
         self.e.b_cond(Cond::Ne, done);
 
         if releases(success) {
@@ -589,16 +588,14 @@ impl<E: Emit> A64Lower<'_, E> {
         self.e.shift_ri(ShiftOp::Lsl, Size::X, S1, wb, 3);
         // The shifted form, so register 31 is the zero register and not `sp`.
         self.e
-            .add_sub_rr_lsl(AddSub::Sub, true, Size::X, S1, Gpr::ZR, S1, 0);
-        self.e
-            .add_sub_ri(AddSub::Add, false, Size::X, S1, S1, 64, false);
+            .add_sub_rr_lsl(AddSubOp::Subs, Size::X, S1, Gpr::ZR, S1, 0);
+        self.e.add_sub_ri(AddSubOp::Add, Size::X, S1, S1, 64, false);
         self.e.shift_rr(ShiftOp::Lsl, Size::X, S0, x, S1);
         self.e.shift_rr(ShiftOp::Lsl, Size::X, t, y, S1);
 
         let cond = match inst.op {
             Intrinsic::SAddOverflow | Intrinsic::UAddOverflow => {
-                self.e
-                    .add_sub_rr(AddSub::Add, true, Size::X, Gpr::ZR, S0, t);
+                self.e.add_sub_rr(AddSubOp::Adds, Size::X, Gpr::ZR, S0, t);
 
                 if inst.op == Intrinsic::SAddOverflow {
                     Cond::Vs
@@ -607,8 +604,7 @@ impl<E: Emit> A64Lower<'_, E> {
                 }
             }
             Intrinsic::SSubOverflow | Intrinsic::USubOverflow => {
-                self.e
-                    .add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, S0, t);
+                self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, S0, t);
 
                 if inst.op == Intrinsic::SSubOverflow {
                     Cond::Vs
@@ -622,8 +618,7 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.e.smulh(S1, S0, t);
                 self.e.madd(Size::X, t, S0, t, Gpr::ZR);
                 self.e.shift_ri(ShiftOp::Asr, Size::X, t, t, 63);
-                self.e
-                    .add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, S1, t);
+                self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, S1, t);
                 Cond::Ne
             }
             _ => {
@@ -631,7 +626,7 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.e.shift_rr(ShiftOp::Lsr, Size::X, t, t, S1);
                 self.e.umulh(S1, S0, t);
                 self.e
-                    .add_sub_ri(AddSub::Sub, true, Size::X, Gpr::ZR, S1, 0, false);
+                    .add_sub_ri(AddSubOp::Subs, Size::X, Gpr::ZR, S1, 0, false);
                 Cond::Ne
             }
         };

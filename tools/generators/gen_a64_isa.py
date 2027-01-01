@@ -31,6 +31,7 @@ WANTED = {
     "dpreg/dp_1src": "RBIT REV16 REV32 REV CLZ CLS",
     "dpreg/log_shift": "AND BIC ORR ORN EOR EON ANDS BICS",
     "dpreg/addsub_shift": "ADD ADDS SUB SUBS",
+    "dpreg/addsub_ext": "ADD ADDS SUB SUBS",
     "dpreg/addsub_carry": "ADC ADCS SBC SBCS",
     "dpreg/condcmp_reg": "CCMN CCMP",
     "dpreg/condcmp_imm": "CCMN CCMP",

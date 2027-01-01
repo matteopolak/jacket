@@ -110,6 +110,14 @@ super::declare! {
     ADDS_64_ADDSUB_SHIFT = 0xab00_0000, 0x00df_ffff, "";
     SUB_64_ADDSUB_SHIFT = 0xcb00_0000, 0x00df_ffff, "";
     SUBS_64_ADDSUB_SHIFT = 0xeb00_0000, 0x00df_ffff, "";
+    ADD_32_ADDSUB_EXT = 0x0b20_0000, 0x001f_ffff, "";
+    ADDS_32S_ADDSUB_EXT = 0x2b20_0000, 0x001f_ffff, "";
+    SUB_32_ADDSUB_EXT = 0x4b20_0000, 0x001f_ffff, "";
+    SUBS_32S_ADDSUB_EXT = 0x6b20_0000, 0x001f_ffff, "";
+    ADD_64_ADDSUB_EXT = 0x8b20_0000, 0x001f_ffff, "";
+    ADDS_64S_ADDSUB_EXT = 0xab20_0000, 0x001f_ffff, "";
+    SUB_64_ADDSUB_EXT = 0xcb20_0000, 0x001f_ffff, "";
+    SUBS_64S_ADDSUB_EXT = 0xeb20_0000, 0x001f_ffff, "";
     ADC_32_ADDSUB_CARRY = 0x1a00_0000, 0x001f_03ff, "";
     ADCS_32_ADDSUB_CARRY = 0x3a00_0000, 0x001f_03ff, "";
     SBC_32_ADDSUB_CARRY = 0x5a00_0000, 0x001f_03ff, "";

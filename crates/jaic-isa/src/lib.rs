@@ -2,9 +2,9 @@
 //!
 //! A table is the only description of its architecture's instructions: each row has the name,
 //! what the instruction does, its encodings and the CPU feature of each. The editor's operand
-//! forms and descriptions are derived from the row. The x86-64 integer instructions are typed
-//! constants ([`x64::AluOp`], [`x64::Cond`], `x64::MOV_MR`, ...) that the rows are built from and
-//! the code generator's encoder and printer (`jaic-asm`) read.
+//! forms and descriptions are derived from the row. The integer instructions the code generator
+//! also emits are typed constants ([`x64::AluOp`], `x64::MOV_MR`, [`a64::AddSubOp`], `a64::MADD`,
+//! ...) that its encoder and printer (`jaic-asm`) read; the x86-64 rows are built from them too.
 //!
 //! ```
 //! let paddd = jaic_isa::x64::named("vpaddd").unwrap();

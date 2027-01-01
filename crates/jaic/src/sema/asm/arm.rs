@@ -1,6 +1,6 @@
 //! `#asm ARM64` blocks: Arm's names, destination first. The operands become the same variables
 //! an x86 block has; the plan and the encodings are `jaic_asm::a64::block`.
-use jaic_isa::a64::{Layout, is_alias, is_mnemonic, named};
+use jaic_isa::a64::{Cond, Layout, is_alias, is_mnemonic, named};
 use jaic_isa::x64::block::{Bank, Source};
 
 use super::{Lowering, Operanded};
@@ -55,19 +55,10 @@ const CONDITIONAL: &[&str] = &[
 
 /// A condition's number.
 fn condition(name: &str) -> Option<u8> {
-    let names = [
-        "eq", "ne", "cs", "cc", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le", "al",
-    ];
-    let name = match name {
-        "hs" => "cs",
-        "lo" => "cc",
-        other => other,
-    };
-
-    names
-        .iter()
-        .position(|&n| n == name)
-        .and_then(|at| u8::try_from(at).ok())
+    // `nv` is not written.
+    Cond::named(name)
+        .filter(|&c| c != Cond::Nv)
+        .map(|c| c as u8)
 }
 
 /// Whether the operand at `position` of a vector instruction is a general register.

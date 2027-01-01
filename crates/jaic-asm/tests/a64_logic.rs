@@ -10,7 +10,8 @@ mod a64_common;
 use std::collections::BTreeSet;
 
 use jaic_asm::a64::{
-    Asm, Cond, Emit, Gpr, Logic, MovOp, Size, add_imm_ok, logical_imm, logical_imm_ok, mov_sequence,
+    AddSubOp, Asm, BitmaskOp, Cond, Emit, Gpr, MovOp, Size, add_imm_ok, logical_imm,
+    logical_imm_ok, mov_sequence,
 };
 use jaic_asm::{AsmError, Code, CodeReloc, Product};
 use jaic_object::{RelocKind, SymId};
@@ -117,7 +118,7 @@ fn there_are_5334_bitmask_immediates_and_each_one_encodes_back() {
 fn the_encoder_writes_every_bitmask_immediate_in_the_instruction_fields() {
     for (size, bits) in [(Size::X, 64), (Size::W, 32)] {
         for v in all_patterns(bits) {
-            let w = word(|a| a.logic_ri(Logic::Orr, size, Gpr(3), Gpr(4), v));
+            let w = word(|a| a.logic_ri(BitmaskOp::Orr, size, Gpr(3), Gpr(4), v));
             let n = (w >> 22) & 1;
             let immr = (w >> 16) & 0x3f;
             let imms = (w >> 10) & 0x3f;
@@ -228,15 +229,7 @@ fn add_sub_immediates_are_twelve_bits_optionally_shifted() {
     assert_eq!(add_imm_ok(0xfff), Some((0xfff, false)));
     assert_eq!(add_imm_ok(0x00ff_f000), Some((0xfff, true)));
     assert_eq!(add_imm_ok(0x0100_0000), None);
-    a.add_sub_ri(
-        jaic_asm::a64::AddSub::Add,
-        false,
-        Size::X,
-        Gpr::SP,
-        Gpr::SP,
-        0xfff,
-        true,
-    );
+    a.add_sub_ri(AddSubOp::Add, Size::X, Gpr::SP, Gpr::SP, 0xfff, true);
     assert_eq!(a.buf.read_u32(0), 0x917f_ffff);
 }
 
@@ -543,7 +536,7 @@ fn clear_starts_the_next_function_over() {
 
 #[test]
 fn registers_31_are_the_stack_pointer_or_the_zero_register_as_each_instruction_says() {
-    use jaic_asm::a64::{AddSub, Mem};
+    use jaic_asm::a64::Mem;
 
     // `mov sp, x1` and `mov x0, sp` are `add ..., #0`; `mov x0, x1` is `orr`.
     assert_eq!(word(|a| a.mov_rr(Size::X, Gpr::SP, Gpr(1))), 0x9100_003f);
@@ -551,11 +544,11 @@ fn registers_31_are_the_stack_pointer_or_the_zero_register_as_each_instruction_s
     assert_eq!(word(|a| a.mov_rr(Size::X, Gpr(0), Gpr(1))), 0xaa01_03e0);
     // `add x0, sp, x1` is the extended form; `adds x0, x2, x1` is the shifted one.
     assert_eq!(
-        word(|a| a.add_sub_rr(AddSub::Add, false, Size::X, Gpr(0), Gpr::SP, Gpr(1))),
+        word(|a| a.add_sub_rr(AddSubOp::Add, Size::X, Gpr(0), Gpr::SP, Gpr(1))),
         0x8b21_63e0
     );
     assert_eq!(
-        word(|a| a.add_sub_rr(AddSub::Add, true, Size::X, Gpr(0), Gpr(2), Gpr(1))),
+        word(|a| a.add_sub_rr(AddSubOp::Adds, Size::X, Gpr(0), Gpr(2), Gpr(1))),
         0xab01_0040
     );
     // A store of the zero register through the stack pointer.

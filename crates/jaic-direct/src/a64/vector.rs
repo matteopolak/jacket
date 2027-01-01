@@ -6,7 +6,7 @@
 //! operand is read before the result is written: the results of all pieces wait in registers.
 
 use jaic::ir::{LaneKind, LaneOp, LaneSpec, Val};
-use jaic_asm::a64::{Emit, Fpr, Gpr, Logic, Neon, ShiftOp, Size, Width};
+use jaic_asm::a64::{BitmaskOp, Emit, Fpr, Gpr, LogicOp, Neon, ShiftOp, Size, Width};
 
 use super::lower::{A64Lower, S0, S1, fpr, gpr};
 use crate::func::cx::{Addr, AddrBase, FuncCx};
@@ -264,13 +264,13 @@ impl<E: Emit> A64Lower<'_, E> {
             }
 
             self.e.neon_umov_d(S0, x, 0);
-            self.e.logic_ri(Logic::And, Size::X, S0, S0, 0xffff);
+            self.e.logic_ri(BitmaskOp::And, Size::X, S0, S0, 0xffff);
 
             if offset > 0 {
                 self.e.shift_ri(ShiftOp::Lsl, Size::X, S0, S0, offset as u8);
             }
 
-            self.e.logic_rr(Logic::Orr, Size::X, acc, acc, S0);
+            self.e.logic_rr(LogicOp::Orr, Size::X, acc, acc, S0);
         }
 
         let d = gpr(cx.def_reg(self, result));

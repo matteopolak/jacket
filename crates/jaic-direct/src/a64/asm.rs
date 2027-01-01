@@ -5,7 +5,7 @@
 //! callee-saved ones the block takes are saved around it. The variables' addresses are kept on
 //! the stack and go through `x16`, which no block is given.
 use jaic::ir::asm::{AsmInst, Built};
-use jaic_asm::a64::{AddSub, Emit, Fpr, Gpr, Mem, Size, Width};
+use jaic_asm::a64::{AddSubOp, Emit, Fpr, Gpr, Mem, Size, Width};
 use jaic_isa::x64::block::Bank;
 
 use super::lower::{A64Lower, REGS, S0};
@@ -61,7 +61,7 @@ impl<E: Emit> A64Lower<'_, E> {
         let at = |index: usize| Mem::offset(Gpr::SP, 8 * index as i32);
 
         self.e
-            .add_sub_ri(AddSub::Sub, false, Size::X, Gpr::SP, Gpr::SP, used, false);
+            .add_sub_ri(AddSubOp::Sub, Size::X, Gpr::SP, Gpr::SP, used, false);
 
         for (nth, &(bank, register)) in saved.iter().enumerate() {
             if bank == Bank::Vec {
@@ -125,6 +125,6 @@ impl<E: Emit> A64Lower<'_, E> {
         }
 
         self.e
-            .add_sub_ri(AddSub::Add, false, Size::X, Gpr::SP, Gpr::SP, used, false);
+            .add_sub_ri(AddSubOp::Add, Size::X, Gpr::SP, Gpr::SP, used, false);
     }
 }

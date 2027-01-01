@@ -1,77 +1,61 @@
 //! Integer and float arithmetic, shifts, rotates and compares on arm64.
 use jaic::ir::{BinOp, CmpOp, Ty, Val};
-use jaic_asm::a64::{AddSub, Cond, Emit, FArith, Gpr, Logic, ShiftOp, Size, add_imm_ok};
+use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, ShiftOp, Size, add_imm_ok};
 
 use super::lower::{
     A64Lower, AddImm, LogicImm, S0, S1, bits, fpr, gpr, masked, prec, signed_cmp, size,
 };
+use super::select::{self, Bin};
 use crate::func::cx::{FuncCx, Src};
 
 impl<E: Emit> A64Lower<'_, E> {
     pub(super) fn bin(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
         let sz = size(ty);
 
-        match op {
-            BinOp::Add | BinOp::Sub => {
+        match select::bin(op) {
+            Bin::AddSub(add) => {
                 let ra = gpr(cx.use_reg(self, a));
                 let sb = self.src(cx, b, &AddImm);
                 let d = gpr(cx.def_reg(self, dst));
-                let add = if op == BinOp::Add {
-                    AddSub::Add
-                } else {
-                    AddSub::Sub
-                };
 
                 match sb {
-                    Src::Reg(rb) => self.e.add_sub_rr(add, false, sz, d, ra, gpr(rb)),
+                    Src::Reg(rb) => self.e.add_sub_rr(add, sz, d, ra, gpr(rb)),
                     Src::Imm(i) => {
                         let (imm, shifted) =
                             add_imm_ok(i.unsigned_abs()).expect("`AddImm` said it fits");
-                        let flip = match add {
-                            AddSub::Add => AddSub::Sub,
-                            AddSub::Sub => AddSub::Add,
+                        let op = if i < 0 {
+                            add.negated()
+                        } else {
+                            add
                         };
 
-                        self.e.add_sub_ri(
-                            if i < 0 {
-                                flip
-                            } else {
-                                add
-                            },
-                            false,
-                            sz,
-                            d,
-                            ra,
-                            imm,
-                            shifted,
-                        );
+                        self.e.add_sub_ri(op, sz, d, ra, imm, shifted);
                     }
                 }
             }
-            BinOp::And | BinOp::Or | BinOp::Xor => {
-                let logic = match op {
-                    BinOp::And => Logic::And,
-                    BinOp::Or => Logic::Orr,
-                    _ => Logic::Eor,
-                };
+            Bin::Logic(register, immediate) => {
                 let ra = gpr(cx.use_reg(self, a));
                 let sb = self.src(cx, b, &LogicImm(ty));
                 let d = gpr(cx.def_reg(self, dst));
 
                 match sb {
-                    Src::Reg(rb) => self.e.logic_rr(logic, sz, d, ra, gpr(rb)),
-                    Src::Imm(i) => self.e.logic_ri(logic, sz, d, ra, masked(ty, i as u64)),
+                    Src::Reg(rb) => self.e.logic_rr(register, sz, d, ra, gpr(rb)),
+                    Src::Imm(i) => {
+                        self.e.logic_ri(immediate, sz, d, ra, masked(ty, i as u64));
+                    }
                 }
             }
-            BinOp::Mul => {
+            Bin::Mul => {
                 let ra = gpr(cx.use_reg(self, a));
                 let rb = gpr(cx.use_reg(self, b));
                 let d = gpr(cx.def_reg(self, dst));
 
                 self.e.madd(sz, d, ra, rb, Gpr::ZR);
             }
-            BinOp::SDiv | BinOp::UDiv | BinOp::SRem | BinOp::URem => {
-                let signed = matches!(op, BinOp::SDiv | BinOp::SRem);
+            Bin::Divide {
+                signed,
+                rem,
+            } => {
                 let ra = gpr(cx.use_reg(self, a));
                 let rb = gpr(cx.use_reg(self, b));
 
@@ -90,11 +74,11 @@ impl<E: Emit> A64Lower<'_, E> {
                     self.e.udiv(Size::X, d, S0, S1);
                 }
 
-                if matches!(op, BinOp::SRem | BinOp::URem) {
+                if rem {
                     self.e.msub(Size::X, d, d, S1, S0);
                 }
             }
-            BinOp::Shl | BinOp::LShr | BinOp::AShr => {
+            Bin::Shift(shift) => {
                 let ra = gpr(cx.use_reg(self, a));
                 let rb = gpr(cx.use_reg(self, b));
                 let n = bits(ty);
@@ -103,13 +87,13 @@ impl<E: Emit> A64Lower<'_, E> {
                 // 0, or the sign for `AShr`.
                 self.extend(ty, false, S1, rb);
 
-                match op {
-                    BinOp::Shl => {
-                        self.e.shift_rr(ShiftOp::Lsl, Size::X, S0, ra, S1);
+                match shift {
+                    ShiftOp::Lsl => {
+                        self.e.shift_rr(shift, Size::X, S0, ra, S1);
                     }
-                    BinOp::LShr => {
+                    ShiftOp::Lsr => {
                         self.extend(ty, false, S0, ra);
-                        self.e.shift_rr(ShiftOp::Lsr, Size::X, S0, S0, S1);
+                        self.e.shift_rr(shift, Size::X, S0, S0, S1);
                     }
                     _ => {
                         self.extend(ty, true, S0, ra);
@@ -119,7 +103,7 @@ impl<E: Emit> A64Lower<'_, E> {
 
                         self.e.mov_imm(Size::X, d, 63);
                         self.e.csel(Size::X, Cond::Hi, S1, d, S1);
-                        self.e.shift_rr(ShiftOp::Asr, Size::X, d, S0, S1);
+                        self.e.shift_rr(shift, Size::X, d, S0, S1);
 
                         return;
                     }
@@ -131,16 +115,18 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.csel(Size::X, Cond::Hs, d, Gpr::ZR, S0);
             }
-            BinOp::Rotl | BinOp::Rotr => {
+            Bin::Rotate {
+                left,
+            } => {
                 let ra = gpr(cx.use_reg(self, a));
                 let rb = gpr(cx.use_reg(self, b));
                 let n = bits(ty);
 
                 if n >= 32 {
-                    if op == BinOp::Rotl {
+                    if left {
                         // Rotating left by k is rotating right by -k, modulo the width.
                         self.e
-                            .add_sub_rr_lsl(AddSub::Sub, true, sz, S1, Gpr::ZR, rb, 0);
+                            .add_sub_rr_lsl(AddSubOp::Subs, sz, S1, Gpr::ZR, rb, 0);
                     } else {
                         self.e.mov_rr(Size::X, S1, rb);
                     }
@@ -153,14 +139,14 @@ impl<E: Emit> A64Lower<'_, E> {
                 }
 
                 // Narrow: k = amount mod width (as a left rotation), then (x << k) | (x >> (n - k)).
-                if op == BinOp::Rotl {
+                if left {
                     self.e
-                        .logic_ri(Logic::And, Size::W, S1, rb, u64::from(n - 1));
+                        .logic_ri(BitmaskOp::And, Size::W, S1, rb, u64::from(n - 1));
                 } else {
                     self.e
-                        .add_sub_rr_lsl(AddSub::Sub, true, Size::W, S1, Gpr::ZR, rb, 0);
+                        .add_sub_rr_lsl(AddSubOp::Subs, Size::W, S1, Gpr::ZR, rb, 0);
                     self.e
-                        .logic_ri(Logic::And, Size::W, S1, S1, u64::from(n - 1));
+                        .logic_ri(BitmaskOp::And, Size::W, S1, S1, u64::from(n - 1));
                 }
 
                 self.extend(ty, false, S0, ra);
@@ -169,19 +155,13 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.shift_rr(ShiftOp::Lsl, Size::W, d, S0, S1);
                 self.e
-                    .add_sub_rr_lsl(AddSub::Sub, true, Size::W, S1, Gpr::ZR, S1, 0);
+                    .add_sub_rr_lsl(AddSubOp::Subs, Size::W, S1, Gpr::ZR, S1, 0);
                 self.e
-                    .add_sub_ri(AddSub::Add, false, Size::W, S1, S1, n as u16, false);
+                    .add_sub_ri(AddSubOp::Add, Size::W, S1, S1, n as u16, false);
                 self.e.shift_rr(ShiftOp::Lsr, Size::W, S0, S0, S1);
-                self.e.logic_rr(Logic::Orr, Size::W, d, d, S0);
+                self.e.logic_rr(LogicOp::Orr, Size::W, d, d, S0);
             }
-            BinOp::FAdd | BinOp::FSub | BinOp::FMul | BinOp::FDiv => {
-                let f = match op {
-                    BinOp::FAdd => FArith::Add,
-                    BinOp::FSub => FArith::Sub,
-                    BinOp::FMul => FArith::Mul,
-                    _ => FArith::Div,
-                };
+            Bin::Float(f) => {
                 let ra = fpr(cx.use_reg(self, a));
                 let rb = fpr(cx.use_reg(self, b));
                 let d = fpr(cx.def_reg(self, dst));
@@ -210,8 +190,7 @@ impl<E: Emit> A64Lower<'_, E> {
 
             self.extend(ty, signed, S0, ra);
             self.extend(ty, signed, S1, rb);
-            self.e
-                .add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, S0, S1);
+            self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, S0, S1);
 
             return;
         }
@@ -219,18 +198,16 @@ impl<E: Emit> A64Lower<'_, E> {
         let sz = size(ty);
 
         match self.src(cx, b, &AddImm) {
-            Src::Reg(rb) => self
-                .e
-                .add_sub_rr(AddSub::Sub, true, sz, Gpr::ZR, ra, gpr(rb)),
+            Src::Reg(rb) => self.e.add_sub_rr(AddSubOp::Subs, sz, Gpr::ZR, ra, gpr(rb)),
             Src::Imm(i) => {
                 let (imm, shifted) = add_imm_ok(i.unsigned_abs()).expect("`AddImm` said it fits");
                 let op = if i < 0 {
-                    AddSub::Add
+                    AddSubOp::Adds
                 } else {
-                    AddSub::Sub
+                    AddSubOp::Subs
                 };
 
-                self.e.add_sub_ri(op, true, sz, Gpr::ZR, ra, imm, shifted);
+                self.e.add_sub_ri(op, sz, Gpr::ZR, ra, imm, shifted);
             }
         }
     }

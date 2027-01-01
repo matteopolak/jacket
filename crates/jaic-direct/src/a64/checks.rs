@@ -6,7 +6,7 @@
 //! which says which accesses need one.
 use jaic::ir::{CheckReason, Inst, Val};
 use jaic_asm::Label;
-use jaic_asm::a64::{Cond, Emit, Gpr, Mem, ShiftOp, Size};
+use jaic_asm::a64::{AddSubOp, Cond, Emit, Gpr, Mem, ShiftOp, Size};
 use jaic_object::SymId;
 
 use super::lower::{A64Lower, S0, S1};
@@ -250,15 +250,8 @@ impl<E: Emit> A64Lower<'_, E> {
         self.add_const(S1, Gpr(r.hw()), i64::from(a.disp));
 
         if let Some((index, shift)) = a.index {
-            self.e.add_sub_rr_lsl(
-                jaic_asm::a64::AddSub::Add,
-                false,
-                Size::X,
-                S1,
-                S1,
-                Gpr(index.hw()),
-                shift,
-            );
+            self.e
+                .add_sub_rr_lsl(AddSubOp::Add, Size::X, S1, S1, Gpr(index.hw()), shift);
         }
 
         self.cmp_const(Size::X, S1, FIRST_PAGE);
@@ -390,15 +383,10 @@ impl<E: Emit> A64Lower<'_, E> {
                 match o {
                     Opnd::Reg(r) => self.e.mov_rr(Size::X, to, r),
                     Opnd::Imm(v) => self.e.mov_imm(Size::X, to, v),
-                    Opnd::RegPlus(r, disp) => self.e.add_sub_ri(
-                        jaic_asm::a64::AddSub::Add,
-                        false,
-                        Size::X,
-                        to,
-                        r,
-                        disp,
-                        false,
-                    ),
+                    Opnd::RegPlus(r, disp) => {
+                        self.e
+                            .add_sub_ri(AddSubOp::Add, Size::X, to, r, disp, false);
+                    }
                 }
             }
 

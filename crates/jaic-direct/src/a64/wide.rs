@@ -6,7 +6,7 @@
 //! registers (AAPCS64 section 6.8.2, C.9-C.10). Windows has no such library: `refuses` says so.
 use jaic::ir::{Val, WideIntArith as Arith, WideIntOp};
 use jaic_asm::Prec;
-use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Mem, ShiftOp, Size};
+use jaic_asm::a64::{AddSubOp, Cond, Emit, Gpr, LogicOp, Mem, ShiftOp, Size};
 
 use super::lower::{A64Lower, F0, S0, S1, call_clobbers, gpr};
 use crate::abi::PieceTy;
@@ -214,7 +214,7 @@ impl<E: Emit> A64Lower<'_, E> {
             temp(),
         );
         let flag = |s: &mut Self, r: Gpr, cond: Cond| {
-            s.e.add_sub_ri(AddSub::Sub, true, Size::X, Gpr::ZR, r, 0, false);
+            s.e.add_sub_ri(AddSubOp::Subs, Size::X, Gpr::ZR, r, 0, false);
             s.e.cset(Size::X, cond, r);
         };
 
@@ -222,22 +222,20 @@ impl<E: Emit> A64Lower<'_, E> {
         self.e.ldp(Size::X, b0, b1, &Mem::offset(pb, 0));
 
         if signed {
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Eor, Size::X, ng, a1, b1);
+            self.e.logic_rr(LogicOp::Eor, Size::X, ng, a1, b1);
             self.e.shift_ri(ShiftOp::Lsr, Size::X, ng, ng, 63);
 
             for (lo, hi) in [(a0, a1), (b0, b1)] {
                 // -x = (0 - lo, ~hi + (lo == 0)), taken when hi < 0.
                 self.e
-                    .add_sub_rr_lsl(AddSub::Sub, false, Size::X, S0, Gpr::ZR, lo, 0);
+                    .add_sub_rr_lsl(AddSubOp::Sub, Size::X, S0, Gpr::ZR, lo, 0);
                 self.e
-                    .add_sub_ri(AddSub::Sub, true, Size::X, Gpr::ZR, lo, 0, false);
+                    .add_sub_ri(AddSubOp::Subs, Size::X, Gpr::ZR, lo, 0, false);
                 self.e.cset(Size::X, Cond::Eq, t);
+                self.e.logic_rr(LogicOp::Orn, Size::X, S1, Gpr::ZR, hi);
+                self.e.add_sub_rr(AddSubOp::Add, Size::X, S1, S1, t);
                 self.e
-                    .logic_rr(jaic_asm::a64::Logic::Orn, Size::X, S1, Gpr::ZR, hi);
-                self.e.add_sub_rr(AddSub::Add, false, Size::X, S1, S1, t);
-                self.e
-                    .add_sub_ri(AddSub::Sub, true, Size::X, Gpr::ZR, hi, 0, false);
+                    .add_sub_ri(AddSubOp::Subs, Size::X, Gpr::ZR, hi, 0, false);
                 self.e.csel(Size::X, Cond::Lt, lo, S0, lo);
                 self.e.csel(Size::X, Cond::Lt, hi, S1, hi);
             }
@@ -248,14 +246,12 @@ impl<E: Emit> A64Lower<'_, E> {
         flag(self, t, Cond::Ne);
         self.e.mov_rr(Size::X, acc, b1);
         flag(self, acc, Cond::Ne);
-        self.e
-            .logic_rr(jaic_asm::a64::Logic::And, Size::X, acc, acc, t);
+        self.e.logic_rr(LogicOp::And, Size::X, acc, acc, t);
 
         for (x, y) in [(a1, b0), (a0, b1)] {
             self.e.umulh(t, x, y);
             flag(self, t, Cond::Ne);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Orr, Size::X, acc, acc, t);
+            self.e.logic_rr(LogicOp::Orr, Size::X, acc, acc, t);
         }
 
         // h = umulh(a0, b0) + a1 * b0 + a0 * b1, with the carries.
@@ -263,10 +259,9 @@ impl<E: Emit> A64Lower<'_, E> {
 
         for (x, y) in [(a1, b0), (a0, b1)] {
             self.e.madd(Size::X, t, x, y, Gpr::ZR);
-            self.e.add_sub_rr(AddSub::Add, true, Size::X, h, h, t);
+            self.e.add_sub_rr(AddSubOp::Adds, Size::X, h, h, t);
             self.e.cset(Size::X, Cond::Hs, t);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Orr, Size::X, acc, acc, t);
+            self.e.logic_rr(LogicOp::Orr, Size::X, acc, acc, t);
         }
 
         if signed {
@@ -274,18 +269,13 @@ impl<E: Emit> A64Lower<'_, E> {
             self.e.shift_ri(ShiftOp::Lsr, Size::X, t, h, 63);
             self.e.madd(Size::X, S0, a0, b0, Gpr::ZR);
             self.e.mov_imm(Size::X, S1, 1 << 63);
-            self.e
-                .add_sub_rr(AddSub::Sub, true, Size::X, Gpr::ZR, h, S1);
+            self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, h, S1);
             self.e.cset(Size::X, Cond::Eq, S1);
             flag(self, S0, Cond::Eq);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::And, Size::X, S1, S1, S0);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::And, Size::X, S1, S1, ng);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Bic, Size::X, t, t, S1);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Orr, Size::X, acc, acc, t);
+            self.e.logic_rr(LogicOp::And, Size::X, S1, S1, S0);
+            self.e.logic_rr(LogicOp::And, Size::X, S1, S1, ng);
+            self.e.logic_rr(LogicOp::Bic, Size::X, t, t, S1);
+            self.e.logic_rr(LogicOp::Orr, Size::X, acc, acc, t);
         }
 
         let d = gpr(cx.def_reg(self, results[0]));
@@ -317,20 +307,18 @@ impl<E: Emit> A64Lower<'_, E> {
         // 1 to 63: the bits that cross the halves go through `t`; a register shift takes its
         // amount modulo 64, so `-n` shifts by `64 - n`.
         self.e
-            .add_sub_rr_lsl(AddSub::Sub, true, Size::X, t, Gpr::ZR, n, 0);
+            .add_sub_rr_lsl(AddSubOp::Subs, Size::X, t, Gpr::ZR, n, 0);
 
         if left {
             self.e.shift_rr(ShiftOp::Lsr, Size::X, t, lo, t);
             self.e.shift_rr(ShiftOp::Lsl, Size::X, hi, hi, n);
             self.e.shift_rr(ShiftOp::Lsl, Size::X, lo, lo, n);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Orr, Size::X, hi, hi, t);
+            self.e.logic_rr(LogicOp::Orr, Size::X, hi, hi, t);
         } else {
             self.e.shift_rr(ShiftOp::Lsl, Size::X, t, hi, t);
             self.e.shift_rr(ShiftOp::Lsr, Size::X, lo, lo, n);
             self.e.shift_rr(right, Size::X, hi, hi, n);
-            self.e
-                .logic_rr(jaic_asm::a64::Logic::Orr, Size::X, lo, lo, t);
+            self.e.logic_rr(LogicOp::Orr, Size::X, lo, lo, t);
         }
 
         self.e.b(store);

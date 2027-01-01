@@ -9,7 +9,7 @@
 //! switch also saves and loads the stack bounds the thread environment block keeps
 //! (`code::AARCH64_WIN_SWITCH`), which `fiber_init` records in the context.
 use jaic::ir::Val;
-use jaic_asm::a64::{AddSub, Emit, Gpr, Logic, Mem, Size, Width};
+use jaic_asm::a64::{AddSubOp, BitmaskOp, Emit, Gpr, Mem, Size, Width};
 
 use super::lower::{A64Lower, S0, call_clobbers, gpr};
 use crate::func::cx::FuncCx;
@@ -29,9 +29,9 @@ impl<E: Emit> A64Lower<'_, E> {
 
         match to_stderr {
             Some(r) => {
-                self.e.logic_ri(Logic::And, Size::W, Gpr(0), r, 1);
+                self.e.logic_ri(BitmaskOp::And, Size::W, Gpr(0), r, 1);
                 self.e
-                    .add_sub_ri(AddSub::Add, false, Size::W, Gpr(0), Gpr(0), 1, false);
+                    .add_sub_ri(AddSubOp::Add, Size::W, Gpr(0), Gpr(0), 1, false);
             }
             None => self.e.mov_imm(Size::X, Gpr(0), 1),
         }
@@ -60,7 +60,7 @@ impl<E: Emit> A64Lower<'_, E> {
         }
 
         self.e
-            .add_sub_rr(AddSub::Add, false, Size::X, Gpr(0), Gpr(9), Gpr(10));
+            .add_sub_rr(AddSubOp::Add, Size::X, Gpr(0), Gpr(9), Gpr(10));
         self.e.bl_sym(sym);
 
         // x0 is the new stack pointer; the bounds again, the call destroyed x9 and x10.
@@ -70,7 +70,7 @@ impl<E: Emit> A64Lower<'_, E> {
         }
 
         self.e
-            .add_sub_rr(AddSub::Add, false, Size::X, Gpr(10), Gpr(9), Gpr(10));
+            .add_sub_rr(AddSubOp::Add, Size::X, Gpr(10), Gpr(9), Gpr(10));
 
         for (offset, r) in [
             (at.sp, Gpr(0)),

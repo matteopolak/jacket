@@ -1,5 +1,6 @@
 //! arm64 (AArch64): operand types, the [`Emit`] trait, the binary encoder's [`Asm`] and the
 //! assembly printer [`Text`].
+pub use jaic_isa::a64::{AddSubOp, BitmaskOp, Cond, IntSize as Size, LogicOp, MovOp, ShiftOp};
 use jaic_object::SymId;
 
 use crate::{Label, Prec};
@@ -34,15 +35,6 @@ impl Gpr {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Fpr(pub u8);
 
-/// An integer operand size.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Size {
-    /// 32 bits (`w`).
-    W,
-    /// 64 bits (`x`).
-    X,
-}
-
 /// The width of a memory access in bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Width {
@@ -63,56 +55,6 @@ impl Width {
             Width::B8 => 8,
             Width::B16 => 16,
         }
-    }
-}
-
-/// A condition code, in hardware order.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Cond {
-    Eq,
-    Ne,
-    /// Carry set (unsigned higher or same).
-    Hs,
-    /// Carry clear (unsigned lower).
-    Lo,
-    Mi,
-    Pl,
-    Vs,
-    Vc,
-    Hi,
-    Ls,
-    Ge,
-    Lt,
-    Gt,
-    Le,
-    Al,
-    Nv,
-}
-
-impl Cond {
-    /// The condition that holds when this one does not (not for `Al` and `Nv`).
-    #[must_use]
-    pub fn negate(self) -> Cond {
-        const ALL: [Cond; 16] = [
-            Cond::Eq,
-            Cond::Ne,
-            Cond::Hs,
-            Cond::Lo,
-            Cond::Mi,
-            Cond::Pl,
-            Cond::Vs,
-            Cond::Vc,
-            Cond::Hi,
-            Cond::Ls,
-            Cond::Ge,
-            Cond::Lt,
-            Cond::Gt,
-            Cond::Le,
-            Cond::Al,
-            Cond::Nv,
-        ];
-
-        ALL[(self as usize) ^ 1]
     }
 }
 
@@ -160,35 +102,6 @@ impl Mem {
             disp,
         }
     }
-}
-
-/// `add` or `sub`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum AddSub {
-    Add,
-    Sub,
-}
-
-/// The bitwise operations.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Logic {
-    And,
-    Orr,
-    Eor,
-    Ands,
-    Bic,
-    Orn,
-    Eon,
-    Bics,
-}
-
-/// Shifts and rotates.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ShiftOp {
-    Lsl,
-    Lsr,
-    Asr,
-    Ror,
 }
 
 /// Scalar float arithmetic of two operands.
@@ -350,14 +263,6 @@ pub struct MovPiece {
     pub shift: u8,
 }
 
-/// `movz`, `movn` or `movk`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum MovOp {
-    Z,
-    N,
-    K,
-}
-
 /// The instructions of a `mov` of a constant: at most four, in place (no allocation), read as a
 /// slice.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -473,7 +378,7 @@ pub fn mov_sequence(size: Size, imm: u64) -> MovSequence {
 /// operands with [`add_imm_ok`], [`logical_imm_ok`] and [`load_offset_ok`].
 ///
 /// Register 31 is the stack pointer in `mov_rr`, `add_sub_ri`, the base of a [`Mem`], and the
-/// destination or first source of `add_sub_rr` when `flags` is false; the zero register elsewhere.
+/// destination or first source of an `add_sub_rr` that sets no flags; the zero register elsewhere.
 pub trait Emit: crate::Code {
     // moves
     fn mov_rr(&mut self, size: Size, dst: Gpr, src: Gpr);
@@ -495,44 +400,26 @@ pub trait Emit: crate::Code {
 
     fn fstore(&mut self, width: Width, src: Fpr, mem: &Mem);
     // integer
-    fn add_sub_rr(&mut self, op: AddSub, flags: bool, size: Size, dst: Gpr, a: Gpr, b: Gpr);
+    fn add_sub_rr(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr);
 
     /// `b` shifted left by `shift` first.
     #[allow(
         clippy::too_many_arguments,
         reason = "one operand per field of the instruction"
     )]
-    fn add_sub_rr_lsl(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        dst: Gpr,
-        a: Gpr,
-        b: Gpr,
-        shift: u8,
-    );
+    fn add_sub_rr_lsl(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr, shift: u8);
 
     /// `imm` is 12 bits, shifted left by 12 when `shifted` (see [`add_imm_ok`]).
     #[allow(
         clippy::too_many_arguments,
         reason = "one operand per field of the instruction"
     )]
-    fn add_sub_ri(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        dst: Gpr,
-        a: Gpr,
-        imm: u16,
-        shifted: bool,
-    );
+    fn add_sub_ri(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, imm: u16, shifted: bool);
 
-    fn logic_rr(&mut self, op: Logic, size: Size, dst: Gpr, a: Gpr, b: Gpr);
+    fn logic_rr(&mut self, op: LogicOp, size: Size, dst: Gpr, a: Gpr, b: Gpr);
 
     /// `imm` must satisfy [`logical_imm_ok`].
-    fn logic_ri(&mut self, op: Logic, size: Size, dst: Gpr, a: Gpr, imm: u64);
+    fn logic_ri(&mut self, op: BitmaskOp, size: Size, dst: Gpr, a: Gpr, imm: u64);
 
     /// `dst = acc + a * b`, and `acc - a * b`.
     fn madd(&mut self, size: Size, dst: Gpr, a: Gpr, b: Gpr, acc: Gpr);

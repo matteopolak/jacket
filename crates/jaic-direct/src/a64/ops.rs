@@ -1,7 +1,7 @@
 //! The longer arm64 sequences: conversions, copies and zeroing, and switches.
 use jaic::ir::{BlockId, ConvOp, Ty, Val};
 use jaic_asm::Label;
-use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Mem, Size, Width};
+use jaic_asm::a64::{AddSubOp, Cond, Emit, Gpr, Mem, Size, Width};
 
 use super::lower::{A64Lower, F0, S0, S1, S2, bits, call_clobbers, fpr, gpr, masked, prec, size};
 use crate::func::cx::{Addr, FuncCx, Moves};
@@ -84,18 +84,15 @@ impl<E: Emit> A64Lower<'_, E> {
                     let lo = (-(1i64 << (n - 1))) as u32;
 
                     self.e.mov_imm(Size::W, S1, hi);
-                    self.e
-                        .add_sub_rr(AddSub::Sub, true, Size::W, Gpr::ZR, S0, S1);
+                    self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
                     self.e.csel(Size::W, Cond::Gt, S0, S1, S0);
                     self.e.mov_imm(Size::W, S1, u64::from(lo));
-                    self.e
-                        .add_sub_rr(AddSub::Sub, true, Size::W, Gpr::ZR, S0, S1);
+                    self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
                     self.e.csel(Size::W, Cond::Lt, S0, S1, S0);
                 } else {
                     self.e.fcvtzu(prec(from), Size::W, S0, r);
                     self.e.mov_imm(Size::W, S1, (1u64 << n) - 1);
-                    self.e
-                        .add_sub_rr(AddSub::Sub, true, Size::W, Gpr::ZR, S0, S1);
+                    self.e.add_sub_rr(AddSubOp::Subs, Size::W, Gpr::ZR, S0, S1);
                     self.e.csel(Size::W, Cond::Hi, S0, S1, S0);
                 }
 
@@ -214,8 +211,7 @@ impl<E: Emit> A64Lower<'_, E> {
             self.e.bind(top);
             self.e.fload(Width::B16, F0, &post(S0));
             self.e.fstore(Width::B16, F0, &post(S1));
-            self.e
-                .add_sub_ri(AddSub::Sub, true, Size::X, S2, S2, 1, false);
+            self.e.add_sub_ri(AddSubOp::Subs, Size::X, S2, S2, 1, false);
             self.e.b_cond(Cond::Ne, top);
             left = n % 16;
         }
@@ -261,7 +257,7 @@ impl<E: Emit> A64Lower<'_, E> {
         }
 
         self.e
-            .add_sub_ri(AddSub::Sub, true, Size::X, count, count, 1, false);
+            .add_sub_ri(AddSubOp::Subs, Size::X, count, count, 1, false);
         self.e.b_cond(Cond::Ne, top);
         self.copy_tail(td, ts, 0, n % 16);
     }
@@ -346,8 +342,7 @@ impl<E: Emit> A64Lower<'_, E> {
     fn jump_table(&mut self, cases: &[(u64, Label)], lo: u64, span: u64, default: Label) {
         if lo != 0 {
             self.e.mov_imm(Size::X, S1, lo);
-            self.e
-                .add_sub_rr_lsl(AddSub::Sub, false, Size::X, S0, S0, S1, 0);
+            self.e.add_sub_rr_lsl(AddSubOp::Sub, Size::X, S0, S0, S1, 0);
         }
 
         self.cmp_const(Size::X, S0, span);
@@ -356,8 +351,7 @@ impl<E: Emit> A64Lower<'_, E> {
         let table = self.e.label();
 
         self.e.adr(S1, table);
-        self.e
-            .add_sub_rr_lsl(AddSub::Add, false, Size::X, S1, S1, S0, 2);
+        self.e.add_sub_rr_lsl(AddSubOp::Add, Size::X, S1, S1, S0, 2);
         self.e.br(S1);
         self.e.bind(table);
 

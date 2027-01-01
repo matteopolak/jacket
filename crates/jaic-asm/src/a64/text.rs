@@ -5,14 +5,11 @@ use jaic_object::SymId;
 
 use super::neon;
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Neon, Rint, ShiftOp, Size,
-    Width,
+    AddSubOp, Barrier, BitmaskOp, Cond, Emit, Extend, FArith, Fpr, Gpr, LogicOp, Mem, Neon, Rint,
+    ShiftOp, Size, Width,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
 
-const CONDS: [&str; 16] = [
-    "eq", "ne", "hs", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le", "al", "nv",
-];
 
 /// The register name of `r` as a `size` register; 31 is the zero register unless `sp`.
 fn reg(size: Size, r: Gpr, sp: bool) -> String {
@@ -227,15 +224,11 @@ impl Emit for Text<'_> {
         let d = reg(size, dst, false);
 
         for piece in super::mov_sequence(size, imm) {
-            let name = match piece.op {
-                super::MovOp::Z => "movz",
-                super::MovOp::N => "movn",
-                super::MovOp::K => "movk",
-            };
-
             self.line(format_args!(
-                "{name}\t{d}, #{}, lsl #{}",
-                piece.imm16, piece.shift
+                "{}\t{d}, #{}, lsl #{}",
+                piece.op.name(),
+                piece.imm16,
+                piece.shift
             ));
         }
     }
@@ -313,8 +306,8 @@ impl Emit for Text<'_> {
         self.line(format_args!("str\t{}, {m}", fwidth(width, src)));
     }
 
-    fn add_sub_rr(&mut self, op: AddSub, flags: bool, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
-        let name = addsub(op, flags);
+    fn add_sub_rr(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
+        let (name, flags) = (op.name(), op.sets_flags());
 
         self.line(format_args!(
             "{name}\t{}, {}, {}",
@@ -324,17 +317,8 @@ impl Emit for Text<'_> {
         ));
     }
 
-    fn add_sub_rr_lsl(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        dst: Gpr,
-        a: Gpr,
-        b: Gpr,
-        shift: u8,
-    ) {
-        let name = addsub(op, flags);
+    fn add_sub_rr_lsl(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr, shift: u8) {
+        let name = op.name();
 
         self.line(format_args!(
             "{name}\t{}, {}, {}, lsl #{shift}",
@@ -344,17 +328,8 @@ impl Emit for Text<'_> {
         ));
     }
 
-    fn add_sub_ri(
-        &mut self,
-        op: AddSub,
-        flags: bool,
-        size: Size,
-        dst: Gpr,
-        a: Gpr,
-        imm: u16,
-        shifted: bool,
-    ) {
-        let name = addsub(op, flags);
+    fn add_sub_ri(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, imm: u16, shifted: bool) {
+        let (name, flags) = (op.name(), op.sets_flags());
         let lsl = if shifted {
             ", lsl #12"
         } else {
@@ -368,28 +343,24 @@ impl Emit for Text<'_> {
         ));
     }
 
-    fn logic_rr(&mut self, op: Logic, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
+    fn logic_rr(&mut self, op: LogicOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
         self.line(format_args!(
             "{}\t{}, {}, {}",
-            logic_name(op),
+            op.name(),
             reg(size, dst, false),
             reg(size, a, false),
             reg(size, b, false)
         ));
     }
 
-    fn logic_ri(&mut self, op: Logic, size: Size, dst: Gpr, a: Gpr, imm: u64) {
-        debug_assert!(matches!(
-            op,
-            Logic::And | Logic::Orr | Logic::Eor | Logic::Ands
-        ));
+    fn logic_ri(&mut self, op: BitmaskOp, size: Size, dst: Gpr, a: Gpr, imm: u64) {
         debug_assert!(super::logical_imm_ok(size, imm));
         // Only `and` and `orr` and `eor` take the stack pointer as destination.
-        let sp = op != Logic::Ands;
+        let sp = op != BitmaskOp::Ands;
 
         self.line(format_args!(
             "{}\t{}, {}, #{imm:#x}",
-            logic_name(op),
+            op.name(),
             reg(size, dst, sp),
             reg(size, a, false)
         ));
@@ -454,7 +425,7 @@ impl Emit for Text<'_> {
     fn shift_rr(&mut self, op: ShiftOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
         self.line(format_args!(
             "{}\t{}, {}, {}",
-            shift_name(op),
+            op.name(),
             reg(size, dst, false),
             reg(size, a, false),
             reg(size, b, false)
@@ -464,7 +435,7 @@ impl Emit for Text<'_> {
     fn shift_ri(&mut self, op: ShiftOp, size: Size, dst: Gpr, a: Gpr, amount: u8) {
         self.line(format_args!(
             "{}\t{}, {}, #{amount}",
-            shift_name(op),
+            op.name(),
             reg(size, dst, false),
             reg(size, a, false)
         ));
@@ -533,7 +504,7 @@ impl Emit for Text<'_> {
             reg(size, dst, false),
             reg(size, a, false),
             reg(size, b, false),
-            CONDS[cond as usize]
+            cond.name()
         ));
     }
 
@@ -541,7 +512,7 @@ impl Emit for Text<'_> {
         self.line(format_args!(
             "cset\t{}, {}",
             reg(size, dst, false),
-            CONDS[cond as usize]
+            cond.name()
         ));
     }
 
@@ -554,7 +525,7 @@ impl Emit for Text<'_> {
     fn b_cond(&mut self, cond: Cond, to: Label) {
         let l = self.name_of(to);
 
-        self.line(format_args!("b.{}\t{l}", CONDS[cond as usize]));
+        self.line(format_args!("b.{}\t{l}", cond.name()));
     }
 
     fn adr(&mut self, dst: Gpr, to: Label) {
@@ -749,7 +720,7 @@ impl Emit for Text<'_> {
             fr(p, dst),
             fr(p, a),
             fr(p, b),
-            CONDS[cond as usize]
+            cond.name()
         ));
     }
 
@@ -955,37 +926,6 @@ impl Emit for Text<'_> {
     }
 }
 
-fn addsub(op: AddSub, flags: bool) -> &'static str {
-    match (op, flags) {
-        (AddSub::Add, false) => "add",
-        (AddSub::Add, true) => "adds",
-        (AddSub::Sub, false) => "sub",
-        (AddSub::Sub, true) => "subs",
-    }
-}
-
-fn logic_name(op: Logic) -> &'static str {
-    match op {
-        Logic::And => "and",
-        Logic::Orr => "orr",
-        Logic::Eor => "eor",
-        Logic::Ands => "ands",
-        Logic::Bic => "bic",
-        Logic::Orn => "orn",
-        Logic::Eon => "eon",
-        Logic::Bics => "bics",
-    }
-}
-
-fn shift_name(op: ShiftOp) -> &'static str {
-    match op {
-        ShiftOp::Lsl => "lsl",
-        ShiftOp::Lsr => "lsr",
-        ShiftOp::Asr => "asr",
-        ShiftOp::Ror => "ror",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1026,7 +966,7 @@ mod tests {
                     scaled: true,
                 },
             );
-            t.add_sub_ri(AddSub::Sub, true, Size::X, Gpr::ZR, Gpr(4), 5, false);
+            t.add_sub_ri(AddSubOp::Subs, Size::X, Gpr::ZR, Gpr(4), 5, false);
         });
 
         assert_eq!(
