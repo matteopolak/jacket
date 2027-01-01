@@ -124,6 +124,12 @@ fn materialize(cx: &Call, interp: &mut Interp, ws: i64, event: &Event) -> Result
 
             cx.set_number(interp, ty, at, "phase", phase)?;
 
+            if phase == 1 {
+                let waiting = number(1)?;
+
+                cx.set_number(interp, ty, at, "num_items_waiting_to_typecheck", waiting)?;
+            }
+
             if phase == 3 || phase == 5 {
                 let mut cursor = 0usize;
 

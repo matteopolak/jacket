@@ -78,11 +78,24 @@ impl Compiler {
     fn export_typechecked_inner(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
         let full = contents != Contents::Nothing;
         let mut decls = Vec::new();
+        // One that still fails stays for the next message, and does not make this one.
+        let mut candidates = std::mem::take(&mut self.meta.export.unresolved);
 
-        while self.meta.export.next_entity < self.ns.entities.len() {
-            let id = EntityId(self.meta.export.next_entity as u32);
+        candidates.retain(|&id| {
+            let resolves = self.resolve_entity(id).is_ok();
 
-            self.meta.export.next_entity += 1;
+            if !resolves {
+                self.meta.export.unresolved.push(id);
+            }
+
+            resolves
+        });
+        candidates.extend(
+            (self.meta.export.next_entity..self.ns.entities.len()).map(|i| EntityId(i as u32)),
+        );
+        self.meta.export.next_entity = self.ns.entities.len();
+
+        for id in candidates {
             let entity = self.entity(id);
             let EntityKind::Decl {
                 decl,
@@ -124,6 +137,7 @@ impl Compiler {
 
         for (id, decl, index, home, file_private) in decls {
             let Ok(resolved) = self.resolve_entity(id) else {
+                self.meta.export.unresolved.push(id);
                 continue;
             };
 

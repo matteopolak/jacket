@@ -23,6 +23,9 @@ pub struct ExportState {
     pub(super) files_announced: usize,
     /// Entities before this index were considered for TYPECHECKED messages.
     pub(super) next_entity: usize,
+    /// Declarations that did not resolve when a message was made, such as one that waits for a
+    /// `#placeholder`: each later message tries them again.
+    pub(in crate::sema) unresolved: Vec<EntityId>,
     /// Directory of the system modules (`None` inside: not known).
     pub(super) system_dir: Option<Option<PathBuf>>,
     pub(super) system_modules: HashMap<ModuleId, bool>,

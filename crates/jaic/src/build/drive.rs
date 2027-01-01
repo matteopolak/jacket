@@ -6,9 +6,9 @@ use super::registry::{new_compiler, phase, record_event, wasi_runtime_import};
 use super::settings::ReportSeverity;
 use super::state::{
     EVENT_COMPLETE, EVENT_DEBUG_DUMP, EVENT_ERROR, EVENT_FAILED_IMPORT, EVENT_FILE, EVENT_IMPORT,
-    EVENT_PERFORMANCE_REPORT, EVENT_TYPECHECKED, Event, FailedLoad, INTERCEPT_REPORT_POLYMORPHS,
-    INTERCEPT_REPORT_RUNS, PHASE_ALL_SOURCE_CODE_PARSED, PHASE_TYPECHECKED_ALL_WE_CAN,
-    SharedWorkspaces, Stage,
+    EVENT_PERFORMANCE_REPORT, EVENT_PHASE, EVENT_TYPECHECKED, Event, FailedLoad,
+    INTERCEPT_REPORT_POLYMORPHS, INTERCEPT_REPORT_RUNS, PHASE_ALL_SOURCE_CODE_PARSED,
+    PHASE_TYPECHECKED_ALL_WE_CAN, SharedWorkspaces, Stage,
 };
 use crate::diagnostics::Diagnostic;
 use crate::ide::Recorder;
@@ -111,6 +111,8 @@ pub(super) fn step(
         (lowering, reported, intercepted),
         &mut events,
     );
+
+    count_waiting(&compiler, &mut events);
 
     shared.borrow_mut().current.pop();
     *budget = compiler.ct.interp.step_budget;
@@ -398,6 +400,18 @@ fn export_checked_events(
 
     Records::give_back(&mut shared.borrow_mut().records, records);
     (file_events, reported)
+}
+
+/// Puts `num_items_waiting_to_typecheck` on the `TYPECHECKED_ALL_WE_CAN` messages of a step,
+/// once everything the step could check has been.
+fn count_waiting(compiler: &Compiler, events: &mut [Event]) {
+    let waiting = i64::try_from(compiler.items_waiting()).unwrap_or(i64::MAX);
+
+    for event in events {
+        if event.kind == EVENT_PHASE && event.ints.first() == Some(&PHASE_TYPECHECKED_ALL_WE_CAN) {
+            event.ints[1] = waiting;
+        }
+    }
 }
 
 /// After lowering what is reachable: if that reported more, the metaprogram gets another

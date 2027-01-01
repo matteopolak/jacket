@@ -138,10 +138,27 @@ impl Compiler {
     /// `dead_code_elimination = .ALL` asks for only what the program reaches, so nothing is
     /// lowered early.
     pub fn lower_source_bodies(&mut self) {
-        if self.options.dead_code() != crate::sema::DeadCode::All && self.queue_source_bodies() {
+        // Parked bodies are tried again once something they may wait for has happened.
+        if self.options.dead_code() != crate::sema::DeadCode::All
+            && (self.queue_source_bodies() || !self.pr.parked_bodies.is_empty())
+        {
             self.lower_ready_bodies();
             let _ = self.pull_workspace_sources();
         }
+    }
+
+    /// How many declarations and procedure bodies still wait to be checked.
+    pub(crate) fn items_waiting(&self) -> usize {
+        let bodies: HashSet<ProcId> = self
+            .pr
+            .body_queue
+            .iter()
+            .chain(&self.pr.parked_bodies)
+            .copied()
+            .filter(|&id| self.proc(id).body_state == BodyState::Queued)
+            .collect();
+
+        self.meta.export.unresolved.len() + bodies.len()
     }
 
     /// Queue the bodies of the procedures the program's own sources declare, reached or not;
