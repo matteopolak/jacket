@@ -430,3 +430,27 @@ fn the_name_of_an_array_count_is_typed() {
 
     assert_eq!(source.type_of(member), "s64", "{}", source.text);
 }
+
+#[test]
+fn the_in_process_export_lists_declarations_after_a_compile_time_read() {
+    let source = compile(
+        "donor :: () {}\n\
+         size :: () -> int { compiler_get_nodes(code_of(donor)); return 1; }\n\
+         SIZE :: #run size();\n\
+         main :: () {}\n\
+         #import \"Compiler\";\n",
+    );
+    let records = &source.export.records;
+    let listed: Vec<&str> = source
+        .export
+        .own("declarations")
+        .into_iter()
+        .map(|id| text(records, id, "name"))
+        .collect();
+
+    assert!(
+        listed.contains(&"main"),
+        "listed {listed:?}\n{}",
+        source.text
+    );
+}
