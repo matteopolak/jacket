@@ -104,11 +104,11 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 - [#run](compile-time/directives-run.md): The `#run` directive.
 - [#insert](compile-time/directives-insert.md): `#insert` and here strings.
 - [Static if](compile-time/static-if.md): Compile-time `#if`.
-- [The metaprogram](compile-time/metaprogram.md): Metaprograms, plugins, the `Compiler` module interface and test runners.
+- [The metaprogram](compile-time/metaprogram.md): What a metaprogram is, when it runs, what it receives from the compiler and what it can do to the build.
 - [Compilation model and the default metaprogram](compile-time/compilation-model.md): Compilation order, units, phases and the default metaprogram.
 - [The Compiler module interface](compile-time/compiler-interface.md): Procedures and types of the `Compiler` module available to a metaprogram.
 - [Plugins and test runners](compile-time/plugins.md): Metaprogram plugins and test runners.
-- [The compiler message loop](compile-time/messages.md): `compiler_wait_for_message`, message kinds and intercepting a build.
+- [The compiler message loop](compile-time/messages.md): `compiler_wait_for_message`, message kinds, message order and intercepting a build.
 - [Workspaces](compile-time/workspaces.md): Creating, configuring and compiling workspaces.
 
 ## Modules and building
@@ -129,5 +129,5 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 - [Struct layout extensions](extensions/struct-layout-extensions.md): `#align` on a whole struct or union.
 - [Target extensions](extensions/targets-extensions.md): Targets named by LLVM triple, and 32-bit WebAssembly.
 - [Build system extensions](extensions/build-system-extensions.md): How `jaic` picks a code generator, and its command-line options.
-- [Metaprogram extensions](extensions/metaprogram-extensions.md): How `jaic` starts a build, runs plugins and debugs compile-time code.
+- [Metaprogram extensions](extensions/metaprogram-extensions.md): How `jaic` starts a build, runs plugins, treats unknown `#compiler` procedures and debugs compile-time code.
 - [Error and warning extensions](extensions/errors-extensions.md): The warnings `jaic` adds to those of the language.

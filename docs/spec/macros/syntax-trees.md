@@ -8,17 +8,21 @@ Code nodes can be seen only at compile time by default. The compiled program omi
 
 ## Syntax tree nodes
 
-Each syntax tree node holds the information the parser produced for it, along with information that later stages add, such as the result of type checking. Each node records its own type directly. Generating the tree does not require any type to be known, and every node keeps a pointer to its load directive.[3][4][5][6]
+Each syntax tree node holds the information the parser produced for it, along with information that later stages add, such as the result of type checking. Parsing a program needs no type information. The nodes a metaprogram receives for type checked code carry the type of each expression.[3][4][5][6]
 
 ## Getting syntax trees
 
-`compiler_get_nodes` takes a `Code` value and returns its syntax tree. It can be applied to a macro expansion. When the value is a procedure header, the returned nodes are those of the header's body, reachable through `body`, and the result is a null pointer if that body has already been compiled.[7][8]
-
-Each call returns a new copy of the code it was given, and that copy may be modified destructively. The call returns two results: the root node and a flat array of the expressions.[9][10][11]
+`compiler_get_nodes` takes a `Code` value and returns its syntax tree. It returns two results: the root node and a flat array of the expressions. Each call returns a new copy of the code, which may be modified destructively.[7][8][9]
 
 ```jai
 dummy, dummy_exprs := Compiler.compiler_get_nodes(result_code);
 ```
+
+When the value is a procedure header, the call also produces the nodes of the procedure's body, which are reached through the header's `body_or_null`. This happens only if the body has already been compiled. Otherwise `body_or_null` is null, and the call does not wait for the body.[10]
+
+When the value is a macro expansion, the result does not include the expanded block of the macro.[11]
+
+With `code_of`, a program can inspect its own procedures without a separate metaprogram. The types that a metaprogram sees on the nodes are not available this way.[10]
 
 ## Modifying syntax trees
 
@@ -30,24 +34,22 @@ Syntax trees can reach the compiler from sources besides the parser. A user-subm
 
 ### Metaprogram representation
 
-Changing the syntax tree inside a metaprogram makes compilation slower. The compiler gives metaprograms a remapped representation of the syntax tree. It exports a protocol-stable form so that the compiler can evolve while programs built on it keep working.[17][18][19]
+Changing the syntax tree inside a metaprogram makes compilation slower. The compiler gives metaprograms a remapped representation of the syntax tree. It exports a protocol-stable form so that the compiler can evolve while programs built on it keep working.[17][6][5]
 
 [1]: @jblow-stream-2021-07-21-discussion-about-notes 1:40:00
 [2]: @jblow-stream-2021-12-10-documenting-continued 1:13:33
 [3]: @jblow-clips-2026-10-24-hidden-cost-sharing-compilers-syntax-tree 0:07:22
-[4]: @jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove 1:35:58
-[5]: @jblow-2015-04-09-rewriting-dependency-system 0:39:55
-[6]: @jblow-stream-2019-01-29-im-not-sleeping-right-now-so 2:27:11
-[7]: @jblow-stream-2026-01-27-compilersgiving 2:15:01
-[8]: @jblow-stream-2022-03-10-twitch-partner-swag-unboxing 1:27:31
-[9]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 3:53:44
-[10]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:03:18
-[11]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:40:49
+[4]: @jblow-2015-04-09-rewriting-dependency-system 0:39:55
+[5]: @jblow-clips-2026-09-29-jonathan-blow-visualizing-code-complexity 0:04:17
+[6]: @jblow-stream-2020-06-22-programming-discussion-making-programming 2:28:34
+[7]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 3:53:44
+[8]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:03:18
+[9]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 4:40:49
+[10]: @jblow-stream-2022-03-10-twitch-partner-swag-unboxing 1:27:31
+[11]: @jblow-stream-2026-01-27-compilersgiving 2:13:18
 [12]: @jblow-2017-01-31-game-engine-programming-console-commands-cool 3:23:11
 [13]: @jblow-2016-03-04-demo-code-modification 0:08:12
 [14]: @jblow-2020-04-06-programming-discussion-speed-w-special-guest 0:38:00
 [15]: @jblow-2020-04-06-programming-discussion-speed-w-special-guest 0:38:11
 [16]: @jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery 1:03:08
 [17]: @jblow-stream-2021-07-21-discussion-about-notes 2:19:37
-[18]: @jblow-stream-2020-06-22-programming-discussion-making-programming 2:28:34
-[19]: @jblow-clips-2026-09-29-jonathan-blow-visualizing-code-complexity 0:04:17

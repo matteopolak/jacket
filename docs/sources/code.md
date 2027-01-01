@@ -1952,6 +1952,12 @@ https://github.com/orangelightning219/jai_parser
 
 Commit: 7745b7960f3af8f090e089fceb89a28ead151c40
 
+## ostef/Fenetres
+
+https://github.com/ostef/Fenetres
+
+Commit: ea25d433cf45282d8e9a3452d16a6fa4fcae6084
+
 ## ostef/gizmo
 
 https://github.com/ostef/gizmo

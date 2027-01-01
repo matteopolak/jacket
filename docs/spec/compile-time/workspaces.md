@@ -14,7 +14,7 @@ Workspaces are sealed from one another, so that compiling several of them in one
 
 ## Metaprograms and compile-time workspaces
 
-During compilation, an extra workspace handles imports of host-side modules and is kept apart from the environment the target runs in. Compile-time executable code stays apart from runtime code because of workspaces. Setting a workspace to produce no output at all causes the compiler to treat it as a metaprogram.[16][17][18][19][20]
+During compilation, an extra workspace handles imports of host-side modules and is kept apart from the environment the target runs in. Compile-time executable code stays apart from runtime code because of workspaces. A workspace that sets itself to produce no executable, library or other output is what counts as a metaprogram.[16][17][18][19][20]
 
 Target programs can be compiled in workspaces that a metaprogram creates. A metaprogram can create several workspaces, for example one for debug and another for release. Messages from sub-workspaces can reach the metaprogram through a pipeline.[21][22][23]
 
@@ -38,13 +38,13 @@ start_a_workspace :: (name: string) {
 
 ## Build options and output type
 
-Compiler procedures such as `set_build_options` take a workspace argument, and they set the build options of that workspace. The build options of the current workspace are returned by `get_build_options(get_current_workspace())`. A program that creates several workspaces can give each of them a separate instance of the build options struct. Options attached to a workspace govern the files compiled in it. Set another workspace's options before adding source to it. `output_executable_name` is a file name without a path separator; the folder goes in `output_path`. The example below passes a workspace to `set_build_options`.[29][30][31][32]
+Compiler procedures such as `set_build_options` take a workspace argument, and they set the build options of that workspace. The build options of the current workspace are returned by `get_build_options(get_current_workspace())`. A program that creates several workspaces can give each of them a separate instance of the build options struct. Options attached to a workspace govern the files compiled in it. `output_executable_name` is a file name without a path separator; the folder goes in `output_path`.[29] The example below passes a workspace to `set_build_options`.[30][31][32][33]
 
 ```jai
 set_build_options(options, w);
 ```
 
-A workspace's output type, stored in its build options, decides what the workspace produces, and the default is an executable. Setting it to `.NO_OUTPUT` compiles the workspace without an executable, while its code still runs at compile time. The example below sets a workspace's output type to `.NO_OUTPUT`.[33][34][35]
+A workspace's output type, stored in its build options, decides what the workspace produces, and the default is an executable. Setting it to `.NO_OUTPUT` compiles the workspace without an executable, while its code still runs at compile time. The example below sets a workspace's output type to `.NO_OUTPUT`.[34][35][36]
 
 ```jai
 options.output_type = .NO_OUTPUT;
@@ -52,19 +52,19 @@ options.output_type = .NO_OUTPUT;
 
 ## Adding source files
 
-A build script adds source to a workspace with `add_build_file` or `add_build_string`, and the added code is compiled with the workspace's options. A workspace may be configured in advance with the target, its options and its initial files.[36][37][38][39][40][41]
+A build script adds source to a workspace with `add_build_file` or `add_build_string`, and the added code is compiled with the workspace's options. A workspace may be configured in advance with the target, its options and its initial files.[37][38][39][40][41][42]
 
 ## Completion and messages
 
-A workspace completes when its program has finished compiling. The completion message arrives after the workspace's output has been written, and it marks a defined point where a program-wide audit can run. The compiler starts compiling files as they are added to a workspace and sends messages about them. One metaprogram can receive messages about several workspaces. A program can use these messages to detect the moment a workspace finishes.[42][43][44][45][46]
+A workspace completes when its program has finished compiling.[43] The completion message is the last one for a workspace and follows the writing of its output, so it marks a point where a program-wide audit can run.[44][45][46] The compiler starts compiling files as they are added to a workspace and sends messages about them. One metaprogram can receive messages about several workspaces. A program can use these messages to detect the moment a workspace finishes.[43][46][47][48][49]
 
-Build status can be switched to failed by a program, for instance when a compiler error arises. It can be switched back to okay when the program recovers from the error or decides to ignore it.[47]
+Build status can be switched to failed by a program, for instance when a compiler error arises. It can be switched back to okay when the program recovers from the error or decides to ignore it.[50]
 
 ## Threads and memory
 
-A workspace runs on its own thread, independent of the compiler's worker-job threads. Distinct workspaces may be compiled at the same time.[48][49]
+Distinct workspaces may be compiled at the same time.[4][51]
 
-Syntax trees and other memory that the compiler hands to a metaprogram stay valid.[50]
+Syntax trees and other memory that the compiler hands to a metaprogram stay valid.[52]
 
 [1]: @valigo-2026-06-16-power-simplicity-jai 0:02:55
 [2]: @jblow-stream-2021-04-16-default-metaparty 0:32:40
@@ -94,25 +94,27 @@ Syntax trees and other memory that the compiler hands to a metaprogram stay vali
 [26]: @valigo-2025-01-17-releasing-else-return-macros-today 0:32:28
 [27]: @unofficial-abner-coimbre-2019-01-11-2-jai-wednesday-workspaces 0:26:08
 [28]: @jblow-stream-2025-11-28-fast-travel 3:36:56
-[29]: @raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation 4:47:26
-[30]: @raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation 4:47:17
-[31]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:51:53
-[32]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:45:43
-[33]: @jblow-stream-2021-03-22-metaprogram-stuff 2:04:19
-[34]: @jblow-stream-delivering-value-people 1:47:01
-[35]: @jblow-2016-03-04-demo-code-modification 0:30:53
-[36]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:45:29
-[37]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:45:53
-[38]: @tsoding-daily-2026-06-13-ctags-vs-etags 0:26:36
-[39]: @tsoding-daily-2026-06-13-ctags-vs-etags 0:17:33
-[40]: @tsoding-daily-2026-04-04-raylib-from-jai 0:16:13
-[41]: @tsoding-daily-2026-04-04-raylib-from-jai 0:16:28
-[42]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 2:33:17
-[43]: @jblow-2015-10-15-demo-self-browsing-code-compiler-message 1:07:44
-[44]: @jblow-2015-10-15-demo-self-browsing-code-compiler-message 1:23:35
-[45]: @jblow-stream-2019-09-04-compiler-game-bug-divestment-program-qh0e7yvpss 0:24:25
-[46]: @unofficial-abner-coimbre-2019-01-11-2-jai-wednesday-workspaces 0:55:06
-[47]: @kevin-finn-2021-08-04-implementing-hot-reloading-web-server-jai 0:37:28
-[48]: @jblow-stream-2021-03-22-compiler-fixins 2:30:10
-[49]: @jblow-2015-10-15-demo-self-browsing-code-compiler-message 0:03:49
-[50]: @raphael-luba-2026-05-14-jai-bindings-generator-episode-69-105 3:06:50
+[29]: @jblow-stream-2022-07-07-bananas-resurrections 0:52:25
+[30]: @raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation 4:47:26
+[31]: @raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation 4:47:17
+[32]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:51:53
+[33]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:45:43
+[34]: @jblow-stream-2021-03-22-metaprogram-stuff 2:04:19
+[35]: @jblow-stream-delivering-value-people 1:47:01
+[36]: @jblow-2016-03-04-demo-code-modification 0:30:53
+[37]: @unofficial-abner-coimbre-2019-01-11-0-jai-wednesday-intro 0:45:29
+[38]: @onelivesleft/jai-cookbook compiling/generate_code_for_tags.jai:95
+[39]: @tsoding-daily-2026-06-13-ctags-vs-etags 0:26:36
+[40]: @tsoding-daily-2026-06-13-ctags-vs-etags 0:17:33
+[41]: @tsoding-daily-2026-04-04-raylib-from-jai 0:16:13
+[42]: @tsoding-daily-2026-04-04-raylib-from-jai 0:16:28
+[43]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 2:33:17
+[44]: @jblow-stream-2019-01-29-compiler-bug-fixin 0:11:12
+[45]: @jblow-stream-2023-03-30-highlight-programming-language-q 0:32:20
+[46]: @jblow-2015-10-15-demo-self-browsing-code-compiler-message 1:07:44
+[47]: @jblow-2015-10-15-demo-self-browsing-code-compiler-message 1:23:35
+[48]: @jblow-stream-2019-09-04-compiler-game-bug-divestment-program-qh0e7yvpss 0:24:25
+[49]: @unofficial-abner-coimbre-2019-01-11-2-jai-wednesday-workspaces 0:55:06
+[50]: @kevin-finn-2021-08-04-implementing-hot-reloading-web-server-jai 0:37:28
+[51]: @jblow-2015-10-15-demo-self-browsing-code-compiler-message 0:03:49
+[52]: @raphael-luba-2026-05-14-jai-bindings-generator-episode-69-105 3:06:50

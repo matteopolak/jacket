@@ -8,7 +8,7 @@ Compiler plugins can execute arbitrary computation at compile time.[1]
 
 ### Setup
 
-A metaprogram that imports `Metaprogram_Plugins` calls `init_plugins()`, even with an empty list of plugins. The call fills in the placeholder that holds the code importing and creating the requested plugins, so skipping it leaves the plugins uninitialized.[2]
+A metaprogram that imports `Metaprogram_Plugins` calls `init_plugins()`, even with an empty list of plugins. The call fills in the placeholder that holds the code importing and creating the requested plugins, so a metaprogram that imports the module without calling it does not compile.[2]
 
 ### Usage
 

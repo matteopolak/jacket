@@ -4,11 +4,11 @@ The backtick in macros, which names or acts in the caller's scope.
 
 ## Form
 
-A backtick may precede an identifier or one of the keywords `defer`, `return`, `operator` and `push_context`. Two consecutive backticks are a parse error. The `Jai_Lexer` module marks a backticked token with `ident_is_backticked`.[1][2]
+A backtick may precede an identifier or one of the keywords `defer`, `return`, `operator` and `push_context`. Two consecutive backticks have no meaning.[1][2]
 
 ## Outside macros
 
-Outside a macro, a backtick has nothing to refer to, and using one there is an error.[3][4]
+Outside a macro, a backtick has nothing to refer to and has no meaning.[3][4]
 
 ## Name resolution in macros
 
@@ -28,7 +28,7 @@ A backticked declaration reaches one level outward: from a macro called by anoth
 
 ## Loops
 
-In a `for` expansion, a backticked declaration goes into the loop's scope, where the loop body sees it, under the name the loop gives it if the loop renames it.[15][16]
+In a `for` expansion, a backticked declaration is visible to the loop body, under the name the loop gives it if the loop renames it.[15][16]
 
 ## Push context
 
