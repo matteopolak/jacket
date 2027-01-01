@@ -46,7 +46,8 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::scratch::{self, Spool, io_err};
+use crate::scratch::{self, io_err};
+use crate::section::{FirstError, SectionData};
 use crate::symbols::Symbols;
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
@@ -81,9 +82,7 @@ enum Role {
 struct Sec {
     name: String,
     role: Role,
-    align: u64,
-    len: u64,
-    data: Spool,
+    data: SectionData,
     recs: Vec<Rec>,
 }
 
@@ -275,7 +274,7 @@ pub(crate) struct WasmSink<'a> {
     modules: BTreeMap<u32, String>,
     /// Functions the linked module exports.
     exports: std::collections::BTreeSet<u32>,
-    error: Option<ObjectError>,
+    error: FirstError,
 }
 
 impl WasmSink<'_> {
@@ -303,7 +302,7 @@ impl WasmSink<'_> {
             sig_pool: Vec::new(),
             modules: BTreeMap::new(),
             exports: std::collections::BTreeSet::new(),
-            error: None,
+            error: FirstError::default(),
         })
     }
 
@@ -311,44 +310,19 @@ impl WasmSink<'_> {
         self.spec.machine == Machine::Wasm64
     }
 
-    fn fail(&mut self, error: ObjectError) {
-        if self.error.is_none() {
-            self.error = Some(error);
-        }
-    }
-
-    fn spooled(&mut self, section: SectionId, f: impl FnOnce(&mut Sec) -> io::Result<()>) {
-        let s = &mut self.secs[section.0 as usize];
-        let path = s.data.path.clone();
-
-        if let Err(source) = f(s) {
-            self.fail(ObjectError::Io {
-                path,
-                source,
-            });
-        }
-    }
-
-    fn pad_to(&mut self, section: SectionId, align: u32) -> u64 {
-        let s = &mut self.secs[section.0 as usize];
+    /// The alignment to pad `section` to before an append. Code is not padded; its alignment is
+    /// only recorded.
+    fn alignment(&mut self, section: SectionId, align: u32) -> u64 {
         let align = u64::from(align.max(1));
+        let s = &mut self.secs[section.0 as usize];
 
-        s.align = s.align.max(align);
-
-        if s.role == Role::Code {
-            return s.len;
+        if s.role != Role::Code {
+            return align;
         }
 
-        let at = s.len.next_multiple_of(align);
-        let gap = at - s.len;
+        s.data.align = s.data.align.max(align);
 
-        s.len = at;
-
-        if gap > 0 {
-            self.spooled(section, |s| s.data.zeros(gap));
-        }
-
-        at
+        1
     }
 
     fn sig(&self, sym: u32) -> Option<(&[u8], &[u8])> {
@@ -408,7 +382,7 @@ impl<'a> ObjectSink<'a> for WasmSink<'a> {
         {
             let s = &mut self.secs[i];
 
-            s.align = s.align.max(u64::from(align));
+            s.data.align = s.data.align.max(u64::from(align));
 
             return SectionId(i as u32);
         }
@@ -418,32 +392,34 @@ impl<'a> ObjectSink<'a> for WasmSink<'a> {
         self.secs.push(Sec {
             name,
             role,
-            align: u64::from(align.max(1)),
-            len: 0,
-            data: Spool::new(self.dir.join(format!("{}-{n}.bin", self.tag))),
+            data: SectionData::new(
+                self.dir.join(format!("{}-{n}.bin", self.tag)),
+                u64::from(align),
+                false,
+            ),
             recs: Vec::new(),
         });
         SectionId(n as u32)
     }
 
     fn append(&mut self, section: SectionId, bytes: &[u8], align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = self.alignment(section, align);
 
-        self.secs[section.0 as usize].len += bytes.len() as u64;
-        self.spooled(section, |s| s.data.write(bytes));
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append(bytes, align, &mut self.error)
     }
 
     fn section_len(&self, section: SectionId) -> Option<u64> {
-        Some(self.secs[section.0 as usize].len)
+        Some(self.secs[section.0 as usize].data.len)
     }
 
     fn append_zero(&mut self, section: SectionId, size: u64, align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = self.alignment(section, align);
 
-        self.secs[section.0 as usize].len += size;
-        self.spooled(section, |s| s.data.zeros(size));
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append_zero(size, align, &mut self.error)
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {

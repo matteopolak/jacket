@@ -35,6 +35,7 @@ use std::path::{Path, PathBuf};
 
 use crate::branch;
 use crate::scratch::{self, Patcher, Spool, Wr, io_err};
+use crate::section::{FirstError, SectionData};
 use crate::symbols::{Def, SymSet, Symbols};
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
@@ -65,20 +66,12 @@ struct Sec {
     name: String,
     /// The characteristics without the alignment and the overflow flag.
     flags: u32,
-    align: u64,
-    len: u64,
-    data: Spool,
+    data: SectionData,
     rel: Spool,
     /// Records spooled.
     rels: u64,
     /// Records the file keeps (those not resolved in place); set by `resolve`.
     kept: u64,
-}
-
-impl Sec {
-    fn bss(&self) -> bool {
-        self.flags & UNINITIALIZED != 0
-    }
 }
 
 /// How a relocation's field is filled.
@@ -277,7 +270,7 @@ pub(crate) struct CoffSink<'a> {
     tag: String,
     secs: Vec<Sec>,
     symbols: Symbols<'a>,
-    error: Option<ObjectError>,
+    error: FirstError,
 }
 
 impl CoffSink<'_> {
@@ -301,42 +294,12 @@ impl CoffSink<'_> {
             tag,
             secs: Vec::new(),
             symbols: Symbols::default(),
-            error: None,
+            error: FirstError::default(),
         })
     }
 
     fn fail(&mut self, error: ObjectError) {
-        if self.error.is_none() {
-            self.error = Some(error);
-        }
-    }
-
-    fn spooled(&mut self, section: SectionId, f: impl FnOnce(&mut Sec) -> io::Result<()>) {
-        let s = &mut self.secs[section.0 as usize];
-        let path = s.data.path.clone();
-
-        if let Err(source) = f(s) {
-            self.fail(ObjectError::Io {
-                path,
-                source,
-            });
-        }
-    }
-
-    fn pad_to(&mut self, section: SectionId, align: u32) -> u64 {
-        let s = &mut self.secs[section.0 as usize];
-        let align = u64::from(align.max(1));
-        let at = s.len.next_multiple_of(align);
-        let gap = at - s.len;
-
-        s.align = s.align.max(align);
-        s.len = at;
-
-        if gap > 0 && !s.bss() {
-            self.spooled(section, |s| s.data.zeros(gap));
-        }
-
-        at
+        self.error.set(error);
     }
 
     fn out_of_range(&self, sec: usize, off: u64) -> ObjectError {
@@ -434,16 +397,16 @@ impl CoffSink<'_> {
             }
 
             let s = &self.secs[sec];
-            let path = s.data.path.clone();
-            let mut patcher = if s.data.created {
-                Some(Patcher::open(&path, s.len).map_err(io_err(&path))?)
+            let path = s.data.spool.path.clone();
+            let mut patcher = if s.data.spool.created {
+                Some(Patcher::open(&path, s.data.len).map_err(io_err(&path))?)
             } else {
                 None
             };
             let mut kept = 0;
 
             self.each_rec(sec, |rec| {
-                if self.secs[sec].bss() {
+                if self.secs[sec].data.zerofill() {
                     return Err(self.out_of_range(sec, rec.off));
                 }
 
@@ -471,7 +434,7 @@ impl CoffSink<'_> {
                     .as_mut()
                     .ok_or_else(|| self.out_of_range(sec, rec.off))?;
 
-                if rec.off + n as u64 > self.secs[sec].len {
+                if rec.off + n as u64 > self.secs[sec].data.len {
                     return Err(self.out_of_range(sec, rec.off));
                 }
 
@@ -504,10 +467,10 @@ impl CoffSink<'_> {
         for s in &self.secs {
             let mut p = Place::default();
 
-            if !s.bss() && s.len > 0 {
+            if !s.data.zerofill() && s.data.len > 0 {
                 pos = pos.next_multiple_of(4);
                 p.data = pos;
-                pos += s.len;
+                pos += s.data.len;
             }
 
             if s.kept > 0 {
@@ -522,7 +485,7 @@ impl CoffSink<'_> {
     }
 
     fn characteristics(&self, s: &Sec) -> Result<u32, ObjectError> {
-        let align = align_bits(s.align).ok_or_else(|| ObjectError::OutOfRange {
+        let align = align_bits(s.data.align).ok_or_else(|| ObjectError::OutOfRange {
             section: s.name.clone(),
             offset: 0,
         })?;
@@ -578,7 +541,7 @@ impl CoffSink<'_> {
             let mut b = [0u8; 40];
 
             b[..8].copy_from_slice(&name);
-            b[16..20].copy_from_slice(&(s.len as u32).to_le_bytes());
+            b[16..20].copy_from_slice(&(s.data.len as u32).to_le_bytes());
             b[20..24].copy_from_slice(&(p.data as u32).to_le_bytes());
             b[24..28].copy_from_slice(&(p.relocs as u32).to_le_bytes());
             b[32..34].copy_from_slice(&(s.kept.min(0xffff) as u16).to_le_bytes());
@@ -604,12 +567,12 @@ impl CoffSink<'_> {
                 wr.pad(4).map_err(&werr)?;
                 debug_assert_eq!(wr.pos, p.data);
 
-                if let Some(r) = s.data.reader().map_err(io_err(&s.data.path))? {
-                    let n = io::copy(&mut r.take(s.len), &mut wr.w).map_err(&werr)?;
+                if let Some(r) = s.data.spool.reader().map_err(io_err(&s.data.spool.path))? {
+                    let n = io::copy(&mut r.take(s.data.len), &mut wr.w).map_err(&werr)?;
 
                     wr.pos += n;
 
-                    if n != s.len {
+                    if n != s.data.len {
                         return Err(self.out_of_range(i, n));
                     }
                 } else {
@@ -706,7 +669,7 @@ impl CoffSink<'_> {
             )?;
             let mut aux = [0u8; 18];
 
-            aux[..4].copy_from_slice(&(s.len as u32).to_le_bytes());
+            aux[..4].copy_from_slice(&(s.data.len as u32).to_le_bytes());
             aux[4..6].copy_from_slice(&(s.kept.min(0xffff) as u16).to_le_bytes());
             let path = wr.path.clone();
 
@@ -816,12 +779,16 @@ impl CoffSink<'_> {
             });
         }
 
-        if let Some(i) = self.secs.iter().position(|s| s.len > u64::from(u32::MAX)) {
-            return Err(self.out_of_range(i, self.secs[i].len));
+        if let Some(i) = self
+            .secs
+            .iter()
+            .position(|s| s.data.len > u64::from(u32::MAX))
+        {
+            return Err(self.out_of_range(i, self.secs[i].data.len));
         }
 
         for s in &mut self.secs {
-            s.data.seal().map_err(io_err(&s.data.path))?;
+            s.data.spool.seal().map_err(io_err(&s.data.spool.path))?;
             s.rel.seal().map_err(io_err(&s.rel.path))?;
         }
 
@@ -930,21 +897,19 @@ impl<'a> ObjectSink<'a> for CoffSink<'a> {
         {
             let s = &mut self.secs[i];
 
-            s.align = s.align.max(u64::from(align));
+            s.data.align = s.data.align.max(u64::from(align));
 
             return SectionId(i as u32);
         }
 
         let n = self.secs.len();
-        let spool = |what: &str| Spool::new(self.dir.join(format!("{}-{n}.{what}", self.tag)));
+        let path = |what: &str| self.dir.join(format!("{}-{n}.{what}", self.tag));
 
         self.secs.push(Sec {
             name,
             flags,
-            align: u64::from(align.max(1)),
-            len: 0,
-            data: spool("bin"),
-            rel: spool("rel"),
+            data: SectionData::new(path("bin"), u64::from(align), flags & UNINITIALIZED != 0),
+            rel: Spool::new(path("rel")),
             rels: 0,
             kept: 0,
         });
@@ -952,31 +917,23 @@ impl<'a> ObjectSink<'a> for CoffSink<'a> {
     }
 
     fn append(&mut self, section: SectionId, bytes: &[u8], align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = u64::from(align);
 
-        self.secs[section.0 as usize].len += bytes.len() as u64;
-
-        if !self.secs[section.0 as usize].bss() {
-            self.spooled(section, |s| s.data.write(bytes));
-        }
-
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append(bytes, align, &mut self.error)
     }
 
     fn section_len(&self, section: SectionId) -> Option<u64> {
-        Some(self.secs[section.0 as usize].len)
+        Some(self.secs[section.0 as usize].data.len)
     }
 
     fn append_zero(&mut self, section: SectionId, size: u64, align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = u64::from(align);
 
-        self.secs[section.0 as usize].len += size;
-
-        if !self.secs[section.0 as usize].bss() {
-            self.spooled(section, |s| s.data.zeros(size));
-        }
-
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append_zero(size, align, &mut self.error)
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {

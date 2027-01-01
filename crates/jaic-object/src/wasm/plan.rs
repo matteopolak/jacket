@@ -89,12 +89,12 @@ impl WasmSink<'_> {
         }
 
         for (i, s) in self.secs.iter().enumerate() {
-            if s.role == Role::Code && s.len != at {
+            if s.role == Role::Code && s.data.len != at {
                 let _ = text;
 
                 return Err(Self::missing(format!(
                     "text section {i} holds bytes outside any defined function ({at:#x} of {:#x} covered)",
-                    s.len
+                    s.data.len
                 )));
             }
         }
@@ -116,7 +116,7 @@ impl WasmSink<'_> {
             for (sym, c) in class.iter().enumerate() {
                 if let (Some(Class::Data), Some(d)) = (c, self.symbols.def(sym as u32))
                     && d.sec as usize == i
-                    && d.off < s.len
+                    && d.off < s.data.len
                 {
                     cuts.push(d.off);
                 }
@@ -125,18 +125,18 @@ impl WasmSink<'_> {
             cuts.sort_unstable();
             cuts.dedup();
 
-            if s.len == 0 && !self.defines_in(class, i) {
+            if s.data.len == 0 && !self.defines_in(class, i) {
                 continue;
             }
 
             plan.first_seg[i] = plan.segs.len() as u32;
 
             for (k, &start) in cuts.iter().enumerate() {
-                let end = cuts.get(k + 1).copied().unwrap_or(s.len);
+                let end = cuts.get(k + 1).copied().unwrap_or(s.data.len);
                 let align = if start == 0 {
-                    s.align
+                    s.data.align
                 } else {
-                    (1u64 << start.trailing_zeros()).min(s.align)
+                    (1u64 << start.trailing_zeros()).min(s.data.align)
                 };
 
                 plan.segs.push(Seg {
@@ -589,7 +589,7 @@ impl WasmSink<'_> {
         }
 
         for (i, s) in self.secs.iter().enumerate() {
-            if s.role == Role::Custom && s.len > 0 {
+            if s.role == Role::Custom && s.data.len > 0 {
                 plan.parts.push(Part::Custom(i as u32));
             }
         }
@@ -605,7 +605,7 @@ impl WasmSink<'_> {
         }
 
         for (i, s) in self.secs.iter().enumerate() {
-            if s.role == Role::Custom && s.len > 0 && !s.recs.is_empty() {
+            if s.role == Role::Custom && s.data.len > 0 && !s.recs.is_empty() {
                 plan.parts.push(Part::RelocCustom(i as u32));
             }
         }
@@ -656,7 +656,7 @@ impl WasmSink<'_> {
                 Ok(plan.seg_off[seg as usize] + (rec.off - s.start))
             }
             _ => {
-                if end > sec.len {
+                if end > sec.data.len {
                     return Err(out_of_range());
                 }
 

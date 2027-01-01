@@ -7,13 +7,15 @@
 )]
 
 use super::reloc::{patch_field, pcrel_field, reloc_type};
-use super::{ElfSink, Layout, REC_RUN, Rec, SECTION_TARGET, SHT_NOBITS, Wr, io_err};
+use super::{ElfSink, Layout, REC_RUN, Rec, SECTION_TARGET, Wr, io_err};
 use crate::{Binding, ObjectError, ObjectSink, Piece, RelocTarget, SectionId};
 
 impl ElfSink<'_> {
     /// [`ObjectSink::append_piece`]: references to code already placed are resolved now.
     pub(super) fn add_piece(&mut self, section: SectionId, mut piece: Piece, align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let at = self.secs[section.0 as usize]
+            .data
+            .pad_to(u64::from(align), &mut self.error);
 
         for f in &piece.defs {
             self.define(f.sym, section, at + f.at, f.size);
@@ -57,17 +59,9 @@ impl ElfSink<'_> {
             });
         }
 
-        let s = &mut self.secs[section.0 as usize];
-        let zeros = piece.zeros;
-
-        s.len += piece.bytes.len() as u64 + zeros;
-
-        if s.ty != SHT_NOBITS {
-            self.spooled(section, |s| {
-                s.data.write(&piece.bytes)?;
-                s.data.zeros(zeros)
-            });
-        }
+        self.secs[section.0 as usize]
+            .data
+            .extend(&piece.bytes, piece.zeros, &mut self.error);
 
         let s = &mut self.secs[section.0 as usize];
 

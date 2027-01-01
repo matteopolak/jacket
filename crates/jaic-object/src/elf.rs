@@ -26,6 +26,7 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::scratch::{self, Patcher, Spool, Wr, io_err};
+use crate::section::{FirstError, SectionData};
 use crate::symbols::{SymSet, Symbols};
 use crate::{
     Binding, InPlace, Machine, ObjectError, ObjectSink, ObjectSpec, Piece, RelocKind, RelocTarget,
@@ -61,10 +62,8 @@ struct Sec {
     name: String,
     ty: u32,
     flags: u64,
-    align: u64,
-    len: u64,
     text: bool,
-    data: Spool,
+    data: SectionData,
     rel: Spool,
     rels: u64,
 }
@@ -175,7 +174,7 @@ pub(crate) struct ElfSink<'a> {
     tag: String,
     secs: Vec<Sec>,
     symbols: Symbols<'a>,
-    error: Option<ObjectError>,
+    error: FirstError,
     /// The symbols bound `Local` or `Hidden`, so references to them may be resolved here. Made at
     /// `finish`.
     early: SymSet,
@@ -202,7 +201,7 @@ impl ElfSink<'_> {
             tag,
             secs: Vec::new(),
             symbols: Symbols::default(),
-            error: None,
+            error: FirstError::default(),
             early: SymSet::below(0),
         })
     }
@@ -223,38 +222,7 @@ impl ElfSink<'_> {
     }
 
     fn fail(&mut self, error: ObjectError) {
-        if self.error.is_none() {
-            self.error = Some(error);
-        }
-    }
-
-    fn spooled(&mut self, section: SectionId, f: impl FnOnce(&mut Sec) -> io::Result<()>) {
-        let s = &mut self.secs[section.0 as usize];
-
-        if let Err(source) = f(s) {
-            let path = s.data.path.clone();
-
-            self.fail(ObjectError::Io {
-                path,
-                source,
-            });
-        }
-    }
-
-    fn pad_to(&mut self, section: SectionId, align: u32) -> u64 {
-        let s = &mut self.secs[section.0 as usize];
-        let align = u64::from(align.max(1));
-        let at = s.len.next_multiple_of(align);
-        let gap = at - s.len;
-
-        s.align = s.align.max(align);
-        s.len = at;
-
-        if gap > 0 && s.ty != SHT_NOBITS {
-            self.spooled(section, |s| s.data.zeros(gap));
-        }
-
-        at
+        self.error.set(error);
     }
 
     fn resolves(&self, sec: usize, rec: Rec) -> bool {
@@ -319,8 +287,11 @@ impl ElfSink<'_> {
             }
 
             let s = &self.secs[sec];
-            let mut patcher = if s.data.created {
-                Some(Patcher::open(&s.data.path, s.len).map_err(io_err(&s.data.path))?)
+            let mut patcher = if s.data.spool.created {
+                Some(
+                    Patcher::open(&s.data.spool.path, s.data.len)
+                        .map_err(io_err(&s.data.spool.path))?,
+                )
             } else {
                 None
             };
@@ -344,7 +315,7 @@ impl ElfSink<'_> {
                     .ok_or_else(|| self.out_of_range(sec, rec.off))?;
                 let word = p
                     .field(rec.off, 4)
-                    .map_err(io_err(&self.secs[sec].data.path))?;
+                    .map_err(io_err(&self.secs[sec].data.spool.path))?;
                 let field = pcrel_field(machine, rec.ty()).expect("resolves checked it");
 
                 if !patch_field(field, word, value) {
@@ -355,7 +326,7 @@ impl ElfSink<'_> {
             })?;
 
             if let Some(mut p) = patcher {
-                p.flush().map_err(io_err(&self.secs[sec].data.path))?;
+                p.flush().map_err(io_err(&self.secs[sec].data.spool.path))?;
             }
         }
 
@@ -404,7 +375,7 @@ impl ElfSink<'_> {
                     name,
                     ty: s.ty,
                     flags: s.flags,
-                    align: s.align,
+                    align: s.data.align,
                     size,
                     src: i,
                     start,
@@ -421,7 +392,7 @@ impl ElfSink<'_> {
                     push(&mut outs, name, p.start, p.end - p.start);
                 }
             } else {
-                push(&mut outs, s.name.clone(), 0, s.len);
+                push(&mut outs, s.name.clone(), 0, s.data.len);
             }
         }
 
@@ -447,9 +418,9 @@ impl ElfSink<'_> {
                 continue;
             }
 
-            if let Some(mut r) = s.data.reader().map_err(io_err(&s.data.path))? {
+            if let Some(mut r) = s.data.spool.reader().map_err(io_err(&s.data.spool.path))? {
                 r.seek(SeekFrom::Start(o.start))
-                    .map_err(io_err(&s.data.path))?;
+                    .map_err(io_err(&s.data.spool.path))?;
                 let n = io::copy(&mut r.take(o.size), &mut wr.w).map_err(io_err(&path))?;
 
                 wr.pos += n;
@@ -649,7 +620,7 @@ impl ElfSink<'_> {
         }
 
         for s in &mut self.secs {
-            s.data.seal().map_err(io_err(&s.data.path))?;
+            s.data.spool.seal().map_err(io_err(&s.data.spool.path))?;
             s.rel.seal().map_err(io_err(&s.rel.path))?;
         }
 
@@ -941,54 +912,44 @@ impl<'a> ObjectSink<'a> for ElfSink<'a> {
         {
             let s = &mut self.secs[i];
 
-            s.align = s.align.max(u64::from(align));
+            s.data.align = s.data.align.max(u64::from(align));
 
             return SectionId(i as u32);
         }
 
         let n = self.secs.len();
-        let spool = |what: &str| Spool::new(self.dir.join(format!("{}-{n}.{what}", self.tag)));
+        let path = |what: &str| self.dir.join(format!("{}-{n}.{what}", self.tag));
 
         self.secs.push(Sec {
             text: kind == SectionKind::Text,
             name,
             ty,
             flags,
-            align: u64::from(align.max(1)),
-            len: 0,
-            data: spool("bin"),
-            rel: spool("rel"),
+            data: SectionData::new(path("bin"), u64::from(align), ty == SHT_NOBITS),
+            rel: Spool::new(path("rel")),
             rels: 0,
         });
         SectionId(n as u32)
     }
 
     fn append(&mut self, section: SectionId, bytes: &[u8], align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = u64::from(align);
 
-        self.secs[section.0 as usize].len += bytes.len() as u64;
-
-        if self.secs[section.0 as usize].ty != SHT_NOBITS {
-            self.spooled(section, |s| s.data.write(bytes));
-        }
-
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append(bytes, align, &mut self.error)
     }
 
     fn section_len(&self, section: SectionId) -> Option<u64> {
-        Some(self.secs[section.0 as usize].len)
+        Some(self.secs[section.0 as usize].data.len)
     }
 
     fn append_zero(&mut self, section: SectionId, size: u64, align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = u64::from(align);
 
-        self.secs[section.0 as usize].len += size;
-
-        if self.secs[section.0 as usize].ty != SHT_NOBITS {
-            self.spooled(section, |s| s.data.zeros(size));
-        }
-
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append_zero(size, align, &mut self.error)
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {

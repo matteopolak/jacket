@@ -40,6 +40,7 @@ mod fix;
 use fix::{By, Disp, Fix, Rec, SECTION_TARGET, fix_for};
 
 use crate::scratch::{self, Patcher, Spool, Wr, io_err};
+use crate::section::{FirstError, SectionData};
 use crate::symbols::{SymSet, Symbols};
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
@@ -80,18 +81,12 @@ struct Sec {
     seg: String,
     name: String,
     flags: u32,
-    align: u64,
-    len: u64,
-    data: Spool,
+    data: SectionData,
     rel: Spool,
     rels: u64,
 }
 
 impl Sec {
-    fn zerofill(&self) -> bool {
-        self.flags & 0xff == S_ZEROFILL
-    }
-
     /// Whether addresses in this section are values in place (the debug attribute).
     fn addresses_in_place(&self) -> bool {
         self.flags & S_ATTR_DEBUG != 0
@@ -135,7 +130,7 @@ pub(crate) struct MachoSink<'a> {
     tag: String,
     secs: Vec<Sec>,
     symbols: Symbols<'a>,
-    error: Option<ObjectError>,
+    error: FirstError,
 }
 
 impl MachoSink<'_> {
@@ -159,51 +154,33 @@ impl MachoSink<'_> {
             tag,
             secs: Vec::new(),
             symbols: Symbols::default(),
-            error: None,
+            error: FirstError::default(),
         })
     }
 
-    fn fail(&mut self, error: ObjectError) {
-        if self.error.is_none() {
-            self.error = Some(error);
-        }
-    }
-
-    fn spooled(&mut self, section: SectionId, f: impl FnOnce(&mut Sec) -> io::Result<()>) {
-        let s = &mut self.secs[section.0 as usize];
-        let path = s.data.path.clone();
-
-        if let Err(source) = f(s) {
-            self.fail(ObjectError::Io {
-                path,
-                source,
-            });
-        }
-    }
-
-    fn pad_to(&mut self, section: SectionId, align: u32) -> u64 {
-        let s = &mut self.secs[section.0 as usize];
+    /// The alignment to append to `section` at, which Mach-O keeps as a power of two.
+    fn alignment(&mut self, section: SectionId, align: u32) -> u64 {
         let align = u64::from(align.max(1)).next_power_of_two();
-        let at = s.len.next_multiple_of(align);
-        let gap = at - s.len;
 
-        s.align = s.align.max(align);
-        s.len = at;
-
-        if align > MAX_ALIGN {
-            let what = format!(
-                "the Mach-O section `{},{}` is aligned to {align} bytes, the most is {MAX_ALIGN}",
-                s.seg, s.name
-            );
-
-            self.fail(ObjectError::Missing {
-                what,
-            });
-        } else if gap > 0 && !self.secs[section.0 as usize].zerofill() {
-            self.spooled(section, |s| s.data.zeros(gap));
+        if align <= MAX_ALIGN {
+            return align;
         }
 
-        at
+        let s = &self.secs[section.0 as usize];
+        let what = format!(
+            "the Mach-O section `{},{}` is aligned to {align} bytes, the most is {MAX_ALIGN}",
+            s.seg, s.name
+        );
+
+        self.fail(ObjectError::Missing {
+            what,
+        });
+
+        1
+    }
+
+    fn fail(&mut self, error: ObjectError) {
+        self.error.set(error);
     }
 
     fn out_of_range(&self, sec: usize, off: u64) -> ObjectError {
@@ -245,8 +222,8 @@ impl MachoSink<'_> {
     fn layout(&self) -> Result<Layout, ObjectError> {
         let n = self.secs.len();
         let order: Vec<usize> = (0..n)
-            .filter(|&i| !self.secs[i].zerofill())
-            .chain((0..n).filter(|&i| self.secs[i].zerofill()))
+            .filter(|&i| !self.secs[i].data.zerofill())
+            .chain((0..n).filter(|&i| self.secs[i].data.zerofill()))
             .collect();
         let mut ord = vec![0; n];
         let mut addr = vec![0; n];
@@ -256,10 +233,10 @@ impl MachoSink<'_> {
             let s = &self.secs[i];
 
             ord[i] = k as u32 + 1;
-            addr[i] = cur.next_multiple_of(s.align);
-            cur = addr[i] + s.len;
+            addr[i] = cur.next_multiple_of(s.data.align);
+            cur = addr[i] + s.data.len;
 
-            if !s.zerofill() {
+            if !s.data.zerofill() {
                 data_end = cur;
             }
         }
@@ -293,7 +270,7 @@ impl MachoSink<'_> {
         let a = rec.addend;
         let here = (lay.addr[sec] + rec.off) as i64;
 
-        if self.secs[sec].zerofill() || rec.off + fix.width() > self.secs[sec].len {
+        if self.secs[sec].data.zerofill() || rec.off + fix.width() > self.secs[sec].data.len {
             return Err(oor());
         }
 
@@ -383,7 +360,7 @@ impl MachoSink<'_> {
     ) -> Result<(), ObjectError> {
         let fix = rec.fix();
         let oor = || self.out_of_range(sec, rec.off);
-        let path = &self.secs[sec].data.path;
+        let path = &self.secs[sec].data.spool.path;
         let werr = io_err(path);
 
         match *disp {
@@ -447,8 +424,11 @@ impl MachoSink<'_> {
             }
 
             let s = &self.secs[sec];
-            let mut patcher = if s.data.created {
-                Some(Patcher::open(&s.data.path, s.len).map_err(io_err(&s.data.path))?)
+            let mut patcher = if s.data.spool.created {
+                Some(
+                    Patcher::open(&s.data.spool.path, s.data.len)
+                        .map_err(io_err(&s.data.spool.path))?,
+                )
             } else {
                 None
             };
@@ -471,7 +451,7 @@ impl MachoSink<'_> {
             })?;
 
             if let Some(mut p) = patcher {
-                p.flush().map_err(io_err(&self.secs[sec].data.path))?;
+                p.flush().map_err(io_err(&self.secs[sec].data.spool.path))?;
             }
         }
 
@@ -500,18 +480,18 @@ impl MachoSink<'_> {
         for &i in &lay.order {
             let s = &self.secs[i];
 
-            if s.zerofill() {
+            if s.data.zerofill() {
                 continue;
             }
 
             wr.pad_to(lay.base + lay.addr[i]).map_err(io_err(&path))?;
 
-            if let Some(r) = s.data.reader().map_err(io_err(&s.data.path))? {
-                let n = io::copy(&mut r.take(s.len), &mut wr.w).map_err(io_err(&path))?;
+            if let Some(r) = s.data.spool.reader().map_err(io_err(&s.data.spool.path))? {
+                let n = io::copy(&mut r.take(s.data.len), &mut wr.w).map_err(io_err(&path))?;
 
                 wr.pos += n;
 
-                if n != s.len {
+                if n != s.data.len {
                     return Err(self.out_of_range(i, n));
                 }
             }
@@ -736,16 +716,16 @@ impl MachoSink<'_> {
 
             name16(&mut h, &s.name);
             name16(&mut h, &s.seg);
-            u64s(&mut h, &[lay.addr[i], s.len]);
+            u64s(&mut h, &[lay.addr[i], s.data.len]);
             u32s(
                 &mut h,
                 &[
-                    if s.zerofill() {
+                    if s.data.zerofill() {
                         0
                     } else {
                         (lay.base + lay.addr[i]) as u32
                     },
-                    s.align.trailing_zeros(),
+                    s.data.align.trailing_zeros(),
                     reloff,
                     nreloc,
                     s.flags,
@@ -807,7 +787,7 @@ impl MachoSink<'_> {
         }
 
         for s in &mut self.secs {
-            s.data.seal().map_err(io_err(&s.data.path))?;
+            s.data.spool.seal().map_err(io_err(&s.data.spool.path))?;
             s.rel.seal().map_err(io_err(&s.rel.path))?;
         }
 
@@ -927,53 +907,43 @@ impl<'a> ObjectSink<'a> for MachoSink<'a> {
         {
             let s = &mut self.secs[i];
 
-            s.align = s.align.max(align);
+            s.data.align = s.data.align.max(align);
 
             return SectionId(i as u32);
         }
 
         let n = self.secs.len();
-        let spool = |what: &str| Spool::new(self.dir.join(format!("{}-{n}.{what}", self.tag)));
+        let path = |what: &str| self.dir.join(format!("{}-{n}.{what}", self.tag));
 
         self.secs.push(Sec {
             seg,
             name,
             flags,
-            align,
-            len: 0,
-            data: spool("bin"),
-            rel: spool("rel"),
+            data: SectionData::new(path("bin"), align, flags & 0xff == S_ZEROFILL),
+            rel: Spool::new(path("rel")),
             rels: 0,
         });
         SectionId(n as u32)
     }
 
     fn append(&mut self, section: SectionId, bytes: &[u8], align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = self.alignment(section, align);
 
-        self.secs[section.0 as usize].len += bytes.len() as u64;
-
-        if !self.secs[section.0 as usize].zerofill() {
-            self.spooled(section, |s| s.data.write(bytes));
-        }
-
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append(bytes, align, &mut self.error)
     }
 
     fn section_len(&self, section: SectionId) -> Option<u64> {
-        Some(self.secs[section.0 as usize].len)
+        Some(self.secs[section.0 as usize].data.len)
     }
 
     fn append_zero(&mut self, section: SectionId, size: u64, align: u32) -> u64 {
-        let at = self.pad_to(section, align);
+        let align = self.alignment(section, align);
 
-        self.secs[section.0 as usize].len += size;
-
-        if !self.secs[section.0 as usize].zerofill() {
-            self.spooled(section, |s| s.data.zeros(size));
-        }
-
-        at
+        self.secs[section.0 as usize]
+            .data
+            .append_zero(size, align, &mut self.error)
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {

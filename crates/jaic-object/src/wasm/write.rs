@@ -349,7 +349,7 @@ impl WasmSink<'_> {
         path: &Path,
         pos: &mut u64,
     ) -> Result<(), ObjectError> {
-        let spool = io_err(&sec.data.path);
+        let spool = io_err(&sec.data.spool.path);
         let to = io_err(path);
 
         let copy = |rd: &mut Option<BufReader<File>>,
@@ -420,7 +420,11 @@ impl WasmSink<'_> {
             .find(|s| s.role == Role::Code)
             .expect("a function implies a text section");
         let recs = Self::sorted(sec);
-        let mut rd = sec.data.reader().map_err(io_err(&sec.data.path))?;
+        let mut rd = sec
+            .data
+            .spool
+            .reader()
+            .map_err(io_err(&sec.data.spool.path))?;
         let mut head = vec![10];
 
         uleb(&mut head, plan.code_len);
@@ -474,7 +478,11 @@ impl WasmSink<'_> {
             }
 
             let recs = Self::sorted(sec);
-            let mut rd = sec.data.reader().map_err(io_err(&sec.data.path))?;
+            let mut rd = sec
+                .data
+                .spool
+                .reader()
+                .map_err(io_err(&sec.data.spool.path))?;
             let (mut next, mut pos) = (0, 0);
 
             for s in plan.segs.iter().filter(|s| s.sec as usize == i) {
@@ -520,19 +528,31 @@ impl WasmSink<'_> {
     ) -> Result<(), ObjectError> {
         let sec = &self.secs[i as usize];
         let recs = Self::sorted(sec);
-        let mut rd = sec.data.reader().map_err(io_err(&sec.data.path))?;
+        let mut rd = sec
+            .data
+            .spool
+            .reader()
+            .map_err(io_err(&sec.data.spool.path))?;
         let mut name = Vec::new();
 
         name_bytes(&mut name, &sec.name);
         let mut head = vec![0];
 
-        uleb(&mut head, name.len() as u64 + sec.len);
+        uleb(&mut head, name.len() as u64 + sec.data.len);
         out.write_all(&head).map_err(io_err(path))?;
         out.write_all(&name).map_err(io_err(path))?;
         let (mut next, mut pos) = (0, 0);
 
         self.stream(
-            plan, sec, &mut rd, out, &recs, &mut next, sec.len, path, &mut pos,
+            plan,
+            sec,
+            &mut rd,
+            out,
+            &recs,
+            &mut next,
+            sec.data.len,
+            path,
+            &mut pos,
         )?;
 
         if next != recs.len() {
@@ -551,7 +571,7 @@ impl WasmSink<'_> {
         }
 
         for s in &mut self.secs {
-            s.data.seal().map_err(io_err(&s.data.path))?;
+            s.data.spool.seal().map_err(io_err(&s.data.spool.path))?;
         }
 
         let plan = self.plan()?;
