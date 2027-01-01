@@ -523,8 +523,7 @@ mod tests {
                 }),
             },
         );
-        let uri =
-            DocumentUri::parse(&format!("file://{}/project/main.jai", root.display())).unwrap();
+        let uri = DocumentUri::from_path(&root.join("project/main.jai")).unwrap();
 
         std::fs::create_dir_all(root.join("project")).unwrap();
         session.set_index_store(Some(root.join("cache")));
@@ -538,8 +537,7 @@ mod tests {
     }
 
     fn offers(session: &Session, root: &Path, name: &str) -> bool {
-        let uri =
-            DocumentUri::parse(&format!("file://{}/project/main.jai", root.display())).unwrap();
+        let uri = DocumentUri::from_path(&root.join("project/main.jai")).unwrap();
         let list = session
             .completion(
                 &uri,

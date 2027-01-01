@@ -1,8 +1,20 @@
 //! Doc comments: hover, completion, signature help and intra-doc links, against the
 //! repository's stdlib.
-use jai_language_server::{CompletionKind, MarkupKind, Position, Session, TextChange};
+use jai_language_server::{CompletionKind, DocumentUri, MarkupKind, Position, Session, TextChange};
 use test_support::TempDir;
-use test_support::lsp::{after, file_uri, session, uri};
+use test_support::lsp::{after, session};
+
+/// `name` in `/lsp-test`, on the current drive on Windows: a client sends URIs that have one,
+/// and the server writes the drive into its links.
+fn in_folder(name: &str) -> DocumentUri {
+    let path = std::path::absolute(format!("/lsp-test/{name}")).unwrap();
+
+    DocumentUri::from_path(&path).unwrap()
+}
+
+fn uri() -> DocumentUri {
+    in_folder("main.jai")
+}
 
 fn markdown_hover(session: &Session, at: Position) -> String {
     session
@@ -292,7 +304,7 @@ fn stdlib_declarations_show_their_docs() {
 fn imported_declarations_show_their_authored_docs() {
     // Public signatures do not prescribe library prose or private source layout.
     let mut s = session();
-    let imported = file_uri("/lsp-test/documented.jai");
+    let imported = in_folder("documented.jai");
 
     s.open(imported, 1, "/// Visible docs across imports.\n/// ```jai\n/// M.exposed(7);\n/// ```\n/// - value: the fixture input\nexposed :: (value: int) {}".into()).unwrap();
     let text = "M :: #import,file \"documented.jai\";\nmain :: () { M.exposed(7); }";
@@ -320,18 +332,19 @@ fn imported_declarations_show_their_authored_docs() {
 
 #[test]
 fn links_in_docs_become_markdown_links() {
+    let base = uri().as_str().to_owned();
     let s = open();
     let hover = markdown_hover(&s, after(PROGRAM, "scale(point", 0, 7));
     let point = line_of(PROGRAM, "Point :: struct");
 
     assert!(
-        hover.contains(&format!("[Point](file:///lsp-test/main.jai#L{point})")),
+        hover.contains(&format!("[Point]({base}#L{point})")),
         "{hover}"
     );
     let idle = line_of(PROGRAM, "IDLE;");
 
     assert!(
-        hover.contains(&format!("[`Mode.IDLE`](file:///lsp-test/main.jai#L{idle})")),
+        hover.contains(&format!("[`Mode.IDLE`]({base}#L{idle})")),
         "{hover}"
     );
     let field = markdown_hover(&s, after(PROGRAM, "p.y *", 0, 2));
@@ -356,6 +369,7 @@ fn unresolved_links_stay_text() {
 
 #[test]
 fn definition_hover_and_document_links_work_inside_comments() {
+    let base = uri().as_str().to_owned();
     let s = open();
     let in_comment = after(PROGRAM, "[Point] by", 0, 6);
     let definition = s.definition(&uri(), in_comment).unwrap();
@@ -379,10 +393,7 @@ fn definition_hover_and_document_links_work_inside_comments() {
     );
     let links = s.document_links(&uri()).unwrap();
     let targets: Vec<&str> = links.iter().map(|(_, t)| t.as_str()).collect();
-    let point = format!(
-        "file:///lsp-test/main.jai#L{}",
-        line_of(PROGRAM, "Point :: struct")
-    );
+    let point = format!("{base}#L{}", line_of(PROGRAM, "Point :: struct"));
 
     assert!(targets.contains(&point.as_str()), "{targets:?}");
     assert_eq!(targets.iter().filter(|t| **t == point).count(), 1);
@@ -525,6 +536,7 @@ fn polymorphic_struct_fields_and_parameters_resolve_in_links() {
 
 #[test]
 fn struct_constant_links_are_document_links_hovers_and_tokens() {
+    let base = uri().as_str().to_owned();
     let s = open_with(STRUCT_MEMBERS);
     let links = s.document_links(&uri()).unwrap();
     let walk_line = line_of(STRUCT_MEMBERS, "Counts");
@@ -535,10 +547,7 @@ fn struct_constant_links_are_document_links_hovers_and_tokens() {
         .collect();
 
     for marker in ["SIDES ::", "area ::", "Inner ::", "DEPTH ::"] {
-        let want = format!(
-            "file:///lsp-test/main.jai#L{}",
-            line_of(STRUCT_MEMBERS, marker)
-        );
+        let want = format!("{base}#L{}", line_of(STRUCT_MEMBERS, marker));
 
         assert!(targets.contains(&want.as_str()), "{marker}: {targets:?}");
     }
@@ -695,6 +704,7 @@ fn completion_docs_of_declarations_below_an_edit_are_whole() {
 
 #[test]
 fn signature_help_of_an_open_call_has_docs_and_links() {
+    let base = uri().as_str().to_owned();
     // Unclosed, the call swallows the rest of the file: the parse error is at its end.
     let text = BELOW.replace("hail(\"x\"));", "hail(\"x\", ");
     let s = edited(&text);
@@ -712,7 +722,7 @@ fn signature_help_of_an_open_call_has_docs_and_links() {
     let line = line_of(&text, "divide ::");
 
     assert!(
-        docs.contains(&format!("[divide](file:///lsp-test/main.jai#L{line})")),
+        docs.contains(&format!("[divide]({base}#L{line})")),
         "{docs}"
     );
 }
@@ -742,16 +752,14 @@ fn code_in_comment_fences_is_highlighted_as_jai() {
 
 #[test]
 fn completion_docs_carry_links_eagerly_and_when_resolved() {
+    let base = uri().as_str().to_owned();
     let text = BELOW.replace("    q, r :=", "    w := hai\n    q, r :=");
     let s = edited(&text);
     let list = s
         .completion(&uri(), after(&text, "w := hai", 0, 0))
         .unwrap();
     let item = list.items.iter().find(|i| i.label == "hail").unwrap();
-    let link = format!(
-        "[divide](file:///lsp-test/main.jai#L{})",
-        line_of(&text, "divide ::")
-    );
+    let link = format!("[divide]({base}#L{})", line_of(&text, "divide ::"));
     let eager = item.documentation.as_deref().unwrap();
 
     assert!(eager.contains(&link), "{eager}");
@@ -802,7 +810,7 @@ main :: () {
 fn aliases() -> Session {
     let mut s = session();
 
-    s.open(file_uri("/lsp-test/alias_impl.jai"), 1, ALIAS_IMPL.into())
+    s.open(in_folder("alias_impl.jai"), 1, ALIAS_IMPL.into())
         .unwrap();
     s.open(uri(), 1, ALIASES.into()).unwrap();
     s

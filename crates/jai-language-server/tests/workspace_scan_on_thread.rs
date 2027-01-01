@@ -3,7 +3,7 @@
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use jai_language_server::{JsonSession, Limits};
+use jai_language_server::{DocumentUri, JsonSession, Limits};
 use serde_json::{Value, json};
 use test_support::lsp::lean_environment;
 
@@ -31,8 +31,9 @@ fn a_hover_asked_while_the_workspace_is_scanned_is_answered_once_it_is() {
     json.compile_on_workers(std::sync::Arc::new(move || {
         let _ = wake.send(());
     }));
-    let folder = format!("file://{}", root.display());
-    let uri = format!("{folder}/main.jai");
+    let folder = DocumentUri::from_path(&root).unwrap();
+    let uri = DocumentUri::from_path(&root.join("main.jai")).unwrap();
+    let (folder, uri) = (folder.as_str(), uri.as_str());
 
     send(
         &mut json,

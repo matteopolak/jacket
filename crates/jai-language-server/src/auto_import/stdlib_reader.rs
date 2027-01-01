@@ -169,8 +169,7 @@ mod tests {
         session.compile_on_workers(Arc::new(move || {
             let _ = sender.send(());
         }));
-        let uri =
-            DocumentUri::parse(&format!("file://{}/project/main.jai", root.display())).unwrap();
+        let uri = DocumentUri::from_path(&root.join("project/main.jai")).unwrap();
 
         session.open(uri, 1, "main :: () {}".to_string()).unwrap();
         assert!(session.land_parses(true));

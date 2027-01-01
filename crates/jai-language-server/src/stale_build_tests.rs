@@ -48,8 +48,7 @@ fn an_edit_leaves_the_files_a_build_made_in_its_program() {
             options: Arc::new(|_| jaic::sema::Options::host()),
         },
     );
-    let util =
-        DocumentUri::parse(&format!("file://{}", dir.join("src/util.jai").display())).unwrap();
+    let util = DocumentUri::from_path(&dir.join("src/util.jai")).unwrap();
 
     s.set_workspace_folders(vec![dir.clone()]);
     s.open(util.clone(), 1, UTIL.into()).unwrap();
