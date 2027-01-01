@@ -886,10 +886,14 @@ impl Exporter<'_> {
 
     /// A block holding one expression (branches of `ifx`).
     fn expr_block(&mut self, e: &ast::Expr) -> i64 {
+        let mark = self.open_blocks.len();
         let value = self.expr(e);
         let mut rec = self.node(RecordTag::CodeBlock, node::BLOCK, e.span);
 
         rec.int("block_type", 1).refs("statements", [value]);
-        self.add(rec)
+        let id = self.add(rec);
+
+        self.adopt_blocks(mark, id);
+        id
     }
 }
