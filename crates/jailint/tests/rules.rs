@@ -486,6 +486,14 @@ fn generated_files_skip_style_and_pedantic_rules_only() {
 }
 
 #[test]
+fn a_restriction_rule_runs_in_a_generated_file() {
+    let file = repo().join("tests/lint/exit_in_module/generated.jai");
+    let (lints, text) = lint(&file, &[("exit_in_module", Level::Warn)]);
+
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &file));
+}
+
+#[test]
 fn comments_a_generator_copied_from_a_header_hold_no_links() {
     let file = repo().join("tests/lint/broken_doc_link/generated.jai");
     let (lints, text) = lint(&file, &[("broken_doc_link", Level::Warn)]);

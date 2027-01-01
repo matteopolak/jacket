@@ -15,7 +15,7 @@
 //! `tests` folder lies between them. A call is
 //! reported when its checked body writes to standard output or error (the library's `print`,
 //! `write_string`, `write_strings` and `write_builder`), whatever it is called where it is used.
-//! Macros and generated files are left alone. No fix.
+//! Macros are left alone. No fix.
 use jaic::ast::walk::Node;
 
 use super::{ModuleCalls, effects::Effect, finding};

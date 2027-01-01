@@ -13,7 +13,7 @@
 //! A file is part of a module when it or a directory above it holds a `module.jai` and no
 //! `tests` folder lies between them. A call is
 //! reported when its checked body always ends the process (the library's `exit`),
-//! whatever it is called where it is used. Macros and generated files are left alone. No fix.
+//! whatever it is called where it is used. Macros are left alone. No fix.
 use jaic::ast::walk::Node;
 
 use super::{ModuleCalls, effects::Effect, finding};
