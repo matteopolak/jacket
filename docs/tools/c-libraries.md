@@ -67,6 +67,7 @@ Two commands sound alike:
 | [`ogg`](https://github.com/xiph/ogg) | `Ogg` | Ogg bitstream framing | macOS, Linux, Windows |
 | [`openxr`](https://github.com/KhronosGroup/OpenXR-SDK) | `OpenXR` | OpenXR, for headsets and controllers | macOS, Linux, Windows |
 | [`opus`](https://github.com/xiph/opus) | `Opus` | Opus audio coding | macOS, Linux, Windows |
+| [`ozz-animation`](https://github.com/guillaumeblanc/ozz-animation) | `Ozz` | Skeletal animation: sampling, blending and skeleton matrices | macOS, Linux, Windows |
 | [`pl_mpeg`](https://github.com/phoboslab/pl_mpeg) | `Pl_Mpeg` | MPEG-1 video and MP2 audio decoder | macOS, Linux, Windows, Web |
 | [`raygui`](https://github.com/raysan5/raygui) | `Raygui` | Immediate-mode GUI controls for raylib | macOS, Linux, Windows |
 | [`raylib`](https://github.com/raysan5/raylib) | `Raylib` | Windows, 2D and 3D drawing, input and audio | macOS, Linux, Windows |
@@ -175,6 +176,8 @@ Recast's module is the C++ API of Recast, which builds a navigation mesh from tr
 Assimp's module is its C API, and it is built with CMake. A material key that the headers give as a macro of three values, such as `AI_MATKEY_COLOR_DIFFUSE`, is not bound: pass the three, here `"$clr.diffuse", 0, 0`, as `material.h` gives them. The importers that Assimp leaves off by default (M3D, USD, VRML) are off.
 
 Jolt's module is [joltc](https://github.com/amerkoleci/joltc), a C interface to it, not Jolt's C++ classes. A program calls `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes` first. It is built for SSE2 and NEON, without the GPU compute backends, and its module names no version.
+
+ozz-animation's module, `Ozz`, is a small C interface that comes with the recipe, since ozz's own is C++ templates and SIMD types. It loads the `.ozz` files that ozz's tools write, samples and blends them, and gives each joint's model-space matrix. Inverse kinematics, tracks, skinning and building assets are not covered.
 
 ## A library that isn't here
 

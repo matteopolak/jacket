@@ -1,0 +1,63 @@
+# The runtime of ozz-animation, through the C interface beside this file. docs/tools/recipes.md describes the format.
+description = "Skeletal animation: sampling, blending and skeleton matrices"
+module = "Ozz"
+default = "0.17.0"
+
+[source]
+repository = "https://github.com/guillaumeblanc/ozz-animation"
+tag = "{version}"
+url = "https://github.com/guillaumeblanc/ozz-animation/archive/refs/tags/{tag}.tar.gz"
+root = "ozz-animation-{version}"
+license = ["LICENSE.md"]
+
+[versions]
+"0.17.0" = "22b4401c77a2be68acb0a8aa2e857f94dbaccfed3ab25e304a1ddea4c546e86b"
+
+[bindings]
+headers = ["@recipe/ozz_c.h"]
+library = "libozz"
+
+[build]
+headers = ["ozz_c.h"]
+include = ["include", "src"]
+# ozz marks no C exports.
+exports = ["ozz_"]
+units = [
+    "@recipe/ozz_c.cpp",
+    "src/animation/runtime/animation.cc",
+    "src/animation/runtime/animation_utils.cc",
+    "src/animation/runtime/blending_job.cc",
+    "src/animation/runtime/ik_aim_job.cc",
+    "src/animation/runtime/ik_two_bone_job.cc",
+    "src/animation/runtime/local_to_model_job.cc",
+    "src/animation/runtime/motion_blending_job.cc",
+    "src/animation/runtime/sampling_job.cc",
+    "src/animation/runtime/skeleton.cc",
+    "src/animation/runtime/skeleton_utils.cc",
+    "src/animation/runtime/track.cc",
+    "src/animation/runtime/track_sampling_job.cc",
+    "src/animation/runtime/track_triggering_job.cc",
+    "src/base/containers/string_archive.cc",
+    "src/base/encode/group_varint.cc",
+    "src/base/io/archive.cc",
+    "src/base/io/stream.cc",
+    "src/base/log.cc",
+    "src/base/maths/box.cc",
+    "src/base/maths/math_archive.cc",
+    "src/base/maths/simd_math.cc",
+    "src/base/maths/simd_math_archive.cc",
+    "src/base/maths/soa_math_archive.cc",
+    "src/base/memory/allocator.cc",
+    "src/base/platform.cc",
+]
+
+[build.linux]
+cxxflags = ["-std=c++17"]
+libraries = ["stdc++", "m"]
+
+[build.macos]
+cxxflags = ["-std=c++17"]
+libraries = ["c++"]
+
+[build.windows]
+cxxflags = ["/std:c++17"]
