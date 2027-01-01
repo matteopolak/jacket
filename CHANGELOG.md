@@ -65,6 +65,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - Compile-time `getenv` no longer reports a variable whose value is not UTF-8 as unset.
 - The playground and editor answer `clock_getres`, `gmtime`, `localtime` and the Mach clock.
 - In the playground, relative paths of compile-time code start in the main file's folder.
+- A pointer passed for a distinct struct parameter is dereferenced, as for a struct.
 - A string literal beside a `*u8` in the other branch of an `ifx` is a `*u8` too.
 - `#bake_arguments` of a procedure `#bake_constants` made keeps the types it fixed.
 - On Windows, a finished `nanosleep` in compile-time code no longer overwrites the remaining time.

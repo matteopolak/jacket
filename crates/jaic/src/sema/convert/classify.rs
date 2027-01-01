@@ -319,12 +319,14 @@ impl Compiler {
                     .map(|c| Conversion::Distinct(Box::new(c)))
             }
             (TypeKind::Struct(_), _) => self.as_offset(from, to).map(|_| Conversion::StructSubtype),
-            // Auto-dereference: `*Thing` → `Thing` (structs only), and `*Thing` → the type of
+            // Auto-dereference: `*Thing` → `Thing` (structs and distinct structs only), and `*Thing` → the type of
             // any of its `#as` members.
             (TypeKind::Pointer(f), _) => {
                 let f = *f;
 
-                if f == to && matches!(tk, TypeKind::Struct(_)) {
+                let value = self.ty.types.repr(to);
+
+                if f == to && matches!(self.ty.types.kind(value), TypeKind::Struct(_)) {
                     return Some(Conversion::Deref);
                 }
 
