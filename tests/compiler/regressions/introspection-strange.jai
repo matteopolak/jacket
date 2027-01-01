@@ -160,7 +160,8 @@ check_strange :: () {
 #run check_strange();
 
 // `code_of` of a lambda, of a macro, of an empty procedure and of a polymorph whose body has an error
-// that no call asks for.
+// that no call asks for. The body is on the header only if it has been compiled (syntax-trees.md,
+// "Getting syntax trees"), so only the signature is checked.
 lambda :: (x: int) -> int {
     return x + 1;
 };
@@ -182,14 +183,14 @@ header_of :: (code: Code) -> string {
 
     header := cast(*Code_Procedure_Header) root;
 
-    return sprint("% %", header.arguments.count, header.body_or_null.block.statements.count);
+    return sprint("%", header.arguments.count);
 }
 
 #run {
-    assert(header_of(code_of(lambda)) == "1 1", "%", header_of(code_of(lambda)));
-    assert(header_of(code_of(macro)) == "1 1", "%", header_of(code_of(macro)));
-    assert(header_of(code_of(empty)) == "0 0", "%", header_of(code_of(empty)));
-    assert(header_of(code_of(broken)) == "1 1", "%", header_of(code_of(broken)));
+    assert(header_of(code_of(lambda)) == "1", "%", header_of(code_of(lambda)));
+    assert(header_of(code_of(macro)) == "1", "%", header_of(code_of(macro)));
+    assert(header_of(code_of(empty)) == "0", "%", header_of(code_of(empty)));
+    assert(header_of(code_of(broken)) == "1", "%", header_of(code_of(broken)));
 }
 
 main :: () {}
