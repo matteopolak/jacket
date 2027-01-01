@@ -121,6 +121,9 @@ pub(super) struct Exporter<'a> {
     /// Set during the export of a parameter with a default: the checks that fixed the
     /// default's type recorded none for its nodes, so each is typed by checking it here.
     in_default: bool,
+    /// The number literal a parameter's default is, and the parameter's type: the literal
+    /// ends up with that type.
+    default_number: Option<(Span, TypeId)>,
     /// The code each parameter of the macro being expanded stands for, innermost last: what
     /// an `#insert` of that parameter expands to.
     code_args: Vec<(Sym, i64)>,

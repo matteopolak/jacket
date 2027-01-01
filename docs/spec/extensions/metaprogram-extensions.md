@@ -18,6 +18,7 @@ What the fields of a syntax node hold where no public source says. These are `ja
 - The block of an `#if` branch runs from its `{` to after its `}`. A branch written without braces has a block with the range of its one statement.
 - A procedure with a `$$` parameter is reported as polymorphic (`Code_Procedure_Header.procedure_flags`), like one with a `$` parameter.
 - The type node of a variadic parameter, as in `values: ..int`, starts at the `..`.
+- A literal has the type it ends up with where it is used: `x := 9.5` and the default of `by := 9.5` give `float32`, and a constant with no other type gives `float64`.
 
 ## Empty code and blocks
 

@@ -93,6 +93,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A metaprogram sees an `#if` branch's block range over the branch, not the whole statement.
 - A metaprogram sees procedures with `$$` parameters as polymorphic.
 - A metaprogram sees the type node of `args: ..int` include the `..`.
+- A metaprogram sees a parameter's default number with the parameter's type.
 - Metaprograms find the declaration of member names and `it`, and type `array.count`.
 - A struct's listed members honour `using,only`, `using,except` and `using,map`.
 - A `while name := value` loop's tree declares `name`, as its condition.

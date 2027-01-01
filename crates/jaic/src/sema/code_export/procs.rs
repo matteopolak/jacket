@@ -323,6 +323,7 @@ impl Exporter<'_> {
             let name = param.name.map_or(Sym::intern(""), |n| n.name);
 
             self.in_default = param.default.is_some();
+            self.default_number = number_literal(param.default.as_ref()).zip(ty);
             let at = self.at;
 
             if self.in_default
@@ -335,6 +336,7 @@ impl Exporter<'_> {
 
             self.at = at;
             self.in_default = false;
+            self.default_number = None;
 
             if let Some(arg) = self.r.get_mut(arg) {
                 let flags = (i64::from(param.baked) * decl_flags::IS_CONSTANT)
@@ -711,6 +713,17 @@ impl Exporter<'_> {
     }
 }
 
+/// Where the literal of a default that is a number, negated or not, is written.
+pub(super) fn number_literal(default: Option<&ast::Expr>) -> Option<Span> {
+    let mut e = default?;
+
+    while let ast::ExprKind::Unary(ast::UnOp::Neg, operand) = &e.kind {
+        e = operand;
+    }
+
+    matches!(e.kind, ast::ExprKind::Int(..) | ast::ExprKind::Float(..)).then_some(e.span)
+}
+
 pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
     let f = &h.flags;
     let mut flags = 0;
@@ -824,6 +837,7 @@ pub(super) fn export_code_in(
         imported_members: Vec::new(),
         unbound_params: 0,
         in_default: false,
+        default_number: None,
         code_args: Vec::new(),
         own,
         sources,

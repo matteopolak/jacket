@@ -65,7 +65,15 @@ impl Exporter<'_> {
         };
         let scope = std::mem::replace(&mut self.scope, sig.scope);
         let at = self.at.replace(Place::root(Unit::Scope(sig.scope)));
+        let runtime_index = header.params[..param].iter().filter(|p| !p.baked).count();
+        let number = super::procs::number_literal(Some(default))
+            .zip(sig.params.get(runtime_index).map(|p| p.ty));
+        let was = std::mem::replace(&mut self.default_number, number);
+        let in_default = std::mem::replace(&mut self.in_default, true);
         let value = self.unwritten(|export| export.expr(default));
+
+        self.default_number = was;
+        self.in_default = in_default;
 
         self.scope = scope;
         self.at = at;

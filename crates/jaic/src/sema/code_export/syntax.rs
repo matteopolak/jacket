@@ -5,6 +5,7 @@ use super::{Exporter, ExpressionOwner};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::{Span, TypeId, ast, procs};
+use crate::types::TypeKind;
 
 impl Exporter<'_> {
     /// A `Code_Type_Instantiation` for a type expression, with its resolved type when it has one.
@@ -474,7 +475,19 @@ impl Exporter<'_> {
         }
 
         let scope = self.scope;
+        let number = self.default_number;
         let c = self.c.as_deref_mut()?;
+
+        if let Some((literal, ty)) = number
+            && literal == e.span
+            && matches!(
+                c.ty.types.kind(ty),
+                TypeKind::Int { .. } | TypeKind::Float { .. }
+            )
+        {
+            return Some(Some(ty));
+        }
+
         let operand = c.probing_types(|c| c.check_expr_no_emit(scope, e)).ok()?;
 
         (operand.ty() != TypeId::COMPILE_TIME).then(|| Some(operand.ty()))

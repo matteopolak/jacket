@@ -12,6 +12,7 @@ SOURCE :: #string JAI
 E :: enum u8 { A; B :: 5; } @e
 twice :: ($$n: int) -> int { return n * 2; }
 count :: (values: ..int) -> int { return values.count; }
+scale :: (by := 13.5, least: float64 = -1.5) {}
 main :: () {
     s := "é"; x := 1;
     y := (x + 2) * 3;
@@ -25,6 +26,8 @@ main :: () {
     defer y = 0;
     y = twice(y);
     y = count(1, 2);
+    half := 9.5;
+    scale();
     if !y return;
     #if true { y = 6; }
     #if true y = 7; else { y = 8; }
@@ -77,7 +80,7 @@ check :: () {
     // `é` is two bytes: the declaration after it starts at column 16.
     x := local_named(body, "x");
 
-    assert(x.l0 == 5 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
+    assert(x.l0 == 6 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
     assert(written(x) == "x := 1", "`x` is `%`", written(x));
 
     flagged := 0;
@@ -126,6 +129,43 @@ check :: () {
         type_inst := header.arguments[0].type_inst;
 
         assert(written(type_inst) == "..int", "the parameter's type node is `%`", written(type_inst));
+    }
+
+    // A literal has the type it ends up with where it is used.
+    numbers := string.["9.5", "13.5", "1.5"];
+    types := string.["float32", "float32", "float64"];
+    seen: [3] int;
+
+    for program.declarations {
+        declaration := it.expression;
+
+        if declaration.name != "scale" continue;
+
+        header := cast(*Code_Procedure_Header) declaration.expression;
+
+        assert(type_text(header.arguments[0].expression.type) == "float32", "`by` defaults to a %", type_text(header.arguments[0].expression.type));
+    }
+
+    for body.subexpressions {
+        if it.kind != .LITERAL continue;
+
+        for number, at: numbers {
+            if written(it) != number continue;
+
+            assert(type_text(it.type) == types[at], "`%` is a %", number, type_text(it.type));
+            seen[at] += 1;
+        }
+    }
+
+    assert(seen[0] == 1, "`9.5` was seen % times", seen[0]);
+
+    // An omitted argument is the default, with the same type.
+    for nodes_of_kind(body, .PROCEDURE_CALL) {
+        call := cast(*Code_Procedure_Call) it;
+
+        if written(call) != "scale()" continue;
+
+        assert(type_text(call.arguments_sorted[0].type) == "float32", "`by` is passed as a %", type_text(call.arguments_sorted[0].type));
     }
 
     // The block of an `#if` branch runs over its braces; without them, over its statement.
