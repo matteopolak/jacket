@@ -4,6 +4,7 @@
     reason = "an ELF object for x86-64 and arm64 is little-endian, so its fields are written as such"
 )]
 
+use crate::branch;
 use crate::{Machine, RelocKind};
 
 /// The ELF relocation type for `kind`, or `None` when the machine has none.
@@ -72,14 +73,11 @@ pub(crate) fn patch_field(field: Field, word: &mut [u8], value: i64) -> bool {
             word.copy_from_slice(&v.to_le_bytes());
         }
         Field::Branch26 => {
-            if value % 4 != 0 || !(-(1 << 27)..1 << 27).contains(&value) {
+            let Some(imm) = branch::imm26(value) else {
                 return false;
-            }
+            };
 
-            let old = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
-            let new = (old & 0xfc00_0000) | ((value >> 2) as u32 & 0x03ff_ffff);
-
-            word.copy_from_slice(&new.to_le_bytes());
+            branch::set_imm26(word, imm);
         }
     }
 

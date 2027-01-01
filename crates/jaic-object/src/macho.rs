@@ -33,6 +33,8 @@ use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
+use crate::branch;
+
 mod fix;
 
 use fix::{By, Disp, Fix, Rec, SECTION_TARGET, fix_for};
@@ -388,15 +390,9 @@ impl MachoSink<'_> {
             Disp::Resolved {
                 value,
             } if fix == Fix::A64Branch => {
-                if value % 4 != 0 || !(-(1 << 27)..1 << 27).contains(&value) {
-                    return Err(oor());
-                }
+                let imm = branch::imm26(value).ok_or_else(oor)?;
 
-                let word = patcher.field(rec.off, 4).map_err(&werr)?;
-                let old = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
-                let new = (old & 0xfc00_0000) | ((value >> 2) as u32 & 0x03ff_ffff);
-
-                word.copy_from_slice(&new.to_le_bytes());
+                branch::set_imm26(patcher.field(rec.off, 4).map_err(&werr)?, imm);
             }
             Disp::Resolved {
                 value,

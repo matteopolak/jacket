@@ -32,6 +32,7 @@ use std::path::{Path, PathBuf};
 
 use symbols::SymSet;
 
+mod branch;
 mod coff;
 mod elf;
 mod macho;

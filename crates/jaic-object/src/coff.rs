@@ -33,6 +33,7 @@ use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
+use crate::branch;
 use crate::scratch::{self, Patcher, Spool, Wr, io_err};
 use crate::symbols::{Def, SymSet, Symbols};
 use crate::{
@@ -191,7 +192,7 @@ enum Patch {
     Nothing,
     /// Overwrite the field (up to eight bytes).
     Set(usize, [u8; 8]),
-    /// Or the word offset into the branch instruction.
+    /// Put the word offset into the branch instruction.
     Branch(u32),
 }
 
@@ -419,11 +420,7 @@ impl CoffSink<'_> {
                 Some(d) => {
                     let v = (d.off as i64).wrapping_add(a).wrapping_sub(rec.off as i64);
 
-                    if v % 4 != 0 || !(-(1 << 27)..1 << 27).contains(&v) {
-                        return Err(bad());
-                    }
-
-                    Patch::Branch((v >> 2) as u32 & 0x03ff_ffff)
+                    Patch::Branch(branch::imm26(v).ok_or_else(bad)?)
                 }
             },
         })
@@ -482,11 +479,7 @@ impl CoffSink<'_> {
 
                 match patch {
                     Patch::Set(_, v) => field.copy_from_slice(&v[..n]),
-                    Patch::Branch(imm) => {
-                        let old = u32::from_le_bytes([field[0], field[1], field[2], field[3]]);
-
-                        field.copy_from_slice(&((old & 0xfc00_0000) | imm).to_le_bytes());
-                    }
+                    Patch::Branch(imm) => branch::set_imm26(field, imm),
                     Patch::Nothing => {}
                 }
 
