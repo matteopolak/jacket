@@ -54,6 +54,7 @@ Two commands sound alike:
 | [`glfw`](https://github.com/glfw/glfw) | `GLFW` | Windows, OpenGL contexts and input | macOS, Linux, Windows |
 | [`harfbuzz`](https://github.com/harfbuzz/harfbuzz) | `HarfBuzz` | Text shaping | macOS, Linux, Windows, Web |
 | [`imgui`](https://github.com/ocornut/imgui) | `ImGui` | Immediate mode UI, in C++ | macOS, Linux, Windows |
+| [`jolt`](https://github.com/jrouwe/JoltPhysics) | `Jolt` | 3D rigid body physics, through the joltc C interface | macOS, Linux, Windows |
 | [`ktx`](https://github.com/KhronosGroup/KTX-Software) | `Ktx` | KTX 1 and 2 textures: load, write, Basis Universal and ASTC compression | macOS, Linux, Windows |
 | [`lua`](https://github.com/lua/lua) | `Lua` | The Lua scripting language | macOS, Linux, Windows |
 | [`lz4`](https://github.com/lz4/lz4) | `LZ4` | Fast block and frame compression | macOS, Linux, Windows, iOS, Android, Web |
@@ -172,6 +173,8 @@ Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on m
 Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
 
 Assimp's module is its C API, and it is built with CMake. A material key that the headers give as a macro of three values, such as `AI_MATKEY_COLOR_DIFFUSE`, is not bound: pass the three, here `"$clr.diffuse", 0, 0`, as `material.h` gives them. The importers that Assimp leaves off by default (M3D, USD, VRML) are off.
+
+Jolt's module is [joltc](https://github.com/amerkoleci/joltc), a C interface to it, not Jolt's C++ classes. A program calls `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes` first. It is built for SSE2 and NEON, without the GPU compute backends, and its module names no version.
 
 ## A library that isn't here
 
