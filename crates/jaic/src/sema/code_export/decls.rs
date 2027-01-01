@@ -1,4 +1,6 @@
 //! Exporting declarations, enums and struct literals.
+use jaic_syntax::ast::walk::{Node, body_extent};
+
 use super::Exporter;
 use super::constants::node;
 use super::flags::{decl_flags, if_flags, node_flags, struct_flags};
@@ -503,6 +505,7 @@ impl Exporter<'_> {
     }
 
     fn enum_block(&mut self, items: &[ast::EnumItem], span: Span) -> i64 {
+        let mut members = Vec::new();
         let statements: Vec<_> = items
             .iter()
             .map(|item| match item {
@@ -512,14 +515,19 @@ impl Exporter<'_> {
                     let mut rec = self.node(
                         RecordTag::CodeDeclaration,
                         node::DECLARATION,
-                        member.name.span,
+                        member.value.as_ref().map_or(member.name.span, |value| {
+                            member.name.span.to(body_extent(Node::Expr(value)))
+                        }),
                     );
 
                     rec.str("name", member.name.name.as_str().as_bytes())
                         .ptr("expression", value)
                         .refs("notes", notes)
                         .int("flags", decl_flags::IS_CONSTANT);
-                    self.add(rec)
+                    let id = self.add(rec);
+
+                    members.push(id);
+                    id
                 }
                 ast::EnumItem::Insert(value) => {
                     let value = self.expr(value);
@@ -575,7 +583,9 @@ impl Exporter<'_> {
             .collect();
         let mut rec = self.node(RecordTag::CodeBlock, node::BLOCK, span);
 
-        rec.refs("statements", statements).int("block_type", 2);
+        rec.refs("members", members)
+            .refs("statements", statements)
+            .int("block_type", 2);
         self.add(rec)
     }
 
