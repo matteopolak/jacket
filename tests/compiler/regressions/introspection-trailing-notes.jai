@@ -3,6 +3,8 @@
 // Ours: from the report that `code_of` and `type_info` lose them.
 #import "Basic";
 #import "Compiler";
+#import "Program_Print";
+#import "String";
 
 #load "support/introspection.jai";
 
@@ -79,6 +81,36 @@ check_messages :: () {
     assert(seen == 3, "% of the three were reported", seen);
 }
 
+// A printed tree, and one turned back into code, writes each note once.
+check_printed :: () {
+    root := compiler_get_nodes(#code {
+        T :: struct @a {
+            x: int;
+        } @b
+    });
+    builder: String_Builder;
+
+    print_expression(*builder, root);
+
+    text := builder_to_string(*builder);
+
+    assert(count_of(text, "@a") == 1 && count_of(text, "@b") == 1, "printed as %", text);
+
+    again := compiler_get_nodes(compiler_get_code(root, #code null));
+    declaration := cast(*Code_Declaration) (cast(*Code_Block) again).statements[0];
+
+    expect(texts((cast(*Code_Struct) declaration.expression).notes), .["a", "b"]);
+}
+
+count_of :: (text: string, part: string) -> int {
+    count := 0;
+
+    for 0..text.count - part.count if slice(text, it, part.count) == part count += 1;
+
+    return count;
+}
+
+#run check_printed();
 #run check_type_info();
 #run check_code_of();
 #run check_messages();

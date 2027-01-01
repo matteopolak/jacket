@@ -126,6 +126,30 @@ impl Convert<'_, '_> {
 
         if !procedure {
             notes = self.notes(at, ty)?;
+
+            // A struct's and an enum's node lists the notes after its `}` too, which are
+            // written back once, on the declaration.
+            let own = match value.as_mut().map(|value| &mut value.kind) {
+                Some(ExprKind::Struct(lit)) => Some(
+                    &mut Arc::get_mut(lit)
+                        .expect("a converted struct is not shared")
+                        .notes,
+                ),
+                Some(ExprKind::Enum(lit)) => Some(
+                    &mut Arc::get_mut(lit)
+                        .expect("a converted enum is not shared")
+                        .notes,
+                ),
+                _ => None,
+            };
+
+            if let Some(own) = own {
+                for note in &notes {
+                    if let Some(at) = own.iter().rposition(|n| n.text == note.text) {
+                        own.remove(at);
+                    }
+                }
+            }
         }
 
         let kind =

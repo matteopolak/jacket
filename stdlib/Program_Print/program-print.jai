@@ -82,6 +82,31 @@ append_notes :: (builder: *Basic.String_Builder, notes: [] *C.Code_Note) {
     Basic.append(builder, " ");
 }
 
+// The notes of a declaration that its value does not print itself: a struct's and an enum's node
+// list the ones written after its `}` too.
+append_declaration_notes :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration) {
+    of_value: [] *C.Code_Note;
+
+    if decl.expression {
+        if decl.expression.kind == .STRUCT of_value = (cast(*C.Code_Struct) decl.expression).notes;
+        else if decl.expression.kind == .ENUM of_value = (cast(*C.Code_Enum) decl.expression).notes;
+    }
+
+    left: [..] *C.Code_Note;
+
+    defer Basic.array_free(left);
+
+    for note: decl.notes {
+        printed := false;
+
+        for of_value if it.text == note.text printed = true;
+
+        if !printed Basic.array_add(*left, note);
+    }
+
+    append_notes(builder, left);
+}
+
 using_prefix :: (builder: *Basic.String_Builder, node: *C.Code_Using, bodies: bool, depth: s64) -> bool {
     if node.no_parameters return false;
 
@@ -1224,7 +1249,7 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
     }
 
     // A procedure prints its own notes.
-    if !decl.expression || decl.expression.kind != .PROCEDURE_HEADER append_notes(builder, decl.notes);
+    if !decl.expression || decl.expression.kind != .PROCEDURE_HEADER append_declaration_notes(builder, decl);
 
     return true;
 }
@@ -1374,7 +1399,7 @@ enum_block :: (builder: *Basic.String_Builder, block: *C.Code_Block, bodies: boo
                 if !print_node(builder, declaration.expression, true, bodies, depth + 1) return false;
             }
 
-            append_notes(builder, declaration.notes);
+            append_declaration_notes(builder, declaration);
         } else if member.kind == .IF {
             condition := cast(*C.Code_If) member;
 

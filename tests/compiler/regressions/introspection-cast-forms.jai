@@ -17,6 +17,7 @@ JAI
 check :: () {
     program := build_and_collect("cast forms", SOURCE);
     body := body_named(program, "main");
+
     form :: (body: Typechecked(Code_Procedure_Body), name: string) -> u32 {
         cast_node := cast(*Code_Cast) local_named(body, name).expression;
 
