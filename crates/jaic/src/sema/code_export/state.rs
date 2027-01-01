@@ -111,7 +111,7 @@ pub(in crate::sema) struct ExpressionTypes {
 }
 
 /// What checking an expression left for its type.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::sema) enum Recorded {
     Type(TypeId),
     /// A name standing for one procedure. Its type is made when typed code reads it

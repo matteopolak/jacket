@@ -142,7 +142,6 @@ pub struct ProcState {
     pub const_macro_params: HashMap<EntityId, (Value, TypeId)>,
     /// Types of local variable declarations, by declaration (first name), once lowered.
     /// Types of local declarations, by declaration and name index (`a, b := f()`).
-    pub local_decl_types: HashMap<(ast::AstId, usize), TypeId>,
     /// Scope each `Code` value was written in (parallel to `codes`).
     pub code_scopes: Vec<ScopeId>,
     /// Codes `compiler_get_code` made without a scope to copy: their names resolve where

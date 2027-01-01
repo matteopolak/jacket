@@ -15,6 +15,7 @@ impl Compiler {
         scope: ScopeId,
         base: &ast::Expr,
         member: &ast::Ident,
+        node: ast::AstId,
     ) -> Option<Operand> {
         if f.constant_only.is_none() || !(names_variable_path(base) || names_context_path(base)) {
             return None;
@@ -34,6 +35,7 @@ impl Compiler {
             return None;
         };
 
+        self.note_member(f, scope, node, &op, member.name);
         self.member_access(f, scope, op, member.name, member.span)
             .ok()
             .filter(|found| {

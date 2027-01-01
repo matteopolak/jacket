@@ -16,10 +16,8 @@ impl Exporter<'_> {
         }
 
         let name = d.names.first().map_or(Sym::intern(""), |n| n.name);
-        let ty = self
-            .c
-            .as_deref()
-            .and_then(|c| c.pr.local_decl_types.get(&(d.id, 0)).copied());
+        let declared = self.declared(d.id, 0);
+        let ty = declared.map(|declared| declared.ty);
         let rec = self.decl(d, name, ty, None, true, 0);
 
         // `x := value`: the value has the declared type (its own typing may not see locals).
@@ -38,6 +36,8 @@ impl Exporter<'_> {
         for n in &d.names {
             self.locals.push((n.name, rec));
         }
+
+        self.note_declaration(declared, rec);
 
         rec
     }
@@ -78,13 +78,10 @@ impl Exporter<'_> {
             let target = if let Some(Some(place)) = d.targets().get(i) {
                 self.expr(place)
             } else if assign {
-                self.ident(n.name, n.span)
+                self.ident(n.name, None, n.span)
             } else {
-                let ty = self
-                    .c
-                    .as_deref()
-                    .and_then(|c| c.pr.local_decl_types.get(&(d.id, i)).copied());
-                let ty = self.node_type(ty);
+                let checked = self.declared(d.id, i);
+                let ty = self.node_type(checked.map(|declared| declared.ty));
                 let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, n.span);
                 let backticked = d.backtick || d.backtick_names().get(i).copied().unwrap_or(false);
 
@@ -102,6 +99,7 @@ impl Exporter<'_> {
                 let id = self.add(rec);
 
                 declared.push((n.name, id));
+                self.note_declaration(checked, id);
                 id
             };
             let mut a = Record::new(RecordTag::CodeCommaSeparatedArgument);

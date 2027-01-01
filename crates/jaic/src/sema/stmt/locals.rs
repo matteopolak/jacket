@@ -14,14 +14,6 @@ use crate::sema::{
 use crate::types::TypeKind;
 
 impl Compiler {
-    /// Remember the type a local declaration was given, for metaprograms reading the syntax tree.
-    ///
-    /// The first type stays, as a declaration lowered again (a macro body expanded twice) has the
-    /// same one.
-    fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId) {
-        self.pr.local_decl_types.entry(key).or_insert(ty);
-    }
-
     /// The type `decl` writes, which must be one a variable can have.
     fn declared_type(
         &mut self,
@@ -131,7 +123,7 @@ impl Compiler {
                     // `n=, m := f();` writes `n` as `n = 1;` does.
                     self.reject_constant_target(f, scope, &expr)?;
 
-                    let place = self.check_ident(f, scope, name.name, name.span)?;
+                    let place = self.check_ident(f, scope, name.name, None, name.span)?;
 
                     if self.ed.is_live() {
                         self.ide_note_expr(&expr, &place, false);
@@ -209,8 +201,6 @@ impl Compiler {
             };
 
             self.ensure_storage_type(ty, span)?;
-            // Metaprograms read local declaration types from the exported syntax tree.
-            self.note_local_decl_type((decl.id, i), ty);
             let size = self.size_of(ty, span)?;
             let mut align = self.align_of(ty, span)?;
 
@@ -262,6 +252,7 @@ impl Compiler {
             let discard = name.name.as_str() == "_";
 
             if discard && !decl.using {
+                self.note_declared(f, scope, (decl.id, i), ty, None);
                 continue;
             }
 
@@ -300,6 +291,8 @@ impl Compiler {
                 depth,
             };
             let e = self.add_entity(target, name.name, name.span, kind.clone(), false);
+
+            self.note_declared(f, scope, (decl.id, i), ty, Some(e));
 
             if !f.type_only
                 && let Some(record) = &mut f.lifetimes

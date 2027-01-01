@@ -2,9 +2,10 @@
 use super::Exporter;
 use super::constants::{inst_flags, node};
 use super::procs::procedure_flags;
-use crate::records::{Field, FieldRef, Item, RecordTag};
+use crate::records::{Field, FieldRef, Item, Record, RecordTag};
+use crate::sema::code_export::Recorded;
 use crate::sema::scope::{EntityId, EntityKind, Resolved};
-use crate::sema::typed::{Place, TypedCall};
+use crate::sema::typed::{Declared, NameUse, Place, Target, TypedCall};
 use crate::sema::{ProcId, Span, Sym, TypeId, Value, ast, procs};
 
 impl Exporter<'_> {
@@ -12,8 +13,7 @@ impl Exporter<'_> {
     /// exported, else what the scope's lookup finds (a declaration made for it once).
     pub(super) fn resolve_name(&mut self, name: Sym) -> Option<i64> {
         if let Some(&(_, decl)) = self.locals.iter().rev().find(|(n, _)| *n == name) {
-            // 0: a local with no declaration record (a loop's `it`).
-            return (decl != 0).then_some(decl);
+            return Some(decl);
         }
 
         let scope = self.scope;
@@ -33,6 +33,87 @@ impl Exporter<'_> {
         };
 
         self.entity_declaration(name, id)
+    }
+
+    /// What checking found for the name or member access `node`.
+    pub(super) fn typed_name(&self, node: ast::AstId) -> NameUse {
+        self.c
+            .as_deref()
+            .zip(self.place())
+            .and_then(|(c, place)| c.meta.typed.name(place, node))
+            .unwrap_or_default()
+    }
+
+    /// The variable the `index`th name of `decl` was checked to declare.
+    pub(super) fn declared(&self, decl: ast::AstId, index: usize) -> Option<Declared> {
+        let c = self.c.as_deref()?;
+
+        c.meta.typed.declared(self.place()?, decl, index)
+    }
+
+    /// Notes that `record` declares the variable `declared`, for the names that refer to it.
+    pub(super) fn note_declaration(&mut self, declared: Option<Declared>, record: i64) {
+        if let Some(entity) = declared.and_then(|declared| declared.entity)
+            && let Some(c) = self.c.as_deref_mut()
+        {
+            c.meta.export.resolved_decls.insert(entity, record);
+        }
+    }
+
+    /// The declaration record of what checking said a name refers to.
+    pub(super) fn target_declaration(&mut self, name: Sym, target: Target) -> Option<i64> {
+        match target {
+            Target::Field {
+                owner,
+                name,
+            } => self.field_declaration(owner, name),
+            Target::Entity(id) => {
+                // A parameter is declared by the header being exported, not where its entity is.
+                let c = self.c.as_deref()?;
+
+                if matches!(c.entity(id).kind, EntityKind::Local { .. })
+                    && !c.meta.export.resolved_decls.contains_key(&id)
+                    && let Some(&(_, decl)) = self.locals.iter().rev().find(|(n, _)| *n == name)
+                {
+                    return Some(decl);
+                }
+
+                self.entity_declaration(name, id)
+            }
+        }
+    }
+
+    /// Fills `resolved_declaration` and `type` of the identifier `rec`.
+    pub(super) fn resolve_to(
+        &mut self,
+        rec: &mut Record,
+        decl: Option<i64>,
+        checked: Option<Recorded>,
+    ) {
+        let ty = match checked {
+            Some(Recorded::Type(ty)) if ty != TypeId::COMPILE_TIME => Some(ty),
+            Some(Recorded::Procedure(p)) => self.c.as_deref_mut().and_then(|c| {
+                let span = c.proc(p).span;
+
+                c.signature(p, span).ok().map(|s| s.ty)
+            }),
+            _ => None,
+        };
+        let mut ty = self.node_type(ty);
+
+        if let Some(decl) = decl {
+            rec.ptr("resolved_declaration", decl);
+
+            if ty == 0
+                && let Some(FieldRef::Ref(declared)) = self.r.field(decl, "type")
+            {
+                ty = declared;
+            }
+        }
+
+        if ty != 0 {
+            rec.ptr("type", ty);
+        }
     }
 
     /// The declaration `resolved_declaration` points to for the entity `id`, made once.

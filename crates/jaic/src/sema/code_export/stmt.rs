@@ -345,35 +345,6 @@ impl Exporter<'_> {
                     ast::ForOver::Range(a, b) => (self.expr(a), self.expr(b)),
                     ast::ForOver::Collection(c) => (self.expr(c), 0),
                 };
-                // The loop's variables are locals of the body, not names of the enclosing
-                // scope; they have no declaration record.
-                let locals = self.locals.len();
-
-                for (name, default) in [(f.it, "it"), (f.index, "it_index")] {
-                    let name = name.map_or_else(|| Sym::intern(default), |i| i.name);
-
-                    self.locals.push((name, 0));
-                }
-
-                // A loop with no names written still has its `it` and `it_index` idents: a
-                // metaprogram reads and moves them like written ones.
-                let it = match f.it {
-                    Some(i) => self.ident(i.name, i.span),
-                    None => self.ident(Sym::intern("it"), span),
-                };
-                let index = match f.index {
-                    Some(i) => self.ident(i.name, i.span),
-                    None => self.ident(Sym::intern("it_index"), span),
-                };
-
-                for (id, _) in [it, index]
-                    .into_iter()
-                    .zip(f.backticks)
-                    .filter(|&(id, backtick)| id != 0 && backtick)
-                {
-                    self.r.get_mut(id).unwrap().int("flags", 0x40);
-                }
-
                 // The declarations of the loop's variables, which the typechecked loop names.
                 let variable = |this: &mut Self, name: Sym, at: Span| {
                     let mut decl = this.node(RecordTag::CodeDeclaration, node::DECLARATION, at);
@@ -392,6 +363,36 @@ impl Exporter<'_> {
                     f.index.map_or_else(|| Sym::intern("it_index"), |i| i.name),
                     f.index.map_or(span, |i| i.span),
                 );
+                // They are locals of the body, not names of the enclosing scope.
+                let locals = self.locals.len();
+
+                for (name, default, decl) in
+                    [(f.it, "it", it_decl), (f.index, "it_index", index_decl)]
+                {
+                    let name = name.map_or_else(|| Sym::intern(default), |i| i.name);
+
+                    self.locals.push((name, decl));
+                }
+
+                // A loop with no names written still has its `it` and `it_index` idents: a
+                // metaprogram reads and moves them like written ones.
+                let it = match f.it {
+                    Some(i) => self.ident(i.name, None, i.span),
+                    None => self.ident(Sym::intern("it"), None, span),
+                };
+                let index = match f.index {
+                    Some(i) => self.ident(i.name, None, i.span),
+                    None => self.ident(Sym::intern("it_index"), None, span),
+                };
+
+                for (id, _) in [it, index]
+                    .into_iter()
+                    .zip(f.backticks)
+                    .filter(|&(id, backtick)| id != 0 && backtick)
+                {
+                    self.r.get_mut(id).unwrap().int("flags", 0x40);
+                }
+
                 let pointer = self.opt_expr(f.pointer_if.as_ref());
                 let reverse = self.opt_expr(f.reverse_if.as_ref());
                 let block = self.stmt_block(&f.body);

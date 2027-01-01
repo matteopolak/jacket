@@ -104,7 +104,7 @@ impl Exporter<'_> {
                     span,
                 );
             }
-            E::Ident(name, _) => return self.ident(*name, span),
+            E::Ident(name, node) => return self.ident(*name, Some(*node), span),
         };
 
         self.add(rec)
@@ -302,8 +302,8 @@ impl Exporter<'_> {
                 rec.int("operator_type", op).ptr("subexpression", a);
                 rec
             }
-            E::Member(base, name, _) => {
-                let (a, b) = (self.expr(base), self.member_ident(base, *name));
+            E::Member(base, name, node) => {
+                let (a, b) = (self.expr(base), self.member_ident(*node, *name));
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
                 rec.int("operator_type", b'.' as i64)

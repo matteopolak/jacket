@@ -3,6 +3,7 @@ mod constant_paths;
 mod idents;
 mod ifx;
 mod indexing;
+mod outer_locals;
 mod scopes;
 mod unary;
 pub(in crate::sema) use unary::float_literal_type;
@@ -194,6 +195,10 @@ impl Compiler {
             return Ok(first.clone());
         }
 
+        let named = match expr.kind {
+            E::Ident(_, node) | E::Member(_, _, node) => Some(node),
+            _ => None,
+        };
         // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
         let member = match (&expr.kind, expected) {
             (E::Ident(..), Some(t)) => self.bare_member_expr(scope, expr, Some(t))?,
@@ -264,6 +269,12 @@ impl Compiler {
             let ty = self.expression_type(op);
 
             self.record_expression_type(f, expr.span, ty, false);
+
+            if let Some(node) = named
+                && let Some(place) = self.typed_place(f, scope)
+            {
+                self.meta.typed.record_name_type(place, node, ty);
+            }
         }
 
         f.lifetime_metadata_base = metadata_base;
@@ -389,13 +400,13 @@ impl Compiler {
         let span = expr.span;
 
         match &expr.kind {
-            E::Ident(name, _) => self.check_ident(f, scope, *name, span),
+            E::Ident(name, node) => self.check_ident(f, scope, *name, Some(*node), span),
             E::PolyVar {
                 name, ..
-            } => self.check_ident(f, scope, *name, span),
+            } => self.check_ident(f, scope, *name, None, span),
             E::PolyRestricted {
                 name, ..
-            } => self.check_ident(f, scope, *name, span),
+            } => self.check_ident(f, scope, *name, None, span),
             E::Int(v, spelling) => {
                 let origin = Origin::Literal(*spelling);
 
@@ -554,10 +565,10 @@ impl Compiler {
             E::Call {
                 ..
             } => self.check_call_expr(f, scope, expr, expected),
-            E::Member(base, member, _) => {
+            E::Member(base, member, node) => {
                 let is_base = self.pr.member_base.take_if(|s| *s == expr.span).is_some();
 
-                if let Some(op) = self.enclosing_local_constant(f, scope, base, member)? {
+                if let Some(op) = self.enclosing_local_constant(f, scope, base, member, *node)? {
                     return Ok(op);
                 }
 
@@ -590,6 +601,10 @@ impl Compiler {
                         member.span,
                     )
                 {
+                    let base = Operand::Type(ty);
+
+                    self.note_member(f, scope, *node, &base, member.name);
+
                     return Ok(op);
                 }
 
@@ -645,7 +660,8 @@ impl Compiler {
                 }
 
                 if fixed_array_base.is_none()
-                    && let Some(found) = self.constant_member_of_variable(f, scope, base, member)
+                    && let Some(found) =
+                        self.constant_member_of_variable(f, scope, base, member, *node)
                 {
                     return Ok(found);
                 }
@@ -695,6 +711,8 @@ impl Compiler {
                 };
                 let note = self.ed.is_live().then_some(base_ty);
                 let base_is_type = matches!(base_op, Operand::Type(_));
+
+                self.note_member(f, scope, *node, &base_op, member.name);
                 let result = self.member_access(f, scope, base_op, member.name, member.span);
 
                 if let (Some(ty), Ok(_)) = (note, &result) {

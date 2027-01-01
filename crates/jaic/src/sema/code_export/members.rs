@@ -1,155 +1,30 @@
-//! `resolved_declaration` of the name after a `.`, where what stands before it says which
-//! declarations it can name: a struct, an enum, a module, or a variable of a struct type.
-use super::super::scope::{EntityId, EntityKind, Resolved};
+//! The identifier after a `.`, and the declaration of a struct field.
 use super::Exporter;
-use crate::records::FieldRef;
-use crate::sema::{ScopeId, Sym, TypeId, Value, ast};
-
-/// Where the members of what stands before a `.` are declared.
-enum Base {
-    Struct(TypeId),
-    Enum(TypeId),
-    Module(ScopeId),
-}
-
-/// The declaration a member name refers to.
-enum Member {
-    Entity(EntityId),
-    /// A field, declared in the body of the struct `owner`.
-    Field(TypeId),
-}
+use super::constants::node;
+use crate::records::RecordTag;
+use crate::sema::{Sym, TypeId, ast};
 
 impl Exporter<'_> {
-    /// The `Code_Ident` of the member `name` of `base`, with the declaration when it is known.
-    pub(super) fn member_ident(&mut self, base: &ast::Expr, name: ast::Ident) -> i64 {
-        let id = self.name_ident(name.name, name.span);
+    /// The `Code_Ident` of the member `name` of the access `node`, with its declaration and type
+    /// as checking found them.
+    pub(super) fn member_ident(&mut self, node: ast::AstId, name: ast::Ident) -> i64 {
+        let mut rec = self.node(RecordTag::CodeIdent, node::IDENT, name.span);
 
-        // Only a reader of `resolved_declaration` pays for the lookup.
-        if !self.reads("Code_Ident", "resolved_declaration") {
-            return id;
-        }
+        rec.str("name", name.name.as_str().as_bytes());
 
-        let decl = self
-            .member_base(base)
-            .and_then(|base| match self.member(&base, name.name)? {
-                Member::Entity(entity) => self.entity_declaration(name.name, entity),
-                Member::Field(owner) => self.field_declaration(owner, name.name),
-            });
+        // Only a reader of `resolved_declaration` pays for the declaration.
+        let checked = self.typed_name(node);
+        let decl = checked
+            .target
+            .filter(|_| self.reads("Code_Ident", "resolved_declaration"))
+            .and_then(|target| self.target_declaration(name.name, target));
 
-        if let Some(decl) = decl {
-            let ty = match self.r.field(decl, "type") {
-                Some(FieldRef::Ref(ty)) => ty,
-                _ => 0,
-            };
-
-            if let Some(rec) = self.r.get_mut(id) {
-                rec.ptr("resolved_declaration", decl).ptr("type", ty);
-            }
-        }
-
-        id
-    }
-
-    fn member_base(&mut self, e: &ast::Expr) -> Option<Base> {
-        match &e.kind {
-            ast::ExprKind::Ident(name, _) => {
-                // A local of the exported code has no type here.
-                if self.locals.iter().any(|&(local, _)| local == *name) {
-                    return None;
-                }
-
-                let scope = self.scope;
-                let c = self.c.as_deref_mut()?;
-                let id = *c.lookup(scope, *name).ok()?.first()?;
-
-                self.entity_base(id)
-            }
-            ast::ExprKind::Member(base, name, _) => {
-                let base = self.member_base(base)?;
-
-                match self.member(&base, name.name)? {
-                    Member::Entity(id) => self.entity_base(id),
-                    Member::Field(owner) => {
-                        let c = self.c.as_deref_mut()?;
-                        let (_, ty) = c.find_member(owner, name.name, e.span).ok()??;
-
-                        self.type_base(ty)
-                    }
-                }
-            }
-            _ => None,
-        }
-    }
-
-    fn entity_base(&mut self, id: EntityId) -> Option<Base> {
-        let c = self.c.as_deref_mut()?;
-
-        if let EntityKind::Local {
-            ty, ..
-        } = c.entity(id).kind
-        {
-            return self.type_base(ty);
-        }
-
-        match c.resolve_entity(id).ok()? {
-            Resolved::Const {
-                value: Value::Type(ty),
-                ..
-            } => self.type_base(ty),
-            Resolved::Const {
-                ty, ..
-            }
-            | Resolved::Global {
-                ty, ..
-            } => self.type_base(ty),
-            Resolved::Module(module) => Some(Base::Module(c.ns.modules[module.0 as usize].scope)),
-            _ => None,
-        }
-    }
-
-    fn type_base(&mut self, ty: TypeId) -> Option<Base> {
-        let types = &self.c.as_deref()?.ty.types;
-        let ty = types.pointee(ty).unwrap_or(ty);
-
-        if types.as_struct(types.repr_struct(ty)).is_some() {
-            Some(Base::Struct(ty))
-        } else if matches!(types.kind(ty), crate::types::TypeKind::Enum(_)) {
-            Some(Base::Enum(ty))
-        } else {
-            None
-        }
-    }
-
-    fn member(&mut self, base: &Base, name: Sym) -> Option<Member> {
-        let c = self.c.as_deref_mut()?;
-
-        match *base {
-            Base::Struct(ty) => {
-                if let Some(ids) = c.struct_constant(ty, name).ok()? {
-                    return ids.first().copied().map(Member::Entity);
-                }
-
-                Some(Member::Field(ty))
-            }
-            Base::Enum(ty) => {
-                let scope = *c.ty.enum_member_scopes.get(&ty)?;
-
-                c.scope_names(scope, name)?
-                    .first()
-                    .copied()
-                    .map(Member::Entity)
-            }
-            Base::Module(scope) => c
-                .lookup(scope, name)
-                .ok()?
-                .first()
-                .copied()
-                .map(Member::Entity),
-        }
+        self.resolve_to(&mut rec, decl, checked.ty);
+        self.add(rec)
     }
 
     /// The field `name` written in the body of the struct `owner`, as its declaration reads.
-    fn field_declaration(&mut self, owner: TypeId, name: Sym) -> Option<i64> {
+    pub(super) fn field_declaration(&mut self, owner: TypeId, name: Sym) -> Option<i64> {
         let c = self.c.as_deref_mut()?;
         let owner = c.ty.types.as_struct(c.ty.types.repr_struct(owner))?;
         let source = c.ty.struct_asts.get(&owner)?;

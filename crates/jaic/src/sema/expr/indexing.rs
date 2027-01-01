@@ -163,7 +163,7 @@ impl Compiler {
 
                 self.index_operand(f, scope, base_op, index_op, index.span, target.span)
             }
-            ast::ExprKind::Member(base, member, _)
+            ast::ExprKind::Member(base, member, node)
                 if self.spine_indexes_through_pointer(scope, base)? =>
             {
                 let base_op = self.check_target(f, scope, base)?;
@@ -173,6 +173,7 @@ impl Compiler {
                     self.ide_note_receiver(member.span, &base_op);
                 }
 
+                self.note_member(f, scope, *node, &base_op, member.name);
                 let ty = base_op.ty();
                 let result = self.member_access(f, scope, base_op, member.name, member.span);
 

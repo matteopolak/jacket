@@ -1,4 +1,5 @@
 //! Identifiers, entities and `#this`: resolving a name to an operand.
+use crate::ast::AstId;
 use crate::ast::ExprKind as E;
 use crate::diagnostics::{Code, Data};
 use crate::ide::Recorder;
@@ -6,6 +7,7 @@ use crate::ir::Ty;
 use crate::sema::calls::LARGE_OVERLOAD_SET;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::{EntityKind, Found, Resolved, ScopeKind};
+use crate::sema::typed::Target;
 use crate::sema::{
     Arc, Compiler, Diagnostic, EntityId, PreludeType, ProcId, Result, ScopeId, Span, Sym, TypeId,
     Value, ast, err, procs, scope,
@@ -111,57 +113,6 @@ impl Compiler {
         Ok(op)
     }
 
-    /// Whether the variable path `expr` (`a.b.c`) starts at a runtime local of an enclosing procedure.
-    pub(in crate::sema) fn path_starts_at_outer_local(
-        &mut self,
-        scope: ScopeId,
-        expr: &ast::Expr,
-    ) -> Result<bool> {
-        let Some(root) = super::constant_paths::path_root(expr) else {
-            return Ok(false);
-        };
-        let E::Ident(name, _) = &root.kind else {
-            return Ok(false);
-        };
-
-        Ok(match self.lookup(scope, *name)?.as_slice() {
-            [id] => matches!(
-                self.entity(*id).kind,
-                EntityKind::Local { depth, .. } if depth != self.scope(scope).proc_depth
-            ),
-            _ => false,
-        })
-    }
-
-    /// The type of `expr` if it names a runtime local of an enclosing procedure.
-    pub(in crate::sema) fn outer_local_type(
-        &mut self,
-        scope: ScopeId,
-        expr: &ast::Expr,
-    ) -> Result<Option<TypeId>> {
-        let E::Ident(name, _) = &expr.kind else {
-            return Ok(None);
-        };
-        let found = match self.lookup(scope, *name)?.as_slice() {
-            [id] => match self.entity(*id).kind {
-                EntityKind::Local {
-                    ty,
-                    depth,
-                    ..
-                } if depth != self.scope(scope).proc_depth => Some((*id, ty)),
-                _ => None,
-            },
-            _ => None,
-        };
-
-        if let Some((id, ty)) = found {
-            // The name is a use of the local, as it is when `type_of` checks it as an expression.
-            self.ide_note_entity_use(expr.span, id, ty);
-        }
-
-        Ok(found.map(|(_, ty)| ty))
-    }
-
     /// Evaluate a type expression inside a body.
     pub fn eval_type_in(
         &mut self,
@@ -188,19 +139,21 @@ impl Compiler {
         self.operand_as_type(op, expr.span)
     }
 
+    /// `node` is the identity of the name in the source, `None` for one checking made up.
     pub(in crate::sema) fn check_ident(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
         name: Sym,
+        node: Option<AstId>,
         span: Span,
     ) -> Result<Operand> {
-        let mut found = self.check_name(f, scope, scope, name, span)?;
+        let mut found = self.check_name(f, scope, scope, name, node, span)?;
 
         // Compile-time code earlier in this body may have added the name
         // (`add_build_string` in a macro): the source is loaded now, not after the body.
         if found.is_none() && self.pull_workspace_sources()? {
-            found = self.check_name(f, scope, scope, name, span)?;
+            found = self.check_name(f, scope, scope, name, node, span)?;
         }
 
         match found {
@@ -418,7 +371,7 @@ impl Compiler {
         name: Sym,
         span: Span,
     ) -> Result<Operand> {
-        if let Some(op) = self.check_name(f, target, at, name, span)? {
+        if let Some(op) = self.check_name(f, target, at, name, None, span)? {
             return Ok(op);
         }
 
@@ -489,8 +442,11 @@ impl Compiler {
         lookup: ScopeId,
         at: ScopeId,
         name: Sym,
+        node: Option<AstId>,
         span: Span,
     ) -> Result<Option<Operand>> {
+        // Where to record what the name refers to, when anything reads that.
+        let record = node.and_then(|node| Some((self.typed_place(f, at)?, node)));
         // Only the type is wanted, so the address is never used.
         let type_only_field = |c: &mut Self, f: &mut FnCtx| -> Result<Option<Operand>> {
             if !f.type_only {
@@ -525,6 +481,13 @@ impl Compiler {
                 let owner = entry.owner_of(member);
                 let op = self.using_member(f, at, entry, member, span)?;
 
+                if let Some((place, node)) = record
+                    && let Some(owner) = owner
+                    && let Some(target) = self.type_member_target(owner, member)
+                {
+                    self.meta.typed.record_target(place, node, target);
+                }
+
                 // `name` stands for `value.name` or `Enum.name`: hover, go to definition and
                 // rename treat it as that member.
                 if let Some(ty) = owner {
@@ -539,6 +502,12 @@ impl Compiler {
                 self.warn_deprecated_names(&ids, name, span);
 
                 let op = self.entities_operand(f, at, &ids, span);
+
+                if let Some((place, node)) = record {
+                    self.meta
+                        .typed
+                        .record_target(place, node, Target::Entity(ids[0]));
+                }
 
                 // A name whose declaration failed (a `#run` that asserted) still names it, so it
                 // is colored and navigable as it is when the declaration succeeds.
@@ -1061,74 +1030,10 @@ impl Compiler {
     }
 
     /// Is `name` a field (not a constant) of struct type `ty`? Reading one needs a value.
-    pub(super) fn names_field(&mut self, ty: TypeId, name: Sym) -> Result<bool> {
+    pub(in crate::sema) fn names_field(&mut self, ty: TypeId, name: Sym) -> Result<bool> {
         Ok(self.ty.types.as_struct(ty).is_some()
             && self.struct_constant(ty, name)?.is_none()
             && self.find_member(ty, name, Span::NONE)?.is_some())
-    }
-
-    /// `local.CONSTANT` where `local` belongs to an enclosing procedure: compile-time code
-    /// (an `#insert` procedure) may read a constant member of the local's struct type,
-    /// since that needs the type but not the value.
-    pub(super) fn enclosing_local_constant(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        base: &ast::Expr,
-        member: &ast::Ident,
-    ) -> Result<Option<Operand>> {
-        let E::Ident(name, _) = &base.kind else {
-            return Ok(None);
-        };
-        let Ok(ids) = self.lookup(scope, *name) else {
-            return Ok(None);
-        };
-        let [id] = ids[..] else {
-            return Ok(None);
-        };
-
-        self.outer_local_constant(f, scope, id, member.name, member.span)
-    }
-
-    /// A constant member (`N` of `Box(N: int)`, a `::` declaration) of the struct type of
-    /// local `id`, when `id` belongs to an enclosing procedure. Code nested in a procedure
-    /// (`#run`, `#insert`) has its own frame, so it can read only what the type holds.
-    pub(in crate::sema) fn outer_local_constant(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        id: EntityId,
-        member: Sym,
-        span: Span,
-    ) -> Result<Option<Operand>> {
-        let EntityKind::Local {
-            ty,
-            depth,
-            ..
-        } = self.entity(id).kind.clone()
-        else {
-            return Ok(None);
-        };
-
-        if depth == self.scope(scope).proc_depth {
-            return Ok(None);
-        }
-
-        let ty = self.ty.types.pointee(ty).unwrap_or(ty);
-
-        if self.ty.types.as_struct(ty).is_none() || self.names_field(ty, member)? {
-            return Ok(None);
-        }
-
-        Ok(self
-            .member_access(f, scope, Operand::Type(ty), member, span)
-            .ok()
-            .filter(|op| {
-                matches!(
-                    op,
-                    Operand::Const { .. } | Operand::Type(_) | Operand::Procs(_)
-                )
-            }))
     }
 
     /// `#this`: the innermost enclosing struct type or, inside a procedure body, the procedure;

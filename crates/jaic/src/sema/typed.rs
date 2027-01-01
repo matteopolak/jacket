@@ -1,5 +1,5 @@
 //! The typed tree: what checking decided about the syntax it checked, kept for whoever reads the
-//! program afterwards (code export, so far only for calls).
+//! program afterwards (code export, for calls, names and local declarations).
 //!
 //! **Units.** A tree belongs to something that is checked as itself: a procedure instance's body,
 //! the constants and defaults of a scope, or a quoted `Code` value ([`Unit`]). Two instances of
@@ -23,11 +23,13 @@
 //! **Lifetime.** Nothing is built unless compile-time code can ask for typed code
 //! (`Compiler::typed_wanted`). A body's tree is dropped when the body fails and when it is
 //! checked again, so a modified body replaces its tree.
-use super::lower::FnCtx;
-use super::scope::{ScopeId, ScopeKind};
-use super::{Compiler, HashMap, ProcId, TypeId};
+use super::code_export::Recorded;
+use super::lower::{FnCtx, Operand};
+use super::scope::{EntityId, ScopeId, ScopeKind};
+use super::{Compiler, HashMap, ProcId, Sym, TypeId};
 use crate::ast::AstId;
 use crate::ide::Recorder;
+use crate::types::TypeKind;
 
 /// Something checked as itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -88,9 +90,41 @@ pub(in crate::sema) struct TypedCall {
     pub expansion: Option<Place>,
 }
 
+/// What a name, or the name after a `.`, refers to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::sema) enum Target {
+    /// Something declared with an entity: a variable, constant, procedure, module member,
+    /// struct constant or enum member.
+    Entity(EntityId),
+    /// A field of a struct, which is declared in the struct's body.
+    Field {
+        owner: TypeId,
+        name: Sym,
+    },
+}
+
+/// A name or member access as checked. Either part can be missing: `a.count` has a type and no
+/// declaration, and a call's callee is described by its [`TypedCall`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::sema) struct NameUse {
+    pub target: Option<Target>,
+    pub ty: Option<Recorded>,
+}
+
+/// A variable declared by a statement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::sema) struct Declared {
+    pub ty: TypeId,
+    /// `None` for one that makes no name (`_`).
+    pub entity: Option<EntityId>,
+}
+
 #[derive(Default)]
 struct Frame {
     calls: HashMap<AstId, TypedCall>,
+    names: HashMap<AstId, NameUse>,
+    /// By the declaration and the position of the name in it.
+    declared: HashMap<(AstId, u32), Declared>,
 }
 
 struct Tree {
@@ -127,6 +161,10 @@ impl TypedTrees {
         }
     }
 
+    fn frame_mut(&mut self, place: Place) -> &mut Frame {
+        &mut self.trees.entry(place.unit).or_default().frames[place.frame.0 as usize]
+    }
+
     /// Records the call `node` checked at `place`. A check that only asks for a type (`probe`)
     /// does not replace what real checking recorded.
     pub(in crate::sema) fn record_call(
@@ -136,14 +174,37 @@ impl TypedTrees {
         call: TypedCall,
         probe: bool,
     ) {
-        let calls =
-            &mut self.trees.entry(place.unit).or_default().frames[place.frame.0 as usize].calls;
+        let calls = &mut self.frame_mut(place).calls;
 
         if probe {
             calls.entry(node).or_insert(call);
         } else {
             calls.insert(node, call);
         }
+    }
+
+    /// Records what the name `node` refers to.
+    pub(in crate::sema) fn record_target(&mut self, place: Place, node: AstId, target: Target) {
+        self.frame_mut(place).names.entry(node).or_default().target = Some(target);
+    }
+
+    /// Records the type of the name or member access `node`.
+    pub(in crate::sema) fn record_name_type(&mut self, place: Place, node: AstId, ty: Recorded) {
+        self.frame_mut(place).names.entry(node).or_default().ty = Some(ty);
+    }
+
+    pub(in crate::sema) fn record_declared(
+        &mut self,
+        place: Place,
+        decl: AstId,
+        index: usize,
+        declared: Declared,
+    ) {
+        let index = u32::try_from(index).expect("fewer names than ids");
+
+        self.frame_mut(place)
+            .declared
+            .insert((decl, index), declared);
     }
 
     pub(in crate::sema) fn add_nested(&mut self, unit: Unit, proc: ProcId) {
@@ -157,18 +218,49 @@ impl TypedTrees {
 
     /// The call `node` as seen from `place`, and the place it was recorded at.
     pub(in crate::sema) fn call(&self, place: Place, node: AstId) -> Option<(Place, &TypedCall)> {
+        self.find(
+            place,
+            |frame| frame.calls.get(&node),
+            |a, b| a.callee == b.callee && a.args == b.args,
+        )
+    }
+
+    /// The name or member access `node` as seen from `place`.
+    pub(in crate::sema) fn name(&self, place: Place, node: AstId) -> Option<NameUse> {
+        self.find(place, |frame| frame.names.get(&node), PartialEq::eq)
+            .map(|(_, &found)| found)
+    }
+
+    /// The `index`th name of the declaration `decl` as seen from `place`.
+    pub(in crate::sema) fn declared(
+        &self,
+        place: Place,
+        decl: AstId,
+        index: usize,
+    ) -> Option<Declared> {
+        let key = (decl, u32::try_from(index).ok()?);
+
+        self.find(place, |frame| frame.declared.get(&key), |a, b| a.ty == b.ty)
+            .map(|(_, &found)| found)
+    }
+
+    /// What `get` finds in the frame of `place`, and where. Syntax checked in another frame than
+    /// the syntax around it is found in the unit's other frames and in the procedures written
+    /// inside it, when they all agree (`same`).
+    fn find<'a, T>(
+        &'a self,
+        place: Place,
+        get: impl Fn(&'a Frame) -> Option<&'a T>,
+        same: impl Fn(&T, &T) -> bool,
+    ) -> Option<(Place, &'a T)> {
         let tree = self.trees.get(&place.unit)?;
 
-        if let Some(call) = tree
-            .frames
-            .get(place.frame.0 as usize)
-            .and_then(|f| f.calls.get(&node))
-        {
-            return Some((place, call));
+        if let Some(found) = tree.frames.get(place.frame.0 as usize).and_then(&get) {
+            return Some((place, found));
         }
 
         let mut units = vec![place.unit];
-        let mut found: Option<(Place, &TypedCall)> = None;
+        let mut found: Option<(Place, &T)> = None;
         let mut next = 0;
 
         while let Some(&unit) = units.get(next) {
@@ -179,14 +271,12 @@ impl TypedTrees {
             };
 
             for (at, frame) in tree.frames.iter().enumerate() {
-                let Some(call) = frame.calls.get(&node) else {
+                let Some(here) = get(frame) else {
                     continue;
                 };
 
                 match found {
-                    Some((_, first)) if first.callee != call.callee || first.args != call.args => {
-                        return None;
-                    }
+                    Some((_, first)) if !same(first, here) => return None,
                     Some(_) => {}
                     None => {
                         let place = Place {
@@ -194,7 +284,7 @@ impl TypedTrees {
                             frame: FrameId(at as u32),
                         };
 
-                        found = Some((place, call));
+                        found = Some((place, here));
                     }
                 }
             }
@@ -262,6 +352,90 @@ impl Compiler {
         }
 
         None
+    }
+
+    /// Records the variable the `index`th name of the declaration `decl` declares, if anything
+    /// reads it.
+    pub(in crate::sema) fn note_declared(
+        &mut self,
+        f: &FnCtx,
+        scope: ScopeId,
+        (decl, index): (AstId, usize),
+        ty: TypeId,
+        entity: Option<EntityId>,
+    ) {
+        if let Some(place) = self.typed_place(f, scope) {
+            let declared = Declared {
+                ty,
+                entity,
+            };
+
+            self.meta
+                .typed
+                .record_declared(place, decl, index, declared);
+        }
+    }
+
+    /// Records what the member access `node` of `base` refers to, if anything reads it.
+    pub(in crate::sema) fn note_member(
+        &mut self,
+        f: &FnCtx,
+        scope: ScopeId,
+        node: AstId,
+        base: &Operand,
+        name: Sym,
+    ) {
+        if let Some(place) = self.typed_place(f, scope)
+            && let Some(target) = self.member_target(base, name)
+        {
+            self.meta.typed.record_target(place, node, target);
+        }
+    }
+
+    /// What the member `name` of `base` (a value, a type or a module) refers to.
+    pub(in crate::sema) fn member_target(&mut self, base: &Operand, name: Sym) -> Option<Target> {
+        let found = match base {
+            Operand::Module(module) => {
+                let scope = self.ns.modules[module.0 as usize].scope;
+
+                self.lookup(scope, name).ok()?
+            }
+            Operand::Type(ty) => return self.type_member_target(*ty, name),
+            other => return self.type_member_target(other.ty(), name),
+        };
+
+        found.first().copied().map(Target::Entity)
+    }
+
+    /// What the member `name` of a value or constant of `ty` (or of a pointer to one) refers to.
+    pub(in crate::sema) fn type_member_target(&mut self, ty: TypeId, name: Sym) -> Option<Target> {
+        let ty = self.ty.types.pointee(ty).unwrap_or(ty);
+
+        if self
+            .ty
+            .types
+            .as_struct(self.ty.types.repr_struct(ty))
+            .is_some()
+        {
+            return match self.struct_constant(ty, name).ok()? {
+                Some(ids) => ids.first().copied().map(Target::Entity),
+                None => self.names_field(ty, name).ok()?.then_some(Target::Field {
+                    owner: ty,
+                    name,
+                }),
+            };
+        }
+
+        let TypeKind::Enum(id) = *self.ty.types.kind(ty) else {
+            return None;
+        };
+
+        self.ty
+            .enum_member_entities
+            .get(&id)?
+            .iter()
+            .find(|(member, _)| *member == name)
+            .map(|&(_, entity)| Target::Entity(entity))
     }
 
     /// A frame for one expansion of syntax checked in `scope`.
