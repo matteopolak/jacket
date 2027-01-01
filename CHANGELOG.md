@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- The editor's compile-time processes get the environment variables the program passes them.
 - Compile-time `getenv` no longer reports a variable whose value is not UTF-8 as unset.
 - The playground and editor answer `clock_getres`, `gmtime`, `localtime` and the Mach clock.
 - On Windows, a finished `nanosleep` in compile-time code no longer overwrites the remaining time.

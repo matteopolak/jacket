@@ -187,7 +187,9 @@ impl SandboxHost {
             LibcFn::PosixSpawnFileActionsAddchdir | LibcFn::PosixSpawnFileActionsAddchdirNp => {
                 self.add_action(arg(0), Action::Chdir(cstr(arg(1))))
             }
-            LibcFn::PosixSpawn | LibcFn::PosixSpawnp => self.spawn(arg(0), arg(1), arg(2), arg(4)),
+            LibcFn::PosixSpawn | LibcFn::PosixSpawnp => {
+                self.spawn(arg(0), arg(1), arg(2), arg(4), arg(5))
+            }
             LibcFn::Waitpid => self.wait(arg(0) as i32 as i64, arg(1), arg(2)),
             LibcFn::Kill => self.signal(arg(0) as i32 as i64, arg(1) as i32),
             // The compiler's own exit is not the program's: nothing runs at it.
@@ -263,7 +265,7 @@ impl SandboxHost {
 
     /// `posix_spawn(pid, path, actions, attributes, argv, environment)`: the error number, or 0
     /// with the child's id at `pid`.
-    fn spawn(&mut self, pid: u64, program: u64, actions: u64, argv: u64) -> u64 {
+    fn spawn(&mut self, pid: u64, program: u64, actions: u64, argv: u64, envp: u64) -> u64 {
         let argv = self.read_argv(argv);
         let program = cstr(program);
         let mut command = Command::new(&program);
@@ -273,6 +275,11 @@ impl SandboxHost {
         }
 
         command.args(argv.iter().skip(1));
+        // The program does not see the environment its children inherit (`environ` is null),
+        // so what it passes is set on top of it.
+        let environment = self.read_argv(envp);
+
+        command.envs(environment.iter().filter_map(|entry| entry.split_once('=')));
         command.current_dir(super::host_path(self.files.cwd()));
         command.process_group(0);
 

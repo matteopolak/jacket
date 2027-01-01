@@ -11,6 +11,8 @@ use crate::interp::errno::Errno;
 use crate::interp::files::virtual_files::{BASE_MTIME, from_windows, to_windows};
 use crate::interp::posix::records::{S_IFDIR, S_IFREG};
 
+#[cfg(unix)]
+mod children;
 mod clock;
 mod folders;
 mod mappings;

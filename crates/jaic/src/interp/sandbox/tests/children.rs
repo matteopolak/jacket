@@ -1,0 +1,79 @@
+//! The real programs a trusted sandbox starts.
+
+use super::{SandboxHost, call, cstring, host, read_u32};
+
+/// Starts `program` with the spawn call `name`, `arguments` and `environment`, and returns what
+/// the call returns with, for a child that started, the status `waitpid` reports.
+fn run(
+    h: &mut SandboxHost,
+    name: &str,
+    program: &str,
+    arguments: &[&str],
+    environment: &[&str],
+) -> (u64, Option<u32>) {
+    let program = cstring(program);
+    let texts: Vec<_> = arguments
+        .iter()
+        .chain(environment)
+        .map(|t| cstring(t))
+        .collect();
+    let (arguments, environment) = texts.split_at(arguments.len());
+    let array = |texts: &[Vec<u8>]| -> Vec<u64> {
+        texts.iter().map(|t| t.as_ptr() as u64).chain([0]).collect()
+    };
+    let (argv, envp) = (array(arguments), array(environment));
+    let (mut pid, mut status, mut actions) = (0u32, 0u32, 0u64);
+
+    call(
+        h,
+        "posix_spawn_file_actions_init",
+        &[(&raw mut actions) as u64],
+    );
+    let spawned = call(
+        h,
+        name,
+        &[
+            (&raw mut pid) as u64,
+            program.as_ptr() as u64,
+            (&raw const actions) as u64,
+            0,
+            argv.as_ptr() as u64,
+            envp.as_ptr() as u64,
+        ],
+    );
+
+    if spawned != 0 {
+        return (spawned, None);
+    }
+
+    let id = u64::from(read_u32((&raw const pid) as u64));
+
+    assert_eq!(call(h, "waitpid", &[id, (&raw mut status) as u64, 0]), id);
+    (0, Some(read_u32((&raw const status) as u64)))
+}
+
+fn trusted() -> SandboxHost {
+    let mut h = host();
+
+    h.run_processes = true;
+    h
+}
+
+/// A child gets what the program passes on top of the environment it inherits, which the
+/// program does not see (`environ` is null).
+#[test]
+fn the_environment_a_program_passes_reaches_the_child() {
+    let (spawned, status) = run(
+        &mut trusted(),
+        "posix_spawn",
+        "/bin/sh",
+        &[
+            "sh",
+            "-c",
+            "test \"$JACKET_CHILD\" = yes && test -n \"$PATH\"",
+        ],
+        &["JACKET_CHILD=yes"],
+    );
+
+    assert_eq!((spawned, status), (0, Some(0)));
+}
