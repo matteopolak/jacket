@@ -52,7 +52,7 @@ impl Exporter<'_> {
 
     fn member_base(&mut self, e: &ast::Expr) -> Option<Base> {
         match &e.kind {
-            ast::ExprKind::Ident(name) => {
+            ast::ExprKind::Ident(name, _) => {
                 // A local of the exported code has no type here.
                 if self.locals.iter().any(|&(local, _)| local == *name) {
                     return None;
@@ -64,7 +64,7 @@ impl Exporter<'_> {
 
                 self.entity_base(id)
             }
-            ast::ExprKind::Member(base, name) => {
+            ast::ExprKind::Member(base, name, _) => {
                 let base = self.member_base(base)?;
 
                 match self.member(&base, name.name)? {

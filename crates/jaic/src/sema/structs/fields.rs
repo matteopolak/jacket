@@ -468,7 +468,7 @@ impl Compiler {
         &mut self,
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
-        let E::Member(base, name) = &expr.kind else {
+        let E::Member(base, name, _) = &expr.kind else {
             return Ok(None);
         };
 

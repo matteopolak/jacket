@@ -278,7 +278,7 @@ fn from_text(cx: &Cx, ancestors: &[Node], text_bytes: &[EntityId], e: &Expr) -> 
 
     match &e.kind {
         E::Index(..) => string_index(cx, e),
-        E::Ident(name) => {
+        E::Ident(name, _) => {
             if cx.entities(e.span).iter().any(|v| text_bytes.contains(v)) {
                 return true;
             }
@@ -301,7 +301,7 @@ fn string_index(cx: &Cx, e: &Expr) -> bool {
     };
 
     match &base.kind {
-        E::Member(inner, m) if m.name.as_str() == "data" => is_string(cx, inner),
+        E::Member(inner, m, _) if m.name.as_str() == "data" => is_string(cx, inner),
         _ => is_string(cx, base),
     }
 }

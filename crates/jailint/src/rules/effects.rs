@@ -189,11 +189,11 @@ pub(super) fn frame_place(cx: &Cx, e: &Expr) -> bool {
     let types = &cx.compiler.ty.types;
 
     match &e.kind {
-        ExprKind::Ident(_) => match &*cx.entities(e.span) {
+        ExprKind::Ident(..) => match &*cx.entities(e.span) {
             [only] => matches!(cx.compiler.entity(*only).kind, EntityKind::Local { .. }),
             _ => false,
         },
-        ExprKind::Member(base, _) => {
+        ExprKind::Member(base, ..) => {
             cx.ty(base).is_some_and(|t| !types.is_pointer(t)) && frame_place(cx, base)
         }
         ExprKind::Index(base, _) => {
@@ -262,7 +262,7 @@ fn every_target(
 ) -> bool {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
-        ExprKind::Member(_, name) => name.span,
+        ExprKind::Member(_, name, _) => name.span,
         _ => callee.span,
     };
     let summaries = cx.run.summaries(cx.compiler);

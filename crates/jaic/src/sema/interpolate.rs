@@ -60,7 +60,7 @@ impl Compiler {
         let at = self.format_string_param(p, span).or_else(|| {
             let is_string = |t: &Option<ast::Expr>| {
                 t.as_ref()
-                    .is_some_and(|t| matches!(&t.kind, E::Ident(n) if n.as_str() == "string"))
+                    .is_some_and(|t| matches!(&t.kind, E::Ident(n, _) if n.as_str() == "string"))
             };
             let params = &self.proc(p).lit.header.params;
 

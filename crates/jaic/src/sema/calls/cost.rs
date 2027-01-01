@@ -295,7 +295,7 @@ impl Compiler {
         if param == TypeId::CODE
             && macro_call
             && matches!(op, Operand::Place { .. })
-            && matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Ident(_)))
+            && matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Ident(_, _)))
             && self
                 .classify(from, Facts::argument(untyped), param)
                 .is_none()

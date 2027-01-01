@@ -124,7 +124,7 @@ fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> 
                 return true;
             };
 
-            if !matches!(e.kind, E::Ident(_)) || local_of(cx, e) != Some(var) {
+            if !matches!(e.kind, E::Ident(_, _)) || local_of(cx, e) != Some(var) {
                 return true;
             }
 
@@ -158,7 +158,7 @@ fn operator_assigned(e: &Expr, chain: &[Node<'_>]) -> bool {
 /// argument of a compiler built-in (`type_of(x)`, `size_of(type_of(x))`).
 fn not_a_read(cx: &Cx, e: &Expr, chain: &[Node<'_>]) -> bool {
     if let Some(Node::Expr(p)) = chain.last()
-        && let E::Member(base, member) = &p.kind
+        && let E::Member(base, member, _) = &p.kind
         && base.span == e.span
         && matches!(member.name.as_str(), "data" | "count")
         && fixed_array(cx, e)

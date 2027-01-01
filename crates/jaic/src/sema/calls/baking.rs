@@ -118,7 +118,7 @@ impl Compiler {
 
         let expr = arg.expr.as_ref()?;
         let named = match &expr.kind {
-            ast::ExprKind::Ident(_) | ast::ExprKind::Member(..) => {
+            ast::ExprKind::Ident(..) | ast::ExprKind::Member(..) => {
                 match self.check_expr_no_emit(arg.scope, expr) {
                     Ok(Operand::Const {
                         value: Value::Code(code),

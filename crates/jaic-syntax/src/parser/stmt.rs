@@ -459,7 +459,7 @@ impl Parser<'_> {
             self.bump();
 
             return Ok(Expr {
-                kind: crate::ast::ExprKind::Ident(name.name),
+                kind: crate::ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
                 span: name.span,
                 parens: None,
             });
@@ -997,7 +997,7 @@ impl Parser<'_> {
     fn parse_for_expansion_path(&mut self) -> PResult<Expr> {
         let first = self.ident("as iterator name")?;
         let mut path = Expr {
-            kind: ExprKind::Ident(first.name),
+            kind: ExprKind::Ident(first.name, crate::ast::AstId::fresh()),
             span: first.span,
             parens: None,
         };
@@ -1008,7 +1008,7 @@ impl Parser<'_> {
             let span = path.span.to(member.span);
 
             path = Expr {
-                kind: ExprKind::Member(Box::new(path), member),
+                kind: ExprKind::Member(Box::new(path), member, crate::ast::AstId::fresh()),
                 span,
                 parens: None,
             };

@@ -89,7 +89,7 @@ impl Compiler {
     /// declares binds the variable before an untyped number can.
     pub(super) fn prebind_from_typed_arguments(&self, st: &mut Inference<'_>) {
         for (i, param) in st.header.params.iter().enumerate() {
-            let Some(E::Ident(name)) = param.ty.as_ref().map(|t| &t.kind) else {
+            let Some(E::Ident(name, _)) = param.ty.as_ref().map(|t| &t.kind) else {
                 continue;
             };
 

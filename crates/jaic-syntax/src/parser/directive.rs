@@ -155,7 +155,10 @@ impl Parser<'_> {
         let import = self.parse_import(Some(name), start)?;
 
         self.hoisted.push(import);
-        Ok(mk(ExprKind::Ident(name.name), start.to(self.prev_span())))
+        Ok(mk(
+            ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+            start.to(self.prev_span()),
+        ))
     }
 
     /// A directive that is a whole expression on its own, as `#line`.
@@ -788,8 +791,8 @@ impl Parser<'_> {
 /// A name, or names joined by `.`: the only operand `#exists` takes.
 fn is_name_chain(e: &Expr) -> bool {
     match &e.kind {
-        ExprKind::Ident(_) | ExprKind::Context => true,
-        ExprKind::Member(base, _) | ExprKind::Backtick(base) => is_name_chain(base),
+        ExprKind::Ident(..) | ExprKind::Context => true,
+        ExprKind::Member(base, ..) | ExprKind::Backtick(base) => is_name_chain(base),
         _ => false,
     }
 }

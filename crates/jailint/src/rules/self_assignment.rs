@@ -101,7 +101,7 @@ fn resolved(cx: &Cx, e: &Expr) -> Vec<(Sym, Vec<EntityId>)> {
 
     walk_node(Node::Expr(e), &mut stack, &mut |n, _| {
         if let Some(x) = n.expr()
-            && let ExprKind::Ident(name) = x.kind
+            && let ExprKind::Ident(name, _) = x.kind
         {
             out.push((name, cx.entities(x.span).to_vec()));
         }

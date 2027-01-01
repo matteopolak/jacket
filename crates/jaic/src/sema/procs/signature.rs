@@ -136,7 +136,7 @@ impl Compiler {
 
             param.baked = true;
             param.ty = Some(ast::Expr {
-                kind: ast::ExprKind::Ident(*ty),
+                kind: ast::ExprKind::Ident(*ty, crate::ast::AstId::fresh()),
                 span: *ty_span,
                 parens: *parens,
             });
@@ -244,7 +244,7 @@ impl Compiler {
     pub fn mentions_poly_struct(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<bool> {
         use ast::ExprKind as E;
         Ok(match &expr.kind {
-            E::Ident(name) => self.ident_poly_struct(scope, *name)?.is_some(),
+            E::Ident(name, _) => self.ident_poly_struct(scope, *name)?.is_some(),
             E::Unary(_, e) => self.mentions_poly_struct(scope, e)?,
             E::ArrayType {
                 elem, ..
@@ -261,7 +261,7 @@ impl Compiler {
     fn mentions_poly_struct_resolved(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<bool> {
         use ast::ExprKind as E;
         Ok(match &expr.kind {
-            E::Ident(name) => self.ident_poly_struct_resolved(scope, *name)?.is_some(),
+            E::Ident(name, _) => self.ident_poly_struct_resolved(scope, *name)?.is_some(),
             E::Unary(_, e) => self.mentions_poly_struct_resolved(scope, e)?,
             E::ArrayType {
                 elem, ..
@@ -344,7 +344,7 @@ impl Compiler {
                     ),
             );
         };
-        let ast::ExprKind::Ident(name) = ty.kind else {
+        let ast::ExprKind::Ident(name, _) = ty.kind else {
             return Some(false);
         };
         // Every call asks this of each parameter of each candidate, and a name that resolved to
@@ -1096,7 +1096,7 @@ fn reads(expr: &ast::Expr, name: Sym) -> bool {
 
     walk_node(Node::Expr(expr), &mut Vec::new(), &mut |node, _| {
         if let Node::Expr(e) = node {
-            found |= matches!(e.kind, ast::ExprKind::Ident(n) if n == name);
+            found |= matches!(e.kind, ast::ExprKind::Ident(n, _) if n == name);
         }
 
         !found

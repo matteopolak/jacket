@@ -354,7 +354,7 @@ pub(crate) fn place_use(node: &Expr, chain: &[Node<'_>]) -> PlaceUse {
 
         match chain[i] {
             Node::Expr(p) => match &p.kind {
-                E::Member(base, _) if base.span == cur.span => cur = p,
+                E::Member(base, ..) if base.span == cur.span => cur = p,
                 E::Index(base, _) if base.span == cur.span => cur = p,
                 E::Unary(UnOp::Star, inner) if inner.span == cur.span => return PlaceUse::Address,
                 // `x.*`: the pointer's target; writes go elsewhere.
@@ -391,7 +391,7 @@ pub(crate) fn is_call_argument(e: &Expr, chain: &[Node<'_>]) -> bool {
 /// paths, literals, and indexing, operators and casts over them. Calls never qualify.
 pub(crate) fn pure(e: &Expr) -> bool {
     match &e.kind {
-        E::Ident(_)
+        E::Ident(..)
         | E::Int(..)
         | E::Float(..)
         | E::Bool(_)
@@ -399,7 +399,7 @@ pub(crate) fn pure(e: &Expr) -> bool {
         | E::Str(_)
         | E::Char(_)
         | E::InferredMember(_) => true,
-        E::Member(base, _) => pure(base),
+        E::Member(base, ..) => pure(base),
         E::Index(a, b) | E::Binary(_, a, b) => pure(a) && pure(b),
         E::Unary(_, a) => pure(a),
         E::Cast {
@@ -427,8 +427,8 @@ pub(crate) fn int_literal(e: &Expr) -> Option<i128> {
 /// The procedures a call's callee named, when it is a plain name or `Module.name`.
 pub(crate) fn callee_procs(cx: &Cx, callee: &Expr) -> Found<ProcId> {
     let span = match &callee.kind {
-        E::Ident(_) => callee.span,
-        E::Member(_, name) => name.span,
+        E::Ident(..) => callee.span,
+        E::Member(_, name, _) => name.span,
         _ => return Found::default(),
     };
     cx.compiler.ide_procs_named_at(span)
@@ -444,7 +444,7 @@ pub(crate) fn has_note(cx: &Cx, proc: ProcId, name: &str) -> bool {
 pub(crate) fn calls_noted(cx: &Cx, callee: &Expr, name: &str) -> bool {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
-        E::Member(_, name) => name.span,
+        E::Member(_, name, _) => name.span,
         _ => callee.span,
     };
 
@@ -514,7 +514,7 @@ pub(crate) fn statement_lists<'a>(body: &'a [Stmt], f: &mut dyn FnMut(&'a [Stmt]
 pub(crate) fn in_builtin(cx: &Cx, chain: &[Node<'_>]) -> bool {
     chain.iter().any(|n| {
         matches!(n, Node::Expr(Expr { kind: E::Call { callee, .. }, .. })
-        if matches!(callee.kind, E::Ident(_))
+        if matches!(callee.kind, E::Ident(_, _))
             && cx.entities(callee.span).iter().any(|&c| {
                 matches!(cx.compiler.entity(c).kind, EntityKind::Builtin(_))
             }))

@@ -630,7 +630,7 @@ mod imp {
         ) -> Option<bool> {
             match &cond.kind {
                 ast::ExprKind::Bool(value) => Some(*value),
-                ast::ExprKind::Ident(name) => flags
+                ast::ExprKind::Ident(name, _) => flags
                     .iter()
                     .find(|(flag, _)| flag == name)
                     .map(|&(_, value)| value),
@@ -652,7 +652,7 @@ mod imp {
                     }
                 }
                 ast::ExprKind::Binary(op @ (ast::BinOp::Eq | ast::BinOp::Ne), lhs, rhs) => {
-                    let (ast::ExprKind::Ident(name), ast::ExprKind::InferredMember(member)) =
+                    let (ast::ExprKind::Ident(name, _), ast::ExprKind::InferredMember(member)) =
                         (&lhs.kind, &rhs.kind)
                     else {
                         return None;

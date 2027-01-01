@@ -404,8 +404,14 @@ impl Convert<'_, '_> {
                 let name = self.name(part);
 
                 path = Some(match path {
-                    None => mk(ExprKind::Ident(name.name), name.span),
-                    Some(base) => mk(ExprKind::Member(Box::new(base), name), self.since(start)),
+                    None => mk(
+                        ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+                        name.span,
+                    ),
+                    Some(base) => mk(
+                        ExprKind::Member(Box::new(base), name, crate::ast::AstId::fresh()),
+                        self.since(start),
+                    ),
                 });
             }
 

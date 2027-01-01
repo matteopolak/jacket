@@ -420,7 +420,7 @@ pub(super) fn may_have_effects(expr: &ast::Expr) -> bool {
     use ast::ExprKind as E;
 
     match &expr.kind {
-        E::Ident(_)
+        E::Ident(..)
         | E::Int(..)
         | E::Float(..)
         | E::Str(_)
@@ -430,7 +430,7 @@ pub(super) fn may_have_effects(expr: &ast::Expr) -> bool {
         | E::Context
         | E::InferredMember(_) => false,
         E::Binary(_, a, b) | E::Index(a, b) => may_have_effects(a) || may_have_effects(b),
-        E::Unary(_, a) | E::Member(a, _) => may_have_effects(a),
+        E::Unary(_, a) | E::Member(a, ..) => may_have_effects(a),
         E::Cast {
             value, ..
         } => may_have_effects(value),

@@ -183,14 +183,14 @@ impl Convert<'_, '_> {
                 let place = self.expr(node)?;
                 let mut root = &place;
 
-                while let ExprKind::Member(base, _)
+                while let ExprKind::Member(base, ..)
                 | ExprKind::Index(base, _)
                 | ExprKind::Unary(_, base) = &root.kind
                 {
                     root = base;
                 }
 
-                let ExprKind::Ident(name) = root.kind else {
+                let ExprKind::Ident(name, _) = root.kind else {
                     return Err(Trap::new(
                         "a compound declaration assigns only to a variable or its member, index or dereference",
                     ));
@@ -202,7 +202,7 @@ impl Convert<'_, '_> {
                 });
                 backticks.push(false);
                 existing.push(true);
-                targets.push((!matches!(place.kind, ExprKind::Ident(_))).then_some(place));
+                targets.push((!matches!(place.kind, ExprKind::Ident(_, _))).then_some(place));
             } else {
                 return Err(Trap::new("unknown compound declaration modifier"));
             }

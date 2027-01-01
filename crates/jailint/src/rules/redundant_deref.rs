@@ -33,7 +33,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let Some(e) = n.expr() else {
                 return true;
             };
-            let E::Member(base, member) = &e.kind else {
+            let E::Member(base, member, _) = &e.kind else {
                 return true;
             };
             let E::Unary(UnOp::Deref, pointer) = &base.kind else {

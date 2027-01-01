@@ -88,7 +88,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
     let E::Binary(BinOp::Eq, a, b) = &cond.kind else {
         return None;
     };
-    let is_value = |e: &Expr| matches!(e.kind, E::Ident(n) if n == value);
+    let is_value = |e: &Expr| matches!(e.kind, E::Ident(n, _) if n == value);
     let wanted = match (is_value(a), is_value(b)) {
         (true, false) => b,
         (false, true) => a,
@@ -125,14 +125,14 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
             return None;
         };
 
-        if !matches!(target.kind, E::Ident(n) if n != value && n != index) {
+        if !matches!(target.kind, E::Ident(n, _) if n != value && n != index) {
             return None;
         }
 
         match &source.kind {
             E::Bool(_) => {}
-            E::Ident(n) if *n == index => sets_index = true,
-            E::Ident(n) if *n == value => {}
+            E::Ident(n, _) if *n == index => sets_index = true,
+            E::Ident(n, _) if *n == value => {}
             _ => return None,
         }
     }
@@ -162,7 +162,7 @@ fn mentions(e: &Expr, value: Sym, index: Sym) -> bool {
 
     jaic::ast::walk::walk_node(jaic::ast::walk::Node::Expr(e), &mut stack, &mut |n, _| {
         if let Some(x) = n.expr()
-            && matches!(x.kind, E::Ident(name) if name == value || name == index)
+            && matches!(x.kind, E::Ident(name, _) if name == value || name == index)
         {
             found = true;
         }

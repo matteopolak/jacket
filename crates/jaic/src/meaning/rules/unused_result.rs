@@ -121,8 +121,8 @@ fn finding(span: Span, message: String, help: String, edits: Vec<Edit>) -> Findi
 
 fn root_ident(e: &Expr) -> Option<(Sym, Span)> {
     match &e.kind {
-        E::Ident(n) => Some((*n, e.span)),
-        E::Member(base, _) | E::Index(base, _) => root_ident(base),
+        E::Ident(n, _) => Some((*n, e.span)),
+        E::Member(base, ..) | E::Index(base, _) => root_ident(base),
         E::Unary(crate::ast::UnOp::Deref, base) => root_ident(base),
         _ => None,
     }
@@ -131,7 +131,7 @@ fn root_ident(e: &Expr) -> Option<(Sym, Span)> {
 /// Evaluating `e` has no effect beyond its value.
 fn pure(e: &Expr) -> bool {
     match &e.kind {
-        E::Ident(_)
+        E::Ident(..)
         | E::Int(..)
         | E::Float(..)
         | E::Bool(_)
@@ -139,7 +139,7 @@ fn pure(e: &Expr) -> bool {
         | E::Str(_)
         | E::Char(_)
         | E::InferredMember(_) => true,
-        E::Member(base, _) => pure(base),
+        E::Member(base, ..) => pure(base),
         E::Index(a, b) | E::Binary(_, a, b) => pure(a) && pure(b),
         E::Unary(_, a) => pure(a),
         E::Cast {

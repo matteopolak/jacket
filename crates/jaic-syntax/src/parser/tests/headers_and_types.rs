@@ -12,7 +12,7 @@ fn parenthesized_expression_is_not_a_header() {
         value("x := (a + b) * c;").kind,
         ExprKind::Binary(BinOp::Mul, ..)
     ));
-    assert!(matches!(value("x := (a);").kind, ExprKind::Ident(_)));
+    assert!(matches!(value("x := (a);").kind, ExprKind::Ident(_, _)));
 }
 
 #[test]
@@ -25,7 +25,7 @@ fn if_condition_in_parentheses_is_not_a_header() {
             then_branch,
             ..
         } => {
-            assert!(matches!(cond.kind, ExprKind::Ident(_)));
+            assert!(matches!(cond.kind, ExprKind::Ident(_, _)));
             assert!(matches!(then_branch.kind, StmtKind::Block(_)));
         }
         other => panic!("{other:?}"),
@@ -186,7 +186,7 @@ fn pointer_type_and_address_of_share_the_unary_star() {
 
 #[test]
 fn postfix_dereference_binds_tighter_than_member_access() {
-    let ExprKind::Member(base, field) = value("x := p.*.next;").kind else {
+    let ExprKind::Member(base, field, _) = value("x := p.*.next;").kind else {
         panic!()
     };
 

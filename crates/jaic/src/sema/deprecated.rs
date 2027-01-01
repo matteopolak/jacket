@@ -45,8 +45,8 @@ pub fn deprecation(decl: &ast::Decl) -> Option<Deprecation> {
 /// Whether `expr` is a name or a chain of names joined by `.` (`swap`, `Build_Options.Output_Type`).
 fn is_name_path(expr: &ast::Expr) -> bool {
     match &expr.kind {
-        E::Ident(_) => true,
-        E::Member(base, _) => is_name_path(base),
+        E::Ident(..) => true,
+        E::Member(base, ..) => is_name_path(base),
         _ => false,
     }
 }

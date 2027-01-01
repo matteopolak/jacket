@@ -88,8 +88,8 @@ impl Expr {
             | ExprKind::Bool(_)
             | ExprKind::Null
             | ExprKind::Context
-            | ExprKind::Ident(_) => true,
-            ExprKind::Member(base, _)
+            | ExprKind::Ident(..) => true,
+            ExprKind::Member(base, ..)
             | ExprKind::Index(base, _)
             | ExprKind::Call {
                 callee: base, ..

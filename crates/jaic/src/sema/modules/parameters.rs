@@ -335,7 +335,10 @@ impl Compiler {
                 decl.ty = Some(ast::Expr {
                     kind: ast::ExprKind::Call {
                         callee: Box::new(ast::Expr {
-                            kind: ast::ExprKind::Ident(Sym::intern("type_of")),
+                            kind: ast::ExprKind::Ident(
+                                Sym::intern("type_of"),
+                                crate::ast::AstId::fresh(),
+                            ),
                             span,
                             parens: None,
                         }),
@@ -615,7 +618,7 @@ impl Compiler {
     /// the name is read: a default the import replaces is never computed.
     fn enum_named_by(&mut self, scope: ScopeId, default: &ast::Expr) -> Result<Option<TypeId>> {
         match &default.kind {
-            ast::ExprKind::Member(base, _) => match self.eval_type(scope, base) {
+            ast::ExprKind::Member(base, ..) => match self.eval_type(scope, base) {
                 Ok(ty) => Ok(
                     matches!(self.ty.types.kind(ty), crate::types::TypeKind::Enum(_)).then_some(ty),
                 ),

@@ -21,7 +21,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
         && matches!(
             decl.value.get().map(|v| &v.kind),
             Some(
-                ast::ExprKind::Ident(_)
+                ast::ExprKind::Ident(_, _)
                     | ast::ExprKind::Member(..)
                     | ast::ExprKind::ProcedureOfCall(_)
                     | ast::ExprKind::Bake { .. }
@@ -38,8 +38,8 @@ fn plain_condition(expr: &ast::Expr) -> bool {
     use ast::ExprKind as E;
 
     match &expr.kind {
-        E::Ident(_) | E::Int(..) | E::Bool(_) | E::Str(_) | E::InferredMember(_) | E::Null => true,
-        E::Member(base, _) => plain_condition(base),
+        E::Ident(..) | E::Int(..) | E::Bool(_) | E::Str(_) | E::InferredMember(_) | E::Null => true,
+        E::Member(base, ..) => plain_condition(base),
         E::Unary(_, a) => plain_condition(a),
         E::Binary(_, a, b) => plain_condition(a) && plain_condition(b),
         _ => false,
@@ -336,7 +336,7 @@ impl Compiler {
             let ast::StmtKind::Using(using) = &item.stmt.kind else {
                 continue;
             };
-            let ast::ExprKind::Ident(name) = using.value.kind else {
+            let ast::ExprKind::Ident(name, _) = using.value.kind else {
                 continue;
             };
             let (stmt, exported, file_scope) = (item.stmt.clone(), item.exported, item.file_scope);

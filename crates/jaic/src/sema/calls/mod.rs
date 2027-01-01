@@ -451,7 +451,7 @@ impl Compiler {
             Operand::Type(t) => {
                 // A bare `Table` parameter binds the name to the instance it was given, yet
                 // `Table(string, s64)` in the body still names the polymorphic struct.
-                if let E::Ident(name) = &callee.kind
+                if let E::Ident(name, _) = &callee.kind
                     && let Some(ps) = self.poly_struct_of_instance(*name, t)
                 {
                     return self.instantiate_poly_call(scope, ps, args, span);

@@ -45,7 +45,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let ForOver::Range(_, hi) = &f.over else {
                 return true;
             };
-            let E::Member(arr, member) = &hi.kind else {
+            let E::Member(arr, member, _) = &hi.kind else {
                 return true;
             };
 
@@ -73,12 +73,12 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 if let Some(e) = n.expr() {
                     match &e.kind {
                         E::Index(base, index)
-                            if matches!(index.kind, E::Ident(v) if v == var)
+                            if matches!(index.kind, E::Ident(v, _) if v == var)
                                 && cx.same_tokens(base, arr) =>
                         {
                             indexed.get_or_insert(e.span);
                         }
-                        E::Member(base, member)
+                        E::Member(base, member, _)
                             if member.name.as_str() == "count" && cx.same_tokens(base, arr) =>
                         {
                             guarded = true;

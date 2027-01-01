@@ -462,7 +462,7 @@ impl Parser<'_> {
                     };
 
                     expr = mk(
-                        ExprKind::Member(Box::new(expr), member),
+                        ExprKind::Member(Box::new(expr), member, crate::ast::AstId::fresh()),
                         start.to(member.span),
                     );
                 }
@@ -748,12 +748,16 @@ impl Parser<'_> {
             "ifx" => self.parse_ifx(false),
             "operator" if self.operator_name_follows() => {
                 let name = self.parse_operator_name()?;
-                Ok(mk(ExprKind::Ident(name.name), name.span))
+
+                Ok(mk(
+                    ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+                    name.span,
+                ))
             }
             _ if self.at_n(1, P::FatArrow) => self.parse_lambda(),
             _ => {
                 self.bump();
-                Ok(mk(ExprKind::Ident(name), span))
+                Ok(mk(ExprKind::Ident(name, crate::ast::AstId::fresh()), span))
             }
         }
     }
@@ -1254,8 +1258,8 @@ fn is_plain_value(operand: &Expr) -> bool {
         | ExprKind::Str(_)
         | ExprKind::Bool(_)
         | ExprKind::Null
-        | ExprKind::Ident(_) => true,
-        ExprKind::Member(base, _) | ExprKind::Index(base, _) => is_plain_value(base),
+        | ExprKind::Ident(..) => true,
+        ExprKind::Member(base, ..) | ExprKind::Index(base, _) => is_plain_value(base),
         ExprKind::Unary(_, value)
         | ExprKind::Cast {
             value, ..

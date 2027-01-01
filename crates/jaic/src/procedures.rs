@@ -79,7 +79,7 @@ impl Target {
                 }
             }
             ExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), left, right) => {
-                let (ExprKind::Ident(name), ExprKind::InferredMember(member)) =
+                let (ExprKind::Ident(name, _), ExprKind::InferredMember(member)) =
                     (&left.kind, &right.kind)
                 else {
                     return None;

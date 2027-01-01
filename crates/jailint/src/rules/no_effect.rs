@@ -75,7 +75,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         format!(" {}= ", op_text(*op)),
                     )],
                 ),
-                E::Ident(_) | E::Member(..)
+                E::Ident(..) | E::Member(..)
                     if !super::callee_procs(cx, e).is_empty()
                         || cx.ty(e).is_some_and(|t| {
                             matches!(cx.compiler.ty.types.kind(t), jaic::types::TypeKind::Proc(_))

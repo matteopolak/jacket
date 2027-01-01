@@ -109,7 +109,7 @@ fn collect(cx: &Cx, e: &Expr, vars: &mut Vec<EntityId>) -> bool {
         E::Int(..) | E::Float(..) | E::Bool(_) | E::Char(_) | E::InferredMember(_) | E::Null => {
             true
         }
-        E::Ident(_) => {
+        E::Ident(..) => {
             if cx.constant(e) {
                 return true;
             }
@@ -144,7 +144,7 @@ fn collect(cx: &Cx, e: &Expr, vars: &mut Vec<EntityId>) -> bool {
             true
         }
         // A member of a local struct (not through a pointer).
-        E::Member(base, _) => {
+        E::Member(base, ..) => {
             cx.ty(base).is_some_and(|t| {
                 matches!(types.kind(t), TypeKind::Struct(_) | TypeKind::Array { .. })
             }) && cx.ty(e).is_some_and(|t| {
@@ -208,7 +208,7 @@ fn modified(cx: &Cx, body: &jaic::ast::Stmt, vars: &[EntityId]) -> bool {
 
     walk_node(Node::Stmt(body), &mut stack, &mut |n, chain| {
         if let Node::Expr(e) = n
-            && let E::Ident(_) = e.kind
+            && let E::Ident(..) = e.kind
             && cx.entities(e.span).iter().any(|id| vars.contains(id))
             && place_use(e, chain) != PlaceUse::Read
         {
@@ -237,7 +237,7 @@ fn address_taken(cx: &Cx, stmts: &[jaic::ast::Stmt], vars: &[EntityId]) -> bool 
 
     walk(stmts, &mut |n, chain| {
         if let Node::Expr(e) = n
-            && let E::Ident(_) = e.kind
+            && let E::Ident(..) = e.kind
             && cx.entities(e.span).iter().any(|id| vars.contains(id))
             && place_use(e, chain) == PlaceUse::Address
         {

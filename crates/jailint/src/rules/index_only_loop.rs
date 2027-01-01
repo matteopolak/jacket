@@ -72,7 +72,7 @@ fn counted_array(f: &For) -> Option<(&Expr, &Expr, &Expr)> {
         return None;
     }
 
-    let E::Member(arr, member) = &count.kind else {
+    let E::Member(arr, member, _) = &count.kind else {
         return None;
     };
     (member.name.as_str() == "count" && is_path(arr)).then_some((&**arr, lo, hi))
@@ -205,7 +205,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
                 true
             }
             Node::Expr(e) => {
-                let E::Ident(name) = &e.kind else {
+                let E::Ident(name, _) = &e.kind else {
                     return true;
                 };
                 let inside = |list: &[jaic::source::Span]| {
@@ -491,10 +491,10 @@ fn is_struct(cx: &Cx, e: &Expr) -> bool {
 fn element_of(cx: &Cx, e: &Expr, arr: &Expr, var: Sym) -> bool {
     match &e.kind {
         E::Index(base, idx) => {
-            matches!(idx.kind, E::Ident(v) if v == var) && cx.same_tokens(base, arr)
+            matches!(idx.kind, E::Ident(v, _) if v == var) && cx.same_tokens(base, arr)
                 || element_of(cx, base, arr, var)
         }
-        E::Member(base, _) => !is_pointer(cx, base) && element_of(cx, base, arr, var),
+        E::Member(base, ..) => !is_pointer(cx, base) && element_of(cx, base, arr, var),
         _ => false,
     }
 }
@@ -532,7 +532,7 @@ fn element_access(
             ..
         })) => (*span, Replace::Address, true),
         Some(Node::Expr(Expr {
-            kind: E::Member(b, _),
+            kind: E::Member(b, ..),
             ..
         })) if b.span == index.span => {
             let behind_pointer = is_pointer(cx, index);
@@ -554,7 +554,7 @@ fn part_of_element(cx: &Cx, e: &Expr, chain: &[Node<'_>], arr: &Expr, var: Sym) 
     chain.iter().rev().any(|n| {
         matches!(n, Node::Expr(Expr { kind: E::Index(base, idx), .. })
             if base.span.start <= e.span.start && e.span.end <= base.span.end
-                && matches!(idx.kind, E::Ident(v) if v == var)
+                && matches!(idx.kind, E::Ident(v, _) if v == var)
                 && cx.same_tokens(base, arr))
     })
 }
@@ -576,7 +576,7 @@ fn array_use(e: &Expr, chain: &[Node<'_>], arr: &Expr) -> ArrayUse {
         match chain[i - 1] {
             Node::Expr(
                 p @ Expr {
-                    kind: E::Member(base, _),
+                    kind: E::Member(base, ..),
                     ..
                 },
             ) if base.span == cur.span => {
@@ -601,7 +601,7 @@ fn array_use(e: &Expr, chain: &[Node<'_>], arr: &Expr) -> ArrayUse {
     // `arr` itself: what is done with it?
     if let Some(Node::Expr(p)) = up.last() {
         match &p.kind {
-            E::Member(base, m) if base.span == cur.span => {
+            E::Member(base, m, _) if base.span == cur.span => {
                 let up2 = &up[..up.len() - 1];
 
                 return match (m.name.as_str(), place_use(p, up2)) {

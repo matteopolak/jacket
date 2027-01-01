@@ -81,7 +81,7 @@ impl Compiler {
             }
         } else {
             if !self.pr.local_consts.is_empty()
-                && let E::Ident(name) = &a.kind
+                && let E::Ident(name, _) = &a.kind
                 && let Some(&id) = self.lookup(scope, *name)?.first()
                 && matches!(
                     self.pr.local_consts.get(&id),
@@ -107,7 +107,7 @@ impl Compiler {
 
         // `*p` on an aggregate parameter gives the procedure its own copy of it; `*p.field`
         // points into the caller's value (see `Builder::param_copy`).
-        if let E::Ident(_) = &a.kind
+        if let E::Ident(..) = &a.kind
             && let Operand::Place {
                 addr, ..
             } = inner.clone().without_callable()

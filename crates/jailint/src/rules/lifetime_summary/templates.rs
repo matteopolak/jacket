@@ -31,7 +31,7 @@ pub(super) fn pushes_context(proc: &ProcLit) -> bool {
 fn context_target(expr: &Expr) -> bool {
     match &expr.kind {
         E::Context => true,
-        E::Member(base, _) | E::Index(base, _) | E::Unary(UnOp::Deref, base) => {
+        E::Member(base, ..) | E::Index(base, _) | E::Unary(UnOp::Deref, base) => {
             context_target(base)
         }
         _ => false,

@@ -95,8 +95,8 @@ impl Compiler {
         place: &ast::Expr,
     ) -> Result<bool> {
         match &place.kind {
-            E::Ident(_) => Ok(true),
-            E::Member(base, _) => self.names_constant_place(f, scope, base),
+            E::Ident(..) => Ok(true),
+            E::Member(base, ..) => self.names_constant_place(f, scope, base),
             E::Index(base, index) => {
                 if !self.names_constant_place(f, scope, base)? {
                     return Ok(false);
@@ -130,8 +130,8 @@ impl Compiler {
 /// The identifier a path of names (`a.b.c`), which only names storage, starts at.
 pub(super) fn path_root(expr: &ast::Expr) -> Option<&ast::Expr> {
     match &expr.kind {
-        E::Ident(_) => Some(expr),
-        E::Member(base, _) => path_root(base),
+        E::Ident(..) => Some(expr),
+        E::Member(base, ..) => path_root(base),
         _ => None,
     }
 }
@@ -144,7 +144,7 @@ pub(super) fn names_variable_path(expr: &ast::Expr) -> bool {
 fn names_context_path(expr: &ast::Expr) -> bool {
     match &expr.kind {
         E::Context => true,
-        E::Member(base, _) => names_context_path(base),
+        E::Member(base, ..) => names_context_path(base),
         _ => false,
     }
 }

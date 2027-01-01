@@ -58,7 +58,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let Some(e) = n.expr() else {
                 return true;
             };
-            let E::Member(base, member) = &e.kind else {
+            let E::Member(base, member, _) = &e.kind else {
                 return true;
             };
 
@@ -74,7 +74,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             };
             let then = match chain.last() {
                 Some(Node::Expr(Expr {
-                    kind: E::Member(of, field),
+                    kind: E::Member(of, field, _),
                     ..
                 })) if of.span == e.span => Some(field.name),
                 _ => None,
@@ -122,11 +122,11 @@ fn filled_by_caller(cx: &Cx, header: &jaic::ast::ProcHeader, base: &Expr) -> boo
 
     let mut root = base;
 
-    while let E::Member(inner, _) | E::Index(inner, _) | E::Unary(UnOp::Star, inner) = &root.kind {
+    while let E::Member(inner, ..) | E::Index(inner, _) | E::Unary(UnOp::Star, inner) = &root.kind {
         root = inner;
     }
 
-    let E::Ident(name) = &root.kind else {
+    let E::Ident(name, _) = &root.kind else {
         return false;
     };
 
@@ -164,7 +164,7 @@ fn union_member<'a>(cx: &Cx, base: &'a Expr, name: Sym) -> Option<Read<'a>> {
     let holder = struct_of(types, cx.ty(base)?)?;
     let union = find(types, holder, name, None, 0)??;
     let outer = match &base.kind {
-        E::Member(outer, field) if types.struct_info(holder).is_union => {
+        E::Member(outer, field, _) if types.struct_info(holder).is_union => {
             Some((&**outer, field.name))
         }
         _ => None,
@@ -365,8 +365,8 @@ fn checked_before(cx: &Cx, read: &Read, list: &[Stmt], at: u32) -> bool {
                 ..
             }) => {
                 let name = match &callee.kind {
-                    E::Ident(n) => Some(*n),
-                    E::Member(_, n) => Some(n.name),
+                    E::Ident(n, _) => Some(*n),
+                    E::Member(_, n, _) => Some(n.name),
                     _ => None,
                 };
 
@@ -418,7 +418,7 @@ fn mentions_tag(cx: &Cx, read: &Read, e: &Expr) -> bool {
         }
 
         if let Some(Expr {
-            kind: E::Member(q, f),
+            kind: E::Member(q, f, _),
             ..
         }) = n.expr()
             && super::pure(q)
@@ -430,7 +430,7 @@ fn mentions_tag(cx: &Cx, read: &Read, e: &Expr) -> bool {
             };
 
             found = (cx.same_tokens(q, read.base) && tag(f.name, None))
-                || matches!(&q.kind, E::Member(inner, m)
+                || matches!(&q.kind, E::Member(inner, m, _)
                     if cx.same_tokens(inner, read.base) && tag(m.name, Some(f.name)))
                 || read
                     .outer
@@ -454,7 +454,7 @@ fn checks_another_member(cx: &Cx, read: &Read, a: &Expr, b: &Expr) -> bool {
         (E::InferredMember(v), _) => (b, v.name),
         _ => return false,
     };
-    let E::Member(q, f) = &tag.kind else {
+    let E::Member(q, f, _) = &tag.kind else {
         return false;
     };
 
@@ -517,7 +517,7 @@ fn written_before(cx: &Cx, read: &Read, e: &Expr, body: &[Stmt]) -> bool {
                     lhs, ..
                 } => found = lhs.iter().any(|l| writes_into(cx, read, l)),
                 S::Decl(d) if d.value.is_some() => {
-                    found = matches!(&read.base.kind, E::Ident(name)
+                    found = matches!(&read.base.kind, E::Ident(name, _)
                         if d.names.iter().any(|n| n.name == *name));
                 }
                 _ => {}
@@ -545,7 +545,7 @@ fn writes_into(cx: &Cx, read: &Read, mut l: &Expr) -> bool {
         }
 
         match &l.kind {
-            E::Member(q, f) => {
+            E::Member(q, f, _) => {
                 if cx.same_tokens(q, read.base) {
                     return read.in_union(types, f.name);
                 }

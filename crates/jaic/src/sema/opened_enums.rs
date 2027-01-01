@@ -60,8 +60,12 @@ fn member_constants(decl: &ast::Decl) -> Option<Vec<Arc<ast::Decl>>> {
             .enum_member_names()?
             .into_iter()
             .map(|member| {
-                let enum_type = at(ast::ExprKind::Ident(owner), member.span);
-                let value = ast::ExprKind::Member(Box::new(enum_type), member);
+                let enum_type = at(
+                    ast::ExprKind::Ident(owner, crate::ast::AstId::fresh()),
+                    member.span,
+                );
+                let value =
+                    ast::ExprKind::Member(Box::new(enum_type), member, crate::ast::AstId::fresh());
 
                 constant(member, at(value, member.span))
             })

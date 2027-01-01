@@ -86,7 +86,7 @@ pub(in crate::rules) fn swaps_arguments(c: &Compiler, id: ProcId) -> bool {
 
 fn identifier(e: &Expr) -> Option<Sym> {
     match e.kind {
-        E::Ident(n) => Some(n),
+        E::Ident(n, _) => Some(n),
         _ => None,
     }
 }

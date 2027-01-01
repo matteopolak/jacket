@@ -160,7 +160,7 @@ impl Compiler {
             E::Unary(ast::UnOp::Star | ast::UnOp::Deref, inner) => {
                 return self.callable_expression_parameters_in(scope, Some(inner), visiting);
             }
-            E::Member(base, member) => {
+            E::Member(base, member, _) => {
                 if let Some(ty) = self.callable_source_type(scope, base)? {
                     return self.callable_member_parameters(
                         self.ty.types.pointee(ty).unwrap_or(ty),
@@ -169,7 +169,7 @@ impl Compiler {
                     );
                 }
             }
-            E::Ident(name) => {
+            E::Ident(name, _) => {
                 if let Found::Using(entry, member) = self.lookup_full(scope, *name)?
                     && let Some(ty) = entry.member_type()
                 {
@@ -244,7 +244,7 @@ impl Compiler {
             });
         }
 
-        if let E::Member(base, member) = &expression.kind
+        if let E::Member(base, member, _) = &expression.kind
             && let Some(ty) = self.callable_source_type(scope, base)?
         {
             return Ok(self
@@ -267,8 +267,8 @@ impl Compiler {
         expression: &ast::Expr,
     ) -> Result<Option<EntityId>> {
         let found = match &expression.kind {
-            E::Ident(name) => self.lookup_full(scope, *name)?,
-            E::Member(base, member) => {
+            E::Ident(name, _) => self.lookup_full(scope, *name)?,
+            E::Member(base, member, _) => {
                 let Some(entity) = self.callable_source_entity(scope, base)? else {
                     return Ok(None);
                 };

@@ -64,7 +64,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     for v in values {
                         let value = uncast(&v.value);
 
-                        if matches!(value.kind, E::Ident(_))
+                        if matches!(value.kind, E::Ident(_, _))
                             && cx.entities(value.span).contains(&var)
                         {
                             let (start, end) = cx.statement_removal(s.span);
@@ -120,7 +120,7 @@ fn deferred_free<'a>(cx: &'a Cx, s: &Stmt) -> Option<(EntityId, &'a str)> {
 
     let first = args.first()?;
 
-    if first.spread || first.context || !matches!(first.value.kind, E::Ident(_)) {
+    if first.spread || first.context || !matches!(first.value.kind, E::Ident(_, _)) {
         return None;
     }
 
@@ -133,7 +133,7 @@ fn changed(cx: &Cx, stmts: &[Stmt], var: EntityId) -> bool {
 
     walk(stmts, &mut |n, chain| {
         if let Node::Expr(e) = n
-            && matches!(e.kind, E::Ident(_))
+            && matches!(e.kind, E::Ident(_, _))
             && cx.entities(e.span).contains(&var)
             && matches!(place_use(e, chain), PlaceUse::Write | PlaceUse::Address)
         {

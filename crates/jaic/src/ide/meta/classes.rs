@@ -449,7 +449,7 @@ impl Compiler {
                     && decl.ty.is_none()
                     && decl.names.len() == 1
                     && decl.value.get().is_some_and(|v| {
-                        matches!(v.kind, ast::ExprKind::Ident(_) | ast::ExprKind::Member(..))
+                        matches!(v.kind, ast::ExprKind::Ident(_, _) | ast::ExprKind::Member(..))
                     })
         )
     }

@@ -90,7 +90,7 @@ fn counter(cx: &Cx, d: &Decl) -> Option<Sym> {
 fn is_increment(s: &Stmt, n: Sym) -> bool {
     matches!(&s.kind, S::Assign { op: AssignOp::Op(BinOp::Add), lhs, rhs }
         if lhs.len() == 1 && rhs.len() == 1
-            && matches!(lhs[0].kind, E::Ident(x) if x == n)
+            && matches!(lhs[0].kind, E::Ident(x, _) if x == n)
             && matches!(rhs[0].kind, E::Int(n, ..) if n.get() == 1))
 }
 
@@ -241,7 +241,7 @@ fn examine_block(cx: &Cx, p: &ProcSite, stmts: &[Stmt], block_end: u32, out: &mu
                     true
                 }
                 Node::Expr(e) => {
-                    if let E::Ident(x) = e.kind
+                    if let E::Ident(x, _) = e.kind
                         && x == name
                     {
                         let inside = rebinding

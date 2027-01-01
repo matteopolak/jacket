@@ -104,7 +104,7 @@ impl Exporter<'_> {
                     span,
                 );
             }
-            E::Ident(name) => return self.ident(*name, span),
+            E::Ident(name, _) => return self.ident(*name, span),
         };
 
         self.add(rec)
@@ -302,7 +302,7 @@ impl Exporter<'_> {
                 rec.int("operator_type", op).ptr("subexpression", a);
                 rec
             }
-            E::Member(base, name) => {
+            E::Member(base, name, _) => {
                 let (a, b) = (self.expr(base), self.member_ident(base, *name));
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
@@ -630,7 +630,7 @@ impl Exporter<'_> {
             E::Backtick(e) => {
                 let id = self.expr(e);
 
-                if matches!(e.kind, E::Ident(_))
+                if matches!(e.kind, E::Ident(_, _))
                     && let Some(rec) = self.r.get_mut(id)
                 {
                     rec.set("flags", Field::Item(Item::Int(0x40))); // HAS_SCOPE_MODIFIER

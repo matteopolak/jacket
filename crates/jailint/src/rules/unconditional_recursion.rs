@@ -86,8 +86,8 @@ fn names_call(e: &Expr, name: jaic::intern::Sym) -> bool {
     };
 
     match &callee.kind {
-        E::Ident(n) => *n == name,
-        E::Member(_, n) => n.name == name,
+        E::Ident(n, _) => *n == name,
+        E::Member(_, n, _) => n.name == name,
         _ => false,
     }
 }
@@ -244,7 +244,7 @@ fn calls(cx: &Cx, me: jaic::sema::ProcId, e: &Expr, at: &mut Option<Span>) -> bo
 fn is_me(cx: &Cx, me: jaic::sema::ProcId, callee: &Expr) -> bool {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
-        E::Member(_, name) => name.span,
+        E::Member(_, name, _) => name.span,
         _ => callee.span,
     };
 

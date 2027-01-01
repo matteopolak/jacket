@@ -417,10 +417,10 @@ impl Parser<'_> {
         for p in &mut header.params {
             if p.name.is_none()
                 && let Some(Expr {
-                    kind: ExprKind::Ident(name),
+                    kind: ExprKind::Ident(name, _),
                     span,
                     ..
-                }) = p.ty.take_if(|t| matches!(t.kind, ExprKind::Ident(_)))
+                }) = p.ty.take_if(|t| matches!(t.kind, ExprKind::Ident(_, _)))
             {
                 p.name = Some(crate::ast::Ident {
                     name,

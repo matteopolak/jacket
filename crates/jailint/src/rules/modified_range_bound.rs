@@ -87,7 +87,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 }
 
                 for target in lhs {
-                    if !matches!(target.kind, E::Ident(_)) {
+                    if !matches!(target.kind, E::Ident(_, _)) {
                         continue;
                     }
 
@@ -119,7 +119,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 /// Local variables named directly in a range end: `n` in `n - 1`, not `xs` in `xs.count`.
 fn named_locals<'a>(cx: &'a Cx, e: &Expr, out: &mut Vec<(EntityId, &'a str)>) {
     match &e.kind {
-        E::Ident(_) => {
+        E::Ident(..) => {
             if let [only] = &*cx.entities(e.span)
                 && matches!(cx.compiler.entity(*only).kind, EntityKind::Local { .. })
             {

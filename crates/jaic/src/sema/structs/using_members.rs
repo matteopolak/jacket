@@ -86,7 +86,7 @@ impl Compiler {
     pub fn using_target(&mut self, scope: ScopeId, value: &ast::Expr) -> Result<UsingEntry> {
         // `using global_var;` names a variable, which is not a constant but is a valid target.
         // Its type is all that matters, so it is not run to read its value.
-        if let E::Ident(name) = &value.kind
+        if let E::Ident(name, _) = &value.kind
             && let Some(&id) = self.lookup(scope, *name)?.first()
             && let EntityKind::Decl {
                 decl, ..
@@ -113,7 +113,7 @@ impl Compiler {
             }
             other => {
                 // `using global_var;`
-                if let E::Ident(name) = &value.kind {
+                if let E::Ident(name, _) = &value.kind {
                     let ids = self.lookup(scope, *name)?;
 
                     if let Some(&id) = ids.first()
@@ -132,7 +132,7 @@ impl Compiler {
                 }
 
                 // `using module.global_var;`
-                if let E::Member(base, member) = &value.kind
+                if let E::Member(base, member, _) = &value.kind
                     && let Operand::Module(m) = self.eval_const(scope, base, None)?
                     && let Found::Entities(ids) = self.module_member_lookup(m, member.name)?
                     && let Some(&id) = ids.first()
@@ -227,8 +227,8 @@ impl Compiler {
         expr: &ast::Expr,
     ) -> Result<(u64, TypeId)> {
         match &expr.kind {
-            E::Ident(name) => self.override_member(root, *name, expr.span),
-            E::Member(base, name) => {
+            E::Ident(name, _) => self.override_member(root, *name, expr.span),
+            E::Member(base, name, _) => {
                 let (offset, ty) = self.override_target(root, scope, base)?;
                 let (inner, ty) = self.override_member(ty, name.name, name.span)?;
 

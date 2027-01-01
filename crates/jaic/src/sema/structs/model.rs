@@ -67,8 +67,8 @@ impl MemberAlias {
 /// The names of a member path expression (`a.b.c`), or `None`.
 pub(super) fn member_path(e: &ast::Expr) -> Option<Vec<Sym>> {
     match &e.kind {
-        E::Ident(name) => Some(vec![*name]),
-        E::Member(base, field) => {
+        E::Ident(name, _) => Some(vec![*name]),
+        E::Member(base, field, _) => {
             let mut path = member_path(base)?;
 
             path.push(field.name);
@@ -81,7 +81,7 @@ pub(super) fn member_path(e: &ast::Expr) -> Option<Vec<Sym>> {
 /// The span of each name in a member path expression, in `member_path`'s order.
 pub(super) fn member_path_spans(e: &ast::Expr) -> Vec<Span> {
     match &e.kind {
-        E::Member(base, field) => {
+        E::Member(base, field, _) => {
             let mut spans = member_path_spans(base);
 
             spans.push(field.span);

@@ -33,7 +33,7 @@ impl Compiler {
     /// where it is binary128, else the x87 format.
     pub(super) fn jaic_type(&mut self, operand: Option<&ast::Expr>, span: Span) -> Result<TypeId> {
         let name = match operand.map(|e| &e.kind) {
-            Some(E::Ident(name)) => name.as_str(),
+            Some(E::Ident(name, _)) => name.as_str(),
             _ => {
                 return err(
                     Code::JaicTypeExpects,
@@ -120,7 +120,7 @@ impl Compiler {
         let Some(root) = super::constant_paths::path_root(expr) else {
             return Ok(false);
         };
-        let E::Ident(name) = &root.kind else {
+        let E::Ident(name, _) = &root.kind else {
             return Ok(false);
         };
 
@@ -139,7 +139,7 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
-        let E::Ident(name) = &expr.kind else {
+        let E::Ident(name, _) = &expr.kind else {
             return Ok(None);
         };
         let found = match self.lookup(scope, *name)?.as_slice() {
@@ -271,7 +271,7 @@ impl Compiler {
         procs: &[ProcId],
     ) -> Result<Option<ast::Expr>> {
         match &e.kind {
-            E::Ident(_) => self.bare_argument(scope, e, None, procs),
+            E::Ident(..) => self.bare_argument(scope, e, None, procs),
             E::Unary(ast::UnOp::BitNot, x) => {
                 let Some(x) = self.bare_flags_expr(scope, x, procs)? else {
                     return Ok(None);
@@ -325,7 +325,7 @@ impl Compiler {
             let header = self.proc(proc).lit.header.clone();
 
             for ty in header.params.iter().filter_map(|p| p.ty.as_ref()) {
-                if matches!(ty.kind, E::Ident(_) | E::Member(..)) {
+                if matches!(ty.kind, E::Ident(_, _) | E::Member(..)) {
                     // A name that is no type here is reported when the call is checked.
                     let _ = self.eval_type(scope, ty);
                 }
@@ -370,7 +370,7 @@ impl Compiler {
         wanted: Option<TypeId>,
         procs: &[ProcId],
     ) -> Result<Option<ast::Expr>> {
-        let E::Ident(name) = &e.kind else {
+        let E::Ident(name, _) = &e.kind else {
             return Ok(None);
         };
 
@@ -607,7 +607,7 @@ impl Compiler {
             E::Run {
                 ..
             } => self.ed.failed_run_type(expr.span),
-            E::Ident(name) if depth > 0 => {
+            E::Ident(name, _) if depth > 0 => {
                 let Ok(Found::Entities(ids)) = self.lookup_full(scope, *name) else {
                     return None;
                 };
@@ -629,7 +629,7 @@ impl Compiler {
                 let (decl, home) = (decl.clone(), entity.home);
                 self.failed_run_type(home, decl.value.get()?, depth - 1)
             }
-            E::Member(base, member) if depth > 0 => {
+            E::Member(base, member, _) if depth > 0 => {
                 let mut ty = self.failed_run_type(scope, base, depth - 1)?;
 
                 while let Some(p) = self.ty.types.pointee(ty) {
@@ -1077,7 +1077,7 @@ impl Compiler {
         base: &ast::Expr,
         member: &ast::Ident,
     ) -> Result<Option<Operand>> {
-        let E::Ident(name) = &base.kind else {
+        let E::Ident(name, _) = &base.kind else {
             return Ok(None);
         };
         let Ok(ids) = self.lookup(scope, *name) else {

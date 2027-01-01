@@ -351,7 +351,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
         self.span(&mut expr.span);
 
         match &mut expr.kind {
-            ExprKind::Ident(_)
+            ExprKind::Ident(..)
             | ExprKind::PolyVar {
                 ..
             } => {}
@@ -408,7 +408,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 self.expr(callee);
                 self.args(args);
             }
-            ExprKind::Member(base, member) => {
+            ExprKind::Member(base, member, _) => {
                 self.expr(base);
                 self.ident(member);
             }

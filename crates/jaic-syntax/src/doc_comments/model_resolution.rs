@@ -159,8 +159,8 @@ impl Reader<'_> {
             ExprKind::Call {
                 callee, ..
             } => self.value_is_type(file, callee, depth - 1),
-            ExprKind::Ident(name) if BUILTIN_TYPES.contains(&name.as_str()) => true,
-            ExprKind::Ident(_) | ExprKind::Member(..) => {
+            ExprKind::Ident(name, _) if BUILTIN_TYPES.contains(&name.as_str()) => true,
+            ExprKind::Ident(..) | ExprKind::Member(..) => {
                 let Some(parsed) = self.parsed(file) else {
                     return false;
                 };

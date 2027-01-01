@@ -17,7 +17,7 @@ pub(super) fn mentions(e: &Expr, name: Sym) -> bool {
     let mut found = false;
 
     walk_node(Node::Expr(e), &mut Vec::new(), &mut |n, _| {
-        found |= matches!(n, Node::Expr(x) if matches!(x.kind, E::Ident(i) if i == name));
+        found |= matches!(n, Node::Expr(x) if matches!(x.kind, E::Ident(i, _) if i == name));
         !found
     });
     found
@@ -29,7 +29,7 @@ pub(super) fn mentioned_in(stmts: &[Stmt], name: Sym) -> bool {
 
     walk(stmts, &mut |n, _| {
         if let Some(x) = n.expr()
-            && matches!(x.kind, E::Ident(i) if i == name)
+            && matches!(x.kind, E::Ident(i, _) if i == name)
         {
             found = true;
         }
@@ -55,7 +55,7 @@ pub(super) fn only(branch: &Stmt) -> Option<&Stmt> {
 /// Expressions that name a value a variable can hold and that do not depend on where they run.
 pub(super) fn hoistable(e: &Expr) -> bool {
     match &e.kind {
-        E::Ident(_)
+        E::Ident(..)
         | E::Int(..)
         | E::Float(..)
         | E::Str(_)
@@ -89,8 +89,8 @@ pub(super) fn hoistable(e: &Expr) -> bool {
 /// A name that reads as a type (`Vector3`, `Hash_Table`): a variable cannot hold it.
 pub(super) fn type_like(e: &Expr) -> bool {
     let name = match &e.kind {
-        E::Ident(n) => n.as_str(),
-        E::Member(_, n) => n.name.as_str(),
+        E::Ident(n, _) => n.as_str(),
+        E::Member(_, n, _) => n.name.as_str(),
         _ => return false,
     };
 
@@ -104,11 +104,11 @@ pub(super) fn suggest_name(e: &Expr) -> String {
         E::Call {
             callee, ..
         } => match &callee.kind {
-            E::Ident(n) => n.as_str(),
-            E::Member(_, n) => n.name.as_str(),
+            E::Ident(n, _) => n.as_str(),
+            E::Member(_, n, _) => n.name.as_str(),
             _ => "",
         },
-        E::Member(_, n) => n.name.as_str(),
+        E::Member(_, n, _) => n.name.as_str(),
         _ => "",
     };
     let name = name.strip_prefix("get_").unwrap_or(name);
@@ -141,7 +141,7 @@ pub(super) fn has_call(e: &Expr) -> bool {
 pub(super) fn atomic(e: &Expr) -> bool {
     matches!(
         e.kind,
-        E::Ident(_)
+        E::Ident(_, _)
             | E::Int(..)
             | E::Float(..)
             | E::Str(_)
@@ -163,7 +163,7 @@ pub(super) fn changes(parents: &[Node<'_>], x: &Expr) -> bool {
     for node in parents.iter().rev() {
         match node {
             Node::Expr(up) => match &up.kind {
-                E::Member(inner, _) | E::Index(inner, _) | E::Unary(UnOp::Deref, inner)
+                E::Member(inner, ..) | E::Index(inner, _) | E::Unary(UnOp::Deref, inner)
                     if inner.span == place =>
                 {
                     place = up.span;

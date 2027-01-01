@@ -213,7 +213,7 @@ fn uses_after(cx: &Cx, body: &Stmt, vars: &[EntityId], from: u32) -> bool {
 
     walk_node(Node::Stmt(body), &mut stack, &mut |n, _| {
         if let Some(e) = n.expr()
-            && matches!(e.kind, jaic::ast::ExprKind::Ident(_))
+            && matches!(e.kind, jaic::ast::ExprKind::Ident(_, _))
             && e.span.start >= from
             && cx.entities(e.span).iter().any(|x| vars.contains(x))
         {

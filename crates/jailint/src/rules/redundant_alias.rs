@@ -116,7 +116,7 @@ fn reads_first(next: &Stmt, name: Sym) -> bool {
         _ => None,
     };
 
-    matches!(value, Some(Expr { kind: E::Ident(n), .. }) if *n == name)
+    matches!(value, Some(Expr { kind: E::Ident(n, _), .. }) if *n == name)
 }
 
 struct Candidate<'a> {
@@ -211,7 +211,7 @@ fn local_types(cx: &Cx, ents: &[EntityId]) -> Option<Vec<TypeId>> {
 
 /// The use resolves to exactly the candidate's local.
 fn is_use(cx: &Cx, a: &Candidate, e: &Expr) -> bool {
-    let E::Ident(n) = e.kind else {
+    let E::Ident(n, _) = e.kind else {
         return false;
     };
 

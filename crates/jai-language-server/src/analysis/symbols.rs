@@ -375,8 +375,8 @@ impl Analysis {
 /// The name of the type a member is declared with: `Base`, or `Base` of `Base(float)`.
 fn base_type(ty: &jaic::ast::Expr) -> Option<jaic::intern::Sym> {
     match &ty.kind {
-        ExprKind::Ident(name) => Some(*name),
-        ExprKind::Member(_, name) => Some(name.name),
+        ExprKind::Ident(name, _) => Some(*name),
+        ExprKind::Member(_, name, _) => Some(name.name),
         ExprKind::Call {
             callee, ..
         } => base_type(callee),

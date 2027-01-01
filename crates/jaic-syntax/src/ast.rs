@@ -210,8 +210,8 @@ impl Expr {
     /// The `a.b.c` spelling of a name path, or `None` when the expression is anything else.
     pub fn path_string(&self) -> Option<String> {
         match &self.kind {
-            ExprKind::Ident(name) => Some(name.as_str().to_string()),
-            ExprKind::Member(base, member) => {
+            ExprKind::Ident(name, _) => Some(name.as_str().to_string()),
+            ExprKind::Member(base, member, _) => {
                 Some(format!("{}.{}", base.path_string()?, member.name.as_str()))
             }
             _ => None,
@@ -333,7 +333,8 @@ pub enum BakeKind {
 /// What an expression is. Types are expressions too, so type syntax (`*T`, `[] T`, `struct {}`,
 /// procedure headers) is here as well.
 pub enum ExprKind {
-    Ident(Sym),
+    /// A name, and which use of a name this is: kept by clones, as a call's is.
+    Ident(Sym, AstId),
     /// `$T` introduces a polymorphic variable; `$$x` is a baked argument
     /// (`baked` = true when `$$`).
     PolyVar {
@@ -374,7 +375,7 @@ pub enum ExprKind {
         value: Box<Expr>,
     },
     /// `a.b`
-    Member(Box<Expr>, Ident),
+    Member(Box<Expr>, Ident, AstId),
     /// `.FOO`: enum member whose type comes from context.
     InferredMember(Ident),
     Index(Box<Expr>, Box<Expr>),

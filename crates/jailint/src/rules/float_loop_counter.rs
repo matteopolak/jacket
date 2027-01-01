@@ -50,7 +50,7 @@ impl Rule for FloatLoopCounter {
         };
 
         for (counter, other) in [(a, b), (b, a)] {
-            let E::Ident(name) = counter.kind else {
+            let E::Ident(name, _) = counter.kind else {
                 continue;
             };
 
@@ -86,7 +86,7 @@ fn mentions(e: &Expr, name: Sym) -> bool {
 
     walk_node(Node::Expr(e), &mut stack, &mut |n, _| {
         if let Some(x) = n.expr()
-            && matches!(x.kind, E::Ident(i) if i == name)
+            && matches!(x.kind, E::Ident(i, _) if i == name)
         {
             found = true;
         }
@@ -109,14 +109,14 @@ fn steps(body: &jaic::ast::Stmt, name: Sym) -> bool {
                 rhs,
             } = &s.kind
             && let ([target], [value]) = (lhs.as_slice(), rhs.as_slice())
-            && matches!(target.kind, E::Ident(i) if i == name)
+            && matches!(target.kind, E::Ident(i, _) if i == name)
         {
             found |= match op {
                 AssignOp::Op(BinOp::Add | BinOp::Sub) => !mentions(value, name),
                 AssignOp::Assign => matches!(
                     &value.kind,
                     E::Binary(BinOp::Add | BinOp::Sub, l, r)
-                        if matches!(l.kind, E::Ident(i) if i == name) && !mentions(r, name)
+                        if matches!(l.kind, E::Ident(i, _) if i == name) && !mentions(r, name)
                 ),
                 AssignOp::Op(_) => false,
             };

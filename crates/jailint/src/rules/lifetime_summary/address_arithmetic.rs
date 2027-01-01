@@ -8,7 +8,7 @@ use super::{Def, Event, Procs, Resolver, Val, value};
 use crate::rules::lifetime_summary::Seen;
 
 fn identifier(e: &Expr, name: Sym) -> bool {
-    matches!(e.kind,E::Ident(n) if n==name)
+    matches!(e.kind,E::Ident(n, _) if n==name)
 }
 
 fn binary(e: &Expr, op: BinOp) -> Option<(&Expr, &Expr)> {

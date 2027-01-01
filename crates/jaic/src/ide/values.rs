@@ -127,7 +127,7 @@ impl IdeFacts {
         let info = ide.ainfo(expr.span)?;
         let flags = |e: &ast::Expr| ide.ainfo(e.span).map(|a| a.unsigned);
         let tighter = match &expr.kind {
-            E::Ident(_) => info.local.and_then(|l| n.narrowed(l)),
+            E::Ident(..) => info.local.and_then(|l| n.narrowed(l)),
             E::Binary(op, a, b) => {
                 let (x, y) = (self.eval(n, a)?, self.eval(n, b)?);
                 fold_binary(*op, (x, flags(a)?), (y, flags(b)?), &info)
@@ -192,7 +192,7 @@ impl IdeFacts {
         other: &ast::Expr,
         region: Span,
     ) {
-        let E::Ident(_) = side.kind else {
+        let E::Ident(..) = side.kind else {
             return;
         };
         let ide = self;
@@ -240,7 +240,7 @@ impl IdeFacts {
         case: &ast::Case,
         body: Span,
     ) {
-        let E::Ident(_) = value.kind else {
+        let E::Ident(..) = value.kind else {
             return;
         };
         let Some(local) = self.ainfo(value.span).and_then(|a| a.local) else {
@@ -346,7 +346,7 @@ impl Compiler {
         let child = |e: &ast::Expr| ide.ainfo(e.span).map(|a| (a.iv, a.unsigned));
 
         match &expr.kind {
-            E::Ident(_) => {
+            E::Ident(..) => {
                 info.local = ide
                     .last_entity
                     .filter(|(span, _)| *span == expr.span)
@@ -393,8 +393,8 @@ impl Compiler {
             &target.kind,
             self.ed.facts().and_then(|i| i.ainfo(target.span)),
         ) {
-            (E::Ident(_), Some(info)) => info.local,
-            (E::Ident(_), None) => self
+            (E::Ident(..), Some(info)) => info.local,
+            (E::Ident(..), None) => self
                 .ed
                 .facts()
                 .and_then(|i| i.last_entity)
@@ -423,7 +423,7 @@ impl Compiler {
                 root = inner;
             }
 
-            if let E::Ident(name) = &root.kind
+            if let E::Ident(name, _) = &root.kind
                 && let Ok(ids) = self.lookup(scope, *name)
             {
                 // Only a local is narrowed, and only its own body writes it.

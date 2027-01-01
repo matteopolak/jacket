@@ -279,7 +279,7 @@ impl Compiler {
                 && matches!(
                     decl.value.get().map(|v| &v.kind),
                     Some(
-                        ast::ExprKind::Ident(_)
+                        ast::ExprKind::Ident(_, _)
                             | ast::ExprKind::Member(..)
                             | ast::ExprKind::TypeDirective { .. }
                             | ast::ExprKind::ProcType(_)

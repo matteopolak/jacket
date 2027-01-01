@@ -75,8 +75,8 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     lhs,
                     rhs,
                 } => {
-                    let discard =
-                        lhs.len() == 1 && matches!(lhs[0].kind, E::Ident(n) if n.as_str() == "_");
+                    let discard = lhs.len() == 1
+                        && matches!(lhs[0].kind, E::Ident(n, _) if n.as_str() == "_");
 
                     if let [value] = rhs.as_slice()
                         && !discard

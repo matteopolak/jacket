@@ -86,7 +86,7 @@ impl Compiler {
         checked: Result<T>,
     ) -> Result<T> {
         checked.map_err(|mut error| {
-            if let E::Ident(name) = &value.kind
+            if let E::Ident(name, _) = &value.kind
                 && error.code == Code::UnknownIdentifier
                 && matches!(name.as_str(), "trunc" | "no_check")
             {
@@ -107,7 +107,7 @@ impl Compiler {
     /// The place `#location(target)` names: where the code of a `Code` value named by
     /// `target` was written, else where `target` itself is.
     fn location_span(&mut self, scope: ScopeId, target: &ast::Expr) -> crate::source::Span {
-        if matches!(target.kind, E::Ident(_))
+        if matches!(target.kind, E::Ident(_, _))
             && let Ok(Operand::Const {
                 value: Value::Code(code),
                 ..
@@ -196,7 +196,7 @@ impl Compiler {
 
         // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
         let member = match (&expr.kind, expected) {
-            (E::Ident(_), Some(t)) => self.bare_member_expr(scope, expr, Some(t))?,
+            (E::Ident(..), Some(t)) => self.bare_member_expr(scope, expr, Some(t))?,
             _ => None,
         };
         let expr = member.as_ref().unwrap_or(expr);
@@ -206,7 +206,7 @@ impl Compiler {
         let metadata_base = f.lifetime_metadata_base;
 
         if nonuses.is_some()
-            && let E::Member(base, _) = &expr.kind
+            && let E::Member(base, ..) = &expr.kind
         {
             f.lifetime_metadata_base = Some(base.span);
         }
@@ -389,7 +389,7 @@ impl Compiler {
         let span = expr.span;
 
         match &expr.kind {
-            E::Ident(name) => self.check_ident(f, scope, *name, span),
+            E::Ident(name, _) => self.check_ident(f, scope, *name, span),
             E::PolyVar {
                 name, ..
             } => self.check_ident(f, scope, *name, span),
@@ -554,7 +554,7 @@ impl Compiler {
             E::Call {
                 ..
             } => self.check_call_expr(f, scope, expr, expected),
-            E::Member(base, member) => {
+            E::Member(base, member, _) => {
                 let is_base = self.pr.member_base.take_if(|s| *s == expr.span).is_some();
 
                 if let Some(op) = self.enclosing_local_constant(f, scope, base, member)? {
@@ -563,7 +563,7 @@ impl Compiler {
 
                 if !self.pr.const_macro_params.is_empty()
                     && member.name.as_str() == "count"
-                    && let E::Ident(name) = &base.kind
+                    && let E::Ident(name, _) = &base.kind
                     && let Some(&id) = self.lookup(scope, *name)?.first()
                     && let Some((Value::String(s), _)) = self.pr.const_macro_params.get(&id)
                 {
@@ -1097,7 +1097,7 @@ impl Compiler {
                     None => Ok(()),
                 };
                 let exists = other_checked.is_ok()
-                    && if let E::Ident(name) = &e.kind {
+                    && if let E::Ident(name, _) = &e.kind {
                         let found = !self.lookup(scope, *name)?.is_empty();
 
                         // A metaprogram may still add the name: the `#if` waits for it.

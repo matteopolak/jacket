@@ -259,8 +259,8 @@ impl Compiler {
             && matches!(self.ty.types.kind(*t), TypeKind::Struct(_))
         {
             let name = match &callee.kind {
-                ast::ExprKind::Ident(_) => Some(callee.span),
-                ast::ExprKind::Member(_, name) => Some(name.span),
+                ast::ExprKind::Ident(..) => Some(callee.span),
+                ast::ExprKind::Member(_, name, _) => Some(name.span),
                 _ => None,
             };
 
@@ -275,9 +275,9 @@ impl Compiler {
 
         let mut alias = None;
         let (span, what) = match &expr.kind {
-            ast::ExprKind::Ident(_) | ast::ExprKind::Member(..) => {
+            ast::ExprKind::Ident(..) | ast::ExprKind::Member(..) => {
                 let (span, qualified_member) = match &expr.kind {
-                    ast::ExprKind::Member(_, name) => (name.span, Some(name.name)),
+                    ast::ExprKind::Member(_, name, _) => (name.span, Some(name.name)),
                     _ => (expr.span, None),
                 };
                 // Failed expressions can leave scratch state behind. Only consume

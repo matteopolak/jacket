@@ -73,7 +73,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let a_text = cx.whole_src(a).trim();
             let float_a = match a.kind {
                 E::Int(..) => format!("{a_text}.0"),
-                E::Ident(_)
+                E::Ident(..)
                 | E::Member(..)
                 | E::Index(..)
                 | E::Call {

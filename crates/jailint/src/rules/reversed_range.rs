@@ -95,7 +95,7 @@ impl Rule for ReversedRange {
 /// `xs.count`, `xs.count - 1`.
 fn counts(e: &jaic::ast::Expr) -> bool {
     match &e.kind {
-        E::Member(_, m) => m.name.as_str() == "count",
+        E::Member(_, m, _) => m.name.as_str() == "count",
         E::Binary(jaic::ast::BinOp::Sub, a, b) => counts(a) && int_literal(b).is_some(),
         _ => false,
     }

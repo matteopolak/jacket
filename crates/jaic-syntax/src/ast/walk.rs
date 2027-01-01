@@ -163,7 +163,7 @@ fn edge_children(node: Node<'_>) -> (Option<Node<'_>>, Option<Node<'_>>) {
             } => {
                 return (Some(Node::Expr(a)), Some(Node::Expr(b)));
             }
-            E::Unary(_, a) | E::Member(a, _) | E::Backtick(a) | E::ProcedureOfCall(a) => {
+            E::Unary(_, a) | E::Member(a, ..) | E::Backtick(a) | E::ProcedureOfCall(a) => {
                 return (Some(Node::Expr(a)), Some(Node::Expr(a)));
             }
             E::Call {
@@ -188,7 +188,7 @@ fn edge_children(node: Node<'_>) -> (Option<Node<'_>>, Option<Node<'_>>) {
             | E::Bool(_)
             | E::Null
             | E::Context
-            | E::Ident(_) => return (None, None),
+            | E::Ident(..) => return (None, None),
             _ => {}
         }
     }
@@ -431,7 +431,7 @@ fn expr_children<'a>(x: &'a Expr, out: &mut impl FnMut(Node<'a>)) {
             e(a);
             e(b);
         }
-        E::Unary(_, a) | E::Member(a, _) | E::Backtick(a) | E::ProcedureOfCall(a) => e(a),
+        E::Unary(_, a) | E::Member(a, ..) | E::Backtick(a) | E::ProcedureOfCall(a) => e(a),
         E::Bytes(a) => e(a),
         E::Exists(a, other) => {
             e(a);

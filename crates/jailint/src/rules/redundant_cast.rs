@@ -145,7 +145,7 @@ fn same(a: &str, b: &str) -> bool {
 /// How the type of `value` is written where it is declared.
 fn spelling(cx: &Cx, value: &Expr, spelled: &HashMap<Span, String>) -> Option<String> {
     match &value.kind {
-        E::Ident(_) => {
+        E::Ident(..) => {
             let ents = cx.entities(value.span);
             let first = *ents.first()?;
             let span = cx.compiler.entity(first).span;

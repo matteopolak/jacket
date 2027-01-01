@@ -244,7 +244,7 @@ fn foreign_variable(decl: &Decl) -> Option<StubForeign> {
         ty = inner;
     }
 
-    let ExprKind::Ident(name) = ty.kind else {
+    let ExprKind::Ident(name, _) = ty.kind else {
         return None;
     };
 
@@ -325,7 +325,7 @@ impl StubForeign {
     fn type_expr(&self, file: FileId) -> Expr {
         let name = self.ty.ident(file);
         let mut ty = Expr {
-            kind: ExprKind::Ident(name.name),
+            kind: ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
             span: name.span,
             parens: None,
         };

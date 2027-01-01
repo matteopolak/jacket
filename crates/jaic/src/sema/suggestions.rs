@@ -106,7 +106,7 @@ fn mentions_os(cond: &Expr) -> bool {
 
 fn mentions(cond: &Expr, names: &[&str]) -> bool {
     match &cond.kind {
-        ExprKind::Ident(name) => names.contains(&name.as_str()),
+        ExprKind::Ident(name, _) => names.contains(&name.as_str()),
         ExprKind::Binary(_, a, b) => mentions(a, names) || mentions(b, names),
         ExprKind::Unary(_, a) => mentions(a, names),
         _ => false,
@@ -860,10 +860,10 @@ impl Compiler {
         expr: &Expr,
         d: Diagnostic,
     ) -> Diagnostic {
-        let ExprKind::Member(base, member) = &expr.kind else {
+        let ExprKind::Member(base, member, _) = &expr.kind else {
             return d;
         };
-        let ExprKind::Ident(it) = base.kind else {
+        let ExprKind::Ident(it, _) = base.kind else {
             return d;
         };
 

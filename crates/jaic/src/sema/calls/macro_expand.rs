@@ -177,7 +177,7 @@ impl Compiler {
                 // `Code` variable passes its value.
                 let mut runtime_code = false;
                 let named = match &expr.kind {
-                    E::Ident(_) | E::Member(..) => {
+                    E::Ident(..) | E::Member(..) => {
                         match self.check_expr_no_emit(args[*a].scope, &expr) {
                             Ok(Operand::Const {
                                 value: Value::Code(code),

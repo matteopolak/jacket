@@ -86,7 +86,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                             && let Some(first) = args.first()
                             && !first.spread
                             && let E::Unary(UnOp::Star, target) = &first.value.kind
-                            && let E::Ident(name) = &target.kind
+                            && let E::Ident(name, _) = &target.kind
                             && let Some(var) = single(&cx.entities(target.span))
                             && declared_in(cx, var, p.body)
                             && !opened.iter().any(|o| o.var == var)
@@ -181,7 +181,7 @@ fn left_open(cx: &Cx, body: &Block, o: &Opened) -> bool {
             return true;
         };
 
-        if matches!(e.kind, E::Ident(sym) if sym == o.name) && e.span.start >= o.after {
+        if matches!(e.kind, E::Ident(sym, _) if sym == o.name) && e.span.start >= o.after {
             seen += 1;
 
             if cx.entities(e.span).contains(&o.var) && !quiet(cx, e, chain) {
@@ -209,7 +209,7 @@ fn quiet(cx: &Cx, e: &Expr, chain: &[Node<'_>]) -> bool {
         };
 
         match &p.kind {
-            E::Member(base, _) | E::Index(base, _) if base.span == cur.span => projected = true,
+            E::Member(base, ..) | E::Index(base, _) if base.span == cur.span => projected = true,
             E::Unary(UnOp::Deref | UnOp::Star, inner) if inner.span == cur.span => {}
             _ => break,
         }

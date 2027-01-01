@@ -140,7 +140,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
 /// `base[var]`: the base.
 fn indexed_by(e: &Expr, var: Sym) -> Option<&Expr> {
     match &e.kind {
-        E::Index(base, index) if matches!(index.kind, E::Ident(n) if n == var) => Some(base),
+        E::Index(base, index) if matches!(index.kind, E::Ident(n, _) if n == var) => Some(base),
         _ => None,
     }
 }

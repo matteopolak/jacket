@@ -142,8 +142,8 @@ pub(super) fn pure(e: &Expr) -> bool {
         | E::Null
         | E::Uninit
         | E::Char(_)
-        | E::Ident(_) => true,
-        E::Member(base, _) => pure(base),
+        | E::Ident(..) => true,
+        E::Member(base, ..) => pure(base),
         E::Unary(_, a) => pure(a),
         E::Binary(_, a, b) => pure(a) && pure(b),
         E::StructLit {

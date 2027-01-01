@@ -327,7 +327,7 @@ impl Exporter<'_> {
     /// The procedures the name `callee` stands for, when it is a plain name that no local
     /// variable shadows: more than one when the name is an overload set.
     fn call_candidates(&mut self, callee: &ast::Expr) -> Vec<ProcId> {
-        let ast::ExprKind::Ident(name) = &callee.kind else {
+        let ast::ExprKind::Ident(name, _) = &callee.kind else {
             return Vec::new();
         };
         let name = *name;

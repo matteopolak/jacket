@@ -68,7 +68,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
             for v in sw.cases.iter().flat_map(|c| &c.values) {
                 match &v.kind {
-                    E::InferredMember(m) | E::Member(_, m) => {
+                    E::InferredMember(m) | E::Member(_, m, _) => {
                         listed.insert(m.name);
                     }
                     _ => return true,

@@ -47,7 +47,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 return true;
             }
 
-            let E::Member(array, member) = &last.value.kind else {
+            let E::Member(array, member, _) = &last.value.kind else {
                 return true;
             };
 
@@ -56,7 +56,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             }
 
             let data_passed = rest.iter().any(|a| {
-                matches!(&uncast(&a.value).kind, E::Member(base, m)
+                matches!(&uncast(&a.value).kind, E::Member(base, m, _)
                     if m.name.as_str() == "data" && cx.same_tokens(base, array))
             });
 

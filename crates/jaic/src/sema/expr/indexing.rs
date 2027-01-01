@@ -163,7 +163,7 @@ impl Compiler {
 
                 self.index_operand(f, scope, base_op, index_op, index.span, target.span)
             }
-            ast::ExprKind::Member(base, member)
+            ast::ExprKind::Member(base, member, _)
                 if self.spine_indexes_through_pointer(scope, base)? =>
             {
                 let base_op = self.check_target(f, scope, base)?;
@@ -196,7 +196,7 @@ impl Compiler {
         match &target.kind {
             ast::ExprKind::Index(base, _) => Ok(self.pointer_index_reachable_from(scope, base)?
                 || self.spine_indexes_through_pointer(scope, base)?),
-            ast::ExprKind::Member(base, _) => self.spine_indexes_through_pointer(scope, base),
+            ast::ExprKind::Member(base, ..) => self.spine_indexes_through_pointer(scope, base),
             _ => Ok(false),
         }
     }

@@ -618,7 +618,7 @@ impl Compiler {
 
         let named = matches!(
             callee.kind,
-            ast::ExprKind::Ident(_) | ast::ExprKind::Member(..)
+            ast::ExprKind::Ident(_, _) | ast::ExprKind::Member(..)
         );
         let procs = match named.then(|| self.check_expr(f, scope, callee, None)) {
             Some(checked) => match checked? {
@@ -641,7 +641,10 @@ impl Compiler {
             .iter()
             .filter_map(|p| {
                 let name = p.name?;
-                let mut value = ast::Expr::new(ast::ExprKind::Ident(name.name), at);
+                let mut value = ast::Expr::new(
+                    ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+                    at,
+                );
                 let pointer = p
                     .ty
                     .as_ref()

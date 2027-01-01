@@ -218,7 +218,7 @@ fn collect(
     out: &mut BTreeSet<String>,
 ) {
     match &expr.kind {
-        ExprKind::Ident(_) | ExprKind::Member(..) if is_type => {
+        ExprKind::Ident(..) | ExprKind::Member(..) if is_type => {
             let name = source[expr.span.start as usize..expr.span.end as usize].trim();
             let root = name.split('.').next().unwrap_or(name);
 
@@ -307,7 +307,7 @@ fn collect(
             callee,
             args,
             ..
-        } if matches!(&callee.kind, ExprKind::Ident(n) if n.as_str() == "type_of") => {
+        } if matches!(&callee.kind, ExprKind::Ident(n, _) if n.as_str() == "type_of") => {
             for arg in args {
                 collect(&arg.value, false, source, scope, out);
             }

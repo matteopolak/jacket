@@ -176,7 +176,7 @@ impl Cx<'_> {
     /// `place` and what it is a part of: `a.b[i]`, then `a.b`, then `a`.
     fn place_bases<'e>(&self, place: &'e Expr) -> impl Iterator<Item = &'e Expr> {
         std::iter::successors(Some(place), |p| match &p.kind {
-            E::Member(base, _) | E::Index(base, _) | E::Unary(UnOp::Deref, base) => Some(base),
+            E::Member(base, ..) | E::Index(base, _) | E::Unary(UnOp::Deref, base) => Some(base),
             _ => None,
         })
     }
@@ -238,7 +238,7 @@ impl Cx<'_> {
             } => Some(self.takes_its_type(a)?.and(self.takes_its_type(b)?)),
             // Not a local of this code: an untyped constant takes its type from its place,
             // and writing that type is right for anything else the name may be.
-            E::Ident(_) if self.variable_type(e).is_none() => Some(Literal::Name),
+            E::Ident(..) if self.variable_type(e).is_none() => Some(Literal::Name),
             _ => None,
         }
     }
@@ -333,7 +333,7 @@ impl Cx<'_> {
 
     /// The type of the variable or parameter `e` names.
     fn variable_type(&self, e: &Expr) -> Option<String> {
-        if !matches!(e.kind, E::Ident(_)) {
+        if !matches!(e.kind, E::Ident(_, _)) {
             return None;
         }
 
@@ -536,7 +536,7 @@ impl Cx<'_> {
             };
             let at = self.ex(x);
 
-            if !matches!(x.kind, E::Ident(n) if n == name.name) || !uses.contains(&at) {
+            if !matches!(x.kind, E::Ident(n, _) if n == name.name) || !uses.contains(&at) {
                 return true;
             }
 
@@ -618,7 +618,7 @@ impl Cx<'_> {
 
         walk_node(Node::Expr(value), &mut Vec::new(), &mut |n, _| {
             match n.expr().map(|x| &x.kind) {
-                Some(E::Ident(name)) => names.push(*name),
+                Some(E::Ident(name, _)) => names.push(*name),
                 Some(E::Member(..) | E::Index(..) | E::Unary(UnOp::Deref, _)) => memory = true,
                 _ => {}
             }
@@ -725,7 +725,7 @@ impl Cx<'_> {
                             differs |= ordered
                                 || lhs.iter().any(|l| {
                                     root(l).is_some_and(|r| reads.contains(&r))
-                                        || (shared && !matches!(l.kind, E::Ident(_)))
+                                        || (shared && !matches!(l.kind, E::Ident(_, _)))
                                 });
                         }
                         // A loop declares its iterator and index, `it` and `it_index`

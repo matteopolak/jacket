@@ -216,7 +216,7 @@ impl Compiler {
             return d;
         };
         let name = match &count.kind {
-            E::Ident(n) => *n,
+            E::Ident(n, _) => *n,
             E::PolyVar {
                 name, ..
             } => *name,
