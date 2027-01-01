@@ -35,6 +35,7 @@ fn main() {
         "object_write" => jai_fuzz_harness::object_write,
         "program_memory" => jai_fuzz_harness::program_memory,
         "metaprogram" => jai_fuzz_harness::metaprogram,
+        "introspection" => jai_fuzz_harness::introspection,
         "jaifmt" => jai_fuzz_harness::jaifmt,
         "show_meta" => |data: &[u8]| print!("{}", jai_fuzz_harness::metaprogram_source(data)),
         "show" => |data: &[u8]| print!("{}", jai_fuzz_harness::generate::program(data)),

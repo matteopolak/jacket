@@ -16,7 +16,7 @@
     }
   },
   "areas": {
-    "jaic": {"targets": ["lexer", "parser", "check", "interp", "generated", "metaprogram", "program_memory", "windows_imports"]},
+    "jaic": {"targets": ["lexer", "parser", "check", "interp", "generated", "metaprogram", "introspection", "program_memory", "windows_imports"]},
     "jaic-syntax": {"targets": ["lexer", "parser", "jaifmt"]},
     "jaic-native": {"targets": ["codeview"]},
     "jaic-direct": {"targets": ["direct_alloc", "codec"]},

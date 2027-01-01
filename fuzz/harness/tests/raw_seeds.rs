@@ -31,3 +31,8 @@ fn program_memory() {
 fn dap() {
     run_seeds("dap", jai_fuzz_harness::dap);
 }
+
+#[test]
+fn introspection() {
+    run_seeds("introspection", jai_fuzz_harness::introspection);
+}
