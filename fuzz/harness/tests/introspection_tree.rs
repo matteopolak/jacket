@@ -404,3 +404,17 @@ fn metaprograms_that_act_get_what_they_asked_for() {
         assert!(differences.found.is_empty(), "{:?}", differences.found);
     }
 }
+
+#[test]
+fn a_name_in_a_macro_that_is_never_expanded_names_its_declaration() {
+    let source = compile("m :: (code: Code) #expand {\n    #insert code;\n}\nmain :: () {}\n");
+    let records = &source.export.records;
+    let name = source.node(RecordTag::CodeIdent, "code;");
+
+    assert_ne!(
+        child(records, name, "resolved_declaration"),
+        0,
+        "{}",
+        source.text
+    );
+}
