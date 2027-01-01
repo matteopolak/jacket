@@ -10,6 +10,7 @@ use crate::sema::code_export::Expression;
 use crate::sema::err_help;
 use crate::sema::lower::Origin;
 use crate::sema::scope;
+use crate::sema::typed::TypedCall;
 
 impl Compiler {
     pub(super) fn check_builtin(
@@ -970,6 +971,7 @@ impl Compiler {
                 }),
                 span,
                 scope,
+                written: None,
             })
             .collect();
 
@@ -988,6 +990,7 @@ impl Compiler {
         let E::Call {
             callee,
             args,
+            id,
             ..
         } = &call.kind
         else {
@@ -1022,6 +1025,16 @@ impl Compiler {
 
         if !best.is_empty() {
             let (chosen, _) = self.choose_candidate(best, &call_args, call.span, scope)?;
+
+            if let Some(place) = self.typed_place(f, scope) {
+                let typed = TypedCall {
+                    callee: chosen.proc,
+                    args: self.sorted_args(&chosen, &call_args, call.span)?,
+                    expansion: None,
+                };
+
+                self.meta.typed.record_call(place, *id, typed, f.type_only);
+            }
 
             return Ok(Operand::Procs(vec![chosen.proc]));
         }

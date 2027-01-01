@@ -347,6 +347,7 @@ impl Compiler {
                             value: default,
                         }],
                         hint: ast::CallHint::None,
+                        id: crate::ast::AstId::fresh(),
                     },
                     span,
                     parens: None,

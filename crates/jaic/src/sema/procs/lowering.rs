@@ -7,6 +7,7 @@ use crate::sema::HashSet;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
 use crate::sema::scope::{EntityKind, ScopeId, ScopeKind, UsingEntry};
+use crate::sema::typed::Unit;
 use crate::sema::unit_cache::BodySlot;
 use crate::sema::{
     Arc, Compiler, Diagnostic, ProcId, Result, Span, Sym, TypeId, Value, ast, err, ir,
@@ -97,6 +98,7 @@ impl Compiler {
 
         self.diag.dependencies.begin_body(id);
         self.meta.export.expression_types.remove(&id);
+        self.meta.typed.remove(Unit::Body(id));
 
         if self.proc(id).body_state == BodyState::Deferred {
             self.pr.promoted_bodies += 1;
@@ -160,6 +162,7 @@ impl Compiler {
 
         if result.is_err() {
             self.meta.export.expression_types.remove(&id);
+            self.meta.typed.remove(Unit::Body(id));
             self.discard_attempt_procs(made);
         }
 
@@ -1104,6 +1107,7 @@ impl Compiler {
             },
         );
         self.pr.procs[id.0 as usize].instances.insert(key, inst);
+        self.note_nested_proc(inst, parent);
         self.ide_note_tried_instance(inst);
 
         if signature_only {

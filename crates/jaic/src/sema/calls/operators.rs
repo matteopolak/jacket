@@ -2,8 +2,8 @@
 
 use super::lenient::Rewrite;
 use super::{
-    CallArg, Compiler, Diagnostic, FnCtx, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId,
-    TypeKind, Value, ast, err, ir, scope,
+    CallArg, CallSite, Compiler, Diagnostic, FnCtx, Operand, ProcId, Result, ScopeId, Span, Sym,
+    TypeId, TypeKind, Value, ast, err, ir, scope,
 };
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
@@ -32,6 +32,7 @@ pub(super) fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
         op: Some(op.clone()),
         span,
         scope,
+        written: None,
     }
 }
 
@@ -472,6 +473,7 @@ impl Compiler {
             op: None,
             span: literal.span,
             scope,
+            written: None,
         };
         let checked = operand_arg(scope, span, &probe);
         let args = if literal_first {
@@ -524,7 +526,7 @@ impl Compiler {
             let first = attempts.into_iter().next().expect("attempts is not empty");
 
             return self
-                .call_procs(f, scope, &first.procs, first.args, None, span)
+                .call_procs(f, scope, &first.procs, first.args, CallSite::made_up(span))
                 .map(|_| None);
         }
 
@@ -673,7 +675,7 @@ impl Compiler {
 
             let (chosen, _) = self.choose_candidate(best, &attempt.args, span, scope)?;
             let proc = chosen.proc;
-            let r = match self.emit_call(f, scope, chosen, attempt.args, span) {
+            let r = match self.emit_call(f, scope, chosen, attempt.args, CallSite::made_up(span)) {
                 Ok(r) => r,
                 Err(e) => {
                     emit_failure.get_or_insert(e);
@@ -790,7 +792,7 @@ impl Compiler {
         let (chosen, _) = self.choose_candidate(best, &args, span, scope)?;
 
         self.ide_note_operator_home(scope, span, chosen.proc);
-        self.emit_call(f, scope, chosen, args, span)
+        self.emit_call(f, scope, chosen, args, CallSite::made_up(span))
     }
 
     /// Calls the overload of the unary operator `op` for a struct `operand`. Returns `Ok(None)` when `operand` is not a struct, when `op` is not `-`, `!` or `~`, or when `!` has no overload.
@@ -899,6 +901,7 @@ impl Compiler {
                 op: Some(base.clone()),
                 span,
                 scope,
+                written: None,
             },
             CallArg {
                 name: None,
@@ -907,6 +910,7 @@ impl Compiler {
                 op: Some(index.clone()),
                 span,
                 scope,
+                written: None,
             },
         ];
         let r = self.call_operator_procs(f, scope, &procs, args, span)?;

@@ -329,18 +329,21 @@ impl Exporter<'_> {
                 callee,
                 args,
                 hint,
+                id,
             } => {
                 // `f(x ,, allocator = a)`: what follows `,,` changes the context for the call
                 // and is no argument of the procedure.
                 let (changes, plain): (Vec<_>, Vec<_>) =
                     args.iter().cloned().partition(|arg| arg.context);
-                let resolved = self
-                    .resolve_call(callee, plain.len())
-                    .map(|p| self.instance_called_at(p, span));
+                let typed = self.typed_call(*id);
+                let resolved = match &typed {
+                    Some((_, call)) => Some(call.callee),
+                    None => self.sole_callee(callee),
+                };
                 let overloads = self.call_overloads(callee);
                 let callee = self.expr(callee);
-                let (unsorted, sorted) = self.args(&plain);
-                let sorted = self.sort_arguments(resolved, &plain, sorted, span);
+                let (unsorted, written) = self.args(&plain);
+                let sorted = self.sorted_arguments(typed.as_ref(), &written, span);
                 let change_values: Vec<i64> = changes.iter().map(|a| self.expr(&a.value)).collect();
                 let change_names = changes
                     .iter()
@@ -380,7 +383,9 @@ impl Exporter<'_> {
                     rec.ptr("resolved_procedure_expression", header);
 
                     if self.c.as_deref().is_some_and(|c| c.proc(p).is_macro) {
-                        let block = self.macro_expansion_block(p, header, &plain, &sorted);
+                        let expansion = typed.as_ref().and_then(|(_, call)| call.expansion);
+                        let block =
+                            self.macro_expansion_block(p, header, &plain, &written, expansion);
 
                         rec.ptr("macro_expansion_block", block);
                     }
@@ -718,6 +723,8 @@ impl Exporter<'_> {
                         callee: callee.clone(),
                         args: args.clone(),
                         hint: ast::CallHint::None,
+                        // Nothing records a `#bake`, which takes one procedure only.
+                        id: ast::AstId::fresh(),
                     },
                     span,
                     parens: None,

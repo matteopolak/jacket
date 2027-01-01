@@ -218,6 +218,7 @@ mod symbolic;
 mod temporary;
 mod trap_report;
 mod type_state;
+mod typed;
 mod typeinfo;
 pub mod unit_cache;
 pub(crate) mod using;
@@ -526,9 +527,10 @@ pub struct Options {
     /// written (`Compiler::name_functions_without_positions`): for a build that keeps objects
     /// from one edit to the next.
     pub names_without_positions: bool,
-    /// Record the type of every checked expression, for a caller that exports typed code
-    /// itself (`export_typechecked`). Without it the types are recorded only when the build's
-    /// sources can ask for them (`SourceMap::may_export_typed_code`).
+    /// Record what checking learns about expressions (their types, the procedure each call
+    /// runs), for a caller that exports typed code itself (`export_typechecked`). Without it
+    /// that is recorded only when the build's sources can ask for it
+    /// (`SourceMap::may_export_typed_code`).
     pub keep_expression_types: bool,
 }
 

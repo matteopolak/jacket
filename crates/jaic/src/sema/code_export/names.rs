@@ -4,6 +4,7 @@ use super::constants::{inst_flags, node};
 use super::procs::procedure_flags;
 use crate::records::{Field, FieldRef, Item, RecordTag};
 use crate::sema::scope::{EntityId, EntityKind, Resolved};
+use crate::sema::typed::{Place, TypedCall};
 use crate::sema::{ProcId, Span, Sym, TypeId, Value, ast, procs};
 
 impl Exporter<'_> {
@@ -295,28 +296,6 @@ impl Exporter<'_> {
         id
     }
 
-    /// For a call at `span` resolved to polymorphic `p`: the instance the call made, if
-    /// the compiler recorded one, else `p`.
-    pub(super) fn instance_called_at(&self, p: ProcId, span: Span) -> ProcId {
-        let Some(c) = self.c.as_deref() else {
-            return p;
-        };
-
-        if !c.proc(p).is_poly {
-            return p;
-        }
-
-        let made = c.meta.export.call_instances.get(&span);
-
-        made.and_then(|list| {
-            list.iter()
-                .rev()
-                .find(|inst| c.proc(p).instances.values().any(|i| i == *inst))
-                .copied()
-        })
-        .unwrap_or(p)
-    }
-
     /// Baked parameters have bindings but occupy no runtime signature slot.
     pub(super) fn parameter_type(
         &mut self,
@@ -399,25 +378,20 @@ impl Exporter<'_> {
         procs.into_iter().map(|p| self.resolved_header(p)).collect()
     }
 
-    /// The procedure a call to `callee` with `args` resolves to: the one candidate, or the
-    /// first whose parameter count fits the arguments.
-    pub(super) fn resolve_call(&mut self, callee: &ast::Expr, args: usize) -> Option<ProcId> {
-        let procs = self.call_candidates(callee);
+    /// What checking recorded for the call written as `node`, and where.
+    pub(super) fn typed_call(&self, node: ast::AstId) -> Option<(Place, TypedCall)> {
         let c = self.c.as_deref()?;
+        let (place, call) = c.meta.typed.call(self.place()?, node)?;
 
-        if procs.len() <= 1 {
-            return procs.first().copied();
+        Some((place, call.clone()))
+    }
+
+    /// For a call nothing checked (a polymorphic template's, quoted code that cannot be checked
+    /// on its own): the procedure its name stands for, when it stands for only one.
+    pub(super) fn sole_callee(&mut self, callee: &ast::Expr) -> Option<ProcId> {
+        match self.call_candidates(callee)[..] {
+            [only] => Some(only),
+            _ => None,
         }
-
-        procs.into_iter().find(|&p| {
-            let params = &c.proc(p).lit.header.params;
-            let required = params
-                .iter()
-                .filter(|p| p.default.is_none() && !p.variadic)
-                .count();
-            let variadic = params.iter().any(|p| p.variadic);
-
-            args >= required && (variadic || args <= params.len())
-        })
     }
 }

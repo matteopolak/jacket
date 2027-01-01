@@ -82,7 +82,11 @@ impl Compiler {
             }
         };
 
-        self.within_code_insert(value.span, |c| c.check_expr(f, at, &inserted, expected))
+        let place = self.expansion_place(f, scope);
+
+        self.within_code_insert(value.span, |c| {
+            c.checking_at(f, place, |c, f| c.check_expr(f, at, &inserted, expected))
+        })
     }
 
     /// Runs `check`, which checks what the `#insert` at `at` produced, one `#insert` deeper.
@@ -147,6 +151,7 @@ impl Compiler {
                     callee: Box::new(value.clone()),
                     args: Vec::new(),
                     hint: ast::CallHint::None,
+                    id: crate::ast::AstId::fresh(),
                 },
                 span: value.span,
                 parens: None,

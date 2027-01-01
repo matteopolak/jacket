@@ -666,6 +666,7 @@ impl Compiler {
                 callee: Box::new(callee.clone()),
                 args,
                 hint: ast::CallHint::None,
+                id: crate::ast::AstId::fresh(),
             },
             at,
         );

@@ -255,6 +255,9 @@ pub struct FnCtx {
     /// Lexical owner of checked compile-time expressions outside a procedure body.
     pub expression_scope: Option<ScopeId>,
     pub(in crate::sema) expression_code: Option<usize>,
+    /// Where the typed tree records what is checked now; `None`: the unit's own first frame
+    /// (`Compiler::typed_place`).
+    pub(in crate::sema) typed: Option<super::typed::Place>,
     /// While a `` `defer `` of a macro runs after the macro: the macro, whose body it is part of.
     pub(in crate::sema) deferred_macro: Option<ProcId>,
     /// While a deferred statement is checked: how many macro expansions it started inside. A
@@ -568,6 +571,7 @@ impl FnCtx {
             proc: None,
             expression_scope: None,
             expression_code: None,
+            typed: None,
             deferred_macro: None,
             deferred_level: None,
             runtime_storage_constants: Vec::new(),

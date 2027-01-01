@@ -531,6 +531,7 @@ impl Parser<'_> {
                             callee: Box::new(expr),
                             args,
                             hint: CallHint::None,
+                            id: crate::ast::AstId::fresh(),
                         },
                         start.to(end),
                     );

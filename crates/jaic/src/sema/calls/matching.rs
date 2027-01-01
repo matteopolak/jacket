@@ -164,12 +164,6 @@ impl Compiler {
                 self.infer_bindings(proc, &header, &slots, args, span)?;
 
             proc_id = self.instantiate(proc, bindings, span)?;
-            let made = self.meta.export.call_instances.entry(span).or_default();
-
-            if !made.contains(&proc_id) {
-                made.push(proc_id);
-            }
-
             // Only inferring a type costs; fixing a constant (`$text: string`) infers nothing.
             let inferred = u32::from(!poly_vars.is_empty());
 

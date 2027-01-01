@@ -2,7 +2,7 @@
 use crate::ast::ExprKind as E;
 use crate::diagnostics::{BoolRole, Code, Data};
 use crate::ir::{CmpOp, Ty};
-use crate::sema::calls::{CallArg, among};
+use crate::sema::calls::{CallArg, CallSite, among};
 use crate::sema::lower::{FnCtx, ForBody, Immutable, LoopFrame, LoopRemove, Operand, Origin};
 use crate::sema::scope::{EntityKind, Resolved};
 use crate::sema::{
@@ -640,6 +640,7 @@ impl Compiler {
                 op: Some(op),
                 span,
                 scope,
+                written: None,
             }];
 
             return self.expand_struct_for(
@@ -1172,6 +1173,7 @@ impl Compiler {
                 }),
                 span,
                 scope,
+                written: None,
             },
             CallArg {
                 name: None,
@@ -1185,6 +1187,7 @@ impl Compiler {
                 }),
                 span,
                 scope,
+                written: None,
             },
         ]);
         // A for_expansion declared with `iterators: Scope, body_scope: Scope` binds the loop's
@@ -1201,6 +1204,7 @@ impl Compiler {
             }),
             span,
             scope,
+            written: None,
         };
         let mut with_scopes = args.clone();
 
@@ -1227,7 +1231,7 @@ impl Compiler {
                 .map(|caller| (caller, for_.backticks)),
             label: Some(it_name),
         });
-        let result = self.call_procs(f, loop_scope, &procs, args, None, span);
+        let result = self.call_procs(f, loop_scope, &procs, args, CallSite::made_up(span));
 
         f.pending_for_body = None;
         result.map(|_| ())

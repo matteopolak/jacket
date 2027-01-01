@@ -91,6 +91,7 @@ impl Compiler {
             op: Some(op),
             span,
             scope,
+            written: None,
         };
         // A value with no type of its own (`.{1, 2}`, `.NAME`) takes the setter's parameter type.
         let deferred = matches!(op, ast::AssignOp::Assign) && calls::is_deferred(rhs);
@@ -153,6 +154,7 @@ impl Compiler {
                 op: None,
                 span: rhs.span,
                 scope,
+                written: None,
             }
         } else {
             arg(value)
@@ -232,6 +234,7 @@ impl Compiler {
             op: Some(op),
             span,
             scope,
+            written: None,
         };
         let ptr = Operand::Value {
             ty: self.ty.types.pointer(ty),
@@ -282,6 +285,7 @@ impl Compiler {
             op: Some(op),
             span,
             scope,
+            written: None,
         };
         let ptr = Operand::Value {
             ty: self.ty.types.pointer(ty),

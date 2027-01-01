@@ -76,6 +76,25 @@ fn const_marker(name: Sym) -> Sym {
     Sym::intern(&format!("$const:{name}"))
 }
 
+/// Where a call is made.
+#[derive(Clone, Copy)]
+pub struct CallSite {
+    /// The call written there (`ast::ExprKind::Call`), under which what it runs is recorded;
+    /// `None` for a call checking makes up, such as an operator's.
+    pub node: Option<ast::AstId>,
+    pub span: Span,
+}
+
+impl CallSite {
+    /// A call nothing is recorded for.
+    pub(in crate::sema) fn made_up(span: Span) -> Self {
+        Self {
+            node: None,
+            span,
+        }
+    }
+}
+
 /// A call argument: either already checked, or deferred until the parameter
 /// type is known (`.MEMBER`, `.{...}`, `xx value`...).
 #[derive(Clone)]
@@ -87,6 +106,9 @@ pub struct CallArg {
     pub op: Option<Operand>,
     pub span: Span,
     pub scope: ScopeId,
+    /// Which of the arguments written at the call this is (without the `,,` ones); `None` for one
+    /// checking made up.
+    pub written: Option<u32>,
 }
 
 impl CallArg {
@@ -306,13 +328,19 @@ impl Compiler {
             callee,
             args,
             hint,
+            id,
         } = &call.kind
         else {
             unreachable!("only calls are checked as calls");
         };
 
         f.call_hint = ir::InlineHint::from(*hint);
-        self.check_call(f, scope, callee, args, expected, call.span)
+        let site = CallSite {
+            node: Some(*id),
+            span: call.span,
+        };
+
+        self.check_call(f, scope, callee, args, site, expected)
     }
 
     /// Checks the call `callee(args)`, emits it into `f` and returns its result. `expected` is the type the context wants, if known.
@@ -324,9 +352,13 @@ impl Compiler {
         scope: ScopeId,
         callee: &ast::Expr,
         args: &[ast::Arg],
+        site: CallSite,
         expected: Option<TypeId>,
-        span: Span,
     ) -> Result<Operand> {
+        let CallSite {
+            node,
+            span,
+        } = site;
         // Calls in the callee, the arguments and the context overrides are calls of their own.
         let hint = std::mem::take(&mut f.call_hint);
 
@@ -339,7 +371,7 @@ impl Compiler {
 
             f.set_context(Some(ctx));
             f.call_hint = hint;
-            let result = self.check_call(f, scope, callee, &plain, expected, span);
+            let result = self.check_call(f, scope, callee, &plain, site, expected);
 
             f.set_context(saved);
 
@@ -384,7 +416,7 @@ impl Compiler {
 
                 if !wants_code {
                     f.last_called = None;
-                    let result = self.call_procs(f, scope, &procs, call_args, expected, span);
+                    let result = self.call_procs(f, scope, &procs, call_args, site);
 
                     self.record_callee_type(f, callee.span);
 
@@ -396,6 +428,8 @@ impl Compiler {
                         callee: Box::new(callee.clone()),
                         args: args.to_vec(),
                         hint: ast::CallHint::None,
+                        // Only the expression asks for it back, never what it calls.
+                        id: node.unwrap_or_else(ast::AstId::fresh),
                     },
                     span,
                     parens: None,
@@ -403,7 +437,7 @@ impl Compiler {
 
                 self.pr.calls_in_flight.push((Arc::new(call), scope));
                 f.last_called = None;
-                let result = self.call_procs(f, scope, &procs, call_args, expected, span);
+                let result = self.call_procs(f, scope, &procs, call_args, site);
 
                 self.pr.calls_in_flight.pop();
                 self.record_callee_type(f, callee.span);
@@ -1005,12 +1039,9 @@ impl Compiler {
         scope: ScopeId,
         procs: &[ProcId],
         args: Vec<CallArg>,
-        expected: Option<TypeId>,
-        span: Span,
+        site: CallSite,
     ) -> Result<Operand> {
-        let _ = expected;
-
-        self.call_procs_as(f, scope, procs, args, span, false)
+        self.call_procs_as(f, scope, procs, args, site, false)
     }
 
     /// [`Self::call_procs`] for operator syntax: the call that `a + b`, `-a`, `a[i]` or
@@ -1024,7 +1055,7 @@ impl Compiler {
         args: Vec<CallArg>,
         span: Span,
     ) -> Result<Operand> {
-        self.call_procs_as(f, scope, procs, args, span, true)
+        self.call_procs_as(f, scope, procs, args, CallSite::made_up(span), true)
     }
 
     fn call_procs_as(
@@ -1033,9 +1064,10 @@ impl Compiler {
         scope: ScopeId,
         procs: &[ProcId],
         mut args: Vec<CallArg>,
-        span: Span,
+        site: CallSite,
         operator: bool,
     ) -> Result<Operand> {
+        let span = site.span;
         let postponed = std::mem::take(&mut f.postponed_args);
 
         // A multi-value call result passes its first value.
@@ -1051,6 +1083,7 @@ impl Compiler {
                 op: Some(values[0].clone()),
                 span: a.span,
                 scope: a.scope,
+                written: a.written,
             }];
         }
 
@@ -1163,7 +1196,7 @@ impl Compiler {
             self.evaluate_in_order(f, &mut args, &postponed, &types)?;
         }
 
-        let result = self.emit_call(f, scope, chosen, args, span);
+        let result = self.emit_call(f, scope, chosen, args, site);
 
         f.last_called = Some(called);
         result

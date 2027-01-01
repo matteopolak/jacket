@@ -1,6 +1,6 @@
 //! What a metaprogram's view of this compile needs: the workspace it builds, the records already
 //! handed to it, and the counts for its performance report.
-use crate::sema::{code_export, perf};
+use crate::sema::{code_export, perf, typed};
 
 /// What a metaprogram's view of the compile needs.
 pub struct MetaState {
@@ -11,6 +11,8 @@ pub struct MetaState {
     pub twin: bool,
     /// Syntax trees and types already handed to metaprograms as records.
     pub export: code_export::ExportState,
+    /// What checking decided about the syntax it checked (`typed`).
+    pub(in crate::sema) typed: typed::TypedTrees,
     /// Counts for the workspace's `PERFORMANCE_REPORT` message (`perf.rs`).
     pub perf: perf::PerfStats,
     /// Why each module would be rerun by a module cache (`cache_report`).
@@ -36,6 +38,7 @@ impl Default for MetaState {
             workspace: crate::build::TOP_LEVEL_WORKSPACE,
             twin: false,
             export: super::code_export::ExportState::default(),
+            typed: typed::TypedTrees::default(),
             perf: super::perf::PerfStats::default(),
             cache: super::CacheLedger::default(),
             file_keys: Vec::new(),

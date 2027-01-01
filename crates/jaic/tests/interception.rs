@@ -132,6 +132,7 @@ unused :: () { unavailable_unused_body(); }
     options.runtime_support = false;
     options.preload = Some("/lib/prelude/module.jai".into());
     options.import_paths.push("/lib".into());
+    options.keep_expression_types = true;
     let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler

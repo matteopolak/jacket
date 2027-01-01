@@ -290,6 +290,7 @@ impl Parser<'_> {
                     callee: Box::new(proc),
                     args: Vec::new(),
                     hint: crate::ast::CallHint::None,
+                    id: crate::ast::AstId::fresh(),
                 },
                 span,
             ))

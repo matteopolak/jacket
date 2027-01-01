@@ -219,6 +219,7 @@ impl Compiler {
             op: Some(op),
             span: value.span,
             scope,
+            written: None,
         };
 
         self.arg_cost(&probe, member, false)

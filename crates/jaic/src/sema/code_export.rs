@@ -33,6 +33,7 @@ pub use self::procs::export_code;
 pub use self::state::{ExportState, FileEvent, Modification};
 pub(in crate::sema) use self::state::{Expression, ExpressionOwner, Recorded};
 pub use self::typechecked::Contents;
+use super::typed::{Place, Unit};
 use super::{Compiler, ProcId, ScopeId, Span, Sym, TypeId, ast};
 use crate::builtin_keys::SyntaxKey;
 use crate::lang_items;
@@ -90,6 +91,9 @@ pub(super) struct Exporter<'a> {
     procedure: Option<ProcId>,
     /// Standalone quoted code has its own optional checking pass.
     code: Option<usize>,
+    /// The frame of the typed tree the syntax being exported was checked in, when it is not the
+    /// first one of the scope or code it belongs to (`Exporter::place`).
+    at: Option<Place>,
     /// The records are for this compiler's own compile-time code (`compiler_get_nodes`):
     /// types refer to its real descriptors.
     own: bool,
@@ -167,6 +171,16 @@ fn assign_op(op: ast::AssignOp) -> i64 {
 }
 
 impl Exporter<'_> {
+    /// Where the typed tree has what checking decided about the syntax being exported.
+    pub(super) fn place(&self) -> Option<Place> {
+        let c = self.c.as_deref()?;
+
+        self.at.or_else(|| match self.code {
+            Some(code) if self.procedure.is_none() => Some(Place::root(Unit::Code(code))),
+            _ => c.unit_of_scope(self.scope).map(Place::root),
+        })
+    }
+
     /// Whether checked compile-time code can read the member `field` of the code record `record`
     /// (always, outside a TYPECHECKED message).
     pub(super) fn reads(&self, record: &str, field: &str) -> bool {

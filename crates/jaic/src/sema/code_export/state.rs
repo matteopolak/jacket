@@ -81,9 +81,6 @@ pub struct ExportState {
     pub(super) type_names: HashMap<(ScopeId, Sym), Option<TypeId>>,
     /// The entity count the cached lookups were made at.
     name_lookups_at: usize,
-    /// The polymorph instances made for each call (by the call's span), so a call's
-    /// `resolved_procedure_expression` is the instance it called, not the generic procedure.
-    pub call_instances: HashMap<Span, Vec<ProcId>>,
     /// Checked results, scoped to a concrete procedure instance. Repeated source
     /// spans with incompatible expansion types are ambiguous rather than guessed.
     pub(in crate::sema) expression_types: HashMap<ProcId, ExpressionTypes>,

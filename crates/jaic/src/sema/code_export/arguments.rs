@@ -1,99 +1,75 @@
 //! A call's `arguments_sorted`: one value per parameter of the procedure it calls, in the
-//! parameters' order.
+//! parameters' order, as checking matched them.
 use super::Exporter;
 use super::constants::node;
 use crate::records::RecordTag;
-use crate::sema::{ProcId, Span, ast};
+use crate::sema::typed::{Place, SortedArg, TypedCall, Unit};
+use crate::sema::{Span, TypeId};
 
 impl Exporter<'_> {
-    /// `written` holds the values of `args` as the call writes them. Named arguments move to
-    /// their parameter, an omitted one is its default, and the values for a variadic parameter
-    /// become one `Code_Make_Varargs` (a spread `..values` is passed as it is). `written` comes
-    /// back unchanged when the arguments do not fit the procedure.
-    pub(super) fn sort_arguments(
+    /// `written` holds the values of the call's arguments as it writes them. Named arguments are
+    /// at their parameter, an omitted one is its default, and the values for a variadic
+    /// parameter are one `Code_Make_Varargs` (a spread `..values` is passed as it is). `written`
+    /// comes back unchanged for a call nothing matched (one nothing checked, C varargs).
+    pub(super) fn sorted_arguments(
         &mut self,
-        proc: Option<ProcId>,
-        args: &[ast::Arg],
-        written: Vec<i64>,
+        call: Option<&(Place, TypedCall)>,
+        written: &[i64],
         span: Span,
     ) -> Vec<i64> {
         // Only a reader of `arguments_sorted` pays for this.
-        if !self.reads("Code_Procedure_Call", "arguments_sorted") {
-            return written;
-        }
-
-        let (Some(p), Some(c)) = (proc, self.c.as_deref_mut()) else {
-            return written;
+        let entries = call
+            .filter(|_| self.reads("Code_Procedure_Call", "arguments_sorted"))
+            .and_then(|(_, call)| Some((call.callee, call.args.as_deref()?)));
+        let Some((callee, entries)) = entries else {
+            return written.to_vec();
         };
-        let info = c.proc(p);
-        let header = info.lit.header.clone();
-        let scope = info.bindings.unwrap_or(info.scope);
-        let signature = header
-            .params
-            .iter()
-            .any(|p| p.variadic)
-            .then(|| c.signature(p, span).ok())
-            .flatten();
+        let mut sorted = Vec::with_capacity(entries.len());
 
-        // A C variadic procedure makes no array of its arguments.
-        if signature.as_ref().is_some_and(|s| s.c_varargs) {
-            return written;
-        }
+        for entry in entries {
+            let value = match entry {
+                SortedArg::Written(at) | SortedArg::Spread(at) => written[*at as usize],
+                SortedArg::Varargs {
+                    element,
+                    written: gathered,
+                } => {
+                    let values: Vec<i64> =
+                        gathered.iter().map(|&at| written[at as usize]).collect();
+                    let element = match *element {
+                        TypeId::VOID => 0,
+                        element => self.ty(element),
+                    };
+                    let mut rec = self.node(RecordTag::CodeMakeVarargs, node::MAKE_VARARGS, span);
 
-        let params = &header.params;
-        let mut slots: Vec<Vec<usize>> = vec![Vec::new(); params.len()];
-        let mut next = 0;
-
-        for (at, arg) in args.iter().enumerate() {
-            let slot = match arg.name {
-                Some(name) => params
-                    .iter()
-                    .position(|p| p.name.is_some_and(|n| n.name == name.name)),
-                None => (next < params.len()).then_some(next),
-            };
-            let Some(slot) = slot else {
-                return written;
+                    rec.refs("expressions", values).ptr("element_type", element);
+                    self.unwritten(|export| export.add(rec))
+                }
+                SortedArg::Default(param) => self.default_argument(callee, *param as usize, span),
             };
 
-            slots[slot].push(at);
-            next = if params[slot].variadic {
-                slot
-            } else {
-                slot + 1
-            };
-        }
-
-        let mut sorted = Vec::with_capacity(params.len());
-
-        for (slot, param) in params.iter().enumerate() {
-            let values: Vec<i64> = slots[slot].iter().map(|&at| written[at]).collect();
-            let spread = slots[slot].first().is_some_and(|&at| args[at].spread);
-
-            if param.variadic && !spread {
-                let element = signature
-                    .as_ref()
-                    .and_then(|s| s.params.get(slot))
-                    .and_then(|s| self.c.as_deref()?.ty.jai_variadic_element(s.ty, span).ok());
-                let element = element.map_or(0, |t| self.ty(t));
-                let mut rec = self.node(RecordTag::CodeMakeVarargs, node::MAKE_VARARGS, span);
-
-                rec.refs("expressions", values).ptr("element_type", element);
-                sorted.push(self.unwritten(|export| export.add(rec)));
-            } else if let Some(&value) = values.first() {
-                sorted.push(value);
-            } else if let Some(default) = &param.default {
-                // Read where the header is written.
-                let outer = std::mem::replace(&mut self.scope, scope);
-                let value = self.unwritten(|export| export.expr(default));
-
-                self.scope = outer;
-                sorted.push(value);
-            } else {
-                return written;
-            }
+            sorted.push(value);
         }
 
         sorted
+    }
+
+    /// The default of parameter `param` of `callee`, read where the header is written.
+    fn default_argument(&mut self, callee: crate::sema::ProcId, param: usize, span: Span) -> i64 {
+        let Some(c) = self.c.as_deref_mut() else {
+            return 0;
+        };
+        let header = c.proc(callee).lit.header.clone();
+        let (Some(default), Ok(sig)) = (&header.params[param].default, c.signature(callee, span))
+        else {
+            return 0;
+        };
+        let scope = std::mem::replace(&mut self.scope, sig.scope);
+        let at = self.at.replace(Place::root(Unit::Scope(sig.scope)));
+        let value = self.unwritten(|export| export.expr(default));
+
+        self.scope = scope;
+        self.at = at;
+        value
     }
 
     /// Export nodes the program did not write at this call: they are in neither `all` nor any

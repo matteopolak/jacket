@@ -147,7 +147,10 @@ impl Compiler {
             None => lit,
         };
 
-        self.new_proc(name, lit, scope, span)
+        let id = self.new_proc(name, lit, scope, span);
+
+        self.note_nested_proc(id, scope);
+        id
     }
 
     /// `(body: Code) -> body.type #expand`: a macro whose result type reads one of its `Code`

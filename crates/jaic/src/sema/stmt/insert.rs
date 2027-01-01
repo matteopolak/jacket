@@ -222,6 +222,9 @@ impl Compiler {
 
             let previous_lifetime_site = f.lifetime_enter_site(Some(span));
             let region = scope_target.map(|named| f.mark_defers(Some(named)));
+            let outer_place = f.typed;
+
+            f.typed = self.expansion_place(f, scope);
             let result = match &*body {
                 ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => {
                     self.check_expr(f, inner, e, None).map(|_| ())
@@ -257,6 +260,7 @@ impl Compiler {
                 None => result,
             };
 
+            f.typed = outer_place;
             f.lifetime_restore_site(previous_lifetime_site);
             f.caller_code_macros = saved_caller_code;
             // Only a brace-less payload declares in the receiving lexical block.
@@ -640,7 +644,10 @@ impl Compiler {
         let saved = f.macros.split_off(frame_index);
 
         f.insert_replacements.push(replacements);
-        let result = self.check_scoped(f, names, &body.body);
+        let place = self.expansion_place(f, names);
+        let result = self.checking_at(f, place, |compiler, f| {
+            compiler.check_scoped(f, names, &body.body)
+        });
 
         for (original, id) in hidden {
             self.bind_name(body.scope, original, id);

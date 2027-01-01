@@ -363,6 +363,9 @@ pub enum ExprKind {
         callee: Box<Expr>,
         args: Vec<Arg>,
         hint: CallHint,
+        /// Which call this is, kept by clones: what checking records for it is found again
+        /// (`jaic::sema::typed`).
+        id: AstId,
     },
     /// An assignment used as a value (`a = b += 1;`, `-(a = b)`): the target after it runs.
     Assign {

@@ -2,14 +2,15 @@
 
 use super::slots::{SlotParam, assign_slots};
 use super::{
-    Arc, ArrayKind, CallArg, Candidate, Compiler, Diagnostic, E, FnCtx, Operand, ProcTarget,
-    ProcTypeParams, Result, ScopeId, Signature, Slot, Span, Ty, TypeId, TypeKind, Value, ast,
-    c_vararg_promote, err, ir, procs,
+    Arc, ArrayKind, CallArg, CallSite, Candidate, Compiler, Diagnostic, E, FnCtx, Operand,
+    ProcTarget, ProcTypeParams, Result, ScopeId, Signature, Slot, Span, Ty, TypeId, TypeKind,
+    Value, ast, c_vararg_promote, err, ir, procs,
 };
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::convert::{Conversion, Facts};
 use crate::sema::lower::Origin;
+use crate::sema::typed::{Place, SortedArg, TypedCall, Unit};
 use crate::source::{Applicability, Suggestion};
 
 impl Compiler {
@@ -20,8 +21,12 @@ impl Compiler {
         scope: ScopeId,
         c: Candidate,
         args: Vec<CallArg>,
-        span: Span,
+        site: CallSite,
     ) -> Result<Operand> {
+        let CallSite {
+            node,
+            span,
+        } = site;
         let proc = c.proc;
         let header = self.proc(proc).lit.header.clone();
         let must: Vec<bool> = header.returns.iter().map(|r| r.must).collect();
@@ -79,7 +84,30 @@ impl Compiler {
                 self.proc_has_note(proc, "Locks"),
             )
         });
-        let result = self.emit_call_inner(f, scope, c, args, span);
+        let place = self.typed_place(f, scope);
+        // Each expansion of a macro is checked in a frame of its own.
+        let expansion = place
+            .filter(|_| is_macro)
+            .map(|place| self.meta.typed.new_frame(place.unit));
+        let typed = match node.zip(place) {
+            Some((node, place)) => Some((
+                node,
+                place,
+                TypedCall {
+                    callee: proc,
+                    args: self.sorted_args(&c, &args, span)?,
+                    expansion,
+                },
+            )),
+            None => None,
+        };
+        let result = self.emit_call_inner(f, scope, c, args, expansion.or(f.typed), span);
+
+        if result.is_ok()
+            && let Some((node, place, call)) = typed
+        {
+            self.meta.typed.record_call(place, node, call, f.type_only);
+        }
 
         if let (Some(((by_pointer, first), locks)), Ok(op)) = (watched, &result) {
             self.marks_call(
@@ -158,6 +186,69 @@ impl Compiler {
         result
     }
 
+    /// What each parameter of the candidate receives, by the arguments as written. `None` for a
+    /// C varargs procedure, which gathers none of them, and when checking made one up.
+    pub(super) fn sorted_args(
+        &mut self,
+        c: &Candidate,
+        args: &[CallArg],
+        span: Span,
+    ) -> Result<Option<Box<[SortedArg]>>> {
+        let header = self.proc(c.proc).lit.header.clone();
+        let params = &header.params;
+        // Only a variadic parameter needs the signature, for the type it gathers.
+        let sig = if params.iter().any(|p| p.variadic) {
+            Some(self.signature(c.proc, span)?)
+        } else {
+            None
+        };
+
+        if sig.as_ref().is_some_and(|sig| sig.c_varargs) {
+            return Ok(None);
+        }
+
+        let mut sorted = Vec::with_capacity(c.slots.len());
+        let mut runtime = 0;
+
+        for (i, (slot, param)) in c.slots.iter().zip(params).enumerate() {
+            let written = |a: &usize| args[*a].written;
+            let gathered: &[usize] = match slot {
+                Slot::Variadic(list) => list,
+                Slot::Arg(a) if param.variadic => std::slice::from_ref(a),
+                _ => &[],
+            };
+            let defaulted = matches!(slot, Slot::Default) && param.default.is_some();
+            let entry = match slot {
+                Slot::Spread(a) => written(a).map(SortedArg::Spread),
+                _ if param.variadic && !defaulted => {
+                    let element = match sig.as_ref().and_then(|sig| sig.params.get(runtime)) {
+                        Some(pack) if !param.baked => {
+                            self.ty.jai_variadic_element(pack.ty, span)?
+                        }
+                        _ => TypeId::VOID,
+                    };
+
+                    Some(SortedArg::Varargs {
+                        element,
+                        // A made up argument (an interpolation hole) is not in the program.
+                        written: gathered.iter().filter_map(written).collect(),
+                    })
+                }
+                Slot::Arg(a) => written(a).map(SortedArg::Written),
+                _ if defaulted => Some(SortedArg::Default(i as u32)),
+                _ => None,
+            };
+            let Some(entry) = entry else {
+                return Ok(None);
+            };
+
+            runtime += usize::from(!param.baked);
+            sorted.push(entry);
+        }
+
+        Ok(Some(sorted.into()))
+    }
+
     /// `pa + pb` on `#type,isa` variants of a base type calls the base's operator, and a result
     /// of exactly the base type is cast back up: the variant and base of such a call, one of whose
     /// parameters of the base type takes a variant. A procedure written for the variant says
@@ -222,6 +313,7 @@ impl Compiler {
         scope: ScopeId,
         c: Candidate,
         args: Vec<CallArg>,
+        expansion: Option<Place>,
         span: Span,
     ) -> Result<Operand> {
         let proc = c.proc;
@@ -229,7 +321,7 @@ impl Compiler {
         let hint = std::mem::take(&mut f.call_hint);
 
         if self.proc(proc).is_macro {
-            return self.expand_macro(f, scope, proc, &c.slots, args, span);
+            return self.expand_macro(f, scope, &c, args, expansion, span);
         }
 
         let header = self.proc(proc).lit.header.clone();
@@ -498,21 +590,28 @@ impl Compiler {
                 }
 
                 let d = param.default.clone().unwrap();
-                let op = match &d.kind {
-                    E::CallerLocation => {
-                        if let Some(first) = args.first()
-                            && (span.file.0 as usize) < self.src.sources.len()
-                        {
-                            let (line, col) = self.src.sources.get(span.file).line_col(span.start);
-                            let key = (span.file.0, line, col);
-                            let first = first.expr.as_ref().map_or(first.span, ast::Expr::extent);
+                let op = if let E::CallerLocation = &d.kind {
+                    if let Some(first) = args.first()
+                        && (span.file.0 as usize) < self.src.sources.len()
+                    {
+                        let (line, col) = self.src.sources.get(span.file).line_col(span.start);
+                        let key = (span.file.0, line, col);
+                        let first = first.expr.as_ref().map_or(first.span, ast::Expr::extent);
 
-                            self.pr.first_arguments.insert(key, first);
-                        }
-
-                        self.location_operand(f, span)?
+                        self.pr.first_arguments.insert(key, first);
                     }
-                    _ => self.check_expr(f, sig.scope, &d, Some(param.ty))?,
+
+                    self.location_operand(f, span)?
+                } else {
+                    // Recorded in the callee's signature scope, whichever call checks it.
+
+                    let place = self
+                        .typed_wanted(f.expression_code)
+                        .then(|| Place::root(Unit::Scope(sig.scope)));
+
+                    self.checking_at(f, place, |compiler, f| {
+                        compiler.check_expr(f, sig.scope, &d, Some(param.ty))
+                    })?
                 };
 
                 self.convert(f, op, param.ty, &d)?
@@ -778,6 +877,7 @@ impl Compiler {
                                 expr: Some(default),
                                 op: None,
                                 scope,
+                                written: None,
                             };
                             (self.indirect_value(f, &arg, param_ty, span)?, None)
                         }

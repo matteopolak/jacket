@@ -320,13 +320,16 @@ impl Exporter<'_> {
         flags
     }
 
-    /// Quoted code has no prior checking pass. Infer standalone expressions in their
-    /// captured scope, without executing #run/#insert or borrowing another code's facts. A
-    /// polymorph's `#modify` still runs, so a call whose return type it picks has that type.
-    fn check_quoted_expression(&mut self, e: &ast::Expr) {
-        let Some(code) = self.code.filter(|_| self.procedure.is_none()) else {
+    /// Quoted code and a parameter's default may have had no checking pass. Check standalone
+    /// expressions in their captured scope, without executing #run/#insert or borrowing another
+    /// code's facts. A polymorph's `#modify` still runs, so a call whose return type it picks
+    /// has that type.
+    fn check_unchecked_expression(&mut self, e: &ast::Expr) {
+        let code = self.code.filter(|_| self.procedure.is_none());
+
+        if code.is_none() && !self.in_default {
             return;
-        };
+        }
 
         use ast::ExprKind as E;
 
@@ -368,25 +371,34 @@ impl Exporter<'_> {
             return;
         }
 
+        let place = self.place();
         let Some(c) = self.c.as_deref_mut() else {
             return;
         };
 
-        c.settle_expression_types(ExpressionOwner::Code(code));
+        if let Some(code) = code {
+            c.settle_expression_types(ExpressionOwner::Code(code));
 
-        if c.meta
-            .export
-            .code_expression_types
-            .get(&code)
-            .and_then(|t| t.get(e.span))
-            .is_some()
-        {
+            if c.meta
+                .export
+                .code_expression_types
+                .get(&code)
+                .and_then(|t| t.get(e.span))
+                .is_some()
+            {
+                return;
+            }
+        }
+
+        // `#caller_location` is only valid where the call supplies it, not when checked here.
+        if matches!(e.kind, E::CallerLocation) {
             return;
         }
 
         let mut f = c.scratch_ctx(self.scope);
 
-        f.expression_code = Some(code);
+        f.expression_code = code;
+        f.typed = place;
         let scope = self.scope;
         let quoted = std::mem::replace(&mut c.ed.quoted_probe, true);
         let _ = c.probing_types(|c| c.check_expr(&mut f, scope, e, None));
@@ -395,7 +407,7 @@ impl Exporter<'_> {
     }
 
     pub(super) fn expr(&mut self, e: &ast::Expr) -> i64 {
-        self.check_quoted_expression(e);
+        self.check_unchecked_expression(e);
         let id = self.expr_inner(e);
 
         if e.parenthesized()

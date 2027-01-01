@@ -224,6 +224,7 @@ impl Compiler {
                 op,
                 span: a.value.span,
                 scope,
+                written: u32::try_from(i).ok(),
             });
         }
 

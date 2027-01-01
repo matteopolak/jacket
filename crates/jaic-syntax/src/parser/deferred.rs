@@ -518,6 +518,7 @@ impl DeferredValue {
                 callee: Box::new(ident(&check.function)),
                 args,
                 hint: CallHint::None,
+                id: crate::ast::AstId::fresh(),
             },
             span(check.function.start..check.call_end),
         );

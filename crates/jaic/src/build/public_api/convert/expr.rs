@@ -67,6 +67,7 @@ impl Convert<'_, '_> {
                     callee: Box::new(callee),
                     args,
                     hint,
+                    id: crate::ast::AstId::fresh(),
                 };
 
                 // `Code_Procedure_Call.Flags.RETURNS_PROCEDURE_POINTER_ONLY`: the node is the

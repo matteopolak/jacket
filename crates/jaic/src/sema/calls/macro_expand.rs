@@ -1,13 +1,15 @@
 //! Expanding `#expand` macro calls.
 
 use super::{
-    Arc, CallArg, Compiler, E, EntityKind, FnCtx, MacroFrame, Operand, PreludeType, ProcId, Result,
-    ScopeId, ScopeKind, Signature, Slot, Span, Sym, TypeId, Value, asm, ast, err, procs, scope,
+    Arc, CallArg, Candidate, Compiler, E, EntityKind, FnCtx, MacroFrame, Operand, PreludeType,
+    ProcId, Result, ScopeId, ScopeKind, Signature, Slot, Span, Sym, TypeId, Value, asm, ast, err,
+    procs, scope,
 };
 use crate::diagnostics::{Code, Diagnostic};
 use crate::ide::Recorder;
 use crate::ir::Val;
 use crate::sema::SourceState;
+use crate::sema::typed::Place;
 
 /// What the parameters of one macro expansion share.
 #[derive(Clone, Copy)]
@@ -633,11 +635,13 @@ impl Compiler {
         &mut self,
         f: &mut FnCtx,
         caller: ScopeId,
-        proc: ProcId,
-        slots: &[Slot],
+        c: &Candidate,
         args: Vec<CallArg>,
+        expansion: Option<Place>,
         span: Span,
     ) -> Result<Operand> {
+        let (proc, slots) = (c.proc, &c.slots[..]);
+
         self.check_not_stopped(span)?;
         let sig = self.signature(proc, span)?;
         let header = self.proc(proc).lit.header.clone();
@@ -747,7 +751,9 @@ impl Compiler {
         // Backticks inside this expansion refer to its caller, not to a running `` `defer ``.
         let saved_backtick = f.backtick_scope.take();
         let previous_lifetime_site = f.lifetime_enter_site(Some(span));
-        let result = self.check_block_stmts(f, body_scope, &body.stmts);
+        let result = self.checking_at(f, expansion, |compiler, f| {
+            compiler.check_block_stmts(f, body_scope, &body.stmts)
+        });
 
         f.lifetime_restore_site(previous_lifetime_site);
         f.backtick_scope = saved_backtick;

@@ -281,6 +281,7 @@ impl Compiler {
             op,
             span,
             scope,
+            written: None,
         };
         let args = vec![
             arg(Some(base.clone()), None),

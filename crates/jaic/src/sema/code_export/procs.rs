@@ -5,6 +5,7 @@ use super::constants::node;
 use super::{Exporter, Typechecked};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, RecordTag, Records};
+use crate::sema::typed::{Place, Unit};
 use crate::sema::{Compiler, ProcId, ScopeId, Span, Sym, ast, procs};
 
 /// The directives reported to metaprograms as text in `Code_Procedure_Header.flags`.
@@ -43,13 +44,14 @@ impl Exporter<'_> {
     }
 
     /// The block a call of the macro `p` expands to: one declaration per argument of
-    /// `header_id`, then the statements of the macro's body.
+    /// `header_id`, then the statements of the macro's body, checked in the frame `expansion`.
     pub(super) fn macro_expansion_block(
         &mut self,
         p: ProcId,
         header_id: i64,
         args: &[ast::Arg],
         values: &[i64],
+        expansion: Option<Place>,
     ) -> i64 {
         let Some((lit, written)) = self.c.as_deref().map(|c| {
             let info = c.proc(p);
@@ -132,6 +134,10 @@ impl Exporter<'_> {
         self.code_args.extend(bindings);
 
         let previous = self.procedure.replace(p);
+        let at = self.at;
+
+        // A call nothing checked has no expansion of its own to look in.
+        self.at = expansion.or(at);
         let start = self.sub.len();
 
         if let Some(c) = self.c.as_deref_mut() {
@@ -147,6 +153,7 @@ impl Exporter<'_> {
         // The macro's statements are not checked as part of the body that calls it, so they
         // stay out of its subexpressions, whose nodes all have types.
         self.sub.truncate(start);
+        self.at = at;
         self.procedure = previous;
         self.locals.truncate(locals);
         self.code_args.truncate(bound);
@@ -182,8 +189,16 @@ impl Exporter<'_> {
         }
 
         let previous = std::mem::replace(&mut self.procedure, proc);
+        // A literal written in a body is part of that body's tree.
+        let at = self.at;
+
+        if let Some(p) = proc {
+            self.at = Some(Place::root(Unit::Body(p)));
+        }
+
         let block = self.block(&body.stmts, 1, body.span);
 
+        self.at = at;
         self.procedure = previous;
         self.locals.truncate(locals);
         let mut rec = self.node(
@@ -256,8 +271,17 @@ impl Exporter<'_> {
             let name = param.name.map_or(Sym::intern(""), |n| n.name);
 
             self.in_default = param.default.is_some();
+            let at = self.at;
+
+            if self.in_default
+                && let Some(sig) = sig
+            {
+                self.at = Some(Place::root(Unit::Scope(sig.scope)));
+            }
+
             let arg = self.decl(&decl, name, ty, None, false, 0);
 
+            self.at = at;
             self.in_default = false;
 
             if let Some(arg) = self.r.get_mut(arg) {
@@ -712,6 +736,7 @@ pub(super) fn export_code_in(
         locals: Vec::new(),
         procedure: None,
         code,
+        at: None,
         compound_members: Vec::new(),
         imported_members: Vec::new(),
         unbound_params: 0,
