@@ -252,6 +252,19 @@ fn is_folder(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|metadata| metadata.is_dir())
 }
 
+/// Windows has no call that opens a name under an open folder, as `openat` does.
+pub(super) fn open_under(_dir: super::Fd, _path: &Path, _how: Open, _mode: u32) -> Result<File> {
+    Err(Failure::Refused)
+}
+
+pub(super) fn stat_under(
+    _dir: super::Fd,
+    _path: &Path,
+    _follow: bool,
+) -> Result<records::FileStat> {
+    Err(Failure::Refused)
+}
+
 /// `metadata` of the file at `path` as `struct stat` holds it.
 pub(super) fn file_stat(path: Option<&Path>, metadata: &Metadata) -> records::FileStat {
     let kind = metadata.file_type();

@@ -92,14 +92,10 @@ pub(super) trait Files {
     fn open(&mut self, path: &[u8], how: Open, mode: u32) -> Result<Fd>;
 
     /// [`Files::open`] of a relative `path` under the open folder `dir`.
-    fn open_under(&mut self, _dir: Fd, _path: &[u8], _how: Open, _mode: u32) -> Result<Fd> {
-        Err(Failure::Refused)
-    }
+    fn open_under(&mut self, dir: Fd, path: &[u8], how: Open, mode: u32) -> Result<Fd>;
 
     /// [`Files::stat`] of a relative `path` under the open folder `dir`.
-    fn stat_under(&mut self, _dir: Fd, _path: &[u8], _follow: bool) -> Result<records::FileStat> {
-        Err(Failure::Refused)
-    }
+    fn stat_under(&mut self, dir: Fd, path: &[u8], follow: bool) -> Result<records::FileStat>;
 
     fn close(&mut self, fd: Fd) -> Result<()>;
 

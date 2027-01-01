@@ -736,6 +736,20 @@ impl Files for VirtualFiles {
         Ok(fd)
     }
 
+    /// Nothing is opened relative to a folder here: the call is refused by name.
+    fn open_under(&mut self, _dir: Fd, _path: &[u8], _how: Open, _mode: u32) -> super::Result<Fd> {
+        Err(Failure::Refused)
+    }
+
+    fn stat_under(
+        &mut self,
+        _dir: Fd,
+        _path: &[u8],
+        _follow: bool,
+    ) -> super::Result<records::FileStat> {
+        Err(Failure::Refused)
+    }
+
     fn close(&mut self, fd: Fd) -> super::Result<()> {
         if self.standard(fd).is_some() {
             self.closed_standard[fd.0 as usize] = true;

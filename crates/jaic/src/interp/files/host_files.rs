@@ -102,7 +102,6 @@ impl Files for HostFiles {
         Ok(Fd(number))
     }
 
-    #[cfg(unix)]
     fn open_under(&mut self, dir: Fd, path: &[u8], how: Open, mode: u32) -> super::Result<Fd> {
         let path = self.name(path, how.create)?;
         let file = platform::open_under(dir, &path, how, mode)?;
@@ -118,7 +117,6 @@ impl Files for HostFiles {
         Ok(Fd(number))
     }
 
-    #[cfg(unix)]
     fn stat_under(
         &mut self,
         dir: Fd,
