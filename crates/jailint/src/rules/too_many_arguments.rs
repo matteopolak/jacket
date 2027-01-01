@@ -11,25 +11,30 @@
 //! signature) and generated files are skipped. No fix. Off by default.
 use super::proc_label;
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "too_many_arguments",
-    check,
+    check: super::Check::nodes::<TooManyArguments>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    if cx.generated() {
-        return;
-    }
+#[derive(Default)]
+struct TooManyArguments;
 
-    for p in cx.checked_procs() {
+impl Rule for TooManyArguments {
+    type Code = Written;
+
+    const GENERATED: bool = false;
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         let count = p.header.params.len();
 
         if count <= cx.max_arguments || p.header.uses_c_abi() {
-            continue;
+            return;
         }
 
         let (span, name) = proc_label(p);

@@ -10,71 +10,74 @@
 //! spelled the same, of a number, bool, pointer or enum type, and not compile-time constants.
 //! Float `==`, `!=` and `-` are left alone: `x != x` tests for NaN and `x - x == 0` for a finite
 //! value. Operator procedures are skipped: they may compare a value with itself on purpose.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, ExprKind as E};
 use jaic::types::TypeKind;
 
 use super::{finding, op_text, same_pure};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "identical_operands",
-    check,
+    check: super::Check::nodes::<IdenticalOperands>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() || p.header.operator.is_some() {
-            continue;
+#[derive(Default)]
+struct IdenticalOperands;
+
+impl Rule for IdenticalOperands {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        if at.procedure.is_some_and(|p| p.header.operator.is_some()) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(op, a, b) = &e.kind else {
-                return true;
-            };
-            let Some(ty) = cx.ty(a) else {
-                return true;
-            };
-            let types = &cx.compiler.ty.types;
-            let scalar = matches!(
-                types.kind(types.repr(ty)),
-                TypeKind::Int { .. }
-                    | TypeKind::Float { .. }
-                    | TypeKind::Bool
-                    | TypeKind::Pointer(_)
-            );
-            let float = types.is_float(ty);
-            let result = match op {
-                BinOp::Eq | BinOp::Le | BinOp::Ge if !float => "always `true`",
-                BinOp::Le | BinOp::Ge => "`true` unless it is NaN",
-                BinOp::Ne | BinOp::Lt | BinOp::Gt if !float => "always `false`",
-                BinOp::Lt | BinOp::Gt => "always `false`",
-                BinOp::Sub | BinOp::BitXor if !float => "always `0`",
-                BinOp::Div | BinOp::Rem if !float => "fixed (or a division by zero)",
-                BinOp::BitAnd | BinOp::BitOr | BinOp::And | BinOp::Or => "the operand itself",
-                _ => return true,
-            };
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(op, a, b) = &e.kind else {
+            return;
+        };
+        let Some(ty) = cx.ty(a) else {
+            return;
+        };
+        let types = &cx.compiler.ty.types;
+        let scalar = matches!(
+            types.kind(types.repr(ty)),
+            TypeKind::Int { .. } | TypeKind::Float { .. } | TypeKind::Bool | TypeKind::Pointer(_)
+        );
+        let float = types.is_float(ty);
+        let result = match op {
+            BinOp::Eq | BinOp::Le | BinOp::Ge if !float => "always `true`",
+            BinOp::Le | BinOp::Ge => "`true` unless it is NaN",
+            BinOp::Ne | BinOp::Lt | BinOp::Gt if !float => "always `false`",
+            BinOp::Lt | BinOp::Gt => "always `false`",
+            BinOp::Sub | BinOp::BitXor if !float => "always `0`",
+            BinOp::Div | BinOp::Rem if !float => "fixed (or a division by zero)",
+            BinOp::BitAnd | BinOp::BitOr | BinOp::And | BinOp::Or => "the operand itself",
+            _ => return,
+        };
 
-            if !scalar || cx.constant(a) || !same_pure(cx, a, b) {
-                return true;
-            }
+        if !scalar || cx.constant(a) || !same_pure(cx, a, b) {
+            return;
+        }
 
-            let side = cx.whole_src(a).trim();
+        let side = cx.whole_src(a).trim();
 
-            out.push(finding(
-                e.span,
-                format!("both sides of `{}` are `{side}`", op_text(*op)),
-                Some(format!(
-                    "the result is {result}; was one side meant to be something else?"
-                )),
-            ));
-            true
-        });
+        out.push(finding(
+            e.span,
+            format!("both sides of `{}` are `{side}`", op_text(*op)),
+            Some(format!(
+                "the result is {result}; was one side meant to be something else?"
+            )),
+        ));
     }
 }

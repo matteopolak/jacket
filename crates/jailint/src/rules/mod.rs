@@ -9,6 +9,7 @@ use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
 
 use crate::syntax::Cx;
+use crate::walk::Nodes;
 use crate::{Edit, Finding, Fix, Level};
 
 // Helpers shared by several rules; they are not rules themselves.
@@ -86,12 +87,56 @@ impl RunState {
     }
 }
 
+/// The check of a rule that reads the file as a whole.
+pub(crate) type FileCheck = fn(&Cx, &mut Vec<Finding>);
+
+/// A rule's check, as the registry holds it.
+#[derive(Clone, Copy)]
+pub struct Check(pub(crate) How);
+
+/// How a rule looks at a file.
+#[derive(Clone, Copy)]
+pub(crate) enum How {
+    /// Given the file, to read its tokens, comments or text, or what the whole pass made.
+    File(FileCheck),
+    /// Given the nodes it asks for, in the walk all such rules share (`crate::walk`).
+    Nodes(Nodes),
+}
+
+impl Check {
+    /// The check of a rule that the shared walk calls.
+    pub(crate) const fn nodes<R: crate::walk::Rule>() -> Self {
+        Check(How::Nodes(Nodes::of::<R>()))
+    }
+}
+
+/// A rule as its file declares it: one that reads the whole file gives its function, one
+/// that reads nodes a [`Check::nodes`].
+pub(crate) type RuleInfo<C = FileCheck> = Registered<C>;
+
+impl Registered<FileCheck> {
+    /// The registry's form of a rule that reads the whole file.
+    const fn registered(self) -> Registered<Check> {
+        Registered {
+            name: self.name,
+            check: Check(How::File(self.check)),
+            scope: self.scope,
+        }
+    }
+}
+
+impl Registered<Check> {
+    const fn registered(self) -> Self {
+        self
+    }
+}
+
 /// A lint rule's check. Its name, group, summary and editor tag are the registry's
 /// ([`jaic::lints`]); this holds what only `jailint` knows.
-pub struct RuleInfo {
+pub struct Registered<C> {
     /// The name used in settings, flags and `allow(...)` comments: the rule's registry entry.
     pub name: &'static str,
-    pub(crate) check: fn(&Cx, &mut Vec<Finding>),
+    pub(crate) check: C,
     /// What a finding depends on, which decides whether a pass may reuse it (`crate::reuse`).
     pub(crate) scope: Scope,
 }
@@ -108,7 +153,7 @@ pub(crate) enum Scope {
     File,
 }
 
-impl RuleInfo {
+impl<C> Registered<C> {
     /// The rule's registry entry. A test requires every rule to have one.
     pub fn lint(&self) -> &'static LintInfo {
         jaic::lints::lint(self.name).expect("every rule is in the registry")
@@ -163,7 +208,7 @@ macro_rules! rules {
 
         /// The rules, in the order `--list` shows them. A rule is added by writing its module
         /// here; the module exports its own [`RuleInfo`] as `INFO`.
-        pub static RULES: &[RuleInfo] = &[$($name::INFO),*];
+        pub static RULES: &[Registered<Check>] = &[$($name::INFO.registered()),*];
 
         fn explanation_source(name: &str) -> Option<(&'static str, &'static str)> {
             match name {

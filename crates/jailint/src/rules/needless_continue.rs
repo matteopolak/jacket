@@ -15,22 +15,34 @@
 //! end of the `if`/`else` branches that close it. The fix removes the statement when other
 //! statements share its block; a `continue` that is its block's only statement (`if c continue;`
 //! last in the loop) leaves an `if` with no effect, so it is reported without a fix.
+use jaic::ast::walk::Node;
 use jaic::ast::{Stmt, StmtKind as S};
 
 use super::{finding, replacing};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "needless_continue",
-    check,
+    check: super::Check::nodes::<NeedlessContinue>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::walk_code(cx, &mut |n, _| {
-        let Some(s) = n.stmt() else {
+#[derive(Default)]
+struct NeedlessContinue;
+
+impl Rule for NeedlessContinue {
+    type Code = OwnCode;
+
+    const GENERATED: bool = false;
+    const ON: &'static [Kind] = &[Kind::For, Kind::While];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
             return;
         };
         let body = match &s.kind {
@@ -60,7 +72,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 out.push(finding(cont.span, message, Some(help)));
             }
         }
-    });
+    }
 }
 
 /// The `continue` statements that end `s` (a loop body) as the last statement to run, and

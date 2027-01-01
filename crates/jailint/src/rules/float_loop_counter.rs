@@ -10,71 +10,72 @@
 //! it. Loops that update the variable some other way (a convergence loop: `x = x - f(x) / d`)
 //! are not counting and are left alone. Off by default (`allow`): a loop that drains a float
 //! budget by a computed amount reads fine this way. No fix.
-use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::intern::Sym;
 
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "float_loop_counter",
-    check,
+    check: super::Check::nodes::<FloatLoopCounter>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let types = &cx.compiler.ty.types;
+#[derive(Default)]
+struct FloatLoopCounter;
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+impl Rule for FloatLoopCounter {
+    type Code = Typed;
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
+    const ON: &'static [Kind] = &[Kind::While];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let types = &cx.compiler.ty.types;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
+        let S::While(w) = &s.kind else {
+            return;
+        };
+        let E::Binary(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Ne, a, b) =
+            &w.cond.kind
+        else {
+            return;
+        };
+
+        for (counter, other) in [(a, b), (b, a)] {
+            let E::Ident(name) = counter.kind else {
+                continue;
             };
-            let S::While(w) = &s.kind else {
-                return true;
-            };
-            let E::Binary(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Ne, a, b) =
-                &w.cond.kind
-            else {
-                return true;
-            };
 
-            for (counter, other) in [(a, b), (b, a)] {
-                let E::Ident(name) = counter.kind else {
-                    continue;
-                };
-
-                if !cx.ty(counter).is_some_and(|t| types.is_float(t))
-                    || cx.constant(counter)
-                    || mentions(other, name)
-                    || !steps(&w.body, name)
-                {
-                    continue;
-                }
-
-                out.push(super::finding(
-                    counter.span,
-                    format!(
-                        "`{}` counts this loop in floats, so rounding error decides how many times it runs",
-                        name.as_str()
-                    ),
-                    Some(
-                        "count with an integer and compute the float from it: `for i: 0..n-1 { x := start + i * step; }`"
-                            .into(),
-                    ),
-                ));
-
-                break;
+            if !cx.ty(counter).is_some_and(|t| types.is_float(t))
+                || cx.constant(counter)
+                || mentions(other, name)
+                || !steps(&w.body, name)
+            {
+                continue;
             }
 
-            true
-        });
+            out.push(super::finding(
+                counter.span,
+                format!(
+                    "`{}` counts this loop in floats, so rounding error decides how many times it runs",
+                    name.as_str()
+                ),
+                Some(
+                    "count with an integer and compute the float from it: `for i: 0..n-1 { x := start + i * step; }`"
+                        .into(),
+                ),
+            ));
+
+            break;
+        }
     }
 }
 

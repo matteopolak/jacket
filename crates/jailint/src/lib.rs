@@ -18,6 +18,7 @@ pub mod render;
 mod reuse;
 mod rules;
 pub mod syntax;
+mod walk;
 
 pub use config::{Config, Level};
 pub use quick::{ImportFacts, lint_meaning};
@@ -35,8 +36,11 @@ pub use jaic::meaning::rules::unused_note::{LINT_NOTES, TOOL_NOTES};
 use jaic::parser::SharedParse;
 use jaic::sema::Compiler;
 use jaic::source::{FileId, Span};
+pub use rules::RULES;
 pub use rules::lifetime_summary::ProgramSummaries;
-pub use rules::{RULES, RuleInfo};
+
+/// A rule as [`RULES`] lists it.
+pub type RuleInfo = rules::Registered<rules::Check>;
 
 /// How many times this thread has built a program's lifetime summaries, the costly shared part
 /// of a lint pass. A caller that lints several files of one program in one pass builds them
@@ -680,6 +684,20 @@ fn lint_file(
         .as_ref()
         .map_or_else(Vec::new, |r| r.clean().to_vec());
     let mut kept = Vec::new();
+    // The rules that are given nodes share one walk over the file.
+    let mut walked: Vec<walk::Active> = wanted
+        .iter()
+        .filter_map(|(rule, _)| match rule.check.0 {
+            rules::How::Nodes(nodes) => Some(walk::Active::new(nodes, rule.scope)),
+            rules::How::File(_) => None,
+        })
+        .collect();
+
+    if !walk::run(&cx, &mut walked) {
+        return None;
+    }
+
+    let mut walked = walked.into_iter();
 
     for &(rule, level) in &wanted {
         if jaic::interrupt::should_stop() {
@@ -701,9 +719,16 @@ fn lint_file(
         .then(std::time::Instant::now);
         let procedure = rule.scope == rules::Scope::Procedure;
 
-        cx.skip_reused.set(procedure);
-        (rule.check)(&cx, &mut found);
-        cx.skip_reused.set(false);
+        match rule.check.0 {
+            rules::How::File(check) => {
+                cx.skip_reused.set(procedure);
+                check(&cx, &mut found);
+                cx.skip_reused.set(false);
+            }
+            rules::How::Nodes(_) => {
+                found = walked.next().map_or_else(Vec::new, |active| active.found);
+            }
+        }
 
         if let Some(started) = started {
             eprintln!(

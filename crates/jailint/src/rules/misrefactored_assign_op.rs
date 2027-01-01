@@ -9,89 +9,91 @@
 //! spelled the same on both sides. For `+`, `*`, `&`, `|` and `^` on integers, `a op= b op a` is
 //! reported too, when `b` has no side effects. The editor offers `a op= b`; which of the two
 //! updates was meant is a guess, so `--fix` leaves it alone.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S};
 
 use super::{op_text, pure, suggesting};
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "misrefactored_assign_op",
-    check,
+    check: super::Check::nodes::<MisrefactoredAssignOp>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct MisrefactoredAssignOp;
+
+impl Rule for MisrefactoredAssignOp {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Assign];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
+        let S::Assign {
+            op: AssignOp::Op(assign_op),
+            lhs,
+            rhs,
+        } = &s.kind
+        else {
+            return;
+        };
+        let ([target], [value]) = (lhs.as_slice(), rhs.as_slice()) else {
+            return;
+        };
+        let E::Binary(op, a, b) = &value.kind else {
+            return;
+        };
+
+        if op != assign_op || !pure(target) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
-            let S::Assign {
-                op: AssignOp::Op(assign_op),
-                lhs,
-                rhs,
-            } = &s.kind
-            else {
-                return true;
-            };
-            let ([target], [value]) = (lhs.as_slice(), rhs.as_slice()) else {
-                return true;
-            };
-            let E::Binary(op, a, b) = &value.kind else {
-                return true;
-            };
+        let types = &cx.compiler.ty.types;
+        let Some(ty) = cx.ty(target) else {
+            return;
+        };
 
-            if op != assign_op || !pure(target) {
-                return true;
-            }
+        if !(types.is_integer(ty) || types.is_float(ty)) {
+            return;
+        }
 
-            let types = &cx.compiler.ty.types;
-            let Some(ty) = cx.ty(target) else {
-                return true;
-            };
+        let same = |e: &jaic::ast::Expr| cx.same_tokens(target, e);
+        let commutes = matches!(
+            op,
+            BinOp::Add | BinOp::Mul | BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor
+        ) && types.is_integer(ty);
+        let other = if same(a) {
+            b
+        } else if commutes && same(b) && pure(a) {
+            a
+        } else {
+            return;
+        };
+        let target_text = cx.whole_src(target).trim();
+        let other_text = cx.whole_src(other).trim();
+        let sym = op_text(*op);
+        let (start, end) = cx.whole(value);
 
-            if !(types.is_integer(ty) || types.is_float(ty)) {
-                return true;
-            }
-
-            let same = |e: &jaic::ast::Expr| cx.same_tokens(target, e);
-            let commutes = matches!(
-                op,
-                BinOp::Add | BinOp::Mul | BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor
-            ) && types.is_integer(ty);
-            let other = if same(a) {
-                b
-            } else if commutes && same(b) && pure(a) {
-                a
-            } else {
-                return true;
-            };
-            let target_text = cx.whole_src(target).trim();
-            let other_text = cx.whole_src(other).trim();
-            let sym = op_text(*op);
-            let (start, end) = cx.whole(value);
-
-            out.push(suggesting(
-                s.span,
-                format!("`{target_text} {sym}= {target_text} {sym} ...` applies `{sym}` to `{target_text}` twice"),
-                format!(
-                    "`{sym}=` already starts from `{target_text}`: write `{target_text} {sym}= {other_text}`"
-                ),
-                format!("write `{target_text} {sym}= {other_text}`"),
-                vec![Edit {
-                    start,
-                    end,
-                    text: other_text.to_string(),
-                }],
-            ));
-            true
-        });
+        out.push(suggesting(
+            s.span,
+            format!("`{target_text} {sym}= {target_text} {sym} ...` applies `{sym}` to `{target_text}` twice"),
+            format!(
+                "`{sym}=` already starts from `{target_text}`: write `{target_text} {sym}= {other_text}`"
+            ),
+            format!("write `{target_text} {sym}= {other_text}`"),
+            vec![Edit {
+                start,
+                end,
+                text: other_text.to_string(),
+            }],
+        ));
     }
 }

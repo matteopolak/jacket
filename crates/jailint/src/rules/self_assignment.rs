@@ -15,7 +15,7 @@
 //! a target `mode` is `info.mode` while a value `mode` may be a local declared before the
 //! `using`; a name found only through `using` that is also declared earlier in the procedure
 //! is ambiguous and not reported.
-use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{AssignOp, Expr, ExprKind, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::lexer::{P, Tok};
@@ -23,53 +23,62 @@ use jaic::sema::EntityId;
 
 use super::{finding, same_pure, statement_lines};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "self_assignment",
-    check,
+    check: super::Check::nodes::<SelfAssignment>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
+#[derive(Default)]
+struct SelfAssignment;
 
-            if let S::Assign {
-                op: AssignOp::Assign,
-                lhs,
-                rhs,
-            } = &s.kind
-                && let ([l], [r]) = (lhs.as_slice(), rhs.as_slice())
-                && same_pure(cx, l, r)
-                && same_place(cx, p.header.span.start, s.span.start, l, r)
-            {
-                let target = cx.whole_src(l).trim();
-                let mut found = finding(
-                    s.span,
-                    format!("`{target}` is assigned to itself"),
-                    Some("this does nothing; was another value or target meant? (after `using`, both sides name the same field)".into()),
-                );
-                let (start, end) = statement_lines(cx, s.span);
+impl Rule for SelfAssignment {
+    type Code = Written;
 
-                found.fix = Some(Fix {
-                    title: "remove the statement".into(),
-                    edits: vec![Edit {
-                        start,
-                        end,
-                        text: String::new(),
-                    }],
-                    machine_applicable: false,
-                });
-                out.push(found);
-            }
+    const ON: &'static [Kind] = &[Kind::Assign];
 
-            true
-        });
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(procedure) = at.procedure else {
+            return;
+        };
+        let Some(s) = node.stmt() else {
+            return;
+        };
+
+        if let S::Assign {
+            op: AssignOp::Assign,
+            lhs,
+            rhs,
+        } = &s.kind
+            && let ([l], [r]) = (lhs.as_slice(), rhs.as_slice())
+            && same_pure(cx, l, r)
+            && same_place(cx, procedure.header.span.start, s.span.start, l, r)
+        {
+            let target = cx.whole_src(l).trim();
+            let mut found = finding(
+                s.span,
+                format!("`{target}` is assigned to itself"),
+                Some("this does nothing; was another value or target meant? (after `using`, both sides name the same field)".into()),
+            );
+            let (start, end) = statement_lines(cx, s.span);
+
+            found.fix = Some(Fix {
+                title: "remove the statement".into(),
+                edits: vec![Edit {
+                    start,
+                    end,
+                    text: String::new(),
+                }],
+                machine_applicable: false,
+            });
+            out.push(found);
+        }
     }
 }
 

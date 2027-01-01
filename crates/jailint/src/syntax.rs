@@ -80,7 +80,12 @@ impl<'a> Cx<'a> {
     /// Whether the rule running checks the code at byte offset `at`: all of it, unless the
     /// pass reuses the findings of a procedure-scope rule there (`crate::reuse`).
     pub(crate) fn checks(&self, at: usize) -> bool {
-        !self.skip_reused.get() || !crate::reuse::in_ranges(&self.reused, at)
+        !self.skip_reused.get() || self.unreused(at)
+    }
+
+    /// Whether the code at `at` is checked again by rules of procedure scope.
+    pub(crate) fn unreused(&self, at: usize) -> bool {
+        !crate::reuse::in_ranges(&self.reused, at)
     }
 
     /// The procedures the rule running checks (see [`Cx::checks`]).

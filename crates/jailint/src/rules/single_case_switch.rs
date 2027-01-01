@@ -13,23 +13,36 @@
 //! `#complete` switches (which check that every member of an enum is covered), cases that end in
 //! `#through`, cases listing several values and `#if` switches are left alone. The editor offers
 //! the `if`; it keeps the bodies' text, so `--fix` leaves the indentation to `jaifmt`.
+use jaic::ast::walk::Node;
 use jaic::ast::{Case, Stmt, StmtKind as S};
 use jaic::source::Span;
 
 use super::{statement_range, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "single_case_switch",
-    check,
+    check: super::Check::nodes::<SingleCaseSwitch>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::walk_code(cx, &mut |n, _| {
-        let Some(s) = n.stmt() else {
+#[derive(Default)]
+struct SingleCaseSwitch;
+
+impl Rule for SingleCaseSwitch {
+    type Code = OwnCode;
+
+    const GENERATED: bool = false;
+    const ON: &'static [Kind] = &[Kind::Switch];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
             return;
         };
         let S::Switch(sw) = &s.kind else {
@@ -86,7 +99,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         }
 
         out.push(finding);
-    });
+    }
 }
 
 /// The source of a case's statements, from the first to the last; `None` when there are none.

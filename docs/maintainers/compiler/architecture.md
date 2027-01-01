@@ -81,6 +81,45 @@ Process arguments, paths and environment values are OS strings, and Clang and th
 
 The metaprogram's `additional_linker_arguments` are Jai strings, held as `String` in `jaic::build::BuildSettings` and turned into `OsString`s by `jaic-cli`.
 
+## Lint rules
+
+Each rule is a file in `crates/jailint/src/rules` with module docs (what `--explain` prints), an `INFO` entry, a line in the `rules!` list and good and bad programs in `tests/lint/<rule>/`. A rule is one of two kinds:
+
+- One that reads the file as a whole (its tokens, comments or text) is a function, `check: my_rule_check`.
+- One that looks at code implements `walk::Rule` and is given the nodes it asks for. All such rules share one walk over the file.
+
+```rust
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
+    name: "self_comparison",
+    check: super::Check::nodes::<SelfComparison>(),
+    scope: super::Scope::Procedure,
+};
+
+#[derive(Default)]
+struct SelfComparison;
+
+impl Rule for SelfComparison {
+    type Code = Typed;
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let Some(e) = node.expr() else { return };
+        // Report through `out`; ask for types through `at.ty(..)`.
+    }
+}
+```
+
+The rule states what it may see, and `walk.rs` alone acts on it:
+
+| | Values |
+|---|---|
+| `Code` | `Written` (every body), `OwnCode` (not macros), `Typed` (not polymorphs or macros) |
+| `ON` | kinds of expression and statement, `List` (each statement list), `Procedure` |
+| `TOP_LEVEL` | also the file's top-level statements |
+| `GENERATED` | also files a tool generated |
+
+`at.up` holds the ancestors and `at.procedure` the enclosing procedure. A rule that must see a whole list takes `Kind::List` and `fn list`. The value lives for one pass over one file, so a rule can keep what it learned in it.
+
 ## Changing the compiler
 
 - New syntax: `lexer.rs`, `parser/`, `ast.rs` (tests in `parser/tests.rs`), then sema, then a program under `tests/compiler/regressions/` or `tests/corpus/`.

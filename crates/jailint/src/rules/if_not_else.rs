@@ -20,62 +20,77 @@ use jaic::source::Span;
 use super::needless_bool::condition;
 use super::{finding, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, OwnCode, Rule};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "if_not_else",
-    check,
+    check: super::Check::nodes::<IfNotElse>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::walk_code(cx, &mut |n, _| match n {
-        jaic::ast::walk::Node::Stmt(s) => {
-            if let S::If {
-                cond,
-                then_branch,
-                else_branch: Some(other),
-            } = &s.kind
-                && !matches!(other.kind, S::If { .. })
-                && let Some(positive) = positive(cx, cond)
-            {
-                let header = Span::new(cx.file, s.span.start as usize, cx.whole(cond).1);
-                let fixable = matches!(then_branch.kind, S::Block(_))
-                    && matches!(other.kind, S::Block(_))
-                    && !cx.has_comment_between(cond.span.end as usize, s.span.end as usize);
+#[derive(Default)]
+struct IfNotElse;
 
-                out.push(report(
-                    cx,
-                    header,
-                    &positive,
-                    fixable.then(|| swap(cx, cond, then_branch, other, &positive)),
-                ));
+impl Rule for IfNotElse {
+    type Code = OwnCode;
+
+    const GENERATED: bool = false;
+    const ON: &'static [Kind] = &[Kind::If, Kind::Ifx];
+    const TOP_LEVEL: bool = true;
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        match node {
+            Node::Stmt(s) => {
+                if let S::If {
+                    cond,
+                    then_branch,
+                    else_branch: Some(other),
+                } = &s.kind
+                    && !matches!(other.kind, S::If { .. })
+                    && let Some(positive) = positive(cx, cond)
+                {
+                    let header = Span::new(cx.file, s.span.start as usize, cx.whole(cond).1);
+                    let fixable = matches!(then_branch.kind, S::Block(_))
+                        && matches!(other.kind, S::Block(_))
+                        && !cx.has_comment_between(cond.span.end as usize, s.span.end as usize);
+
+                    out.push(report(
+                        cx,
+                        header,
+                        &positive,
+                        fixable.then(|| swap(cx, cond, then_branch, other, &positive)),
+                    ));
+                }
+            }
+            Node::Expr(e) => {
+                if let E::Ifx {
+                    cond,
+                    then_value: Some(a),
+                    else_value: Some(b),
+                    is_static: false,
+                } = &e.kind
+                    && let Some(positive) = positive(cx, cond)
+                {
+                    let header = Span::new(cx.file, e.span.start as usize, cx.whole(cond).1);
+                    let fixable =
+                        !cx.has_comment_between(e.span.start as usize, e.span.end as usize);
+                    let edits = |a: &Expr, b: &Expr| {
+                        vec![
+                            replace(cx, cond, &positive),
+                            replace(cx, a, cx.whole_src(b).trim()),
+                            replace(cx, b, cx.whole_src(a).trim()),
+                        ]
+                    };
+
+                    out.push(report(cx, header, &positive, fixable.then(|| edits(a, b))));
+                }
             }
         }
-        jaic::ast::walk::Node::Expr(e) => {
-            if let E::Ifx {
-                cond,
-                then_value: Some(a),
-                else_value: Some(b),
-                is_static: false,
-            } = &e.kind
-                && let Some(positive) = positive(cx, cond)
-            {
-                let header = Span::new(cx.file, e.span.start as usize, cx.whole(cond).1);
-                let fixable = !cx.has_comment_between(e.span.start as usize, e.span.end as usize);
-                let edits = |a: &Expr, b: &Expr| {
-                    vec![
-                        replace(cx, cond, &positive),
-                        replace(cx, a, cx.whole_src(b).trim()),
-                        replace(cx, b, cx.whole_src(a).trim()),
-                    ]
-                };
-
-                out.push(report(cx, header, &positive, fixable.then(|| edits(a, b))));
-            }
-        }
-    });
+    }
 }
 
 fn report(cx: &Cx, header: Span, positive: &str, edits: Option<Vec<Edit>>) -> Finding {
