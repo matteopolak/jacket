@@ -360,3 +360,18 @@ fn windows_process_creation_is_access_denied() {
         assert_eq!(call(&mut h, "GetLastError", &[]), 5, "{symbol}");
     }
 }
+
+#[test]
+fn windows_delete_file_refuses_a_directory() {
+    let mut h = host();
+
+    h.fs.dirs.insert("/tmp/folder".to_string());
+
+    let folder = wide("/tmp/folder");
+    let gone = wide("/tmp/gone");
+
+    assert_eq!(call(&mut h, "DeleteFileW", &[folder.as_ptr() as u64]), 0);
+    assert_eq!(call(&mut h, "GetLastError", &[]), 5);
+    assert_eq!(call(&mut h, "DeleteFileW", &[gone.as_ptr() as u64]), 0);
+    assert_eq!(call(&mut h, "GetLastError", &[]), 2);
+}

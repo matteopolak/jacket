@@ -38,6 +38,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Tools and editors
 
+- Sandboxed `chdir`, `mkdtemp` and `DeleteFileW` report the system's errors for files and folders.
 - The playground's Problems tab is easier to read, above all on a phone, with help on its own line.
 - Playground links are about a fifth as long as before. Older links still open.
 - `jacket dep list` points to `jacket dep search` when a project has no dependencies.

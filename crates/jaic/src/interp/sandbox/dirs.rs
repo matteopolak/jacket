@@ -46,6 +46,8 @@ impl SandboxHost {
                 if self.fs.is_dir(&path) {
                     self.cwd = path;
                     0
+                } else if self.fs.exists_file(&path) {
+                    self.set_errno(ENOTDIR)
                 } else {
                     self.set_errno(ENOENT)
                 }
@@ -101,6 +103,12 @@ impl SandboxHost {
 
                 if !template.ends_with("XXXXXX") {
                     self.set_errno(EINVAL);
+                    return Some(0);
+                }
+
+                // The folder to make it in is looked up like any other path.
+                if let Err(code) = self.path_nofollow(arg(0)) {
+                    self.set_errno(code);
                     return Some(0);
                 }
 

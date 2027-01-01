@@ -5,6 +5,7 @@ use super::guest::read_u32;
 use super::*;
 
 mod clock;
+mod folders;
 mod mappings;
 mod metadata;
 mod windows;
@@ -566,32 +567,6 @@ fn open_flags_and_errors_follow_the_darwin_target() {
 }
 
 #[test]
-fn mkdtemp_fills_the_template_with_a_new_directory() {
-    let mut h = host();
-    let template = cstring("tmp-XXXXXX");
-    let first = call(&mut h, "mkdtemp", &[template.as_ptr() as u64]);
-
-    assert_eq!(first, template.as_ptr() as u64);
-    let made = cstr(first);
-
-    assert!(
-        made.starts_with("tmp-") && !made.ends_with("XXXXXX"),
-        "{made}"
-    );
-    assert!(h.fs.is_dir(&format!("/tmp/{made}")));
-    // The next call finds the first name taken.
-    let again = cstring("tmp-XXXXXX");
-
-    call(&mut h, "mkdtemp", &[again.as_ptr() as u64]);
-    assert_ne!(cstr(again.as_ptr() as u64), made);
-    // A template without the six `X`s is refused.
-    let bad = cstring("tmp-XXXXX");
-
-    assert_eq!(call(&mut h, "mkdtemp", &[bad.as_ptr() as u64]), 0);
-    assert_eq!(errno(&h), EINVAL as u32);
-}
-
-#[test]
 fn stat_access_and_chmod_describe_files_and_directories() {
     let mut h = host();
     let fd = open(&mut h, "s.txt", O_CREAT | O_RDWR);
@@ -717,41 +692,6 @@ fn hard_links_share_contents_and_count_in_stat() {
         stat_of(&mut h, "stat", two.as_ptr() as u64).unwrap(),
         (S_IFREG | 0o644, 11, 1)
     );
-}
-
-#[test]
-fn working_directory_follows_chdir_and_resolves_relative_paths() {
-    let mut h = host();
-    let mut buf = [0u8; 16];
-    let at = buf.as_mut_ptr() as u64;
-
-    assert_eq!(call(&mut h, "getcwd", &[at, 16]), at);
-    assert_eq!(&buf[..5], b"/tmp\0");
-    // The buffer must hold the path and its terminator.
-    assert_eq!(call(&mut h, "getcwd", &[at, 4]), 0);
-    assert_eq!(errno(&h), 34);
-
-    let sub = cstring("sub");
-
-    assert_eq!(call(&mut h, "mkdir", &[sub.as_ptr() as u64, 0o755]), 0);
-    assert_eq!(call(&mut h, "chdir", &[sub.as_ptr() as u64]), 0);
-    call(&mut h, "getcwd", &[at, 16]);
-    assert_eq!(&buf[..9], b"/tmp/sub\0");
-    assert_ne!(open(&mut h, "inside", O_CREAT | O_WRONLY), u64::MAX);
-    assert!(h.fs.exists_file("/tmp/sub/inside"));
-    // A file is no directory.
-    let inside = cstring("inside");
-
-    assert_eq!(call(&mut h, "chdir", &[inside.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
-    let up = cstring("..");
-
-    assert_eq!(call(&mut h, "chdir", &[up.as_ptr() as u64]), 0);
-    assert_eq!(h.cwd, "/tmp");
-
-    h.cwd.clear();
-    call(&mut h, "getcwd", &[at, 16]);
-    assert_eq!(&buf[..2], b"/\0");
 }
 
 #[test]

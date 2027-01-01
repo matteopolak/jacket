@@ -1,6 +1,6 @@
 //! In-memory backing for the shared Windows call layer.
 use super::symbols::WinFn;
-use super::{BASE_MTIME, EEXIST, ENOENT, Host, SandboxHost};
+use super::{BASE_MTIME, EEXIST, ENOENT, EPERM, Host, SandboxHost};
 use crate::interp::posix::Open;
 use crate::interp::windows::{FileDetails, WindowsBackend};
 
@@ -171,6 +171,10 @@ impl WindowsBackend for SandboxHost {
     }
 
     fn delete_file(&mut self, path: &str) -> Result<(), u64> {
+        if self.fs.is_dir(path) {
+            return Err(EPERM);
+        }
+
         if !self.fs.exists_file(path) {
             return Err(ENOENT);
         }
