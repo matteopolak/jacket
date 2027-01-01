@@ -150,6 +150,22 @@ impl Exporter<'_> {
         self.add(rec)
     }
 
+    /// The type the constant `name` of the scope being exported stands for, if checking has
+    /// made it one a lookup finds.
+    fn constant_type(&mut self, name: Sym) -> Option<TypeId> {
+        let scope = self.scope;
+        let c = self.c.as_deref_mut()?;
+        let id = *c.lookup(scope, name).ok()?.first()?;
+
+        match c.resolve_entity(id).ok()? {
+            Resolved::Const {
+                value: Value::Type(ty),
+                ..
+            } => Some(ty),
+            _ => None,
+        }
+    }
+
     pub(super) fn decl(
         &mut self,
         d: &ast::Decl,
@@ -173,6 +189,18 @@ impl Exporter<'_> {
                 }
                 Some(v) => match &v.kind {
                     ast::ExprKind::Proc(lit) => self.proc(lit, &d.notes, None, v.span),
+                    // `Name :: struct { ... }` inside a body or a struct: the literal is the
+                    // type the name stands for.
+                    ast::ExprKind::Struct(lit) if d.kind == ast::DeclKind::Const => {
+                        let defined = self.constant_type(name);
+
+                        self.struct_lit(lit, defined, name)
+                    }
+                    ast::ExprKind::Enum(lit) if d.kind == ast::DeclKind::Const => {
+                        let defined = self.constant_type(name);
+
+                        self.enum_lit(lit, defined, v.span)
+                    }
                     _ => self.expr(v),
                 },
                 None => 0,

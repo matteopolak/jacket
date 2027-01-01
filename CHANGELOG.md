@@ -73,6 +73,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - Metaprograms find the declaration of member names and `it`, and type `array.count`.
 - A struct's listed members honour `using,only`, `using,except` and `using,map`.
 - A `while name := value` loop's tree declares `name`, as its condition.
+- A struct declared inside a struct or body keeps its name in a metaprogram's messages.
 - `num_items_waiting_to_typecheck` counts what still waits, and a declaration that waited is reported.
 - An argument every overload rejects for the same parameter type is named, with both types.
 
