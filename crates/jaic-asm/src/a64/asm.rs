@@ -1,12 +1,12 @@
 //! The binary encoder (part A2): `impl Emit for Asm`, written from the Arm Architecture Reference
 //! Manual and checked against `llvm-mc` fixtures (`tests/a64_fixtures.rs`). Integer data
-//! processing takes its bits from the generated encodings, through the rows of `jaic_isa::a64`.
+//! processing, loads, stores and addresses take their bits from the generated encodings, through the rows of `jaic_isa::a64`.
 //!
 //! Where the trait leaves a choice, the encoder follows what [`Text`](super::Text) prints, so the
 //! two emitters mean the same instruction: register 31 is `sp` or `xzr` exactly as `Text` names
 //! it, a load offset takes the scaled form when it can and the unscaled one otherwise, and
 //! `add`/`sub` with `sp` as an operand use the extended-register form the assembler picks.
-use jaic_isa::a64::{self as isa, BitOp, Code as Encoding};
+use jaic_isa::a64::{self as isa, Access, BitOp, Code as Encoding, Pair};
 use jaic_object::{RelocKind, SymId};
 
 use super::{
@@ -47,6 +47,9 @@ fn v(f: Fpr) -> u32 {
     u32::from(f.0) & 31
 }
 
+/// The extend field of a register-offset load or store.
+const OPTION: u32 = 0b111 << 13;
+
 /// The `sf` bit.
 fn sf(size: Size) -> u32 {
     match size {
@@ -63,96 +66,78 @@ fn ftype(p: Prec) -> u32 {
     }
 }
 
-/// log2 of the bytes of an access.
-fn log2(width: Width) -> u32 {
-    width.bytes().trailing_zeros()
-}
-
 impl Asm {
     fn word(&mut self, w: u32) {
         self.buf.put_u32(w);
     }
 
-    /// A load or store of one register (`size` is the `size` field, `scale` the log2 of the bytes
-    /// moved, `opc` the opcode field, `vec` selects the float and vector registers).
-    fn mem_op(&mut self, size: u32, scale: u32, opc: u32, vec: bool, rt: u32, mem: Mem) {
-        let head = (size << 30) | (opc << 22) | (u32::from(vec) << 26) | rt;
-
-        match mem {
+    /// A load or store of the register in field `rt`, in the form that `mem` takes.
+    fn mem_op(&mut self, row: &Access, rt: u32, mem: Mem) {
+        let near = |code: Encoding, base: Gpr, disp: i32| {
+            debug_assert!((-256..256).contains(&disp), "offset {disp} has no form");
+            code.bits | (((disp as u32) & 0x1ff) << 12) | (r(base) << 5) | rt
+        };
+        let word = match mem {
             Mem::Offset {
                 base,
                 disp,
             } => {
-                let n = r(base) << 5;
-                let mask = (1i32 << scale) - 1;
+                let mask = (1i32 << row.scale) - 1;
+                let units = disp >> row.scale;
 
-                if disp >= 0 && disp & mask == 0 && (disp >> scale) < 4096 {
-                    self.word(0x3900_0000 | head | (((disp >> scale) as u32) << 10) | n);
+                if disp >= 0 && disp & mask == 0 && units < 4096 {
+                    row.scaled.bits | ((units as u32) << 10) | (r(base) << 5) | rt
                 } else {
-                    debug_assert!((-256..256).contains(&disp), "offset {disp} has no form");
-                    self.word(0x3800_0000 | head | (((disp as u32) & 0x1ff) << 12) | n);
+                    near(row.unscaled, base, disp)
                 }
             }
             Mem::Pre {
                 base,
                 disp,
-            } => {
-                debug_assert!((-256..256).contains(&disp), "offset {disp} has no form");
-                self.word(0x3800_0c00 | head | (((disp as u32) & 0x1ff) << 12) | (r(base) << 5));
-            }
+            } => near(row.pre, base, disp),
             Mem::Post {
                 base,
                 disp,
-            } => {
-                debug_assert!((-256..256).contains(&disp), "offset {disp} has no form");
-                self.word(0x3800_0400 | head | (((disp as u32) & 0x1ff) << 12) | (r(base) << 5));
-            }
+            } => near(row.post, base, disp),
             Mem::Indexed {
                 base,
                 index,
                 extend,
                 scaled,
             } => {
-                let option = match extend {
+                let option: u32 = match extend {
                     Extend::Uxtw => 0b010,
                     Extend::Lsl => 0b011,
                     Extend::Sxtw => 0b110,
                     Extend::Sxtx => 0b111,
                 };
                 // A byte access spells its shift `#0` and that sets S.
-                let s = u32::from(scaled || (size == 0 && scale == 0));
+                let shifted = u32::from(scaled || row.scale == 0);
+                // The byte rows have the field filled in for `lsl`.
+                let fixed = row.register.bits & !OPTION;
 
-                self.word(
-                    0x3820_0800
-                        | head
-                        | (r(index) << 16)
-                        | (option << 13)
-                        | (s << 12)
-                        | (r(base) << 5),
-                );
+                fixed | (r(index) << 16) | (option << 13) | (shifted << 12) | (r(base) << 5) | rt
             }
-        }
+        };
+
+        self.word(word);
     }
 
     /// `ldp` or `stp`.
-    fn pair(&mut self, load: bool, size: Size, a: Gpr, b: Gpr, mem: Mem) {
-        let (opc, scale) = match size {
-            Size::X => (2u32, 3),
-            Size::W => (0, 2),
-        };
-        let (mode, base, disp) = match mem {
+    fn pair_op(&mut self, row: &Pair, a: Gpr, b: Gpr, mem: Mem) {
+        let (code, base, disp) = match mem {
             Mem::Offset {
                 base,
                 disp,
-            } => (2u32, base, disp),
+            } => (row.offset, base, disp),
             Mem::Pre {
                 base,
                 disp,
-            } => (3, base, disp),
+            } => (row.pre, base, disp),
             Mem::Post {
                 base,
                 disp,
-            } => (1, base, disp),
+            } => (row.post, base, disp),
             Mem::Indexed {
                 ..
             } => {
@@ -162,19 +147,12 @@ impl Asm {
         };
 
         debug_assert!(
-            disp & ((1 << scale) - 1) == 0 && (-64..64).contains(&(disp >> scale)),
+            disp & ((1 << row.scale) - 1) == 0 && (-64..64).contains(&(disp >> row.scale)),
             "pair offset {disp} has no form"
         );
-        self.word(
-            (opc << 30)
-                | 0x2800_0000
-                | (mode << 23)
-                | (u32::from(load) << 22)
-                | ((((disp >> scale) as u32) & 0x7f) << 15)
-                | (r(b) << 10)
-                | (r(base) << 5)
-                | r(a),
-        );
+        let offset = (((disp >> row.scale) as u32) & 0x7f) << 15;
+
+        self.word(code.bits | offset | (r(b) << 10) | (r(base) << 5) | r(a));
     }
 
     /// `add`/`sub` of two registers. With no `shift`, register 31 is `sp` as an operand `Text`
@@ -221,7 +199,9 @@ impl Asm {
     /// `ldxr` and its relatives: `base` is the opcode with the size field clear.
     fn exclusive(&mut self, base: u32, width: Width, rs: u32, rt: Gpr, rn: Gpr) {
         debug_assert_ne!(width, Width::B16);
-        self.word(base | (log2(width) << 30) | (rs << 16) | (r(rn) << 5) | r(rt));
+        self.word(
+            base | (width.bytes().trailing_zeros() << 30) | (rs << 16) | (r(rn) << 5) | r(rt),
+        );
     }
 
     fn fp2(&mut self, base: u32, p: Prec, dst: Fpr, src: Fpr) {
@@ -293,47 +273,47 @@ impl Emit for Asm {
 
     fn load(&mut self, width: Width, dst: Gpr, mem: &Mem) {
         debug_assert_ne!(width, Width::B16);
-        self.mem_op(log2(width), log2(width), 1, false, r(dst), *mem);
+        self.mem_op(isa::load(width), r(dst), *mem);
     }
 
     fn load_signed(&mut self, width: Width, to: Size, dst: Gpr, mem: &Mem) {
-        debug_assert!(width != Width::B8 && width != Width::B16);
-        debug_assert!(
-            width != Width::B4 || to == Size::X,
-            "ldrsw has only an x form"
-        );
-        let opc = if to == Size::X {
-            2
-        } else {
-            3
+        let Some(row) = isa::load_signed(width, to) else {
+            debug_assert!(false, "no load of {width:?} sign-extends to {to:?}");
+            return;
         };
 
-        self.mem_op(log2(width), log2(width), opc, false, r(dst), *mem);
+        self.mem_op(row, r(dst), *mem);
     }
 
     fn store(&mut self, width: Width, src: Gpr, mem: &Mem) {
         debug_assert_ne!(width, Width::B16);
-        self.mem_op(log2(width), log2(width), 0, false, r(src), *mem);
+        self.mem_op(isa::store(width), r(src), *mem);
     }
 
     fn ldp(&mut self, size: Size, a: Gpr, b: Gpr, mem: &Mem) {
-        self.pair(true, size, a, b, *mem);
+        let row = match size {
+            Size::W => &isa::LDP_W,
+            Size::X => &isa::LDP_X,
+        };
+
+        self.pair_op(row, a, b, *mem);
     }
 
     fn stp(&mut self, size: Size, a: Gpr, b: Gpr, mem: &Mem) {
-        self.pair(false, size, a, b, *mem);
+        let row = match size {
+            Size::W => &isa::STP_W,
+            Size::X => &isa::STP_X,
+        };
+
+        self.pair_op(row, a, b, *mem);
     }
 
     fn fload(&mut self, width: Width, dst: Fpr, mem: &Mem) {
-        let (size, opc) = fsize(width, true);
-
-        self.mem_op(size, log2(width), opc, true, v(dst), *mem);
+        self.mem_op(isa::load_float(width), v(dst), *mem);
     }
 
     fn fstore(&mut self, width: Width, src: Fpr, mem: &Mem) {
-        let (size, opc) = fsize(width, false);
-
-        self.mem_op(size, log2(width), opc, true, v(src), *mem);
+        self.mem_op(isa::store_float(width), v(src), *mem);
     }
 
     fn add_sub_rr(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {
@@ -469,7 +449,7 @@ impl Emit for Asm {
     }
 
     fn adr(&mut self, dst: Gpr, to: Label) {
-        self.branch(0x1000_0000 | r(dst), to, FixupKind::Adr21);
+        self.branch(isa::ADR.bits | r(dst), to, FixupKind::Adr21);
     }
 
     fn b_cond(&mut self, cond: Cond, to: Label) {
@@ -529,7 +509,7 @@ impl Emit for Asm {
         debug_assert!(dst.0 < 31, "the address is built in a general register");
         let at = self.buf.pos();
 
-        self.word(0x9000_0000 | r(dst));
+        self.word(isa::ADRP.bits | r(dst));
         self.buf
             .reloc(at, RelocKind::A64Page21, sym, i64::from(addend));
         self.dn(AddSubOp::Add.immediate(Size::X), dst, dst, 0);
@@ -547,9 +527,9 @@ impl Emit for Asm {
         debug_assert!(dst.0 < 31, "the address is built in a general register");
         let at = self.buf.pos();
 
-        self.word(0x9000_0000 | r(dst));
+        self.word(isa::ADRP.bits | r(dst));
         self.buf.reloc(at, RelocKind::A64GotPage21, sym, 0);
-        self.word(0xf940_0000 | (r(dst) << 5) | r(dst));
+        self.dn(isa::LDR_X.scaled, dst, dst, 0);
         self.buf.reloc(at + 4, RelocKind::A64GotPageOff12, sym, 0);
     }
 
@@ -777,18 +757,5 @@ impl Asm {
             src,
             (u32::from(immr) << 16) | (u32::from(imms) << 10),
         );
-    }
-}
-
-/// The `size` and `opc` fields of a float load or store of `width`.
-fn fsize(width: Width, load: bool) -> (u32, u32) {
-    let opc = u32::from(load);
-
-    match width {
-        Width::B1 => (0, opc),
-        Width::B2 => (1, opc),
-        Width::B4 => (2, opc),
-        Width::B8 => (3, opc),
-        Width::B16 => (0, opc | 2),
     }
 }

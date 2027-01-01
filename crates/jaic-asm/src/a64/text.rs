@@ -235,31 +235,30 @@ impl Emit for Text<'_> {
 
     fn load(&mut self, width: Width, dst: Gpr, mem: &Mem) {
         let m = self.mem(width, *mem);
+        let name = jaic_isa::a64::load(width).name;
 
         self.line(format_args!(
-            "ldr{}\t{}, {m}",
-            sub(width),
+            "{name}\t{}, {m}",
             reg(size_of(width), dst, false)
         ));
     }
 
     fn load_signed(&mut self, width: Width, to: Size, dst: Gpr, mem: &Mem) {
         let m = self.mem(width, *mem);
-        let name = match width {
-            Width::B1 => "ldrsb",
-            Width::B2 => "ldrsh",
-            _ => "ldrsw",
+        let Some(row) = jaic_isa::a64::load_signed(width, to) else {
+            debug_assert!(false, "no load of {width:?} sign-extends to {to:?}");
+            return;
         };
 
-        self.line(format_args!("{name}\t{}, {m}", reg(to, dst, false)));
+        self.line(format_args!("{}\t{}, {m}", row.name, reg(to, dst, false)));
     }
 
     fn store(&mut self, width: Width, src: Gpr, mem: &Mem) {
         let m = self.mem(width, *mem);
+        let name = jaic_isa::a64::store(width).name;
 
         self.line(format_args!(
-            "str{}\t{}, {m}",
-            sub(width),
+            "{name}\t{}, {m}",
             reg(size_of(width), src, false)
         ));
     }
@@ -296,14 +295,16 @@ impl Emit for Text<'_> {
 
     fn fload(&mut self, width: Width, dst: Fpr, mem: &Mem) {
         let m = self.mem(width, *mem);
+        let name = jaic_isa::a64::load_float(width).name;
 
-        self.line(format_args!("ldr\t{}, {m}", fwidth(width, dst)));
+        self.line(format_args!("{name}\t{}, {m}", fwidth(width, dst)));
     }
 
     fn fstore(&mut self, width: Width, src: Fpr, mem: &Mem) {
         let m = self.mem(width, *mem);
+        let name = jaic_isa::a64::store_float(width).name;
 
-        self.line(format_args!("str\t{}, {m}", fwidth(width, src)));
+        self.line(format_args!("{name}\t{}, {m}", fwidth(width, src)));
     }
 
     fn add_sub_rr(&mut self, op: AddSubOp, size: Size, dst: Gpr, a: Gpr, b: Gpr) {

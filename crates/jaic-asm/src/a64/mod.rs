@@ -1,6 +1,8 @@
 //! arm64 (AArch64): operand types, the [`Emit`] trait, the binary encoder's [`Asm`] and the
 //! assembly printer [`Text`].
-pub use jaic_isa::a64::{AddSubOp, BitmaskOp, Cond, IntSize as Size, LogicOp, MovOp, ShiftOp};
+pub use jaic_isa::a64::{
+    AddSubOp, BitmaskOp, Cond, IntSize as Size, LogicOp, MovOp, ShiftOp, Width,
+};
 use jaic_object::SymId;
 
 use crate::{Label, Prec};
@@ -34,29 +36,6 @@ impl Gpr {
 /// A float or vector register, `v0` to `v31`, used as `b`, `h`, `s`, `d` or `q` by the method.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Fpr(pub u8);
-
-/// The width of a memory access in bytes.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Width {
-    B1,
-    B2,
-    B4,
-    B8,
-    B16,
-}
-
-impl Width {
-    /// The width in bytes.
-    pub fn bytes(self) -> u32 {
-        match self {
-            Width::B1 => 1,
-            Width::B2 => 2,
-            Width::B4 => 4,
-            Width::B8 => 8,
-            Width::B16 => 16,
-        }
-    }
-}
 
 /// How a register offset is extended before it is added.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -7,6 +7,7 @@ mod describe;
 mod eval;
 mod insn;
 mod int;
+mod mem;
 mod table;
 
 use std::sync::LazyLock;
@@ -16,6 +17,7 @@ pub use describe::{Described, describe, described};
 pub use eval::{State, flags, holds, nzcv, run};
 pub use insn::{Insn, Memory, Operand, Size, Sizes};
 pub use int::*;
+pub use mem::*;
 pub use table::{Sem, VOp, Widen};
 
 /// One generated encoding.
