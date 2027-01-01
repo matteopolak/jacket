@@ -1,6 +1,6 @@
 //! "Run" and "Debug" lenses over the `main` that is a program's entry.
 use serde_json::json;
-use test_support::lsp::{at, open_file, project};
+use test_support::lsp::{at, open_file, project, uri_of};
 
 const MAIN: &str = "#import \"Basic\";\nmain :: () {\n    print(\"hi\\n\");\n}\n";
 
@@ -51,7 +51,7 @@ fn a_program_with_nothing_around_it_runs_by_itself() {
     assert_eq!(argument["via"], "file");
     assert_eq!(
         argument["file"],
-        json!(dir.join("tool.jai").to_string_lossy())
+        json!(uri_of(&dir.join("tool.jai")).path())
     );
     assert_eq!(argument["target"], argument["file"]);
 }
@@ -77,11 +77,11 @@ fn a_file_a_build_script_adds_runs_through_the_script() {
     assert_eq!(found[0].2["via"], "script");
     assert_eq!(
         found[0].2["target"],
-        json!(dir.join("build.jai").to_string_lossy())
+        json!(uri_of(&dir.join("build.jai")).path())
     );
     assert_eq!(
         found[0].2["file"],
-        json!(dir.join("src/app.jai").to_string_lossy())
+        json!(uri_of(&dir.join("src/app.jai")).path())
     );
 }
 
