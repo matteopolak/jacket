@@ -281,7 +281,17 @@ fn run_styled(
         return result;
     }
 
-    let fs: SharedFs = Arc::new(workspace_fs(files, library_root.is_none()));
+    // Code runs in the main file's folder, as `jaic` runs it: relative paths of added code start
+    // there.
+    let main_dir = workspace_main(main);
+    let main_dir = main_dir
+        .parent()
+        .and_then(Path::to_str)
+        .unwrap_or(WORKSPACE_ROOT);
+    let mut workspace = workspace_fs(files, library_root.is_none());
+
+    workspace.set_working_directory(main_dir);
+    let fs: SharedFs = Arc::new(workspace);
     let stdlib = if let Some(root) = library_root {
         let valid = !root.contains(['\\', ':', '\0'])
             && root
@@ -303,7 +313,7 @@ fn run_styled(
     } else {
         PathBuf::from(STDLIB_ROOT)
     };
-    let host = Shared::new(SandboxHost::with_files(fs.clone(), WORKSPACE_ROOT));
+    let host = Shared::new(SandboxHost::with_files(fs.clone(), main_dir));
 
     host.borrow_mut().wall_clock = crate::host_bridge::wall_clock();
     // Metaprogram workspaces are checked (no output backend in the browser).

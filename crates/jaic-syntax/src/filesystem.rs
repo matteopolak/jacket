@@ -221,9 +221,22 @@ pub struct VirtualFs {
     dirs: HashMap<PathBuf, std::collections::BTreeMap<String, bool>>,
     /// `stamp`s of files, worked out when first asked for.
     stamps: Lock<HashMap<PathBuf, u64>>,
+    /// Where relative paths start, as a process's working directory does.
+    working_directory: PathBuf,
 }
 
 impl VirtualFs {
+    /// Makes `dir` where relative paths start.
+    pub fn set_working_directory(&mut self, dir: impl Into<PathBuf>) {
+        self.working_directory = dir.into();
+        self.stamps.get_mut().clear();
+    }
+
+    /// `path` as the key the files and folders are held by.
+    fn key(&self, path: &Path) -> PathBuf {
+        normalize(&self.working_directory.join(path))
+    }
+
     /// Adds or replaces the file at `path`, creating the directory entries above it, and clears the
     /// stamps worked out so far.
     pub fn insert(&mut self, path: impl Into<PathBuf>, bytes: impl Into<Arc<[u8]>>) {
@@ -265,27 +278,27 @@ impl VirtualFs {
 
 impl FileSystem for VirtualFs {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
-        self.files.get(&normalize(path)).map(|b| b.to_vec())
+        self.files.get(&self.key(path)).map(|b| b.to_vec())
     }
 
     fn is_file(&self, path: &Path) -> bool {
-        self.files.contains_key(&normalize(path))
+        self.files.contains_key(&self.key(path))
     }
 
     fn is_dir(&self, path: &Path) -> bool {
-        self.dirs.contains_key(&normalize(path))
+        self.dirs.contains_key(&self.key(path))
     }
 
     fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
         self.dirs
-            .get(&normalize(path))
+            .get(&self.key(path))
             .map_or_default(|names| names.iter().map(|(n, d)| (n.clone(), *d)).collect())
     }
 
     /// The contents of a file, the names inside a folder.
     fn stamp(&self, path: &Path) -> Option<u64> {
         use std::hash::{Hash, Hasher};
-        let path = normalize(path);
+        let path = self.key(path);
 
         if let Some(stamp) = self.stamps.borrow().get(&path) {
             return Some(*stamp);
