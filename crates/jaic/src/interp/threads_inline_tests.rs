@@ -119,3 +119,29 @@ check :: ()->bool #no_context {
 
     assert!(slots_after(source) <= 4);
 }
+
+/// A sleep the inline scheduler does not take, a request for no time, is refused by the host.
+#[test]
+fn a_sleep_for_no_time_is_refused() {
+    // `struct timespec` as two words; 22 is `EINVAL`.
+    let source = posix(
+        "
+    thread := spawn(1);
+    ok := refused(-1,0) && refused(0,1000000000) && refused(0,-1);
+    return reap(thread)==1 && ok;",
+    )
+    .replace(
+        "sched_yield :: ()->s32 #foreign;",
+        "sched_yield :: ()->s32 #foreign;
+nanosleep :: (request:*s64,remaining:*s64)->s32 #foreign;
+__errno_location :: ()->*s32 #foreign;
+refused :: (seconds:s64,nanos:s64)->bool #no_context {
+    request:[2]s64;
+    request[0]=seconds;
+    request[1]=nanos;
+    return nanosleep(request.data,null)==-1 && __errno_location().*==22;
+}",
+    );
+
+    assert_eq!(slots_after(&source), 2);
+}

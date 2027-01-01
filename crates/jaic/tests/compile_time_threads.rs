@@ -148,11 +148,6 @@ fn a_sleep_for_no_time_is_refused_once_a_thread_runs() {
     compile_time(SLEEPS, || Box::new(jaic::interp::NativeHost));
 }
 
-#[test]
-fn a_sleep_for_no_time_is_refused_once_a_cooperative_thread_runs() {
-    compile_time(SLEEPS, || Box::new(jaic::interp::SandboxHost::default()));
-}
-
 #[cfg(target_os = "linux")]
 #[test]
 fn a_running_thread_is_not_joined_by_a_try() {
