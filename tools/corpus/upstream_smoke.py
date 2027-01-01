@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
-from corpus import upstream_manifest
+from corpus import setup_edits, upstream_manifest
 from fetch_upstreams import link_folder
 from stdlib.case_capabilities import user_deferred_reason
 import corpus.upstream_sandbox as usb
@@ -549,6 +549,12 @@ def link_projects(work, names):
         link_folder(work / name, UPSTREAM / name, junction=True)
 
 
+def apply_setup(check, work):
+    """Applies the `setup` edits of a check to the scratch copy of its project in `work`."""
+    for edit in check.get("setup", []):
+        setup_edits.apply(edit, work / check["project"], work)
+
+
 def run_check(check, args, plat, shots):
     work = Path(tempfile.mkdtemp(prefix=f"smoke-{check['id']}-"))
     step_results = []
@@ -572,6 +578,7 @@ def run_check(check, args, plat, shots):
         for name in [check["project"], *check.get("copy", [])]:
             shutil.copytree(UPSTREAM / name, work / name, symlinks=True)
         link_projects(work, check.get("link", []))
+        apply_setup(check, work)
         for dest, source in check.get("files", {}).items():
             shutil.copyfile(ROOT / source, work / dest)
         # Files only some platforms need, from the built native libraries (`{native_libs}`): the

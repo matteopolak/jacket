@@ -74,6 +74,23 @@ class CheckFile(unittest.TestCase):
                 self.assertIn(step.get("kind", "run"), set(smoke.STEPS) | {"jaic"}, c["id"])
 
 
+class SetupEdits(unittest.TestCase):
+    def test_an_edit_changes_the_projects_scratch_copy(self):
+        check = {"project": "dep", "setup": [{"edit": "a.jai", "replace": "using b", "with": "using #as b"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            (work / "dep").mkdir()
+            (work / "dep/a.jai").write_bytes(b"using b: B;\r\n")
+            smoke.apply_setup(check, work)
+            self.assertEqual((work / "dep/a.jai").read_bytes(), b"using #as b: B;\r\n")
+
+    def test_recorded_entries_are_edits(self):
+        for c in checks():
+            for step in c.get("setup", []):
+                with self.subTest(c["id"]):
+                    self.assertIsInstance(step, dict)
+
+
 class SkipReason(unittest.TestCase):
     def test_only_and_skip(self):
         check = {"only": ["linux-x64"], "only_reason": "r", "skip": {"linux-x64": "no"}}

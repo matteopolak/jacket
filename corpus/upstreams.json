@@ -16,6 +16,13 @@
       "smoke": [
         {
           "id": "focus",
+          "setup": [
+            {
+              "edit": "modules/File_Async/io_completion_ports.jai",
+              "replace": "using base: OVERLAPPED;",
+              "with": "using #as base: OVERLAPPED;"
+            }
+          ],
           "platform_files": {
             "windows-x64": {
               "focus-editor--focus/modules/freetype-bin/windows/freetype.lib": "{native_libs}/freetype.lib"
