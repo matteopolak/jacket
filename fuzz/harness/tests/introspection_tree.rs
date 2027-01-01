@@ -122,25 +122,30 @@ impl Source {
         );
     }
 
+    /// `node` starts where `text` does, which is written once, and ends after it.
+    fn assert_is(&self, node: i64, text: &str) {
+        let (line, column) = self.place(text);
+        let last = text.rsplit('\n').next().unwrap_or_default().len() as i64;
+        let lines = text.matches('\n').count() as i64;
+        let end = if lines == 0 {
+            column + last
+        } else {
+            last + 1
+        };
+        let at = |field| int(&self.export.records, node, field);
+
+        assert_eq!(
+            [at("l0"), at("c0"), at("l1"), at("c1")],
+            [line, column, line + lines, end],
+            "the range of `{text}` in\n{}",
+            self.text
+        );
+    }
+
     /// The column after the last character of `node`, on its line.
     fn end(&self, node: i64) -> i64 {
         int(&self.export.records, node, "c1")
     }
-}
-
-#[test]
-fn operator_covers_its_parenthesized_operands() {
-    let source = compile("main :: () {\n    a := 1;\n    b := (a + 2) * (a - 3);\n}\n");
-    let records = &source.export.records;
-    let product = source
-        .export
-        .all_own(RecordTag::CodeBinaryOperator)
-        .into_iter()
-        .find(|&id| int(records, id, "operator_type") == i64::from(b'*'))
-        .expect("the product");
-
-    source.covers(product, child(records, product, "left"));
-    source.covers(product, child(records, product, "right"));
 }
 
 #[test]
@@ -195,23 +200,6 @@ fn folded_operand_is_typed() {
     let node = source.node(RecordTag::CodeUnaryOperator, "!true");
 
     assert_eq!(source.type_of(node), "bool", "{}", source.text);
-}
-
-#[test]
-fn a_parameter_inferred_from_a_float_is_float32() {
-    let source = compile("f :: (p := 9.5) {}\nmain :: () { f(); }\n");
-    let records = &source.export.records;
-    let call = source.node(RecordTag::CodeProcedureCall, "f();");
-    let passed = refs(records, call, "arguments_sorted")[0];
-    let header = source.value_of("f");
-    let parameter = refs(records, header, "arguments")[0];
-
-    assert_eq!(
-        [source.type_of(passed), source.type_of(parameter)],
-        ["float32", "float32"],
-        "(passed by the call, the parameter)\n{}",
-        source.text
-    );
 }
 
 #[test]
@@ -451,6 +439,203 @@ fn the_in_process_export_lists_declarations_after_a_compile_time_read() {
     assert!(
         listed.contains(&"main"),
         "listed {listed:?}\n{}",
+        source.text
+    );
+}
+
+#[test]
+fn columns_count_bytes() {
+    let source = compile("main :: () {\n    s := \"é\"; x := 1;\n}\n");
+    let node = source.node(RecordTag::CodeDeclaration, "x := 1");
+
+    source.assert_is(node, "x := 1");
+}
+
+#[test]
+fn an_operand_leaves_out_its_parentheses() {
+    let source = compile("main :: () {\n    a := 1;\n    b := (a + 2) * (a - 3);\n}\n");
+    let records = &source.export.records;
+    let product = source
+        .export
+        .all_own(RecordTag::CodeBinaryOperator)
+        .into_iter()
+        .find(|&id| int(records, id, "operator_type") == i64::from(b'*'))
+        .expect("the product");
+    let left = child(records, product, "left");
+
+    source.assert_is(left, "a + 2");
+    // `IS_PARENTHESIZED`.
+    assert_eq!(
+        int(records, left, "node_flags") & 0x10,
+        0x10,
+        "{}",
+        source.text
+    );
+    source.assert_is(product, "(a + 2) * (a - 3)");
+}
+
+#[test]
+fn a_statement_leaves_out_its_semicolon() {
+    let source = compile(
+        "S :: struct { m: int; }\n\
+         f :: (x: int) -> int {\n    return x;\n}\n\
+         main :: () {\n    s: S;\n    using s;\n    y := 0;\n    y = 2;\n    f(y);\n    \
+         #insert \"y = 3;\";\n}\n",
+    );
+
+    for (tag, written) in [
+        (RecordTag::CodeReturn, "return x"),
+        (RecordTag::CodeUsing, "using s"),
+        (RecordTag::CodeDeclaration, "y := 0"),
+        (RecordTag::CodeBinaryOperator, "y = 2"),
+        (RecordTag::CodeProcedureCall, "f(y)"),
+        (RecordTag::CodeDirectiveInsert, "#insert \"y = 3;\""),
+    ] {
+        source.assert_is(source.node(tag, written), written);
+    }
+}
+
+#[test]
+fn an_enum_is_from_its_keyword_to_its_brace() {
+    let source = compile("E :: enum u8 { A; B :: 5; } @e\nmain :: () { e := E.A; }\n");
+
+    source.assert_is(source.value_of("E"), "enum u8 { A; B :: 5; }");
+}
+
+#[test]
+fn a_static_if_branch_is_from_its_brace_or_its_one_statement() {
+    let source =
+        compile("main :: () {\n    y := 0;\n    #if true { x := 1; }\n    #if true y = 2;\n}\n");
+    let records = &source.export.records;
+
+    for (written, branch) in [("#if true y", "y = 2"), ("#if true {", "{ x := 1; }")] {
+        let node = source.node(RecordTag::CodeIf, written);
+        source.assert_is(child(records, node, "then_block"), branch);
+    }
+}
+
+#[test]
+fn a_literal_has_the_type_it_ends_up_with() {
+    let source = compile("K :: 7.5;\nf :: (p := 13.5) {}\nmain :: () { x := 9.5; f(2.5); }\n");
+
+    for (written, expected) in [("7.5", "float64"), ("13.5", "float32"), ("9.5", "float32")] {
+        let node = source.node(RecordTag::CodeLiteral, written);
+
+        assert_eq!(
+            source.type_of(node),
+            expected,
+            "`{written}` in\n{}",
+            source.text
+        );
+    }
+}
+
+#[test]
+fn a_spread_argument_keeps_the_type_of_its_array() {
+    let source =
+        compile("va :: (args: ..int) {}\nmain :: () {\n    a: [3] int;\n    va(..a);\n}\n");
+    let records = &source.export.records;
+    let call = source.node(RecordTag::CodeProcedureCall, "va(..a)");
+    let argument = refs(records, call, "arguments_unsorted")[0];
+    let written = child(records, argument, "expression");
+    let passed = refs(records, call, "arguments_sorted")[0];
+
+    assert_eq!(
+        [source.type_of(written), source.type_of(passed)],
+        ["[3] s64", "[] s64"],
+        "(the argument, what is passed)\n{}",
+        source.text
+    );
+}
+
+#[test]
+fn a_varargs_type_takes_in_the_dots() {
+    let source = compile("va :: (args: ..int) {}\nmain :: () { va(1); }\n");
+    let records = &source.export.records;
+    let parameter = refs(records, source.value_of("va"), "arguments")[0];
+
+    source.assert_is(child(records, parameter, "type_inst"), "..int");
+}
+
+#[test]
+fn a_block_says_which_statement_owns_it() {
+    let source = compile(
+        "S :: struct { m: int; }\n\
+         main :: () {\n    s: S;\n    c := context;\n    \
+         push_context c { s.m = 1; }\n    defer { s.m = 2; }\n}\n",
+    );
+    let records = &source.export.records;
+    let push = source.node(RecordTag::CodePushContext, "push_context");
+    let defer = source.node(RecordTag::CodeDefer, "defer");
+    let body = child(records, source.value_of("S"), "block");
+
+    for statement in [push, defer] {
+        let block = child(records, statement, "block");
+
+        assert_eq!(
+            child(records, block, "owning_statement"),
+            statement,
+            "{}",
+            source.text
+        );
+    }
+
+    assert_ne!(
+        child(records, body, "belongs_to_struct"),
+        0,
+        "{}",
+        source.text
+    );
+    assert_eq!(
+        child(records, body, "owning_statement"),
+        0,
+        "{}",
+        source.text
+    );
+}
+
+#[test]
+fn an_unused_module_procedure_may_have_no_body() {
+    let files = Files::from([
+        (
+            "modules/Lib/module.jai".to_string(),
+            "unused :: () -> int { return 1; }\n".to_string(),
+        ),
+        (
+            "main.jai".to_string(),
+            "#import \"Lib\";\nmain :: () {}\n".to_string(),
+        ),
+    ]);
+    let export = export::export(&files).unwrap();
+    let records = &export.records;
+    let declaration = export
+        .own("declarations")
+        .into_iter()
+        .find(|&id| text(records, id, "name") == "unused")
+        .expect("the declaration of `unused`");
+    let body = child(
+        records,
+        child(records, declaration, "expression"),
+        "body_or_null",
+    );
+
+    // No body, or the one written.
+    if body != 0 {
+        let block = child(records, body, "block");
+        assert_eq!(refs(records, block, "statements").len(), 1, "{files:?}");
+    }
+}
+
+#[test]
+fn a_baked_parameter_makes_a_procedure_polymorphic() {
+    let source = compile("f :: ($$n: int) {}\nmain :: () { f(1); }\n");
+    let declaration = source.value_of("f");
+
+    // `POLYMORPHIC`.
+    assert_eq!(
+        int(&source.export.records, declaration, "procedure_flags") & 0x4,
+        0x4,
+        "{}",
         source.text
     );
 }
