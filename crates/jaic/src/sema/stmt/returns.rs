@@ -66,6 +66,49 @@ impl Compiler {
                 return Err(Box::new(self.macro_too_many_returns(&types, values, span)));
             }
 
+            let returned = match ops.as_slice() {
+                [Operand::Procs(procs)] if frame.result_slots.len() == 1 => {
+                    procs.first().copied().filter(|&p| self.proc(p).is_macro)
+                }
+                _ => None,
+            };
+
+            if frame.returned.is_some_and(|before| before != returned) {
+                return err(
+                    Code::ProcMacro,
+                    span,
+                    "a macro that returns a macro returns that same macro everywhere: which one \
+                     is applied is decided during compilation",
+                );
+            }
+
+            if let Some(open) = f.macros.last_mut() {
+                open.returned = Some(returned);
+            }
+
+            if let Some(returned) = returned {
+                let signature = self.signature(returned, span)?;
+
+                if signature.ty != frame.result_slots[0].0 {
+                    let (found, expected) = (signature.ty, frame.result_slots[0].0);
+
+                    return err(
+                        Code::TypeMismatch,
+                        span,
+                        format!(
+                            "type mismatch: expected `{}`, found `{}`",
+                            self.ty.types.name(expected),
+                            self.ty.types.name(found)
+                        ),
+                    );
+                }
+
+                self.emit_defers(f, frame.defer_depth.position(), span)?;
+                f.b.jump(frame.exit_block);
+
+                return Ok(());
+            }
+
             let given = ops.len();
 
             // A result no value is written for must be a named one, as in a procedure.

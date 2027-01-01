@@ -745,6 +745,7 @@ impl Compiler {
             named_results,
             defer_depth,
             loop_depth: f.loops.len(),
+            returned: None,
             caller_macro_depth: f.macros.len(),
             for_body: f.pending_for_body.take(),
             proc,
@@ -790,6 +791,12 @@ impl Compiler {
         f.truncate_defers(frame.defer_depth.position());
         f.b.switch_to(exit);
         f.lifetime_scope_end(mscope, span);
+
+        // A returned macro is not a value: what the call expands to is applied where it stands.
+        if let Some(Some(returned)) = frame.returned {
+            return Ok(Operand::Procs(vec![returned]));
+        }
+
         let mut values = Vec::new();
 
         for (i, (rt, addr)) in result_slots.into_iter().enumerate() {
