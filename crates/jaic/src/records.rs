@@ -666,6 +666,18 @@ impl Records {
         (id as usize).checked_sub(1 + self.first).filter(|_| id > 0)
     }
 
+    /// Every record here with its id, in the order the ids were given out.
+    pub fn iter(&self) -> impl Iterator<Item = (i64, &Record)> {
+        let first = self.first;
+
+        // Every block but the last is full, so a record's place among them all is its id's.
+        self.blocks
+            .iter()
+            .flatten()
+            .enumerate()
+            .filter_map(move |(at, record)| Some(((first + at + 1) as i64, record.as_ref()?)))
+    }
+
     /// The record with `id`, or `None` when there is none here.
     pub fn get(&self, id: i64) -> Option<&Record> {
         let at = self.index(id)?;
@@ -760,6 +772,16 @@ mod tests {
         let kept = registry.get(1).unwrap();
 
         assert_eq!((kept.slots.capacity(), kept.extra.capacity()), (3, 1));
+    }
+
+    #[test]
+    fn iter_gives_every_record_with_its_id() {
+        let mut registry = Records::default();
+        let ids: Vec<i64> = (0..BLOCK + 3)
+            .map(|_| registry.add(Record::new(RecordTag::CodeIf)))
+            .collect();
+
+        assert_eq!(registry.iter().map(|(id, _)| id).collect::<Vec<_>>(), ids);
     }
 
     /// A new record is no change to an existing one: whoever follows the changes would look at
