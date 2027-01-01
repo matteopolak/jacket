@@ -86,5 +86,7 @@ check_messages :: () {
 main :: () {
     t: Test;
     c: Color;
+
+    assert(t.a == 0 && cast(int) c == 0);
     target();
 }
