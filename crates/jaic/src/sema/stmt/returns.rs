@@ -29,6 +29,10 @@ impl Compiler {
             );
         }
 
+        if values.iter().all(|v| v.name.is_none()) {
+            self.note_return(f, scope, values, (0..values.len()).map(Some));
+        }
+
         if let Some(frame) = f.macros.last().cloned()
             && !backtick
         {
@@ -239,9 +243,9 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let mut positional = 0;
-        let mut written = vec![false; frame.result_slots.len()];
+        let mut written = vec![None; frame.result_slots.len()];
 
-        for v in values {
+        for (at, v) in values.iter().enumerate() {
             let index = if let Some(n) = v.name {
                 let found = frame
                     .named_results
@@ -272,7 +276,7 @@ impl Compiler {
                 self.ide_note_result_use(frame.proc, n, ty);
             }
 
-            if written[index] {
+            if written[index].is_some() {
                 return Err(Box::new(self.written_twice(index, v.value.span)));
             }
 
@@ -283,7 +287,7 @@ impl Compiler {
             let (_, value) = self.rvalue(f, op, v.value.span)?;
 
             self.store_value(f, ty, addr, value, v.value.span)?;
-            written[index] = true;
+            written[index] = Some(at);
         }
 
         let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
@@ -294,6 +298,7 @@ impl Compiler {
             |i| frame.named_results[i].is_some(),
             span,
         )?;
+        self.note_return(f, scope, values, written);
         self.emit_defers(f, frame.defer_depth.position(), span)?;
         self.store_named_results(f, frame, 0, span)?;
         f.b.jump(frame.exit_block);
@@ -337,9 +342,9 @@ impl Compiler {
         let names = self.signature(proc, span)?.return_names.clone();
         let types = f.return_types.clone();
         let mut positional = 0;
-        let mut written = vec![false; types.len()];
+        let mut written = vec![None; types.len()];
 
-        for v in values {
+        for (at, v) in values.iter().enumerate() {
             let index = if let Some(n) = v.name {
                 names
                     .iter()
@@ -376,7 +381,7 @@ impl Compiler {
                 self.ide_note_result_use(proc, n, ty);
             }
 
-            if written[index] {
+            if written[index].is_some() {
                 return Err(Box::new(self.written_twice(index, v.value.span)));
             }
 
@@ -402,7 +407,7 @@ impl Compiler {
             let (_, val) = self.rvalue(f, op, v.value.span)?;
 
             self.store_value(f, ty, addr, val, v.value.span)?;
-            written[index] = true;
+            written[index] = Some(at);
         }
 
         self.require_unnamed_results(
@@ -411,6 +416,7 @@ impl Compiler {
             |i| f.named_results[i].is_some(),
             span,
         )?;
+        self.note_return(f, scope, values, written);
         self.emit_fallthrough_return(f, span)
     }
 
@@ -427,11 +433,11 @@ impl Compiler {
     fn require_unnamed_results(
         &self,
         (owner, types): (&str, &[TypeId]),
-        written: &[bool],
+        written: &[Option<usize>],
         named: impl Fn(usize) -> bool,
         span: Span,
     ) -> Result<()> {
-        let Some(i) = (0..types.len()).find(|&i| !written[i] && !named(i)) else {
+        let Some(i) = (0..types.len()).find(|&i| written[i].is_none() && !named(i)) else {
             return Ok(());
         };
 

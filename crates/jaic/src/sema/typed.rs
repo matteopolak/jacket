@@ -147,6 +147,8 @@ struct Frame {
     names: HashMap<AstId, Target>,
     /// The type of each expression.
     types: HashMap<AstId, Recorded>,
+    /// For each `return`, known by its first value: which value goes to each result in turn.
+    returns: HashMap<AstId, Box<[u32]>>,
     /// By the declaration and the position of the name in it.
     declared: HashMap<(AstId, u32), Declared>,
 }
@@ -215,6 +217,14 @@ impl TypedTrees {
             calls.entry(node).or_insert(call);
         } else {
             calls.insert(node, call);
+        }
+    }
+
+    /// What the `return` starting with the value `first` writes, in the order of the results.
+    pub(in crate::sema) fn return_order(&self, place: Place, first: AstId) -> Option<&[u32]> {
+        match self.find(place, |frame| frame.returns.get(&first), PartialEq::eq) {
+            Found::One(_, order) => Some(order),
+            _ => None,
         }
     }
 
@@ -392,6 +402,34 @@ impl TypedTrees {
 }
 
 impl Compiler {
+    /// Records the order the values of a `return` are written to the results in: `slots[i]` is
+    /// the value result `i` is given, if one is.
+    pub(in crate::sema) fn note_return(
+        &mut self,
+        f: &FnCtx,
+        scope: ScopeId,
+        values: &[jaic_syntax::ast::Arg],
+        slots: impl IntoIterator<Item = Option<usize>>,
+    ) {
+        let Some(first) = values.first() else {
+            return;
+        };
+        let Some(place) = self.typed_place(f, scope) else {
+            return;
+        };
+        let order = slots
+            .into_iter()
+            .flatten()
+            .map(|at| u32::try_from(at).expect("fewer values than ids"))
+            .collect();
+
+        self.meta
+            .typed
+            .frame_mut(place)
+            .returns
+            .insert(first.value.id, order);
+    }
+
     /// Records the type of the expression `node` that `f` checked, if anything reads it.
     pub(in crate::sema) fn note_type(&mut self, f: &FnCtx, node: AstId, ty: impl Into<Recorded>) {
         let ty = ty.into();

@@ -64,6 +64,25 @@ impl Exporter<'_> {
 
     /// Gives the node of each spread argument its own type, and returns, for each whose type
     /// that changes, the argument with a node typed as the slice.
+    /// A `return`'s `arguments_sorted`, from the `written` values of `values`.
+    pub(super) fn return_order(
+        &self,
+        values: &[jaic_syntax::ast::Arg],
+        written: &[i64],
+    ) -> Vec<i64> {
+        let order = values.first().and_then(|first| {
+            let c = self.c.as_deref()?;
+
+            c.meta.typed.return_order(self.place()?, first.value.id)
+        });
+
+        order
+            .into_iter()
+            .flatten()
+            .filter_map(|&at| written.get(at as usize).copied())
+            .collect()
+    }
+
     fn split_spreads(
         &mut self,
         call: Option<&(Place, TypedCall)>,

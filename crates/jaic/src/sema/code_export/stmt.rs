@@ -500,15 +500,18 @@ impl Exporter<'_> {
                 backtick,
                 macro_constant,
             } => {
-                let (unsorted, sorted) = self.args(values);
-                // Jai leaves a return's `arguments_sorted` empty (yield-jai checks).
-                let _ = sorted;
+                let (unsorted, written) = self.args(values);
+                // The values in the order of the results, where checking found one: quoted code
+                // that belongs to no procedure has none.
+                let sorted = self.return_order(values, &written);
                 let mut rec = self.node(RecordTag::CodeReturn, node::RETURN, span);
 
-                rec.refs("arguments_unsorted", unsorted).int(
-                    "return_flags",
-                    *backtick as i64 | (*macro_constant as i64) << 2,
-                );
+                rec.refs("arguments_unsorted", unsorted)
+                    .refs("arguments_sorted", sorted)
+                    .int(
+                        "return_flags",
+                        *backtick as i64 | (*macro_constant as i64) << 2,
+                    );
                 self.add(rec)
             }
             S::Defer {
