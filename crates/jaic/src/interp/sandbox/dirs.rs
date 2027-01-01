@@ -16,13 +16,25 @@ impl SandboxHost {
                     self.cwd.clone()
                 };
 
-                if (cwd.len() as u64) + 1 > arg(1) {
+                let (buffer, size) = (arg(0), arg(1));
+
+                if buffer != 0 && size == 0 {
+                    self.set_errno(EINVAL);
+                    0
+                } else if size != 0 && (cwd.len() as u64) + 1 > size {
                     self.set_errno(34); // ERANGE
                     0
                 } else {
-                    write_bytes(arg(0), cwd.as_bytes());
-                    write_u8(arg(0) + cwd.len() as u64, 0);
-                    arg(0)
+                    // With no buffer, the C library allocates one.
+                    let out = if buffer != 0 {
+                        buffer
+                    } else {
+                        self.alloc(cwd.len() + 1)
+                    };
+
+                    write_bytes(out, cwd.as_bytes());
+                    write_u8(out + cwd.len() as u64, 0);
+                    out
                 }
             }
             LibcFn::Chdir => {

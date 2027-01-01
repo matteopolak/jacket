@@ -14,6 +14,7 @@ read :: (fd: s32, buffer: *u8, count: u64) -> s64 #foreign libc;
 lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc;
 fstat :: (fd: s32, record: *u8) -> s32 #foreign libc;
 link :: (from: *u8, to: *u8) -> s32 #foreign libc;
+getcwd :: (buffer: *u8, size: u64) -> *u8 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -120,6 +121,16 @@ folder_names :: () {
     rmdir("jaic-probe/d");
 }
 
+working_directory :: () {
+    buffer: [4096] u8;
+    real := getcwd(buffer.data, 4096);
+    made := getcwd(null, 0);
+
+    print("allocated: %\n", made != null && to_string(made) == to_string(real));
+    say("size-too-small", cast(s64) getcwd(null, 1));
+    say("buffer-of-no-size", cast(s64) getcwd(buffer.data, 0));
+}
+
 // Last, because it closes standard input.
 descriptors :: () {
     buffer: [4] u8;
@@ -143,6 +154,7 @@ main :: () {
     open_flags();
     permissions();
     folder_names();
+    working_directory();
     descriptors();
     rmdir("jaic-probe");
 }
