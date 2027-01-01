@@ -692,6 +692,7 @@ impl Interp {
 
         // Sandbox hosts answer above; only trusted native compile-time evaluation uses
         // real host files. Runtime and native Windows calls retain their normal dispatch.
+        #[cfg(not(target_arch = "wasm32"))]
         if self.compile_time
             && program.target_os == Some(crate::target::TargetOs::Windows)
             && !cfg!(windows)

@@ -3,52 +3,23 @@
     clippy::disallowed_methods,
     reason = "Win32 records and wide strings are little-endian on every Windows target"
 )]
-use super::errno::{EBADF, EEXIST, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
+use super::files::{self, Errno, Failure, Fd, Files, Whence};
 use super::globals::ZeroedBlock;
-use super::posix::Open;
-use super::sandbox::guest::{fill, read_bytes, read_u8, write_u32, write_u64, write_units};
+use super::posix::{Open, records};
+use super::sandbox::guest::{
+    fill, read_bytes, read_u8, write_bytes, write_u32, write_u64, write_units,
+};
 use super::sandbox::symbols::WinFn;
 use super::sandbox::{absolute, join};
 use super::windows_memory::VirtualMemory;
 use crate::fxhash::HashMap;
 use crate::interp::word_or_zero;
 
-/// Host-neutral file details, with times already expressed as Windows FILETIME ticks.
-pub(super) struct FileDetails {
-    pub attributes: u32,
-    pub size: u64,
-    pub created: u64,
-    pub accessed: u64,
-    pub written: u64,
-    pub identity: [u64; 3],
-}
-
-/// Backing operations use the interpreter's portable open flags and errno values.
+/// What a Win32 call needs of the machine or sandbox it is answered by.
 pub(super) trait WindowsBackend {
-    fn details(&self, path: &str) -> Option<FileDetails>;
-    fn fd_details(&self, fd: i64) -> Option<FileDetails>;
-    fn canonical(&self, fd: i64) -> Option<String>;
-    fn contents(&self, fd: i64) -> Option<Vec<u8>>;
-    fn flush(&mut self, fd: i64) -> Result<(), u64>;
-    fn truncate_fd(&mut self, fd: i64, length: i64) -> Result<(), u64>;
-    fn copy_file(&mut self, from: &str, to: &str) -> Result<(), u64>;
-    fn hard_link(&mut self, from: &str, to: &str) -> Result<(), u64>;
-    fn cwd(&self) -> String;
-    fn set_cwd(&mut self, path: String) -> Result<(), u64>;
-    fn is_dir(&self, path: &str) -> bool;
-    fn exists_file(&self, path: &str) -> bool;
-    fn list(&self, path: &str) -> Vec<(String, bool)>;
-    fn create_dir(&mut self, path: &str) -> Result<(), u64>;
-    fn remove_dir(&mut self, path: &str) -> Result<(), u64>;
-    fn delete_file(&mut self, path: &str) -> Result<(), u64>;
-    fn rename_file(&mut self, from: &str, to: &str) -> Result<(), u64>;
-    fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64>;
-    fn has_fd(&self, fd: i64) -> bool;
-    fn close_fd(&mut self, fd: i64);
-    fn read_fd(&mut self, fd: i64, out: u64, count: usize) -> Option<usize>;
-    fn write_fd(&mut self, fd: i64, bytes: &[u8]) -> Option<usize>;
-    fn file_len(&self, fd: i64) -> Option<usize>;
-    fn seek(&mut self, fd: i64, offset: i64, whence: u64) -> Option<i64>;
+    type Files: Files;
+
+    fn files(&mut self) -> &mut Self::Files;
     fn write(&mut self, bytes: &[u8], stderr: bool);
     fn wall_ns(&mut self) -> u64;
     fn monotonic_ns(&mut self) -> u64;
@@ -58,6 +29,169 @@ pub(super) trait WindowsBackend {
 
     /// `len` bytes from a secure random source, when this backend has one.
     fn random(&mut self, len: usize) -> Option<Vec<u8>>;
+}
+
+/// A file's attributes, size and times as Win32 records hold them: times in 100 ns since 1601.
+struct FileDetails {
+    attributes: u32,
+    size: u64,
+    created: u64,
+    accessed: u64,
+    written: u64,
+    identity: [u64; 3],
+}
+
+const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+
+impl From<&records::FileStat> for FileDetails {
+    fn from(file: &records::FileStat) -> FileDetails {
+        let folder = file.mode & records::S_IFMT == records::S_IFDIR;
+        let ticks = |(seconds, nanos): (i64, u32)| {
+            (seconds as u64)
+                .saturating_mul(10_000_000)
+                .saturating_add(u64::from(nanos / 100))
+                .saturating_add(116_444_736_000_000_000)
+        };
+        let [accessed, written, _, created] = file.times;
+        // A system with no time of creation reports the time of the last write.
+        let created = if created == (0, 0) {
+            written
+        } else {
+            created
+        };
+
+        FileDetails {
+            attributes: if folder {
+                FILE_ATTRIBUTE_DIRECTORY
+            } else {
+                FILE_ATTRIBUTE_NORMAL
+            },
+            size: if folder {
+                0
+            } else {
+                file.size
+            },
+            created: ticks(created),
+            accessed: ticks(accessed),
+            written: ticks(written),
+            identity: [file.dev, file.inode, 0],
+        }
+    }
+}
+
+/// `SetEndOfFile`: the file ends where the next write would go.
+fn cut_at_position(files: &mut impl Files, fd: Fd) -> files::Result<()> {
+    let position = files.seek(fd, 0, Whence::Current)?;
+
+    files.set_length(fd, position as i64)
+}
+
+/// The full name of the file open as `fd`, with every link followed.
+fn final_path(files: &mut impl Files, fd: Fd) -> Option<String> {
+    let path = files.descriptor_path(fd).ok()?;
+    let real = files.real_path(&path).ok()?;
+
+    Some(String::from_utf8_lossy(&real).into_owned())
+}
+
+fn details(files: &mut impl Files, path: &str) -> Option<FileDetails> {
+    let mut details = FileDetails::from(&files.stat(path.as_bytes(), true).ok()?);
+    let named = files.stat(path.as_bytes(), false).ok()?;
+
+    if named.mode & records::S_IFMT == records::S_IFLNK {
+        details.attributes |= FILE_ATTRIBUTE_REPARSE_POINT;
+    }
+
+    Some(details)
+}
+
+fn is_dir(files: &mut impl Files, path: &str) -> bool {
+    files
+        .stat(path.as_bytes(), true)
+        .is_ok_and(|file| file.mode & records::S_IFMT == records::S_IFDIR)
+}
+
+fn exists_file(files: &mut impl Files, path: &str) -> bool {
+    files
+        .stat(path.as_bytes(), true)
+        .is_ok_and(|file| file.mode & records::S_IFMT == records::S_IFREG)
+}
+
+/// The working directory, or the root where there is none.
+fn cwd(files: &mut impl Files) -> String {
+    files.working_directory().map_or_else(
+        |_| "/".into(),
+        |path| String::from_utf8_lossy(&path).into_owned(),
+    )
+}
+
+/// The names in the directory `path`, in order, and whether each is a directory's.
+fn list(files: &mut impl Files, path: &str) -> Vec<(String, bool)> {
+    let mut entries: Vec<(String, bool)> = files
+        .read_directory(path.as_bytes())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|entry| entry.name != b"." && entry.name != b"..")
+        .map(|entry| {
+            let name = String::from_utf8_lossy(&entry.name).into_owned();
+            let folder = match entry.kind {
+                records::DT_LNK => is_dir(files, &join(path, &name)),
+                kind => kind == records::DT_DIR,
+            };
+
+            (name, folder)
+        })
+        .collect();
+
+    entries.sort();
+    entries
+}
+
+/// Every byte of the file open as `fd`, whose position stays.
+fn contents(files: &mut impl Files, fd: Fd) -> Option<Vec<u8>> {
+    let length = usize::try_from(files.descriptor_stat(fd).ok()?.size).ok()?;
+    let position = files.seek(fd, 0, Whence::Current).ok()?;
+
+    files.seek(fd, 0, Whence::Start).ok()?;
+
+    let mut bytes = vec![0; length];
+    let mut done = 0;
+
+    while done < length {
+        match files.read(fd, &mut bytes[done..]).ok()? {
+            0 => break,
+            got => done += got,
+        }
+    }
+
+    files.seek(fd, position as i64, Whence::Start).ok()?;
+    bytes.truncate(done);
+    Some(bytes)
+}
+
+/// Copies the file `from` over `to`.
+fn copy_file(files: &mut impl Files, from: &str, to: &str) -> files::Result<()> {
+    let open = Open {
+        read: true,
+        ..Open::default()
+    };
+    let source = files.open(from.as_bytes(), open, 0)?;
+    let bytes = contents(files, source);
+
+    files.close(source)?;
+
+    let bytes = bytes.ok_or(Errno::IO)?;
+    let open = Open {
+        write: true,
+        create: true,
+        truncate: true,
+        ..Open::default()
+    };
+    let target = files.open(to.as_bytes(), open, 0o666)?;
+    let written = files.write(target, &bytes);
+
+    files.close(target)?;
+    written.map(|_| ())
 }
 
 #[derive(Default)]
@@ -108,15 +242,19 @@ const FIND_DATA_NAME: u64 = 44;
 /// `QueryPerformanceFrequency`: ticks of 100 ns, like the system's own.
 const PERFORMANCE_FREQUENCY: u64 = 10_000_000;
 
-/// The Windows error for a C library errno.
-fn windows_error(errno: u64) -> u64 {
+/// The Windows error for a failed file operation.
+fn windows_error(failure: Failure) -> u64 {
+    let Failure::Errno(errno) = failure else {
+        return ERROR_INVALID_PARAMETER;
+    };
+
     match errno {
-        ENOENT => ERROR_FILE_NOT_FOUND,
-        EEXIST => ERROR_FILE_EXISTS,
-        EBADF => ERROR_INVALID_HANDLE,
-        ENOTEMPTY => ERROR_DIR_NOT_EMPTY,
-        EISDIR | EPERM => ERROR_ACCESS_DENIED,
-        ENOTDIR => ERROR_PATH_NOT_FOUND,
+        Errno::NOENT => ERROR_FILE_NOT_FOUND,
+        Errno::EXIST => ERROR_FILE_EXISTS,
+        Errno::BADF => ERROR_INVALID_HANDLE,
+        Errno::NOTEMPTY => ERROR_DIR_NOT_EMPTY,
+        Errno::ISDIR | Errno::PERM | Errno::ACCES => ERROR_ACCESS_DENIED,
+        Errno::NOTDIR => ERROR_PATH_NOT_FOUND,
         _ => ERROR_INVALID_PARAMETER,
     }
 }
@@ -168,19 +306,19 @@ fn put_counted<T: crate::program_memory::Unit>(
 /// Moves `fd` to the offset an `OVERLAPPED` at `overlapped` (0: none) names: where a file that is
 /// not open for overlapped use reads or writes, and the position it goes on from. All ones is
 /// the end of the file. What has no position (a pipe, the console) ignores the offset.
-fn seek_overlapped(backend: &mut impl WindowsBackend, fd: i64, overlapped: u64) -> Result<(), u64> {
-    if overlapped == 0 || backend.seek(fd, 0, 1).is_none() {
+fn seek_overlapped(files: &mut impl Files, fd: Fd, overlapped: u64) -> Result<(), u64> {
+    if overlapped == 0 || files.seek(fd, 0, Whence::Current).is_err() {
         return Ok(());
     }
 
     let offset = super::sandbox::guest::read_u64(overlapped + OVERLAPPED_OFFSET);
     let (offset, whence) = if offset == u64::MAX {
-        (0, 2)
+        (0, Whence::End)
     } else {
-        (offset as i64, 0)
+        (offset as i64, Whence::Start)
     };
 
-    if offset < 0 || backend.seek(fd, offset, whence).is_none() {
+    if offset < 0 || files.seek(fd, offset, whence).is_err() {
         return Err(ERROR_INVALID_PARAMETER);
     }
 
@@ -222,9 +360,10 @@ fn put_wide_path(text: &str, out: u64, room: u64) -> u64 {
 
 impl WindowsCalls {
     /// A Windows path argument, resolved like the C library's.
-    fn wide_path(&self, backend: &impl WindowsBackend, ptr: u64) -> String {
+    fn wide_path(&self, backend: &mut impl WindowsBackend, ptr: u64) -> String {
         let path = crate::paths::to_slash(&wide_string(ptr));
-        absolute(&backend.cwd(), &path)
+
+        absolute(&cwd(backend.files()), &path)
     }
 
     /// `GetEnvironmentVariable` of a value of `width`-byte units: its length once it is in
@@ -252,23 +391,25 @@ impl WindowsCalls {
         0
     }
 
-    /// `BOOL` for a result whose error is an errno.
-    fn win_result(&mut self, result: Result<(), u64>) -> u64 {
+    /// `BOOL` for what a file operation did.
+    fn win_result(&mut self, result: files::Result<()>) -> u64 {
         match result {
             Ok(()) => 1,
-            Err(errno) => self.fail(windows_error(errno)),
+            Err(failure) => self.fail(windows_error(failure)),
         }
     }
 
-    fn handle_fd(&self, backend: &impl WindowsBackend, handle: u64) -> Option<i64> {
-        let fd = handle.checked_sub(HANDLE_BASE)? as i64;
-        ((0..=2).contains(&fd) || backend.has_fd(fd)).then_some(fd)
+    /// The descriptor behind `handle`; the standard handles are 0 to 2.
+    fn handle_fd(&self, backend: &mut impl WindowsBackend, handle: u64) -> Option<Fd> {
+        let fd = Fd(i32::try_from(handle.checked_sub(HANDLE_BASE)?).ok()?);
+
+        ((0..=2).contains(&fd.0) || backend.files().is_open(fd)).then_some(fd)
     }
 
     /// Fill a `WIN32_FIND_DATAW` at `out` for `name` in `dir`.
     fn fill_find_data(
         &self,
-        backend: &impl WindowsBackend,
+        backend: &mut impl WindowsBackend,
         dir: &str,
         name: &str,
         is_dir: bool,
@@ -283,7 +424,7 @@ impl WindowsCalls {
 
         write_u32(out, attributes);
 
-        if let Some(details) = backend.details(&join(dir, name)) {
+        if let Some(details) = details(backend.files(), &join(dir, name)) {
             write_u32(out, details.attributes);
 
             if details.attributes & 0x400 != 0 {
@@ -446,16 +587,16 @@ impl WindowsCalls {
 
         Some(match fun {
             WinFn::GetCurrentDirectoryW => {
-                put_wide_path(&backend.cwd(), arg(1), arg(0) as u32 as u64)
+                put_wide_path(&cwd(backend.files()), arg(1), arg(0) as u32 as u64)
             }
             WinFn::SetCurrentDirectoryW => {
                 let path = self.wide_path(backend, arg(0));
 
-                if !backend.is_dir(&path) {
+                if !is_dir(backend.files(), &path) {
                     return Some(self.fail(ERROR_PATH_NOT_FOUND));
                 }
 
-                let result = backend.set_cwd(path);
+                let result = backend.files().set_working_directory(path.as_bytes());
                 self.win_result(result)
             }
             WinFn::GetFullPathNameW => {
@@ -471,7 +612,7 @@ impl WindowsCalls {
             WinFn::GetLongPathNameW => {
                 let path = self.wide_path(backend, arg(0));
 
-                if backend.details(&path).is_none() {
+                if details(backend.files(), &path).is_none() {
                     return Some(self.fail(ERROR_FILE_NOT_FOUND));
                 }
 
@@ -480,7 +621,7 @@ impl WindowsCalls {
             WinFn::GetFileAttributesW => {
                 let path = self.wide_path(backend, arg(0));
 
-                if let Some(details) = backend.details(&path) {
+                if let Some(details) = details(backend.files(), &path) {
                     details.attributes as u64
                 } else {
                     self.last_error = ERROR_FILE_NOT_FOUND;
@@ -489,7 +630,7 @@ impl WindowsCalls {
             }
             WinFn::GetFileAttributesExW => {
                 let path = self.wide_path(backend, arg(0));
-                let Some(details) = backend.details(&path) else {
+                let Some(details) = details(backend.files(), &path) else {
                     return Some(self.fail(ERROR_FILE_NOT_FOUND));
                 };
 
@@ -511,13 +652,15 @@ impl WindowsCalls {
                 let first = self.wide_path(backend, arg(0));
                 let second = self.wide_path(backend, arg(1));
                 let result = if fun == WinFn::CopyFileW {
-                    if arg(2) != 0 && backend.exists_file(&second) {
+                    if arg(2) != 0 && exists_file(backend.files(), &second) {
                         return Some(self.fail(ERROR_FILE_EXISTS));
                     }
 
-                    backend.copy_file(&first, &second)
+                    copy_file(backend.files(), &first, &second)
                 } else {
-                    backend.hard_link(&second, &first)
+                    backend
+                        .files()
+                        .hard_link(second.as_bytes(), first.as_bytes())
                 };
 
                 self.win_result(result)
@@ -525,23 +668,23 @@ impl WindowsCalls {
             WinFn::CreateDirectoryW => {
                 let path = self.wide_path(backend, arg(0));
 
-                if backend.is_dir(&path) || backend.exists_file(&path) {
+                if is_dir(backend.files(), &path) || exists_file(backend.files(), &path) {
                     return Some(self.fail(ERROR_ALREADY_EXISTS));
                 }
 
-                let result = backend.create_dir(&path);
+                let result = backend.files().make_directory(path.as_bytes(), 0o777);
                 self.win_result(result)
             }
 
             WinFn::RemoveDirectoryW => {
                 let path = self.wide_path(backend, arg(0));
-                let result = backend.remove_dir(&path);
+                let result = backend.files().remove_directory(path.as_bytes());
 
                 self.win_result(result)
             }
             WinFn::DeleteFileW => {
                 let path = self.wide_path(backend, arg(0));
-                let result = backend.delete_file(&path);
+                let result = backend.files().unlink(path.as_bytes());
 
                 self.win_result(result)
             }
@@ -553,11 +696,12 @@ impl WindowsCalls {
                 );
 
                 // Without MOVEFILE_REPLACE_EXISTING an existing target stays.
-                if (fun == WinFn::MoveFileW || arg(2) & 1 == 0) && backend.exists_file(&to) {
+                if (fun == WinFn::MoveFileW || arg(2) & 1 == 0) && exists_file(backend.files(), &to)
+                {
                     return Some(self.fail(ERROR_ALREADY_EXISTS));
                 }
 
-                let result = backend.rename_file(&from, &to);
+                let result = backend.files().rename(from.as_bytes(), to.as_bytes());
                 self.win_result(result)
             }
             _ => return None,
@@ -578,7 +722,7 @@ impl WindowsCalls {
                 let Some(fd) = self.handle_fd(backend, arg(0)) else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
-                let result = backend.flush(fd);
+                let result = backend.files().sync(fd);
 
                 self.win_result(result)
             }
@@ -587,17 +731,14 @@ impl WindowsCalls {
                 let Some(fd) = self.handle_fd(backend, arg(0)) else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
-                let result = match backend.seek(fd, 0, 1) {
-                    Some(position) => backend.truncate_fd(fd, position),
-                    None => Err(EBADF),
-                };
+                let result = cut_at_position(backend.files(), fd);
 
                 self.win_result(result)
             }
             WinFn::GetFinalPathNameByHandleW => {
                 let Some(path) = self
                     .handle_fd(backend, arg(0))
-                    .and_then(|fd| backend.canonical(fd))
+                    .and_then(|fd| final_path(backend.files(), fd))
                 else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
@@ -610,7 +751,8 @@ impl WindowsCalls {
 
                 let Some(details) = self
                     .handle_fd(backend, arg(0))
-                    .and_then(|fd| backend.fd_details(fd))
+                    .and_then(|fd| backend.files().descriptor_stat(fd).ok())
+                    .map(|file| FileDetails::from(&file))
                 else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
@@ -650,10 +792,10 @@ impl WindowsCalls {
                     ..Open::default()
                 };
 
-                match backend.open_file(path, open) {
-                    Ok(fd) => fd as u64 + HANDLE_BASE,
-                    Err(errno) => {
-                        self.last_error = windows_error(errno);
+                match backend.files().open(path.as_bytes(), open, 0o666) {
+                    Ok(fd) => fd.0 as u64 + HANDLE_BASE,
+                    Err(failure) => {
+                        self.last_error = windows_error(failure);
                         INVALID_HANDLE_VALUE
                     }
                 }
@@ -674,9 +816,10 @@ impl WindowsCalls {
                 }
 
                 match self.handle_fd(backend, arg(0)) {
-                    Some(fd) if fd > 2 => {
-                        backend.close_fd(fd);
-                        1
+                    Some(fd) if fd.0 > 2 => {
+                        let result = backend.files().close(fd);
+
+                        self.win_result(result)
                     }
                     Some(_) => 1,
                     None => self.fail(ERROR_INVALID_HANDLE),
@@ -688,13 +831,16 @@ impl WindowsCalls {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
 
-                if let Err(error) = seek_overlapped(backend, fd, overlapped) {
+                if let Err(error) = seek_overlapped(backend.files(), fd, overlapped) {
                     return Some(self.fail(error));
                 }
 
-                let Some(n) = backend.read_fd(fd, arg(1), count) else {
+                let mut bytes = vec![0; count];
+                let Ok(n) = backend.files().read(fd, &mut bytes) else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
+
+                write_bytes(arg(1), &bytes[..n]);
 
                 if arg(3) != 0 {
                     write_u32(arg(3), n as u32);
@@ -717,16 +863,16 @@ impl WindowsCalls {
                 let bytes = counted(arg(1), len as i64, 1);
                 let overlapped = arg(4);
                 let written = match self.handle_fd(backend, arg(0)) {
-                    Some(fd @ (1 | 2)) => {
-                        backend.write(&bytes, fd == 2);
+                    Some(fd @ Fd(1 | 2)) => {
+                        backend.write(&bytes, fd.0 == 2);
                         Some(len)
                     }
                     Some(fd) => {
-                        if let Err(error) = seek_overlapped(backend, fd, overlapped) {
+                        if let Err(error) = seek_overlapped(backend.files(), fd, overlapped) {
                             return Some(self.fail(error));
                         }
 
-                        backend.write_fd(fd, &bytes)
+                        backend.files().write(fd, &bytes).ok()
                     }
                     None => None,
                 };
@@ -747,24 +893,31 @@ impl WindowsCalls {
             WinFn::GetFileSizeEx => {
                 let Some(len) = self
                     .handle_fd(backend, arg(0))
-                    .and_then(|fd| backend.file_len(fd))
+                    .and_then(|fd| backend.files().descriptor_stat(fd).ok())
+                    .map(|file| file.size)
                 else {
                     return Some(self.fail(ERROR_INVALID_HANDLE));
                 };
 
-                write_u64(arg(1), len as u64);
+                write_u64(arg(1), len);
                 1
             }
             WinFn::SetFilePointerEx => {
-                let Some(pos) = self
-                    .handle_fd(backend, arg(0))
-                    .and_then(|fd| backend.seek(fd, arg(1) as i64, arg(3)))
-                else {
+                let Some(pos) = self.handle_fd(backend, arg(0)).and_then(|fd| {
+                    let whence = match arg(3) {
+                        0 => Whence::Start,
+                        1 => Whence::Current,
+                        2 => Whence::End,
+                        _ => return None,
+                    };
+
+                    backend.files().seek(fd, arg(1) as i64, whence).ok()
+                }) else {
                     return Some(self.fail(ERROR_INVALID_PARAMETER));
                 };
 
                 if arg(2) != 0 {
-                    write_u64(arg(2), pos as u64);
+                    write_u64(arg(2), pos);
                 }
 
                 1
@@ -786,21 +939,21 @@ impl WindowsCalls {
                 let mut entries: Vec<(String, bool)> = if name == "*" || name == "*.*" {
                     let mut all = vec![(".".to_string(), true), ("..".to_string(), true)];
 
-                    all.extend(backend.list(dir));
+                    all.extend(list(backend.files(), dir));
                     all
                 } else {
                     let path = join(dir, name);
 
-                    if backend.is_dir(&path) {
+                    if is_dir(backend.files(), &path) {
                         vec![(name.to_string(), true)]
-                    } else if backend.exists_file(&path) {
+                    } else if exists_file(backend.files(), &path) {
                         vec![(name.to_string(), false)]
                     } else {
                         Vec::new()
                     }
                 };
 
-                if entries.is_empty() || !backend.is_dir(dir) {
+                if entries.is_empty() || !is_dir(backend.files(), dir) {
                     self.last_error = ERROR_FILE_NOT_FOUND;
                     return Some(INVALID_HANDLE_VALUE);
                 }
@@ -875,7 +1028,7 @@ impl WindowsCalls {
 
                 let Some(bytes) = self
                     .handle_fd(backend, arg(0))
-                    .and_then(|fd| backend.contents(fd))
+                    .and_then(|fd| contents(backend.files(), fd))
                 else {
                     return Some(self.fail(ERROR_ACCESS_DENIED));
                 };

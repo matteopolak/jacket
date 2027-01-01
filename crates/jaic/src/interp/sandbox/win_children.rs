@@ -726,7 +726,7 @@ impl SandboxHost {
         command.raw_arg(rest.trim());
         command.creation_flags(CREATE_NO_WINDOW);
         command.current_dir(if directory.is_empty() {
-            super::host_path(&self.cwd).into_owned()
+            super::host_path(self.files.cwd()).into_owned()
         } else {
             std::path::PathBuf::from(directory)
         });

@@ -48,9 +48,22 @@
 //!
 //! `Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins trap on them as a use after free or heap buffer overflow. The stand-ins check every byte they touch before they run (`Interp::check_libc_access`): the null page, an address no memory has, a write to read-only data, the stack of a procedure that has returned, and the heap guards. The trap is the one an interpreted access gets, with ``(in the call to `strlen`)`` added. Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
 //!
+//! ### File calls
+//!
+//! `interp/files` describes every file, stream and folder call of a C library once, and performs it once for each kind of world:
+//!
+//! - `files.rs` is the typed interface, [`Files`](files::Files): descriptors are `Fd`, a failure is an `Errno` (Linux's numbers) or `Refused` (no answer), and paths are bytes.
+//! - `files/calls.rs` is the table: a call's names and what it returns on failure (`FileCall`), and how its raw arguments become the typed operation (`calls::answer`). Name lookup, `reach` and the sandbox all read this table.
+//! - `files/virtual_files.rs` is the sandbox's implementation, in memory. It cannot reach the machine: it has no access to `std::fs`.
+//! - `files/host_files.rs` is the machine's; what differs between kinds of machine is in one module per kind (`host_files/unix.rs`, `windows.rs`).
+//!
+//! The C library's own state (streams, open folders) is `calls::CLibrary`, and `calls::World` is what a caller provides: its `Files`, memory blocks and output. The Win32 calls (`interp/windows.rs`) use the same `Files`, translating paths, rights and error numbers.
+//!
+//! To add a file call: add a line to the table in `files/calls.rs` and an arm that performs it; add an operation to `Files` only if none fits.
+//!
 //! The editor compiles one program for every target, so the sandbox also stands in for Windows and Objective-C calls a metaprogram makes. Process creation and shared memory fail with `EPERM` instead of trapping. An unknown call traps with "unavailable".
 //!
-//! To add a call: add a member to the API's enum in `sandbox/symbols.rs` (one place names every symbol; a symbol must not appear in two APIs) and an arm in the area's `*_call`. Arguments arrive as raw `u64`s; report errors through `set_errno` and return -1.
+//! To add a call that is not a file call: add a member to the API's enum in `sandbox/symbols.rs` (one place names every such symbol; a symbol must not appear in two APIs) and an arm in the area's `*_call`. Arguments arrive as raw `u64`s; report errors through `set_errno` and return -1.
 //!
 //! ### Compile-time code for another target
 //!
@@ -58,19 +71,19 @@
 //!
 //! A plain `#run` was built against the target's system API, and native calls have to match it:
 //!
-//! - **Windows target on another host**: Win32 file, time and memory calls are answered over real host files (`interp/windows_native.rs`, sharing `interp/windows.rs` with the sandbox).
+//! - **Windows target on another host**: Win32 file, time and memory calls are answered over the machine's files (`interp/windows_native.rs`, sharing `interp/windows.rs` with the sandbox).
 //! - **A target whose OS is not the host's**: the C libraries (`c`, `libc`, `m`, `pthread`, `dl`) differ in symbols (`open64`, `stat$INODE64`), records (`struct stat`, `struct dirent`), flags (`O_CREAT` is `0x40` on Linux and `0x200` on macOS), `errno` numbers and system call numbers. `foreign/reach.rs` is the table that decides each procedure:
 //!   - `SAME_IN_EVERY_C_LIBRARY` (memory, strings, numbers every library sizes alike, `getenv`, exit) runs natively everywhere, the Windows C runtime included.
 //!   - Between Linux, Android and macOS, `SAME_IN_POSIX_C_LIBRARIES` (`long` numbers, descriptor reads and writes, `FILE*` streams, path calls such as `mkdir`, `mkdtemp` and `rename`) runs natively too, and `POSIX_RENAMED` maps a name only one library has (`fopen64`, `realpath$DARWIN_EXTSN`) to the other's name for the same procedure.
-//!   - Between the same three, `posix/native.rs` answers in the target's ABI: `errno` (a cell of the program's own, in its numbers), `open` flags, the `stat` family, directories, `strerror` and `sysconf`; clocks (`posix/time.rs`), signal sets and process signals (`posix/signals.rs`), starting and waiting for processes (`posix/process.rs`), mapped memory (`posix/memory.rs`), and locks, semaphores, thread keys and attributes (`threads/posix_sync.rs`). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
-//!   - A Windows host answers a POSIX target's clock, calendar, sleeping, environment, mapped memory, process id and output (`HostCall`, `foreign/answers/windows_host.rs`), not files or processes. No host starts processes for a Windows target.
+//!   - Between the same three, `posix/native.rs` answers in the target's ABI: `errno` (a cell of the program's own, in its numbers), `open` flags, the `stat` family and directories (through `interp/files`), `strerror` and `sysconf`; clocks (`posix/time.rs`), signal sets and process signals (`posix/signals.rs`), starting and waiting for processes (`posix/process.rs`), mapped memory (`posix/memory.rs`), and locks, semaphores, thread keys and attributes (`threads/posix_sync.rs`). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
+//!   - A Windows host answers a POSIX target's clock, calendar, sleeping, environment, mapped memory, process id and output (`HostCall`, `foreign/answers/windows_host.rs`), and its file calls (`interp/files`), not processes. No host starts processes for a Windows target.
 //!   - Everything else (`uname`, `mremap`, `sigaction`, a Windows C runtime `fopen`) is refused with an `unavailable` error naming the call.
 //!
 //!   Other libraries (libclang, a framework, a program's own `#library`) keep their native lookup.
 //!
 //! The per-OS numbers and records live in `interp/posix.rs` and `interp/posix/records.rs`, shared with the sandbox's libc, which answers macOS programs in Darwin's flags and error numbers the same way. Values pass between the two ABIs as neutral ones: an `Open` for open flags, Linux numbers for errors. `posix/tests.rs` compiles the stdlib's generated POSIX declarations for every target and asserts each table value, so a table that drifts from the declarations fails there.
 //!
-//! To answer another call: add it to its family's enum (`PosixFn` in `posix/native.rs` names them) and to `POSIX_ANSWERED` (or, for a Windows host, to `HostCall`), and the constants or record it needs to `PosixAbi` or `records.rs` with an assertion in `posix/tests.rs`. Only a procedure whose arguments, results and effects mean the same in both libraries belongs in a `SAME_IN_*` list or `POSIX_RENAMED`.
+//! To answer another call: add it to its family's enum (`PosixFn` in `posix/native.rs` names them; a file call is listed in its `answered_file_call`) and to `POSIX_ANSWERED` (or, for a Windows host, to `HostCall`), and the constants or record it needs to `PosixAbi` or `records.rs` with an assertion in `posix/tests.rs`. Only a procedure whose arguments, results and effects mean the same in both libraries belongs in a `SAME_IN_*` list or `POSIX_RENAMED`.
 //!
 //! ### Native foreign calls
 //!
@@ -183,6 +196,7 @@ pub(crate) use compile_calls::CompileCall;
 #[cfg(not(target_arch = "wasm32"))]
 mod crash;
 mod errno;
+mod files;
 pub use calls::CLOSED;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crash::CRASH_STATUS;
@@ -256,6 +270,7 @@ mod trap;
 mod window;
 mod windows;
 mod windows_memory;
+#[cfg(not(target_arch = "wasm32"))]
 mod windows_native;
 #[cfg(unix)]
 mod windows_system;
@@ -388,6 +403,7 @@ pub struct Interp {
     /// How many of the program's libraries `load_required_libraries` has looked at.
     libraries_loaded: usize,
     libraries: HashMap<usize, Result<Option<native::Library>, String>>,
+    #[cfg(not(target_arch = "wasm32"))]
     windows: windows_native::NativeWindows,
     /// What compile-time calls to the C library of another OS than the host's keep.
     #[cfg(any(unix, windows))]
@@ -737,6 +753,7 @@ impl Interp {
             retired: Vec::new(),
             foreign_addrs: Vec::new(),
             libraries: HashMap::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             windows: windows_native::NativeWindows::default(),
             #[cfg(any(unix, windows))]
             foreign_host: foreign::HostState::default(),
@@ -881,7 +898,10 @@ impl Interp {
 
     pub fn release_code(&mut self) {
         self.closed = true;
-        self.windows = windows_native::NativeWindows::default();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.windows = windows_native::NativeWindows::default();
+        }
         self.frames = Vec::new();
         self.retired = Vec::new();
         self.globals = Vec::new();

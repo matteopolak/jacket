@@ -24,6 +24,7 @@ use super::{
     EAGAIN, EBADF, EINVAL, ENOENT, EPERM, LibcFn, SandboxHost, cstr, read_bytes, write_bytes,
 };
 use crate::fxhash::HashMap;
+use crate::interp::files::{Fd, Files};
 
 const ESRCH: u64 = 3;
 const ECHILD: u64 = 10;
@@ -154,7 +155,7 @@ impl SandboxHost {
                         }
                         _ => 0,
                     }
-                } else if self.fds.contains_key(&fd) {
+                } else if self.files.is_open(Fd(fd as i32)) {
                     // A flag the sandbox has no use for (`FD_CLOEXEC`, `O_NONBLOCK` on a file).
                     0
                 } else {
@@ -253,12 +254,7 @@ impl SandboxHost {
     }
 
     fn new_descriptor(&mut self) -> i64 {
-        self.next_fd = self.next_fd.max(super::FIRST_FD);
-
-        let fd = self.next_fd;
-
-        self.next_fd += 1;
-        fd
+        i64::from(self.files.reserve().0)
     }
 
     fn add_action(&mut self, handle: u64, action: Action) -> u64 {
@@ -283,7 +279,7 @@ impl SandboxHost {
         }
 
         command.args(argv.iter().skip(1));
-        command.current_dir(super::host_path(&self.cwd));
+        command.current_dir(super::host_path(self.files.cwd()));
         command.process_group(0);
 
         let mut streams = [Stdio::null(), Stdio::null(), Stdio::null()];
@@ -305,7 +301,7 @@ impl SandboxHost {
                 }
                 Action::Dup2(..) => {}
                 Action::Chdir(path) => {
-                    let path = super::absolute(&self.cwd, path);
+                    let path = super::absolute(self.files.cwd(), path);
 
                     command.current_dir(super::host_path(&path));
                 }
@@ -534,7 +530,7 @@ impl SandboxHost {
 
                 if self.children.pipes.contains_key(&fd) {
                     real.push((i, fd, events));
-                } else if self.fds.contains_key(&fd) {
+                } else if self.files.is_open(Fd(fd as i32)) {
                     revents[i] = events & (POLLIN | POLLOUT);
                 } else {
                     revents[i] = POLLNVAL;

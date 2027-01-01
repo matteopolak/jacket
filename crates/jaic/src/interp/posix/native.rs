@@ -7,21 +7,20 @@
 //! directory streams and `struct dirent`, `strerror`, and the stat-family system calls.
 // Foreign code: the host libc calls that answer compile-time code.
 #![allow(unsafe_code)]
-use std::ffi::{CStr, CString, OsStr};
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::ffi::{CStr, CString};
 use std::sync::Arc;
-use std::{fs, io};
 
+use super::Libraries;
 use super::memory::MemoryFn;
 use super::process::{ProcessFn, Spawns};
-use super::records::{self, DirEntry, FileStat};
 use super::signals::SignalFn;
 use super::time::TimeFn;
-use super::{Libraries, StatSyscall};
 use crate::fxhash::HashMap;
 use crate::interp::Window;
-use crate::interp::errno::{EBADF, EINVAL};
+use crate::interp::errno::EINVAL;
+use crate::interp::files::Fd;
+use crate::interp::files::calls::{self, FileCall};
+use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::processors;
@@ -31,17 +30,9 @@ use crate::interp::sandbox::guest::{read_u8, read_uint, write_bytes, write_uint}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::interp) enum PosixFn {
     ErrnoAddress,
-    Stat,
-    Lstat,
-    Fstat,
-    Fstatat,
-    Open,
-    Openat,
-    Opendir,
-    Readdir,
-    Closedir,
+    /// A file call the host's library cannot take as the program makes it.
+    File(FileCall),
     Strerror,
-    Syscall,
     Sysconf,
     SysctlByName,
     Time(TimeFn),
@@ -60,20 +51,14 @@ impl PosixFn {
 
         Some(match name {
             "__errno_location" | "__error" | "__errno" => PosixFn::ErrnoAddress,
-            "stat" | "stat64" | "__stat64_time64" => PosixFn::Stat,
-            "lstat" | "lstat64" | "__lstat64_time64" => PosixFn::Lstat,
-            "fstat" | "fstat64" | "__fstat64_time64" => PosixFn::Fstat,
-            "fstatat" | "fstatat64" | "__fstatat64_time64" => PosixFn::Fstatat,
-            "open" | "open64" => PosixFn::Open,
-            "openat" | "openat64" => PosixFn::Openat,
-            "opendir" => PosixFn::Opendir,
-            "readdir" | "readdir64" => PosixFn::Readdir,
-            "closedir" => PosixFn::Closedir,
             "strerror" => PosixFn::Strerror,
-            "syscall" => PosixFn::Syscall,
             "sysconf" => PosixFn::Sysconf,
             "sysctlbyname" => PosixFn::SysctlByName,
             _ => {
+                if let Some(call) = answered_file_call(symbol) {
+                    return Some(PosixFn::File(call));
+                }
+
                 return TimeFn::from_name(name)
                     .map(PosixFn::Time)
                     .or_else(|| SignalFn::from_name(name).map(PosixFn::Signal))
@@ -85,14 +70,23 @@ impl PosixFn {
     }
 }
 
-/// An open directory stream: its entries, read when it was opened.
-struct Dir {
-    /// What `DIR*` points at; only its address means anything.
-    _handle: ZeroedBlock,
-    /// The `struct dirent` each `readdir` fills.
-    entry: ZeroedBlock,
-    entries: Vec<(Vec<u8>, u64, u8)>,
-    next: usize,
+/// The file calls answered here: those whose flags or records differ between the libraries.
+fn answered_file_call(symbol: &str) -> Option<FileCall> {
+    FileCall::from_name(symbol).filter(|call| {
+        matches!(
+            call,
+            FileCall::Open
+                | FileCall::OpenUnder
+                | FileCall::Stat
+                | FileCall::LinkStat
+                | FileCall::DescriptorStat
+                | FileCall::StatUnder
+                | FileCall::SystemCall
+                | FileCall::OpenDirectory
+                | FileCall::ReadDirectory
+                | FileCall::CloseDirectory
+        )
+    })
 }
 
 /// The state the answered calls keep for one interpreter.
@@ -100,7 +94,7 @@ struct Dir {
 pub(in crate::interp) struct NativePosix {
     /// The program's `errno`, in its own numbers; made when it first asks for the address.
     errno: Option<ZeroedBlock>,
-    dirs: HashMap<u64, Dir>,
+    files: HostLibrary,
     /// `strerror` results by error number; they stay valid for the whole run, like libc's.
     texts: HashMap<u64, ZeroedBlock>,
     pub(super) spawns: Spawns,
@@ -127,78 +121,12 @@ pub(super) fn c_string(addr: u64) -> CString {
     CString::new(bytes).unwrap_or_default()
 }
 
-fn file_stat(metadata: &fs::Metadata) -> FileStat {
-    let birth = metadata
-        .created()
-        .ok()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or((0, 0), |since| {
-            (since.as_secs() as i64, since.subsec_nanos())
-        });
-
-    FileStat {
-        dev: metadata.dev(),
-        inode: metadata.ino(),
-        mode: metadata.mode(),
-        links: metadata.nlink(),
-        uid: metadata.uid(),
-        gid: metadata.gid(),
-        rdev: metadata.rdev(),
-        size: metadata.size(),
-        blksize: metadata.blksize(),
-        blocks: metadata.blocks(),
-        times: [
-            (metadata.atime(), metadata.atime_nsec() as u32),
-            (metadata.mtime(), metadata.mtime_nsec() as u32),
-            (metadata.ctime(), metadata.ctime_nsec() as u32),
-            birth,
-        ],
-    }
-}
-
-/// The `d_type` of a directory entry of type `kind`; the numbers are the same everywhere.
-fn entry_kind(kind: fs::FileType) -> u8 {
-    if kind.is_dir() {
-        records::DT_DIR
-    } else if kind.is_file() {
-        records::DT_REG
-    } else if kind.is_symlink() {
-        10
-    } else if kind.is_fifo() {
-        1
-    } else if kind.is_char_device() {
-        2
-    } else if kind.is_block_device() {
-        6
-    } else if kind.is_socket() {
-        12
-    } else {
-        0
-    }
-}
-
-/// The host's error number of `error`.
-fn host_code(error: &io::Error) -> u64 {
-    error.raw_os_error().map_or(5, |code| code as u64)
-}
-
 unsafe extern "C" {
-    #[link_name = "open"]
-    fn host_open(path: *const std::ffi::c_char, flags: i32, ...) -> i32;
-
-    #[link_name = "openat"]
-    fn host_openat(dir: i32, path: *const std::ffi::c_char, flags: i32, ...) -> i32;
-
     #[link_name = "strerror"]
     fn host_strerror(code: i32) -> *const std::ffi::c_char;
 
     #[link_name = "sysconf"]
     fn host_sysconf(name: i32) -> std::ffi::c_long;
-}
-
-/// The host's `AT_FDCWD`.
-fn host_working_directory(libraries: Libraries) -> i32 {
-    libraries.host.at_working_directory() as i32
 }
 
 impl NativePosix {
@@ -224,21 +152,7 @@ impl NativePosix {
             PosixFn::Memory(fun) => self.memory(libraries, fun, args)?,
             PosixFn::Sync(_) => return None,
             PosixFn::ErrnoAddress => self.errno_address(window)?,
-            PosixFn::Stat => self.stat(libraries, arg(0), arg(1), false),
-            PosixFn::Lstat => self.stat(libraries, arg(0), arg(1), true),
-            PosixFn::Fstat => self.fstat(libraries, arg(0) as i32, arg(1)),
-            PosixFn::Fstatat => self.fstatat(libraries, args)?,
-            PosixFn::Open => self.open(libraries, None, arg(0), arg(1), arg(2)),
-            PosixFn::Openat => {
-                let dir = arg(0) as i32;
-                self.open(libraries, Some(dir), arg(1), arg(2), arg(3))
-            }
-            PosixFn::Opendir => self.opendir(libraries, window, arg(0))?,
-            PosixFn::Readdir => self.readdir(libraries, arg(0)),
-            PosixFn::Closedir => match self.dirs.remove(&arg(0)) {
-                Some(_) => 0,
-                None => self.fail(libraries, libraries.host.errno(EBADF)),
-            },
+            PosixFn::File(call) => self.file_call(libraries, window, call, args)?,
             PosixFn::Strerror => self.strerror(libraries, window, arg(0) as i32 as i64 as u64)?,
             PosixFn::Sysconf => {
                 let name = libraries
@@ -252,17 +166,6 @@ impl NativePosix {
                 Ok(()) => 0,
                 Err(code) => self.fail(libraries, libraries.host.errno(code)),
             },
-            PosixFn::Syscall => {
-                let rest = args.get(1..).unwrap_or_default();
-                let rest_arg = |i: usize| rest.get(i).copied().unwrap_or(0);
-
-                match libraries.target.stat_syscall(arg(0))? {
-                    StatSyscall::Stat => self.stat(libraries, rest_arg(0), rest_arg(1), false),
-                    StatSyscall::Lstat => self.stat(libraries, rest_arg(0), rest_arg(1), true),
-                    StatSyscall::Fstat => self.fstat(libraries, rest_arg(0) as i32, rest_arg(1)),
-                    StatSyscall::Fstatat => self.fstatat(libraries, rest)?,
-                }
-            }
         })
     }
 
@@ -319,214 +222,43 @@ impl NativePosix {
         u64::MAX
     }
 
-    /// Fill the program's `struct stat` at `out` from `metadata`, or fail with its error.
-    fn answer_stat(
-        &mut self,
-        libraries: Libraries,
-        metadata: io::Result<fs::Metadata>,
-        out: u64,
-    ) -> u64 {
-        match metadata {
-            Ok(metadata) => {
-                records::fill_stat(libraries.target, out, &file_stat(&metadata));
-                0
-            }
-            Err(error) => self.fail(libraries, host_code(&error)),
-        }
-    }
-
-    fn stat(&mut self, libraries: Libraries, path: u64, out: u64, no_follow: bool) -> u64 {
-        let path = c_string(path);
-        let path = OsStr::from_bytes(path.as_bytes());
-        let metadata = if no_follow {
-            fs::symlink_metadata(path)
-        } else {
-            fs::metadata(path)
-        };
-
-        self.answer_stat(libraries, metadata, out)
-    }
-
-    fn fstat(&mut self, libraries: Libraries, fd: i32, out: u64) -> u64 {
-        use std::os::fd::FromRawFd;
-
-        if fd < 0 {
-            return self.fail(libraries, libraries.host.errno(EBADF));
-        }
-
-        // SAFETY: the descriptor is the program's, borrowed for this one query and never
-        // closed here; a number nothing has open fails the query with EBADF, as `fstat` does.
-        let file = std::mem::ManuallyDrop::new(unsafe { fs::File::from_raw_fd(fd) });
-        let metadata = file.metadata();
-
-        self.answer_stat(libraries, metadata, out)
-    }
-
-    /// `fstatat(dir, path, out, flags)`: a relative path resolves against `dir`, which is the
-    /// working directory for `AT_FDCWD`.
-    fn fstatat(&mut self, libraries: Libraries, args: &[u64]) -> Option<u64> {
-        let arg = |i: usize| args.get(i).copied().unwrap_or(0);
-        let path = arg(1);
-        let relative = read_u8(path) != b'/';
-        let dir = arg(0) as i32;
-        let no_follow = arg(3) & libraries.target.at_no_follow() != 0;
-
-        if relative && i64::from(dir) != libraries.target.at_working_directory() {
-            return Some(self.stat_in(libraries, dir, path, arg(2), no_follow));
-        }
-
-        Some(self.stat(libraries, path, arg(2), no_follow))
-    }
-
-    /// `fstatat` for a relative `path` under the open directory `dir`: opens the entry without
-    /// reading it (`O_PATH` on Linux, `O_EVTONLY` on macOS, where `O_SYMLINK` stops at a link)
-    /// and asks for its metadata.
-    fn stat_in(
-        &mut self,
-        libraries: Libraries,
-        dir: i32,
-        path: u64,
-        out: u64,
-        no_follow: bool,
-    ) -> u64 {
-        use std::os::fd::FromRawFd;
-
-        let path = c_string(path);
-        let flags = if cfg!(target_os = "macos") {
-            const O_EVTONLY: i32 = 0x8000;
-            const O_SYMLINK: i32 = 0x20_0000;
-
-            O_EVTONLY
-                | if no_follow {
-                    O_SYMLINK
-                } else {
-                    0
-                }
-        } else {
-            const O_PATH: i32 = 0x20_0000;
-            let open = super::Open {
-                no_follow,
-                ..super::Open::default()
-            };
-
-            O_PATH | libraries.host.encode_open(open) as i32
-        };
-        // SAFETY: `path` is zero-terminated and the mode is not read without `O_CREAT`.
-        let fd = unsafe { host_openat(dir, path.as_ptr(), flags, 0u32) };
-
-        if fd < 0 {
-            return self.fail(libraries, host_code(&io::Error::last_os_error()));
-        }
-
-        // SAFETY: `fd` was just opened here and is closed when `file` drops.
-        let file = unsafe { fs::File::from_raw_fd(fd) };
-
-        self.answer_stat(libraries, file.metadata(), out)
-    }
-
-    /// `open` (`dir` `None`) or `openat`, with the program's flags and the creation mode.
-    fn open(
-        &mut self,
-        libraries: Libraries,
-        dir: Option<i32>,
-        path: u64,
-        flags: u64,
-        mode: u64,
-    ) -> u64 {
-        let (open, unknown) = libraries.target.decode_open(flags as u32 as u64);
-
-        if unknown != 0 {
-            return self.fail(libraries, libraries.host.errno(EINVAL));
-        }
-
-        let flags = libraries.host.encode_open(open) as i32;
-        let path = c_string(path);
-        let mode = mode as u32;
-        // SAFETY: `path` is zero-terminated; the mode is read only with `O_CREAT`.
-        let fd = unsafe {
-            match dir {
-                None => host_open(path.as_ptr(), flags, mode),
-                Some(dir) => {
-                    let dir = if i64::from(dir) == libraries.target.at_working_directory() {
-                        host_working_directory(libraries)
-                    } else {
-                        dir
-                    };
-                    host_openat(dir, path.as_ptr(), flags, mode)
-                }
-            }
-        };
-
-        if fd < 0 {
-            return self.fail(libraries, host_code(&io::Error::last_os_error()));
-        }
-
-        fd as u64
-    }
-
-    fn opendir(
+    /// A file call on the host's own files, answered in the program's numbers and records.
+    fn file_call(
         &mut self,
         libraries: Libraries,
         window: Option<&Arc<Window>>,
-        path: u64,
+        call: FileCall,
+        args: &[u64],
     ) -> Option<u64> {
-        let path = c_string(path);
-        let path = std::path::Path::new(OsStr::from_bytes(path.as_bytes()));
-        let listing = match fs::read_dir(path) {
-            Ok(listing) => listing,
-            Err(error) => {
-                self.fail(libraries, host_code(&error));
-                return Some(0);
-            }
+        let flags = match call {
+            FileCall::Open => args.get(1),
+            FileCall::OpenUnder => args.get(2),
+            _ => None,
         };
-        let inode = |path: &std::path::Path| fs::metadata(path).map_or(0, |m| m.ino());
-        let mut entries = vec![
-            (b".".to_vec(), inode(path), records::DT_DIR),
-            (b"..".to_vec(), inode(&path.join("..")), records::DT_DIR),
-        ];
 
-        for entry in listing.flatten() {
-            use std::os::unix::fs::DirEntryExt;
-            let kind = entry.file_type().map_or(0, entry_kind);
-
-            entries.push((entry.file_name().as_bytes().to_vec(), entry.ino(), kind));
+        // A flag the program's library gives no meaning to is not passed on as another.
+        if flags.is_some_and(|&flags| libraries.target.decode_open(flags as u32 as u64).1 != 0) {
+            return Some(self.fail(libraries, libraries.host.errno(EINVAL)));
         }
 
-        let handle = ZeroedBlock::in_window(window, 16, 16)?;
-        let entry = ZeroedBlock::in_window(window, records::dirent_size(libraries.target), 8)?;
-        let address = handle.addr();
+        let mut world = HostWorld::new(&mut self.files, libraries.target, window);
 
-        self.dirs.insert(
-            address,
-            Dir {
-                _handle: handle,
-                entry,
-                entries,
-                next: 0,
-            },
-        );
-        Some(address)
-    }
+        match calls::answer(&mut world, call, args)? {
+            Ok(value) => {
+                // The program reads, writes and closes it through the host's library.
+                if flags.is_some() {
+                    self.files.files.hand_over(Fd(value as i32));
+                }
 
-    fn readdir(&mut self, libraries: Libraries, handle: u64) -> u64 {
-        let Some(dir) = self.dirs.get_mut(&handle) else {
-            self.fail(libraries, libraries.host.errno(EBADF));
-            return 0;
-        };
-        let Some((name, inode, kind)) = dir.entries.get(dir.next) else {
-            return 0;
-        };
+                Some(value)
+            }
+            Err(failed) => {
+                let cell = self.errno_address(window)?;
 
-        dir.next += 1;
-        let record = DirEntry {
-            inode: *inode,
-            next: dir.next as u64,
-            kind: *kind,
-            name,
-        };
-
-        records::fill_dirent(libraries.target, dir.entry.addr(), &record);
-        dir.entry.addr()
+                write_uint(cell, 4, libraries.target.errno(failed.errno.0));
+                Some(failed.returns)
+            }
+        }
     }
 
     /// The text of the program's error `code`: the host's text for the same error.

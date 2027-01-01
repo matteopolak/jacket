@@ -149,10 +149,6 @@ pub(in crate::interp) fn read_bytes(addr: u64, len: usize) -> Vec<u8> {
     access.read_vec(at, len)
 }
 
-/// Stores the byte `value` at `addr`.
-pub(super) fn write_u8(addr: u64, value: u8) {
-    write_uint(addr, 1, u64::from(value));
-}
 
 /// Stores the `u16` `value` at `addr`, in the program's byte order.
 pub(in crate::interp) fn write_u16(addr: u64, value: u16) {

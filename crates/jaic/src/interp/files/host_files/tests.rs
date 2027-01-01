@@ -1,7 +1,15 @@
 //! The calls, made as a program makes them, on this machine's own files.
 use std::path::Path;
 
+use super::super::calls::{self, FileCall};
 use super::*;
+use crate::interp::errno::{EBADF, EEXIST, ENOENT, ENOTDIR, ENOTEMPTY};
+use crate::interp::posix::records::{S_IFDIR, S_IFREG};
+use crate::interp::sandbox::guest::read_uint;
+
+/// Linux's 'result too large'.
+const ERANGE: u64 = 34;
+
 use crate::interp::sandbox::guest::use_host_memory_laid_out;
 use crate::layout::DataLayout;
 use crate::target::{TargetCpu, TargetOs};
@@ -31,7 +39,7 @@ impl Drop for Folder {
 
 /// A program's side of the calls: its strings, buffers and the machine's answers.
 struct Program {
-    files: HostFiles,
+    files: HostLibrary,
     abi: PosixAbi,
     /// NUL-terminated strings the program holds the addresses of. A `Vec`, not a `CString`: moving
     /// the latter into this list would end the life of an address already taken (Miri).
@@ -44,7 +52,7 @@ impl Program {
         // host lays out differently for itself.
         use_host_memory_laid_out(DataLayout::lp64_little());
         Program {
-            files: HostFiles::default(),
+            files: HostLibrary::default(),
             abi: PosixAbi::of(os, TargetCpu::X64).expect("a POSIX target"),
             strings: Vec::new(),
         }
@@ -61,16 +69,21 @@ impl Program {
 
     /// The path the program would hold for the machine's `path`.
     fn path(&mut self, path: &Path) -> u64 {
-        let text = program_path(path).expect("a path in Unicode");
+        let text = path.to_str().expect("a path in Unicode").replace('\\', "/");
 
         self.string(&text)
     }
 
+    /// `None` when the call has no answer here.
+    fn answer(&mut self, call: FileCall, args: &[u64]) -> Option<Result<u64, u64>> {
+        let mut world = HostWorld::new(&mut self.files, self.abi, None);
+        let answer = calls::answer(&mut world, call, args)?;
+
+        Some(answer.map_err(|failed| failed.errno.0))
+    }
+
     fn call(&mut self, call: FileCall, args: &[u64]) -> Result<u64, u64> {
-        self.files
-            .answer(self.abi, None, call, args)
-            .expect("an answered call")
-            .map_err(|failure| failure.errno)
+        self.answer(call, args).expect("an answered call")
     }
 
     fn open(&mut self, path: &Path, mode: &str) -> Result<u64, u64> {
@@ -109,8 +122,12 @@ fn free(address: u64) {
     unsafe { free(address as *mut std::ffi::c_void) }
 }
 
+#[allow(unsafe_code, reason = "reads a string the calls wrote")]
 fn text_at(address: u64) -> String {
-    text(address).expect("text")
+    // SAFETY: a zero-terminated string the program was given.
+    let text = unsafe { std::ffi::CStr::from_ptr(address as *const std::ffi::c_char) };
+
+    text.to_str().expect("text").to_string()
 }
 
 #[test]
@@ -277,10 +294,9 @@ fn descriptors_read_write_seek_and_truncate() {
         program.call(FileCall::Open, &[path, 0o302, 0o644]),
         Err(EEXIST)
     );
-    program
-        .files
-        .write(number, b"abcdef".as_ptr() as u64, 6)
-        .unwrap();
+    let args = [number, b"abcdef".as_ptr() as u64, 6];
+
+    assert_eq!(program.call(FileCall::Write, &args), Ok(6));
     assert_eq!(program.call(FileCall::Truncate, &[number, 3]), Ok(0));
     assert_eq!(program.call(FileCall::Seek, &[number, 1, 0]), Ok(1));
 
@@ -306,6 +322,8 @@ fn the_machine_reads_a_drive_path_the_program_wrote() {
     assert_eq!(crate::interp::host_path(""), Path::new(""));
 }
 
+// Windows has one permission a program can set.
+#[cfg(windows)]
 #[test]
 fn a_call_that_cannot_be_answered_faithfully_has_no_answer() {
     let dir = Folder::new("host-files-refused");
@@ -315,13 +333,20 @@ fn a_call_that_cannot_be_answered_faithfully_has_no_answer() {
 
     let mut program = Program::new(TargetOs::Linux);
     let path = program.path(&file);
-    let answer = program
-        .files
-        .answer(program.abi, None, FileCall::ChangeMode, &[path, 0o700]);
+    let answer = program.answer(FileCall::ChangeMode, &[path, 0o700]);
 
     assert_eq!(answer, None);
     assert_eq!(program.call(FileCall::ChangeMode, &[path, 0o644]), Ok(0));
+}
 
+#[test]
+fn a_name_under_a_file_is_not_a_directory() {
+    let dir = Folder::new("host-files-under");
+    let file = dir.join("file");
+
+    std::fs::write(&file, "").unwrap();
+
+    let mut program = Program::new(TargetOs::Linux);
     let under = program.path(&file.join("below"));
     let args = [under, [0u64; 32].as_mut_ptr() as u64];
 

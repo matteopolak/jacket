@@ -319,6 +319,13 @@ pub(in crate::interp) fn fill_volume(abi: PosixAbi, out: u64, volume: &VolumeSta
 }
 
 /// `d_type` of a directory and of a regular file; the numbers are the same on Linux and macOS.
+/// The type bits of `st_mode`, which every system numbers alike.
+pub(in crate::interp) const S_IFMT: u32 = 0o170_000;
+pub(in crate::interp) const S_IFCHR: u32 = 0o020_000;
+pub(in crate::interp) const S_IFDIR: u32 = 0o040_000;
+pub(in crate::interp) const S_IFREG: u32 = 0o100_000;
+pub(in crate::interp) const S_IFLNK: u32 = 0o120_000;
+
 pub(in crate::interp) const DT_DIR: u8 = 4;
 
 pub(in crate::interp) const DT_REG: u8 = 8;

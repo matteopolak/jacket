@@ -9,6 +9,7 @@ use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 
 use super::{EAGAIN, EBADF, EINVAL, LibcFn, SandboxHost, read_bytes, write_bytes, write_u32};
+use crate::interp::files::{Fd, Files};
 
 const ENOTSOCK: u64 = 88;
 const ENOTCONN: u64 = 107;
@@ -55,14 +56,7 @@ impl SandboxHost {
     }
 
     fn next_socket_fd(&mut self) -> i64 {
-        if self.next_fd < super::FIRST_FD {
-            self.next_fd = super::FIRST_FD;
-        }
-
-        let fd = self.next_fd;
-
-        self.next_fd += 1;
-        fd
+        i64::from(self.files.reserve().0)
     }
 
     /// `accept`, `recv`, `send`, `shutdown`, and `close` on a socket.
@@ -168,7 +162,7 @@ impl SandboxHost {
 
     /// `ENOTSOCK` for an open file, `EBADF` for a number that is nothing.
     fn not_a_socket(&self, fd: i64) -> u64 {
-        if self.fds.contains_key(&fd) || (0..3).contains(&fd) {
+        if self.files.is_open(Fd(fd as i32)) || (0..3).contains(&fd) {
             ENOTSOCK
         } else {
             EBADF

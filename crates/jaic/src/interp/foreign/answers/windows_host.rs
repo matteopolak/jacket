@@ -4,8 +4,7 @@
 // Calls the Windows memory, random and C runtime functions.
 #![allow(unsafe_code)]
 use std::fs::File;
-use std::io::{IsTerminal, Seek, SeekFrom, Write};
-use std::os::windows::ffi::OsStrExt;
+use std::io::{IsTerminal, Seek, SeekFrom};
 use std::os::windows::fs::FileExt;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -13,22 +12,22 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Security::Cryptography::{
     BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
 };
-use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows_sys::Win32::System::Memory::{
     MEM_COMMIT, MEM_DECOMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE,
     PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualProtect,
 };
 
-use super::host_files::HostFiles;
-use crate::interp::errno::{EBADF, EINVAL, ENOENT, ENOMEM};
+use crate::interp::errno::{EINVAL, ENOMEM};
+use crate::interp::files::Fd;
+use crate::interp::files::calls::{self, FileCall};
+use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
-use crate::interp::foreign::reach::{FileCall, HostCall};
+use crate::interp::foreign::reach::HostCall;
 use crate::interp::globals::ZeroedBlock;
-use crate::interp::posix::{CLOCKS, PosixAbi, records};
+use crate::interp::posix::{CLOCKS, PosixAbi};
 use crate::interp::processors;
 use crate::interp::rets::Rets;
 use crate::interp::sandbox::guest::{self, fill, read_u8, read_uint, write_uint};
-use crate::interp::sandbox::host_path;
 use crate::interp::{Interp, Res};
 use crate::ir::{ForeignId, Program};
 
@@ -45,7 +44,7 @@ pub(in crate::interp) struct HostState {
     /// The shared, writable mappings of files, whose bytes `msync` and `munmap` write back.
     shared: Vec<SharedMapping>,
     /// The program's open files, streams and folders.
-    files: HostFiles,
+    files: HostLibrary,
 }
 
 struct SharedMapping {
@@ -109,49 +108,6 @@ fn c_string(addr: u64) -> Vec<u8> {
 
     bytes.push(0);
     bytes
-}
-
-/// `statvfs`: what Windows says of the volume holding the path at `path`, written at `out`.
-fn volume_space(abi: PosixAbi, path: u64, out: u64) -> Result<(), u64> {
-    const BLOCK: u64 = 4096;
-
-    let name = c_string(path);
-    let name = std::str::from_utf8(&name[..name.len() - 1]).map_err(|_| EINVAL)?;
-    let path: Vec<u16> = host_path(name)
-        .as_os_str()
-        .encode_wide()
-        .chain([0])
-        .collect();
-    let (mut available, mut total, mut free) = (0, 0, 0);
-
-    // SAFETY: a zero-terminated path and three counts.
-    if unsafe {
-        GetDiskFreeSpaceExW(
-            path.as_ptr(),
-            &raw mut available,
-            &raw mut total,
-            &raw mut free,
-        )
-    } == 0
-    {
-        return Err(ENOENT);
-    }
-
-    records::fill_volume(
-        abi,
-        out,
-        &records::VolumeStat {
-            block_size: BLOCK,
-            blocks: total / BLOCK,
-            free: free / BLOCK,
-            available: available / BLOCK,
-            // Windows counts no files.
-            files: 0,
-            files_free: 0,
-            name_max: 255,
-        },
-    );
-    Ok(())
 }
 
 /// The calendar date `days` after 1970-01-01, as years since 1900, months from 0, days from 1
@@ -320,7 +276,12 @@ impl HostState {
         descriptor: u64,
         offset: u64,
     ) -> Option<u64> {
-        let mut file = self.files.file(descriptor)?.try_clone().ok()?;
+        let mut file = self
+            .files
+            .files
+            .file(Fd(descriptor as i32))?
+            .try_clone()
+            .ok()?;
         // SAFETY: a new allocation at an address of the system's choosing.
         let at = unsafe {
             VirtualAlloc(
@@ -430,29 +391,6 @@ impl HostState {
 
         Some(match call {
             HostCall::Errno => self.errno_address(window)?,
-            HostCall::Write if arg(0) as i32 > 2 => {
-                match self.files.write(arg(0), arg(1), arg(2)) {
-                    Ok(count) => count,
-                    Err(code) => return self.fail(abi, window, code),
-                }
-            }
-            HostCall::Write => {
-                let count = arg(2) as usize;
-                let bytes: Vec<u8> = (0..count as u64).map(|i| read_u8(arg(1) + i)).collect();
-                let written = match arg(0) as i32 {
-                    1 => {
-                        let mut out = std::io::stdout();
-                        out.write_all(&bytes).and_then(|()| out.flush())
-                    }
-                    2 => std::io::stderr().write_all(&bytes),
-                    _ => return self.fail(abi, window, EBADF),
-                };
-
-                match written {
-                    Ok(()) => count as u64,
-                    Err(_) => return self.fail(abi, window, EINVAL),
-                }
-            }
             HostCall::IsTerminal => u64::from(match arg(0) as i32 {
                 0 => std::io::stdin().is_terminal(),
                 1 => std::io::stdout().is_terminal(),
@@ -644,13 +582,6 @@ impl HostState {
 
                 0
             }
-            HostCall::VolumeSpace => {
-                if let Err(code) = volume_space(abi, arg(0), arg(1)) {
-                    return self.fail(abi, window, code);
-                }
-
-                0
-            }
             HostCall::Unmap => {
                 if !self.unmap(arg(0), arg(1)) {
                     return self.fail(abi, window, EINVAL);
@@ -753,11 +684,13 @@ impl Interp {
 
                 let call = FileCall::from_name(symbol)?;
 
-                match host.files.answer(abi, window.as_ref(), call, args)? {
+                let mut world = HostWorld::new(&mut host.files, abi, window.as_ref());
+
+                match calls::answer(&mut world, call, args)? {
                     Ok(value) => Some(value),
-                    Err(failure) => {
-                        host.fail(abi, window.as_ref(), failure.errno)?;
-                        Some(failure.returns)
+                    Err(failed) => {
+                        host.fail(abi, window.as_ref(), failed.errno.0)?;
+                        Some(failed.returns)
                     }
                 }
             })

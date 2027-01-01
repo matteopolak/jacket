@@ -1,8 +1,12 @@
 //! Unit tests of the sandbox host, calling its libc procedures directly.
+#[cfg(windows)]
+use std::path::Path;
 use std::sync::Arc;
 
 use super::guest::read_u32;
 use super::*;
+use crate::interp::files::virtual_files::{BASE_MTIME, from_windows, to_windows};
+use crate::interp::posix::records::{S_IFDIR, S_IFREG};
 
 mod clock;
 mod folders;
@@ -33,12 +37,10 @@ fn sig() -> ir::Sig {
 /// A sandbox host whose stand-ins, called directly by the test, reach host memory.
 fn host() -> SandboxHost {
     super::guest::use_host_memory();
-    let mut host = SandboxHost {
-        cwd: "/tmp".to_string(),
-        ..Default::default()
-    };
+    let mut host = SandboxHost::default();
 
-    host.fs.dirs.insert("/tmp".to_string());
+    host.files.cwd = "/tmp".to_string();
+    host.files.fs.dirs.insert("/tmp".to_string());
     host
 }
 
@@ -443,8 +445,8 @@ fn rename_moves_a_directory_with_everything_in_it() {
 
     assert_ne!(fd, u64::MAX);
     assert_eq!(read_from(&mut h, fd, 4), b"kept");
-    assert!(!h.fs.is_dir("/tmp/a"));
-    assert!(h.fs.is_dir("/tmp/c/b"));
+    assert!(!h.files.fs.is_dir("/tmp/a"));
+    assert!(h.files.fs.is_dir("/tmp/c/b"));
     assert_eq!(open(&mut h, "a/b/file", 0), u64::MAX);
     // A directory does not replace a file or a directory with entries.
     assert_eq!(call(&mut h, "mkdir", &[a.as_ptr() as u64, 0o755]), 0);
@@ -471,7 +473,7 @@ fn rename_over_a_directory_fails() {
 
     write_to(&mut h, fd, b"x");
     call(&mut h, "close", &[fd]);
-    h.fs.dirs.insert("/tmp/folder".to_string());
+    h.files.fs.dirs.insert("/tmp/folder".to_string());
     let (from, to) = (cstring("file"), cstring("folder"));
 
     assert_eq!(
@@ -547,7 +549,7 @@ fn open_flags_and_errors_follow_the_darwin_target() {
 
     write_to(&mut h, fd, b"d");
     call(&mut h, "close", &[fd]);
-    assert_eq!(h.fs.file_size("/tmp/made"), 4);
+    assert_eq!(h.files.fs.file_size("/tmp/made"), 4);
     // O_CREAT | O_EXCL (0x800) on an existing file.
     assert_eq!(open(&mut h, "made", 0x200 | 0x800 | 1), u64::MAX);
     assert_eq!(errno(&h), EEXIST as u32);
@@ -555,7 +557,7 @@ fn open_flags_and_errors_follow_the_darwin_target() {
     let fd = open(&mut h, "made", 0x400 | 1);
 
     call(&mut h, "close", &[fd]);
-    assert_eq!(h.fs.file_size("/tmp/made"), 0);
+    assert_eq!(h.files.fs.file_size("/tmp/made"), 0);
     // Darwin's ENOTEMPTY is 66.
     call(&mut h, "mkdir", &[cstring("full").as_ptr() as u64, 0o755]);
     open(&mut h, "full/x", 0x200 | 1);
@@ -614,16 +616,16 @@ fn unlink_remove_and_rename_move_files_and_keep_their_identity() {
     write_to(&mut h, fd, b"data");
     call(&mut h, "close", &[fd]);
     let (old, new) = (cstring("old"), cstring("new"));
-    let before = h.fs.inode("/tmp/old");
-    let stamp = h.fs.mtimes["/tmp/old"];
+    let before = h.files.fs.inode("/tmp/old");
+    let stamp = h.files.fs.mtimes["/tmp/old"];
 
     let pair = [old.as_ptr() as u64, new.as_ptr() as u64];
 
     assert_eq!(call(&mut h, "rename", &pair), 0);
     assert_eq!(open(&mut h, "old", 0), u64::MAX);
     assert_eq!(errno(&h), ENOENT as u32);
-    assert_eq!(h.fs.inode("/tmp/new"), before);
-    assert_eq!(h.fs.mtimes["/tmp/new"], stamp);
+    assert_eq!(h.files.fs.inode("/tmp/new"), before);
+    assert_eq!(h.files.fs.mtimes["/tmp/new"], stamp);
     let moved = open(&mut h, "new", 0);
 
     assert_eq!(read_from(&mut h, moved, 8), b"data");
@@ -647,12 +649,12 @@ fn unlink_remove_and_rename_move_files_and_keep_their_identity() {
     assert_eq!(errno(&h), ENOENT as u32);
 
     // `remove` also takes empty directories; `unlink` leaves directories alone.
-    h.fs.dirs.insert("/tmp/empty".to_string());
+    h.files.fs.dirs.insert("/tmp/empty".to_string());
     let empty = cstring("/tmp/empty");
 
     assert_eq!(call(&mut h, "remove", &[empty.as_ptr() as u64]), 0);
-    assert!(!h.fs.is_dir("/tmp/empty"));
-    h.fs.dirs.insert("/tmp/again".to_string());
+    assert!(!h.files.fs.is_dir("/tmp/empty"));
+    h.files.fs.dirs.insert("/tmp/again".to_string());
     let again = cstring("/tmp/again");
 
     assert_eq!(call(&mut h, "unlink", &[again.as_ptr() as u64]), u64::MAX);
@@ -673,7 +675,7 @@ fn hard_links_share_contents_and_count_in_stat() {
 
     assert_eq!(call(&mut h, "link", &link), 0);
     assert_eq!(stat_of(&mut h, "stat", two.as_ptr() as u64).unwrap().2, 2);
-    assert_eq!(h.fs.inode("/tmp/one"), h.fs.inode("/tmp/two"));
+    assert_eq!(h.files.fs.inode("/tmp/one"), h.files.fs.inode("/tmp/two"));
     // A write through one name shows in the other.
     write_to(&mut h, fd, b"+more");
     call(&mut h, "close", &[fd]);
@@ -750,7 +752,7 @@ fn mkdir_and_rmdir_enforce_the_directory_rules() {
     assert_eq!(errno(&h), ENOENT as u32);
     assert_eq!(call(&mut h, "rmdir", &[ab.as_ptr() as u64]), 0);
     assert_eq!(call(&mut h, "rmdir", &[a.as_ptr() as u64]), 0);
-    assert!(!h.fs.is_dir("/tmp/a"));
+    assert!(!h.files.fs.is_dir("/tmp/a"));
     // The name can be made again after it was removed.
     assert_eq!(call(&mut h, "mkdir", &[a.as_ptr() as u64, 0o755]), 0);
 }
@@ -1288,7 +1290,7 @@ fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
     let fd = open(&mut h, "dl/x", 0);
 
     assert_eq!(read_from(&mut h, fd, 2), b"in");
-    assert!(h.fs.list("/tmp").iter().any(|(name, _)| name == "dl"));
+    assert!(h.files.fs.list("/tmp").iter().any(|(name, _)| name == "dl"));
 
     // Removing the link leaves what it pointed at.
     assert_eq!(call(&mut h, "unlink", &[ptr(&link)]), 0);

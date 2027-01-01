@@ -8,6 +8,7 @@ use super::super::native;
 use super::super::posix;
 use super::super::sandbox::symbols::WinFn;
 use super::super::threads_inline::ThreadFn;
+use crate::interp::files::calls::FileCall;
 use crate::ir::{self, Program};
 use crate::target::{TargetCpu, TargetOs};
 
@@ -409,11 +410,10 @@ macro_rules! call_table {
 
 call_table! {
     /// What a Windows machine answers for a POSIX program (`foreign/answers/windows_host.rs`),
-    /// beside its files (`FileCall`): the clock, the calendar, the environment, memory, the
+    /// beside its files (`files::calls`): the clock, the calendar, the environment, memory, the
     /// process and its output. Other processes are not among them: that code takes `#run,host`.
     HostCall:
     Errno = "__errno_location" | "__error" | "__errno",
-    Write = "write",
     IsTerminal = "isatty",
     ProcessId = "getpid",
     SetVariable = "setenv",
@@ -434,56 +434,10 @@ call_table! {
     Map = "mmap" | "mmap64",
     Unmap = "munmap",
     MapSync = "msync",
-    VolumeSpace = "statvfs" | "statvfs64",
     Protect = "mprotect",
     Entropy = "getentropy",
     SystemSetting = "sysconf",
     ProcessorSetting = "sysctlbyname",
-}
-
-call_table! {
-    /// The file, stream and directory calls a Windows machine answers for a POSIX program over
-    /// its own files (`foreign/answers/host_files.rs`): what the stdlib's Linux and macOS file
-    /// code calls. A Darwin name's `$INODE64` ending is dropped before it is looked up.
-    FileCall:
-    StreamOpen = "fopen" | "fopen64",
-    StreamOverDescriptor = "fdopen",
-    StreamClose = "fclose",
-    StreamRead = "fread",
-    StreamWrite = "fwrite",
-    StreamFlush = "fflush",
-    StreamFailed = "ferror",
-    StreamAtEnd = "feof",
-    StreamSeek = "fseek" | "fseeko" | "fseeko64",
-    StreamTell = "ftell" | "ftello" | "ftello64",
-    StreamDescriptor = "fileno",
-    Open = "open" | "open64",
-    Close = "close",
-    Read = "read",
-    Seek = "lseek" | "lseek64",
-    Sync = "fsync",
-    Truncate = "ftruncate",
-    Lock = "flock",
-    Stat = "stat" | "stat64" | "__stat64_time64",
-    LinkStat = "lstat" | "lstat64" | "__lstat64_time64",
-    DescriptorStat = "fstat" | "fstat64" | "__fstat64_time64",
-    SystemCall = "syscall",
-    MakeDirectory = "mkdir",
-    RemoveDirectory = "rmdir",
-    Unlink = "unlink",
-    Remove = "remove",
-    Rename = "rename",
-    Link = "link",
-    SymbolicLink = "symlink",
-    ReadLink = "readlink",
-    ChangeMode = "chmod",
-    SetTimes = "utimensat",
-    ChangeDirectory = "chdir",
-    WorkingDirectory = "getcwd",
-    RealPath = "realpath" | "realpath$DARWIN_EXTSN",
-    OpenDirectory = "opendir",
-    ReadDirectory = "readdir" | "readdir64",
-    CloseDirectory = "closedir",
 }
 
 call_table! {

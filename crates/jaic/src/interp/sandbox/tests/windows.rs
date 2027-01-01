@@ -121,7 +121,7 @@ fn windows_files_append_and_use_the_offset_of_an_overlapped() {
 
     assert_ne!(file, u64::MAX);
     call(&mut h, "CloseHandle", &[file]);
-    assert_eq!(h.fs.files["/tmp/offsets.txt"], b"");
+    assert_eq!(h.files.fs.files["/tmp/offsets.txt"], b"");
 
     // FILE_APPEND_DATA.
     for text in [b"01234", b"56789"] {
@@ -134,7 +134,7 @@ fn windows_files_append_and_use_the_offset_of_an_overlapped() {
         call(&mut h, "CloseHandle", &[file]);
     }
 
-    assert_eq!(h.fs.files["/tmp/offsets.txt"], b"0123456789");
+    assert_eq!(h.files.fs.files["/tmp/offsets.txt"], b"0123456789");
 
     let file = open(&mut h, 0xC000_0000, 3);
     // Internal, InternalHigh, the offset and the event.
@@ -203,7 +203,7 @@ fn windows_set_end_of_file_cuts_and_extends_at_the_position() {
     assert_eq!(call(&mut h, "SetEndOfFile", &[handle]), 1);
     call(&mut h, "GetFileSizeEx", &[handle, &raw mut size as u64]);
     assert_eq!(size, 5);
-    assert_eq!(h.fs.files["/tmp/cut.txt"], b"ab\0\0\0");
+    assert_eq!(h.files.fs.files["/tmp/cut.txt"], b"ab\0\0\0");
     assert_eq!(call(&mut h, "CloseHandle", &[handle]), 1);
 
     // A closed handle fails with ERROR_INVALID_HANDLE.
@@ -228,10 +228,15 @@ fn windows_set_end_of_file_cuts_and_extends_at_the_position() {
 fn windows_find_files_lists_a_directory() {
     let mut h = host();
 
-    h.fs.dirs.insert("/tmp/d".to_string());
-    h.fs.files
+    h.files.fs.dirs.insert("/tmp/d".to_string());
+    h.files
+        .fs
+        .files
         .insert("/tmp/d/a.txt".to_string(), b"abc".to_vec());
-    h.fs.files.insert("/tmp/d/b.txt".to_string(), Vec::new());
+    h.files
+        .fs
+        .files
+        .insert("/tmp/d/b.txt".to_string(), Vec::new());
     let pattern = wide("d\\*");
     let mut data = vec![0u8; 592];
     let find = call(
@@ -365,7 +370,7 @@ fn windows_process_creation_is_access_denied() {
 fn windows_delete_file_refuses_a_directory() {
     let mut h = host();
 
-    h.fs.dirs.insert("/tmp/folder".to_string());
+    h.files.fs.dirs.insert("/tmp/folder".to_string());
 
     let folder = wide("/tmp/folder");
     let gone = wide("/tmp/gone");

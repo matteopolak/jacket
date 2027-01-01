@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 
 use super::guest::{read_size, read_word, write_size, write_word};
 use super::{LibcFn, SandboxHost, write_bytes};
+use crate::interp::files::{Fd, Files};
 use crate::interp::word_or_zero;
 
 #[derive(Default)]
@@ -92,7 +93,7 @@ impl SandboxHost {
         let on = |handle: u64| stdin.stream != 0 && handle == stdin.stream;
 
         match fun {
-            LibcFn::Read if arg(0) as i32 == 0 && self.is_standard(0) => {
+            LibcFn::Read if arg(0) as i32 == 0 && self.files.standard(Fd(0)).is_some() => {
                 arg(2) > 0 && !stdin.holds(1, None)
             }
             LibcFn::Fread if on(arg(3)) => {
@@ -125,7 +126,7 @@ impl SandboxHost {
         if self.stdin.stream == 0 {
             let stream = self.alloc(256);
 
-            self.streams.insert(stream, 0);
+            self.library.add_stream(stream, Fd(0));
             self.stdin.stream = stream;
         }
 
@@ -143,7 +144,7 @@ impl SandboxHost {
         let copy = write_bytes;
 
         Some(match fun {
-            LibcFn::Read if arg(0) as i32 == 0 && self.is_standard(0) => {
+            LibcFn::Read if arg(0) as i32 == 0 && self.files.standard(Fd(0)).is_some() => {
                 let bytes = self.stdin.take(arg(2) as usize, None);
 
                 copy(arg(1), &bytes);

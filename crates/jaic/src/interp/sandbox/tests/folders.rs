@@ -14,7 +14,7 @@ fn mkdtemp_fills_the_template_with_a_new_directory() {
         made.starts_with("tmp-") && !made.ends_with("XXXXXX"),
         "{made}"
     );
-    assert!(h.fs.is_dir(&format!("/tmp/{made}")));
+    assert!(h.files.fs.is_dir(&format!("/tmp/{made}")));
     // The next call finds the first name taken.
     let again = cstring("tmp-XXXXXX");
 
@@ -52,7 +52,7 @@ fn working_directory_follows_chdir_and_resolves_relative_paths() {
     call(&mut h, "getcwd", &[at, 16]);
     assert_eq!(&buf[..9], b"/tmp/sub\0");
     assert_ne!(open(&mut h, "inside", O_CREAT | O_WRONLY), u64::MAX);
-    assert!(h.fs.exists_file("/tmp/sub/inside"));
+    assert!(h.files.fs.exists_file("/tmp/sub/inside"));
     // A file is no directory.
     let inside = cstring("inside");
 
@@ -65,9 +65,30 @@ fn working_directory_follows_chdir_and_resolves_relative_paths() {
     let up = cstring("..");
 
     assert_eq!(call(&mut h, "chdir", &[up.as_ptr() as u64]), 0);
-    assert_eq!(h.cwd, "/tmp");
+    assert_eq!(h.files.cwd, "/tmp");
 
-    h.cwd.clear();
+    h.files.cwd.clear();
     call(&mut h, "getcwd", &[at, 16]);
     assert_eq!(&buf[..2], b"/\0");
+}
+
+#[test]
+fn openat_and_fstatat_resolve_against_the_working_directory() {
+    let mut h = host();
+    // `AT_FDCWD` is -100 on Linux.
+    let here = -100i64 as u64;
+    let name = cstring("made");
+    let path = name.as_ptr() as u64;
+    let fd = call(&mut h, "openat", &[here, path, O_CREAT | O_RDWR, 0o644]);
+
+    assert_eq!(write_to(&mut h, fd, b"abc"), 3);
+
+    let mut record = [0u8; 256];
+    let out = record.as_mut_ptr() as u64;
+
+    assert_eq!(call(&mut h, "fstatat", &[here, path, out, 0]), 0);
+    // No folder is open, so nothing is relative to one.
+    let refused = h.foreign("openat", &[fd, path, 0, 0], &sig());
+
+    assert!(refused.is_none());
 }

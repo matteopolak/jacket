@@ -76,69 +76,14 @@ raw_enum! {
         Strtoull = "strtoull",
         ErrnoLocation = "__errno_location",
         DarwinError = "__error",
-        Getcwd = "getcwd",
-        Chdir = "chdir",
-        Realpath = "realpath",
-        RealpathDarwin = "realpath$DARWIN_EXTSN",
-        Access = "access",
-        Chmod = "chmod",
-        Utimensat = "utimensat",
-        Fchmod = "fchmod",
-        Flock = "flock",
-        Statvfs = "statvfs",
-        Statvfs64 = "statvfs64",
-        Fstatvfs = "fstatvfs",
-        Fstatvfs64 = "fstatvfs64",
-        Stat = "stat",
-        Lstat = "lstat",
-        Fstat = "fstat",
-        StatTime64 = "__stat64_time64",
-        LstatTime64 = "__lstat64_time64",
-        FstatTime64 = "__fstat64_time64",
-        Open = "open",
-        Open64 = "open64",
         Close = "close",
         Accept = "accept",
         Recv = "recv",
         Send = "send",
         Shutdown = "shutdown",
         Read = "read",
-        Lseek = "lseek",
-        Lseek64 = "lseek64",
-        Fopen = "fopen",
-        Fopen64 = "fopen64",
-        Fdopen = "fdopen",
-        Fclose = "fclose",
-        Fflush = "fflush",
         Fread = "fread",
-        Fwrite = "fwrite",
-        Fseek = "fseek",
-        Fseeko = "fseeko",
-        Fseeko64 = "fseeko64",
-        Ftell = "ftell",
-        Ftello = "ftello",
-        Ftello64 = "ftello64",
-        Rewind = "rewind",
         Feof = "feof",
-        Ferror = "ferror",
-        Fileno = "fileno",
-        Fsync = "fsync",
-        Fdatasync = "fdatasync",
-        Ftruncate = "ftruncate",
-        Ftruncate64 = "ftruncate64",
-        Unlink = "unlink",
-        Remove = "remove",
-        Rename = "rename",
-        Link = "link",
-        Symlink = "symlink",
-        Readlink = "readlink",
-        Mkdir = "mkdir",
-        Mkdtemp = "mkdtemp",
-        Rmdir = "rmdir",
-        Opendir = "opendir",
-        Readdir = "readdir",
-        Readdir64 = "readdir64",
-        Closedir = "closedir",
         Pipe = "pipe",
         Pipe2 = "pipe2",
         Socketpair = "socketpair",
@@ -343,16 +288,6 @@ impl SandboxFn {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn darwins_x86_64_names_are_answered() {
-        for symbol in ["stat", "lstat", "fstat", "opendir", "readdir"] {
-            let darwin = format!("{symbol}$INODE64");
-
-            assert_eq!(SandboxFn::lookup(&darwin), SandboxFn::lookup(symbol));
-            assert!(SandboxFn::lookup(&darwin).is_some(), "{darwin}");
-        }
-    }
 
     #[test]
     fn no_symbol_is_claimed_by_two_apis() {
