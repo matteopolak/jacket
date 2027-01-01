@@ -9,6 +9,7 @@ use crate::diagnostics::Code;
 use crate::intern::Sym;
 use crate::sema::err_help;
 use crate::sema::lower::Origin;
+use crate::sema::proc_state::CodeHome;
 use crate::sema::scope;
 use crate::sema::typed::TypedCall;
 
@@ -349,7 +350,7 @@ impl Compiler {
                 };
                 let id = self.add_code(Arc::new(ast::CodeBody::Expr(expr)), pscope);
 
-                self.pr.code_procs.insert(id.0 as usize, p);
+                self.pr.code_homes[id.0 as usize] = CodeHome::Procedure(p);
                 id
             }
             None => self.add_code(Arc::new(ast::CodeBody::Expr(arg.value.clone())), scope),

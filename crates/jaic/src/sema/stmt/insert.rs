@@ -146,7 +146,7 @@ impl Compiler {
                         value: Value::Code(other),
                         ..
                     } => {
-                        let target = self.pr.code_scopes[other.0 as usize];
+                        let target = self.code_scope(other.0 as usize);
 
                         if self.pr.unscoped_codes.contains_key(&(code.0 as usize)) {
                             self.code_scope_at(code, target)
@@ -215,7 +215,7 @@ impl Compiler {
             let saved_caller_code = f.caller_code_macros;
 
             if let Some(frame) = f.macros.last()
-                && self.scope_within(self.pr.code_scopes[code.0 as usize], frame.caller_scope)
+                && self.scope_within(self.code_scope(code.0 as usize), frame.caller_scope)
             {
                 f.caller_code_macros = Some(f.macros.len());
             }

@@ -12,6 +12,15 @@ use crate::ir;
 use crate::source::Span;
 use crate::types::{StructId, TypeId};
 
+/// Where a `Code` value comes from.
+#[derive(Clone, Copy, Debug)]
+pub enum CodeHome {
+    /// Written in this scope.
+    Scope(ScopeId),
+    /// `code_of(f)`: the header and body of this procedure.
+    Procedure(ProcId),
+}
+
 /// Procedures and code bodies, the queue of bodies waiting to be checked and lowered, and the failures remembered per body.
 #[derive(Default)]
 pub struct ProcState {
@@ -102,7 +111,6 @@ pub struct ProcState {
     pub(in crate::sema) multi_consts: HashMap<(ast::AstId, ScopeId), Vec<lower::Operand>>,
     /// Codes made by `code_of(procedure)`: their procedure, lowered before a typed export
     /// so its locals have types.
-    pub(in crate::sema) code_procs: HashMap<usize, ProcId>,
     pub(in crate::sema) parked_epoch: u64,
     /// The procedures targeting each IR function (`procs_of_func`).
     pub(in crate::sema) func_targets: HashMap<ir::FuncId, Vec<ProcId>>,
@@ -142,8 +150,8 @@ pub struct ProcState {
     pub const_macro_params: HashMap<EntityId, (Value, TypeId)>,
     /// Types of local variable declarations, by declaration (first name), once lowered.
     /// Types of local declarations, by declaration and name index (`a, b := f()`).
-    /// Scope each `Code` value was written in (parallel to `codes`).
-    pub code_scopes: Vec<ScopeId>,
+    /// Where each `Code` value comes from (parallel to `codes`).
+    pub code_homes: Vec<CodeHome>,
     /// Codes `compiler_get_code` made without a scope to copy: their names resolve where
     /// they are inserted.
     pub unscoped_codes: HashMap<usize, Vec<ScopeId>>,

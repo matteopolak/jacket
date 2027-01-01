@@ -299,7 +299,7 @@ impl Compiler {
             }
             ProgramSource::CodeString(text, code) => {
                 self.adopt_made_codes();
-                let Some(&scope) = self.pr.code_scopes.get(code.0 as usize) else {
+                let Some(scope) = self.get_code_scope(code.0 as usize) else {
                     return err_help(
                         Code::BuildStringScopeInvalid,
                         Span::NONE,

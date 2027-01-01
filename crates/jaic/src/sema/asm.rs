@@ -880,7 +880,7 @@ impl Compiler {
                 }
 
                 let body = self.pr.codes[code.0 as usize].clone();
-                let code_scope = self.pr.code_scopes[code.0 as usize];
+                let code_scope = self.code_scope(code.0 as usize);
 
                 match &*body {
                     CodeBody::Expr(inner) | CodeBody::Null(inner) => {

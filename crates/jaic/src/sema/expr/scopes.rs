@@ -33,7 +33,7 @@ impl Compiler {
                     Operand::Const {
                         value: Value::Code(code),
                         ..
-                    } => self.pr.code_scopes[code.0 as usize],
+                    } => self.code_scope(code.0 as usize),
                     Operand::Const {
                         value: Value::Scope(inner),
                         ..

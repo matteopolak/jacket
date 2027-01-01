@@ -693,9 +693,7 @@ impl Compiler {
         for source in added {
             self.add_source_local(&source)?;
             let scope = match &source {
-                ProgramSource::CodeString(_, code) => {
-                    self.pr.code_scopes.get(code.0 as usize).copied()
-                }
+                ProgramSource::CodeString(_, code) => self.get_code_scope(code.0 as usize),
                 _ => None,
             };
 
@@ -786,9 +784,8 @@ impl Compiler {
     ) -> bool {
         let run_file = twin.file_scope_of(mapping.twin_scope);
 
-        if twin.pr.code_scopes[codes_before..]
-            .iter()
-            .any(|&scope| twin.file_scope_of(scope) == run_file)
+        if (codes_before..twin.pr.code_homes.len())
+            .any(|code| twin.file_scope_of(twin.code_scope(code)) == run_file)
         {
             return false;
         }

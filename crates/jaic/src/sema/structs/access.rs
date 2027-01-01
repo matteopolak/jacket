@@ -196,7 +196,7 @@ impl Compiler {
                     );
                 }
 
-                let code_scope = self.pr.code_scopes[code.0 as usize];
+                let code_scope = self.code_scope(code.0 as usize);
 
                 if let Some(ty) = self.known_code_type(e, code_scope) {
                     return Ok(Operand::Type(ty));

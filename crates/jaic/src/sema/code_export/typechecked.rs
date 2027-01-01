@@ -562,7 +562,7 @@ impl Compiler {
         self.adopt_made_codes();
 
         // `code_of(f)`: f's locals have types once its body is lowered.
-        if let Some(&p) = self.pr.code_procs.get(&code)
+        if let Some(p) = self.code_procedure(code)
             && !self.proc(p).is_poly
             && !self.proc(p).is_macro
             && self.proc_func(p, self.proc(p).span).is_ok()
@@ -572,10 +572,9 @@ impl Compiler {
         }
 
         let shared = self.ct.interp.workspaces()?;
-        let (Some(body), Some(&scope)) = (
-            self.pr.codes.get(code).cloned(),
-            self.pr.code_scopes.get(code),
-        ) else {
+        let (Some(body), Some(scope)) =
+            (self.pr.codes.get(code).cloned(), self.get_code_scope(code))
+        else {
             return None;
         };
         let mut records = Records::lend(&mut shared.borrow_mut().records);

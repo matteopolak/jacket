@@ -851,7 +851,7 @@ pub(super) fn export_code_in(
     };
     // `code_of(f)`: the literal is `f`'s.
     let named = ex.c.as_deref().and_then(|c| {
-        let p = *c.pr.code_procs.get(&code?)?;
+        let p = c.code_procedure(code?)?;
 
         Some((c.proc(p).name, c.proc(p).decl_notes.clone(), p))
     });

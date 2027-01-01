@@ -238,6 +238,8 @@ pub use driver::ProgramSource;
 pub use epochs::Epochs;
 pub use import_trace::{FailedAssert, ImportEdge, ImportTrace};
 
+use crate::sema::proc_state::CodeHome;
+
 /// An `#asm` block the program's target cannot hold.
 #[derive(Clone, Copy, Debug)]
 pub struct OffTargetAsm {
@@ -1012,11 +1014,31 @@ impl Compiler {
 
         self.ct.interp.codes.push(body.clone());
         self.pr.codes.push(body);
-        self.pr.code_scopes.push(self.ns.root_scope);
+        self.pr.code_homes.push(CodeHome::Scope(self.ns.root_scope));
     }
 
     /// A new `Code` value. The interpreter keeps the body too (`compiler_get_nodes` exports
     /// it from compile-time code).
+    /// The scope the names of the `Code` value `code` are looked up in.
+    pub(in crate::sema) fn code_scope(&self, code: usize) -> ScopeId {
+        self.get_code_scope(code).expect("a code value has a home")
+    }
+
+    pub(in crate::sema) fn get_code_scope(&self, code: usize) -> Option<ScopeId> {
+        Some(match *self.pr.code_homes.get(code)? {
+            CodeHome::Scope(scope) => scope,
+            CodeHome::Procedure(p) => self.proc(p).scope,
+        })
+    }
+
+    /// The procedure the `Code` value `code` is, if `code_of` gave it for one.
+    pub(in crate::sema) fn code_procedure(&self, code: usize) -> Option<ProcId> {
+        match self.pr.code_homes.get(code)? {
+            CodeHome::Procedure(p) => Some(*p),
+            CodeHome::Scope(_) => None,
+        }
+    }
+
     pub fn add_code(&mut self, body: Arc<ast::CodeBody>, scope: ScopeId) -> value::CodeId {
         if matches!(*body, ast::CodeBody::Null(_)) {
             return value::CodeId(0);
@@ -1040,7 +1062,7 @@ impl Compiler {
 
         self.ct.interp.codes.push(body.clone());
         self.pr.codes.push(body);
-        self.pr.code_scopes.push(scope);
+        self.pr.code_homes.push(CodeHome::Scope(scope));
         id
     }
 
@@ -1058,7 +1080,7 @@ impl Compiler {
             if unscoped {
                 // Names the insertion site lacks come from where the nodes were written.
                 let fallbacks = (self.ct.interp.nodes_codes.iter().rev())
-                    .filter_map(|&c| self.pr.code_scopes.get(c).copied())
+                    .filter_map(|&c| self.get_code_scope(c))
                     .take(32)
                     .collect();
 
@@ -1069,7 +1091,7 @@ impl Compiler {
             // belongs to the program's main module.
             let scope = from
                 .filter(|&f| f != 0)
-                .and_then(|f| self.pr.code_scopes.get(f).copied())
+                .and_then(|f| self.get_code_scope(f))
                 .or_else(|| {
                     self.ns
                         .main_module
@@ -1089,7 +1111,7 @@ impl Compiler {
             let body = self.ct.interp.codes[id].clone();
 
             self.pr.codes.push(body);
-            self.pr.code_scopes.push(scope);
+            self.pr.code_homes.push(CodeHome::Scope(scope));
         }
     }
 
@@ -1106,7 +1128,7 @@ impl Compiler {
                 self.ns.scopes[scope.0 as usize].fallbacks = fallbacks;
                 scope
             }
-            None => self.pr.code_scopes[code.0 as usize],
+            None => self.code_scope(code.0 as usize),
         }
     }
 
