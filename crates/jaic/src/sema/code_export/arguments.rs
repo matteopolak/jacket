@@ -106,7 +106,7 @@ impl Exporter<'_> {
 
             let serial = super::NODE_NAMES.with(|names| names.serial);
 
-            slices.push((at, self.r.add_numbered(slice, serial)));
+            slices.push((at, self.r.add_renumbered(slice, serial)));
         }
 
         slices

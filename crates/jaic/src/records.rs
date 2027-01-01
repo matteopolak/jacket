@@ -615,6 +615,15 @@ impl Records {
         self.add(record)
     }
 
+    /// [`Self::add_numbered`] for a copy of a numbered record: the copy's `name` is its own id.
+    pub fn add_renumbered(&mut self, mut record: Record, name: impl FieldKey) -> i64 {
+        record.set(
+            name,
+            Field::Item(Item::Int(self.last.load(Relaxed) as i64 + 1)),
+        );
+        self.add(record)
+    }
+
     /// Makes `record` the contents of `id`, which [`Records::reserve`] gave.
     ///
     /// # Panics
