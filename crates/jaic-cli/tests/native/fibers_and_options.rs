@@ -705,7 +705,9 @@ fn generator_of(dir: &TempDir, change: &str, flags: &[&str]) -> String {
     )
     .unwrap();
     let exe = exe_path(dir, "chosen");
-    let build = jaic!()
+    // Unflagged: the cases are about what `jaic` chooses when nothing names a backend, and a run
+    // with `JACKET_TEST_CODEGEN_UNITS` names LLVM.
+    let build = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
         .arg(&source)
         .args(flags)
         .arg("-exe")
