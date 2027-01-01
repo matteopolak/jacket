@@ -79,6 +79,38 @@ refused :: (seconds: s64, nanos: s64) -> bool {
 main :: () {}
 "#;
 
+/// `pthread_tryjoin_np` takes a thread of the scheduler's, and reports one that still runs.
+const TRY_JOIN: &str = r#"
+#import "Basic";
+#import "POSIX";
+
+libc :: #system_library "libc";
+pthread_tryjoin_np :: (thread: pthread_t, result: **void) -> s32 #foreign libc;
+
+gate: pthread_mutex_t;
+
+worker :: (data: *void) -> *void #c_call {
+    pthread_mutex_lock(*gate);
+    pthread_mutex_unlock(*gate);
+    return data;
+}
+
+#run {
+    pthread_mutex_init(*gate, null);
+    pthread_mutex_lock(*gate);
+    thread: pthread_t;
+    assert(pthread_create(*thread, null, worker, cast(*void) 5) == 0);
+    assert(pthread_tryjoin_np(thread, null) == EBUSY);
+    pthread_mutex_unlock(*gate);
+
+    result: *void;
+    while pthread_tryjoin_np(thread, *result) == EBUSY {}
+    assert(result == cast(*void) 5);
+}
+
+main :: () {}
+"#;
+
 /// Compile `program`, whose `#run` code runs on a host `host` makes.
 fn compile_time(program: &str, host: fn() -> Box<dyn jaic::interp::Host>) {
     let library = test_support::repo::stdlib().canonicalize().unwrap();
@@ -119,4 +151,16 @@ fn a_sleep_for_no_time_is_refused_once_a_thread_runs() {
 #[test]
 fn a_sleep_for_no_time_is_refused_once_a_cooperative_thread_runs() {
     compile_time(SLEEPS, || Box::new(jaic::interp::SandboxHost::default()));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_running_thread_is_not_joined_by_a_try() {
+    compile_time(TRY_JOIN, || Box::new(jaic::interp::NativeHost));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_running_cooperative_thread_is_not_joined_by_a_try() {
+    compile_time(TRY_JOIN, || Box::new(jaic::interp::SandboxHost::default()));
 }

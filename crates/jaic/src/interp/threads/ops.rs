@@ -142,6 +142,7 @@ impl Interp {
         let result: Res<u64> = match fun {
             ThreadFn::Create => self.thread_create(program, arg(0), arg(2), arg(3)),
             ThreadFn::Join => self.thread_join(arg(0), arg(1)),
+            ThreadFn::TryJoin => self.thread_try_join(arg(0), arg(1)),
             ThreadFn::Detach => Ok(self.thread_detach(arg(0))),
             ThreadFn::SelfId => Ok(self.with_sched(|s| s.handle_of(s.current().unwrap_or(0)))),
             ThreadFn::SetName | ThreadFn::GetName => self.pthread_name(program, fun, args),
@@ -468,6 +469,19 @@ impl Interp {
         }
 
         Ok(0)
+    }
+
+    /// `pthread_tryjoin_np`: joins a thread that has finished, and says `EBUSY` of one that
+    /// still runs.
+    fn thread_try_join(&mut self, handle: u64, result_out: u64) -> Res<u64> {
+        let finished =
+            self.with_sched(|s| s.resolve_joinable(handle).map(|id| s.threads[id].finished));
+
+        match finished {
+            None => Ok(Errno::INVAL.returned()),
+            Some(false) => Ok(Errno::BUSY.returned()),
+            Some(true) => self.thread_join(handle, result_out),
+        }
     }
 
     /// `pthread_detach`: nobody will join the thread, so its slot is free once it ends.

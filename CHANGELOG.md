@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- Compile-time `pthread_tryjoin_np` no longer crashes the compiler.
 - The editor's compile-time `kill` and `waitpid` number signals as the program's system does.
 - Compile-time `mmap` of no bytes on Windows fails with `EINVAL` instead of stopping the build.
 - A cross-target `#run` reads the right `errno` after its first failed call.
