@@ -11,7 +11,7 @@ use std::ffi::CStr;
 use std::sync::Arc;
 
 use super::Libraries;
-use super::memory::MemoryFn;
+use super::memory::HostMappings;
 use super::process::{HostProcesses, Spawns};
 use super::signals::SignalFn;
 use crate::fxhash::HashMap;
@@ -24,6 +24,7 @@ use crate::interp::files::calls::{self, FileCall, FileRequest};
 use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
+use crate::interp::mapping::{self, MapCall};
 use crate::interp::processors;
 use crate::interp::sandbox::guest::{read_uint, write_bytes, write_uint};
 use crate::interp::spawn::{self, SpawnCall};
@@ -41,7 +42,7 @@ pub(in crate::interp) enum PosixFn {
     Time(TimeCall),
     Signal(SignalFn),
     Process(SpawnCall),
-    Memory(MemoryFn),
+    Memory(MapCall),
     /// Answered by the thread scheduler (`threads/posix_sync.rs`), which may have to block.
     Sync(SyncFn),
 }
@@ -71,7 +72,7 @@ impl PosixFn {
                             .filter(|call| call.differs_between_libraries())
                             .map(PosixFn::Process)
                     })
-                    .or_else(|| MemoryFn::from_name(name).map(PosixFn::Memory))
+                    .or_else(|| MapCall::from_name(name).map(PosixFn::Memory))
                     .or_else(|| SyncFn::from_name(name).map(PosixFn::Sync));
             }
         })
@@ -162,7 +163,14 @@ impl NativePosix {
             // A 32-bit program's addresses are offsets into its window, which the host does
             // not map into.
             PosixFn::Memory(_) if window.is_some() => return None,
-            PosixFn::Memory(fun) => self.memory(libraries, fun, args)?,
+            PosixFn::Memory(call) => {
+                let mut mappings = HostMappings {
+                    native: self,
+                    libraries,
+                };
+
+                mapping::answer(&mut mappings, call, args)?
+            }
             PosixFn::Sync(_) => return None,
             PosixFn::ErrnoAddress => self.errno_address(window)?,
             PosixFn::File(call) => self.file_call(libraries, window, call, args)?,

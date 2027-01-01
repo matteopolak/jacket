@@ -8,6 +8,7 @@
 
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
+use crate::interp::mapping::MapCall;
 use crate::interp::spawn::SpawnCall;
 use crate::macros::raw_enum;
 
@@ -17,10 +18,6 @@ raw_enum! {
         Write = "write",
         WasmWriteString = "wasm_write_string",
         Malloc = "malloc",
-        Mmap = "mmap",
-        Mmap64 = "mmap64",
-        Mprotect = "mprotect",
-        Munmap = "munmap",
         Calloc = "calloc",
         Realloc = "realloc",
         Free = "free",
@@ -247,14 +244,15 @@ pub(in crate::interp) enum SandboxCall {
     Windows(WinFn),
     Objc(ObjcFn),
     /// A C library procedure: what one of the sandbox's areas does for it (`area`), or the time
-    /// (`time`), file (`file`) or process (`process`) operation it is. It has at least one; a
-    /// descriptor may be a pipe's or the standard input's, which the areas answer before the
-    /// files.
+    /// (`time`), file (`file`), process (`process`) or mapping (`mapping`) operation it is. It
+    /// has at least one; a descriptor may be a pipe's or the standard input's, which the areas
+    /// answer before the files.
     Library {
         area: Option<LibcFn>,
         time: Option<TimeCall>,
         file: Option<FileCall>,
         process: Option<SpawnCall>,
+        mapping: Option<MapCall>,
     },
 }
 
@@ -272,21 +270,26 @@ impl SandboxCall {
             return Some(Self::Objc(fun));
         }
 
-        let (area, time, file, process) = (
+        let (area, time, file, process, mapping) = (
             LibcFn::from_name(name),
             TimeCall::from_name(name),
             FileCall::from_name(name),
             SpawnCall::from_name(name).filter(|call| call.supervised()),
+            MapCall::from_name(name).filter(|call| call.sandboxed()),
         );
+        let known = area.is_some()
+            || time.is_some()
+            || file.is_some()
+            || process.is_some()
+            || mapping.is_some();
 
-        (area.is_some() || time.is_some() || file.is_some() || process.is_some()).then_some(
-            Self::Library {
-                area,
-                time,
-                file,
-                process,
-            },
-        )
+        known.then_some(Self::Library {
+            area,
+            time,
+            file,
+            process,
+            mapping,
+        })
     }
 }
 

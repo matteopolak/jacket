@@ -87,6 +87,10 @@
 //!
 //! `spawn.rs` describes the `posix_spawn` family, `pipe2` and `fcntl` once (`SpawnCall`) and has the typed interface, [`Processes`](spawn::Processes): pipes, `fcntl`, and starting a program with its file actions and attributes. `posix/process.rs` is the machine's own children, for a program of another POSIX system; `sandbox/children.rs` is the supervised children of a trusted sandbox, which also reads, polls, waits for and signals them. Any other sandbox refuses, and a Windows host starts programs through the Win32 calls (`sandbox/win_children.rs`).
 //!
+//! ### Mapped memory
+//!
+//! `mapping.rs` describes the `mmap` family once (`MapCall`) and has the typed interface, [`Mappings`](mapping::Mappings). `posix/memory.rs` maps the host's pages for a program of another POSIX system, `foreign/answers/windows_host.rs` makes them with `VirtualAlloc`, and `sandbox/virtual_memory.rs` gives out private anonymous pages of its own, up to a limit, and changes only those.
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
@@ -268,6 +272,7 @@ mod ir_fallback;
 mod lanes;
 mod last_error;
 pub mod line_cover;
+mod mapping;
 mod memory;
 mod native;
 #[cfg(windows)]

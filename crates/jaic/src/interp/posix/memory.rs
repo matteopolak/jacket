@@ -10,6 +10,7 @@ use std::io;
 use super::native::NativePosix;
 use super::{Libraries, PosixAbi};
 use crate::interp::errno::HostErrno;
+use crate::interp::mapping::{Mappings, Request};
 
 /// `MAP_SHARED`, `MAP_PRIVATE` and `MAP_FIXED`, the same everywhere.
 const SHARED_FLAGS: u64 = 0x1 | 0x2 | 0x10;
@@ -101,34 +102,10 @@ pub(super) fn advice(from: PosixAbi, to: PosixAbi, advice: u64) -> Option<u64> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::interp) enum MemoryFn {
-    Map,
-    Unmap,
-    Protect,
-    Sync,
-    Advise,
-    PosixAdvise,
-    Lock,
-    Unlock,
-}
-
-impl MemoryFn {
-    pub(super) fn from_name(symbol: &str) -> Option<MemoryFn> {
-        use MemoryFn as F;
-
-        Some(match symbol {
-            "mmap" | "mmap64" => F::Map,
-            "munmap" => F::Unmap,
-            "mprotect" => F::Protect,
-            "msync" => F::Sync,
-            "madvise" => F::Advise,
-            "posix_madvise" => F::PosixAdvise,
-            "mlock" => F::Lock,
-            "munlock" => F::Unlock,
-            _ => return None,
-        })
-    }
+/// The host's mappings, for one call of a program built for `libraries.target`.
+pub(super) struct HostMappings<'a> {
+    pub native: &'a mut NativePosix,
+    pub libraries: Libraries,
 }
 
 unsafe extern "C" {
@@ -164,80 +141,137 @@ unsafe extern "C" {
     fn host_munlock(address: *const c_void, length: usize) -> c_int;
 }
 
-impl NativePosix {
-    /// Answer `fun` with its arguments `args`. `None`: a flag, protection or advice the host
-    /// has no counterpart of.
-    pub(super) fn memory(
-        &mut self,
-        libraries: Libraries,
-        fun: MemoryFn,
-        args: &[u64],
-    ) -> Option<u64> {
-        let arg = |i: usize| args.get(i).copied().unwrap_or(0);
-        let address = arg(0) as usize as *mut c_void;
-        let length = arg(1) as usize;
+fn protection(value: u64) -> Option<c_int> {
+    let value = value & u64::from(u32::MAX);
+
+    (value & !PROTECTIONS == 0).then_some(value as c_int)
+}
+
+/// A host call's result that is 0 or -1.
+fn done(result: c_int) -> Result<(), HostErrno> {
+    if result == -1 {
+        Err(last_error())
+    } else {
+        Ok(())
+    }
+}
+
+fn last_error() -> HostErrno {
+    HostErrno(io::Error::last_os_error().raw_os_error().unwrap_or(5) as u32)
+}
+
+/// Each call takes the address range the program names, as its own call would; a range that is
+/// not mapped makes the host answer with an error. `None` is a flag, protection or advice the
+/// host has no counterpart of.
+impl Mappings for HostMappings<'_> {
+    type Error = HostErrno;
+
+    fn number(&self, error: HostErrno) -> u64 {
+        u64::from(self.libraries.to_target(error).0)
+    }
+
+    fn fail(&mut self, error: HostErrno) -> u64 {
+        self.native.fail(self.libraries, error)
+    }
+
+    fn map(&mut self, request: Request) -> Option<Result<u64, HostErrno>> {
         let Libraries {
             target,
             host,
-        } = libraries;
+        } = self.libraries;
+        let flags = map_flags(target, host, request.flags & u64::from(u32::MAX))?;
+        let protection = protection(request.protection)?;
+        // SAFETY: the program's own `mmap`, with its flags in the host's numbers.
+        let mapped = unsafe {
+            host_mmap(
+                request.address as usize as *mut c_void,
+                request.length as usize,
+                protection,
+                flags as c_int,
+                request.descriptor as c_int,
+                request.offset as i64,
+            )
+        } as isize;
 
-        let protection = |value: u64| {
-            let value = value & u64::from(u32::MAX);
+        Some(if mapped == -1 {
+            Err(last_error())
+        } else {
+            Ok(mapped as u64)
+        })
+    }
 
-            (value & !PROTECTIONS == 0).then_some(value as c_int)
-        };
+    fn unmap(&mut self, address: u64, length: u64) -> Option<Result<(), HostErrno>> {
+        // SAFETY: see the implementation's contract.
+        Some(done(unsafe {
+            host_munmap(address as usize as *mut c_void, length as usize)
+        }))
+    }
 
-        // SAFETY: each call takes the address range the program names, as its own call would;
-        // a range that is not mapped makes the host answer with an error.
+    fn protect(&mut self, address: u64, length: u64, wanted: u64) -> Option<Result<(), HostErrno>> {
+        let wanted = protection(wanted)?;
+
+        // SAFETY: see the implementation's contract.
+        Some(done(unsafe {
+            host_mprotect(address as usize as *mut c_void, length as usize, wanted)
+        }))
+    }
+
+    fn sync(&mut self, address: u64, length: u64, flags: u64) -> Option<Result<(), HostErrno>> {
+        let flags = sync_flags(self.libraries.target, self.libraries.host, flags)?;
+
+        // SAFETY: see the implementation's contract.
+        Some(done(unsafe {
+            host_msync(
+                address as usize as *mut c_void,
+                length as usize,
+                flags as c_int,
+            )
+        }))
+    }
+
+    fn advise(
+        &mut self,
+        address: u64,
+        length: u64,
+        value: u64,
+        posix: bool,
+    ) -> Option<Result<(), HostErrno>> {
+        let address = address as usize as *mut c_void;
+
+        if posix {
+            // `POSIX_MADV_*` 0 to 4 are the same everywhere, and the call returns the error.
+            let value = c_int::try_from(value)
+                .ok()
+                .filter(|a| (0..=4).contains(a))?;
+            // SAFETY: see the implementation's contract.
+            let code = unsafe { host_posix_madvise(address, length as usize, value) };
+
+            return Some(if code == 0 {
+                Ok(())
+            } else {
+                Err(HostErrno(code as u32))
+            });
+        }
+
+        let value = advice(self.libraries.target, self.libraries.host, value)?;
+
+        // SAFETY: see the implementation's contract.
+        Some(done(unsafe {
+            host_madvise(address, length as usize, value as c_int)
+        }))
+    }
+
+    fn lock(&mut self, address: u64, length: u64, lock: bool) -> Option<Result<(), HostErrno>> {
+        let address = address as usize as *const c_void;
+        // SAFETY: see the implementation's contract.
         let result = unsafe {
-            match fun {
-                MemoryFn::Map => {
-                    let flags = map_flags(target, host, arg(3) & u64::from(u32::MAX))?;
-                    let mapped = host_mmap(
-                        address,
-                        length,
-                        protection(arg(2))?,
-                        flags as c_int,
-                        arg(4) as c_int,
-                        arg(5) as i64,
-                    );
-
-                    mapped as isize as i64
-                }
-                MemoryFn::Unmap => i64::from(host_munmap(address, length)),
-                MemoryFn::Protect => i64::from(host_mprotect(address, length, protection(arg(2))?)),
-                MemoryFn::Sync => {
-                    let flags = sync_flags(target, host, arg(2))?;
-                    i64::from(host_msync(address, length, flags as c_int))
-                }
-                MemoryFn::Advise => {
-                    let advice = advice(target, host, arg(2))?;
-                    i64::from(host_madvise(address, length, advice as c_int))
-                }
-                // `POSIX_MADV_*` 0 to 4 are the same everywhere, and it returns the error.
-                MemoryFn::PosixAdvise => {
-                    let advice = c_int::try_from(arg(2))
-                        .ok()
-                        .filter(|a| (0..=4).contains(a))?;
-                    let code = host_posix_madvise(address, length, advice);
-
-                    return Some(if code == 0 {
-                        0
-                    } else {
-                        u64::from(libraries.to_target(HostErrno(code as u32)).0)
-                    });
-                }
-                MemoryFn::Lock => i64::from(host_mlock(address, length)),
-                MemoryFn::Unlock => i64::from(host_munlock(address, length)),
+            if lock {
+                host_mlock(address, length as usize)
+            } else {
+                host_munlock(address, length as usize)
             }
         };
 
-        Some(if result == -1 {
-            let code = io::Error::last_os_error().raw_os_error().unwrap_or(5);
-
-            self.fail(libraries, HostErrno(code as u32))
-        } else {
-            result as u64
-        })
+        Some(done(result))
     }
 }

@@ -10,6 +10,7 @@ use super::super::sandbox::symbols::WinFn;
 use super::super::threads_inline::ThreadFn;
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
+use crate::interp::mapping::MapCall;
 use crate::interp::spawn::SpawnCall;
 use crate::ir::{self, Program};
 use crate::target::{TargetCpu, TargetOs};
@@ -309,16 +310,6 @@ const POSIX_ANSWERED: &[&str] = &[
     "sigwait",
     "kill",
     "raise",
-    // Mapped memory.
-    "mmap",
-    "mmap64",
-    "munmap",
-    "mprotect",
-    "msync",
-    "madvise",
-    "posix_madvise",
-    "mlock",
-    "munlock",
     // Semaphores, attributes, read-write locks and thread keys.
     "sem_init",
     "sem_destroy",
@@ -391,10 +382,6 @@ call_table! {
     ProcessId = "getpid",
     SetVariable = "setenv",
     UnsetVariable = "unsetenv",
-    Map = "mmap" | "mmap64",
-    Unmap = "munmap",
-    MapSync = "msync",
-    Protect = "mprotect",
     Entropy = "getentropy",
     SystemSetting = "sysconf",
     ProcessorSetting = "sysctlbyname",
@@ -582,7 +569,8 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
             && (HostCall::from_name(symbol).is_some()
                 || TimeCall::from_name(symbol).is_some()
                 || FileCall::from_name(symbol).is_some()
-                || SyncFn::from_name(symbol).is_some());
+                || SyncFn::from_name(symbol).is_some()
+                || MapCall::from_name(symbol).is_some_and(MapCall::on_windows));
 
         return Some(if answered {
             Reach::Answered
@@ -629,10 +617,12 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
     let differing_time =
         TimeCall::from_name(symbol).is_some_and(TimeCall::differs_between_libraries);
 
+    let mapping = MapCall::from_name(symbol).is_some();
     let differing_process =
         SpawnCall::from_name(symbol).is_some_and(SpawnCall::differs_between_libraries);
 
-    if !foreign.is_data && (differing_time || differing_process || POSIX_ANSWERED.contains(&symbol))
+    if !foreign.is_data
+        && (differing_time || differing_process || mapping || POSIX_ANSWERED.contains(&symbol))
     {
         return Some(Reach::Answered);
     }

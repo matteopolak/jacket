@@ -1,9 +1,10 @@
 //! Anonymous private mappings owned by one sandbox; no file mappings or executable pages.
 use std::sync::Arc;
 
-use super::{LibcFn, SandboxHost};
+use super::SandboxHost;
 use crate::interp::errno::Errno;
 use crate::interp::host_pages::{self, Access};
+use crate::interp::mapping::{self, MapCall, Mappings, Request};
 
 /// The most address space one sandbox host maps in total. Compile-time code that maps without
 /// freeing would otherwise reserve memory for as long as the compiler runs.
@@ -133,102 +134,133 @@ impl Drop for Mapping {
     }
 }
 
-impl SandboxHost {
-    pub(super) fn virtual_memory_call(
-        &mut self,
-        fun: LibcFn,
-        arg: impl Fn(usize) -> u64,
-    ) -> Option<u64> {
-        if !matches!(
-            fun,
-            LibcFn::Mmap | LibcFn::Mmap64 | LibcFn::Mprotect | LibcFn::Munmap
-        ) {
-            return None;
-        }
+/// `length` in whole pages; none of nothing, or of more than an address range holds.
+fn whole_pages(length: u64) -> Option<u64> {
+    let page = page_size();
 
-        let page = page_size();
-        let length = arg(1);
-        let Some(length) = length
-            .checked_add(page - 1)
-            .map(|n| n / page * page)
-            .filter(|&n| n > 0 && isize::try_from(n).is_ok())
-        else {
-            return Some(self.set_errno(Errno::INVAL));
-        };
+    length
+        .checked_add(page - 1)
+        .map(|n| n / page * page)
+        .filter(|&n| n > 0 && isize::try_from(n).is_ok())
+}
 
-        if matches!(fun, LibcFn::Mmap | LibcFn::Mmap64) {
-            let anonymous = if self.darwin_files {
-                0x1000
+/// Private anonymous mappings of the sandbox's own, and only parts of those are changed or
+/// given back. Nothing is ever executable.
+impl Mappings for SandboxHost {
+    type Error = Errno;
+
+    fn number(&self, error: Errno) -> u64 {
+        error.returned()
+    }
+
+    fn fail(&mut self, error: Errno) -> u64 {
+        self.set_errno(error)
+    }
+
+    fn map(&mut self, request: Request) -> Option<Result<u64, Errno>> {
+        Some(self.map_pages(request))
+    }
+
+    fn unmap(&mut self, address: u64, length: u64) -> Option<Result<(), Errno>> {
+        Some(self.unmap_pages(address, length))
+    }
+
+    fn protect(&mut self, address: u64, length: u64, protection: u64) -> Option<Result<(), Errno>> {
+        Some(self.owned_range(address, length).and_then(|(key, length)| {
+            if protection & !3 != 0 {
+                return Err(Errno::PERM);
+            }
+
+            let mapping = &self.mappings[&key];
+
+            if mapping.protect(address, length, protection) {
+                Ok(())
             } else {
-                0x20
-            };
-            let flags = arg(3);
-
-            if flags != 2 | anonymous
-                || arg(4) as u32 != u32::MAX
-                || arg(5) != 0
-                || arg(2) & !3 != 0
-            {
-                return Some(self.set_errno(Errno::PERM));
+                Err(Errno::INVAL)
             }
+        }))
+    }
 
-            if self.mapped_bytes.saturating_add(length) > self.map_limit.unwrap_or(MAX_MAPPED_BYTES)
-            {
-                return Some(self.set_errno(super::super::errno::Errno::NOMEM));
-            }
+    /// Not offered: `MapCall::sandboxed` leaves these out.
+    fn sync(&mut self, _: u64, _: u64, _: u64) -> Option<Result<(), Errno>> {
+        None
+    }
 
-            let Some(mapping) = Mapping::reserve(length, arg(2), self.window.as_ref()) else {
-                return Some(self.set_errno(super::super::errno::Errno::NOMEM));
-            };
+    fn advise(&mut self, _: u64, _: u64, _: u64, _: bool) -> Option<Result<(), Errno>> {
+        None
+    }
 
-            self.mapped_bytes += length;
-            let base = mapping.base;
+    fn lock(&mut self, _: u64, _: u64, _: bool) -> Option<Result<(), Errno>> {
+        None
+    }
+}
 
-            self.mappings.insert(base, mapping);
+impl SandboxHost {
+    pub(super) fn mapping_call(&mut self, call: MapCall, args: &[u64]) -> Option<u64> {
+        mapping::answer(self, call, args)
+    }
 
-            return Some(base);
-        }
-
-        let base = arg(0);
-
-        if !base.is_multiple_of(page) {
-            return Some(self.set_errno(Errno::INVAL));
-        }
-
-        let Some(end) = base.checked_add(length) else {
-            return Some(self.set_errno(Errno::INVAL));
+    fn map_pages(&mut self, request: Request) -> Result<u64, Errno> {
+        let length = whole_pages(request.length).ok_or(Errno::INVAL)?;
+        let anonymous = if self.darwin_files {
+            0x1000
+        } else {
+            0x20
         };
-        let key = self
+
+        if request.flags != 2 | anonymous
+            || request.descriptor as u32 != u32::MAX
+            || request.offset != 0
+            || request.protection & !3 != 0
+        {
+            return Err(Errno::PERM);
+        }
+
+        if self.mapped_bytes.saturating_add(length) > self.map_limit.unwrap_or(MAX_MAPPED_BYTES) {
+            return Err(Errno::NOMEM);
+        }
+
+        let mapping = Mapping::reserve(length, request.protection, self.window.as_ref())
+            .ok_or(Errno::NOMEM)?;
+
+        self.mapped_bytes += length;
+        let base = mapping.base;
+
+        self.mappings.insert(base, mapping);
+        Ok(base)
+    }
+
+    /// The key of the mapping that holds all of `length` bytes at the page-aligned `base`, and
+    /// the length in whole pages.
+    fn owned_range(&self, base: u64, length: u64) -> Result<(u64, u64), Errno> {
+        let length = whole_pages(length).ok_or(Errno::INVAL)?;
+
+        if !base.is_multiple_of(page_size()) {
+            return Err(Errno::INVAL);
+        }
+
+        let end = base.checked_add(length).ok_or(Errno::INVAL)?;
+        let (&key, mapping) = self
             .mappings
             .range(..=base)
             .next_back()
-            .map(|(&key, _)| key);
-        let Some(key) = key else {
-            return Some(self.set_errno(Errno::INVAL));
-        };
-        let mapping = &self.mappings[&key];
+            .ok_or(Errno::INVAL)?;
 
         if end > mapping.base + mapping.len {
-            return Some(self.set_errno(Errno::INVAL));
+            return Err(Errno::INVAL);
         }
 
-        if fun == LibcFn::Mprotect {
-            if arg(2) & !3 != 0 {
-                return Some(self.set_errno(Errno::PERM));
-            }
+        Ok((key, length))
+    }
 
-            return Some(if mapping.protect(base, length, arg(2)) {
-                0
-            } else {
-                self.set_errno(Errno::INVAL)
-            });
-        }
-
+    fn unmap_pages(&mut self, base: u64, length: u64) -> Result<(), Errno> {
+        let (key, length) = self.owned_range(base, length)?;
+        let end = base + length;
         let mut mapping = self.mappings.remove(&key).expect("owned mapping");
 
         if !mapping.unmap(base, length) {
             self.mappings.insert(key, mapping);
-            return Some(self.set_errno(Errno::INVAL));
+            return Err(Errno::INVAL);
         }
 
         self.mapped_bytes -= length;
@@ -244,7 +276,7 @@ impl SandboxHost {
             self.mappings.insert(end, mapping.part(end, old_end - end));
         }
 
-        Some(0)
+        Ok(())
     }
 
     /// The `syscall`s of a sandboxed program, which map and release memory and nothing else:
@@ -261,8 +293,8 @@ impl SandboxHost {
         }
 
         let result = match number {
-            MMAP => self.virtual_memory_call(LibcFn::Mmap, arg),
-            MUNMAP => self.virtual_memory_call(LibcFn::Munmap, arg),
+            MMAP => self.mapping_call(MapCall::Map, &rest),
+            MUNMAP => self.mapping_call(MapCall::Unmap, &rest),
             MADVISE => self
                 .mapped_host(arg(0), arg(1))
                 .and_then(|host| crate::interp::native::syscall(&[MADVISE, host, arg(1), arg(2)]))

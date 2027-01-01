@@ -24,6 +24,7 @@ use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
 use crate::interp::foreign::reach::HostCall;
 use crate::interp::globals::ZeroedBlock;
+use crate::interp::mapping::{self, MapCall, Mappings, Request};
 use crate::interp::posix::PosixAbi;
 use crate::interp::processors;
 use crate::interp::rets::Rets;
@@ -39,6 +40,7 @@ pub(in crate::interp) struct Answered {
     host: Option<HostCall>,
     time: Option<TimeCall>,
     file: Option<FileCall>,
+    mapping: Option<MapCall>,
 }
 
 impl Answered {
@@ -50,6 +52,7 @@ impl Answered {
             host: HostCall::from_name(name),
             time: TimeCall::from_name(name),
             file: FileCall::from_name(name),
+            mapping: MapCall::from_name(name).filter(|call| call.on_windows()),
         })
     }
 }
@@ -154,9 +157,17 @@ impl HostState {
         Some(u64::MAX)
     }
 
-    /// Anonymous memory or a copy of a file's bytes, anywhere the system chooses.
-    fn map(&mut self, abi: PosixAbi, args: [u64; 6]) -> Option<u64> {
-        let [_, length, prot, flags, descriptor, offset] = args;
+    /// Anonymous memory or a copy of a file's bytes, anywhere the system chooses; 0 when
+    /// there is no room.
+    fn map(&mut self, abi: PosixAbi, request: Request) -> Option<u64> {
+        let Request {
+            length,
+            protection: prot,
+            flags,
+            descriptor,
+            offset,
+            ..
+        } = request;
         let anonymous = if abi.darwin() {
             0x1000
         } else {
@@ -380,46 +391,82 @@ impl HostState {
 
                 0
             }
-            HostCall::Map if arg(1) == 0 => return self.fail(abi, window, Errno::INVAL),
-            HostCall::Map => match self.map(abi, std::array::from_fn(arg))? {
-                0 => return self.fail(abi, window, Errno::NOMEM),
-                at => at,
-            },
-            HostCall::MapSync => {
-                if self.sync(arg(0), arg(1)).is_err() {
-                    return self.fail(abi, window, Errno::INVAL);
-                }
-
-                0
-            }
-            HostCall::Unmap => {
-                if !self.unmap(arg(0), arg(1)) {
-                    return self.fail(abi, window, Errno::INVAL);
-                }
-
-                0
-            }
-            HostCall::Protect => {
-                let (address, length, prot) = (arg(0) as *mut _, arg(1) as usize, arg(2));
-                let mut old = 0;
-                // SAFETY: both calls only change pages of the program's own address range, and
-                // fail for a range that is not allocated.
-                let done = unsafe {
-                    if prot == 0 {
-                        VirtualProtect(address, length, PAGE_NOACCESS, &raw mut old) != 0
-                    } else {
-                        !VirtualAlloc(address, length, MEM_COMMIT, protection(prot)).is_null()
-                            && VirtualProtect(address, length, protection(prot), &raw mut old) != 0
-                    }
-                };
-
-                if !done {
-                    return self.fail(abi, window, Errno::NOMEM);
-                }
-
-                0
-            }
         })
+    }
+}
+
+/// This machine's mappings, made with `VirtualAlloc`, for one call of a program of `abi`.
+struct WindowsMappings<'a> {
+    host: &'a mut HostState,
+    abi: PosixAbi,
+    window: Option<&'a std::sync::Arc<crate::interp::Window>>,
+}
+
+impl Mappings for WindowsMappings<'_> {
+    type Error = Errno;
+
+    fn number(&self, error: Errno) -> u64 {
+        u64::from(self.abi.errno(error).0)
+    }
+
+    fn fail(&mut self, error: Errno) -> u64 {
+        // -1 whether or not the program has room for its `errno`.
+        self.host
+            .fail(self.abi, self.window, error)
+            .unwrap_or(u64::MAX)
+    }
+
+    fn map(&mut self, request: Request) -> Option<Result<u64, Errno>> {
+        if request.length == 0 {
+            return Some(Err(Errno::INVAL));
+        }
+
+        Some(match self.host.map(self.abi, request)? {
+            0 => Err(Errno::NOMEM),
+            at => Ok(at),
+        })
+    }
+
+    fn unmap(&mut self, address: u64, length: u64) -> Option<Result<(), Errno>> {
+        Some(if self.host.unmap(address, length) {
+            Ok(())
+        } else {
+            Err(Errno::INVAL)
+        })
+    }
+
+    fn protect(&mut self, address: u64, length: u64, prot: u64) -> Option<Result<(), Errno>> {
+        let (address, length) = (address as *mut _, length as usize);
+        let mut old = 0;
+        // SAFETY: both calls only change pages of the program's own address range, and fail
+        // for a range that is not allocated.
+        let done = unsafe {
+            if prot == 0 {
+                VirtualProtect(address, length, PAGE_NOACCESS, &raw mut old) != 0
+            } else {
+                !VirtualAlloc(address, length, MEM_COMMIT, protection(prot)).is_null()
+                    && VirtualProtect(address, length, protection(prot), &raw mut old) != 0
+            }
+        };
+
+        Some(if done {
+            Ok(())
+        } else {
+            Err(Errno::NOMEM)
+        })
+    }
+
+    fn sync(&mut self, address: u64, length: u64, _: u64) -> Option<Result<(), Errno>> {
+        Some(self.host.sync(address, length).map_err(|_| Errno::INVAL))
+    }
+
+    /// Not offered: `MapCall::on_windows` leaves these out.
+    fn advise(&mut self, _: u64, _: u64, _: u64, _: bool) -> Option<Result<(), Errno>> {
+        None
+    }
+
+    fn lock(&mut self, _: u64, _: u64, _: bool) -> Option<Result<(), Errno>> {
+        None
     }
 }
 
@@ -480,6 +527,16 @@ impl Interp {
 
                 if let Some(call) = answered.host {
                     return host.answer(abi, window.as_ref(), call, args);
+                }
+
+                if let Some(call) = answered.mapping {
+                    let mut mappings = WindowsMappings {
+                        host,
+                        abi,
+                        window: window.as_ref(),
+                    };
+
+                    return mapping::answer(&mut mappings, call, args);
                 }
 
                 if let Some(call) = answered.time {
