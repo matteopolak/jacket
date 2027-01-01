@@ -203,7 +203,7 @@ fn cstring(text: &str) -> Vec<u8> {
 }
 
 fn open(h: &mut SandboxHost, path: &str, flags: u64) -> u64 {
-    call(h, "open", &[cstring(path).as_ptr() as u64, flags])
+    call(h, "open", &[cstring(path).as_ptr() as u64, flags, 0o666])
 }
 
 fn write_to(h: &mut SandboxHost, fd: u64, text: &[u8]) -> u64 {

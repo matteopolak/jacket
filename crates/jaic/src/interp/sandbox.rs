@@ -50,6 +50,8 @@ use super::errno::{EAGAIN, EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTE
 
 /// Too many levels of symbolic links (Linux number; `set_errno` renumbers it).
 const ELOOP: u64 = 40;
+/// The bits a new file or folder never gets, whatever mode its creator asks for.
+const UMASK: u32 = 0o022;
 const S_IFLNK: u32 = 0o120_000;
 
 use super::posix::{Open, PosixAbi, StatSyscall, records};
@@ -686,7 +688,8 @@ impl SandboxHost {
         self.fs.lookup(&self.cwd, &cstr(ptr), false)
     }
 
-    fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64> {
+    /// Open `path`, giving it the permission bits of `mode` if this creates it.
+    fn open_file(&mut self, path: String, open: Open, mode: u32) -> Result<i64, u64> {
         let (readable, writable) = (open.read, open.write);
 
         if self.fs.symlinks.contains_key(&path) {
@@ -731,6 +734,7 @@ impl SandboxHost {
 
             self.fs.removed.remove(&path);
             self.fs.files.insert(path.clone(), Vec::new());
+            self.fs.modes.insert(path.clone(), mode & !UMASK);
             self.fs.changed(&path);
         } else {
             return Err(ENOENT);

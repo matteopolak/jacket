@@ -190,7 +190,7 @@ impl WindowsBackend for SandboxHost {
     }
 
     fn open_file(&mut self, path: String, open: Open) -> Result<i64, u64> {
-        self.open_file(path, open)
+        self.open_file(path, open, 0o666)
     }
 
     fn has_fd(&self, fd: i64) -> bool {

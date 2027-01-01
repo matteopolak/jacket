@@ -9,6 +9,7 @@ mkdir :: (path: *u8, mode: u32) -> s32 #foreign libc;
 rmdir :: (path: *u8) -> s32 #foreign libc;
 unlink :: (path: *u8) -> s32 #foreign libc;
 symlink :: (target: *u8, path: *u8) -> s32 #foreign libc;
+mkdtemp :: (template: *u8) -> *u8 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -79,9 +80,39 @@ open_flags :: () {
     rmdir("jaic-probe/d");
 }
 
+// Owner-only modes, which no usual umask changes.
+permissions :: () {
+    mode :: (what: string, path: *u8) {
+        stat(path, record.data);
+        bits := (cast(*u32) (record.data + 24)).*;
+        print("%: %\n", what, bits & 4095);
+    }
+
+    close(open("jaic-probe/f", O_WRONLY | O_CREAT, 384));
+    mkdir("jaic-probe/d", 448);
+    mode("private-file", "jaic-probe/f");
+    mode("private-folder", "jaic-probe/d");
+    close(open("jaic-probe/f", O_WRONLY | O_CREAT, 256));
+    mode("mode-of-an-old-file", "jaic-probe/f");
+
+    template: [24] u8;
+    text := "jaic-probe/t-XXXXXX\0";
+
+    memcpy(template.data, text.data, text.count);
+    made := mkdtemp(template.data);
+    if made {
+        mode("temporary-folder", made);
+        rmdir(made);
+    }
+
+    unlink("jaic-probe/f");
+    rmdir("jaic-probe/d");
+}
+
 main :: () {
     mkdir("jaic-probe", 448);
     path_lookup();
     open_flags();
+    permissions();
     rmdir("jaic-probe");
 }

@@ -35,7 +35,7 @@ impl SandboxHost {
                     ..Open::default()
                 };
 
-                match self.open_file(path, open) {
+                match self.open_file(path, open, 0o666) {
                     Ok(fd) => self.add_stream(fd),
                     Err(code) => {
                         self.set_errno(code);

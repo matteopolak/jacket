@@ -137,7 +137,8 @@ impl SandboxHost {
                 // Truncation needs write access here; Windows truncates by creation disposition.
                 open.truncate &= open.write;
 
-                let result = self.open_file(path, open).map(|fd| fd as u64);
+                let mode = arg(2) as u32 & 0o7777;
+                let result = self.open_file(path, open, mode).map(|fd| fd as u64);
 
                 self.libc_result(result)
             }

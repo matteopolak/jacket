@@ -1,8 +1,8 @@
 //! The working directory and directory streams.
 
 use super::{
-    DirStream, EBADF, EEXIST, EINVAL, ENOENT, ENOTDIR, ENOTEMPTY, LibcFn, SandboxHost, records,
-    write_bytes, write_u8,
+    DirStream, EBADF, EEXIST, EINVAL, ENOENT, ENOTDIR, ENOTEMPTY, LibcFn, SandboxHost, UMASK,
+    records, write_bytes, write_u8,
 };
 
 impl SandboxHost {
@@ -77,6 +77,9 @@ impl SandboxHost {
                     self.set_errno(ENOENT)
                 } else {
                     self.fs.removed.remove(&path);
+                    let mode = arg(1) as u32 & 0o1777 & !UMASK;
+
+                    self.fs.modes.insert(path.clone(), mode);
                     self.fs.dirs.insert(path);
                     0
                 }
@@ -121,6 +124,7 @@ impl SandboxHost {
                 }
 
                 self.fs.removed.remove(&path);
+                self.fs.modes.insert(path.clone(), 0o700);
                 self.fs.dirs.insert(path);
                 write_bytes(arg(0) + stem as u64, &name.as_bytes()[stem..]);
                 arg(0)
