@@ -2,6 +2,7 @@
 // and reads its messages.
 #import "Basic";
 #import "Compiler";
+#import "String";
 
 NO_IMPORT :: "main :: () {}";
 
@@ -219,11 +220,155 @@ check_leaving_early :: () {
     assert(events.error_code == .NONE, "a later workspace is unaffected");
 }
 
+// A workspace without an executable, intercepted, with `source` added to it.
+watch :: (name: string, source: string) -> Workspace {
+    w := compiler_create_workspace(name);
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string(source, w);
+
+    return w;
+}
+
+// messages.md, "Message kinds": COMPLETE marks the end, and only its status says whether the build passed.
+check_completion_of_a_failed_build :: () {
+    w := watch("failing", "main :: () { x: int = \"not a number\"; }");
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind != .COMPLETE continue;
+
+        assert(message.workspace == w);
+        assert((cast(*Message_Complete) message).error_code == .COMPILATION_FAILED, "a build with a type error completes as failed");
+        break;
+    }
+
+    assert(!compiler_wait_for_message(), "nothing follows the COMPLETE of a failed build");
+    compiler_end_intercept(w);
+    // The failure was the point of the check, so it must not fail this file.
+    compiler_set_workspace_status(.OK, w);
+}
+
+// messages.md, "Declaration messages": one FILE message for each file loaded.
+check_each_file_once :: () {
+    w := watch("once", "#import \"Basic\"; #import \"Basic\"; #import \"String\"; main :: () {}");
+    files: [..] string;
+    basic := 0;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE break;
+
+        if message.kind != .FILE continue;
+
+        name := copy_string((cast(*Message_File) message).fully_pathed_filename);
+
+        for files assert(it != name, "the file % was announced twice", name);
+
+        array_add(*files, name);
+
+        if ends_with(name, "Basic/module.jai") basic += 1;
+    }
+
+    compiler_end_intercept(w);
+    assert(basic == 1, "a module imported twice is one file");
+}
+
+// messages.md, "Declaration messages": a TYPECHECKED message carries the syntax tree of each procedure it
+// lists, with type annotations.
+check_trees_are_typed :: () {
+    w := watch("typed trees", "half :: (a: int) -> float64 { return cast(float64) a / 2.0; } main :: () { half(1); }");
+    divisions := 0;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE break;
+
+        if message.kind != .TYPECHECKED continue;
+
+        for (cast(*Message_Typechecked) message).procedure_bodies {
+            if it.expression.header.name != "half" continue;
+
+            for node: it.subexpressions {
+                if node.kind != .BINARY_OPERATOR continue;
+
+                assert(node.type == type_info(float64), "the division is typed float64");
+                divisions += 1;
+            }
+        }
+    }
+
+    compiler_end_intercept(w);
+    assert(divisions == 1, "the body of `half` came with its nodes");
+}
+
+// messages.md, "Ending interception": the messages still waiting are cleared, and the other
+// workspaces go on.
+check_end_of_one_of_two :: () {
+    left := watch("left", "main :: () {}");
+    right := watch("right", "main :: () {}");
+
+    compiler_wait_for_message();
+    compiler_end_intercept(left);
+    completed := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if !message break;
+
+        assert(message.workspace == right, "no message of a workspace whose interception ended");
+
+        if message.kind == .COMPLETE completed = true;
+    }
+
+    compiler_end_intercept(right);
+    assert(completed, "the other workspace completes");
+}
+
+// workspaces.md, "Threads and memory": syntax trees handed to a metaprogram stay valid.
+check_trees_stay_valid :: () {
+    w := watch("kept", "answer :: () -> int { return 12345; } main :: () { answer(); }");
+    body: *Code_Procedure_Body;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .TYPECHECKED {
+            for (cast(*Message_Typechecked) message).procedure_bodies {
+                if it.expression.header.name == "answer" body = it.expression;
+            }
+        }
+
+        if message.kind == .COMPLETE break;
+    }
+
+    compiler_end_intercept(w);
+
+    // Another build, so that anything the compiler would reuse has been reused.
+    gather("later build", WITH_IMPORT);
+
+    statement := cast(*Code_Return) body.block.statements[0];
+    literal := cast(*Code_Literal) statement.arguments_unsorted[0].expression;
+
+    assert(body.header.name == "answer" && literal._s64 == 12345 && body.enclosing_load != null, "the tree is still readable");
+}
+
 #run check_retrieving_messages();
 #run check_message_kinds();
 #run check_added_code();
 #run check_interception_flags();
 #run check_leaving_early();
+#run check_completion_of_a_failed_build();
+#run check_each_file_once();
+#run check_trees_are_typed();
+#run check_end_of_one_of_two();
+#run check_trees_stay_valid();
 
 main :: () {
     print("ok\n");

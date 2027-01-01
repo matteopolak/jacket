@@ -250,10 +250,65 @@ check_messages :: () {
     }
 }
 
+// The same name for a different type in each workspace, each checked by its own program.
+NARROW_THING :: "Thing :: struct { x: int; } #assert size_of(Thing) == 8; main :: () {}";
+WIDE_THING :: "Thing :: struct { x, y: int; } #assert size_of(Thing) == 16; main :: () {}";
+
+// Reads its own options and workspace while it is compiled.
+OWN_OPTIONS :: #string JAI
+#import "Basic";
+#import "Compiler";
+#run {
+    assert(get_name() == "own options");
+
+    options := get_build_options();
+    current := get_build_options(get_current_workspace());
+
+    assert(options.output_type == .NO_OUTPUT && current.output_type == .NO_OUTPUT);
+    assert(options.compile_time_command_line.count == 2);
+    assert(options.compile_time_command_line[0] == "alpha" && options.compile_time_command_line[1] == "beta");
+}
+main :: () {}
+JAI
+
+// workspaces.md, "Workspace model" and "Build options and output type".
+check_own_types_and_options :: () {
+    events: [..] Event;
+
+    assert(compile("narrow", NARROW_THING, *events) == 0, "a workspace has its own types");
+    assert(compile("wide", WIDE_THING, *events) == 0, "another workspace gives the name another type");
+
+    w := make_workspace("own options");
+    options := get_build_options(w);
+    options.compile_time_command_line = string.["alpha", "beta"];
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string(OWN_OPTIONS, w);
+    code := drain(w, *events);
+
+    compiler_end_intercept(w);
+    assert(code == 0, "the code of a workspace sees the options of that workspace");
+}
+
+// directives-run.md, "Execution location": the workspace of a `#run` is the one holding its code.
+check_workspace_of_a_run :: () {
+    events: [..] Event;
+    w := make_workspace("holds its run");
+
+    compiler_begin_intercept(w);
+    add_build_string(tprint("#import \"Basic\"; #import \"Compiler\"; #run assert(cast(s64) get_current_workspace() == %); main :: () {}", cast(s64) w), w);
+    code := drain(w, *events);
+
+    compiler_end_intercept(w);
+    assert(code == 0, "a #run belongs to the workspace of the code around it");
+}
+
 #run check_model();
 #run check_isolation();
 #run check_creation();
 #run check_messages();
+#run check_own_types_and_options();
+#run check_workspace_of_a_run();
 
 // Source added to the workspace that is compiling defines a placeholder right away.
 #placeholder FILLED_IN;

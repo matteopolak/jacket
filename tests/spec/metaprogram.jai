@@ -2,6 +2,8 @@
 #import "Basic";
 #import "Compiler";
 #import "File_Utilities";
+#import "File";
+#import "String";
 
 // Definition: a metaprogram exists only during compilation. A `#run` that changes a global does
 // not carry the change into the built program, and the same code runs in both places.
@@ -252,11 +254,290 @@ check_errors_and_enforcement :: () {
     assert(code == 0, "observing does not disturb the build");
 }
 
+// A workspace without an executable, intercepted, with `source` added to it.
+watch :: (name: string, source: string) -> Workspace {
+    w := compiler_create_workspace(name);
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string(source, w);
+
+    return w;
+}
+
+COMMENTED :: #string JAI
+// above the declaration
+commented :: () -> int {
+    /* before */ a := 1; // after
+    /* a block comment
+       /* nested */ */
+    return a;
+}
+main :: () { commented(); }
+JAI
+
+// metaprogram.md, "Code representation" (`Message_Typechecked` arrays: `all` holds every item) and
+// "Compiler messages" (comments are not passed to metaprograms).
+check_items_of_a_message :: () {
+    w := watch("items", COMMENTED);
+    found := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE break;
+
+        if message.kind != .TYPECHECKED continue;
+
+        tc := cast(*Message_Typechecked) message;
+        parts := tc.declarations.count + tc.procedure_headers.count + tc.procedure_bodies.count + tc.structs.count + tc.others.count;
+
+        assert(tc.all.count == parts, "`all` has % items, the separate arrays %", tc.all.count, parts);
+
+        for all: tc.all {
+            times := 0;
+
+            for tc.declarations if cast(*Code_Node) it.expression == all.expression times += 1;
+            for tc.procedure_headers if cast(*Code_Node) it.expression == all.expression times += 1;
+            for tc.procedure_bodies if cast(*Code_Node) it.expression == all.expression times += 1;
+            for tc.structs if cast(*Code_Node) it.expression == all.expression times += 1;
+            for tc.others if it.expression == all.expression times += 1;
+
+            assert(times == 1, "an item of `all` is in % of the separate arrays", times);
+        }
+
+        for tc.procedure_bodies {
+            if it.expression.header.name != "commented" continue;
+
+            found = true;
+            // `a := 1;` and `return a;` are all there is.
+            assert(it.expression.block.statements.count == 2, "a comment is not a statement");
+
+            for node: it.subexpressions assert(node.kind != .NOTE, "a comment is not a note");
+        }
+    }
+
+    compiler_end_intercept(w);
+    assert(found);
+}
+
+// metaprogram.md, "Compiler messages": items reach a metaprogram in dependency order. The page does not
+// say how the items of one message are ordered among themselves, so this checks messages only: nothing
+// is reported in a message before the one that reports what it depends on.
+check_dependency_order :: () {
+    // `user` needs the struct and the constant declared after it.
+    w := watch("dependencies", "user :: () -> int { t: Thing; return t.values.count; } Thing :: struct { values: [COUNT] int; } COUNT :: 3; main :: () { user(); }");
+    messages := 0;
+    user_at, thing_at, count_at := 0, 0, 0;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE break;
+
+        if message.kind != .TYPECHECKED continue;
+
+        tc := cast(*Message_Typechecked) message;
+
+        messages += 1;
+
+        for tc.declarations {
+            if it.expression.name == "Thing" thing_at = messages;
+            if it.expression.name == "COUNT" count_at = messages;
+        }
+
+        for tc.procedure_bodies if it.expression.header.name == "user" user_at = messages;
+    }
+
+    compiler_end_intercept(w);
+    assert(user_at && thing_at && count_at);
+    assert(count_at <= thing_at && thing_at <= user_at, "COUNT in %, Thing in %, user in %", count_at, thing_at, user_at);
+}
+
+// metaprogram.md, "Code manipulation": code must type-check before a metaprogram sees it to change it.
+check_code_that_does_not_typecheck :: () {
+    w := watch("ill typed", "broken :: () { x: int = \"s\"; } main :: () { broken(); }");
+    offered := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .TYPECHECKED {
+            for (cast(*Message_Typechecked) message).procedure_bodies {
+                if it.expression.header.name == "broken" offered = true;
+            }
+        }
+
+        if message.kind == .COMPLETE {
+            assert((cast(*Message_Complete) message).error_code == .COMPILATION_FAILED);
+            break;
+        }
+    }
+
+    compiler_end_intercept(w);
+    // The failure was the point of the check.
+    compiler_set_workspace_status(.OK, w);
+    assert(!offered, "a body with a type error is not handed out");
+}
+
+// metaprogram.md, "Composition and workspaces": a running build can turn output off with `do_output`.
+check_output_turned_off_while_building :: () {
+    FOLDER :: "spec_metaprogram_no_output";
+
+    defer delete_directory_tree(FOLDER);
+
+    w := compiler_create_workspace("turned off");
+    options := get_build_options(w);
+    options.output_executable_name = "never";
+    options.output_path = FOLDER;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string("main :: () {}", w);
+    announced := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .PHASE {
+            phase := (cast(*Message_Phase) message).phase;
+
+            if phase == .TYPECHECKED_ALL_WE_CAN set_build_options_dc(.{ do_output = false }, w);
+            if phase == .PRE_WRITE_EXECUTABLE announced = true;
+        }
+
+        if message.kind == .COMPLETE break;
+    }
+
+    compiler_end_intercept(w);
+    assert(!announced && !file_exists(tprint("%/never", FOLDER)), "no executable after do_output = false");
+}
+
+// metaprogram.md, "Scripting": a metaprogram passes source through a preprocessor of its choosing.
+check_preprocessor :: () {
+    preprocessed := replace("main :: () { total := @@VALUE@@ * 2; #assert @@VALUE@@ == 21; }", "@@VALUE@@", "21");
+    w := watch("preprocessed", preprocessed);
+    from_a_string := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        // "Generated code and output": a metaprogram reads details about the code it produced.
+        if message.kind == .FILE && (cast(*Message_File) message).from_a_string from_a_string = true;
+
+        if message.kind == .COMPLETE {
+            assert((cast(*Message_Complete) message).error_code == .NONE, "the preprocessed source builds");
+            break;
+        }
+    }
+
+    compiler_end_intercept(w);
+    assert(from_a_string, "the added text is announced as a file from a string");
+}
+
+// metaprogram.md, "Errors and debugging": a metaprogram checks that a procedure refers to nothing
+// outside itself. Constants, among them the names of types, are not what is looked for.
+outside_names :: (body: *Code_Procedure_Body, nodes: [] *Code_Node) -> [..] string {
+    inside: [..] *Code_Declaration;
+    outside: [..] string;
+
+    for body.header.arguments array_add(*inside, it);
+    for nodes if it.kind == .DECLARATION array_add(*inside, cast(*Code_Declaration) it);
+
+    for nodes {
+        if it.kind != .IDENT continue;
+
+        ident := cast(*Code_Ident) it;
+        local := false;
+
+        for declaration: inside if declaration.name == ident.name local = true;
+
+        target := ident.resolved_declaration;
+
+        if !local && target && target.flags & .IS_GLOBAL && !(target.flags & .IS_CONSTANT) {
+            array_add(*outside, copy_string(ident.name));
+        }
+    }
+
+    return outside;
+}
+
+check_external_references :: () {
+    w := watch("purity", "counter := 0; pure :: (a: int) -> int { b := a; return b; } impure :: (a: int) -> int { counter += a; return counter; } main :: () { pure(1); impure(2); }");
+    impure_names: [..] string;
+    checked := 0;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE break;
+
+        if message.kind != .TYPECHECKED continue;
+
+        for (cast(*Message_Typechecked) message).procedure_bodies {
+            name := it.expression.header.name;
+
+            if name != "pure" && name != "impure" continue;
+
+            outside := outside_names(it.expression, it.subexpressions);
+
+            checked += 1;
+
+            if name == "pure" assert(outside.count == 0, "`pure` refers to %", outside);
+            else impure_names = outside;
+        }
+    }
+
+    compiler_end_intercept(w);
+    assert(checked == 2 && impure_names.count == 2 && impure_names[0] == "counter" && impure_names[1] == "counter", "found %", impure_names);
+}
+
+// workspaces.md, "Completion and messages": the completion message arrives after the workspace's output
+// has been written.
+check_output_is_written_before_complete :: () {
+    FOLDER :: "spec_metaprogram_written";
+
+    defer delete_directory_tree(FOLDER);
+
+    w := compiler_create_workspace("written");
+    options := get_build_options(w);
+    options.output_executable_name = "made";
+    options.output_path = FOLDER;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string("main :: () {}", w);
+    path := tprint("%/made%", FOLDER, ifx OS == .WINDOWS then ".exe" else "");
+    written := false;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .PHASE && (cast(*Message_Phase) message).phase == .PRE_WRITE_EXECUTABLE {
+            assert(!file_exists(path), "the output is not there when it is announced");
+        }
+
+        if message.kind == .COMPLETE {
+            written = file_exists(path);
+            break;
+        }
+    }
+
+    compiler_end_intercept(w);
+    assert(written, "the output is there when COMPLETE arrives");
+}
+
 #run check_composition();
 #run check_no_output();
 #run check_messages_and_code();
 #run check_generated_code();
 #run check_errors_and_enforcement();
+#run check_items_of_a_message();
+#run check_dependency_order();
+#run check_code_that_does_not_typecheck();
+#run check_output_turned_off_while_building();
+#run check_preprocessor();
+#run check_external_references();
+#run check_output_is_written_before_complete();
 
 main :: () {
     // The `#run` at the top ran at compile time only; this program starts with the initial value.
