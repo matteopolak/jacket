@@ -1,6 +1,7 @@
 //! Metaprograms that act on what they read: they add source while messages arrive, rewrite a
 //! body, move a statement from one procedure into another, and read several workspaces at once.
-//! What the built programs compute says whether each change took effect.
+//! Programs may also insert the `Code` of another procedure's statement. What the built programs
+//! compute says whether each change took effect.
 
 use std::fmt::Write as _;
 
@@ -32,13 +33,29 @@ pub fn program(data: &[u8]) -> Acting {
         let rewrite = below(2) == 1;
         let copy = below(2) == 1;
         let add = below(2) == 1;
+        // A statement of one procedure, as `Code`, inserted into another.
+        let borrowed = (below(2) == 1).then(|| 1 + below(50));
+        let mut borrowing = String::new();
+
+        if let Some(amount) = borrowed {
+            let _ = write!(
+                borrowing,
+                " taken_{w}: int; donor_{w} :: () {{ taken_{w} += {amount}; }} \
+                 take_{w} :: () -> Code {{ \
+                 header := cast(*Code_Procedure_Header) compiler_get_nodes(code_of(donor_{w})); \
+                 return compiler_get_code(header.body_or_null.block.statements[0]); }} \
+                 user_{w} :: () -> int {{ donor_{w}(); taken_{w} = 1; #insert,scope() #run take_{w}(); \
+                 return taken_{w}; }} #run print(\\\"I{w} %\\\\n\\\", user_{w}()); #import \\\"Compiler\\\";"
+            );
+            expected.push(format!("I{w} {}", 1 + amount));
+        }
 
         // `#run` waits until the changes are in: they are added with it.
         let _ = write!(
             setup,
             "    workspaces[{w}] = make(\"W{w}\");
     add_build_string(\"#import \\\"Basic\\\"; total_{w}: int; source_{w} :: () {{ total_{w} += {step}; }} \
-             target_{w} :: () -> int {{ total_{w} = {start}; return total_{w}; }} main :: () {{ source_{w}(); target_{w}(); }}\", workspaces[{w}]);
+             target_{w} :: () -> int {{ total_{w} = {start}; return total_{w}; }} main :: () {{ source_{w}(); target_{w}(); }}{borrowing}\", workspaces[{w}]);
 "
         );
 
