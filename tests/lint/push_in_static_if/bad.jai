@@ -2,6 +2,7 @@
 
 USE_ARENA :: true;
 USE_POOL :: false;
+MODE :: 1;
 
 main :: () {
     arena := context.allocator;
@@ -18,8 +19,8 @@ main :: () {
 
     #if USE_ARENA push_allocator(arena.proc, arena.data);
 
-    #if OS == {
-        case .LINUX;
+    #if MODE == {
+        case 1;
             push_allocator(arena);
         case;
             push_allocator(arena);

@@ -2,9 +2,9 @@
 source: crates/jailint/tests/rules.rs
 ---
 warning[push_in_static_if]: this push lasts until the end of the enclosing procedure, not the end of the `#if` arm
-  --> tests/lint/push_in_static_if/bad.jai:10:9
+  --> tests/lint/push_in_static_if/bad.jai:11:9
    |
-10 |         push_allocator(arena);
+11 |         push_allocator(arena);
    |         ^^^^^^^^^^^^^^^^^^^^^
    |
    = help: wrap it and the code it covers in a `{ }` block, or move it out of the `#if`
@@ -12,9 +12,9 @@ warning[push_in_static_if]: this push lasts until the end of the enclosing proce
    = note: see https://jacket.matteopolak.com/lint-rules/push_in_static_if
 
 warning[push_in_static_if]: this push lasts until the end of the enclosing procedure, not the end of the `#if` arm
-  --> tests/lint/push_in_static_if/bad.jai:16:9
+  --> tests/lint/push_in_static_if/bad.jai:17:9
    |
-16 |         push_allocator(arena);
+17 |         push_allocator(arena);
    |         ^^^^^^^^^^^^^^^^^^^^^
    |
    = help: wrap it and the code it covers in a `{ }` block, or move it out of the `#if`
@@ -22,9 +22,9 @@ warning[push_in_static_if]: this push lasts until the end of the enclosing proce
    = note: see https://jacket.matteopolak.com/lint-rules/push_in_static_if
 
 warning[push_in_static_if]: this push lasts until the end of the enclosing procedure, not the end of the `#if` arm
-  --> tests/lint/push_in_static_if/bad.jai:19:19
+  --> tests/lint/push_in_static_if/bad.jai:20:19
    |
-19 |     #if USE_ARENA push_allocator(arena.proc, arena.data);
+20 |     #if USE_ARENA push_allocator(arena.proc, arena.data);
    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
    = help: wrap it and the code it covers in a `{ }` block, or move it out of the `#if`
@@ -32,9 +32,9 @@ warning[push_in_static_if]: this push lasts until the end of the enclosing proce
    = note: see https://jacket.matteopolak.com/lint-rules/push_in_static_if
 
 warning[push_in_static_if]: this push lasts until the end of the enclosing procedure, not the end of the `#if` arm
-  --> tests/lint/push_in_static_if/bad.jai:23:13
+  --> tests/lint/push_in_static_if/bad.jai:24:13
    |
-23 |             push_allocator(arena);
+24 |             push_allocator(arena);
    |             ^^^^^^^^^^^^^^^^^^^^^
    |
    = help: wrap it and the code it covers in a `{ }` block, or move it out of the `#if`
