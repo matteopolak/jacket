@@ -193,16 +193,8 @@ impl Cursor for &str {
 
         assert!(!after.contains('|'), "two `|` in the cursor {self:?}");
 
-        let marker = format!("{before}{after}");
-        let mut found = text.match_indices(&marker);
-        let (start, _) = found
-            .next()
-            .unwrap_or_else(|| panic!("the cursor {self:?} is not in:\n{text}"));
+        let start = find_once(text, &format!("{before}{after}"), self);
 
-        assert!(
-            found.next().is_none(),
-            "the cursor {self:?} is in more than one place in:\n{text}"
-        );
         super::position(text, start + before.len())
     }
 }
@@ -211,6 +203,47 @@ impl Cursor for Position {
     fn position(&self, _: &str) -> Position {
         *self
     }
+}
+
+/// One change of a range, as an editor sends while someone types. `marked` is text that occurs
+/// exactly once, with `|` around the part `new` takes the place of: `"f(|a, b|)"` replaces the
+/// arguments, `"f(a|)"` inserts after `a`, and without a `|` the whole of it is replaced.
+#[derive(Clone, Copy, Debug)]
+pub struct Change<'a> {
+    pub marked: &'a str,
+    pub new: &'a str,
+}
+
+impl Change<'_> {
+    /// The bytes of `text` that are replaced.
+    #[track_caller]
+    fn span(self, text: &str) -> std::ops::Range<usize> {
+        let parts: Vec<&str> = self.marked.split('|').collect();
+        let (before, replaced, after) = match parts[..] {
+            [all] => ("", all, ""),
+            [before, after] => (before, "", after),
+            [before, replaced, after] => (before, replaced, after),
+            _ => panic!("more than two `|` in the change {:?}", self.marked),
+        };
+        let start = find_once(text, &format!("{before}{replaced}{after}"), self.marked);
+
+        start + before.len()..start + before.len() + replaced.len()
+    }
+}
+
+/// Where `marker` is in `text`, which must be in one place only.
+#[track_caller]
+fn find_once(text: &str, marker: &str, written: &str) -> usize {
+    let mut found = text.match_indices(marker);
+    let (start, _) = found
+        .next()
+        .unwrap_or_else(|| panic!("the marker {written:?} is not in:\n{text}"));
+
+    assert!(
+        found.next().is_none(),
+        "the marker {written:?} is in more than one place in:\n{text}"
+    );
+    start
 }
 
 /// What an answer's text must be.
@@ -257,7 +290,7 @@ impl Hover {
 }
 
 /// A diagnostic as published.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     /// The `code` on the wire: `check`, `parser`, a lint rule's name.
     pub code: String,
@@ -313,6 +346,33 @@ impl Server {
             json!({
                 "textDocument": { "uri": doc.uri, "version": doc.version },
                 "contentChanges": [{ "text": text }],
+            }),
+        );
+    }
+
+    /// Applies `changes` to `doc` in one notification, each to the text the one before left.
+    #[track_caller]
+    pub fn change(&mut self, doc: &mut Doc, changes: &[Change]) {
+        let sent: Vec<Value> = changes
+            .iter()
+            .map(|change| {
+                let span = change.span(&doc.text);
+                let range = Range {
+                    start: super::position(&doc.text, span.start),
+                    end: super::position(&doc.text, span.end),
+                };
+
+                doc.text.replace_range(span, change.new);
+                json!({ "range": range, "text": change.new })
+            })
+            .collect();
+
+        doc.version += 1;
+        self.notify(
+            "textDocument/didChange",
+            json!({
+                "textDocument": { "uri": doc.uri, "version": doc.version },
+                "contentChanges": sent,
             }),
         );
     }
@@ -497,6 +557,63 @@ mod tests {
     #[should_panic(expected = "is not in")]
     fn a_marker_that_does_not_occur_is_refused() {
         column("c :=");
+    }
+
+    #[test]
+    fn a_change_replaces_what_is_between_the_bars() {
+        let replaced = |marked| {
+            let change = Change {
+                marked,
+                new: "",
+            };
+
+            &TEXT[change.span(TEXT)]
+        };
+
+        assert_eq!(replaced("b := a"), "b := a");
+        assert_eq!(replaced("b := |a| + a"), "a");
+        assert_eq!(replaced("b |:= a"), "");
+    }
+
+    /// The server holds the text the `Doc` says it does: after characters of two, three and
+    /// four bytes on the changed line, and with several changes in one notification, each
+    /// placed in the text the one before left.
+    #[test]
+    fn range_changes_leave_the_server_with_the_documents_text() {
+        const BEFORE: &str = "main :: () {\n    s := \"é€𝄞\"; first := 1; second := first;\n}\n";
+        const AFTER: &str = "main :: () {\n    s := \"é€𝄞𝄞\"; count := true; second := count;\n}\n";
+        let (mut server, mut typed) = Setup::lean().open(BEFORE);
+        let changes = [
+            ("é€𝄞|", "𝄞"),
+            ("|first| := 1", "count"),
+            (":= |1|;", "true"),
+            ("second := |first|", "count"),
+        ];
+
+        server.change(
+            &mut typed,
+            &changes.map(|(marked, new)| Change {
+                marked,
+                new,
+            }),
+        );
+
+        assert_eq!(typed.text(), AFTER);
+
+        let (mut fresh_server, fresh) = Setup::lean().open(AFTER);
+
+        for cursor in ["count :=", "second :=", "= |count;"] {
+            let got = server.hover(&typed, cursor);
+            let want = fresh_server.hover(&fresh, cursor);
+
+            assert_eq!((got.text, got.range), (want.text, want.range), "{cursor}");
+        }
+
+        assert_eq!(
+            server.definition(&typed, "= |count;"),
+            fresh_server.definition(&fresh, "= |count;")
+        );
+        assert_eq!(server.diagnostics(&typed), fresh_server.diagnostics(&fresh));
     }
 
     #[test]
