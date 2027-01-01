@@ -13,6 +13,7 @@ use std::cell::Cell;
 
 use crate::interp::addresses::AddressMap;
 use crate::layout::DataLayout;
+use crate::program_memory::HostAddr;
 use crate::program_memory::{ProgramMemory, Unit};
 
 /// The program memory a stand-in sees.
@@ -81,7 +82,7 @@ pub(in crate::interp) fn layout() -> DataLayout {
 
 /// The accessor and the host address of program address `addr`.
 #[inline]
-fn host(addr: u64) -> (ProgramMemory, u64) {
+fn host(addr: u64) -> (ProgramMemory, HostAddr) {
     let memory = memory();
 
     (memory.access, memory.addresses.host(addr))

@@ -3,6 +3,7 @@ use super::super::arith::divide_64;
 use super::super::{Frame, Interp, Res, Trap, TrapKind, bin_total, cmp_shifted, mask};
 use super::op::{Code, Cursor, NO_LOC, Op, Values};
 use crate::ir::{self, Term, Ty, UnOp};
+use crate::program_memory::HostAddr;
 use crate::program_memory::Registers;
 
 /// How `run_ops` stopped.
@@ -222,7 +223,7 @@ impl Interp {
         program: &ir::Program,
         func: &ir::Func,
         frame: &Frame,
-        stack_base: u64,
+        stack_base: HostAddr,
         regs: Registers,
         start: Option<usize>,
     ) -> Res<u32> {
@@ -282,7 +283,7 @@ impl Interp {
         program: &ir::Program,
         func: &ir::Func,
         frame: &Frame,
-        stack_base: u64,
+        stack_base: HostAddr,
         regs: Registers,
         start: Option<usize>,
     ) -> Res<Flow> {

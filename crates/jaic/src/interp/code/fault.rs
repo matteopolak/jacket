@@ -87,14 +87,14 @@ impl Interp {
         // An x86-64 processor gives no address, and may not say it was a store, for one that no
         // memory can have.
         if fault.address == NO_ADDRESS {
-            let top = host >> 47;
+            let top = host.0 >> 47;
 
             if top != 0 && top != (1 << 17) - 1 {
                 return true;
             }
         }
 
-        fault.address.wrapping_sub(host) < access.bytes
+        fault.address.0.wrapping_sub(host.0) < access.bytes
             && fault.write.is_none_or(|write| write == access.write)
     }
 }
@@ -279,9 +279,9 @@ mod tests {
         let layout = crate::layout::DataLayout::host();
         let interp = Interp::new(Box::new(crate::interp::host::NativeHost), layout);
         let values = [0x1000_0000_u64, 7];
-        let regs = interp
-            .memory()
-            .registers(values.as_ptr().expose_provenance() as u64);
+        let regs = interp.memory().registers(crate::program_memory::HostAddr(
+            values.as_ptr().expose_provenance() as u64,
+        ));
         let mut registers = [0; REGISTERS];
 
         registers[4] = cursor.map_or(0, |op| (&raw const code.ops[op]).addr() as u64);

@@ -88,6 +88,10 @@ pub(in crate::interp) struct ForeignTarget {
     pub(super) stand_in: Option<StandIn>,
     pub(super) check: Option<MemoryCheck>,
     /// What the machine does for a program of another system that calls it.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(dead_code, reason = "the browser answers none")
+    )]
     pub(super) answered: Option<answers::Answered>,
     /// What it does for a program of Windows.
     #[cfg(not(target_arch = "wasm32"))]

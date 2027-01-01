@@ -8,6 +8,7 @@
 //! (`fill`) and stay open until the next foreign call or callback return (`seal`), so a run of
 //! new globals costs one protection change, not one each.
 use super::host_pages::{self, Access};
+use crate::program_memory::HostAddr;
 
 /// Address space reserved for one interpreter's read-only data. Pages cost nothing until
 /// used; data beyond this goes to ordinary (writable) memory.
@@ -60,21 +61,24 @@ impl ReadOnlyData {
 
     /// Whether `addr` lies in read-only data. On the path of every interpreted store.
     #[inline(always)]
-    pub(super) fn contains(&self, addr: u64) -> bool {
+    pub(super) fn contains(&self, addr: HostAddr) -> bool {
+        let addr = addr.0;
         (addr as usize).wrapping_sub(self.base) < self.used
     }
 
     /// Whether any of `addr..addr + len` lies in read-only data.
-    pub(super) fn overlaps(&self, addr: u64, len: usize) -> bool {
+    pub(super) fn overlaps(&self, addr: HostAddr, len: usize) -> bool {
+        let addr = addr.0;
         // `start` wraps when `addr` is below the data, which the range then reaches only when
         // it is longer than the distance up to it.
         let start = (addr as usize).wrapping_sub(self.base);
+
         self.used > 0 && (start < self.used || start.wrapping_neg() < len)
     }
 
     /// Room for `size` bytes at `align` (zeroed, not writable), or `None` when the reservation
     /// is full or the host has none to give.
-    pub(super) fn place(&mut self, size: usize, align: usize) -> Option<u64> {
+    pub(super) fn place(&mut self, size: usize, align: usize) -> Option<HostAddr> {
         if self.base == 0 {
             if self.refused || align > STEP {
                 return None;
@@ -111,7 +115,7 @@ impl ReadOnlyData {
         }
 
         self.used = end;
-        Some((self.base + start) as u64)
+        Some(HostAddr((self.base + start) as u64))
     }
 
     /// Forget everything placed, and zero it, for a reservation the window owns and so cannot
@@ -122,7 +126,7 @@ impl ReadOnlyData {
         if used > 0 {
             // SAFETY: `base..base + used` is the committed, placed part of this reservation.
             #[allow(unsafe_code, reason = "the reservation's own pages")]
-            self.fill(base, used, || unsafe {
+            self.fill(HostAddr(base), used, || unsafe {
                 std::ptr::write_bytes(base as *mut u8, 0, used);
             });
             self.seal();
@@ -133,11 +137,12 @@ impl ReadOnlyData {
 
     /// Run `write` with the pages under `addr..addr + len` writable. They stay writable until
     /// `seal`. Memory outside the reservation is written as it is.
-    pub(super) fn fill<R>(&mut self, addr: u64, len: usize, write: impl FnOnce() -> R) -> R {
+    pub(super) fn fill<R>(&mut self, addr: HostAddr, len: usize, write: impl FnOnce() -> R) -> R {
         if !self.contains(addr) {
             return write();
         }
 
+        let addr = addr.0;
         let offset = addr as usize - self.base;
         let start = offset / STEP * STEP;
         let end = (offset + len.max(1))

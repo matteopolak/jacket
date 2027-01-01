@@ -93,7 +93,7 @@ impl Mapping {
             Backing::Host {
                 ..
             } => addr as usize,
-            Backing::Window(window) => window.addresses().host(addr) as usize,
+            Backing::Window(window) => window.addresses().host(addr).0 as usize,
         }
     }
 

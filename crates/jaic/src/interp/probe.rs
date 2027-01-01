@@ -23,6 +23,8 @@
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::program_memory::HostAddr;
+
 #[cfg(target_os = "linux")]
 #[path = "probe_maps.rs"]
 mod maps;
@@ -88,8 +90,8 @@ impl Default for Probe {
 impl Probe {
     /// The `len` bytes of program memory at `addr`, or `None` when any of them cannot be
     /// read. Nothing is allocated for a range that is not there (a garbage length).
-    pub(super) fn read_vec(&self, addr: u64, len: usize) -> Option<Vec<u8>> {
-        if (!CHECKED_COPY || len > CHECKED_VEC_LIMIT) && !self.accessible(addr, len, false) {
+    pub(super) fn read_vec(&self, at: HostAddr, len: usize) -> Option<Vec<u8>> {
+        if (!CHECKED_COPY || len > CHECKED_VEC_LIMIT) && !self.accessible(at, len, false) {
             return None;
         }
 
@@ -97,13 +99,15 @@ impl Probe {
 
         out.try_reserve_exact(len).ok()?;
         out.resize(len, 0);
-        self.read(addr, &mut out).then_some(out)
+        self.read(at, &mut out).then_some(out)
     }
 
     /// Copy `out.len()` bytes of program memory at `addr` into `out`. False when any of them
     /// cannot be read.
-    pub(super) fn read(&self, addr: u64, out: &mut [u8]) -> bool {
-        if !CHECKED_COPY && !self.accessible(addr, out.len(), false) {
+    pub(super) fn read(&self, at: HostAddr, out: &mut [u8]) -> bool {
+        let addr = at.0;
+
+        if !CHECKED_COPY && !self.accessible(at, out.len(), false) {
             return false;
         }
 
@@ -112,8 +116,10 @@ impl Probe {
     }
 
     /// Copy `bytes` into program memory at `addr`. False when any of it cannot be written.
-    pub(super) fn write(&self, addr: u64, bytes: &[u8]) -> bool {
-        if !CHECKED_COPY && !self.accessible(addr, bytes.len(), true) {
+    pub(super) fn write(&self, at: HostAddr, bytes: &[u8]) -> bool {
+        let addr = at.0;
+
+        if !CHECKED_COPY && !self.accessible(at, bytes.len(), true) {
             return false;
         }
 
@@ -124,7 +130,8 @@ impl Probe {
     /// Were all pages of `addr..addr + len` found accessible since memory was last released?
     /// Never asks the system.
     #[inline(always)]
-    pub(super) fn remembered(&self, addr: u64, len: usize, write: bool) -> bool {
+    pub(super) fn remembered(&self, at: HostAddr, len: usize, write: bool) -> bool {
+        let addr = at.0;
         let Some(last) = addr.checked_add(len.saturating_sub(1) as u64) else {
             return false;
         };
@@ -136,7 +143,8 @@ impl Probe {
     }
 
     /// Remember the pages of `addr..addr + len`, which a copy just proved accessible.
-    pub(super) fn remember(&self, addr: u64, len: usize, write: bool) {
+    pub(super) fn remember(&self, at: HostAddr, len: usize, write: bool) {
+        let addr = at.0;
         let epoch = EPOCH.load(Ordering::Relaxed);
         let last = addr + len.saturating_sub(1) as u64;
 
@@ -148,7 +156,9 @@ impl Probe {
     /// Can every page of `addr..addr + len` be read (or written)? Asks the system about the
     /// pages not known already.
     #[inline(always)]
-    pub(super) fn accessible(&self, addr: u64, len: usize, write: bool) -> bool {
+    pub(super) fn accessible(&self, at: HostAddr, len: usize, write: bool) -> bool {
+        let addr = at.0;
+
         // The usual access is one more field of a record just read: inside one known page.
         // Addresses below 4 KiB are never mapped (and are how null dereferences show).
         if addr >= PAGE && len != 0 && (len as u64) <= PAGE - addr % PAGE {
@@ -691,13 +701,14 @@ mod sys {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::program_memory::HostAddr;
 
     fn read(addr: u64, out: &mut [u8]) -> bool {
-        PROBE.with(|p| p.read(addr, out))
+        PROBE.with(|p| p.read(HostAddr(addr), out))
     }
 
     fn write(addr: u64, bytes: &[u8]) -> bool {
-        PROBE.with(|p| p.write(addr, bytes))
+        PROBE.with(|p| p.write(HostAddr(addr), bytes))
     }
 
     thread_local! {
@@ -812,17 +823,25 @@ mod tests {
     #[test]
     fn read_vec_copies_readable_memory_and_refuses_garbage_lengths() {
         let data: Vec<u8> = (0..300u32).map(|i| i as u8).collect();
-        let got = PROBE.with(|p| p.read_vec(data.as_ptr() as u64, data.len()));
+        let got = PROBE.with(|p| p.read_vec(HostAddr(data.as_ptr() as u64), data.len()));
 
         assert_eq!(got.as_deref(), Some(&data[..]));
         // A garbage length reads nothing and allocates nothing.
         assert!(
             PROBE
-                .with(|p| p.read_vec(data.as_ptr() as u64, usize::MAX >> 4))
+                .with(|p| p.read_vec(HostAddr(data.as_ptr() as u64), usize::MAX >> 4))
                 .is_none()
         );
-        assert!(PROBE.with(|p| p.read_vec(80_000_000, 16)).is_none());
-        assert!(PROBE.with(|p| p.read_vec(0x40, usize::MAX / 2)).is_none());
+        assert!(
+            PROBE
+                .with(|p| p.read_vec(HostAddr(80_000_000), 16))
+                .is_none()
+        );
+        assert!(
+            PROBE
+                .with(|p| p.read_vec(HostAddr(0x40), usize::MAX / 2))
+                .is_none()
+        );
     }
 
     #[test]
@@ -954,8 +973,8 @@ mod tests {
         let probe = Probe::default();
         let mut bytes = [0u8; 8];
 
-        assert!(probe.read(addr, &mut bytes));
-        assert!(probe.write(addr, &bytes));
+        assert!(probe.read(HostAddr(addr), &mut bytes));
+        assert!(probe.write(HostAddr(addr), &bytes));
         std::thread::spawn(move || {
             // SAFETY: native thread changes the owned mapping while no transfer is active.
             unsafe { mprotect(addr as *mut c_void, SIZE, MprotectFlags::empty()) }.unwrap();
@@ -963,12 +982,12 @@ mod tests {
         .join()
         .unwrap();
         // No epoch invalidation: real native protection changes bypass compiler hooks.
-        assert!(!probe.read(addr, &mut bytes));
-        assert!(!probe.write(addr, &bytes));
-        assert!(probe.read_vec(addr, 8).is_none());
+        assert!(!probe.read(HostAddr(addr), &mut bytes));
+        assert!(!probe.write(HostAddr(addr), &bytes));
+        assert!(probe.read_vec(HostAddr(addr), 8).is_none());
         // SAFETY: the mapping is no longer accessed by any native thread.
         unsafe { munmap(base, SIZE) }.unwrap();
-        assert!(!probe.read(addr, &mut bytes));
+        assert!(!probe.read(HostAddr(addr), &mut bytes));
     }
 
     #[cfg(unix)]
@@ -1003,7 +1022,7 @@ mod tests {
         assert!(!write(start + SIZE as u64, &byte));
         assert!(
             PROBE
-                .with(|p| p.read_vec(start + SIZE as u64, byte.len()))
+                .with(|p| p.read_vec(HostAddr(start + SIZE as u64), byte.len()))
                 .is_none()
         );
         assert!(

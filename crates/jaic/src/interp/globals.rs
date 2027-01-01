@@ -134,7 +134,7 @@ impl ZeroedBlock {
             Place::Pages {
                 base, ..
             } => *base as u64,
-            Place::Host(block) => block.addr(),
+            Place::Host(block) => block.addr().0,
             Place::Arena {
                 addr, ..
             } => *addr as u64,
@@ -671,7 +671,8 @@ mod tests {
 
         let block = ZeroedBlock::new(size, 8).unwrap();
         // The block owns `size` readable bytes from `addr`.
-        let bytes = crate::program_memory::ProgramMemory::for_tests().read_vec(block.addr(), size);
+        let bytes = crate::program_memory::ProgramMemory::for_tests()
+            .read_vec(crate::program_memory::HostAddr(block.addr()), size);
 
         assert!(matches!(block.place, super::Place::Pages { .. }) || cfg!(not(any(unix, windows))));
         assert!(bytes.iter().step_by(4093).all(|&b| b == 0));

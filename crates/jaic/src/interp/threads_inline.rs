@@ -38,6 +38,7 @@ use crate::fxhash::HashSet;
 use crate::interp::errno::Errno;
 use crate::interp::word_or_zero;
 use crate::macros::raw_enum;
+use crate::program_memory::HostAddr;
 
 raw_enum! {
     /// A foreign procedure the thread schedulers (`threads` and the inline one here) implement.
@@ -129,7 +130,7 @@ pub(super) struct SuspFrame {
     /// The frame's layout and code (`Interp::frame`), which outlive the interpreter's use of
     /// them. Its registers are on the thread's own stack, with its slots.
     frame: *const Frame,
-    stack_base: u64,
+    stack_base: HostAddr,
     /// The op it stopped at: the innermost frame runs that op again (the blocking call), or
     /// starts the block there (a preemption); the others take the results of the call at
     /// that op and go on after it.
@@ -981,7 +982,7 @@ impl Interp {
     }
 
     /// `exec` of a suspending thread: save the frame it is unwinding.
-    pub(super) fn capture_frame(&mut self, exit: FrameExit, frame: &Frame, stack_base: u64) {
+    pub(super) fn capture_frame(&mut self, exit: FrameExit, frame: &Frame, stack_base: HostAddr) {
         let at = self
             .suspend_at
             .take()

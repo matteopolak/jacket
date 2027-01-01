@@ -40,11 +40,15 @@ fn unmapping_part_of_a_mapping_keeps_the_rest() {
     assert_ne!(at, u64::MAX);
     // The three pages were just mapped readable and writable.
     let memory = crate::program_memory::ProgramMemory::for_tests();
-    let byte = |addr: u64| memory.load(crate::ir::Ty::I8, addr);
+    let byte = |addr: u64| memory.load(crate::ir::Ty::I8, crate::program_memory::HostAddr(addr));
 
     assert_eq!(byte(at + page), 0);
-    memory.store(crate::ir::Ty::I8, at, 7);
-    memory.store(crate::ir::Ty::I8, at + 2 * page, 9);
+    memory.store(crate::ir::Ty::I8, crate::program_memory::HostAddr(at), 7);
+    memory.store(
+        crate::ir::Ty::I8,
+        crate::program_memory::HostAddr(at + 2 * page),
+        9,
+    );
     assert_eq!(call(&mut h, "munmap", &[at + page, page]), 0);
     // The first and last pages are still mapped.
     assert_eq!(byte(at), 7);

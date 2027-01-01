@@ -25,7 +25,7 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Fault {
     /// The address the access used, or `NO_ADDRESS`.
-    pub address: u64,
+    pub address: crate::program_memory::HostAddr,
     /// Whether it was a store, when the processor says.
     pub write: Option<bool>,
     /// The general registers at the access, then zeros. The dispatch loop's cursor is one of
@@ -34,11 +34,12 @@ pub(crate) struct Fault {
 }
 
 /// The address an x86-64 processor's fault has when the access was at one that no memory can have.
-pub(crate) const NO_ADDRESS: u64 = if cfg!(windows) {
-    u64::MAX
-} else {
-    0
-};
+pub(crate) const NO_ADDRESS: crate::program_memory::HostAddr =
+    crate::program_memory::HostAddr(if cfg!(windows) {
+        u64::MAX
+    } else {
+        0
+    });
 
 /// The most general registers a supported processor has.
 pub(crate) const REGISTERS: usize = 31;
@@ -352,7 +353,7 @@ mod imp {
             std::ptr::write_volatile(
                 &raw mut (*guard).fault,
                 Fault {
-                    address: address as u64,
+                    address: crate::program_memory::HostAddr(address as u64),
                     write,
                     registers,
                 },
@@ -642,10 +643,16 @@ mod tests {
         let wild = NoAccess::new();
         let fault = guarded(|| read(wild.base)).unwrap_err();
 
-        assert_eq!(fault.address, wild.base as u64);
+        assert_eq!(
+            fault.address,
+            crate::program_memory::HostAddr(wild.base as u64)
+        );
         let fault = guarded(|| write(wild.base + 8)).unwrap_err();
 
-        assert_eq!(fault.address, (wild.base + 8) as u64);
+        assert_eq!(
+            fault.address,
+            crate::program_memory::HostAddr((wild.base + 8) as u64)
+        );
         // The processor reports the direction on these targets.
         assert_eq!(fault.write, Some(true));
     }
@@ -664,7 +671,10 @@ mod tests {
             (before, outer)
         });
 
-        assert_eq!(inner.unwrap_err().address, outer_address as u64);
+        assert_eq!(
+            inner.unwrap_err().address,
+            crate::program_memory::HostAddr(outer_address as u64)
+        );
 
         for _ in 0..100 {
             assert!(guarded(|| read(wild.base + wild.len - 8)).is_err());

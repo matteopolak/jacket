@@ -8,6 +8,7 @@ use super::code::Values;
 use super::frames::Frame;
 use super::{Interp, Res};
 use crate::ir::{self, BinOp, Callee, Inst, Program, Ty, UnOp};
+use crate::program_memory::HostAddr;
 
 impl Interp {
     /// `v` of IR type `from` converted to `to`, a pointer being the integer of the program's
@@ -23,7 +24,7 @@ impl Interp {
         inst: &Inst,
         vals: &mut Values<'_>,
         frame: &Frame,
-        stack_base: u64,
+        stack_base: HostAddr,
         value_types: &[Ty],
     ) -> Res<()> {
         match inst {

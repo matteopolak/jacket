@@ -16,6 +16,8 @@ use std::sync::{Arc, Mutex};
 
 use backing::{Access, SPAN, host_pages};
 
+use crate::program_memory::HostAddr;
+
 /// Where the arena's memory comes from: the host's pages.
 #[cfg(not(miri))]
 mod backing {
@@ -144,7 +146,8 @@ impl HeapView {
 
     /// The shadow bits of the granule holding `host`: `0` for memory the program may use.
     #[inline(always)]
-    pub(crate) fn poison(self, host: u64) -> u8 {
+    pub(crate) fn poison(self, host: HostAddr) -> u8 {
+        let host = host.0;
         let offset = host.wrapping_sub(self.base);
 
         if offset >= self.len {
@@ -157,7 +160,8 @@ impl HeapView {
     /// The shadow bits of the first granule in `host..host + len` that has any, else `0`. It stops
     /// there, so a length that runs far past a block costs no more than the block.
     #[inline(always)]
-    pub(crate) fn poison_in(self, host: u64, len: usize) -> u8 {
+    pub(crate) fn poison_in(self, host: HostAddr, len: usize) -> u8 {
+        let host = host.0;
         let first = host.wrapping_sub(self.base);
 
         if len == 0 || first >= self.len {
@@ -408,6 +412,7 @@ impl Arena {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::program_memory::HostAddr;
 
     #[test]
     fn a_freed_block_is_marked_until_it_is_handed_out_again() {
@@ -417,11 +422,11 @@ mod tests {
         let view = arena.view();
         let block = arena.alloc(64, 16).unwrap();
 
-        assert_eq!(view.poison(block as u64), 0);
+        assert_eq!(view.poison(HostAddr(block as u64)), 0);
         arena.free(block, 64);
-        assert_eq!(view.poison(block as u64), FREED);
-        assert_eq!(view.poison(block as u64 + 63), FREED);
-        assert_eq!(view.poison(0x1000), 0);
+        assert_eq!(view.poison(HostAddr(block as u64)), FREED);
+        assert_eq!(view.poison(HostAddr(block as u64 + 63)), FREED);
+        assert_eq!(view.poison(HostAddr(0x1000)), 0);
     }
 
     #[test]
@@ -434,7 +439,7 @@ mod tests {
         let size = 5 << 20;
         let block = arena.alloc(size, 16).unwrap();
         let neighbour = arena.alloc(48, 16).unwrap();
-        let freed = |at: u64| view.poison(at) & FREED != 0;
+        let freed = |at: u64| view.poison(HostAddr(at)) & FREED != 0;
 
         arena.free(block, size);
 
@@ -456,7 +461,7 @@ mod tests {
 
         let guard = half.next_multiple_of(GRANULE) as u64;
 
-        assert_eq!(view.poison(again as u64 + guard), REDZONE);
+        assert_eq!(view.poison(HostAddr(again as u64 + guard)), REDZONE);
         assert!(freed(again as u64 + guard + GRANULE as u64 + 8));
         assert!(freed(block as u64 + size as u64 - 1));
     }
@@ -503,13 +508,13 @@ mod tests {
         let first = arena.alloc(32, 16).unwrap();
         let second = arena.alloc(32, 16).unwrap();
 
-        assert_eq!(view.poison(first as u64 + 31), 0);
-        assert_eq!(view.poison(first as u64 + 32), REDZONE);
-        assert_eq!(view.poison_in(first as u64, 32), 0);
-        assert_eq!(view.poison_in(first as u64, 33), REDZONE);
-        assert_eq!(view.poison_in(first as u64 + 16, 64), REDZONE);
+        assert_eq!(view.poison(HostAddr(first as u64 + 31)), 0);
+        assert_eq!(view.poison(HostAddr(first as u64 + 32)), REDZONE);
+        assert_eq!(view.poison_in(HostAddr(first as u64), 32), 0);
+        assert_eq!(view.poison_in(HostAddr(first as u64), 33), REDZONE);
+        assert_eq!(view.poison_in(HostAddr(first as u64 + 16), 64), REDZONE);
         assert!(second >= first + 48);
-        assert_eq!(view.poison(second as u64), 0);
+        assert_eq!(view.poison(HostAddr(second as u64)), 0);
 
         // A block made from freed memory has no guard inside it.
         arena.free(first, 32);
@@ -517,8 +522,8 @@ mod tests {
 
         let again = arena.alloc(80, 16).unwrap();
 
-        assert_eq!(view.poison_in(again as u64, 80), 0);
-        assert_eq!(view.poison(again as u64 + 80), REDZONE);
+        assert_eq!(view.poison_in(HostAddr(again as u64), 80), 0);
+        assert_eq!(view.poison(HostAddr(again as u64 + 80)), REDZONE);
     }
 
     #[test]
@@ -538,9 +543,9 @@ mod tests {
         for size in [100, 150, 200, 250, 300] {
             let joined = arena.alloc(size, 16).unwrap();
 
-            assert_eq!(view.poison_in(joined as u64, size), 0, "{size}");
+            assert_eq!(view.poison_in(HostAddr(joined as u64), size), 0, "{size}");
             assert_eq!(
-                view.poison(joined as u64 + size.next_multiple_of(16) as u64),
+                view.poison(HostAddr(joined as u64 + size.next_multiple_of(16) as u64)),
                 REDZONE
             );
             arena.free(joined, size);

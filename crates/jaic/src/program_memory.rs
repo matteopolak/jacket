@@ -33,6 +33,22 @@ use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, AtomicU64};
 use crate::ir::Ty;
 use crate::layout::Endian;
 
+/// An address in the memory of the machine the interpreter runs on. A program's address is a
+/// plain word, as the program computes it; only `interp::AddressMap` turns one into the other.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[repr(transparent)]
+pub struct HostAddr(pub u64);
+
+/// The address `bytes` further on, wrapping like the program's own arithmetic.
+impl std::ops::Add<u64> for HostAddr {
+    type Output = HostAddr;
+
+    #[inline(always)]
+    fn add(self, bytes: u64) -> HostAddr {
+        HostAddr(self.0.wrapping_add(bytes))
+    }
+}
+
 /// The right to read and write program memory at host addresses.
 ///
 /// It holds nothing; it only proves that its maker accepted the contract of [`ProgramMemory::new`].
@@ -43,14 +59,14 @@ pub struct ProgramMemory {
 
 /// A host address for a read of program memory.
 #[inline(always)]
-fn src(at: u64) -> *const u8 {
-    std::ptr::with_exposed_provenance(at as usize)
+fn src(at: HostAddr) -> *const u8 {
+    std::ptr::with_exposed_provenance(at.0 as usize)
 }
 
 /// A host address for a write of program memory.
 #[inline(always)]
-fn dst(at: u64) -> *mut u8 {
-    std::ptr::with_exposed_provenance_mut(at as usize)
+fn dst(at: HostAddr) -> *mut u8 {
+    std::ptr::with_exposed_provenance_mut(at.0 as usize)
 }
 
 impl ProgramMemory {
@@ -86,7 +102,7 @@ impl ProgramMemory {
     ///
     /// Panics for `F80` and `F128`, which never live in a register.
     #[inline(always)]
-    pub fn load(self, ty: Ty, at: u64) -> u64 {
+    pub fn load(self, ty: Ty, at: HostAddr) -> u64 {
         let p = src(at);
 
         // SAFETY: `new`'s caller vouched for `at..at + ty`'s size; the reads are unaligned.
@@ -105,7 +121,7 @@ impl ProgramMemory {
     ///
     /// Panics for `F80` and `F128`, which never live in a register.
     #[inline(always)]
-    pub fn store(self, ty: Ty, at: u64, v: u64) {
+    pub fn store(self, ty: Ty, at: HostAddr, v: u64) {
         let p = dst(at);
 
         // SAFETY: as for `load`; the writes are unaligned.
@@ -122,7 +138,7 @@ impl ProgramMemory {
 
     /// The `size`-byte unsigned integer at `at` in byte order `order`; `size` is 1 to 8.
     #[inline]
-    pub fn read_uint(self, at: u64, size: usize, order: Endian) -> u64 {
+    pub fn read_uint(self, at: HostAddr, size: usize, order: Endian) -> u64 {
         let big = order == Endian::Big;
 
         match size {
@@ -171,7 +187,7 @@ impl ProgramMemory {
 
     /// Stores the low `size` bytes of `value` at `at` in byte order `order`; `size` is 1 to 8.
     #[inline]
-    pub fn write_uint(self, at: u64, size: usize, order: Endian, value: u64) {
+    pub fn write_uint(self, at: HostAddr, size: usize, order: Endian, value: u64) {
         let big = order == Endian::Big;
 
         match size {
@@ -232,7 +248,7 @@ impl ProgramMemory {
 
     /// Copies the `out.len()` bytes at `at` into `out`.
     #[inline]
-    pub fn read(self, at: u64, out: &mut [u8]) {
+    pub fn read(self, at: HostAddr, out: &mut [u8]) {
         if out.is_empty() {
             // An empty range may start at a null address, which a copy must not be given.
             return;
@@ -244,7 +260,7 @@ impl ProgramMemory {
     }
 
     /// A copy of the `len` bytes at `at`.
-    pub fn read_vec(self, at: u64, len: usize) -> Vec<u8> {
+    pub fn read_vec(self, at: HostAddr, len: usize) -> Vec<u8> {
         let mut out = vec![0; len];
 
         self.read(at, &mut out);
@@ -253,7 +269,7 @@ impl ProgramMemory {
 
     /// Stores `bytes` at `at`.
     #[inline]
-    pub fn write(self, at: u64, bytes: &[u8]) {
+    pub fn write(self, at: HostAddr, bytes: &[u8]) {
         if bytes.is_empty() {
             // As in `read`.
             return;
@@ -264,7 +280,7 @@ impl ProgramMemory {
     }
 
     /// Stores `units` at `at` in host byte order, which need not be aligned for `T`.
-    pub fn write_units<T: Unit>(self, at: u64, units: &[T]) {
+    pub fn write_units<T: Unit>(self, at: HostAddr, units: &[T]) {
         if units.is_empty() {
             // As in `read`.
             return;
@@ -283,7 +299,7 @@ impl ProgramMemory {
     /// Copies `len` bytes from `from` to `to`; the ranges may overlap. Copies of 4, 8 and 16
     /// bytes, which most are, skip the library call.
     #[inline(always)]
-    pub fn copy(self, to: u64, from: u64, len: usize) {
+    pub fn copy(self, to: HostAddr, from: HostAddr, len: usize) {
         let (d, s) = (dst(to), src(from));
 
         // SAFETY: as for `load`, for both ranges. Each fixed-size path reads all of the source
@@ -308,7 +324,7 @@ impl ProgramMemory {
 
     /// Sets the `len` bytes at `at` to `byte`. Small zeroings skip the library call.
     #[inline(always)]
-    pub fn fill(self, at: u64, byte: u8, len: usize) {
+    pub fn fill(self, at: HostAddr, byte: u8, len: usize) {
         let d = dst(at);
 
         // SAFETY: as for `load`; the writes are unaligned.
@@ -327,7 +343,7 @@ impl ProgramMemory {
     }
 
     /// How the `len` bytes at `a` compare with the `len` bytes at `b`, as `memcmp` orders them.
-    pub fn compare(self, a: u64, b: u64, len: usize) -> Ordering {
+    pub fn compare(self, a: HostAddr, b: HostAddr, len: usize) -> Ordering {
         if len == 0 {
             // A slice cannot start at a null address, which an empty range may have.
             return Ordering::Equal;
@@ -344,10 +360,11 @@ impl ProgramMemory {
     ///
     /// Panics unless `at` is a multiple of `A`'s size: atomic accesses must be aligned.
     #[inline]
-    pub fn atomic<A: Atomic>(&self, at: u64) -> &A {
+    pub fn atomic<A: Atomic>(&self, at: HostAddr) -> &A {
         assert!(
-            at.is_multiple_of(std::mem::size_of::<A>() as u64),
-            "a misaligned atomic access at {at:#x}"
+            at.0.is_multiple_of(std::mem::size_of::<A>() as u64),
+            "a misaligned atomic access at {:#x}",
+            at.0
         );
 
         // SAFETY: as for `load`, and the address is aligned (checked above). The program may
@@ -360,7 +377,7 @@ impl ProgramMemory {
 impl ProgramMemory {
     /// The registers of a frame, 64-bit words from host address `at`.
     #[inline(always)]
-    pub fn registers(self, at: u64) -> Registers {
+    pub fn registers(self, at: HostAddr) -> Registers {
         Registers {
             at,
             memory: self,
@@ -373,7 +390,7 @@ impl ProgramMemory {
 /// register was checked to stay inside its frame's registers when it was built.
 #[derive(Clone, Copy, Debug)]
 pub struct Registers {
-    at: u64,
+    at: HostAddr,
     memory: ProgramMemory,
 }
 
@@ -392,7 +409,7 @@ impl Registers {
 
     /// The host address of register 0.
     #[inline(always)]
-    pub fn addr(self) -> u64 {
+    pub fn addr(self) -> HostAddr {
         self.at
     }
 
@@ -408,9 +425,9 @@ impl Registers {
     #[inline]
     pub fn with<R>(self, len: usize, f: impl FnOnce(&mut [u64]) -> R) -> R {
         assert!(
-            self.at.is_multiple_of(8),
+            self.at.0.is_multiple_of(8),
             "misaligned registers at {:#x}",
-            self.at
+            self.at.0
         );
 
         if len == 0 {
@@ -423,7 +440,7 @@ impl Registers {
         // interpreter reaches registers only through this frame's `Registers`.
         f(unsafe {
             std::slice::from_raw_parts_mut(
-                std::ptr::with_exposed_provenance_mut(self.at as usize),
+                std::ptr::with_exposed_provenance_mut(self.at.0 as usize),
                 len,
             )
         })
@@ -452,8 +469,8 @@ impl HeapBlock {
     }
 
     /// The host address of the first byte, its provenance exposed for [`ProgramMemory`].
-    pub fn addr(&self) -> u64 {
-        self.ptr.as_ptr().expose_provenance() as u64
+    pub fn addr(&self) -> HostAddr {
+        HostAddr(self.ptr.as_ptr().expose_provenance() as u64)
     }
 
     /// The block's size in bytes.
@@ -497,7 +514,7 @@ pub trait Atomic: sealed::Sealed {
     ///
     /// As for [`ProgramMemory::atomic`], and `at` is aligned.
     #[doc(hidden)]
-    unsafe fn at<'a>(at: u64) -> &'a Self;
+    unsafe fn at<'a>(at: HostAddr) -> &'a Self;
 }
 
 macro_rules! units {
@@ -514,9 +531,9 @@ macro_rules! atomics {
         impl sealed::Sealed for $atomic {}
         impl Atomic for $atomic {
             #[inline(always)]
-            unsafe fn at<'a>(at: u64) -> &'a Self {
+            unsafe fn at<'a>(at: HostAddr) -> &'a Self {
                 // SAFETY: the caller's contract is `from_ptr`'s.
-                unsafe { <$atomic>::from_ptr(std::ptr::with_exposed_provenance_mut::<$scalar>(at as usize)) }
+                unsafe { <$atomic>::from_ptr(std::ptr::with_exposed_provenance_mut::<$scalar>(at.0 as usize)) }
             }
         }
     )*};

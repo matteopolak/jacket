@@ -11,6 +11,7 @@ use super::code::Values;
 use super::{Interp, Res, Trap, host_insts, native, processor};
 use crate::ir::Val;
 use crate::ir::asm::{AsmInst, Built};
+use crate::program_memory::HostAddr;
 
 /// `lock` on what no host atomic holds: 16 bytes, and unaligned operands.
 static WIDE_LOCK: Mutex<()> = Mutex::new(());
@@ -41,7 +42,7 @@ impl BlockMemory<'_> {
 
     /// The host address of `length` bytes that may be read and changed in place: an atomic
     /// update cannot go through a fault-safe copy, so the pages are asked about first.
-    fn updatable(&mut self, address: u64, length: usize) -> Result<u64, Fault> {
+    fn updatable(&mut self, address: u64, length: usize) -> Result<HostAddr, Fault> {
         self.check(address)?;
         self.interp
             .check_writable(address, length)
@@ -143,7 +144,7 @@ impl Memory for BlockMemory<'_> {
         }
 
         match length {
-            _ if !host.is_multiple_of(length as u64) => {
+            _ if !host.0.is_multiple_of(length as u64) => {
                 let _held = WIDE_LOCK.lock();
                 let mut bytes = [0; 16];
 

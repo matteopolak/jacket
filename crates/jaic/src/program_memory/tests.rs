@@ -6,6 +6,7 @@
 )]
 use std::sync::atomic::Ordering::SeqCst;
 
+use super::HostAddr;
 use super::*;
 
 const LEN: usize = 64;
@@ -29,8 +30,8 @@ impl Buffer {
     }
 
     /// The buffer's host address, with its provenance exposed for `ProgramMemory`.
-    fn base(&mut self) -> u64 {
-        self.bytes.as_mut_ptr().expose_provenance() as u64
+    fn base(&mut self) -> HostAddr {
+        HostAddr(self.bytes.as_mut_ptr().expose_provenance() as u64)
     }
 }
 
@@ -148,20 +149,21 @@ fn reads_writes_and_compares_byte_ranges() {
 #[test]
 fn empty_ranges_may_be_null() {
     let m = memory();
+    let null = HostAddr(0);
 
-    m.read(0, &mut []);
-    m.write(0, &[]);
-    m.write_units::<u32>(0, &[]);
-    m.copy(0, 0, 0);
-    m.fill(0, 1, 0);
-    assert_eq!(m.compare(0, 0, 0), Ordering::Equal);
-    assert!(m.read_vec(0, 0).is_empty());
+    m.read(null, &mut []);
+    m.write(null, &[]);
+    m.write_units::<u32>(null, &[]);
+    m.copy(null, null, 0);
+    m.fill(null, 1, 0);
+    assert_eq!(m.compare(null, null, 0), Ordering::Equal);
+    assert!(m.read_vec(null, 0).is_empty());
 }
 
 #[test]
 fn atomics_of_every_width() {
     let mut words = [0u64; 4];
-    let base = words.as_mut_ptr().expose_provenance() as u64;
+    let base = HostAddr(words.as_mut_ptr().expose_provenance() as u64);
     let m = memory();
 
     m.atomic::<AtomicU8>(base + 1).store(7, SeqCst);
@@ -182,7 +184,7 @@ fn atomics_of_every_width() {
 #[should_panic(expected = "misaligned atomic")]
 fn a_misaligned_atomic_panics() {
     let mut words = [0u64; 2];
-    let base = words.as_mut_ptr().expose_provenance() as u64;
+    let base = HostAddr(words.as_mut_ptr().expose_provenance() as u64);
 
     memory().atomic::<AtomicU32>(base + 2);
 }

@@ -639,7 +639,7 @@ impl Builder {
         // frees) for as long as it lives. The memory is zeroed and unread until the build that
         // fills it returns, and each region is filled by one build step at a time, so nothing
         // else reads or writes these bytes while the slice is in use.
-        Ok(unsafe { std::slice::from_raw_parts_mut(interp.host_addr(p) as *mut u8, len) })
+        Ok(unsafe { std::slice::from_raw_parts_mut(interp.host_addr(p).0 as *mut u8, len) })
     }
 
     /// Zeroed, 16-byte aligned program memory that lives as long as the builder.

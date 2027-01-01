@@ -9,6 +9,7 @@ use super::debug::Handle;
 use super::inspect::{self, Child, Memory, Place, ProgramTypes, Scalar, Shape, Types};
 use crate::debugger::{ScopeInfo, VariableInfo};
 use crate::ir::{FuncId, Inst, Program};
+use crate::program_memory::HostAddr;
 
 /// Reads program memory through an interpreter's checked reads.
 struct Reader<'a>(&'a Interp);
@@ -238,7 +239,7 @@ impl Interp {
         &self,
         program: &Program,
         id: FuncId,
-        base: u64,
+        base: HostAddr,
         var: &crate::ir::DebugVar,
         layout: &FuncLayout,
     ) -> Option<Place> {

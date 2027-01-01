@@ -11,6 +11,7 @@ use super::rets::Rets;
 use super::trap::{Trap, TrapKind};
 use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, VALUE_STEP_WORDS, exit_forked_child};
 use crate::ir::{self, FuncId, Program};
+use crate::program_memory::HostAddr;
 use crate::program_memory::Registers;
 
 /// Whether a call of `id` through `through` passes values unchanged. A procedure with no body to
@@ -72,7 +73,7 @@ struct Entered {
     /// `sp` before the frame.
     base: u64,
     /// Address of the frame's slots.
-    stack_base: u64,
+    stack_base: HostAddr,
     /// Its registers.
     regs: Registers,
 }
@@ -304,7 +305,9 @@ impl Interp {
 
         // The registers are the last thing on the stack (`enter`).
         let end = self.stack.addr() + self.sp;
-        let regs = self.memory().registers(end - code.regs as u64 * 8);
+        let regs = self
+            .memory()
+            .registers(HostAddr(end.0 - code.regs as u64 * 8));
 
         self.faulted_access(code, regs, fault)
     }
@@ -618,7 +621,7 @@ impl Interp {
         let base = self.sp;
         let stack_start = self.stack.addr();
         let align = frame.align - 1;
-        let start = ((stack_start + base + align) & !align) - stack_start;
+        let start = ((stack_start.0 + base + align) & !align) - stack_start.0;
         let end = start + frame.size + frame.node_size + frame.code.regs as u64 * 8;
 
         if end > (self.stack.len() * 8) as u64 && !self.stack.grow_to(end, VALUE_STEP_WORDS) {

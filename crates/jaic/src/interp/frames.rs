@@ -3,6 +3,7 @@ use super::calls::packed_widths;
 use super::inline::{Inlined, Reach, inline_calls};
 use super::{Call, Interp, Res, code, last_error, profile};
 use crate::ir::{self, FuncId, Program};
+use crate::program_memory::HostAddr;
 
 pub(super) struct Frame {
     pub(super) offsets: Vec<u64>,
@@ -38,7 +39,7 @@ impl Frame {
 
     /// A frame's registers sit after its slots and trace node, on the same stack.
     #[inline(always)]
-    pub(super) fn regs(&self, stack_base: u64) -> u64 {
+    pub(super) fn regs(&self, stack_base: HostAddr) -> HostAddr {
         stack_base + self.size + self.node_size
     }
 }
@@ -84,7 +85,7 @@ mod register_poison_tests {
 /// read and written as program memory (`ProgramMemory`).
 pub(super) struct ValueStack {
     /// The host address of the first word.
-    words: u64,
+    words: HostAddr,
     len: usize,
     /// How many words the memory has room for: more than `len` where only the first `len` are
     /// committed yet ([`ValueStack::grow_to`]).
@@ -106,7 +107,7 @@ enum Owner {
 impl Default for ValueStack {
     fn default() -> Self {
         ValueStack {
-            words: 8,
+            words: HostAddr(8),
             len: 0,
             reserved: 0,
             owner: Owner::Borrowed,
@@ -125,7 +126,7 @@ impl ValueStack {
         };
 
         ValueStack {
-            words: block.addr(),
+            words: HostAddr(block.addr()),
             len,
             reserved: len,
             owner: Owner::Block(block),
@@ -157,7 +158,7 @@ impl ValueStack {
         any(unix, windows),
         any(target_arch = "x86_64", target_arch = "aarch64")
     ))]
-    pub(super) fn borrowed(words: u64, len: usize, reserved: usize) -> Self {
+    pub(super) fn borrowed(words: HostAddr, len: usize, reserved: usize) -> Self {
         ValueStack {
             words,
             len,
@@ -170,7 +171,7 @@ impl ValueStack {
 impl ValueStack {
     /// The host address of the first word.
     #[inline(always)]
-    pub(super) fn addr(&self) -> u64 {
+    pub(super) fn addr(&self) -> HostAddr {
         self.words
     }
 
@@ -200,7 +201,7 @@ impl ValueStack {
         }
 
         let len = wanted.next_multiple_of(step).min(self.reserved);
-        let from = self.words as usize + self.len * 8;
+        let from = self.words.0 as usize + self.len * 8;
 
         if !host_pages::commit(from, (len - self.len) * 8, Access::ReadWrite) {
             return false;

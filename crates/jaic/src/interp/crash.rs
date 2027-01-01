@@ -275,7 +275,9 @@ fn write_report(current: Current, what: &str, out: &mut Report<8192>) {
 /// The address to name for a fault at host address `host`: the program's own address when the
 /// call in progress is a narrow program's and `host` is in its address space.
 fn reported(host: usize) -> usize {
-    current().addresses.reported(host as u64) as usize
+    current()
+        .addresses
+        .reported(crate::program_memory::HostAddr(host as u64)) as usize
 }
 
 /// Report the fault if a foreign call is in progress; false when it is not ours.

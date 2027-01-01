@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use super::{Call, Interp, Res, TrapKind};
+use crate::program_memory::HostAddr;
 
 /// A source position: file, line, column.
 pub(super) type Loc = (u32, u32, u32);
@@ -77,7 +78,7 @@ pub(super) struct DebugState {
     run: u64,
     /// Where each active frame lives: the base address of `Interp::calls[i]`'s frame, noted at
     /// the frame's statements (a frame that has run none has no variables to show yet).
-    bases: Vec<u64>,
+    bases: Vec<HostAddr>,
     /// Runs the compiler parked, outermost first.
     pub(super) parked: Vec<Parked>,
     /// The thread that asked for the step under way.
@@ -144,8 +145,8 @@ impl DebugState {
     }
 
     /// The base address of frame `i`, when it is known.
-    pub(super) fn base_of(&self, i: usize) -> Option<u64> {
-        self.bases.get(i).copied().filter(|&b| b != 0)
+    pub(super) fn base_of(&self, i: usize) -> Option<HostAddr> {
+        self.bases.get(i).copied().filter(|&b| b != HostAddr(0))
     }
 
     pub(super) fn handle(&mut self, handle: Handle) -> i64 {
@@ -193,7 +194,7 @@ impl Interp {
         program: &Program,
         loc: (u32, u32, u32),
         first: bool,
-        stack_base: u64,
+        stack_base: HostAddr,
     ) -> Res<()> {
         self.loc = Some(loc);
 
@@ -206,7 +207,7 @@ impl Interp {
         state.trap_reported = false;
 
         if state.bases.len() < depth {
-            state.bases.resize(depth, 0);
+            state.bases.resize(depth, HostAddr(0));
         }
 
         // Frames above this one have returned.

@@ -43,6 +43,8 @@ impl WinError {
     pub(super) const PATH_NOT_FOUND: WinError = WinError(3);
     #[cfg(windows)]
     pub(super) const PIPE_CONNECTED: WinError = WinError(535);
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) const TIMEOUT: WinError = WinError(1460);
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) const TOO_MANY_POSTS: WinError = WinError(298);
 }

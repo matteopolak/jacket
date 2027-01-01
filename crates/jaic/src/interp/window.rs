@@ -326,7 +326,7 @@ mod tests {
 
             // The block is committed and ours.
             memory.store(Ty::I8, host, 1);
-            memory.store(Ty::I8, host + size as u64 - 1, 2);
+            memory.store(Ty::I8, host + (size as u64 - 1), 2);
         }
     }
 }

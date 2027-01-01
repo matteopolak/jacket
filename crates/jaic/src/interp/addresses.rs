@@ -25,6 +25,8 @@ pub(crate) struct AddressMap {
     first: u64,
 }
 
+pub(crate) use crate::program_memory::HostAddr;
+
 impl AddressMap {
     /// Program addresses are host addresses.
     pub(crate) const HOST: AddressMap = AddressMap {
@@ -61,19 +63,20 @@ impl AddressMap {
 
     /// The host address of program address `addr`.
     #[inline(always)]
-    pub(crate) fn host(self, addr: u64) -> u64 {
-        addr.wrapping_add(self.base)
+    pub(crate) fn host(self, addr: u64) -> HostAddr {
+        HostAddr(addr.wrapping_add(self.base))
     }
 
     /// The program address of host address `host`, the inverse of `host`.
     #[inline(always)]
-    pub(crate) fn program(self, host: u64) -> u64 {
-        host.wrapping_sub(self.base) & self.mask
+    pub(crate) fn program(self, host: HostAddr) -> u64 {
+        host.0.wrapping_sub(self.base) & self.mask
     }
 
     /// The address to name for a fault the host reports at `host`: the program's address when
     /// `host` is in its address space, else `host` itself (memory outside the program).
-    pub(crate) fn reported(self, host: u64) -> u64 {
+    pub(crate) fn reported(self, host: HostAddr) -> u64 {
+        let host = host.0;
         let offset = host.wrapping_sub(self.base);
 
         if offset <= self.mask {
@@ -125,8 +128,8 @@ mod tests {
     fn host_addresses_map_to_themselves() {
         let map = AddressMap::HOST;
 
-        assert_eq!(map.host(0x1234), 0x1234);
-        assert_eq!(map.program(0x1234), 0x1234);
+        assert_eq!(map.host(0x1234), HostAddr(0x1234));
+        assert_eq!(map.program(HostAddr(0x1234)), 0x1234);
         assert_eq!(map.offset(u64::MAX - 15, 32), 16);
         assert_eq!(map.int_ty(Ty::Ptr), Ty::I64);
         assert!(map.never_wraps(i64::MIN) && map.never_wraps(i64::MAX));
@@ -138,11 +141,11 @@ mod tests {
 
         assert_eq!(map.offset(0xFFFF_FFF0, 0x20), 0x10);
         assert_eq!(map.offset(0x10, (-32i64) as u64), 0xFFFF_FFF0);
-        assert_eq!(map.host(0x8000_0000), 0x7000_8000_0000);
-        assert_eq!(map.program(0x7000_8000_0000), 0x8000_0000);
-        assert_eq!(map.reported(0x7000_8000_0000), 0x8000_0000);
+        assert_eq!(map.host(0x8000_0000), HostAddr(0x7000_8000_0000));
+        assert_eq!(map.program(HostAddr(0x7000_8000_0000)), 0x8000_0000);
+        assert_eq!(map.reported(HostAddr(0x7000_8000_0000)), 0x8000_0000);
         assert_eq!(
-            map.reported(0x10),
+            map.reported(HostAddr(0x10)),
             0x10,
             "outside the window the host address stays"
         );

@@ -407,7 +407,11 @@ impl Interp {
         // The region is the guard, the native stack and, above them, the value stack.
         let low = native.base as u64;
         let top = low + (GUARD + NATIVE_STACK) as u64;
-        let value_stack = ValueStack::borrowed(top, INITIAL_VALUE / 8, VALUE_STACK / 8);
+        let value_stack = ValueStack::borrowed(
+            crate::program_memory::HostAddr(top),
+            INITIAL_VALUE / 8,
+            VALUE_STACK / 8,
+        );
         let mut rec = Box::new(FiberRec {
             ctx: Context::default(),
             exec: Some(ExecState {
@@ -681,6 +685,7 @@ extern "C" fn fiber_main(rec: u64) -> ! {
 ))]
 mod tests {
     use super::*;
+    use crate::program_memory::HostAddr;
 
     /// A fiber's region commits only part of its native stack on Windows, so a thousand fibers do
     /// not need a thousand full stacks of commit charge; `grow` commits the rest as calls go deeper,
@@ -724,7 +729,7 @@ mod tests {
         let base = host_pages::reserve(BYTES).unwrap();
 
         assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
-        let mut stack = ValueStack::borrowed(base as u64, (16 << 10) / 8, BYTES / 8);
+        let mut stack = ValueStack::borrowed(HostAddr(base as u64), (16 << 10) / 8, BYTES / 8);
 
         assert!(stack.grow_to(40 << 10, (16 << 10) / 8));
         assert_eq!(stack.len() * 8, 48 << 10);
@@ -749,14 +754,14 @@ mod tests {
         assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
         let mut interp = Interp::native(crate::layout::DataLayout::host());
 
-        interp.stack = ValueStack::borrowed(base as u64, (16 << 10) / 8, BYTES / 8);
+        interp.stack = ValueStack::borrowed(HostAddr(base as u64), (16 << 10) / 8, BYTES / 8);
         interp.sp = 64;
         let checks = interp.frame_checks();
 
         assert!(interp.stack.grow_to(20 << 10, (16 << 10) / 8));
         interp.assert_frame_checks(&checks);
-        assert!(interp.dead_stack((base + BYTES - 8) as u64));
-        assert!(!interp.dead_stack((base + BYTES) as u64));
+        assert!(interp.dead_stack(HostAddr((base + BYTES - 8) as u64)));
+        assert!(!interp.dead_stack(HostAddr((base + BYTES) as u64)));
         interp.stack = ValueStack::default();
         host_pages::release(base, BYTES);
     }

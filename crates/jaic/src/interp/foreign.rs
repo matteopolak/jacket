@@ -1023,7 +1023,7 @@ mod native_handoff_tests {
             .call_native(
                 &Program::default(),
                 replace_word as *const () as usize as u64,
-                &[word],
+                &[word.0],
                 &signature(vec![ir::Ty::Ptr], vec![ir::Ty::I64]),
                 Some("parked_argument_test"),
                 NativeScheduling::Blocking,

@@ -21,11 +21,11 @@ impl Errno {
     pub(super) const AGAIN: Errno = Errno(11);
     pub(super) const BADF: Errno = Errno(9);
     pub(super) const BUSY: Errno = Errno(16);
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     pub(super) const CHILD: Errno = Errno(10);
     pub(super) const CONNRESET: Errno = Errno(104);
     pub(super) const EXIST: Errno = Errno(17);
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     pub(super) const INTR: Errno = Errno(4);
     pub(super) const INVAL: Errno = Errno(22);
     pub(super) const IO: Errno = Errno(5);
@@ -43,7 +43,7 @@ impl Errno {
     pub(super) const RANGE: Errno = Errno(34);
     #[cfg(windows)]
     pub(super) const ROFS: Errno = Errno(30);
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     pub(super) const SRCH: Errno = Errno(3);
     pub(super) const TIMEDOUT: Errno = Errno(110);
     #[cfg(windows)]
