@@ -79,12 +79,8 @@ impl WindowsBackend for NativeBackend {
         &mut self.files
     }
 
-    fn variable(&mut self, name: &str) -> Option<String> {
-        #[cfg(unix)]
-        return super::windows_system::environment(name);
-        // Windows compiles its own programs natively: this backend is not asked there.
-        #[cfg(not(unix))]
-        jacket_config::env::for_program(name)
+    fn variable(&mut self, name: &str) -> Option<Vec<u8>> {
+        jacket_config::env::for_program_bytes(name)
     }
 
     fn random(&mut self, len: usize) -> Option<Vec<u8>> {

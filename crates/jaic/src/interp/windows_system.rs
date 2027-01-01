@@ -93,16 +93,6 @@ fn kept<T: Ord>(strings: &Mutex<BTreeSet<&'static [T]>>, value: Vec<T>) -> u64 {
     new.as_ptr() as u64
 }
 
-/// The compiler's environment, `None` for a variable it does not have.
-pub(super) fn environment(name: &str) -> Option<String> {
-    // `std::env` refuses these rather than saying the variable is missing.
-    if name.is_empty() || name.contains(['=', '\0']) {
-        return None;
-    }
-
-    jacket_config::env::for_program(name)
-}
-
 /// `getenv`, or `_wgetenv` when `utf16`: null for a missing variable.
 fn variable(name: u64, utf16: bool) -> u64 {
     static NARROW: Mutex<BTreeSet<&'static [u8]>> = Mutex::new(BTreeSet::new());
@@ -113,14 +103,16 @@ fn variable(name: u64, utf16: bool) -> u64 {
     } else {
         String::from_utf8_lossy(&narrow(name)).into_owned()
     };
-    let Some(value) = environment(&name) else {
+    let Some(value) = jacket_config::env::for_program_bytes(&name) else {
         return 0;
     };
 
     if utf16 {
-        kept(&WIDE, value.encode_utf16().chain([0]).collect())
+        let text = String::from_utf8_lossy(&value);
+
+        kept(&WIDE, text.encode_utf16().chain([0]).collect())
     } else {
-        kept(&NARROW, value.bytes().chain([0]).collect())
+        kept(&NARROW, value.into_iter().chain([0]).collect())
     }
 }
 

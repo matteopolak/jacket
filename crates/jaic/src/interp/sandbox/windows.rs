@@ -52,7 +52,7 @@ impl WindowsBackend for SandboxHost {
         &mut self.files
     }
 
-    fn variable(&mut self, name: &str) -> Option<String> {
+    fn variable(&mut self, name: &str) -> Option<Vec<u8>> {
         self.environment_value(name)
     }
 

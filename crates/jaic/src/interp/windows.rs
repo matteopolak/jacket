@@ -29,7 +29,7 @@ pub(super) trait WindowsBackend {
     fn clock(&mut self) -> &mut impl Clock;
 
     /// The program's environment variable `name`.
-    fn variable(&mut self, name: &str) -> Option<String>;
+    fn variable(&mut self, name: &str) -> Option<Vec<u8>>;
 
     /// `len` bytes from a secure random source, when this backend has one.
     fn random(&mut self, len: usize) -> Option<Vec<u8>>;
@@ -502,11 +502,15 @@ impl WindowsCalls {
                 let name = String::from_utf8_lossy(&name);
                 let value = backend.variable(name.trim_end_matches('\0'));
 
-                self.put_variable(value.map(String::into_bytes), arg(1), arg(2), 1)
+                self.put_variable(value, arg(1), arg(2), 1)
             }
             WinFn::GetEnvironmentVariableW => {
                 let value = backend.variable(&wide_string(arg(0)));
-                let units = value.map(|v| v.encode_utf16().flat_map(u16::to_le_bytes).collect());
+                let units = value.map(|v| {
+                    let text = String::from_utf8_lossy(&v);
+
+                    text.encode_utf16().flat_map(u16::to_le_bytes).collect()
+                });
 
                 self.put_variable(units, arg(1), arg(2), 2)
             }

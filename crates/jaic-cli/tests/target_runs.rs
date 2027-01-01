@@ -109,6 +109,19 @@ mod posix {
     }
 
     #[test]
+    fn a_windows_targets_environment() {
+        use std::os::unix::ffi::OsStrExt;
+
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/target-runs/windows-environment.jai");
+
+        run(test_support::jaic!()
+            .arg(fixture)
+            .args(["-check", "-os", "windows"])
+            .env("JACKET_BYTES", std::ffi::OsStr::from_bytes(b"a\xff")));
+    }
+
+    #[test]
     fn a_windows_target_on_another_host() {
         for fixture in ["files.jai", "threads.jai"] {
             run_for(fixture, &["windows"]);

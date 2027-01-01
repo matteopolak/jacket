@@ -126,7 +126,7 @@ pub struct SandboxHost {
     /// `services`, `real_environment` and `run_processes` as they were, while confined.
     confined: Option<Outside>,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
-    environment_texts: HashMap<(String, String), u64>,
+    environment_texts: HashMap<(String, Vec<u8>), u64>,
     /// When the wall-clock limit started and how long it is (`stop_after`).
     time_limit: Option<(crate::platform::Stopwatch, std::time::Duration)>,
     /// The limit passed: every interpreter on this host stops (`Host::stop_requested`).

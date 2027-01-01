@@ -90,13 +90,13 @@ impl SandboxHost {
     /// `getenv`: unset unless the embedder allows the real environment (read-only, so asking
     /// twice gives the same answer while the variable is unchanged).
     /// The value the program sees for the environment variable `name`.
-    pub(super) fn environment_value(&mut self, name: &str) -> Option<String> {
+    pub(super) fn environment_value(&mut self, name: &str) -> Option<Vec<u8>> {
         if let Some(value) = self.extra_environment.get(name) {
-            return Some(value.clone());
+            return Some(value.clone().into_bytes());
         }
 
         if self.real_environment {
-            return jacket_config::env::for_program(name);
+            return jacket_config::env::for_program_bytes(name);
         }
 
         self.effects.environment += 1;
@@ -117,7 +117,7 @@ impl SandboxHost {
         let text = self.alloc(key.1.len() + 1);
 
         if text != 0 {
-            super::write_bytes(text, key.1.as_bytes());
+            super::write_bytes(text, &key.1);
             self.environment_texts.insert(key, text);
         }
 

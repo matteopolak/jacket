@@ -918,6 +918,12 @@ pub fn for_program(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
+/// [`for_program`] as the bytes the C library gives, whether or not they are UTF-8; `None` for
+/// a name no variable can have.
+pub fn for_program_bytes(name: &str) -> Option<Vec<u8>> {
+    std::env::var_os(name).map(std::ffi::OsString::into_encoded_bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
