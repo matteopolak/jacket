@@ -110,7 +110,16 @@ impl Convert<'_, '_> {
                 let label = (!label.is_empty()).then(|| self.name(&label));
                 let bind_label = self.flag(at, SyntaxKey::BindLabel)?;
                 let backtick_label = self.flag(at, SyntaxKey::BacktickLabel)?;
-                let cond = self.child(at, ty, "condition")?;
+                // The condition of `while name := cond` is the declaration of `name`.
+                let cond = if bind_label {
+                    let declaration = self.ptr(at, ty, "condition")?;
+
+                    self.node(declaration, |c, _, ty| {
+                        c.child(declaration, ty, "expression")
+                    })?
+                } else {
+                    self.child(at, ty, "condition")?
+                };
 
                 StmtKind::While(Box::new(WhileStmt {
                     label,

@@ -127,6 +127,20 @@ impl Exporter<'_> {
         id
     }
 
+    /// The declaration of the name a `while name := cond` binds to its condition.
+    fn bound_condition(&mut self, name: ast::Ident, condition: i64) -> i64 {
+        let ty = match self.r.field(condition, "type") {
+            Some(FieldRef::Ref(ty)) => ty,
+            _ => 0,
+        };
+        let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, name.span);
+
+        rec.str("name", name.name.as_str().as_bytes())
+            .ptr("type", ty)
+            .ptr("expression", condition);
+        self.add(rec)
+    }
+
     /// A `push_context,defer_pop` statement; its block holds `rest`, the statements of the
     /// scope after it, which the caller then leaves out of its own list.
     fn push_context_defer(
@@ -326,8 +340,19 @@ impl Exporter<'_> {
                     bind_label,
                     backtick_label,
                 } = &**boxed;
-                let cond = self.expr(cond);
+                let mut cond = self.expr(cond);
+                let locals = self.locals.len();
+
+                // `while name := cond`: the condition is a declaration of `name`, which the
+                // body sees.
+                if let Some(label) = label.filter(|_| *bind_label) {
+                    cond = self.bound_condition(label, cond);
+                    self.locals.push((label.name, cond));
+                }
+
                 let block = self.stmt_block(body);
+
+                self.locals.truncate(locals);
                 let mut rec = self.node(RecordTag::CodeWhile, node::WHILE, span);
 
                 rec.ptr("condition", cond).ptr("block", block);

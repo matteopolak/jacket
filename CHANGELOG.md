@@ -72,6 +72,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - Metaprograms see each polymorphic instance's own local types. (#127, @max3a3)
 - Metaprograms find the declaration of member names and `it`, and type `array.count`.
 - A struct's listed members honour `using,only`, `using,except` and `using,map`.
+- A `while name := value` loop's tree declares `name`, as its condition.
 - `num_items_waiting_to_typecheck` counts what still waits, and a declaration that waited is reported.
 - An argument every overload rejects for the same parameter type is named, with both types.
 

@@ -730,13 +730,16 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             Basic.append(builder, "while ");
             label := syntax_string(node, .LABEL);
             if label.count {
-                if !syntax_int(node, .BIND_LABEL) Basic.append(builder, ":");
+                bound := syntax_int(node, .BIND_LABEL);
+
+                if !bound Basic.append(builder, ":");
                 if syntax_int(node, .BACKTICK_LABEL) Basic.append(builder, "`");
 
-                Basic.append(builder, label);
-                if syntax_int(node, .BIND_LABEL) Basic.append(builder, " :=");
-
-                Basic.append(builder, " ");
+                // A bound name is written by its declaration, which is the condition.
+                if !bound {
+                    Basic.append(builder, label);
+                    Basic.append(builder, " ");
+                }
             }
 
             if !print_node(builder, n.condition, true, bodies, next) return false;
