@@ -545,6 +545,26 @@ impl Checker<'_> {
         }
     }
 
+    /// `type_info` says what was written.
+    fn infos(&mut self, program: &Program, stdout: &str) {
+        for wanted in &program.infos {
+            let name = wanted.split(' ').take(2).collect::<Vec<_>>().join(" ");
+            let got = stdout
+                .lines()
+                .find(|l| l.split(' ').take(2).collect::<Vec<_>>().join(" ") == name)
+                .unwrap_or("nothing");
+
+            if got != wanted {
+                let program = self.program;
+                self.out.add("type_info.struct", || {
+                    format!(
+                        "type_info.struct: expected {wanted:?}, `type_info` says {got:?}\n{program}"
+                    )
+                });
+            }
+        }
+    }
+
     /// Count `node` and what it holds as reported.
     fn skip(&mut self, node: Id) {
         self.seen.insert(node);
@@ -608,6 +628,7 @@ pub fn compare(program: &Program, export: &Export, stdout: &str, listing: &str) 
 
     checker.program(program, stdout);
     checker.run(program, stdout);
+    checker.infos(program, stdout);
     checker.unreported();
     checker.out
 }

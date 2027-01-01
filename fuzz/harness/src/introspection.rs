@@ -31,6 +31,7 @@ pub mod coverage;
 pub mod export;
 pub mod generate;
 pub mod model;
+pub mod order;
 pub mod printback;
 pub mod tree;
 pub mod whole;
@@ -1156,6 +1157,7 @@ pub fn check_generated(data: &[u8]) -> check::Differences {
     );
     let mut differences = check::compare(&program, &export, &ran.stdout, &listing);
     whole::check(&export, &listing, &mut differences);
-    printback::check(files, &ran.stdout, &mut differences);
+    printback::check(files, &program.procedures, &ran.stdout, &mut differences);
+    order::check(&export, files, &generate::reordered(data), &mut differences);
     differences
 }

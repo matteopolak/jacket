@@ -1,5 +1,8 @@
 //! Print every declaration the compiler reports back to source with the stdlib's `Program_Print`,
-//! and run what comes out: it should print what the program prints.
+//! and run what comes out: it should print what the program prints. A procedure printed from a
+//! message and from `compiler_get_nodes(code_of(...))` should read the same.
+
+use std::collections::BTreeMap;
 
 use super::check::{Differences, listing};
 use super::export::{Files, run};
@@ -38,6 +41,7 @@ const PRINTER: &str = r##"#import "Basic";
                 declaration := it.expression;
 
                 if !(declaration.flags & .IS_GLOBAL) continue;
+                if declaration.name == "show_code" continue;
                 if !declaration.enclosing_load continue;
 
                 if contains(declaration.enclosing_load.fully_pathed_filename, "program/") {
@@ -51,6 +55,14 @@ const PRINTER: &str = r##"#import "Basic";
     }
 
     for declaration: globals {
+        expression := declaration.expression;
+
+        if expression && expression.kind == .PROCEDURE_HEADER {
+            view: String_Builder;
+            print_expression(*view, expression);
+            print("VIEW message %\n%\nEND\n", declaration.name, builder_to_string(*view));
+        }
+
         builder: String_Builder;
 
         if print_declaration(*builder, declaration) {
@@ -66,12 +78,59 @@ const PRINTER: &str = r##"#import "Basic";
 main :: () {}
 "##;
 
+/// Added to the program: prints what `code_of` says of the procedures in `names`.
+fn code_views(names: &[String]) -> String {
+    let calls: String = names
+        .iter()
+        .map(|name| format!("    show_code(code_of({name}), \"{name}\");\n"))
+        .collect();
+
+    format!(
+        "#import \"Compiler\";
+#import \"Program_Print\";
+show_code :: (code: Code, name: string) {{
+    view: String_Builder;
+    print_expression(*view, compiler_get_nodes(code));
+    print(\"VIEW code_of %\\n%\\nEND\\n\", name, builder_to_string(*view));
+}}
+#run {{
+{calls}}}
+"
+    )
+}
+
+/// What each source says of each procedure.
+type Views = BTreeMap<(String, String), String>;
+
+/// Take the views out of `printed`, leaving the declarations.
+fn split_views(printed: &str) -> (String, Views) {
+    let mut source = String::new();
+    let mut views = Views::new();
+    let mut lines = printed.lines();
+
+    while let Some(line) = lines.next() {
+        let Some(header) = line.strip_prefix("VIEW ") else {
+            source.push_str(line);
+            source.push('\n');
+            continue;
+        };
+        let (from, name) = header.split_once(' ').unwrap_or((header, ""));
+        let text: Vec<&str> = lines.by_ref().take_while(|l| *l != "END").collect();
+        views.insert((name.to_string(), from.to_string()), text.join("\n"));
+    }
+
+    (source, views)
+}
+
 /// The declarations of `files` as the printer writes them.
-fn print_back(files: &Files) -> Result<String, String> {
+fn print_back(files: &Files, names: &[String]) -> Result<String, String> {
     let mut all: Files = files
         .iter()
         .map(|(name, text)| (format!("program/{name}"), text.clone()))
         .collect();
+    all.entry("program/main.jai".into())
+        .or_default()
+        .push_str(&code_views(names));
     all.insert("main.jai".into(), PRINTER.to_string());
 
     let printed = run(&all);
@@ -84,9 +143,9 @@ fn print_back(files: &Files) -> Result<String, String> {
 }
 
 /// Compare a program that ran and printed `stdout` with its printed form.
-pub fn check(files: &Files, stdout: &str, out: &mut Differences) {
+pub fn check(files: &Files, names: &[String], stdout: &str, out: &mut Differences) {
     let program = listing(files);
-    let printed = match print_back(files) {
+    let printed = match print_back(files, names) {
         Ok(printed) => printed,
         Err(error) => {
             out.add("print_back.failed", || {
@@ -95,6 +154,23 @@ pub fn check(files: &Files, stdout: &str, out: &mut Differences) {
             return;
         }
     };
+    let (printed, views) = split_views(&printed);
+
+    for name in names {
+        let view = |from: &str| views.get(&(name.clone(), from.to_string()));
+        let (message, code) = (view("message"), view("code_of"));
+
+        if message != code {
+            out.add("views.code_of", || {
+                format!(
+                    "views.code_of: the procedure `{name}` reads\n{}\nin the message and\n{}\nfrom `code_of`\n{program}",
+                    message.map_or("nothing", String::as_str),
+                    code.map_or("nothing", String::as_str)
+                )
+            });
+        }
+    }
+
     let again = Files::from([(
         "main.jai".to_string(),
         format!("#import \"Basic\";\n{printed}"),

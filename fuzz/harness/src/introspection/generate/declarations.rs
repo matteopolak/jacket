@@ -34,6 +34,9 @@ impl Gen<'_> {
         let name = format!("S{index}");
         let mut members = Vec::new();
         let mut decls = Vec::new();
+        // What `type_info` should say: the members, their notes, then the struct's.
+        let mut info = format!("I {name}");
+        let mut member_notes = String::new();
         let mut inner: Vec<Part> = vec!["struct {\n".into()];
 
         if let Some(base) = base {
@@ -41,6 +44,7 @@ impl Gen<'_> {
             let node = self.declaration("base", &ty, true, None, false);
             self.tree.field(node, "flags", Expect::Int(0));
             decls.push(node);
+            info.push_str(" base:STRUCT");
             inner.extend(["    using ".into(), node.into(), ";\n".into()]);
         }
 
@@ -51,6 +55,18 @@ impl Gen<'_> {
             let node = self.declaration(&member, &ty, true, value, false);
             self.tree.field(node, "flags", Expect::Int(0));
             let note = self.notes(node);
+            let kind = match ty {
+                Ty::Int => "INTEGER",
+                Ty::Float => "FLOAT",
+                Ty::Bool => "BOOL",
+                _ => "STRING",
+            };
+            info.push_str(&format!(" {member}:{kind}"));
+
+            if let Some(note) = note {
+                member_notes.push_str(&format!(" {member}{}", self.tree.text(note)));
+            }
+
             members.push((member, ty, node));
             decls.push(node);
             inner.extend(["    ".into(), node.into(), ";".into()]);
@@ -86,6 +102,14 @@ impl Gen<'_> {
         if note.is_some() {
             self.tree.field(decl, "notes", Expect::Skip);
         }
+
+        info.push_str(&member_notes);
+
+        if let Some(note) = note {
+            info.push_str(&format!(" {}", self.tree.text(note)));
+        }
+
+        self.infos.push(info);
 
         if let Some(base) = base {
             members.extend(self.structs[base].members.clone());
@@ -524,7 +548,11 @@ impl Gen<'_> {
 
     pub(super) fn main(&mut self) {
         let mut vars = Vec::new();
-        let body = self.block(&mut vars, None, None, 1);
+        let shown = self
+            .tree
+            .add("Code_Procedure_Call", vec!["show_all()".into()]);
+        self.tree.nodes[shown].opaque = true;
+        let body = self.block(&mut vars, Some(shown), None, 1);
         let header = self.tree.add(
             "Code_Procedure_Header",
             vec!["main :: () ".into(), body.into()],
