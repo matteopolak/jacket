@@ -219,7 +219,7 @@ impl Exporter<'_> {
                     ast::ExprKind::Enum(lit) if d.kind == ast::DeclKind::Const => {
                         let defined = self.constant_type(name);
 
-                        self.enum_lit(lit, defined, v.span)
+                        self.enum_lit(lit, defined)
                     }
                     _ => self.expr(v),
                 },
@@ -377,7 +377,7 @@ impl Exporter<'_> {
             } => {
                 let expression = match d.value.get().map(|v| &v.kind) {
                     Some(ast::ExprKind::Struct(lit)) => Some(self.struct_lit(lit, Some(*t), name)),
-                    Some(ast::ExprKind::Enum(lit)) => Some(self.enum_lit(lit, Some(*t), span)),
+                    Some(ast::ExprKind::Enum(lit)) => Some(self.enum_lit(lit, Some(*t))),
                     _ => None,
                 };
                 (Some(*ty), expression)
@@ -459,12 +459,9 @@ impl Exporter<'_> {
     }
 
     /// An enum literal; `external_type` is its type when the declaration resolved to one.
-    pub(super) fn enum_lit(
-        &mut self,
-        lit: &ast::EnumLit,
-        defined: Option<TypeId>,
-        span: Span,
-    ) -> i64 {
+    pub(super) fn enum_lit(&mut self, lit: &ast::EnumLit, defined: Option<TypeId>) -> i64 {
+        // From the word `enum` to after its `}`, wherever the literal is written.
+        let span = lit.span;
         let notes = if self.follows("Code_Enum", "notes") {
             self.notes(&lit.notes.iter().collect::<Vec<_>>())
         } else {

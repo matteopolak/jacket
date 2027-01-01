@@ -9,6 +9,7 @@
 #load "support/introspection.jai";
 
 SOURCE :: #string JAI
+E :: enum u8 { A; B :: 5; } @e
 main :: () {
     s := "é"; x := 1;
     y := (x + 2) * 3;
@@ -70,7 +71,7 @@ check :: () {
     // `é` is two bytes: the declaration after it starts at column 16.
     x := local_named(body, "x");
 
-    assert(x.l0 == 2 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
+    assert(x.l0 == 3 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
     assert(written(x) == "x := 1", "`x` is `%`", written(x));
 
     flagged := 0;
@@ -97,6 +98,11 @@ check :: () {
 
     // A statement leaves out its `;`.
     check_statements(body);
+
+    // An enum runs from the word `enum` to after its `}`, as a struct does from `struct`.
+    enumeration := declaration_named(program, "E").expression;
+
+    assert(written(enumeration) == "enum u8 { A; B :: 5; }", "the enum is `%`", written(enumeration));
 }
 
 #run check();

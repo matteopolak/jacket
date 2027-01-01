@@ -14,6 +14,7 @@ What the fields of a syntax node hold where no public source says. These are `ja
 
 - A node's range leaves out the parentheses written around it. The expression around it covers them, so `(a + 2) * (a - 3)` runs from the first `(` to the last `)`, and its operands are `a + 2` and `a - 3`.
 - A statement's range leaves out its `;`, for every kind of statement.
+- An enum node starts at the word `enum`, as a struct node starts at `struct`, and ends after its `}`. Notes written after it are outside the range.
 
 ## Empty code and blocks
 

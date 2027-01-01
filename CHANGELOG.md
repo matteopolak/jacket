@@ -89,6 +89,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - Metaprograms see each polymorphic instance's own local types. (#127, @max3a3)
 - A metaprogram sees an expression's range cover the parentheses around its operands.
 - A metaprogram sees no statement's range include its `;`.
+- A metaprogram sees an enum's range start at `enum`, not at the declaration's name.
 - Metaprograms find the declaration of member names and `it`, and type `array.count`.
 - A struct's listed members honour `using,only`, `using,except` and `using,map`.
 - A `while name := value` loop's tree declares `name`, as its condition.
