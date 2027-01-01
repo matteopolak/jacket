@@ -108,6 +108,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`Json`](extensions/json.md): `to_json` and `from_json` generated from your types.
 - [`Toml`](extensions/toml.md) and [typed TOML](extensions/toml-typed.md): TOML 1.1 reading and writing.
 - [`Csv`](extensions/csv.md): streaming records and typed rows.
+- [`Reflect`](extensions/reflect.md): notes read into structs.
 - [`Protobuf`](extensions/protobuf.md): types and codecs generated from a `.proto` schema.
 - [`Archive`](extensions/archive.md): bounded ZIP and TAR with safe extraction.
 - [`Deflate`](extensions/deflate.md): DEFLATE, zlib and gzip.
