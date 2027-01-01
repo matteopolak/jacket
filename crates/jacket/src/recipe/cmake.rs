@@ -64,7 +64,7 @@ fn quoted(path: &Path) -> String {
 }
 
 /// The project that builds `cmake`'s two targets of the source, with the C files `sources` in
-/// both and `script` included after them. With a `dll` name, for Windows, the shared library is built
+/// both, `prelude` included before the source and `script` after it. With a `dll` name, for Windows, the shared library is built
 /// under it: a DLL is loaded by the name it was linked with, so a library that needs this one finds
 /// it only if the copy in the module has that name. It sees the source as `JACKET_SOURCE` and each of the
 /// recipe's `[sources]` as `JACKET_SOURCE_<name>`.
@@ -72,6 +72,7 @@ fn project(
     cmake: &CMake,
     source: &Fetched,
     sources: &[PathBuf],
+    prelude: Option<&Path>,
     script: Option<&Path>,
     dll: Option<&str>,
 ) -> String {
@@ -90,6 +91,10 @@ fn project(
 
     for (name, other) in &source.others {
         let _ = writeln!(text, "set(JACKET_SOURCE_{name} \"{}\")", quoted(other));
+    }
+
+    if let Some(prelude) = prelude {
+        let _ = writeln!(text, "include(\"{}\")", quoted(prelude));
     }
 
     let _ = writeln!(text, "add_subdirectory(\"{}\" library)", quoted(tree));
@@ -254,11 +259,19 @@ fn build_in(job: &Job, work: &Path) -> Result<(), String> {
     let builddir = work.join("build");
 
     create(&builddir)?;
+    let prelude = cmake.prelude.as_ref().map(|name| folder.join(name));
     let script = cmake.script.as_ref().map(|name| folder.join(name));
     let file = work.join("CMakeLists.txt");
 
     let dll = (system == System::Windows).then(|| format!("lib{}", resolved.name));
-    let text = project(cmake, source, sources, script.as_deref(), dll.as_deref());
+    let text = project(
+        cmake,
+        source,
+        sources,
+        prelude.as_deref(),
+        script.as_deref(),
+        dll.as_deref(),
+    );
 
     std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
 
@@ -356,6 +369,7 @@ mod tests {
             static_target: "X-static".into(),
             shared_target: "X-shared".into(),
             options: Vec::new(),
+            prelude: None,
             script: None,
         };
         let text = project(
@@ -367,12 +381,14 @@ mod tests {
                 crates: None,
             },
             &[PathBuf::from("/m/extra.c")],
+            Some(Path::new("/m/before.cmake")),
             Some(Path::new("/m/x.cmake")),
             Some("libx"),
         );
 
         for expected in [
-            "add_subdirectory(\"C:/src/x\" library)",
+            // The prelude is read before the source, whose `find_package` calls it can answer.
+            "include(\"/m/before.cmake\")\nadd_subdirectory(\"C:/src/x\" library)",
             "set(JACKET_SOURCE_headers \"/h\")",
             "target_sources(X-static PRIVATE \"/m/extra.c\")",
             "target_sources(X-shared PRIVATE \"/m/extra.c\")",

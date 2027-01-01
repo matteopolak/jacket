@@ -47,7 +47,7 @@ use std::path::Path;
 pub use build::{Built, KeyInputs, Needed, Tools};
 pub(crate) use build::{find_libclang, holds};
 pub use fetch::{Cache, Fetched};
-use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
+use format::{Bindings, Build, CMake, Extra, Pin, Source, SourceKind};
 use jacket_config::version::{Range, Scheme, Version, parse_range, parse_tag};
 pub use needs::{Chosen, order};
 use serde::{Deserialize, Serialize};
@@ -595,10 +595,9 @@ impl Recipe {
             .iter()
             .map(|name| beside(name))
             .collect::<Result<_, _>>()?;
-        let script = build.cmake.as_ref().and_then(|c| c.script.as_deref());
         let files = build
             .beside()
-            .chain(script)
+            .chain(build.cmake.iter().flat_map(CMake::beside))
             .map(beside)
             .collect::<Result<_, _>>()?;
         let patches = source
@@ -771,7 +770,6 @@ impl Recipe {
             );
         }
 
-        let script = build.cmake.as_ref().and_then(|c| c.script.as_deref());
         let headers = bindings.system_headers.as_ref().map(|h| h.file.as_str());
 
         for wanted in bindings
@@ -780,7 +778,7 @@ impl Recipe {
             .chain(&source.patches)
             .map(String::as_str)
             .chain(build.beside())
-            .chain(script)
+            .chain(build.cmake.iter().flat_map(CMake::beside))
             .chain(headers)
         {
             self.beside(wanted)?;

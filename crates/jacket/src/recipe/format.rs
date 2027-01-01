@@ -166,8 +166,17 @@ pub struct CMake {
     pub shared_target: String,
     /// Arguments of the configure step.
     pub options: Vec<String>,
+    /// A `CMake` file beside the recipe, included before the source's own, for what its configure step looks for.
+    pub prelude: Option<String>,
     /// A `CMake` file beside the recipe, included after the source's targets.
     pub script: Option<String>,
+}
+
+impl CMake {
+    /// The files beside the recipe that the build includes.
+    pub fn beside(&self) -> impl Iterator<Item = &str> {
+        self.prelude.iter().chain(&self.script).map(String::as_str)
+    }
 }
 
 /// `bindings.system-headers`: what the library's headers include of the target's system, written
