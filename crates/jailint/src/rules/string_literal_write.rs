@@ -9,11 +9,13 @@
 //! local is declared from a literal (`s := "abc";`, `s: string = "abc";`) and written to by a later statement of the
 //! same statement list, with nothing in between that could have given it another value: any
 //! assignment to it, its address taken, or another declaration of the name, however deeply
-//! nested, ends the check. Writes inside nested blocks and macros are not reported.
+//! nested, ends the check, and so does code the rule cannot read: `#insert`, `using` and macro calls.
+//! Writes inside nested blocks and macros are not reported.
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::intern::Sym;
 
+use super::frees::opaque;
 use super::{statement_lists, suggesting};
 use crate::syntax::{Cx, root_ident};
 use crate::{Edit, Finding};
@@ -70,7 +72,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     }
                 }
 
-                literals.retain(|(name, _)| !changes(s, *name));
+                literals.retain(|(name, _)| !opaque(cx, s) && !changes(s, *name));
 
                 if let S::Decl(d) = &s.kind
                     && let [name] = d.names.as_slice()

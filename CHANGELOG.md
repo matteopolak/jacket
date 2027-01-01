@@ -65,6 +65,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Tools and editors
 
+- `jailint` no longer reports a literal write after `#insert` or a macro changed the local.
 - In the playground and editor, a path under a file or a missing folder now fails.
 - In the playground and editor, `open` now honours `O_NOFOLLOW`, `O_DIRECTORY` and `O_EXCL` on folders.
 - In the playground and editor, new files and folders now keep the permissions asked for.

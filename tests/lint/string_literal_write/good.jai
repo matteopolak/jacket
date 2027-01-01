@@ -20,5 +20,11 @@ main :: () {
     e := *d;
 
     d[0] = #char "q";
-    print("% % % % %\n", a, b, c, d, e);
+
+    // Inserted code can give the local another value.
+    f := "abc";
+    #insert "f = copy_string(f);";
+    f[0] = #char "q";
+
+    print("% % % % % %\n", a, b, c, d, e, f);
 }
