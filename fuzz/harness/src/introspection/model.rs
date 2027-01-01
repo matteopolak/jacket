@@ -93,7 +93,7 @@ pub struct Node {
 }
 
 /// The `node_flags` bits the source text decides.
-pub const WRITTEN_FLAGS: i64 = 0x1 | 0x8 | 0x10;
+pub const WRITTEN_FLAGS: i64 = 0x1 | 0x2 | 0x8 | 0x10 | 0x20;
 
 #[derive(Default)]
 pub struct Tree {
