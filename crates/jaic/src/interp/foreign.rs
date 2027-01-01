@@ -453,13 +453,17 @@ impl Interp {
                 return result.map(Rets::from);
             }
 
+            let thread = self.foreign_target(id).thread;
+
             if self.host.cooperative_threads() {
-                if let Some(result) = self.inline_thread_foreign(program, symbol, args) {
+                if let Some(result) =
+                    thread.and_then(|call| self.inline_thread_foreign(program, call, args))
+                {
                     return result.map(Rets::from);
                 }
             } else {
                 #[cfg(not(target_arch = "wasm32"))]
-                if let Some(result) = self.thread_foreign(program, symbol, args) {
+                if let Some(result) = self.thread_foreign(program, symbol, thread, args) {
                     return result.map(Rets::from);
                 }
             }

@@ -7,7 +7,7 @@ use super::super::native;
 #[cfg(unix)]
 use super::super::posix;
 use super::super::sandbox::symbols::WinFn;
-use super::super::threads_inline::ThreadFn;
+use super::super::thread_calls::ThreadCall;
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
 use crate::interp::mapping::MapCall;
@@ -631,7 +631,7 @@ fn answers(machine: Machine, program: &Program, foreign: &ir::Foreign) -> bool {
     // library of the program's own is loaded from the machine's build of it.
     if is_own_library(machine, target, program.target_cpu)
         || !library.system
-        || ThreadFn::from_name(symbol).is_some()
+        || ThreadCall::from_name(symbol).is_some()
         || matches!(
             symbol,
             "exit" | "_exit" | "ExitProcess" | "abort" | "atexit"

@@ -13,8 +13,7 @@ use super::worker::run_worker;
 use super::worker::{absolute_deadline, join_ended_worker};
 use crate::interp::errno::Errno;
 use crate::interp::posix::PosixAbi;
-use crate::interp::threads_inline::ThreadFn;
-use crate::interp::word_or_zero;
+use crate::interp::thread_calls::{self, Scheduler, ThreadCall};
 use crate::interp::{ExecState, Interp, Program, Res, Trap, Ty, ir};
 
 impl crate::interp::platform::NativeState {
@@ -131,82 +130,21 @@ impl Interp {
         &mut self,
         program: &Program,
         symbol: &str,
+        call: Option<ThreadCall>,
         args: &[u64],
     ) -> Option<Res<Vec<u64>>> {
-        // A declaration may pass fewer words than the Win32 call has parameters; the rest are 0.
-        let arg = |i: usize| word_or_zero(args, i);
-        let started = self.multi;
-        let Some(fun) = ThreadFn::from_name(symbol) else {
+        let Some(call) = call else {
             return self.win32_foreign(program, symbol, args);
         };
-        let result: Res<u64> = match fun {
-            ThreadFn::Create => self.thread_create(program, arg(0), arg(2), arg(3)),
-            ThreadFn::Join => self.thread_join(arg(0), arg(1)),
-            ThreadFn::TryJoin => self.thread_try_join(arg(0), arg(1)),
-            ThreadFn::Detach => Ok(self.thread_detach(arg(0))),
-            ThreadFn::SelfId => Ok(self.with_sched(|s| s.handle_of(s.current().unwrap_or(0)))),
-            ThreadFn::SetName | ThreadFn::GetName => self.pthread_name(program, fun, args),
-            ThreadFn::MutexInit => {
-                self.with_sched(|s| s.mutexes.init(arg(0)));
-                Ok(0)
-            }
-            ThreadFn::MutexDestroy => {
-                self.with_sched(|s| s.mutexes.destroy(arg(0)));
-                Ok(0)
-            }
-            ThreadFn::MutexLock => self.lock_mutex(arg(0), 1).map(|()| 0),
-            ThreadFn::MutexTryLock => Ok(if self.try_lock_mutex(arg(0)) {
-                0
-            } else {
-                Errno::BUSY.returned()
-            }),
-            ThreadFn::MutexUnlock => Ok(self.unlock_mutex(arg(0)).err().unwrap_or(0)),
-            ThreadFn::CondInit | ThreadFn::CondDestroy => {
-                self.with_sched(|s| s.cond_waiters.clear(arg(0)));
-                Ok(0)
-            }
-            ThreadFn::CondSignal => {
-                self.wake_cond(arg(0), false);
-                Ok(0)
-            }
-            ThreadFn::CondBroadcast => {
-                self.wake_cond(arg(0), true);
-                Ok(0)
-            }
-            ThreadFn::CondWait => self.cond_wait(arg(0), arg(1), None),
-            ThreadFn::CondTimedWait | ThreadFn::CondTimedWait64 => {
-                match self.fetch_timespec(arg(2)) {
-                    Ok((secs, nanos)) => {
-                        let deadline = absolute_deadline(secs, nanos);
 
-                        self.cond_wait(arg(0), arg(1), Some(deadline))
-                            .map(|code| timed_out_for(program, code))
-                    }
-                    Err(trap) => Err(trap),
-                }
-            }
-            // Sleeping and yielding only matter once another thread may exist.
-            ThreadFn::Nanosleep | ThreadFn::Nanosleep64 if started => {
-                match self.fetch_sleep(arg(0)) {
-                    Ok(Some(wait)) => self.sleep_for(wait),
-                    // What answers the call without threads refuses it, with `errno`.
-                    Ok(None) => return None,
-                    Err(trap) => Err(trap),
-                }
-            }
-            ThreadFn::Usleep if started => {
-                self.sleep_for(Duration::from_micros(arg(0) as u32 as u64))
-            }
-            ThreadFn::Sleep if started => self.sleep_for(Duration::from_secs(arg(0) as u32 as u64)),
-            ThreadFn::SchedYield | ThreadFn::YieldNp if started => self.yield_now().map(|()| 0),
-            _ => return self.win32_foreign(program, symbol, args),
-        };
-
-        Some(result.map(|v| vec![v]))
+        match thread_calls::answer(&mut OsThreads(self), program, call, args) {
+            Some(result) => Some(result.map(|v| vec![v])),
+            None => self.win32_foreign(program, symbol, args),
+        }
     }
 
     /// Naming is an OS operation; scheduler ids must never cross the native ABI.
-    fn pthread_name(&mut self, program: &Program, fun: ThreadFn, args: &[u64]) -> Res<u64> {
+    fn pthread_name(&mut self, program: &Program, setting: bool, args: &[u64]) -> Res<u64> {
         if program.cross_target {
             return self
                 .trap("pthread naming is unsupported for a cross-target interpreter program");
@@ -215,7 +153,6 @@ impl Interp {
         let Some(set_arity) = pthread::set_arity() else {
             return self.trap("pthread naming is unsupported on this interpreter host");
         };
-        let setting = fun == ThreadFn::SetName;
 
         if args.len()
             != if setting {
@@ -700,6 +637,102 @@ impl Interp {
         s.wake_object_waiters();
         s.release(None);
         shared.cv.notify_all();
+    }
+}
+
+/// The OS-thread scheduler, for the calls both schedulers answer.
+struct OsThreads<'a>(&'a mut Interp);
+
+impl Scheduler for OsThreads<'_> {
+    fn started(&self) -> bool {
+        self.0.multi
+    }
+
+    fn create(&mut self, program: &Program, out: u64, start: u64, argument: u64) -> Res<u64> {
+        self.0.thread_create(program, out, start, argument)
+    }
+
+    fn join(&mut self, thread: u64, result: u64) -> Res<u64> {
+        self.0.thread_join(thread, result)
+    }
+
+    fn try_join(&mut self, thread: u64, result: u64) -> Res<u64> {
+        self.0.thread_try_join(thread, result)
+    }
+
+    fn detach(&mut self, thread: u64) -> u64 {
+        self.0.thread_detach(thread)
+    }
+
+    fn self_id(&mut self) -> u64 {
+        self.0.with_sched(|s| s.handle_of(s.current().unwrap_or(0)))
+    }
+
+    fn name(&mut self, program: &Program, set: bool, args: &[u64]) -> Res<u64> {
+        self.0.pthread_name(program, set, args)
+    }
+
+    fn mutex_init(&mut self, mutex: u64) {
+        self.0.with_sched(|s| s.mutexes.init(mutex));
+    }
+
+    fn mutex_destroy(&mut self, mutex: u64) {
+        self.0.with_sched(|s| s.mutexes.destroy(mutex));
+    }
+
+    fn lock(&mut self, mutex: u64) -> Res<()> {
+        self.0.lock_mutex(mutex, 1)
+    }
+
+    fn try_lock(&mut self, mutex: u64) -> bool {
+        self.0.try_lock_mutex(mutex)
+    }
+
+    fn unlock(&mut self, mutex: u64) -> Result<(), u64> {
+        self.0.unlock_mutex(mutex)
+    }
+
+    fn cond_clear(&mut self, condition: u64) {
+        self.0.with_sched(|s| s.cond_waiters.clear(condition));
+    }
+
+    fn wake(&mut self, condition: u64, all: bool) {
+        self.0.wake_cond(condition, all);
+    }
+
+    fn wait(
+        &mut self,
+        program: &Program,
+        condition: u64,
+        mutex: u64,
+        deadline: Option<u64>,
+    ) -> Res<u64> {
+        let Some(at) = deadline else {
+            return self.0.cond_wait(condition, mutex, None);
+        };
+        let (secs, nanos) = self.0.fetch_timespec(at)?;
+        let deadline = absolute_deadline(secs, nanos);
+
+        self.0
+            .cond_wait(condition, mutex, Some(deadline))
+            .map(|code| timed_out_for(program, code))
+    }
+
+    fn sleep_request(&mut self, at: u64) -> Res<Option<Duration>> {
+        self.0.fetch_sleep(at)
+    }
+
+    fn sleep(&mut self, time: Duration) -> Res<u64> {
+        self.0.sleep_for(time)
+    }
+
+    fn yield_now(&mut self) -> Res<()> {
+        self.0.yield_now()
+    }
+
+    /// A program on OS threads has no page to wait for.
+    fn yield_for_wait(&mut self) -> Option<Res<u64>> {
+        None
     }
 }
 

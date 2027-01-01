@@ -28,6 +28,7 @@
 //! The native interpreter uses real OS threads instead (`threads.rs`).
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use super::thread_sync::{CondQueues, Mutexes, Slots};
 use super::{
@@ -36,42 +37,136 @@ use super::{
 };
 use crate::fxhash::HashSet;
 use crate::interp::errno::Errno;
-use crate::interp::word_or_zero;
-use crate::macros::raw_enum;
+use crate::interp::thread_calls::{self, Scheduler, ThreadCall};
 use crate::program_memory::HostAddr;
 
-raw_enum! {
-    /// A foreign procedure the thread schedulers (`threads` and the inline one here) implement.
-    pub(super) enum ThreadFn by name {
-        Create = "pthread_create",
-        Join = "pthread_join",
-        TryJoin = "pthread_tryjoin_np",
-        Detach = "pthread_detach",
-        SelfId = "pthread_self",
-        SetName = "pthread_setname_np",
-        GetName = "pthread_getname_np",
-        MutexInit = "pthread_mutex_init",
-        MutexDestroy = "pthread_mutex_destroy",
-        MutexLock = "pthread_mutex_lock",
-        MutexTryLock = "pthread_mutex_trylock",
-        MutexUnlock = "pthread_mutex_unlock",
-        CondInit = "pthread_cond_init",
-        CondDestroy = "pthread_cond_destroy",
-        CondSignal = "pthread_cond_signal",
-        CondBroadcast = "pthread_cond_broadcast",
-        CondWait = "pthread_cond_wait",
-        CondTimedWait = "pthread_cond_timedwait",
-        CondTimedWait64 = "__pthread_cond_timedwait64",
-        Nanosleep = "nanosleep",
-        Nanosleep64 = "__nanosleep64",
-        Usleep = "usleep",
-        Sleep = "sleep",
-        SchedYield = "sched_yield",
-        YieldNp = "pthread_yield_np",
-        YieldForWait = "jai_sched_yield_for_wait",
+/// The inline scheduler, for the calls both schedulers answer.
+struct Cooperative<'a>(&'a mut Interp);
+
+impl Scheduler for Cooperative<'_> {
+    fn started(&self) -> bool {
+        self.0.multi
+    }
+
+    fn create(&mut self, program: &Program, out: u64, start: u64, argument: u64) -> Res<u64> {
+        self.0.inline_create(program, out, start, argument)
+    }
+
+    fn join(&mut self, thread: u64, result: u64) -> Res<u64> {
+        self.0.inline_join(thread, result)
+    }
+
+    fn try_join(&mut self, thread: u64, result: u64) -> Res<u64> {
+        let sched = self.0.isched();
+
+        match sched.resolve_joinable(thread) {
+            Some(id) if sched.threads[id].state == State::Finished => {
+                let value = sched.threads[id].result;
+
+                sched.release_handle(id);
+
+                if result != 0 {
+                    self.0.put_ptr(result, value)?;
+                }
+
+                Ok(0)
+            }
+            Some(_) => {
+                self.0.inline_poll();
+                Ok(Errno::BUSY.returned())
+            }
+            None => Ok(Errno::INVAL.returned()),
+        }
+    }
+
+    fn detach(&mut self, thread: u64) -> u64 {
+        let sched = self.0.isched();
+
+        match sched.resolve_joinable(thread) {
+            Some(id) => {
+                sched.release_handle(id);
+                0
+            }
+            None => Errno::INVAL.returned(),
+        }
+    }
+
+    fn self_id(&mut self) -> u64 {
+        let sched = self.0.isched();
+
+        sched.slots.handle_of(sched.current)
+    }
+
+    fn name(&mut self, _: &Program, _: bool, _: &[u64]) -> Res<u64> {
+        self.0
+            .trap("pthread naming is unsupported by the inline scheduler (no OS pthread identity)")
+    }
+
+    fn mutex_init(&mut self, mutex: u64) {
+        self.0.isched().mutexes.init(mutex);
+    }
+
+    fn mutex_destroy(&mut self, mutex: u64) {
+        self.0.isched().mutexes.destroy(mutex);
+    }
+
+    fn lock(&mut self, mutex: u64) -> Res<()> {
+        self.0.inline_lock(mutex, 1)
+    }
+
+    fn try_lock(&mut self, mutex: u64) -> bool {
+        let me = self.0.isched().current;
+        let locked = self.0.isched().mutexes.try_lock(mutex, me, 1);
+
+        if !locked {
+            self.0.inline_poll();
+        }
+
+        locked
+    }
+
+    fn unlock(&mut self, mutex: u64) -> Result<(), u64> {
+        self.0.inline_unlock(mutex)
+    }
+
+    fn cond_clear(&mut self, condition: u64) {
+        self.0.isched().cond_waiters.clear(condition);
+    }
+
+    fn wake(&mut self, condition: u64, all: bool) {
+        self.0.inline_wake(condition, all);
+    }
+
+    fn wait(&mut self, _: &Program, condition: u64, mutex: u64, deadline: Option<u64>) -> Res<u64> {
+        let deadline = match deadline {
+            Some(at) => {
+                let (secs, nanos) = self.0.fetch_timespec(at)?;
+
+                Some(secs.saturating_mul(1_000_000_000).saturating_add(nanos))
+            }
+            None => None,
+        };
+
+        self.0.inline_cond_wait(condition, mutex, deadline)
+    }
+
+    fn sleep_request(&mut self, at: u64) -> Res<Option<Duration>> {
+        self.0.fetch_sleep(at)
+    }
+
+    fn sleep(&mut self, time: Duration) -> Res<u64> {
+        self.0
+            .inline_sleep(u64::try_from(time.as_nanos()).unwrap_or(u64::MAX))
+    }
+
+    fn yield_now(&mut self) -> Res<()> {
+        self.0.inline_yield()
+    }
+
+    fn yield_for_wait(&mut self) -> Option<Res<u64>> {
+        Some(self.0.inline_yield_for_wait())
     }
 }
-
 
 /// Polls (see `inline_poll`) after which a running thread lets the others run.
 const POLLS_BEFORE_SWITCH: u64 = 1_000;
@@ -409,122 +504,14 @@ impl Interp {
     }
 
     /// Foreign procedures the inline scheduler implements. `None`: not one of them.
+    /// `None`: what answers the call without threads does.
     pub(super) fn inline_thread_foreign(
         &mut self,
         program: &Program,
-        symbol: &str,
+        call: ThreadCall,
         args: &[u64],
     ) -> Option<Res<Vec<u64>>> {
-        let arg = |i: usize| word_or_zero(args, i);
-        let started = self.multi;
-        let fun = ThreadFn::from_name(symbol)?;
-        let result: Res<u64> = match fun {
-            ThreadFn::Create => self.inline_create(program, arg(0), arg(2), arg(3)),
-            ThreadFn::Join => self.inline_join(arg(0), arg(1)),
-            ThreadFn::TryJoin => {
-                let sched = self.isched();
-
-                match sched.resolve_joinable(arg(0)) {
-                    Some(id) if sched.threads[id].state == State::Finished => {
-                        let value = sched.threads[id].result;
-
-                        sched.release_handle(id);
-
-                        if arg(1) != 0
-                            && let Err(trap) = self.put_ptr(arg(1), value)
-                        {
-                            return Some(Err(trap));
-                        }
-
-                        Ok(0)
-                    }
-                    Some(_) => {
-                        self.inline_poll();
-                        Ok(Errno::BUSY.returned())
-                    }
-                    None => Ok(Errno::INVAL.returned()),
-                }
-            }
-            ThreadFn::Detach => {
-                let sched = self.isched();
-
-                Ok(match sched.resolve_joinable(arg(0)) {
-                    Some(id) => {
-                        sched.release_handle(id);
-                        0
-                    }
-                    None => Errno::INVAL.returned(),
-                })
-            }
-            ThreadFn::SelfId => {
-                let sched = self.isched();
-                Ok(sched.slots.handle_of(sched.current))
-            }
-            ThreadFn::SetName | ThreadFn::GetName => self.trap(
-                "pthread naming is unsupported by the inline scheduler (no OS pthread identity)",
-            ),
-            ThreadFn::MutexInit => {
-                self.isched().mutexes.init(arg(0));
-                Ok(0)
-            }
-            ThreadFn::MutexDestroy => {
-                self.isched().mutexes.destroy(arg(0));
-                Ok(0)
-            }
-            ThreadFn::MutexLock => self.inline_lock(arg(0), 1).map(|()| 0),
-            ThreadFn::MutexTryLock => {
-                let me = self.isched().current;
-
-                if self.isched().mutexes.try_lock(arg(0), me, 1) {
-                    Ok(0)
-                } else {
-                    self.inline_poll();
-                    Ok(Errno::BUSY.returned())
-                }
-            }
-            ThreadFn::MutexUnlock => Ok(match self.inline_unlock(arg(0)) {
-                Ok(()) => 0,
-                Err(code) => code,
-            }),
-            ThreadFn::CondInit | ThreadFn::CondDestroy => {
-                self.isched().cond_waiters.clear(arg(0));
-                Ok(0)
-            }
-            ThreadFn::CondSignal => {
-                self.inline_wake(arg(0), false);
-                Ok(0)
-            }
-            ThreadFn::CondBroadcast => {
-                self.inline_wake(arg(0), true);
-                Ok(0)
-            }
-            ThreadFn::CondWait => self.inline_cond_wait(arg(0), arg(1), None),
-            ThreadFn::CondTimedWait | ThreadFn::CondTimedWait64 => {
-                match self.fetch_timespec(arg(2)) {
-                    Ok((secs, nanos)) => {
-                        let deadline = secs.saturating_mul(1_000_000_000).saturating_add(nanos);
-                        self.inline_cond_wait(arg(0), arg(1), Some(deadline))
-                    }
-                    Err(trap) => Err(trap),
-                }
-            }
-            // Sleeping and yielding only matter once another thread exists.
-            ThreadFn::Nanosleep | ThreadFn::Nanosleep64 if started => {
-                match self.fetch_sleep(arg(0)) {
-                    Ok(Some(wait)) => {
-                        self.inline_sleep(u64::try_from(wait.as_nanos()).unwrap_or(u64::MAX))
-                    }
-                    // As on OS threads: the host refuses it, with `errno`.
-                    Ok(None) => return None,
-                    Err(trap) => Err(trap),
-                }
-            }
-            ThreadFn::Usleep if started => self.inline_sleep((arg(0) as u32 as u64) * 1_000),
-            ThreadFn::Sleep if started => self.inline_sleep((arg(0) as u32 as u64) * 1_000_000_000),
-            ThreadFn::SchedYield | ThreadFn::YieldNp if started => self.inline_yield().map(|()| 0),
-            ThreadFn::YieldForWait => self.inline_yield_for_wait(),
-            _ => return None,
-        };
+        let result = thread_calls::answer(&mut Cooperative(self), program, call, args)?;
 
         Some(result.map(|v| vec![v]))
     }

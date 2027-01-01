@@ -95,6 +95,10 @@
 //!
 //! `signals.rs` describes each signal call once (`SignalCall`). Only one kind of world has signals: `posix/signals.rs` answers them with the host's, for a program of another POSIX system, translating numbers and sets by name. The sandbox has none, beyond ending a supervised child (`sandbox/children.rs`).
 //!
+//! ### Thread calls
+//!
+//! `thread_calls.rs` describes each `pthread` call once (`ThreadCall`) and has the typed interface, [`Scheduler`](thread_calls::Scheduler). `threads/ops.rs` implements it with an OS thread per program thread, which blocks, and `threads_inline.rs` with all of them on one, which suspends. The calls only another C library needs (semaphores, read-write locks, keys, attributes) are in `threads/posix_sync.rs` and the Win32 ones in `threads/win32.rs`, both on the OS-thread scheduler only.
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
@@ -299,6 +303,7 @@ mod sandbox;
 mod signals;
 mod spawn;
 pub(crate) mod spent;
+mod thread_calls;
 mod thread_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod threads;

@@ -125,6 +125,25 @@ macro_rules! calls {
         $vis:vis enum $calls:ident => $requests:ident, fails: $fails:ty;
         $($call:ident($($parameter:ident: $kind:ty),*) = $($name:literal)|+ => $how:expr,)+
     ) => {
+        $crate::interp::params::calls! {
+            $(#[$doc])*
+            $vis enum $calls => $requests;
+            $($call($($parameter: $kind),*) = $($name)|+,)+
+        }
+
+        impl $calls {
+            fn fails(self) -> $fails {
+                match self {
+                    $($calls::$call => $how,)+
+                }
+            }
+        }
+    };
+    (
+        $(#[$doc:meta])*
+        $vis:vis enum $calls:ident => $requests:ident;
+        $($call:ident($($parameter:ident: $kind:ty),*) = $($name:literal)|+,)+
+    ) => {
         $(#[$doc])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         $vis enum $calls {
@@ -149,14 +168,9 @@ macro_rules! calls {
                 })
             }
 
-            fn fails(self) -> $fails {
-                match self {
-                    $($calls::$call => $how,)+
-                }
-            }
-
             /// `args` as the parameters of this call; a missing one (an optional C argument)
             /// reads as zero.
+            #[inline(always)]
             fn request(self, args: &[u64]) -> $requests {
                 #[allow(unused_mut, unused_variables)]
                 let mut words = args.iter().copied();

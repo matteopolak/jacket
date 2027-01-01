@@ -57,6 +57,7 @@ use super::{Interp, Program, Res, Trap, TrapKind, Ty};
 #[cfg(test)]
 mod pthread_name_tests {
     use super::*;
+    use crate::interp::thread_calls::ThreadCall;
 
     #[test]
     fn invalid_pthread_name_handles_never_fall_through_to_native() {
@@ -68,7 +69,12 @@ mod pthread_name_tests {
             ("pthread_getname_np", vec![u64::MAX, 0, 16]),
         ] {
             let result = interp
-                .thread_foreign(&Program::default(), symbol, &args)
+                .thread_foreign(
+                    &Program::default(),
+                    symbol,
+                    ThreadCall::from_name(symbol),
+                    &args,
+                )
                 .expect("scheduler-owned pthread naming must be intercepted");
 
             assert!(result.is_err(), "invalid identity must not report success");
@@ -85,7 +91,11 @@ mod pthread_name_tests {
             ("pthread_getname_np", vec![1, 0, 16]),
         ] {
             let error = interp
-                .inline_thread_foreign(&Program::default(), symbol, &args)
+                .inline_thread_foreign(
+                    &Program::default(),
+                    ThreadCall::from_name(symbol).unwrap(),
+                    &args,
+                )
                 .expect("inline scheduler must own naming dispatch")
                 .expect_err("no OS pthread exists in the inline scheduler");
 
@@ -100,7 +110,12 @@ mod pthread_name_tests {
         for symbol in ["pthread_setname_np", "pthread_getname_np"] {
             assert!(
                 interp
-                    .thread_foreign(&Program::default(), symbol, &[])
+                    .thread_foreign(
+                        &Program::default(),
+                        symbol,
+                        ThreadCall::from_name(symbol),
+                        &[]
+                    )
                     .unwrap()
                     .is_err()
             );
@@ -109,7 +124,7 @@ mod pthread_name_tests {
                 ..Program::default()
             };
             let error = interp
-                .thread_foreign(&program, symbol, &[1, 0, 16])
+                .thread_foreign(&program, symbol, ThreadCall::from_name(symbol), &[1, 0, 16])
                 .unwrap()
                 .unwrap_err();
 
@@ -130,7 +145,12 @@ mod pthread_name_tests {
         for handle in [2, 3] {
             assert!(
                 interp
-                    .thread_foreign(&Program::default(), "pthread_getname_np", &[handle, 0, 64])
+                    .thread_foreign(
+                        &Program::default(),
+                        "pthread_getname_np",
+                        ThreadCall::from_name("pthread_getname_np"),
+                        &[handle, 0, 64]
+                    )
                     .unwrap()
                     .is_err()
             );
@@ -143,14 +163,15 @@ mod pthread_name_tests {
 
         assert!(
             interp
-                .thread_foreign(&Program::default(), "unrelated_symbol", &[])
+                .thread_foreign(
+                    &Program::default(),
+                    "unrelated_symbol",
+                    ThreadCall::from_name("unrelated_symbol"),
+                    &[]
+                )
                 .is_none()
         );
-        assert!(
-            interp
-                .inline_thread_foreign(&Program::default(), "unrelated_symbol", &[])
-                .is_none()
-        );
+        assert!(ThreadCall::from_name("unrelated_symbol").is_none());
     }
 }
 
