@@ -495,7 +495,7 @@ impl Emit for Bin {
     }
 
     fn simd_mem(&mut self, kind: SimdMem, offset: u64) {
-        let (code, align, _) = kind.parts();
+        let (code, align) = kind.parts();
 
         self.code.push(0xfd);
         uleb(&mut self.code, u64::from(code));

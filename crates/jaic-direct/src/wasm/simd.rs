@@ -78,15 +78,15 @@ pub enum SimdMem {
 }
 
 impl SimdMem {
-    /// The opcode after `0xfd`, the natural alignment as a power of two, and the mnemonic.
-    pub fn parts(self) -> (u32, u8, &'static str) {
+    /// The opcode after `0xfd`, and the natural alignment as a power of two.
+    pub fn parts(self) -> (u32, u8) {
         match self {
-            SimdMem::Load => (0x00, 4, "v128.load"),
-            SimdMem::Load32 => (0x5c, 2, "v128.load32_zero"),
-            SimdMem::Load64 => (0x5d, 3, "v128.load64_zero"),
-            SimdMem::Store => (0x0b, 4, "v128.store"),
-            SimdMem::Store32 => (0x5a, 2, "v128.store32_lane"),
-            SimdMem::Store64 => (0x5b, 3, "v128.store64_lane"),
+            SimdMem::Load => (0x00, 4),
+            SimdMem::Load32 => (0x5c, 2),
+            SimdMem::Load64 => (0x5d, 3),
+            SimdMem::Store => (0x0b, 4),
+            SimdMem::Store32 => (0x5a, 2),
+            SimdMem::Store64 => (0x5b, 3),
         }
     }
 
