@@ -374,21 +374,7 @@ impl Compiler {
             })?;
         let name = self.ty.types.struct_info(s).name;
         let g = self.generic_struct_info_global(generic_key, name, desc, span)?;
-        let Some((path, _)) =
-            self.find_member(desc, Sym::intern("polymorph_source_struct"), span)?
-        else {
-            return Ok(());
-        };
-        let offset = path
-            .iter()
-            .map(|s| {
-                if let structs::PathStep::Offset(o) = s {
-                    *o
-                } else {
-                    0
-                }
-            })
-            .sum();
+        let (offset, _) = self.info_member(desc, "polymorph_source_struct", span)?;
 
         agg.relocs.push(ir::Reloc {
             offset,

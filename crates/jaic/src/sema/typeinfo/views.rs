@@ -27,15 +27,19 @@ impl View {
 }
 
 impl Compiler {
-    pub(super) fn set_field(
+    /// Where the field `name` of the descriptor type `desc` is, and its type. The descriptors of a
+    /// program have a few types and thousands of fields to fill in, so each is looked up once.
+    pub(super) fn info_member(
         &mut self,
-        agg: &mut Aggregate,
         desc: TypeId,
-        name: &str,
-        value: Value,
+        name: &'static str,
         span: Span,
-    ) -> Result<()> {
-        let Some((path, fty)) = self.find_member(desc, Sym::intern(name), span)? else {
+    ) -> Result<(u64, TypeId)> {
+        if let Some(&member) = self.ty.info_members.get(&(desc, name)) {
+            return Ok(member);
+        }
+
+        let Some((path, ty)) = self.find_member(desc, Sym::intern(name), span)? else {
             return err(
                 Code::PreloadMissingDeclaration,
                 span,
@@ -44,14 +48,25 @@ impl Compiler {
         };
         let offset = path
             .iter()
-            .map(|s| {
-                if let structs::PathStep::Offset(o) = s {
-                    *o
-                } else {
-                    0
-                }
+            .map(|step| match step {
+                structs::PathStep::Offset(offset) => *offset,
+                _ => 0,
             })
             .sum();
+
+        self.ty.info_members.insert((desc, name), (offset, ty));
+        Ok((offset, ty))
+    }
+
+    pub(super) fn set_field(
+        &mut self,
+        agg: &mut Aggregate,
+        desc: TypeId,
+        name: &'static str,
+        value: Value,
+        span: Span,
+    ) -> Result<()> {
+        let (offset, fty) = self.info_member(desc, name, span)?;
 
         self.write_value(agg, offset, &value, fty, span)
     }
@@ -60,7 +75,7 @@ impl Compiler {
         &mut self,
         agg: &mut Aggregate,
         desc: TypeId,
-        name: &str,
+        name: &'static str,
         target: TypeId,
         span: Span,
     ) -> Result<()> {
@@ -72,7 +87,7 @@ impl Compiler {
         &mut self,
         agg: &mut Aggregate,
         desc: TypeId,
-        name: &str,
+        name: &'static str,
         target: TypeId,
         span: Span,
     ) -> Result<()> {
@@ -83,28 +98,12 @@ impl Compiler {
         &mut self,
         agg: &mut Aggregate,
         desc: TypeId,
-        name: &str,
+        name: &'static str,
         target: TypeId,
         later: bool,
         span: Span,
     ) -> Result<()> {
-        let Some((path, _)) = self.find_member(desc, Sym::intern(name), span)? else {
-            return err(
-                Code::PreloadMissingDeclaration,
-                span,
-                format!("{} has no field `{name}`", self.ty.types.name(desc)),
-            );
-        };
-        let offset = path
-            .iter()
-            .map(|s| {
-                if let structs::PathStep::Offset(o) = s {
-                    *o
-                } else {
-                    0
-                }
-            })
-            .sum();
+        let (offset, _) = self.info_member(desc, name, span)?;
         let g = if later {
             self.type_info_global_later(target, span)?
         } else {
@@ -194,7 +193,7 @@ impl Compiler {
         &mut self,
         agg: &mut Aggregate,
         desc: TypeId,
-        name: &str,
+        name: &'static str,
         view: View,
         span: Span,
     ) -> Result<()> {
@@ -203,23 +202,7 @@ impl Compiler {
             data,
             align,
         } = view;
-        let Some((path, _)) = self.find_member(desc, Sym::intern(name), span)? else {
-            return err(
-                Code::PreloadMissingDeclaration,
-                span,
-                format!("{} has no field `{name}`", self.ty.types.name(desc)),
-            );
-        };
-        let offset: u64 = path
-            .iter()
-            .map(|s| {
-                if let structs::PathStep::Offset(o) = s {
-                    *o
-                } else {
-                    0
-                }
-            })
-            .sum();
+        let (offset, _) = self.info_member(desc, name, span)?;
         let view = self.ty.types.builtins().view;
         let count_at = (offset + view.count) as usize;
 

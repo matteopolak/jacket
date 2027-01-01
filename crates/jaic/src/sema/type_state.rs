@@ -52,6 +52,8 @@ pub struct TypeState {
     pub(in crate::sema) defer_infos: bool,
     pub(in crate::sema) strict_sizes: bool,
     pub(in crate::sema) deferred_infos: Vec<TypeId>,
+    /// Where each field of the descriptor types is, and its type (`info_member`).
+    pub(in crate::sema) info_members: HashMap<(TypeId, &'static str), (u64, TypeId)>,
     /// The types in `types: ..Type` of each instance of a polymorphic struct.
     pub(in crate::sema) variadic_cases: HashMap<TypeId, Vec<TypeId>>,
     pub(in crate::sema) cases_building: Vec<TypeId>,
@@ -143,6 +145,7 @@ impl TypeState {
             defer_infos: false,
             strict_sizes: false,
             deferred_infos: Vec::default(),
+            info_members: HashMap::default(),
             variadic_cases: HashMap::default(),
             cases_building: Vec::default(),
             building_infos: Vec::default(),

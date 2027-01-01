@@ -1,12 +1,9 @@
 //! Building the type information record of a type.
 use super::descriptor_of;
 use super::views::View;
-use crate::diagnostics::Code;
 use crate::sema::scope::ScopeKind;
 use crate::sema::value::Aggregate;
-use crate::sema::{
-    Arc, Compiler, PreludeType, Result, Span, Sym, TypeId, Value, ast, err, ir, structs,
-};
+use crate::sema::{Arc, Compiler, PreludeType, Result, Span, TypeId, Value, ast, ir, structs};
 use crate::types::{ArrayKind, StructId, TypeKind};
 
 impl Compiler {
@@ -426,24 +423,7 @@ impl Compiler {
 
                 self.type_info_struct_flags(agg, desc, s, info.is_union, span)?;
                 let func = self.described_initializer(ty, span)?;
-                let Some((path, _)) = self.find_member(desc, Sym::intern("initializer"), span)?
-                else {
-                    return err(
-                        Code::PreloadMissingDeclaration,
-                        span,
-                        "Type_Info_Struct has no initializer field",
-                    );
-                };
-                let offset = path
-                    .iter()
-                    .map(|s| {
-                        if let structs::PathStep::Offset(o) = s {
-                            *o
-                        } else {
-                            0
-                        }
-                    })
-                    .sum();
+                let (offset, _) = self.info_member(desc, "initializer", span)?;
 
                 agg.relocs.push(ir::Reloc {
                     offset,
