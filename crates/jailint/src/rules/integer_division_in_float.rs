@@ -47,7 +47,8 @@ impl Rule for IntegerDivisionInFloat {
         let types = &cx.compiler.ty.types;
         let int = |x: &Expr| cx.ty(x).is_some_and(|t| types.is_integer(t));
 
-        if !int(e) || !int(a) || !int(b) {
+        // The operands decide: a constant quotient is recorded as the float it becomes.
+        if !int(a) || !int(b) {
             return;
         }
 
