@@ -104,6 +104,10 @@ pub struct Program {
     pub files: Files,
     /// The top-level declarations, compared with the ones the compiler lists.
     pub top: Vec<Id>,
+    /// Procedures whose name is theirs alone.
+    pub procedures: Vec<String>,
+    /// What `type_info` should say of each struct, as `main` prints it.
+    pub infos: Vec<String>,
     /// Each procedure: the number it prints, its header's node, and its body's.
     pub procs: Vec<(usize, Id, Id)>,
     /// `type_of` traces: the number printed, and the declaration it is about.
@@ -116,6 +120,8 @@ type Enum = (Id, String, Vec<(String, Id)>);
 struct Gen<'a> {
     bytes: Bytes<'a>,
     tree: Tree,
+    infos: Vec<String>,
+    groups: Groups,
     /// The parts of each of `FILES`, and which one is being written.
     parts: [Vec<Part>; 3],
     file: usize,
@@ -138,7 +144,30 @@ struct Gen<'a> {
     in_poly: bool,
 }
 
+/// Prints what `type_info` says of a struct.
+const SHOW: &str = "show :: (info: *Type_Info_Struct) {
+    print(\"I %\", info.name);
+    for info.members print(\" %:%\", it.name, it.type.type);
+    for info.members for note: it.notes print(\" %@%\", it.name, note);
+    for info.notes print(\" @%\", it);
+    print(\"\\n\");
+}
+";
+
+/// Where each top-level declaration starts and ends among its file's parts.
+type Groups = [Vec<(usize, usize)>; 3];
+
 pub fn program(data: &[u8]) -> Program {
+    build(data, false)
+}
+
+/// The files of `program(data)` with each file's declarations written in the opposite order, and
+/// declarations nothing uses added between them.
+pub fn reordered(data: &[u8]) -> Files {
+    build(data, true).files
+}
+
+fn build(data: &[u8], moved: bool) -> Program {
     let mut g = Gen {
         bytes: Bytes {
             data,
@@ -146,12 +175,14 @@ pub fn program(data: &[u8]) -> Program {
         },
         tree: Tree::default(),
         parts: Default::default(),
+        groups: Default::default(),
         file: 0,
         macros: Vec::new(),
         spaced: Vec::new(),
         enums: Vec::new(),
         operators: Vec::new(),
         top: Vec::new(),
+        infos: Vec::new(),
         procs: Vec::new(),
         bodies: Vec::new(),
         structs: Vec::new(),
@@ -165,7 +196,14 @@ pub fn program(data: &[u8]) -> Program {
 
     g.program();
 
-    let parts = std::mem::take(&mut g.parts);
+    let mut parts = std::mem::take(&mut g.parts);
+
+    if moved {
+        for (file, (parts, groups)) in parts.iter_mut().zip(&g.groups).enumerate() {
+            reorder(file, parts, groups);
+        }
+    }
+
     let files = FILES
         .iter()
         .zip(parts)
@@ -177,9 +215,40 @@ pub fn program(data: &[u8]) -> Program {
         files,
         tree: g.tree,
         top: g.top,
+        procedures: g
+            .procs
+            .iter()
+            .filter(|p| !p.overloaded)
+            .map(|p| p.name.clone())
+            .collect(),
+        infos: g.infos,
         procs: g.bodies,
         traces: g.traces,
     }
+}
+
+/// Reverse the declarations of a file, and add an unused one before each.
+fn reorder(file: usize, parts: &mut Vec<Part>, groups: &[(usize, usize)]) {
+    let (Some(&(start, _)), Some(&(_, end))) = (groups.first(), groups.last()) else {
+        return;
+    };
+    let mut rest = parts.split_off(start);
+    let tail = rest.split_off(end - start);
+    let mut taken: Vec<Vec<Part>> = Vec::new();
+
+    for &(from, to) in groups.iter().rev() {
+        taken.push(rest.split_off(from - start));
+        debug_assert_eq!(rest.len(), from - start, "{to}");
+    }
+
+    for (i, group) in taken.into_iter().enumerate() {
+        parts.push(
+            format!("unused_{file}_{i} :: (x: int) -> int {{ y := x * 2; return y; }}\n").into(),
+        );
+        parts.extend(group);
+    }
+
+    parts.extend(tail);
 }
 
 impl Gen<'_> {
@@ -191,7 +260,24 @@ impl Gen<'_> {
         self.file = 2;
         self.write("#import \"Basic\";\n#import \"Lib\";\n#load \"more.jai\";\n");
         self.declarations();
+        self.write(SHOW);
+        let calls: String = (0..self.structs.len())
+            .map(|i| format!(" show(type_info(S{i}));"))
+            .collect();
+        self.write(format!("show_all :: () {{{calls} }}\n"));
         self.main();
+    }
+
+    /// What was written since the last group is a declaration.
+    fn end_group(&mut self) {
+        // `more.jai` starts with a declaration; the other files with their imports.
+        let header = usize::from(self.file != 1);
+        let from = self.groups[self.file].last().map_or(header, |g| g.1);
+        let to = self.parts[self.file].len();
+
+        if to > from {
+            self.groups[self.file].push((from, to));
+        }
     }
 
     fn write(&mut self, part: impl Into<Part>) {
@@ -202,35 +288,43 @@ impl Gen<'_> {
     fn declarations(&mut self) {
         for _ in 0..self.bytes.below(3) {
             self.constant();
+            self.end_group();
         }
 
         for _ in 0..self.bytes.below(2) {
             self.enumeration();
+            self.end_group();
         }
 
         for _ in 0..usize::from(self.file == 2) + self.bytes.below(2) {
             self.structure();
+            self.end_group();
         }
 
         if self.bytes.below(3) == 2 {
             self.operator_overload();
+            self.end_group();
         }
 
         if self.bytes.below(3) == 2 {
             self.namespace();
+            self.end_group();
         }
 
         if self.bytes.below(3) == 2 {
             self.macro_with_code();
+            self.end_group();
         }
 
         for _ in 0..self.bytes.below(3) {
             let overloaded = self.bytes.below(4) == 3;
             self.procedure(false, overloaded);
+            self.end_group();
         }
 
         for _ in 0..self.bytes.below(2) {
             self.procedure(true, false);
+            self.end_group();
         }
     }
 

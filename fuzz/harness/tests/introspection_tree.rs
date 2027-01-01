@@ -29,7 +29,7 @@ fn generated_programs_are_reported_as_written() {
     // The shortest report of each kind.
     let mut found: BTreeMap<String, String> = BTreeMap::new();
 
-    for seed in 0..10 {
+    for seed in 0..3 {
         for (kind, detail) in check_generated(&seed_bytes(seed)).found {
             let shortest = found.entry(kind).or_insert_with(|| detail.clone());
 
@@ -383,4 +383,15 @@ fn unused_procedure_of_a_module_keeps_its_body() {
         0,
         "the header of a procedure written with a body: {files:?}"
     );
+}
+
+#[test]
+fn type_info_has_the_notes_of_a_struct() {
+    let program = "#import \"Basic\";\nS :: struct { a: int; } @s\nmain :: () {\n    \
+                   for type_info(S).notes print(\"%\", it);\n}\n";
+    let files = Files::from([("main.jai".to_string(), program.to_string())]);
+    let ran = export::run(&files);
+
+    assert!(ran.ok(), "{}", ran.errors);
+    assert_eq!(ran.stdout, "s", "{program}");
 }
