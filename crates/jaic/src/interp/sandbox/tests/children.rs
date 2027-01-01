@@ -90,3 +90,22 @@ fn posix_spawn_does_not_search_the_path() {
         (0, Some(0))
     );
 }
+
+/// `pipe2`'s `O_NONBLOCK` holds on both ends, so reading one with nothing in it returns at once.
+#[test]
+fn pipe2_keeps_the_nonblocking_flag() {
+    const F_GETFL: u64 = 3;
+    const O_NONBLOCK: u64 = 0x800;
+
+    let mut h = trusted();
+    let mut ends = [0i32; 2];
+
+    assert_eq!(
+        call(&mut h, "pipe2", &[(&raw mut ends) as u64, O_NONBLOCK]),
+        0
+    );
+
+    for end in ends {
+        assert_eq!(call(&mut h, "fcntl", &[end as u64, F_GETFL, 0]), O_NONBLOCK);
+    }
+}

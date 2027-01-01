@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- `pipe2` in the editor keeps `O_NONBLOCK`, so reading an empty pipe no longer blocks.
 - `posix_spawn` in the editor no longer searches `PATH`, which only `posix_spawnp` does.
 - The editor's compile-time processes get the environment variables the program passes them.
 - Compile-time `getenv` no longer reports a variable whose value is not UTF-8 as unset.

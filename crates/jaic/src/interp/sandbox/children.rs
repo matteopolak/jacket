@@ -135,7 +135,8 @@ impl SandboxHost {
         }
 
         Some(match fun {
-            LibcFn::Pipe | LibcFn::Pipe2 => self.make_pipe(arg(0)),
+            LibcFn::Pipe => self.make_pipe(arg(0), false),
+            LibcFn::Pipe2 => self.make_pipe(arg(0), arg(1) & self.nonblock_flag() != 0),
             LibcFn::Fcntl | LibcFn::FcntlTime64 => {
                 let fd = arg(0) as i32 as i64;
                 let flag = self.nonblock_flag();
@@ -223,7 +224,7 @@ impl SandboxHost {
         }
     }
 
-    fn make_pipe(&mut self, out: u64) -> u64 {
+    fn make_pipe(&mut self, out: u64, nonblocking: bool) -> u64 {
         let Ok((read, write)) = rustix::pipe::pipe() else {
             return self.set_errno(Errno::PERM);
         };
@@ -241,7 +242,7 @@ impl SandboxHost {
                 fd,
                 PipeEnd {
                     fd: end,
-                    nonblocking: false,
+                    nonblocking,
                 },
             );
         }
