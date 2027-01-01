@@ -33,7 +33,7 @@ A `#code { ... }` block has the type `void`, so a macro that returns `body.type`
 
 `jaic` accepts a declaration of a `#compiler` procedure that it does not provide. Running it at compile time is an error, `unsupported compiler operation`.
 
-`compiler_get_nodes` of a call of an `#expand` macro, and of a block holding one, gives the call its `macro_expansion_block`. [Getting syntax trees](../macros/syntax-trees.md#getting-syntax-trees) says that the result for a macro expansion does not include the expanded block; which values that covers is not clear from the sentence or its source, and this is `jaic`'s choice. It may change.
+`compiler_get_nodes` of a call of an `#expand` macro, and of a block holding one, gives the call its `macro_expansion_block`. [Getting syntax trees](../macros/syntax-trees.md#getting-syntax-trees) says that the result leaves the expanded block out. `jaic` keeps it, because public programs read the block from this result. This may change.
 
 ## Compiler messages
 
