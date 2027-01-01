@@ -999,8 +999,15 @@ impl<'a> Reader<'a> {
                 // A check of a layout waits for a use of the type it measures. Any other has to
                 // be true here: `#assert OS == .WINDOWS;` is what a module of another system says
                 // when it is loaded, and a condition may run code.
-                if self.checks_layout(end) {
+                if let Some(read) = self.layout_check_end(end) {
                     self.outline.checks_layouts = true;
+
+                    // Nothing else of such a check is a directive or a note.
+                    let next = self.next(read);
+
+                    if self.src.get(next) == Some(&b';') {
+                        return Some(next + 1);
+                    }
                 } else {
                     let mut after = end;
 
@@ -1055,10 +1062,10 @@ impl<'a> Reader<'a> {
         self.ends_condition(end).then_some((name, wanted))
     }
 
-    /// Whether the condition from `at` on is a check of a layout, which sema parks until the type
+    /// Where the condition from `at` on ends, when it is a check of a layout, which sema parks until the type
     /// is used (`Compiler::parks_layout_assert`): `size_of(T) == 8`, `align_of(T.a) == 8` or
     /// `offset_of(T, "a") == 0`, in parentheses or not.
-    fn checks_layout(&self, at: usize) -> bool {
+    fn layout_check_end(&self, at: usize) -> Step {
         let src = self.src;
         let eat = |at: usize, what: &[u8]| {
             let at = self.next(at);
@@ -1103,7 +1110,7 @@ impl<'a> Reader<'a> {
             self.ends_condition(at).then_some(at)
         };
 
-        check().is_some()
+        check()
     }
 
     /// `#if` at file level, from just after the word.

@@ -284,6 +284,9 @@ fn effects_are_found_in_any_layout() {
         "x: int; @Section(a)",
         "x: int /* @ */ @Section(a);",
         "#assert OS == .WINDOWS;",
+        "#assert size_of(int) == 8; #run f();",
+        "#assert(size_of(int) == 8, \"a;b\"); #add_context a: int;",
+        "#assert size_of(int) == 8 @Section(a)",
         "f :: () -> int #modify { return true; } { return 1; } #run f();",
         "#module_parameters(A := 1) { B: int; } #run f();",
         "#module_parameters(A := 1) { #run f(); }",
@@ -302,6 +305,8 @@ fn effects_are_found_in_any_layout() {
         "#if OS == .LINUX { } else { #run f(); }",
         "S :: struct { x: int; #assert OS == .WINDOWS; }",
         "X :: #run f();",
+        "#assert size_of(int) == 8; x: int;",
+        "#assert size_of(int) == 8 \"#run f();\"; x: int;",
     ] {
         assert!(!acts(text), "{text}");
     }
