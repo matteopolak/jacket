@@ -87,25 +87,33 @@ type_name :: (type: *Type_Info) -> string {
 callee :: (call: *Code_Procedure_Call) -> string {
     header := cast(*Code_Procedure_Header) call.resolved_procedure_expression;
     if !header return "unresolved";
+
     builder: String_Builder;
+
     print_to_builder(*builder, "%(", header.name);
     for header.arguments print_to_builder(*builder, "%,", type_name(it.type));
+
     append(*builder, ")");
     for header.returns append(*builder, type_name(it.type));
+
     return builder_to_string(*builder);
 }
 
 note_calls :: (lines: *[..] string, caller: string, node: *Code_Node) {
     if !node return;
+
     if node.kind == {
         case .PROCEDURE_CALL;
             call := cast(*Code_Procedure_Call) node;
+
             array_add(lines, sprint("%: %", caller, callee(call)));
+
             if call.resolved_procedure_expression {
                 header := cast(*Code_Procedure_Header) call.resolved_procedure_expression;
                 if header.name == "defaulted" note_calls(lines, "default", call.arguments_sorted[0]);
-                if header.name == "run_code"  note_calls(lines, "argument", call.arguments_sorted[0]);
+                if header.name == "run_code" note_calls(lines, "argument", call.arguments_sorted[0]);
             }
+
             if call.macro_expansion_block {
                 note_calls(lines, sprint("% in %", caller, callee(call)), call.macro_expansion_block);
             }
@@ -122,6 +130,7 @@ note_calls :: (lines: *[..] string, caller: string, node: *Code_Node) {
         case .DECLARATION;
             declaration := cast(*Code_Declaration) node;
             expression := declaration.expression;
+
             if expression && expression.kind == .PROCEDURE_HEADER {
                 header := cast(*Code_Procedure_Header) expression;
                 if header.body_or_null note_calls(lines, declaration.name, header.body_or_null.block);
@@ -147,17 +156,20 @@ note_calls :: (lines: *[..] string, caller: string, node: *Code_Node) {
         message := compiler_wait_for_message();
         if message.kind == .COMPLETE break;
         if message.kind != .TYPECHECKED continue;
+
         typechecked := cast(*Message_Typechecked) message;
 
         for typechecked.procedure_bodies {
             header := it.expression.header;
             if !array_find(callers, header.name) continue;
+
             caller := header.name;
             // The instances of `outer` are told apart by what they were made for.
             if caller == "outer" || caller == "chain" {
                 caller = tprint("%(%)%", caller, type_name(ifx header.arguments then header.arguments[0].type), ifx header.returns then type_name(header.returns[0].type) else "");
                 caller = copy_string(caller);
             }
+
             note_calls(*lines, caller, (cast(*Code_Procedure_Body) it.expression).block);
         }
 

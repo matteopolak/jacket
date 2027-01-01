@@ -23,6 +23,7 @@ main :: () {
 
     // Inserted code can give the local another value.
     f := "abc";
+
     #insert "f = copy_string(f);";
     f[0] = #char "q";
 

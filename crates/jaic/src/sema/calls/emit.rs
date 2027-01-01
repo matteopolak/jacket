@@ -2,7 +2,7 @@
 
 use super::slots::{SlotParam, assign_slots};
 use super::{
-    Arc, ArrayKind, CallArg, CallSite, Candidate, Compiler, Diagnostic, E, FnCtx, Operand,
+    Arc, ArrayKind, CallArg, CallSite, Candidate, Compiler, Diagnostic, E, FnCtx, Operand, OwnType,
     ProcTarget, ProcTypeParams, Result, ScopeId, Signature, Slot, Span, Ty, TypeId, TypeKind,
     Value, ast, c_vararg_promote, err, ir, procs,
 };
@@ -878,6 +878,7 @@ impl Compiler {
                                 op: None,
                                 scope,
                                 written: None,
+                                own: OwnType::Unknown,
                             };
                             (self.indirect_value(f, &arg, param_ty, span)?, None)
                         }

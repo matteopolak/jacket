@@ -6090,7 +6090,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "inventory-anna-cherno-raylib-platformer-build", "disabled": "upstream-broken: source/draw.jai:46 passes the float64 `angle_deg` to the float32 parameter of `DrawTexturePro` without a cast", "args": ["-I", "../_modules"], "path": "anna-cherno--raylib-platformer/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-anna-cherno-raylib-platformer-build", "args": ["-I", "../_modules"], "path": "anna-cherno--raylib-platformer/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7660,7 +7660,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-jakenv-snakejai-first", "disabled": "upstream-broken: source/snake.jai:95 `wrap :: x => xx (x + GRID_WIDTH) % GRID_WIDTH` autocasts a float32 with no target type and then applies `%` to it; no other public code writes `xx (...) % n`.", "path": "Jakenv--SnakeJai/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jakenv-snakejai-first", "path": "Jakenv--SnakeJai/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {

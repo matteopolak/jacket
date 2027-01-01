@@ -297,3 +297,247 @@ fn the_tightest_fit_applies_between_operator_overloads_and_macros() {
         ));
     }
 }
+
+/// `call` is an error with `a` and `b` as the parameters of two overloads of `pick`, in either
+/// order. `declarations` come before them.
+fn tied(declarations: &str, a: &str, b: &str, call: &str) {
+    for [first, second] in [[a, b], [b, a]] {
+        ambiguous(&format!(
+            "{declarations}
+            pick :: ({first}) {{}}
+            pick :: ({second}) {{}}
+            main :: () {{ {call}; }}"
+        ));
+    }
+}
+
+#[test]
+fn overloads_that_hold_a_literal_equally_tightly_are_ambiguous() {
+    tied("", "x: s32", "x: u32", "pick(10)");
+    tied("", "x: u16, y: u64", "x: u64, y: u16", "pick(10, 10)");
+    tied("", "x: s8", "x: s16", "pick(0xff)");
+    tied(
+        "E :: enum u8 { A; } F :: enum u32 { B; }",
+        "x: E",
+        "x: F",
+        "pick(0)",
+    );
+    tied("D :: #type,distinct u16;", "x: D", "x: u64", "pick(10)");
+    tied("D :: #type,distinct u64;", "x: D", "x: u16", "pick(10)");
+}
+
+#[test]
+fn overloads_that_take_a_typed_argument_equally_well_are_ambiguous() {
+    tied("v: u32;", "x: u64", "x: s64", "pick(v)");
+    tied("v: u8;", "x: u16", "x: u32", "pick(v)");
+    tied(
+        "v: s32; w: u32;",
+        "x: s64, y: u32",
+        "x: s32, y: u64",
+        "pick(v, w)",
+    );
+    tied(
+        "N :: #run -> u8 { return 10; };",
+        "x: u16",
+        "x: u32",
+        "pick(N)",
+    );
+    tied(
+        "N :: #run -> u32 { return 10; };",
+        "x: u8",
+        "x: u16",
+        "pick(N)",
+    );
+}
+
+#[test]
+fn the_error_says_how_to_cast_the_argument() {
+    let message = outcome(
+        "pick :: (x: s32) {}
+        pick :: (x: u32) {}
+        main :: () { pick(10); }",
+    )
+    .expect_err("ambiguous");
+
+    assert!(
+        message.contains("`cast(s32) 10` or `cast(u32) 10`"),
+        "{message}"
+    );
+    accepts(
+        "pick :: (x: s32) -> int { return 1; }
+        pick :: (x: u32) -> int { return 2; }
+        check :: () -> bool { return pick(cast(s32) 10) == 1 && pick(cast(u32) 10) == 2; }
+        #assert check();",
+    );
+}
+
+#[test]
+fn a_computed_integer_goes_to_the_parameter_its_type_converts_to() {
+    let n = "N :: #run -> u32 { return 10; };\n";
+
+    for (want, other) in [
+        ("u32", "u64"),
+        ("u32", "s64"),
+        ("u64", "u16"),
+        ("s64", "u8"),
+        ("u64", "s32"),
+    ] {
+        let chosen = format!("pick :: (x: {want}) -> int {{ return 1; }}\n");
+        let passed = format!("pick :: (x: {other}) -> int {{ return 2; }}\n");
+
+        for overloads in [format!("{chosen}{passed}"), format!("{passed}{chosen}")] {
+            accepts(&format!("{n}{overloads}#assert(pick(N) == 1);"));
+        }
+    }
+
+    // It still converts like a literal where no candidate takes its type.
+    accepts(&format!(
+        "{n}take :: (x: u8) {{}} main :: () {{ take(N); x: u16 = N; }}"
+    ));
+}
+
+#[test]
+fn a_procedure_of_an_inner_scope_is_nearer_than_an_outer_one() {
+    accepts(
+        "take :: (x: s32) -> s32 { return 1; }
+        check :: () -> bool {
+            take :: (x: u32) -> s32 { return 2; }
+            return take(10) == 2;
+        }
+        #assert check();",
+    );
+}
+
+#[test]
+fn an_auto_cast_of_a_number_rules_out_a_struct_parameter() {
+    // Cites: [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 1:43:33]
+    for overloads in [["x: u64", "x: V"], ["x: V", "x: u64"]] {
+        let [a, b] = overloads;
+
+        accepts(&format!(
+            "V :: struct {{ a, b: u64; }}
+            pick :: ({a}) -> int {{ return size_of(type_of(x)); }}
+            pick :: ({b}) -> int {{ return size_of(type_of(x)); }}
+            check :: () -> bool {{ n: s32 = 3; return pick(xx n) == 8; }}
+            #assert check();"
+        ));
+    }
+}
+
+#[test]
+fn an_ifx_without_a_then_value_is_typed_by_its_condition() {
+    for overloads in [["x: string", "x: u8"], ["x: u8", "x: string"]] {
+        let [a, b] = overloads;
+
+        accepts(&format!(
+            "pick :: ({a}) -> int {{ return size_of(type_of(x)); }}
+            pick :: ({b}) -> int {{ return size_of(type_of(x)); }}
+            check :: () -> bool {{ s := \"a\"; return pick(ifx s) == size_of(string); }}
+            #assert check();"
+        ));
+    }
+}
+
+/// `call` goes to the overload of `pick` that takes `want`, not `other`, in either order.
+fn goes_to(want: &str, other: &str, call: &str) {
+    let chosen = format!("pick :: {want} {{ return 1; }}\n");
+    let passed = format!("pick :: {other} {{ return 2; }}\n");
+
+    for overloads in [format!("{chosen}{passed}"), format!("{passed}{chosen}")] {
+        accepts(&format!(
+            "{overloads}
+            check :: () -> bool {{
+                f: float32 = 1; d: float64 = 1; n: s32 = 1; b: u8 = 1; w: u32 = 1;
+                return {call} == 1;
+            }}
+            #assert check();"
+        ));
+    }
+}
+
+#[test]
+fn an_auto_cast_argument_ranks_by_the_type_it_casts_from() {
+    // Cites: [@jblow-stream-2021-11-22-if-jackass-pqn48jobcum, 0:54:01]
+    goes_to("(x: float32) -> int", "(x: float64) -> int", "pick(xx f)");
+    goes_to("(x: float64) -> int", "(x: float32) -> int", "pick(xx d)");
+    goes_to("(x: float32) -> int", "(x: s64) -> int", "pick(xx f)");
+    goes_to("(x: s64) -> int", "(x: float32) -> int", "pick(xx n)");
+    // Converting implicitly beats needing the cast.
+    goes_to("(x: u64) -> int", "(x: u16) -> int", "pick(xx w)");
+    // A literal goes to the tightest fit with or without `xx`.
+    goes_to("(x: u16) -> int", "(x: u64) -> int", "pick(xx 10)");
+}
+
+#[test]
+fn an_auto_cast_integer_prefers_float32_to_float64() {
+    // Cites: [@anna-cherno/raylib-platformer, source/draw.jai:43]
+    goes_to(
+        "(y: float32, x: float32) -> int",
+        "(y: float64, x: float64) -> int",
+        "pick(xx n, xx -n)",
+    );
+}
+
+#[test]
+fn an_auto_cast_that_fits_two_overloads_alike_is_ambiguous() {
+    tied("v: u8;", "x: u16", "x: u32", "pick(xx v)");
+    tied("v: float;", "x: s32", "x: s64", "pick(xx v)");
+
+    let message = outcome(
+        "v: float;
+        pick :: (x: s32) {}
+        pick :: (x: s64) {}
+        main :: () { pick(xx v); }",
+    )
+    .expect_err("ambiguous");
+
+    assert!(
+        message.contains("`cast(s32) v` or `cast(s64) v`"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_parameter_that_takes_the_value_is_nearer_than_code() {
+    // Cites: [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:27:03]
+    let code = "(body: Code) -> int #expand";
+
+    for (want, call) in [
+        ("(x: int) -> int", "pick(2)"),
+        ("(x: s64) -> int", "pick(n)"),
+        ("(x: float) -> int", "pick(f * 2)"),
+        ("(x: () -> ()) -> int", "pick(() {})"),
+    ] {
+        goes_to(want, code, call);
+    }
+
+    // What the parameter cannot take goes to `Code`.
+    for call in ["pick(\"text\")", "pick(#code n)", "pick(only_in_the_macro)"] {
+        goes_to(code, "(x: int) -> int", call);
+    }
+}
+
+#[test]
+fn an_enum_literal_rules_out_an_enum_without_that_member() {
+    let enums = "
+A :: enum { CELL; HERO; BOTH; }
+B :: enum_flags { SMOKE; FIRE; BOTH; }
+take :: (a: A, count := 0) -> s32 { return 1; }
+take :: (b: B, count := 0) -> s32 { return 2; }
+";
+
+    accepts(&format!(
+        "{enums} hero :: #run take(.HERO); fire :: #run take(.FIRE, 3);
+         flags :: #run take(.SMOKE | .FIRE);
+         #assert(hero == 1); #assert(fire == 2); #assert(flags == 2);"
+    ));
+    ambiguous(&format!("{enums} main :: () {{ take(.BOTH); }}"));
+
+    let neither = format!("{enums} main :: () {{ take(.NEITHER); }}");
+    let message = outcome(&neither).expect_err(&neither);
+
+    assert!(
+        message.contains("no overload of `take` matches"),
+        "{message}"
+    );
+}

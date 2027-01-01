@@ -29,6 +29,12 @@ pub(super) const TO_ANY: u32 = 6;
 /// that resolved before changes.
 pub(super) const BORROW_VIEW: u32 = 7;
 
+/// What only `xx` converts: farther than every implicit conversion.
+pub(super) const CAST: u32 = 10;
+
+/// An expression taken as `Code` instead of as its value.
+pub(super) const TO_CODE: u32 = 12;
+
 impl Compiler {
     /// Box a value into an `Any` (type info pointer + pointer to a copy).
     pub fn box_any(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {

@@ -3,15 +3,20 @@
 //!
 //! One candidate is tighter than another when no literal argument gets a wider parameter from it
 //! and at least one gets a narrower one. Candidates that are each tighter somewhere stay tied.
-use super::{CallArg, Candidate};
+use super::{CallArg, Candidate, OwnType};
 use crate::sema::convert::int_constant_fits;
 use crate::sema::lower::{Operand, Origin};
 use crate::sema::{Compiler, Result, ScopeId, Span, TypeId, Value};
 use crate::types::TypeKind;
 
-/// The value of an argument that is an integer with no type of its own.
+/// The value of an argument that is an integer with no type of its own, with or without `xx`.
 fn untyped_integer(arg: &CallArg) -> Option<i128> {
-    match &arg.op {
+    let op = match &arg.own {
+        OwnType::AutoCast(value) => Some(value),
+        _ => arg.op.as_ref(),
+    };
+
+    match op {
         Some(Operand::Const {
             value: Value::Int(v),
             untyped: true,

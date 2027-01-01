@@ -2,8 +2,8 @@
 
 use super::lenient::Rewrite;
 use super::{
-    CallArg, CallSite, Compiler, Diagnostic, FnCtx, Operand, ProcId, Result, ScopeId, Span, Sym,
-    TypeId, TypeKind, Value, ast, err, ir, scope,
+    CallArg, CallSite, Compiler, Diagnostic, FnCtx, Operand, OwnType, ProcId, Result, ScopeId,
+    Span, Sym, TypeId, TypeKind, Value, ast, err, ir, scope,
 };
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
@@ -33,6 +33,7 @@ pub(super) fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
         span,
         scope,
         written: None,
+        own: OwnType::Unknown,
     }
 }
 
@@ -474,6 +475,7 @@ impl Compiler {
             span: literal.span,
             scope,
             written: None,
+            own: OwnType::Unknown,
         };
         let checked = operand_arg(scope, span, &probe);
         let args = if literal_first {
@@ -902,6 +904,7 @@ impl Compiler {
                 span,
                 scope,
                 written: None,
+                own: OwnType::Unknown,
             },
             CallArg {
                 name: None,
@@ -911,6 +914,7 @@ impl Compiler {
                 span,
                 scope,
                 written: None,
+                own: OwnType::Unknown,
             },
         ];
         let r = self.call_operator_procs(f, scope, &procs, args, span)?;

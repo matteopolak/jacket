@@ -282,6 +282,7 @@ impl Compiler {
             span,
             scope,
             written: None,
+            own: crate::sema::calls::OwnType::Unknown,
         };
         let args = vec![
             arg(Some(base.clone()), None),

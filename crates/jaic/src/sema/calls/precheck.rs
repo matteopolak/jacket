@@ -1,5 +1,5 @@
 //! Checking arguments before a candidate is chosen, and ranking candidates.
-use super::{CallArg, Candidate, OverloadSet, is_deferred};
+use super::{CallArg, Candidate, OverloadSet, OwnType, is_deferred};
 use crate::diagnostics::Code;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, ast, ir};
@@ -225,10 +225,39 @@ impl Compiler {
                 span: a.value.span,
                 scope,
                 written: u32::try_from(i).ok(),
+                own: OwnType::Unknown,
             });
         }
 
         Ok(out)
+    }
+
+    /// Fills in [`CallArg::own`] of the arguments the candidates of an overloaded call take
+    /// unchecked.
+    pub(super) fn find_own_types(&mut self, args: &mut [CallArg]) {
+        for arg in args {
+            let (None, Some(expr)) = (&arg.op, &arg.expr) else {
+                continue;
+            };
+
+            arg.own = match &expr.kind {
+                ast::ExprKind::Cast {
+                    ty: None,
+                    value,
+                    ..
+                } if !is_deferred(value) => match self.check_expr_no_emit(arg.scope, value) {
+                    Ok(op) => OwnType::AutoCast(op),
+                    Err(_) => OwnType::Unknown,
+                },
+                _ if is_deferred(expr) || self.inserted_is_deferred(arg.scope, expr) => {
+                    OwnType::Unknown
+                }
+                _ => match self.check_expr_no_emit(arg.scope, expr) {
+                    Ok(op) => OwnType::Value(op),
+                    Err(d) => OwnType::OnlyCode(d),
+                },
+            };
+        }
     }
 
     /// Whether `arg` is an `#insert` of code that is itself deferred (`.{...}` takes the type
@@ -349,8 +378,8 @@ impl Compiler {
                 Ok(c) => {
                     // A candidate whose parameter types are written out beats one that infers
                     // them when its conversions are mild (`f(x: s64)` takes an `s32` before
-                    // `f(x: $T)`, and a `*G` before `f(g: G)` would take `$T`); an integer made
-                    // a float does not. A header that gives its polymorphs a shape
+                    // `f(x: $T)`, and a `*G` before `f(g: G)` would take `$T`); one that decays
+                    // or needs a cast does not. A header that gives its polymorphs a shape
                     // (`f(s: *Signal($T))`) is as written out as any: it ranks by conversion
                     // cost with the rest, so it beats `f(m: *void)`, and loses a tie to a
                     // plain header. Constants (`$text: string`) infer nothing, so they do not

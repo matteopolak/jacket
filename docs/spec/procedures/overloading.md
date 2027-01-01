@@ -42,7 +42,7 @@ In an imperative scope, such as a procedure body, a call is rejected when it can
 
 For each candidate, the compiler sorts the arguments and type checks them against that overload. A candidate that fails is rejected silently, and the remaining overloads are still tried, each independently of the others.[33][41][42][43][44][45]
 
-A literal argument is type checked against each candidate, since that check settles whether the candidate is valid. Selection uses the type of the argument expression before any autocast, and an autocast may succeed for one overload and fail for another.[46][47][48]
+A literal argument is type checked against each candidate, since that check settles whether the candidate is valid: `.HERO` does not match a parameter whose enum has no `HERO`. Selection uses the type of the argument expression before any autocast, and an autocast may succeed for one overload and fail for another.[46][47][48] So `xx x` with a `float32` `x` goes to a `float32` parameter over a `float64` one, and a parameter that only the cast reaches ranks after every one that takes the value implicitly. An integer cast to a float prefers `float32`.
 
 An untyped numeric literal goes to the overload with the tightest fit: `10` fits `u16`, so it picks that one over `u64`, and `68000` does not fit it.[49][50]
 

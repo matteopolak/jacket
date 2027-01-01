@@ -1,8 +1,9 @@
 //! Built-in procedures (`size_of`, `type_of`, `is_constant`, ...) and procedure-type helpers.
 
 use super::{
-    Arc, ArrayKind, BuiltinProc, CallArg, Compiler, Diagnostic, E, FnCtx, Operand, PreludeType,
-    ProcId, Result, ScopeId, ScopeKind, Span, Ty, TypeId, TypeKind, Value, ast, err, ir, procs,
+    Arc, ArrayKind, BuiltinProc, CallArg, Compiler, Diagnostic, E, FnCtx, Operand, OwnType,
+    PreludeType, ProcId, Result, ScopeId, ScopeKind, Span, Ty, TypeId, TypeKind, Value, ast, err,
+    ir, procs,
 };
 use crate::diagnostics::Code;
 use crate::intern::Sym;
@@ -972,6 +973,7 @@ impl Compiler {
                 span,
                 scope,
                 written: None,
+                own: OwnType::Unknown,
             })
             .collect();
 

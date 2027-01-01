@@ -57,7 +57,7 @@ main :: () {
     symmetric := 2 * vector;
     component_product := M.operator *(a = vector, b = Vector2.{2, 3});
     component_quotient := M.operator /(a = vector, b = Vector2.{2, 3});
-    scalar_quotient := M.operator /(a = vector, k = 2);
+    scalar_quotient := M.operator /(vector, 2);
     subtracted := M.operator -(a = vector, b = Vector2.{1, 2});
 
     assert(symmetric.x == 8 && symmetric.y == 12);

@@ -109,6 +109,21 @@ pub struct CallArg {
     /// Which of the arguments written at the call this is (without the `,,` ones); `None` for one
     /// checking made up.
     pub written: Option<u32>,
+    pub own: OwnType,
+}
+
+/// What a deferred argument is before a parameter gives it a type. Overloads rank by it.
+#[derive(Clone)]
+pub enum OwnType {
+    /// It has no type of its own (`.{...}`, a lambda), or there is one candidate to take it.
+    Unknown,
+    /// `xx value`, with what `value` is.
+    AutoCast(Operand),
+    /// An expression left unchecked because an overload takes it as `Code`, with what it is as a
+    /// value.
+    Value(Operand),
+    /// Such an expression that is not a value where the call is, and why.
+    OnlyCode(Box<Diagnostic>),
 }
 
 impl CallArg {
@@ -142,21 +157,6 @@ struct Candidate {
     /// A spread shares its variadic parameter with other arguments, which the call rejects: any
     /// candidate that takes the arguments otherwise is preferred.
     mixed_spread: bool,
-}
-
-/// An argument that names no type of its own: one still waiting for its parameter's type
-/// (`.{...}`, `.[...]`, `.NAME`) or `null`. An untyped number is not one, as every integer type
-/// takes it.
-fn is_untyped_argument(arg: &CallArg) -> bool {
-    match &arg.op {
-        None => arg.expr.as_ref().is_some_and(takes_context_type),
-        Some(Operand::Const {
-            value: Value::Null,
-            untyped: true,
-            ..
-        }) => true,
-        Some(_) => false,
-    }
 }
 
 pub(in crate::sema) fn is_deferred(expr: &ast::Expr) -> bool {
@@ -407,8 +407,13 @@ impl Compiler {
                 }
 
                 let hints = self.float_param_hints(set, &procs, args);
-                let call_args =
+                let mut call_args =
                     self.precheck_args_deferring(f, scope, args, &as_code, &discarded, &hints)?;
+
+                if procs.len() > 1 {
+                    self.find_own_types(&mut call_args);
+                }
+
                 let wants_code = self.wants_caller_code(set, &procs);
 
                 f.call_hint = hint;
@@ -609,7 +614,10 @@ impl Compiler {
             Some(spellings) => d.with_help(format!(
                 "write the literal's type to choose one: {spellings}"
             )),
-            None => match self.qualify_help(best, &name) {
+            None => match self
+                .qualify_help(best, &name)
+                .or_else(|| self.cast_help(best, args))
+            {
                 Some(help) => d.with_help(help),
                 None => d.with_help(
                     "make one overload more specific than the others, or rename one of them",
@@ -645,6 +653,75 @@ impl Compiler {
         Some(format!(
             "`{name}` is declared by both `{first}` and `{last}`: import one under a name, as in `{alias} :: #import \"{last}\";`, and call `{alias}.{name}`"
         ))
+    }
+
+    /// For the first argument that the candidates take as different scalar types, how to cast it
+    /// to each: `` `cast(s32) 10` or `cast(u32) 10` ``.
+    fn cast_help(&self, best: &[Candidate], args: &[CallArg]) -> Option<String> {
+        args.iter().enumerate().find_map(|(index, arg)| {
+            let value = match (&arg.op, &arg.own, arg.expr.as_ref()?) {
+                (Some(_), _, value) => value,
+                (
+                    None,
+                    OwnType::AutoCast(_),
+                    ast::Expr {
+                        kind:
+                            E::Cast {
+                                value, ..
+                            },
+                        ..
+                    },
+                ) => value,
+                _ => return None,
+            };
+            let mut types = Vec::new();
+
+            for c in best {
+                let param = c
+                    .slots
+                    .iter()
+                    .position(|slot| matches!(slot, Slot::Arg(i) if *i == index))?;
+                let ty = self.proc(c.proc).sig.as_ref()?.params.get(param)?.ty;
+
+                if !matches!(
+                    self.ty.types.kind(ty),
+                    TypeKind::Int { .. }
+                        | TypeKind::Float { .. }
+                        | TypeKind::Enum(_)
+                        | TypeKind::Distinct(_)
+                        | TypeKind::Pointer(_)
+                ) {
+                    return None;
+                }
+
+                if !types.contains(&ty) {
+                    types.push(ty);
+                }
+            }
+
+            if types.len() < 2 {
+                return None;
+            }
+
+            let written = self.src.sources.snippet(value.span);
+            let plain = written
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '-' | '"' | '\'' | '#'));
+            let value = if plain {
+                written.to_owned()
+            } else {
+                format!("({written})")
+            };
+            let spellings: Vec<_> = types
+                .iter()
+                .map(|&ty| format!("`cast({}) {value}`", self.ty.types.name(ty)))
+                .collect();
+
+            Some(format!(
+                "cast the argument to choose one: {}",
+                spellings.join(" or ")
+            ))
+        })
     }
 
     /// For the first literal that names no type and that the candidates take as different
@@ -860,10 +937,8 @@ impl Compiler {
 
     /// The best of the ranked candidates, and whether another is as good (the editor keeps the
     /// whole overload set then). An untyped integer goes to the tightest fit. Equally good
-    /// candidates declared together as different procedures are an error when the call does not
-    /// say which one it means: an argument has no type of its own, or the candidates are
-    /// polymorphic (between parameters that hold an untyped number equally tightly, declaration
-    /// order settles it). One in an inner scope is nearer, as an inner declaration is to a name of
+    /// candidates declared together as different procedures are an error: declaration order
+    /// settles nothing. One in an inner scope is nearer, as an inner declaration is to a name of
     /// an outer one, and two candidates of one declaration are not rivals. A procedure the calling
     /// module declares itself is preferred to one it imports, unless a `using` in a body nearer to
     /// the call (`scope`) brings the import in.
@@ -958,7 +1033,7 @@ impl Compiler {
                 .iter()
                 .any(|c| self.proc(c.proc).span != declared);
 
-            if rivals && (rank.1 || args.iter().any(is_untyped_argument)) {
+            if rivals {
                 return Err(Box::new(self.ambiguous_overloads(
                     &best[..tied],
                     args,
@@ -1084,6 +1159,7 @@ impl Compiler {
                 span: a.span,
                 scope: a.scope,
                 written: a.written,
+                own: OwnType::Unknown,
             }];
         }
 

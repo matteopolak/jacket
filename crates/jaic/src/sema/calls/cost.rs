@@ -1,6 +1,6 @@
 //! The conversion cost of an argument against a parameter.
 use super::poly_hints::CANNOT_INFER;
-use super::{CallArg, arithmetic_literal, inferred_flags, is_deferred};
+use super::{CallArg, OwnType, arithmetic_literal, inferred_flags, is_deferred};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::{ArgumentFault, Code, Data};
 use crate::sema::convert::{self, Facts};
@@ -8,10 +8,6 @@ use crate::sema::lower::Operand;
 use crate::sema::structs::LitMisfit;
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
 use crate::types::TypeKind;
-
-/// What a `Code` parameter adds to an overload's fit for a braced literal argument: more than any
-/// struct parameter can leave to its defaults.
-const CODE_LITERAL_FIT: u32 = 1 << 16;
 
 impl Compiler {
     /// The operand an `ifx` argument offers to polymorphic inference: its first branch with a
@@ -220,6 +216,7 @@ impl Compiler {
             span: value.span,
             scope,
             written: None,
+            own: OwnType::Unknown,
         };
 
         self.arg_cost(&probe, member, false)
@@ -230,24 +227,6 @@ impl Compiler {
     /// The fit of a deferred argument to `param` that breaks ties between equally cheap
     /// candidates: see [`Self::struct_lit_fit`]. Arguments of any other shape fit alike.
     pub(super) fn arg_fit(&mut self, arg: &CallArg, param: TypeId) -> Result<u32> {
-        // A braced literal can only run as code in a `Code` parameter, so a parameter that
-        // gives it a type fits it better.
-        if param == TypeId::CODE
-            && arg.op.is_none()
-            && matches!(
-                &arg.expr,
-                Some(ast::Expr {
-                    kind: E::StructLit {
-                        ty: None,
-                        ..
-                    },
-                    ..
-                })
-            )
-        {
-            return Ok(CODE_LITERAL_FIT);
-        }
-
         if arg.op.is_none()
             && let Some(ast::Expr {
                 kind:
@@ -321,7 +300,7 @@ impl Compiler {
                 .classify(from, Facts::argument(untyped), param)
                 .is_none()
         {
-            return Ok(convert::LITERAL);
+            return Ok(convert::TO_CODE);
         }
 
         self.classify(from, Facts::argument(untyped), param)
@@ -492,9 +471,26 @@ impl Compiler {
             }
         }
 
-        // Any expression converts to a `Code` parameter (plain procedures too).
+        match &arg.own {
+            OwnType::Value(op) if param != TypeId::CODE || op.ty() == TypeId::CODE => {
+                let probe = CallArg {
+                    op: Some(op.clone()),
+                    ..arg.clone()
+                };
+
+                return self.arg_cost(&probe, param, macro_call);
+            }
+            OwnType::AutoCast(value) if param != TypeId::CODE => {
+                return self.auto_cast_cost(arg, value, param, macro_call);
+            }
+            OwnType::OnlyCode(why) if param != TypeId::CODE => return Err(why.clone()),
+            _ => {}
+        }
+
+        // Any expression converts to a `Code` parameter (plain procedures too), at a distance: a
+        // parameter that takes its value is nearer.
         if param == TypeId::CODE {
-            return Ok(convert::LITERAL);
+            return Ok(convert::TO_CODE);
         }
 
         // A `#code` literal is `Code` and nothing else: it fits no value-typed parameter.
@@ -527,6 +523,7 @@ impl Compiler {
         if let Some(ast::Expr {
             kind:
                 E::Ifx {
+                    cond,
                     then_value,
                     else_value,
                     ..
@@ -535,8 +532,13 @@ impl Compiler {
         }) = &arg.expr
         {
             let mut cost = convert::LITERAL;
+            // Without a `then` value the condition is the value it gives.
+            let then_value = then_value.as_ref().unwrap_or(cond);
 
-            for branch in [then_value, else_value].into_iter().flatten() {
+            for branch in [Some(then_value), else_value.as_ref()]
+                .into_iter()
+                .flatten()
+            {
                 // A branch that is an `ifx` costs what its own branches do.
                 if matches!(branch.kind, E::Ifx { .. }) {
                     let probe = CallArg {
@@ -611,8 +613,8 @@ impl Compiler {
             Some(E::ArrayLit {
                 ..
             }) => !scalar,
-            Some(_) if arg.expr.as_ref().is_some_and(inferred_flags) => {
-                matches!(self.ty.types.kind(param), TypeKind::Enum(_))
+            Some(_) if let Some(flags) = arg.expr.as_ref().filter(|e| inferred_flags(e)) => {
+                self.enum_has_members(param, flags)?
             }
             _ => true,
         };
@@ -652,6 +654,89 @@ impl Compiler {
         }
 
         Ok(convert::LITERAL)
+    }
+
+    /// Is `param` an enum with every member that `flags` (see [`inferred_flags`]) names?
+    fn enum_has_members(&mut self, param: TypeId, flags: &ast::Expr) -> Result<bool> {
+        match &flags.kind {
+            E::InferredMember(name) => self.enum_with_member(Some(param), name.name),
+            E::Unary(_, x) => self.enum_has_members(param, x),
+            E::Binary(_, a, b) => {
+                Ok(self.enum_has_members(param, a)? && self.enum_has_members(param, b)?)
+            }
+            _ => Ok(true),
+        }
+    }
+
+    /// The cost of `xx value` for `param`: what `value` would cost by itself, and more than any
+    /// implicit conversion where only the cast converts it.
+    fn auto_cast_cost(
+        &mut self,
+        arg: &CallArg,
+        value: &Operand,
+        param: TypeId,
+        macro_call: bool,
+    ) -> Result<u32> {
+        let Some(ast::Expr {
+            kind:
+                E::Cast {
+                    value: expr,
+                    flags,
+                    ..
+                },
+            ..
+        }) = &arg.expr
+        else {
+            return Ok(convert::CAST);
+        };
+        let probe = CallArg {
+            op: Some(value.clone()),
+            expr: Some((**expr).clone()),
+            ..arg.clone()
+        };
+
+        if let Ok(cost) = self.arg_cost(&probe, param, macro_call) {
+            return Ok(cost);
+        }
+
+        let from = value.ty();
+        let number = self.ty.types.is_integer(from) || self.ty.types.is_float(from);
+        let target = self.ty.types.repr(param);
+
+        // A cast cannot make a struct of a number, so a struct overload is not a candidate.
+        if number && !flags.force && matches!(self.ty.types.kind(target), TypeKind::Struct(_)) {
+            return err(
+                Code::CallMismatch,
+                arg.span,
+                format!(
+                    "cannot auto cast `{}` to `{}`",
+                    self.ty.types.name(from),
+                    self.ty.types.name(param)
+                ),
+            );
+        }
+
+        // An integer prefers `float32` to `float64`, as a literal does. A single value is a
+        // likelier target than an array or slice (`Append(*view, xx byte)` beside an
+        // `Append(buf, items: []T)`).
+        let farther =
+            target == TypeId::F64 || matches!(self.ty.types.kind(target), TypeKind::Array { .. });
+
+        Ok(convert::CAST + u32::from(farther))
+    }
+
+    /// The cost of an integer compile-time code computed (see `Origin::Run`) for the integer
+    /// parameter `param`. It is exact for its own type and mild where that type converts. It
+    /// converts elsewhere as a literal does, which ranks after both: a `u32` does not go to a
+    /// `u16` overload while another takes a `u32` as it is.
+    fn own_type_cost(&mut self, own: TypeId, param: TypeId) -> u32 {
+        if own == param {
+            convert::EXACT
+        } else if self.classify(own, Facts::value(false), param).is_some() {
+            convert::LITERAL
+        } else {
+            convert::WIDEN
+        }
     }
 
     /// The cost of an operand with a conversion of its own (a type or procedure value, a
@@ -755,6 +840,10 @@ impl Compiler {
                     && !self.ty.types.is_loose_enum(param)
                 {
                     return Ok(Some(convert::SUBTYPE));
+                }
+
+                if op.has_own_type() {
+                    return Ok(Some(self.own_type_cost(op.ty(), param)));
                 }
 
                 return Ok(Some(if param == TypeId::S64 {

@@ -334,7 +334,11 @@ impl Compiler {
     }
 
     /// Whether `ty`, when it is an enum, has a member `name`.
-    fn enum_with_member(&mut self, ty: Option<TypeId>, name: Sym) -> Result<bool> {
+    pub(in crate::sema) fn enum_with_member(
+        &mut self,
+        ty: Option<TypeId>,
+        name: Sym,
+    ) -> Result<bool> {
         match ty {
             Some(t) if matches!(self.ty.types.kind(t), TypeKind::Enum(_)) => {
                 self.type_has_member(t, name)

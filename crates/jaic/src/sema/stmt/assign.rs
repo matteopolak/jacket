@@ -2,7 +2,7 @@
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::few::Few;
-use crate::sema::calls::CallArg;
+use crate::sema::calls::{CallArg, OwnType};
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::scope::{EntityKind, Found};
@@ -92,6 +92,7 @@ impl Compiler {
             span,
             scope,
             written: None,
+            own: OwnType::Unknown,
         };
         // A value with no type of its own (`.{1, 2}`, `.NAME`) takes the setter's parameter type.
         let deferred = matches!(op, ast::AssignOp::Assign) && calls::is_deferred(rhs);
@@ -155,6 +156,7 @@ impl Compiler {
                 span: rhs.span,
                 scope,
                 written: None,
+                own: OwnType::Unknown,
             }
         } else {
             arg(value)
@@ -235,6 +237,7 @@ impl Compiler {
             span,
             scope,
             written: None,
+            own: OwnType::Unknown,
         };
         let ptr = Operand::Value {
             ty: self.ty.types.pointer(ty),
@@ -286,6 +289,7 @@ impl Compiler {
             span,
             scope,
             written: None,
+            own: OwnType::Unknown,
         };
         let ptr = Operand::Value {
             ty: self.ty.types.pointer(ty),
