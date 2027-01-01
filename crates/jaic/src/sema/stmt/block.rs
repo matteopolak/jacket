@@ -554,6 +554,20 @@ impl Compiler {
     }
 
     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
+        if f.struct_members.is_some() && !f.macros.is_empty() {
+            return self.check_struct_macro_stmt(f, scope, stmt);
+        }
+
+        self.check_stmt_kind(f, scope, stmt)
+    }
+
+    /// `check_stmt` of a statement that may do anything.
+    pub(in crate::sema) fn check_stmt_kind(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        stmt: &ast::Stmt,
+    ) -> Result<()> {
         let span = stmt.span;
 
         if (span.file == f.file || self.debugs_virtual(span.file) || self.debugs_macro_body(f))

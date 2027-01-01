@@ -15,7 +15,7 @@ use crate::types::TypeKind;
 
 impl Compiler {
     /// The type `decl` writes, which must be one a variable can have.
-    fn declared_type(
+    pub(in crate::sema) fn declared_type(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
@@ -59,10 +59,6 @@ impl Compiler {
                 self.declare_local_consts(target, scope, decl)?;
             }
 
-            return Ok(());
-        }
-
-        if declare_struct_member(f, scope, decl) {
             return Ok(());
         }
 
@@ -831,24 +827,6 @@ fn takes_name(kind: &EntityKind) -> bool {
         kind,
         EntityKind::Local { .. } | EntityKind::Decl { .. } | EntityKind::Import(_)
     )
-}
-
-/// A macro used in a struct body declares members of the struct with its backticked variables;
-/// one it expands itself exports no further than that macro. Whether `decl` is such a member.
-fn declare_struct_member(f: &mut FnCtx, scope: ScopeId, decl: &Arc<ast::Decl>) -> bool {
-    if !decl.backtick || f.macros.len() != 1 {
-        return false;
-    }
-
-    let Some(members) = &mut f.struct_members else {
-        return false;
-    };
-    let mut member = ast::Decl::clone(decl);
-
-    member.backtick = false;
-    members.fields.push((scope, Arc::new(member)));
-
-    true
 }
 
 /// A procedure constant is the only local declaration that may be exported.

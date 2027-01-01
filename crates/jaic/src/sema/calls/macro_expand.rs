@@ -550,7 +550,13 @@ impl Compiler {
             && call != Span::NONE;
 
         // A declaration that may not be there stays the error's place: its notes name the call.
-        if !inside || error.code == Code::DeclaredAfterOuterUse {
+        // So does a statement a struct body cannot have run: its own line is what to change.
+        if !inside
+            || matches!(
+                error.code,
+                Code::DeclaredAfterOuterUse | Code::StructUnexpectedExpressionBody
+            )
+        {
             return;
         }
 
@@ -653,9 +659,9 @@ impl Compiler {
 
         self.ed.macro_expanded(proc);
 
-        if let Some(members) = &mut f.struct_members {
-            members.expanded = true;
-        }
+        let values = args.iter().filter_map(|a| Some((a.op.as_ref()?, a.span)));
+
+        Self::note_struct_macro(f, values, (!sig.returns.is_empty()).then_some(span))?;
 
         if f.macros.len() > 64 || (f.macro_overflow && !f.macros.is_empty()) {
             f.macro_overflow = true;

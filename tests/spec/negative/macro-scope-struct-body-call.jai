@@ -1,19 +1,20 @@
-// Page: docs/spec/macros/macro-scope.md, "Repetition".
-// A macro used in a struct body adds members. Its body is never run, so a call in it is refused.
+// Page: docs/spec/macros/macro-scope.md, "Repetition"; docs/spec/structs/structs.md, "Statements in
+// a struct body". A macro used in a struct body is never run, so what only runs is refused.
 #import "Basic";
 
-add_member :: () #expand {
-    print("adding\n");
-    `extra: int;
+counter := 0;
+bump :: () { counter += 1; }
+
+add :: () #expand {
+    `x: int;
+    bump();
 }
 
-Record :: struct {
-    add_member();
-}
+S :: struct { add(); }
 
 main :: () {
-    record: Record;
+    s: S;
 }
 
 // test.mode: "check-fail"
-// test.diagnostic_contains: "a macro in a struct body cannot call procedures when the program runs"
+// test.diagnostic_contains: "a macro used in a struct body can only declare"
