@@ -137,3 +137,15 @@ asked_of_a_copy :: (limits: Limits) -> bool {
     free(label);
     return true;
 }
+
+// `#if` adds no scope, so the `return` in it is on the path like any other.
+leaks_in_a_compiled_arm :: (stop: bool) {
+    scratch := New(Parser);
+    scratch.depth = 1;
+
+    #if true {
+        if stop return;
+    }
+
+    free(scratch);
+}

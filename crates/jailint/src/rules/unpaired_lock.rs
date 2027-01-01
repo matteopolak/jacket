@@ -176,7 +176,7 @@ impl Rule for UnpairedLock {
                 arg,
                 leak: None,
             };
-            let end = follow(&mut lock, &list[k + 1..], Held::Locked);
+            let end = follow(cx, &mut lock, &list[k + 1..], Held::Locked);
             let shown = cx.whole_src(arg).trim();
             let (message, help, at) = match (lock.leak, end) {
                 (Some(at), _) => (

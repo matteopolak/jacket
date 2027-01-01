@@ -141,3 +141,15 @@ warning[leaked_allocation]: this `return` leaks the memory `label` holds
     |
     = help: free `label` before leaving, or `defer free(label);` after the allocation in place of the later release
     = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `scratch` holds
+   --> tests/lint/leaked_allocation/bad.jai:147:17
+    |
+143 |     scratch := New(Parser);
+    |     ------- allocated here
+    ...
+147 |         if stop return;
+    |                 ^^^^^^^
+    |
+    = help: free `scratch` before leaving, or `defer free(scratch);` after the allocation in place of the later release
+    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation

@@ -339,6 +339,7 @@ fn early_exit<'a>(
     };
 
     follow(
+        cx,
         &mut paths,
         rest,
         State {

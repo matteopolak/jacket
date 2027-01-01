@@ -4,10 +4,14 @@
 //! [`follow`] knows how control moves: statements in sequence, blocks, both sides of an `if`,
 //! the bodies of loops, `switch` cases and `#if` branches, `return`, and a `break` or
 //! `continue` that leaves the statements it was given. Nothing follows a `while true` that no
-//! `break` leaves. A rule implements [`Follow`] to say what
+//! `break` leaves. An `#if` the compiler decided the same way for every build is only the arm it
+//! compiled; one that reads the target or the build is followed both ways, as its other arm is
+//! another build's code. A rule implements [`Follow`] to say what
 //! a statement does to its state and what to make of an exit.
-use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
+use jaic::ast::{Expr, ExprKind as E, StaticIfStmt, Stmt, StmtKind as S};
 use jaic::intern::Sym;
+
+use crate::syntax::Cx;
 
 /// The state a path reaches a compound statement with, and the one its parts start from.
 pub(crate) struct Enter<S> {
@@ -59,24 +63,27 @@ pub(crate) trait Follow<'a> {
 
 /// The state where `stmts` falls through from `state`, or `None` when every path leaves.
 pub(crate) fn follow<'a, F: Follow<'a>>(
+    cx: &Cx,
     rule: &mut F,
     stmts: &'a [Stmt],
     state: F::State,
 ) -> Option<F::State> {
     Walker {
+        cx,
         rule,
         loops: Vec::new(),
     }
     .list(stmts, state)
 }
 
-struct Walker<'r, F> {
+struct Walker<'r, 'c, F> {
+    cx: &'r Cx<'c>,
     rule: &'r mut F,
     /// The names of the loops entered, which a `break` or `continue` may name.
     loops: Vec<Sym>,
 }
 
-impl<'a, F: Follow<'a>> Walker<'_, F> {
+impl<'a, F: Follow<'a>> Walker<'_, '_, F> {
     fn list(&mut self, stmts: &'a [Stmt], mut state: F::State) -> Option<F::State> {
         for s in stmts {
             state = self.statement(s, state)?;
@@ -98,6 +105,10 @@ impl<'a, F: Follow<'a>> Walker<'_, F> {
                 None
             }
             S::Block(b) => self.list(&b.stmts, state),
+            // `#if` adds no scope: the arm's statements follow those before it.
+            S::StaticIf(branches) if let Some(arm) = compiled_arm(self.cx, branches) => {
+                self.list(arm, state)
+            }
             S::If {
                 cond,
                 then_branch,
@@ -170,6 +181,33 @@ impl<'a, F: Follow<'a>> Walker<'_, F> {
         self.loops.push(name);
         self.statement(body, state);
         self.loops.pop();
+    }
+}
+
+/// The statements of the only arm of `branches` that is ever compiled, when there is one.
+fn compiled_arm<'a>(cx: &Cx, branches: &'a StaticIfStmt) -> Option<&'a [Stmt]> {
+    let facts = cx.compiler.ed.facts()?;
+    let then = branches.then_arm;
+
+    if facts.branch_follows_target(then) {
+        return None;
+    }
+
+    match facts.branch_ran(then)? {
+        true if branches
+            .else_arm
+            .is_none_or(|e| facts.branch_ran(e) == Some(false)) =>
+        {
+            Some(&branches.then_branch)
+        }
+        false
+            if branches
+                .else_arm
+                .is_none_or(|e| facts.branch_ran(e) == Some(true)) =>
+        {
+            Some(&branches.else_branch)
+        }
+        _ => None,
     }
 }
 

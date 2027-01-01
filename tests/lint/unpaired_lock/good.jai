@@ -74,6 +74,15 @@ looping :: (state: *State, rounds: int) {
     unlock(*state.mutex);
 }
 
+// An arm no build compiles is no path.
+never :: (state: *State) {
+    lock(*state.mutex);
+    #if false {
+        return;
+    }
+    unlock(*state.mutex);
+}
+
 main :: () {
     state: State;
 
@@ -85,4 +94,5 @@ main :: () {
     acquire(*state);
     release(*state);
     looping(*state, 2);
+    never(*state);
 }
