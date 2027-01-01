@@ -114,4 +114,6 @@ From type information, the error points at the struct. From a metaprogram, it po
 
 ## Memory
 
+A note one letter away from the one asked for, such as `Slidr` for `Slider`, is not read; `reading.similar` holds its name, for you to warn about.
+
 Lists, strings with escapes, `given` and problems are allocated with `context.allocator`. Read with `,, temp` to keep them in temporary storage. A string with no escape is a slice of the note's text.

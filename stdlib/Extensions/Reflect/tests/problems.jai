@@ -84,3 +84,12 @@ note_problems :: () {
 
     assert(twice.problems.count == 1 && twice.problems[0].message == "the note is given twice");
 } @test
+
+// A note one letter from the one read is named, for the caller to warn about.
+note_misspelled :: () {
+    reading := Reflect.read_note(.["Slidr(0, 1)", "Other"], Slider,, temp);
+    assert(!reading.found && reading.similar == "Slidr");
+
+    fine := Reflect.read_note(.["Allocator"], Slider,, temp);
+    assert(!fine.similar);
+} @test

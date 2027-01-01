@@ -170,9 +170,7 @@ report_notes :: (notes: [] string, info: *Type_Info, where: string, problems: []
     for notes {
         head := note_head(it);
 
-        if same_name(head, name) continue;
-
-        if name.count >= 4 && head.count && lowered(head[0]) == lowered(name[0]) && edit_distance(head, name) == 1 {
+        if !same_name(head, name) && misspells(head, name) {
             Compiler.compiler_report(tprint("`@%` on % is not read; did you mean `@%`?", head, where, name), location, mode = .WARNING);
         }
     }

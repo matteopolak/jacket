@@ -84,6 +84,7 @@ Reading :: struct(Note_Type: Type) {
     found: bool; // a note of this name is there
     given: [] string; // the fields the note set
     problems: [] Problem;
+    similar: string; // the name of another note there that looks like this one misspelled, or ""
 }
 
 // Reads the note described by the struct `N` from `notes`, as found on a member, a struct or a
@@ -111,7 +112,13 @@ read_note :: (notes: [] string, $N: Type) -> Reading(N) {
     schema := struct_rules(info, *problems);
 
     for notes {
-        if !same_name(note_head(it), schema.note.name) continue;
+        head := note_head(it);
+
+        if !same_name(head, schema.note.name) {
+            if misspells(head, schema.note.name) reading.similar = head;
+
+            continue;
+        }
 
         if reading.found {
             if !schema.repeatable add_problem(*problems, "", "the note is given twice");
@@ -189,6 +196,11 @@ struct_rules :: (info: *Type_Info_Struct, problems: *[..] Problem) -> Struct_Rul
     if !rules.note.name rules.note.name = info.name;
 
     return rules;
+}
+
+// Whether `head` is one letter away from `name`, long enough for that to mean a slip.
+misspells :: (head: string, name: string) -> bool {
+    return name.count >= 4 && head.count && lowered(head[0]) == lowered(name[0]) && edit_distance(head, name) == 1;
 }
 
 // Reads one note whose name has matched into the note struct at `target`.
