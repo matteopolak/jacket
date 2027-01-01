@@ -333,18 +333,17 @@ impl Recorder for Editor {
     #[inline]
     fn error(&mut self, error: &crate::diagnostics::Diagnostic) {
         if let Some(facts) = &mut self.facts {
-            // A declaration resolved during the check of a body recorded its own error. The body
-            // then failing with that error does not make it the body's: a replacement of the
-            // body would take it back, and the declaration still has it.
-            let owned_by_a_declaration =
-                matches!(facts.owner, Owner::Body(_) | Owner::Signature(_))
-                    && facts.errors.iter_owned().any(|(owner, e)| {
-                        matches!(owner, Owner::Entity(_))
-                            && e.span == error.span
-                            && e.message == error.message
-                    });
+            // A declaration or import resolved during the check of a body recorded its own
+            // error. The body then failing with that error does not make it the body's: a
+            // replacement of the body would take it back, and the file still has it.
+            let owned_by_the_file = matches!(facts.owner, Owner::Body(_) | Owner::Signature(_))
+                && facts.errors.iter_owned().any(|(owner, e)| {
+                    matches!(owner, Owner::Top | Owner::Entity(_))
+                        && e.span == error.span
+                        && e.message == error.message
+                });
 
-            if !owned_by_a_declaration {
+            if !owned_by_the_file {
                 let owner = facts.owner_of_error(facts.owner, error);
 
                 facts.errors.push(owner, error.clone());
@@ -479,10 +478,10 @@ impl Recorder for Editor {
         if let Some(facts) = &mut self.facts {
             for (body, error) in errors {
                 // The block that failed already recorded the error it returned, or the declaration
-                // that failed did. What another body or an instance recorded is theirs: this
+                // or import that failed did. What another body or an instance recorded is theirs: this
                 // body asked for it too, and its replacement takes back its own.
                 let known = facts.errors.iter_owned().any(|(owner, e)| {
-                    (owner == Owner::Body(body) || matches!(owner, Owner::Entity(_)))
+                    (owner == Owner::Body(body) || matches!(owner, Owner::Top | Owner::Entity(_)))
                         && e.span == error.span
                         && e.message == error.message
                 });

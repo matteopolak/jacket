@@ -258,3 +258,14 @@ fn the_defaults_of_every_struct_are_checked() {
     assert!(has(&shown, "`y` is not a member of `P`"), "{shown:?}");
     assert!(has(&shown, "`z` is not a member of `Q`"), "{shown:?}");
 }
+
+/// A missing import is the file's error, whichever body's check ran into it first.
+#[test]
+fn a_missing_import_stays_after_the_body_that_met_it_is_checked_again() {
+    let shown = assert_edits(
+        "// ab\n#import \"Basic\";\n#import \"Nope\";\n\nmain :: () {\n    assert(t.number == 8);\n    assert(tprint(\"%\", 3) == \"3\");\n}\n",
+        &[("ab", "cd"), ("assert(t", "sert(t")],
+    );
+
+    assert!(has(&shown, "module `Nope` not found"), "{shown:#?}");
+}
