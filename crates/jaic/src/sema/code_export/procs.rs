@@ -351,7 +351,7 @@ impl Exporter<'_> {
             }
 
             if param.variadic {
-                self.mark_varargs(arg, param.span);
+                self.mark_varargs(arg, param);
             }
 
             arguments.push(arg);

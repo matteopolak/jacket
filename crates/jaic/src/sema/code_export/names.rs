@@ -213,10 +213,39 @@ impl Exporter<'_> {
         self.r.add_numbered(rec, "serial")
     }
 
+    /// Move the start of node `id` back to the `..` written before `ty`.
+    fn start_node_at_dots(&mut self, id: i64, ty: Span) {
+        let Some(c) = self.c.as_deref() else {
+            return;
+        };
+
+        if ty.file.0 as usize >= c.src.sources.len() {
+            return;
+        }
+
+        let source = c.src.sources.get(ty.file);
+        let Some(before) = source.text.get(..ty.start as usize) else {
+            return;
+        };
+        let before = before.trim_end();
+
+        if !before.ends_with("..") {
+            return;
+        }
+
+        let (line, column) = source.line_col(before.len() as u32 - 2);
+
+        if let Some(rec) = self.r.get_mut(id) {
+            rec.set("l0", Field::Item(Item::Int(line as i64)));
+            rec.set("c0", Field::Item(Item::Int(column as i64)));
+        }
+    }
+
     /// Set `.VARARGS` in the `inst_flags` of a variadic parameter's declaration (`args: ..Any`),
     /// which checkers such as Check's @`PrintLike` read; adds the instantiation when the
     /// declaration has none (a polymorphic header's unresolved type).
-    pub(super) fn mark_varargs(&mut self, decl: i64, span: Span) {
+    pub(super) fn mark_varargs(&mut self, decl: i64, param: &ast::Param) {
+        let span = param.span;
         let inst =
             if let Some(FieldRef::Ref(id)) = self.r.get(decl).and_then(|d| d.field("type_inst")) {
                 id
@@ -234,6 +263,11 @@ impl Exporter<'_> {
 
                 id
             };
+
+        // The node of `..T` starts at the `..`; the type expression's own span does not.
+        if let Some(ty) = &param.ty {
+            self.start_node_at_dots(inst, ty.span);
+        }
 
         if let Some(rec) = self.r.get_mut(inst) {
             let existing = match rec.field("inst_flags") {
@@ -315,7 +349,7 @@ impl Exporter<'_> {
             let arg = self.reference_decl(name, ty, 0, 0, param.span);
 
             if param.variadic {
-                self.mark_varargs(arg, param.span);
+                self.mark_varargs(arg, param);
             }
 
             arguments.push(arg);

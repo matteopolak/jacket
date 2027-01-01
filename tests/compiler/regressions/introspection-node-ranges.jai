@@ -11,6 +11,7 @@
 SOURCE :: #string JAI
 E :: enum u8 { A; B :: 5; } @e
 twice :: ($$n: int) -> int { return n * 2; }
+count :: (values: ..int) -> int { return values.count; }
 main :: () {
     s := "é"; x := 1;
     y := (x + 2) * 3;
@@ -23,6 +24,7 @@ main :: () {
     for 0..1 y += it;
     defer y = 0;
     y = twice(y);
+    y = count(1, 2);
     if !y return;
     #if true { y = 6; }
     #if true y = 7; else { y = 8; }
@@ -75,7 +77,7 @@ check :: () {
     // `é` is two bytes: the declaration after it starts at column 16.
     x := local_named(body, "x");
 
-    assert(x.l0 == 4 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
+    assert(x.l0 == 5 && x.c0 == 16, "`x` starts at %:%", x.l0, x.c0);
     assert(written(x) == "x := 1", "`x` is `%`", written(x));
 
     flagged := 0;
@@ -112,6 +114,18 @@ check :: () {
         header := cast(*Code_Procedure_Header) declaration.expression;
 
         assert(!!(header.procedure_flags & .POLYMORPHIC), "`twice` is not polymorphic");
+    }
+
+    // The type node of `values: ..int` includes the `..`.
+    for program.declarations {
+        declaration := it.expression;
+
+        if declaration.name != "count" continue;
+
+        header := cast(*Code_Procedure_Header) declaration.expression;
+        type_inst := header.arguments[0].type_inst;
+
+        assert(written(type_inst) == "..int", "the parameter's type node is `%`", written(type_inst));
     }
 
     // The block of an `#if` branch runs over its braces; without them, over its statement.

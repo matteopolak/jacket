@@ -17,6 +17,7 @@ What the fields of a syntax node hold where no public source says. These are `ja
 - An enum node starts at the word `enum`, as a struct node starts at `struct`, and ends after its `}`. Notes written after it are outside the range.
 - The block of an `#if` branch runs from its `{` to after its `}`. A branch written without braces has a block with the range of its one statement.
 - A procedure with a `$$` parameter is reported as polymorphic (`Code_Procedure_Header.procedure_flags`), like one with a `$` parameter.
+- The type node of a variadic parameter, as in `values: ..int`, starts at the `..`.
 
 ## Empty code and blocks
 
