@@ -2,6 +2,10 @@
 #import "Basic";
 #import "Compiler";
 
+// "Compilation modes": the code of an imported module is type checked only when something uses it, so
+// the error in `unsound` does not show here.
+Partly_Wrong :: #import,file "modules/Spec_Unused_Error.jai";
+
 // Compilation order: declarations may appear in any order, and each use finds its declaration.
 main :: () {
     assert(later_function(2) == 2 * LATER_CONSTANT + later_global);
@@ -12,6 +16,7 @@ main :: () {
     assert(from_a_nested_call() == 4);
     assert(PLACEHOLDER_DEFINED_BY_METAPROGRAM == 17);
     assert(called_before_a_metaprogram_adds_it() == 21);
+    assert(Partly_Wrong.sound() == 7);
 }
 
 later_function :: (n: int) -> int {
@@ -58,6 +63,29 @@ called_before_a_metaprogram_adds_it :: () -> int {
 }
 
 #run add_build_string("added_by_string :: () -> int { return 21; }", -1);
+
+// "Errors and warnings": an undeclared name is reported only after every file has been compiled, as a
+// later file can still declare it.
+#run {
+    w := compiler_create_workspace("declared later");
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string("main :: () { x := declared_in_a_later_file(); }", w);
+    add_build_string("declared_in_a_later_file :: () -> int { return 1; }", w);
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE {
+            assert((cast(*Message_Complete) message).error_code == .NONE, "a later file declares the name");
+            break;
+        }
+    }
+
+    compiler_end_intercept(w);
+}
 
 // A generic procedure is checked where it is used, so a flaw in its body appears at a use and not before.
 never_used_generic :: (value: $T) {
