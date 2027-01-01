@@ -333,7 +333,7 @@ impl Cx<'_> {
 
     /// The type of the variable or parameter `e` names.
     fn variable_type(&self, e: &Expr) -> Option<String> {
-        if !matches!(e.kind, E::Ident(_, _)) {
+        if !matches!(e.kind, E::Ident(_)) {
             return None;
         }
 
@@ -536,7 +536,7 @@ impl Cx<'_> {
             };
             let at = self.ex(x);
 
-            if !matches!(x.kind, E::Ident(n, _) if n == name.name) || !uses.contains(&at) {
+            if !matches!(x.kind, E::Ident(n) if n == name.name) || !uses.contains(&at) {
                 return true;
             }
 
@@ -618,7 +618,7 @@ impl Cx<'_> {
 
         walk_node(Node::Expr(value), &mut Vec::new(), &mut |n, _| {
             match n.expr().map(|x| &x.kind) {
-                Some(E::Ident(name, _)) => names.push(*name),
+                Some(E::Ident(name)) => names.push(*name),
                 Some(E::Member(..) | E::Index(..) | E::Unary(UnOp::Deref, _)) => memory = true,
                 _ => {}
             }
@@ -725,7 +725,7 @@ impl Cx<'_> {
                             differs |= ordered
                                 || lhs.iter().any(|l| {
                                     root(l).is_some_and(|r| reads.contains(&r))
-                                        || (shared && !matches!(l.kind, E::Ident(_, _)))
+                                        || (shared && !matches!(l.kind, E::Ident(_)))
                                 });
                         }
                         // A loop declares its iterator and index, `it` and `it_index`

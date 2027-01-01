@@ -371,7 +371,7 @@ impl Compiler {
             }
 
             match &pattern.kind {
-                E::Ident(name, _) => self
+                E::Ident(name) => self
                     .ident_poly_struct(st.def_scope, *name)?
                     .map(|ps| (*name, ps, ty)),
                 _ => None,
@@ -629,7 +629,7 @@ impl Compiler {
         };
         // The instance itself, or (for a named struct) an `#as` member that is one.
         let poly = match &callee.kind {
-            E::Ident(name, _) => self.ident_poly_struct(scope, *name)?,
+            E::Ident(name) => self.ident_poly_struct(scope, *name)?,
             _ => match self.eval_const(scope, callee, None)? {
                 Operand::PolyStruct(ps) => Some(ps),
                 _ => None,
@@ -637,7 +637,7 @@ impl Compiler {
         };
         let instance = match poly {
             Some(ps) => self.instance_or_as_base(ps, ty),
-            None if matches!(callee.kind, E::Ident(_, _)) => None,
+            None if matches!(callee.kind, E::Ident(_)) => None,
             None => self.ty.types.as_struct(ty).map(|_| ty),
         };
         let parameters = poly.map(|ps| self.ty.poly_structs[ps.0 as usize].lit.params.clone());
@@ -741,7 +741,7 @@ impl Compiler {
             ),
             // A bare polymorphic struct matches any of its instances; binding its
             // name makes the instance signature name the instance.
-            E::Ident(name, _) => match self.ident_poly_struct(scope, *name)? {
+            E::Ident(name) => match self.ident_poly_struct(scope, *name)? {
                 Some(ps) => {
                     // A `*Instance` argument is dereferenced for a by-value parameter.
                     // A struct with an `#as` instance member keeps its own type, so the
@@ -816,7 +816,7 @@ impl Compiler {
                 let mut ty = ty;
 
                 if !interface
-                    && let E::Ident(r, _) = &restriction.kind
+                    && let E::Ident(r) = &restriction.kind
                     && let Some(ps) = self.ident_poly_struct(scope, *r)?
                     && self.instance_or_as_base(ps, ty).is_none()
                 {
@@ -1020,7 +1020,7 @@ fn bind_pattern(
 /// `R` of a type parameter declared `$T: Type/R`.
 fn type_restriction(declared: &ast::Expr) -> Option<&ast::Expr> {
     match &declared.kind {
-        E::Binary(ast::BinOp::Div, ty, restriction) if matches!(&ty.kind, E::Ident(name, _) if name.as_str() == "Type") => {
+        E::Binary(ast::BinOp::Div, ty, restriction) if matches!(&ty.kind, E::Ident(name) if name.as_str() == "Type") => {
             Some(restriction)
         }
         _ => None,

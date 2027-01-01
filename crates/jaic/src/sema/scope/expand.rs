@@ -21,7 +21,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
         && matches!(
             decl.value.get().map(|v| &v.kind),
             Some(
-                ast::ExprKind::Ident(_, _)
+                ast::ExprKind::Ident(_)
                     | ast::ExprKind::Member(..)
                     | ast::ExprKind::ProcedureOfCall(_)
                     | ast::ExprKind::Bake { .. }
@@ -336,7 +336,7 @@ impl Compiler {
             let ast::StmtKind::Using(using) = &item.stmt.kind else {
                 continue;
             };
-            let ast::ExprKind::Ident(name, _) = using.value.kind else {
+            let ast::ExprKind::Ident(name) = using.value.kind else {
                 continue;
             };
             let (stmt, exported, file_scope) = (item.stmt.clone(), item.exported, item.file_scope);

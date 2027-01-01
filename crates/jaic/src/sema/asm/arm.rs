@@ -172,14 +172,14 @@ impl Compiler {
                 }
                 AsmOperand::Value(e) => {
                     if position == 0
-                        && let E::Ident(id, _) = &e.kind
+                        && let E::Ident(id) = &e.kind
                         && let Some(option) = named_option(name, id.as_str())
                     {
                         Operanded::Source(Source::Imm(option))
                     } else {
                         if last
                             && CONDITIONAL.contains(&name)
-                            && let E::Ident(id, _) = &e.kind
+                            && let E::Ident(id) = &e.kind
                             && let Some(code) = condition(id.as_str())
                         {
                             condition_at_end = Some(code);

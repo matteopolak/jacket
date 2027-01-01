@@ -81,7 +81,7 @@ impl Compiler {
             }
         } else {
             if !self.pr.local_consts.is_empty()
-                && let E::Ident(name, _) = &a.kind
+                && let E::Ident(name) = &a.kind
                 && let Some(&id) = self.lookup(scope, *name)?.first()
                 && matches!(
                     self.pr.local_consts.get(&id),

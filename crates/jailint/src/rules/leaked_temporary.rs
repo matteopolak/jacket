@@ -98,7 +98,7 @@ fn transient_use(cx: &Cx, e: &Expr, chain: &[Node<'_>]) -> Option<&'static str> 
         E::Binary(BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, ..) => {
             Some("only compared")
         }
-        E::Member(base, name, _) if base.span == e.span && name.name.as_str() == "count" => {
+        E::Member(base, name) if base.span == e.span && name.name.as_str() == "count" => {
             Some("only measured")
         }
         E::Index(base, _) if base.span == e.span => Some("only indexed"),

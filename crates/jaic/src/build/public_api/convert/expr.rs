@@ -68,7 +68,6 @@ impl Convert<'_, '_> {
                     callee: Box::new(callee),
                     args: args.into(),
                     hint,
-                    id: crate::ast::AstId::fresh(),
                 };
 
                 // `Code_Procedure_Call.Flags.RETURNS_PROCEDURE_POINTER_ONLY`: the node is the
@@ -297,10 +296,7 @@ impl Convert<'_, '_> {
 
             mk(kind, self.since(start))
         } else {
-            mk(
-                ExprKind::Ident(sym, crate::ast::AstId::fresh()),
-                self.word(&name),
-            )
+            mk(ExprKind::Ident(sym), self.word(&name))
         };
 
         Ok(if flags & 0x40 != 0 {
@@ -634,11 +630,7 @@ impl Convert<'_, '_> {
             let child = self.ptr(at, ty, "right")?;
             let member = self.ident_name(child)?;
 
-            return Ok(ExprKind::Member(
-                Box::new(base),
-                member,
-                crate::ast::AstId::fresh(),
-            ));
+            return Ok(ExprKind::Member(Box::new(base), member));
         }
 
         let left = self.expr(left)?;
@@ -903,7 +895,7 @@ impl Convert<'_, '_> {
 
         Ok(match kind {
             1 => match operand.kind {
-                ExprKind::Ident(ident, _) => ScopeValue::Ident(ast::Ident {
+                ExprKind::Ident(ident) => ScopeValue::Ident(ast::Ident {
                     name: ident,
                     span: operand.span,
                 }),

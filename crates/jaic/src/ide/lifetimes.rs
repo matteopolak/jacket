@@ -562,7 +562,7 @@ impl Compiler {
 
         let operand = LifetimeOperand::of(op);
         let entity_span = match &expr.kind {
-            E::Member(_, member, _) => member.span,
+            E::Member(_, member) => member.span,
             _ => expr.span,
         };
         let entity = self
@@ -609,7 +609,7 @@ impl Compiler {
             let metadata_only =
                 f.lifetime_metadata_base == Some(expr.span) && !self.ty.types.is_pointer(op.ty());
 
-            if matches!(expr.kind, E::Ident(_, _) | E::Member(..)) && !nonuse && !metadata_only {
+            if matches!(expr.kind, E::Ident(_) | E::Member(..)) && !nonuse && !metadata_only {
                 record.push(
                     block,
                     LifetimeEvent::Use {

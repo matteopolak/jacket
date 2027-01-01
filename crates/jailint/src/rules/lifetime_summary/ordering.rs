@@ -12,7 +12,7 @@ pub(in crate::rules) enum Ordering {
 }
 
 fn identifier(e: &Expr) -> Option<Sym> {
-    if let E::Ident(n, _) = e.kind {
+    if let E::Ident(n) = e.kind {
         Some(n)
     } else {
         None
@@ -21,7 +21,7 @@ fn identifier(e: &Expr) -> Option<Sym> {
 
 fn type_name(e: &Expr) -> Option<Sym> {
     match &e.kind {
-        E::Ident(n, _) => Some(*n),
+        E::Ident(n) => Some(*n),
         E::PolyVar {
             name, ..
         } => Some(*name),
@@ -274,7 +274,7 @@ impl Resolver<'_> {
             }
 
             let input = |e: &Expr| match &e.kind {
-                E::Member(base, name, _) if name.name == field => identifier(base),
+                E::Member(base, name) if name.name == field => identifier(base),
                 _ => None,
             };
             let a = input(&args[0].value)?;

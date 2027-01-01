@@ -329,7 +329,6 @@ impl Compiler {
             callee,
             args,
             hint,
-            id,
         } = &call.kind
         else {
             unreachable!("only calls are checked as calls");
@@ -337,7 +336,7 @@ impl Compiler {
 
         f.call_hint = ir::InlineHint::from(*hint);
         let site = CallSite {
-            node: Some(*id),
+            node: Some(call.id),
             span: call.span,
         };
 
@@ -434,12 +433,11 @@ impl Compiler {
                         callee: Box::new(callee.clone()),
                         args: args.to_vec().into(),
                         hint: ast::CallHint::None,
-                        // Only the expression asks for it back, never what it calls.
-                        id: node.unwrap_or_else(ast::AstId::fresh),
                     },
                     span,
                     parens: None,
-                    id: crate::ast::AstId::fresh(),
+                    // Only the expression asks for its id back, never what it calls.
+                    id: node.unwrap_or_else(ast::AstId::fresh),
                 };
 
                 self.pr.calls_in_flight.push((Arc::new(call), scope));
@@ -453,7 +451,7 @@ impl Compiler {
             Operand::Type(t) => {
                 // A bare `Table` parameter binds the name to the instance it was given, yet
                 // `Table(string, s64)` in the body still names the polymorphic struct.
-                if let E::Ident(name, _) = &callee.kind
+                if let E::Ident(name) = &callee.kind
                     && let Some(ps) = self.poly_struct_of_instance(*name, t)
                 {
                     return self.instantiate_poly_call(scope, ps, args, span);

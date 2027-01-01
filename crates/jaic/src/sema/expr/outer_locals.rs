@@ -16,7 +16,7 @@ impl Compiler {
         let Some(root) = super::constant_paths::path_root(expr) else {
             return Ok(false);
         };
-        let E::Ident(name, _) = &root.kind else {
+        let E::Ident(name) = &root.kind else {
             return Ok(false);
         };
 
@@ -35,7 +35,7 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
-        let E::Ident(name, _) = &expr.kind else {
+        let E::Ident(name) = &expr.kind else {
             return Ok(None);
         };
         let found = match self.lookup(scope, *name)?.as_slice() {
@@ -69,7 +69,7 @@ impl Compiler {
         member: &ast::Ident,
         node: AstId,
     ) -> Result<Option<Operand>> {
-        let E::Ident(name, _) = &base.kind else {
+        let E::Ident(name) = &base.kind else {
             return Ok(None);
         };
         let Ok(ids) = self.lookup(scope, *name) else {

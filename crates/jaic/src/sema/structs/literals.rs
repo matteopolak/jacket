@@ -370,7 +370,7 @@ impl Compiler {
         target: &ast::Expr,
     ) -> Result<Operand> {
         match &target.kind {
-            E::Ident(name, _) => {
+            E::Ident(name) => {
                 self.ed.inferred(target.span, ty);
                 self.ide_note_member_use(target.span, ty, *name);
                 let whole = Operand::Place {
@@ -382,7 +382,7 @@ impl Compiler {
                 self.ide_note_member_ref(target.span, *name, field.ty());
                 Ok(field)
             }
-            E::Member(inner, member, _) => {
+            E::Member(inner, member) => {
                 let inner = self.literal_target(f, scope, ty, base, inner)?;
 
                 self.ide_note_receiver(member.span, &inner);
@@ -414,8 +414,7 @@ impl Compiler {
         element: &ast::Expr,
         elem_ty: Option<TypeId>,
     ) -> Option<Operand> {
-        if elem_ty != Some(TypeId::CODE) || !matches!(element.kind, E::Ident(_, _) | E::Member(..))
-        {
+        if elem_ty != Some(TypeId::CODE) || !matches!(element.kind, E::Ident(_) | E::Member(..)) {
             return None;
         }
 

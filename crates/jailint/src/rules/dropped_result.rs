@@ -81,7 +81,7 @@ impl Rule for DroppedResult {
                 rhs,
             } => {
                 let discard =
-                    lhs.len() == 1 && matches!(lhs[0].kind, E::Ident(n, _) if n.as_str() == "_");
+                    lhs.len() == 1 && matches!(lhs[0].kind, E::Ident(n) if n.as_str() == "_");
 
                 if let [value] = rhs.as_slice()
                     && !discard

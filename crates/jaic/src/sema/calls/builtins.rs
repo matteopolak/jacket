@@ -96,7 +96,7 @@ impl Compiler {
             "align_of"
         };
 
-        if let E::Member(base, field, _) = &arg.value.kind
+        if let E::Member(base, field) = &arg.value.kind
             && self.type_field_type(scope, &arg.value)?.is_some()
             && let Ok(Operand::Type(t)) = self.check_member_base(scope, base)
         {
@@ -212,7 +212,7 @@ impl Compiler {
         else {
             return Ok(None);
         };
-        let (E::Ident(name, _), Some(wanted)) = (&callee.kind, i64::try_from(wanted.get()).ok())
+        let (E::Ident(name), Some(wanted)) = (&callee.kind, i64::try_from(wanted.get()).ok())
         else {
             return Ok(None);
         };
@@ -235,7 +235,7 @@ impl Compiler {
         let at = Expression::constant_in(scope);
         let found = match (b, &args[..]) {
             (BuiltinProc::SizeOf | BuiltinProc::AlignOf, [arg]) => {
-                let E::Ident(ty_name, _) = &arg.value.kind else {
+                let E::Ident(ty_name) = &arg.value.kind else {
                     return Ok(None);
                 };
                 let Some(ty) = self.plain_type_named(scope, *ty_name, arg.value.span)? else {
@@ -251,10 +251,10 @@ impl Compiler {
                 }
             }
             (BuiltinProc::OffsetOf, [arg]) => {
-                let E::Member(base, field, _) = &arg.value.kind else {
+                let E::Member(base, field) = &arg.value.kind else {
                     return Ok(None);
                 };
-                let E::Ident(ty_name, _) = &base.kind else {
+                let E::Ident(ty_name) = &base.kind else {
                     return Ok(None);
                 };
                 let Some(ty) = self.plain_type_named(scope, *ty_name, base.span)? else {
@@ -270,7 +270,7 @@ impl Compiler {
                 offset
             }
             (BuiltinProc::OffsetOf, [arg, member]) => {
-                let (E::Ident(ty_name, _), E::Str(path)) = (&arg.value.kind, &member.value.kind)
+                let (E::Ident(ty_name), E::Str(path)) = (&arg.value.kind, &member.value.kind)
                 else {
                     return Ok(None);
                 };
@@ -557,7 +557,7 @@ impl Compiler {
 
             (ty, path)
         } else {
-            let E::Member(base, field, _) = &arg.value.kind else {
+            let E::Member(base, field) = &arg.value.kind else {
                 return err(
                     Code::CallOffsetTakesType,
                     arg.value.span,
@@ -679,7 +679,7 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
-        if let E::Member(base, field, _) = &expr.kind
+        if let E::Member(base, field) = &expr.kind
             && let Ok(Operand::Type(t)) = self.check_member_base(scope, base)
             && self
                 .ty
@@ -707,7 +707,7 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<Option<TypeId>> {
-        if let E::Ident(name, _) = &expr.kind {
+        if let E::Ident(name) = &expr.kind {
             if let Some(ty) = self.struct_field_type(scope, *name, expr.span)? {
                 return Ok(Some(ty));
             }
@@ -993,7 +993,6 @@ impl Compiler {
         let E::Call {
             callee,
             args,
-            id,
             ..
         } = &call.kind
         else {
@@ -1036,7 +1035,9 @@ impl Compiler {
                     expansion: None,
                 };
 
-                self.meta.typed.record_call(place, *id, typed, f.type_only);
+                self.meta
+                    .typed
+                    .record_call(place, call.id, typed, f.type_only);
             }
 
             return Ok(Operand::Procs(vec![chosen.proc]));

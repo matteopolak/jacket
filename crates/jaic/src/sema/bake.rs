@@ -346,17 +346,10 @@ impl Compiler {
                 S::Assign {
                     op: ast::AssignOp::Assign,
                     lhs: vec![at(
-                        E::Member(
-                            Box::new(at(E::Context, field.span)),
-                            field,
-                            crate::ast::AstId::fresh(),
-                        ),
+                        E::Member(Box::new(at(E::Context, field.span)), field),
                         field.span,
                     )],
-                    rhs: vec![at(
-                        E::Ident(held, crate::ast::AstId::fresh()),
-                        arg.value.span,
-                    )],
+                    rhs: vec![at(E::Ident(held), arg.value.span)],
                 },
                 arg.value.span,
             ));
@@ -619,7 +612,7 @@ fn polyfy(expr: &mut ast::Expr, names: &[Sym]) {
     use ast::ExprKind as E;
 
     match &mut expr.kind {
-        E::Ident(name, _) if names.contains(name) => {
+        E::Ident(name) if names.contains(name) => {
             expr.kind = E::PolyVar {
                 name: *name,
                 baked: false,
@@ -676,7 +669,7 @@ fn unbind_poly(expr: &mut ast::Expr, names: &[Sym]) {
         }
         | E::PolyRestricted {
             name, ..
-        } if names.contains(name) => expr.kind = E::Ident(*name, crate::ast::AstId::fresh()),
+        } if names.contains(name) => expr.kind = E::Ident(*name),
         E::Unary(_, e)
         | E::TypeDirective {
             ty: e, ..

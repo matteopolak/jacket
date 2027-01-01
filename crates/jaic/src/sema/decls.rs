@@ -974,7 +974,7 @@ impl Compiler {
 
     /// Evaluate a type expression.
     pub fn eval_type(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<TypeId> {
-        if let ast::ExprKind::Ident(name, _) = expr.kind
+        if let ast::ExprKind::Ident(name) = expr.kind
             && let Some(ty) = self.builtin_type_named(scope, name)?
         {
             self.record_expression_type_in(
@@ -989,7 +989,7 @@ impl Compiler {
 
         // A name that is a type declared in a file or module (`HANDLE`, `Vector3`) is read the
         // same way, without checking an expression.
-        if let ast::ExprKind::Ident(name, _) = expr.kind
+        if let ast::ExprKind::Ident(name) = expr.kind
             && !self.ed.is_live()
             && let Some(ty) = self.plain_type_named(scope, name, expr.span)?
         {

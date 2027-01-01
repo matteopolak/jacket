@@ -6,7 +6,7 @@ use jaic::intern::Sym;
 /// The root variable of an assignable place: `a` of `a.b[2]`.
 pub(super) fn root(e: &Expr) -> Option<Sym> {
     match &e.kind {
-        E::Ident(n, _) => Some(*n),
+        E::Ident(n) => Some(*n),
         E::Member(a, ..) | E::Index(a, _) | E::Unary(UnOp::Deref | UnOp::Star, a) => root(a),
         _ => None,
     }

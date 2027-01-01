@@ -462,7 +462,7 @@ impl Parser<'_> {
                     };
 
                     expr = mk(
-                        ExprKind::Member(Box::new(expr), member, crate::ast::AstId::fresh()),
+                        ExprKind::Member(Box::new(expr), member),
                         start.to(member.span),
                     );
                 }
@@ -531,7 +531,6 @@ impl Parser<'_> {
                             callee: Box::new(expr),
                             args: args.into(),
                             hint: CallHint::None,
-                            id: crate::ast::AstId::fresh(),
                         },
                         start.to(end),
                     );
@@ -749,15 +748,12 @@ impl Parser<'_> {
             "operator" if self.operator_name_follows() => {
                 let name = self.parse_operator_name()?;
 
-                Ok(mk(
-                    ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
-                    name.span,
-                ))
+                Ok(mk(ExprKind::Ident(name.name), name.span))
             }
             _ if self.at_n(1, P::FatArrow) => self.parse_lambda(),
             _ => {
                 self.bump();
-                Ok(mk(ExprKind::Ident(name, crate::ast::AstId::fresh()), span))
+                Ok(mk(ExprKind::Ident(name), span))
             }
         }
     }

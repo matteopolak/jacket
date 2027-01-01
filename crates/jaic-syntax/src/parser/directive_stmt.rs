@@ -228,8 +228,7 @@ impl Parser<'_> {
                 Some(self.fold_platform_test(lhs)? || self.fold_platform_test(rhs)?)
             }
             ExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), lhs, rhs) => {
-                let (ExprKind::Ident(name, _), ExprKind::InferredMember(tag)) =
-                    (&lhs.kind, &rhs.kind)
+                let (ExprKind::Ident(name), ExprKind::InferredMember(tag)) = (&lhs.kind, &rhs.kind)
                 else {
                     return None;
                 };
@@ -729,7 +728,7 @@ impl Parser<'_> {
         let span = start.to(self.prev_span());
 
         Some(super::expr::mk(
-            crate::ast::ExprKind::Ident(Sym::intern(&text), crate::ast::AstId::fresh()),
+            crate::ast::ExprKind::Ident(Sym::intern(&text)),
             span,
         ))
     }

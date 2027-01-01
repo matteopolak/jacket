@@ -489,7 +489,7 @@ impl DeferredValue {
                 span,
             } = name(range);
 
-            Expr::new(ExprKind::Ident(name, crate::ast::AstId::fresh()), span)
+            Expr::new(ExprKind::Ident(name), span)
         };
         let argument = |value| Arg {
             name: None,
@@ -508,7 +508,7 @@ impl DeferredValue {
                 )),
             ],
             Some(member) => vec![argument(Expr::new(
-                ExprKind::Member(Box::new(ty), name(member), crate::ast::AstId::fresh()),
+                ExprKind::Member(Box::new(ty), name(member)),
                 span(check.ty.start..member.end),
             ))],
             None => vec![argument(ty)],
@@ -518,7 +518,6 @@ impl DeferredValue {
                 callee: Box::new(ident(&check.function)),
                 args: args.into(),
                 hint: CallHint::None,
-                id: crate::ast::AstId::fresh(),
             },
             span(check.function.start..check.call_end),
         );

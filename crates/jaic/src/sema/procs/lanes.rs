@@ -258,8 +258,8 @@ impl Compiler {
     /// other expression is evaluated.
     fn lane_count(&mut self, scope: ScopeId, count: &ast::Expr) -> Option<usize> {
         let value = match &count.kind {
-            ExprKind::Ident(name, _) => self.bound_constant(scope, *name),
-            ExprKind::Member(base, member, _) => {
+            ExprKind::Ident(name) => self.bound_constant(scope, *name),
+            ExprKind::Member(base, member) => {
                 let Some(Value::Type(ty)) =
                     name_of(base).and_then(|b| self.bound_constant(scope, b))
                 else {
@@ -341,7 +341,7 @@ fn lane_of(e: &ast::Expr, it: Sym) -> Option<(Sym, Sym)> {
     let ExprKind::Index(array, index) = &e.kind else {
         return None;
     };
-    let ExprKind::Member(base, member, _) = &array.kind else {
+    let ExprKind::Member(base, member) = &array.kind else {
         return None;
     };
 
@@ -350,7 +350,7 @@ fn lane_of(e: &ast::Expr, it: Sym) -> Option<(Sym, Sym)> {
 
 fn name_of(e: &ast::Expr) -> Option<Sym> {
     match e.kind {
-        ExprKind::Ident(name, _) => Some(name),
+        ExprKind::Ident(name) => Some(name),
         _ => None,
     }
 }
@@ -367,10 +367,8 @@ fn is_int(e: &ast::Expr, value: u128) -> bool {
 /// them, such as `Vector(T, N)`.
 fn same_type(a: &ast::Expr, b: &ast::Expr) -> bool {
     match (&a.kind, &b.kind) {
-        (ExprKind::Ident(x, _), ExprKind::Ident(y, _)) => x == y,
-        (ExprKind::Member(x, xm, _), ExprKind::Member(y, ym, _)) => {
-            xm.name == ym.name && same_type(x, y)
-        }
+        (ExprKind::Ident(x), ExprKind::Ident(y)) => x == y,
+        (ExprKind::Member(x, xm), ExprKind::Member(y, ym)) => xm.name == ym.name && same_type(x, y),
         (
             ExprKind::Call {
                 callee: x,
@@ -437,7 +435,7 @@ fn counted_range(each: &ast::For) -> Option<&ast::Expr> {
     };
     let simple = matches!(
         count.kind,
-        ExprKind::Ident(_, _) | ExprKind::Member(..) | ExprKind::Int(..)
+        ExprKind::Ident(_) | ExprKind::Member(..) | ExprKind::Int(..)
     );
 
     (plain(each) && simple && is_int(first, 0) && is_int(one, 1)).then_some(count)
@@ -537,7 +535,7 @@ fn elementwise<'a>(
     };
     let (op, vectors) = match (&value.kind, params) {
         // A scalar parameter in every lane.
-        (ExprKind::Ident(x, _), [scalar]) if x == scalar => (ir::LaneOp::Splat, 0),
+        (ExprKind::Ident(x), [scalar]) if x == scalar => (ir::LaneOp::Splat, 0),
         (ExprKind::Binary(op, l, r), [a, b]) if lane(l) == Some(*a) && lane(r) == Some(*b) => {
             let op = match op {
                 BinOp::Add => ir::LaneOp::Add,
@@ -638,7 +636,7 @@ fn is_mask_lane(e: &ast::Expr, result: Sym, member: Sym) -> bool {
     let ExprKind::Index(array, first) = &arg.value.kind else {
         return false;
     };
-    let ExprKind::Member(base, name, _) = &array.kind else {
+    let ExprKind::Member(base, name) = &array.kind else {
         return false;
     };
 
@@ -810,7 +808,7 @@ fn copies(stmt: &ast::Stmt, words: Sym, mask: Sym) -> bool {
         return false;
     };
     let named = |a: &ast::Arg| a.name.is_none() && !a.spread && !a.context;
-    let to_data = matches!(&to.value.kind, ExprKind::Member(base, data, _) if name_of(base) == Some(words) && data.name.as_str() == "data");
+    let to_data = matches!(&to.value.kind, ExprKind::Member(base, data) if name_of(base) == Some(words) && data.name.as_str() == "data");
     let from_mask = matches!(&from.value.kind, ExprKind::Unary(UnOp::Star, base) if name_of(base) == Some(mask));
 
     is_named(callee, "memcpy")

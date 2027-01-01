@@ -36,7 +36,7 @@ impl Rule for RedundantDeref {
         let Some(e) = node.expr() else {
             return;
         };
-        let E::Member(base, member, _) = &e.kind else {
+        let E::Member(base, member) = &e.kind else {
             return;
         };
         let E::Unary(UnOp::Deref, pointer) = &base.kind else {

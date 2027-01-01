@@ -20,7 +20,7 @@ impl Compiler {
                 .map(|elem| self.eval_type(scope, elem))
                 .collect::<Result<Vec<_>>>()
                 .map(Some),
-            E::Ident(name, _) if depth < 4 => {
+            E::Ident(name) if depth < 4 => {
                 let Found::Entities(ids) = self.lookup_full(scope, *name)? else {
                     return Ok(None);
                 };

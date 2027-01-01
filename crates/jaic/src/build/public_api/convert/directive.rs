@@ -31,7 +31,6 @@ impl Convert<'_, '_> {
                     callee: Box::new(callee),
                     args: Vec::new().into(),
                     hint: ast::CallHint::None,
-                    id: crate::ast::AstId::fresh(),
                 },
                 self.since(start),
             );

@@ -556,7 +556,7 @@ impl Compiler {
         let mut found: Vec<(Span, Sym, bool)> = Vec::new();
 
         for_header_types(header, &mut |e| match &e.kind {
-            ast::ExprKind::Ident(name, _) => found.push((e.span, *name, false)),
+            ast::ExprKind::Ident(name) => found.push((e.span, *name, false)),
             ast::ExprKind::PolyVar {
                 name, ..
             }
@@ -880,7 +880,7 @@ pub(super) fn names_target(expr: &ast::Expr) -> bool {
     use crate::ast::ExprKind as E;
 
     match &expr.kind {
-        E::Ident(name, _) => matches!(name.as_str(), "OS" | "CPU"),
+        E::Ident(name) => matches!(name.as_str(), "OS" | "CPU"),
         E::Binary(_, a, b) => names_target(a) || names_target(b),
         E::Unary(_, e) => names_target(e),
         _ => false,

@@ -260,7 +260,7 @@ impl Compiler {
         {
             let name = match &callee.kind {
                 ast::ExprKind::Ident(..) => Some(callee.span),
-                ast::ExprKind::Member(_, name, _) => Some(name.span),
+                ast::ExprKind::Member(_, name) => Some(name.span),
                 _ => None,
             };
 
@@ -277,7 +277,7 @@ impl Compiler {
         let (span, what) = match &expr.kind {
             ast::ExprKind::Ident(..) | ast::ExprKind::Member(..) => {
                 let (span, qualified_member) = match &expr.kind {
-                    ast::ExprKind::Member(_, name, _) => (name.span, Some(name.name)),
+                    ast::ExprKind::Member(_, name) => (name.span, Some(name.name)),
                     _ => (expr.span, None),
                 };
                 // Failed expressions can leave scratch state behind. Only consume

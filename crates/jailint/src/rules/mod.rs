@@ -428,7 +428,7 @@ pub(crate) fn int_literal(e: &Expr) -> Option<i128> {
 pub(crate) fn callee_procs(cx: &Cx, callee: &Expr) -> Found<ProcId> {
     let span = match &callee.kind {
         E::Ident(..) => callee.span,
-        E::Member(_, name, _) => name.span,
+        E::Member(_, name) => name.span,
         _ => return Found::default(),
     };
     cx.compiler.ide_procs_named_at(span)
@@ -444,7 +444,7 @@ pub(crate) fn has_note(cx: &Cx, proc: ProcId, name: &str) -> bool {
 pub(crate) fn calls_noted(cx: &Cx, callee: &Expr, name: &str) -> bool {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
-        E::Member(_, name, _) => name.span,
+        E::Member(_, name) => name.span,
         _ => callee.span,
     };
 
@@ -514,7 +514,7 @@ pub(crate) fn statement_lists<'a>(body: &'a [Stmt], f: &mut dyn FnMut(&'a [Stmt]
 pub(crate) fn in_builtin(cx: &Cx, chain: &[Node<'_>]) -> bool {
     chain.iter().any(|n| {
         matches!(n, Node::Expr(Expr { kind: E::Call { callee, .. }, .. })
-        if matches!(callee.kind, E::Ident(_, _))
+        if matches!(callee.kind, E::Ident(_))
             && cx.entities(callee.span).iter().any(|&c| {
                 matches!(cx.compiler.entity(c).kind, EntityKind::Builtin(_))
             }))

@@ -26,7 +26,7 @@ impl Compiler {
             Operand::Const { value, .. } if !matches!(value, Value::Type(_) | Value::Null)
         );
 
-        if is_constant && matches!(target.kind, E::Ident(_, _) | E::Member(..)) {
+        if is_constant && matches!(target.kind, E::Ident(_) | E::Member(..)) {
             let d = Diagnostic::new(
                 Code::CannotAssignConstant2,
                 target.span,
@@ -35,7 +35,7 @@ impl Compiler {
             .with_label("a constant has no storage to assign to");
 
             return Box::new(match target.kind {
-                E::Ident(name, _) => self.constant_declaration_hints(d, scope, name),
+                E::Ident(name) => self.constant_declaration_hints(d, scope, name),
                 _ => d,
             });
         }

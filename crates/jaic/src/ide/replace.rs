@@ -749,7 +749,7 @@ fn plain_enum(lit: &ast::EnumLit) -> bool {
 
     lit.base
         .as_ref()
-        .is_none_or(|b| matches!(b.kind, E::Ident(_, _)))
+        .is_none_or(|b| matches!(b.kind, E::Ident(_)))
         && lit.items.iter().all(|item| match item {
             ast::EnumItem::Member(m) => m.value.as_ref().is_none_or(plain),
             _ => false,

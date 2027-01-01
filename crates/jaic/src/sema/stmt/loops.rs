@@ -914,7 +914,7 @@ impl Compiler {
         let mut procs: Vec<ProcId>;
         let macro_name = match &for_.iterator {
             // A dotted path resolves like a callee: `value.Constant`, `Module.name`, `Type.name`.
-            Some(path) if !matches!(path.kind, ast::ExprKind::Ident(_, _)) => {
+            Some(path) if !matches!(path.kind, ast::ExprKind::Ident(_)) => {
                 match self.check_expr_no_emit(scope, path)? {
                     Operand::Procs(found) => procs = found,
                     _ => {
@@ -926,7 +926,7 @@ impl Compiler {
                     }
                 }
 
-                if let ast::ExprKind::Member(_, last, _) = &path.kind {
+                if let ast::ExprKind::Member(_, last) = &path.kind {
                     self.ide_note_for_iterator(last, &procs);
                 }
 
@@ -936,7 +936,7 @@ impl Compiler {
             _ => {
                 let macro_name = match &for_.iterator {
                     Some(ast::Expr {
-                        kind: ast::ExprKind::Ident(name, _),
+                        kind: ast::ExprKind::Ident(name),
                         ..
                     }) => *name,
                     _ => Sym::intern("for_expansion"),
@@ -959,7 +959,7 @@ impl Compiler {
                 }
 
                 if let Some(ast::Expr {
-                    kind: ast::ExprKind::Ident(name, _),
+                    kind: ast::ExprKind::Ident(name),
                     span,
                     ..
                 }) = &for_.iterator

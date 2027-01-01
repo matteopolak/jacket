@@ -432,7 +432,7 @@ impl Compiler {
                 ty = p;
             }
 
-            let E::Ident(name, _) = &pattern.kind else {
+            let E::Ident(name) = &pattern.kind else {
                 continue;
             };
 

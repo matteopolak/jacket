@@ -63,7 +63,7 @@ const EVERY_OS: u8 = 127;
 /// Whether `expr` holds when `OS` is `os`: `None` when it depends on anything else (`CPU`, a
 /// constant), which counts as possible.
 fn holds_on(expr: &Expr, os: &str) -> Option<bool> {
-    let is_os = |e: &Expr| matches!(&e.kind, ExprKind::Ident(n, _) if n.as_str() == "OS");
+    let is_os = |e: &Expr| matches!(&e.kind, ExprKind::Ident(n) if n.as_str() == "OS");
 
     match &expr.kind {
         ExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), left, right) if is_os(left) => {
@@ -201,7 +201,7 @@ pub struct BareBuild {
 /// another constant). `OS_IS_UNIX` is false there.
 fn holds_bare(expr: &Expr) -> Option<bool> {
     match &expr.kind {
-        ExprKind::Ident(name, _) if name.as_str() == "OS_IS_UNIX" => Some(false),
+        ExprKind::Ident(name) if name.as_str() == "OS_IS_UNIX" => Some(false),
         ExprKind::Binary(BinOp::And, left, right) => match (holds_bare(left), holds_bare(right)) {
             (Some(false), _) | (_, Some(false)) => Some(false),
             (Some(true), Some(true)) => Some(true),

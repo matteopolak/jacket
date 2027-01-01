@@ -89,7 +89,7 @@ fn examine(cx: &Cx, body: &[Stmt], list: &[Stmt], at: usize, d: &Decl) -> Option
 
     let entities: HashSet<_> = declared.iter().copied().collect();
     let is_it = |e: &Expr| {
-        matches!(e.kind, E::Ident(_, _)) && cx.entities(e.span).iter().any(|x| entities.contains(x))
+        matches!(e.kind, E::Ident(_)) && cx.entities(e.span).iter().any(|x| entities.contains(x))
     };
     // The adds that follow in the same list, and the identifiers inside them.
     let mut adds = 0usize;
@@ -163,7 +163,7 @@ fn examine(cx: &Cx, body: &[Stmt], list: &[Stmt], at: usize, d: &Decl) -> Option
         let fine = match parent {
             Some(Node::Expr(p)) => match &p.kind {
                 E::Index(base, _) => base.span == at.span && std::ptr::eq(at, e),
-                E::Member(base, member, _) => {
+                E::Member(base, member) => {
                     base.span == at.span
                         && std::ptr::eq(at, e)
                         && matches!(member.name.as_str(), "count" | "data")

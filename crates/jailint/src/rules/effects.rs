@@ -262,7 +262,7 @@ fn every_target(
 ) -> bool {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
-        ExprKind::Member(_, name, _) => name.span,
+        ExprKind::Member(_, name) => name.span,
         _ => callee.span,
     };
     let summaries = cx.run.summaries(cx.compiler);

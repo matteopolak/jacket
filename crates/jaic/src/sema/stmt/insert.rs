@@ -323,7 +323,7 @@ impl Compiler {
         code_scope: ScopeId,
     ) -> ScopeId {
         let Some(ast::Expr {
-            kind: ast::ExprKind::Ident(name, _),
+            kind: ast::ExprKind::Ident(name),
             ..
         }) = target
         else {

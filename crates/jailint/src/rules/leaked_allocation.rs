@@ -300,7 +300,7 @@ fn uses(cx: &Cx, body: &Block, decl: &Decl, var: EntityId) -> Option<Uses> {
             return true;
         };
 
-        if matches!(e.kind, E::Ident(sym, _) if sym == name) && e.span.start >= after {
+        if matches!(e.kind, E::Ident(sym) if sym == name) && e.span.start >= after {
             seen += 1;
 
             if cx.entities(e.span).contains(&var) {
@@ -469,12 +469,12 @@ fn failure_check(cx: &Cx, next: &Stmt, call: &Expr) -> Option<Span> {
     let E::Member(state, ..) = &flag.kind else {
         return None;
     };
-    let E::Ident(state, _) = state.kind else {
+    let E::Ident(state) = state.kind else {
         return None;
     };
     let given = |value: &Expr| match &value.kind {
-        E::Unary(UnOp::Star, inner) => matches!(inner.kind, E::Ident(sym, _) if sym == state),
-        E::Ident(sym, _) => {
+        E::Unary(UnOp::Star, inner) => matches!(inner.kind, E::Ident(sym) if sym == state),
+        E::Ident(sym) => {
             *sym == state
                 && cx
                     .ty(value)
@@ -489,16 +489,14 @@ fn failure_check(cx: &Cx, next: &Stmt, call: &Expr) -> Option<Span> {
 /// `x`, `x.count`, `x.data`, `x.count > 0` or `x != null`: true only when `x` holds something,
 /// and false only when it holds nothing.
 fn holds(cond: &Expr, name: Sym) -> bool {
-    let is_name = |e: &Expr| matches!(e.kind, E::Ident(sym, _) if sym == name);
-    let is_count = |e: &Expr| matches!(&e.kind, E::Member(base, field, _) if is_name(base) && field.name.as_str() == "count");
+    let is_name = |e: &Expr| matches!(e.kind, E::Ident(sym) if sym == name);
+    let is_count = |e: &Expr| matches!(&e.kind, E::Member(base, field) if is_name(base) && field.name.as_str() == "count");
     let is_zero = |e: &Expr| matches!(e.kind, E::Int(n, ..) if n.get() == 0);
 
     match &cond.kind {
         E::Binary(BinOp::Gt | BinOp::Ne, a, b) if is_count(a) && is_zero(b) => true,
         E::Binary(BinOp::Lt | BinOp::Ne, a, b) if is_zero(a) && is_count(b) => true,
-        E::Member(base, field, _) => {
-            is_name(base) && matches!(field.name.as_str(), "count" | "data")
-        }
+        E::Member(base, field) => is_name(base) && matches!(field.name.as_str(), "count" | "data"),
         E::Binary(BinOp::Ne, a, b) => is_name(a) && matches!(b.kind, E::Null),
         _ => is_name(cond),
     }

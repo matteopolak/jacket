@@ -212,7 +212,7 @@ impl Exporter<'_> {
 
         let scope = self.scope;
         let c = self.c.as_deref_mut()?;
-        let ast::ExprKind::Ident(name, _) = &expr.kind else {
+        let ast::ExprKind::Ident(name) = &expr.kind else {
             return c.eval_type(scope, expr).ok();
         };
 

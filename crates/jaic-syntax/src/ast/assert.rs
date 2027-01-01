@@ -158,7 +158,7 @@ impl AssertCond {
         else {
             return None;
         };
-        let ExprKind::Ident(function, _) = &callee.kind else {
+        let ExprKind::Ident(function) = &callee.kind else {
             return None;
         };
 
@@ -167,9 +167,9 @@ impl AssertCond {
         }
 
         match &args.first()?.value.kind {
-            ExprKind::Ident(name, _) => Some(*name),
+            ExprKind::Ident(name) => Some(*name),
             ExprKind::Member(base, ..) => match &base.kind {
-                ExprKind::Ident(name, _) => Some(*name),
+                ExprKind::Ident(name) => Some(*name),
                 _ => None,
             },
             _ => None,

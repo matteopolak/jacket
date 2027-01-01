@@ -7,7 +7,7 @@ fn root_name(expr: &ast::Expr) -> Option<Sym> {
     use ast::ExprKind as E;
 
     match &expr.kind {
-        E::Ident(name, _) => Some(*name),
+        E::Ident(name) => Some(*name),
         E::Member(inner, ..) | E::Index(inner, _) => root_name(inner),
         _ => None,
     }
@@ -35,7 +35,7 @@ pub(super) fn leaves_array_alone(body: &ast::Stmt, iterated: &ast::Expr) -> bool
         let allowed = match node {
             Node::Expr(e) => matches!(
                 e.kind,
-                E::Ident(_, _)
+                E::Ident(_)
                     | E::Int(..)
                     | E::Float(..)
                     | E::Str(_)
@@ -53,7 +53,7 @@ pub(super) fn leaves_array_alone(body: &ast::Stmt, iterated: &ast::Expr) -> bool
                     lhs, ..
                 } => lhs
                     .iter()
-                    .all(|target| matches!(&target.kind, E::Ident(name, _) if *name != root)),
+                    .all(|target| matches!(&target.kind, E::Ident(name) if *name != root)),
                 S::Decl(_)
                 | S::Expr(_)
                 | S::Block(_)

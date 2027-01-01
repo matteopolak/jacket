@@ -93,7 +93,7 @@ impl Frame {
         if let Some(syntax) = body.syntax.body() {
             walk(&syntax.stmts, &mut |node, _| {
                 if let Some(expr) = node.expr()
-                    && let ExprKind::Member(base, member, _) = &expr.kind
+                    && let ExprKind::Member(base, member) = &expr.kind
                 {
                     this.bases.insert(member.span, base.span);
                 }

@@ -143,7 +143,7 @@ fn standalone_current(
                     args, ..
                 } = &expr.kind
                 && args.len() == 2
-                && matches!(args[1].value.kind, E::Ident(n, _) if n == name || n == index)
+                && matches!(args[1].value.kind, E::Ident(n) if n == name || n == index)
                 && matches!(chain.last(), Some(Node::Stmt(s)) if matches!(&s.kind, S::Expr(e) if e.span == call))
             {
                 found = true;

@@ -87,7 +87,7 @@ impl Compiler {
         checked: Result<T>,
     ) -> Result<T> {
         checked.map_err(|mut error| {
-            if let E::Ident(name, _) = &value.kind
+            if let E::Ident(name) = &value.kind
                 && error.code == Code::UnknownIdentifier
                 && matches!(name.as_str(), "trunc" | "no_check")
             {
@@ -108,7 +108,7 @@ impl Compiler {
     /// The place `#location(target)` names: where the code of a `Code` value named by
     /// `target` was written, else where `target` itself is.
     fn location_span(&mut self, scope: ScopeId, target: &ast::Expr) -> crate::source::Span {
-        if matches!(target.kind, E::Ident(_, _))
+        if matches!(target.kind, E::Ident(_))
             && let Ok(Operand::Const {
                 value: Value::Code(code),
                 ..
@@ -196,7 +196,7 @@ impl Compiler {
         }
 
         let named = match expr.kind {
-            E::Ident(_, node) | E::Member(_, _, node) => Some(node),
+            E::Ident(_) | E::Member(..) => Some(expr.id),
             _ => None,
         };
         // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
@@ -400,7 +400,7 @@ impl Compiler {
         let span = expr.span;
 
         match &expr.kind {
-            E::Ident(name, node) => self.check_ident(f, scope, *name, Some(*node), span),
+            E::Ident(name) => self.check_ident(f, scope, *name, Some(expr.id), span),
             E::PolyVar {
                 name, ..
             } => self.check_ident(f, scope, *name, None, span),
@@ -538,16 +538,16 @@ impl Compiler {
             E::Call {
                 ..
             } => self.check_call_expr(f, scope, expr, expected),
-            E::Member(base, member, node) => {
+            E::Member(base, member) => {
                 let is_base = self.pr.member_base.take_if(|s| *s == expr.span).is_some();
 
-                if let Some(op) = self.enclosing_local_constant(f, scope, base, member, *node)? {
+                if let Some(op) = self.enclosing_local_constant(f, scope, base, member, expr.id)? {
                     return Ok(op);
                 }
 
                 if !self.pr.const_macro_params.is_empty()
                     && member.name.as_str() == "count"
-                    && let E::Ident(name, _) = &base.kind
+                    && let E::Ident(name) = &base.kind
                     && let Some(&id) = self.lookup(scope, *name)?.first()
                     && let Some((Value::String(s), _)) = self.pr.const_macro_params.get(&id)
                 {
@@ -576,7 +576,7 @@ impl Compiler {
                 {
                     let base = Operand::Type(ty);
 
-                    self.note_member(f, scope, *node, &base, member.name);
+                    self.note_member(f, scope, expr.id, &base, member.name);
 
                     return Ok(op);
                 }
@@ -634,7 +634,7 @@ impl Compiler {
 
                 if fixed_array_base.is_none()
                     && let Some(found) =
-                        self.constant_member_of_variable(f, scope, base, member, *node)
+                        self.constant_member_of_variable(f, scope, base, member, expr.id)
                 {
                     return Ok(found);
                 }
@@ -685,7 +685,7 @@ impl Compiler {
                 let note = self.ed.is_live().then_some(base_ty);
                 let base_is_type = matches!(base_op, Operand::Type(_));
 
-                self.note_member(f, scope, *node, &base_op, member.name);
+                self.note_member(f, scope, expr.id, &base_op, member.name);
                 let result = self.member_access(f, scope, base_op, member.name, member.span);
 
                 if let (Some(ty), Ok(_)) = (note, &result) {
@@ -1086,7 +1086,7 @@ impl Compiler {
                     None => Ok(()),
                 };
                 let exists = other_checked.is_ok()
-                    && if let E::Ident(name, _) = &e.kind {
+                    && if let E::Ident(name) = &e.kind {
                         let found = !self.lookup(scope, *name)?.is_empty();
 
                         // A metaprogram may still add the name: the `#if` waits for it.

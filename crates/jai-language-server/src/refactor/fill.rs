@@ -45,10 +45,10 @@ impl Cx<'_> {
 
         for v in cases.iter().flat_map(|c| &c.values) {
             match &v.kind {
-                E::InferredMember(n) | E::Member(_, n, _) => {
+                E::InferredMember(n) | E::Member(_, n) => {
                     named.insert(n.name.as_str());
                 }
-                E::Ident(n, _) => {
+                E::Ident(n) => {
                     named.insert(n.as_str());
                 }
                 _ => return,

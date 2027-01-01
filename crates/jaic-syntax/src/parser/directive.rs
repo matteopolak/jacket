@@ -155,10 +155,7 @@ impl Parser<'_> {
         let import = self.parse_import(Some(name), start)?;
 
         self.hoisted.push(import);
-        Ok(mk(
-            ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
-            start.to(self.prev_span()),
-        ))
+        Ok(mk(ExprKind::Ident(name.name), start.to(self.prev_span())))
     }
 
     /// A directive that is a whole expression on its own, as `#line`.
@@ -293,7 +290,6 @@ impl Parser<'_> {
                     callee: Box::new(proc),
                     args: Vec::new().into(),
                     hint: crate::ast::CallHint::None,
-                    id: crate::ast::AstId::fresh(),
                 },
                 span,
             ))

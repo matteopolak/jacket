@@ -150,7 +150,7 @@ impl Exporter<'_> {
     /// the `#code` written there, or the code a macro's parameter stands for at the call.
     fn insert_expansion(&self, value: &ast::Expr, exported: i64) -> i64 {
         match &value.kind {
-            ast::ExprKind::Ident(name, _) => self
+            ast::ExprKind::Ident(name) => self
                 .code_args
                 .iter()
                 .rev()
@@ -337,7 +337,7 @@ impl Exporter<'_> {
 
         if !matches!(
             e.kind,
-            E::Ident(_, _)
+            E::Ident(_)
                 | E::Int(..)
                 | E::Char(_)
                 | E::Float(..)
@@ -361,7 +361,7 @@ impl Exporter<'_> {
         ast::walk::walk_node(e.into(), &mut Vec::new(), &mut |node, _| {
             if let Some(e) = node.expr()
                 && (matches!(e.kind, E::Run { .. } | E::Insert(..))
-                    || matches!(e.kind, E::Ident(name, _) if self.locals.iter().any(|(n,_)| *n==name)))
+                    || matches!(e.kind, E::Ident(name) if self.locals.iter().any(|(n,_)| *n==name)))
             {
                 safe = false;
             }

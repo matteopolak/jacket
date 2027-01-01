@@ -183,7 +183,7 @@ impl Compiler {
         expr: &ast::Expr,
     ) -> Result<Option<value::PolyStructId>> {
         match &expr.kind {
-            E::Ident(name, _) => self.ident_poly_struct(scope, *name),
+            E::Ident(name) => self.ident_poly_struct(scope, *name),
             _ => Ok(None),
         }
     }

@@ -56,9 +56,9 @@ fn grouped(expr: &str) -> String {
                     .map_or("xx".to_string(), |t| format!("cast {}", show(t)));
                 format!("({ty} {})", show(value))
             }
-            ExprKind::Ident(name, _) => name.as_str().to_string(),
+            ExprKind::Ident(name) => name.as_str().to_string(),
             ExprKind::Int(v, ..) => v.get().to_string(),
-            ExprKind::Member(base, field, _) => format!("{}.{}", show(base), field.name.as_str()),
+            ExprKind::Member(base, field) => format!("{}.{}", show(base), field.name.as_str()),
             other => format!("{other:?}"),
         }
     }

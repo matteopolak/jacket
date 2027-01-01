@@ -107,7 +107,7 @@ impl Exporter<'_> {
                     span,
                 );
             }
-            E::Ident(name, node) => return self.ident(*name, Some(*node), span),
+            E::Ident(name) => return self.ident(*name, Some(e.id), span),
         };
 
         self.add(rec)
@@ -329,8 +329,8 @@ impl Exporter<'_> {
                 rec.int("operator_type", op).ptr("subexpression", a);
                 rec
             }
-            E::Member(base, name, node) => {
-                let (a, b) = (self.expr(base), self.member_ident(*node, *name));
+            E::Member(base, name) => {
+                let (a, b) = (self.expr(base), self.member_ident(e.id, *name));
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
                 rec.int("operator_type", b'.' as i64)
@@ -356,13 +356,12 @@ impl Exporter<'_> {
                 callee,
                 args,
                 hint,
-                id,
             } => {
                 // `f(x ,, allocator = a)`: what follows `,,` changes the context for the call
                 // and is no argument of the procedure.
                 let (changes, plain): (Vec<_>, Vec<_>) =
                     args.iter().cloned().partition(|arg| arg.context);
-                let typed = self.typed_call(*id);
+                let typed = self.typed_call(e.id);
                 let resolved = match &typed {
                     Some((_, call)) => Some(call.callee),
                     None => self.sole_callee(callee),
@@ -632,7 +631,7 @@ impl Exporter<'_> {
             E::Backtick(e) => {
                 let id = self.expr(e);
 
-                if matches!(e.kind, E::Ident(_, _))
+                if matches!(e.kind, E::Ident(_))
                     && let Some(rec) = self.r.get_mut(id)
                 {
                     rec.set(
@@ -729,7 +728,6 @@ impl Exporter<'_> {
                         args: args.clone(),
                         hint: ast::CallHint::None,
                         // Nothing records a `#bake`, which takes one procedure only.
-                        id: ast::AstId::fresh(),
                     },
                     span,
                     parens: None,

@@ -364,7 +364,7 @@ impl Compiler {
         };
 
         matches!(size, ast::ArraySize::Fixed(_))
-            && matches!(&elem.kind, ast::ExprKind::Ident(word, _) if word.as_str() == "Code")
+            && matches!(&elem.kind, ast::ExprKind::Ident(word) if word.as_str() == "Code")
     }
 
     /// A constant view given for a fixed-size array pattern (`[$N] T`) as the fixed-size array of
@@ -867,7 +867,7 @@ fn binding_order(lit: &ast::StructLit) -> Vec<usize> {
             &mut Vec::new(),
             &mut |node, _| {
                 if let Some(ast::Expr {
-                    kind: ast::ExprKind::Ident(name, _),
+                    kind: ast::ExprKind::Ident(name),
                     ..
                 }) = node.expr()
                 {

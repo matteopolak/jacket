@@ -72,7 +72,7 @@ impl Rule for IncompleteEnumSwitch {
 
         for v in sw.cases.iter().flat_map(|c| &c.values) {
             match &v.kind {
-                E::InferredMember(m) | E::Member(_, m, _) => {
+                E::InferredMember(m) | E::Member(_, m) => {
                     listed.insert(m.name);
                 }
                 _ => return,

@@ -121,7 +121,7 @@ fn finding(span: Span, message: String, help: String, edits: Vec<Edit>) -> Findi
 
 fn root_ident(e: &Expr) -> Option<(Sym, Span)> {
     match &e.kind {
-        E::Ident(n, _) => Some((*n, e.span)),
+        E::Ident(n) => Some((*n, e.span)),
         E::Member(base, ..) | E::Index(base, _) => root_ident(base),
         E::Unary(crate::ast::UnOp::Deref, base) => root_ident(base),
         _ => None,

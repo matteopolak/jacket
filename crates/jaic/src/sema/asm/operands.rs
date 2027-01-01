@@ -226,7 +226,7 @@ impl Compiler {
         scope: ScopeId,
         e: &Expr,
     ) -> Result<Option<(AsmReg, Val)>> {
-        if let E::Ident(name, _) = &e.kind
+        if let E::Ident(name) = &e.kind
             && let Found::Entities(ids) = self.lookup_full(scope, *name)?
             && let Some(&id) = ids.last()
             && let Some(&kind) = self.pr.asm_regs.get(&id)

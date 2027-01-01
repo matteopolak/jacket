@@ -18,10 +18,10 @@ impl Compiler {
         op: &Operand,
     ) -> bool {
         match &expr.kind {
-            E::Ident(name, _) => self
+            E::Ident(name) => self
                 .lookup(scope, const_marker(*name))
                 .is_ok_and(|v| !v.is_empty()),
-            E::Member(base, member, _) => match member.name.as_str() {
+            E::Member(base, member) => match member.name.as_str() {
                 "data" if self.ty.types.is_pointer(op.ty()) => {
                     let Ok(b) = self.check_expr_no_emit(scope, base) else {
                         return false;
@@ -39,7 +39,7 @@ impl Compiler {
                 // `type_info(T).type` / `.runtime_size` are constant.
                 "type" | "runtime_size" => {
                     matches!(&base.kind, E::Call { callee, .. }
-                        if matches!(&callee.kind, E::Ident(n, _) if n.as_str() == "type_info"))
+                        if matches!(&callee.kind, E::Ident(n) if n.as_str() == "type_info"))
                 }
                 _ => false,
             },
@@ -65,7 +65,7 @@ impl Compiler {
             }
             E::Call {
                 callee, ..
-            } => matches!(&callee.kind, E::Ident(n, _)
+            } => matches!(&callee.kind, E::Ident(n)
                 if matches!(n.as_str(), "type_info" | "initializer_of")),
             _ => false,
         }
@@ -83,7 +83,7 @@ impl Compiler {
 
     /// Is `expr` the name of a global variable (not a local or constant)?
     fn is_global_var(&mut self, scope: ScopeId, expr: &ast::Expr) -> bool {
-        let E::Ident(name, _) = &expr.kind else {
+        let E::Ident(name) = &expr.kind else {
             return false;
         };
         let Ok(ids) = self.lookup(scope, *name) else {

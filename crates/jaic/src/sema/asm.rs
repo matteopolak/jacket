@@ -74,7 +74,7 @@ fn names_in(e: &Expr) -> Vec<super::Sym> {
     let mut names = Vec::new();
 
     walk_node(Node::Expr(e), &mut Vec::new(), &mut |node, _| {
-        if let Some(E::Ident(name, _)) = node.expr().map(|e| &e.kind) {
+        if let Some(E::Ident(name)) = node.expr().map(|e| &e.kind) {
             names.push(*name);
         }
 
@@ -301,7 +301,7 @@ impl Compiler {
         lowering: &mut Lowering,
         e: &Expr,
     ) -> Result<()> {
-        if matches!(e.kind, E::Ident(_, _)) {
+        if matches!(e.kind, E::Ident(_)) {
             return Ok(());
         }
 
@@ -827,7 +827,7 @@ impl Compiler {
     ) -> Result<Operanded> {
         if let Some((kind, address)) = self.asm_reg_named(scope, e)? {
             let key = match &e.kind {
-                E::Ident(name, _) => self
+                E::Ident(name) => self
                     .lookup_entity(scope, *name)?
                     .map_or(Key::Value(address), Key::Entity),
                 _ => Key::Value(address),
@@ -857,7 +857,7 @@ impl Compiler {
                 addr,
             } => {
                 let key = match &e.kind {
-                    E::Ident(name, _) => self
+                    E::Ident(name) => self
                         .lookup_entity(scope, *name)?
                         .map_or(Key::Value(addr), Key::Entity),
                     _ => self.asm_place_key(scope, e)?,

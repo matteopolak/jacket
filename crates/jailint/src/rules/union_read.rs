@@ -65,7 +65,7 @@ impl Rule for UnionRead {
         let Some(e) = node.expr() else {
             return;
         };
-        let E::Member(base, member, _) = &e.kind else {
+        let E::Member(base, member) = &e.kind else {
             return;
         };
 
@@ -81,7 +81,7 @@ impl Rule for UnionRead {
         };
         let then = match chain.last() {
             Some(Node::Expr(Expr {
-                kind: E::Member(of, field, _),
+                kind: E::Member(of, field),
                 ..
             })) if of.span == e.span => Some(field.name),
             _ => None,
@@ -131,7 +131,7 @@ fn filled_by_caller(cx: &Cx, header: &jaic::ast::ProcHeader, base: &Expr) -> boo
         root = inner;
     }
 
-    let E::Ident(name, _) = &root.kind else {
+    let E::Ident(name) = &root.kind else {
         return false;
     };
 
@@ -169,7 +169,7 @@ fn union_member<'a>(cx: &Cx, base: &'a Expr, name: Sym) -> Option<Read<'a>> {
     let holder = struct_of(types, cx.ty(base)?)?;
     let union = find(types, holder, name, None, 0)??;
     let outer = match &base.kind {
-        E::Member(outer, field, _) if types.struct_info(holder).is_union => {
+        E::Member(outer, field) if types.struct_info(holder).is_union => {
             Some((&**outer, field.name))
         }
         _ => None,
@@ -370,8 +370,8 @@ fn checked_before(cx: &Cx, read: &Read, list: &[Stmt], at: u32) -> bool {
                 ..
             }) => {
                 let name = match &callee.kind {
-                    E::Ident(n, _) => Some(*n),
-                    E::Member(_, n, _) => Some(n.name),
+                    E::Ident(n) => Some(*n),
+                    E::Member(_, n) => Some(n.name),
                     _ => None,
                 };
 
@@ -423,7 +423,7 @@ fn mentions_tag(cx: &Cx, read: &Read, e: &Expr) -> bool {
         }
 
         if let Some(Expr {
-            kind: E::Member(q, f, _),
+            kind: E::Member(q, f),
             ..
         }) = n.expr()
             && super::pure(q)
@@ -435,7 +435,7 @@ fn mentions_tag(cx: &Cx, read: &Read, e: &Expr) -> bool {
             };
 
             found = (cx.same_tokens(q, read.base) && tag(f.name, None))
-                || matches!(&q.kind, E::Member(inner, m, _)
+                || matches!(&q.kind, E::Member(inner, m)
                     if cx.same_tokens(inner, read.base) && tag(m.name, Some(f.name)))
                 || read
                     .outer
@@ -459,7 +459,7 @@ fn checks_another_member(cx: &Cx, read: &Read, a: &Expr, b: &Expr) -> bool {
         (E::InferredMember(v), _) => (b, v.name),
         _ => return false,
     };
-    let E::Member(q, f, _) = &tag.kind else {
+    let E::Member(q, f) = &tag.kind else {
         return false;
     };
 
@@ -522,7 +522,7 @@ fn written_before(cx: &Cx, read: &Read, e: &Expr, body: &[Stmt]) -> bool {
                     lhs, ..
                 } => found = lhs.iter().any(|l| writes_into(cx, read, l)),
                 S::Decl(d) if d.value.is_some() => {
-                    found = matches!(&read.base.kind, E::Ident(name, _)
+                    found = matches!(&read.base.kind, E::Ident(name)
                         if d.names.iter().any(|n| n.name == *name));
                 }
                 _ => {}
@@ -550,7 +550,7 @@ fn writes_into(cx: &Cx, read: &Read, mut l: &Expr) -> bool {
         }
 
         match &l.kind {
-            E::Member(q, f, _) => {
+            E::Member(q, f) => {
                 if cx.same_tokens(q, read.base) {
                     return read.in_union(types, f.name);
                 }

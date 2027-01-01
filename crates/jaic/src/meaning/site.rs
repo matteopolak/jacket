@@ -332,7 +332,7 @@ impl<'a> Site<'a> {
 
         let name_span = match &callee.kind {
             E::Ident(..) => callee.span,
-            E::Member(_, name, _) => name.span,
+            E::Member(_, name) => name.span,
             _ => return None,
         };
         let procs = c.ide_procs_named_at(name_span);

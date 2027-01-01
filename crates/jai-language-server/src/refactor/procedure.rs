@@ -368,7 +368,7 @@ impl Cx<'_> {
                     _ => {}
                 },
                 Node::Expr(x) => match &x.kind {
-                    E::Ident(name, _) => used.push(*name),
+                    E::Ident(name) => used.push(*name),
                     E::Unary(UnOp::Star, inner) => {
                         if let Some(r) = root(inner) {
                             written.insert(r);

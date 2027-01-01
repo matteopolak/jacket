@@ -151,7 +151,6 @@ impl Compiler {
                     callee: Box::new(value.clone()),
                     args: Vec::new().into(),
                     hint: ast::CallHint::None,
-                    id: crate::ast::AstId::fresh(),
                 },
                 span: value.span,
                 parens: None,

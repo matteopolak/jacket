@@ -99,7 +99,7 @@ impl Rule for UnclosedResource {
                     && let Some(first) = args.first()
                     && !first.spread
                     && let E::Unary(UnOp::Star, target) = &first.value.kind
-                    && let E::Ident(name, _) = &target.kind
+                    && let E::Ident(name) = &target.kind
                     && let Some(var) = single(&cx.entities(target.span))
                     && declared_in(cx, var, p.body)
                     && !self.opened.contains(&var)
@@ -190,7 +190,7 @@ fn left_open(cx: &Cx, body: &Block, o: &Opened) -> bool {
             return true;
         };
 
-        if matches!(e.kind, E::Ident(sym, _) if sym == o.name) && e.span.start >= o.after {
+        if matches!(e.kind, E::Ident(sym) if sym == o.name) && e.span.start >= o.after {
             seen += 1;
 
             if cx.entities(e.span).contains(&o.var) && !quiet(cx, e, chain) {

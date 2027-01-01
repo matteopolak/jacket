@@ -95,7 +95,7 @@ pub(crate) use jaic::meaning::{ProcSite, Site};
 pub(crate) fn is_atom(e: &Expr) -> bool {
     matches!(
         e.kind,
-        E::Ident(_, _)
+        E::Ident(_)
             | E::Member(..)
             | E::Call { .. }
             | E::Index(..)
@@ -110,7 +110,7 @@ pub(crate) fn is_atom(e: &Expr) -> bool {
 /// The identifier an access path starts from: `a` of `a.b[i].c`.
 pub(crate) fn root_ident(e: &Expr) -> Option<(Sym, Span)> {
     match &e.kind {
-        E::Ident(n, _) => Some((*n, e.span)),
+        E::Ident(n) => Some((*n, e.span)),
         E::Member(base, ..) | E::Index(base, _) => root_ident(base),
         E::Unary(jaic::ast::UnOp::Deref, base) => root_ident(base),
         _ => None,

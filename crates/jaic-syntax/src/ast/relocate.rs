@@ -408,7 +408,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 self.expr(callee);
                 self.args(args);
             }
-            ExprKind::Member(base, member, _) => {
+            ExprKind::Member(base, member) => {
                 self.expr(base);
                 self.ident(member);
             }

@@ -615,7 +615,7 @@ impl Tarjan<'_, '_, '_> {
 fn callees(cx: &Cx, callee: &jaic::ast::Expr) -> Vec<ProcId> {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
-        E::Member(_, name, _) => name.span,
+        E::Member(_, name) => name.span,
         _ => callee.span,
     };
 

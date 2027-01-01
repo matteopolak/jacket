@@ -135,7 +135,7 @@ impl Compiler {
                     kind: E::Binary(
                         bin,
                         Box::new(ast::Expr {
-                            kind: E::Ident(tmp, crate::ast::AstId::fresh()),
+                            kind: E::Ident(tmp),
                             span: target.span,
                             parens: None,
                             id: crate::ast::AstId::fresh(),
@@ -366,7 +366,7 @@ impl Compiler {
                 );
 
                 return Err(Box::new(match base.kind {
-                    E::Ident(name, _) => self.constant_declaration_hints(d, scope, name),
+                    E::Ident(name) => self.constant_declaration_hints(d, scope, name),
                     _ => d,
                 }));
             }
@@ -374,7 +374,7 @@ impl Compiler {
             container = base;
         }
 
-        if let E::Ident(name, _) = &container.kind
+        if let E::Ident(name) = &container.kind
             && !f.immutable.is_empty()
         {
             // Compare the local's own storage: evaluating the name in a scratch context
@@ -417,7 +417,7 @@ impl Compiler {
             root = base;
         }
 
-        if !matches!(root.kind, E::Ident(_, _)) {
+        if !matches!(root.kind, E::Ident(_)) {
             return false;
         }
 
@@ -477,7 +477,7 @@ impl Compiler {
                 false,
             );
             values.push(ast::Expr {
-                kind: E::Ident(tmp, crate::ast::AstId::fresh()),
+                kind: E::Ident(tmp),
                 span: value.span,
                 parens: None,
                 id: crate::ast::AstId::fresh(),
@@ -656,7 +656,7 @@ impl Compiler {
             kind: E::Unary(
                 ast::UnOp::Deref,
                 Box::new(ast::Expr {
-                    kind: E::Ident(tmp, crate::ast::AstId::fresh()),
+                    kind: E::Ident(tmp),
                     span: Span::new(at.file, at.start as usize, at.start as usize),
                     parens: None,
                     id: crate::ast::AstId::fresh(),
@@ -680,7 +680,7 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         // `_ = value;` evaluates the value and drops it, as `_` does among several targets.
-        if let E::Ident(name, _) = &target.kind
+        if let E::Ident(name) = &target.kind
             && name.as_str() == "_"
         {
             let operand = self.check_expr(f, scope, value, None)?;
@@ -769,7 +769,7 @@ impl Compiler {
         }
 
         for (l, (vty, v, at)) in lhs.iter().zip(values) {
-            if let E::Ident(name, _) = &l.kind
+            if let E::Ident(name) = &l.kind
                 && name.as_str() == "_"
             {
                 continue;
@@ -836,7 +836,7 @@ impl Compiler {
                         | Operand::Type(_)
                 ) {
                     for l in lhs {
-                        if matches!(&l.kind, E::Ident(name, _) if name.as_str() == "_") {
+                        if matches!(&l.kind, E::Ident(name) if name.as_str() == "_") {
                             continue;
                         }
 
@@ -887,7 +887,7 @@ impl Compiler {
             // The value is checked against its own target's type, so untyped constants,
             // `xx` and inferred members follow it (`v.x, v.y = 42, 108;`, `= xx a, xx b;`).
             let target = match &l.kind {
-                E::Ident(name, _) if name.as_str() == "_" => None,
+                E::Ident(name) if name.as_str() == "_" => None,
                 // Only its type is wanted here: the store below runs the target, once.
                 _ => {
                     let mut scratch = self.scratch_ctx(scope);

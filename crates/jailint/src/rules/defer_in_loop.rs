@@ -109,7 +109,7 @@ fn examine(
 
     walk_node(Node::Stmt(deferred), &mut stack, &mut |n, _| {
         if let Some(e) = n.expr()
-            && let E::Ident(name, _) = e.kind
+            && let E::Ident(name) = e.kind
         {
             for &ent in &*cx.entities(e.span) {
                 let entity = cx.compiler.entity(ent);

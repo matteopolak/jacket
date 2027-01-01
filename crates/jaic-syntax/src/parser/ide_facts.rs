@@ -88,8 +88,8 @@ pub fn decl_header(decl: &Decl) -> Option<&ProcHeader> {
 pub fn alias_path(decl: &Decl) -> Option<Vec<Sym>> {
     fn walk(expr: &Expr, out: &mut Vec<Sym>) -> Option<()> {
         match &expr.kind {
-            ExprKind::Ident(name, _) => out.push(*name),
-            ExprKind::Member(base, name, _) => {
+            ExprKind::Ident(name) => out.push(*name),
+            ExprKind::Member(base, name) => {
                 walk(base, out)?;
                 out.push(name.name);
             }
@@ -291,7 +291,7 @@ fn target_tests(cond: &Expr) -> Option<Vec<TargetTest>> {
             Some(tests)
         }
         ExprKind::Binary(BinOp::Eq, left, right) => {
-            let (ExprKind::Ident(setting, _), ExprKind::InferredMember(member)) =
+            let (ExprKind::Ident(setting), ExprKind::InferredMember(member)) =
                 (&left.kind, &right.kind)
             else {
                 return None;
@@ -351,7 +351,7 @@ pub fn asserted_targets(assert: &AssertStmt) -> Option<Vec<Sym>> {
     }
 
     fn is_os(expr: &Expr) -> bool {
-        matches!(&expr.kind, ExprKind::Ident(name, _) if name.as_str() == "OS")
+        matches!(&expr.kind, ExprKind::Ident(name) if name.as_str() == "OS")
     }
 
     fn mentions_os(expr: &Expr) -> bool {

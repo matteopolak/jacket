@@ -373,10 +373,7 @@ impl Compiler {
                             stmt: ast::Stmt {
                                 kind: ast::StmtKind::Using(Box::new(ast::UsingStmt {
                                     value: ast::Expr {
-                                        kind: ast::ExprKind::Ident(
-                                            using_name.unwrap_or(name.name),
-                                            crate::ast::AstId::fresh(),
-                                        ),
+                                        kind: ast::ExprKind::Ident(using_name.unwrap_or(name.name)),
                                         span: name.span,
                                         parens: None,
                                         id: crate::ast::AstId::fresh(),
@@ -756,7 +753,7 @@ impl Compiler {
                 let [
                     module,
                     ast::Expr {
-                        kind: ast::ExprKind::Ident(poked, _),
+                        kind: ast::ExprKind::Ident(poked),
                         ..
                     },
                 ] = &directive.args[..]

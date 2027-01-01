@@ -99,11 +99,11 @@ fn examine(cx: &Cx, list: &[Stmt], at: usize, s: &Stmt) -> Option<Finding> {
         let ([target], [value]) = (lhs.as_slice(), rhs.as_slice()) else {
             break;
         };
-        let E::Member(base, field, _) = &target.kind else {
+        let E::Member(base, field) = &target.kind else {
             break;
         };
 
-        if !matches!(base.kind, E::Ident(n, _) if n == name.name)
+        if !matches!(base.kind, E::Ident(n) if n == name.name)
             || !info.fields.iter().any(|f| f.name == Some(field.name))
             || fields.iter().any(|(f, _)| f == field.name.as_str())
             || cx

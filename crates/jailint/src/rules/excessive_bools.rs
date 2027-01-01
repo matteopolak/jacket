@@ -64,7 +64,7 @@ fn is_bool(param: &Param) -> bool {
     }
 
     match (&param.ty, &param.default) {
-        (Some(ty), _) => matches!(&ty.kind, E::Ident(n, _) if n.as_str() == "bool"),
+        (Some(ty), _) => matches!(&ty.kind, E::Ident(n) if n.as_str() == "bool"),
         (None, Some(value)) => matches!(value.kind, E::Bool(_)),
         (None, None) => false,
     }

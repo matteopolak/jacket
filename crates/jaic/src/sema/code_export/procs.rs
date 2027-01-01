@@ -114,7 +114,7 @@ impl Exporter<'_> {
                 names.get(positional - 1).copied().flatten()
             };
             let code = match &arg.value.kind {
-                ast::ExprKind::Ident(name, _) => self
+                ast::ExprKind::Ident(name) => self
                     .code_args
                     .iter()
                     .rev()

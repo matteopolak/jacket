@@ -307,7 +307,7 @@ fn collect(
             callee,
             args,
             ..
-        } if matches!(&callee.kind, ExprKind::Ident(n, _) if n.as_str() == "type_of") => {
+        } if matches!(&callee.kind, ExprKind::Ident(n) if n.as_str() == "type_of") => {
             for arg in args {
                 collect(&arg.value, false, source, scope, out);
             }

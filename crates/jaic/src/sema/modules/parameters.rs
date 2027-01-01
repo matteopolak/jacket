@@ -335,10 +335,7 @@ impl Compiler {
                 decl.ty = Some(ast::Expr {
                     kind: ast::ExprKind::Call {
                         callee: Box::new(ast::Expr {
-                            kind: ast::ExprKind::Ident(
-                                Sym::intern("type_of"),
-                                crate::ast::AstId::fresh(),
-                            ),
+                            kind: ast::ExprKind::Ident(Sym::intern("type_of")),
                             span,
                             parens: None,
                             id: crate::ast::AstId::fresh(),
@@ -352,7 +349,6 @@ impl Compiler {
                         }]
                         .into(),
                         hint: ast::CallHint::None,
-                        id: crate::ast::AstId::fresh(),
                     },
                     span,
                     parens: None,

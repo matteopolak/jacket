@@ -167,7 +167,7 @@ impl Walk<'_> {
                 _ => None,
             },
             ExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) => {
-                let ExprKind::Ident(asked, _) = &a.kind else {
+                let ExprKind::Ident(asked) = &a.kind else {
                     return None;
                 };
                 let ExprKind::InferredMember(member) = &b.kind else {

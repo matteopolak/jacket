@@ -87,7 +87,7 @@ impl Rule for StringLiteralWrite {
                 && matches!(value.kind, E::Str(_))
                 && d.ty
                     .as_ref()
-                    .is_none_or(|t| matches!(t.kind, E::Ident(n, _) if n.as_str() == "string"))
+                    .is_none_or(|t| matches!(t.kind, E::Ident(n) if n.as_str() == "string"))
             {
                 literals.push((name.name, value));
             }
@@ -104,9 +104,9 @@ fn written_local(e: &Expr) -> Option<Sym> {
     };
 
     match &base.kind {
-        E::Ident(n, _) if matches!(e.kind, E::Index(..)) => Some(*n),
-        E::Member(inner, field, _) if field.name.as_str() == "data" => match inner.kind {
-            E::Ident(n, _) => Some(n),
+        E::Ident(n) if matches!(e.kind, E::Index(..)) => Some(*n),
+        E::Member(inner, field) if field.name.as_str() == "data" => match inner.kind {
+            E::Ident(n) => Some(n),
             _ => None,
         },
         _ => None,

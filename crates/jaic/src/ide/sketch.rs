@@ -369,7 +369,7 @@ impl Compiler {
                 ty = e;
             }
 
-            if let ast::ExprKind::Ident(name, _) = ty.kind
+            if let ast::ExprKind::Ident(name) = ty.kind
                 && !out.iter().any(|(n, ..)| *n == name)
                 && let Some(t) = self.ide_sketch_restricted(scope, ty, ty.span)
             {
@@ -731,7 +731,7 @@ impl Compiler {
         let loose = |c: &Self, e: &ast::Expr| ty_of(c, e).filter(|&t| c.is_stand_in(t));
         let span = expr.span;
         let ty = match &expr.kind {
-            E::Member(base, member, _) => {
+            E::Member(base, member) => {
                 let base_ty = loose(self, base)?;
                 let ty = self.ide_stand_in_member(base_ty, member.name, member.span);
 

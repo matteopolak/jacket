@@ -43,7 +43,7 @@ fn reads(node: Node<'_>, names: &[Sym]) -> bool {
         };
 
         match &expr.kind {
-            E::Ident(name, _) => found |= names.contains(name),
+            E::Ident(name) => found |= names.contains(name),
             E::Proc(lit) => {
                 let params = lit.header.params.iter().filter_map(|p| p.name);
                 let body = lit.body().map_or(&[][..], |b| &b.stmts);
@@ -259,7 +259,7 @@ impl Compiler {
             | E::Null
             | E::Uninit
             | E::InferredMember(_) => true,
-            E::Ident(name, _) => !fields.contains(name) && !self.names_variable(*name),
+            E::Ident(name) => !fields.contains(name) && !self.names_variable(*name),
             E::Unary(op, a) => !matches!(op, UnOp::Star | UnOp::Deref) && is_default(a),
             E::Binary(_, a, b) => is_default(a) && is_default(b),
             E::Member(base, ..) => is_default(base),
@@ -281,7 +281,7 @@ impl Compiler {
             E::Call {
                 callee, ..
             } => {
-                matches!(&callee.kind, E::Ident(name, _) if LAYOUT_PROCS.contains(&name.as_str()))
+                matches!(&callee.kind, E::Ident(name) if LAYOUT_PROCS.contains(&name.as_str()))
                     && !reads(Node::Expr(value), fields)
             }
             _ => false,

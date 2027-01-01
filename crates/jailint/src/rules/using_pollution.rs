@@ -243,7 +243,7 @@ impl Scopes for Scan<'_, '_> {
             return;
         };
         let from = match &using.value.kind {
-            E::Ident(name, _) => *name,
+            E::Ident(name) => *name,
             _ => Sym::intern("expression"),
         };
 

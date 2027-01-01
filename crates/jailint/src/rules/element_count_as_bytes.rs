@@ -52,7 +52,7 @@ impl Rule for ElementCountAsBytes {
             return;
         }
 
-        let E::Member(array, member, _) = &last.value.kind else {
+        let E::Member(array, member) = &last.value.kind else {
             return;
         };
 
@@ -61,7 +61,7 @@ impl Rule for ElementCountAsBytes {
         }
 
         let data_passed = rest.iter().any(|a| {
-            matches!(&uncast(&a.value).kind, E::Member(base, m, _)
+            matches!(&uncast(&a.value).kind, E::Member(base, m)
                 if m.name.as_str() == "data" && cx.same_tokens(base, array))
         });
 

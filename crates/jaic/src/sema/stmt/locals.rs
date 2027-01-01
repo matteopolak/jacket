@@ -106,7 +106,7 @@ impl Compiler {
                     self.check_expr(f, scope, e, None)?
                 } else {
                     let expr = ast::Expr {
-                        kind: ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+                        kind: ast::ExprKind::Ident(name.name),
                         span: name.span,
                         parens: None,
                         id: crate::ast::AstId::fresh(),
@@ -130,7 +130,7 @@ impl Compiler {
                 } = place
                 else {
                     let target = ast::Expr {
-                        kind: ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+                        kind: ast::ExprKind::Ident(name.name),
                         span: name.span,
                         parens: None,
                         id: crate::ast::AstId::fresh(),
@@ -146,7 +146,7 @@ impl Compiler {
                 let written = match decl.targets().get(i) {
                     Some(Some(e)) => e.clone(),
                     _ => ast::Expr {
-                        kind: ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
+                        kind: ast::ExprKind::Ident(name.name),
                         span: name.span,
                         parens: None,
                         id: crate::ast::AstId::fresh(),
@@ -640,7 +640,7 @@ impl Compiler {
         value: &ast::Expr,
         filter: &ast::UsingFilter,
     ) -> Result<()> {
-        if let E::Ident(name, _) = &value.kind {
+        if let E::Ident(name) = &value.kind {
             let ids = self.lookup(scope, *name)?;
 
             if let Some(&id) = ids.first() {

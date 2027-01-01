@@ -423,7 +423,7 @@ impl Compiler {
                 root = inner;
             }
 
-            if let E::Ident(name, _) = &root.kind
+            if let E::Ident(name) = &root.kind
                 && let Ok(ids) = self.lookup(scope, *name)
             {
                 // Only a local is narrowed, and only its own body writes it.

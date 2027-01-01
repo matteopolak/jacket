@@ -92,7 +92,7 @@ fn collect_poly_names(expr: &ast::Expr, out: &mut Vec<Sym>) {
 /// binder (`V.T`) is a concrete type once `V` is bound, so it counts like a named type.
 pub(super) fn pattern_specificity(expr: &ast::Expr, variables: &[Sym]) -> u32 {
     match &expr.kind {
-        E::Ident(name, _) if !variables.contains(name) => 1,
+        E::Ident(name) if !variables.contains(name) => 1,
         E::PolyRestricted {
             ..
         }

@@ -143,7 +143,7 @@ impl Compiler {
                 lhs,
                 rhs,
             ) => self.decimal_expr(scope, lhs)? && self.decimal_expr(scope, rhs)?,
-            E::Ident(name, _) => match self.lookup(scope, *name)?.first() {
+            E::Ident(name) => match self.lookup(scope, *name)?.first() {
                 Some(&named) => self.written_in_decimal(named)?,
                 None => false,
             },
