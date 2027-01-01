@@ -6,8 +6,6 @@
 use std::fs::File;
 use std::io::{IsTerminal, Seek, SeekFrom};
 use std::os::windows::fs::FileExt;
-use std::sync::LazyLock;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use windows_sys::Win32::Security::Cryptography::{
     BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
@@ -17,6 +15,8 @@ use windows_sys::Win32::System::Memory::{
     PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualProtect,
 };
 
+use crate::interp::clock::host::HostClock;
+use crate::interp::clock::{self, TM_SIZE, TimeCall};
 use crate::interp::errno::Errno;
 use crate::interp::files::Fd;
 use crate::interp::files::calls::{self, FileCall};
@@ -24,10 +24,10 @@ use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
 use crate::interp::foreign::reach::HostCall;
 use crate::interp::globals::ZeroedBlock;
-use crate::interp::posix::{CLOCKS, PosixAbi};
+use crate::interp::posix::PosixAbi;
 use crate::interp::processors;
 use crate::interp::rets::Rets;
-use crate::interp::sandbox::guest::{self, fill, read_u8, read_uint, write_uint};
+use crate::interp::sandbox::guest::{self, read_u8, write_uint};
 use crate::interp::{Interp, Res};
 use crate::ir::{ForeignId, Program};
 
@@ -37,6 +37,7 @@ pub(in crate::interp) struct Answered {
     /// Answered by the thread scheduler, which may have to block.
     sync: Option<SyncFn>,
     host: Option<HostCall>,
+    time: Option<TimeCall>,
     file: Option<FileCall>,
 }
 
@@ -47,6 +48,7 @@ impl Answered {
         Some(Answered {
             sync: SyncFn::from_name(name),
             host: HostCall::from_name(name),
+            time: TimeCall::from_name(name),
             file: FileCall::from_name(name),
         })
     }
@@ -97,21 +99,7 @@ impl SharedMapping {
 }
 
 unsafe extern "C" {
-    fn _localtime64_s(out: *mut [i32; 9], time: *const i64) -> i32;
     fn _putenv_s(name: *const u8, value: *const u8) -> i32;
-}
-
-/// Where the monotonic clocks count from: a clock that reads zero looks unset.
-static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
-
-fn monotonic() -> Duration {
-    Duration::from_secs(1) + STARTED.elapsed()
-}
-
-fn realtime() -> Duration {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
 }
 
 /// The zero-terminated string at `addr`, with its terminator.
@@ -131,64 +119,6 @@ fn c_string(addr: u64) -> Vec<u8> {
     bytes
 }
 
-/// The calendar date `days` after 1970-01-01, as years since 1900, months from 0, days from 1
-/// and days since the start of the year.
-fn civil(days: i64) -> (i64, i64, i64, i64) {
-    let shifted = days + 719_468;
-    let era = shifted.div_euclid(146_097);
-    let day_of_era = shifted.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_march_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let march_month = (5 * day_of_march_year + 2) / 153;
-    let day = day_of_march_year - (153 * march_month + 2) / 5 + 1;
-    let month = if march_month < 10 {
-        march_month + 3
-    } else {
-        march_month - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let day_of_year = if month > 2 {
-        day_of_march_year + 59 + i64::from(leap)
-    } else {
-        day_of_march_year - 306
-    };
-
-    (year - 1900, month - 1, day, day_of_year)
-}
-
-/// Fill a POSIX `struct tm` (nine `int`s, `tm_gmtoff` and `tm_zone`) at `out`.
-fn write_tm(out: u64, fields: [i32; 9], offset: i64) {
-    fill(out, 0, 56);
-
-    for (i, field) in fields.into_iter().enumerate() {
-        write_uint(out + i as u64 * 4, 4, field as u64);
-    }
-
-    write_uint(out + 40, 8, offset as u64);
-}
-
-/// The UTC date and time of `seconds` since 1970.
-fn utc(seconds: i64) -> [i32; 9] {
-    let days = seconds.div_euclid(86_400);
-    let of_day = seconds.rem_euclid(86_400);
-    let (year, month, day, day_of_year) = civil(days);
-
-    [
-        (of_day % 60) as i32,
-        (of_day / 60 % 60) as i32,
-        (of_day / 3600) as i32,
-        day as i32,
-        month as i32,
-        year as i32,
-        // 1970-01-01 was a Thursday.
-        (days + 4).rem_euclid(7) as i32,
-        day_of_year as i32,
-        0,
-    ]
-}
-
 fn protection(prot: u64) -> u32 {
     match (prot & 4 != 0, prot & 2 != 0, prot & 1 != 0) {
         (true, true, _) => PAGE_EXECUTE_READWRITE,
@@ -196,20 +126,6 @@ fn protection(prot: u64) -> u32 {
         (false, true, _) => PAGE_READWRITE,
         (false, false, true) => PAGE_READONLY,
         (false, false, false) => PAGE_NOACCESS,
-    }
-}
-
-/// The time of the clock a `clock_gettime` of `abi` names by `number`. Processor time clocks
-/// are not answered.
-fn clock_now(abi: PosixAbi, number: u64) -> Option<Duration> {
-    let clock = CLOCKS
-        .iter()
-        .find(|clock| abi.clock_number(clock) == Some(number))?;
-
-    match clock.0 {
-        "CLOCK_REALTIME" | "CLOCK_REALTIME_COARSE" => Some(realtime()),
-        name if !name.ends_with("CPUTIME_ID") => Some(monotonic()),
-        _ => None,
     }
 }
 
@@ -223,17 +139,6 @@ impl HostState {
         }
 
         self.errno.as_ref().map(ZeroedBlock::addr)
-    }
-
-    fn static_calendar(
-        &mut self,
-        interp_window: Option<&std::sync::Arc<crate::interp::Window>>,
-    ) -> Option<u64> {
-        if self.calendar.is_none() {
-            self.calendar = Some(ZeroedBlock::in_window(interp_window, 56, 8)?);
-        }
-
-        self.calendar.as_ref().map(ZeroedBlock::addr)
     }
 
     /// Set the program's `errno` to Linux's `code` in its numbers; returns -1.
@@ -403,12 +308,6 @@ impl HostState {
         args: &[u64],
     ) -> Option<u64> {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
-        let timespec = |out: u64, time: Duration| {
-            if out != 0 {
-                write_uint(out, 8, time.as_secs());
-                write_uint(out + 8, 8, u64::from(time.subsec_nanos()));
-            }
-        };
 
         Some(match call {
             HostCall::Errno => self.errno_address(window)?,
@@ -454,116 +353,6 @@ impl HostState {
                     return self.fail(abi, window, Errno::INVAL);
                 }
 
-                0
-            }
-            HostCall::ClockRead | HostCall::ClockResolution => {
-                let Some(time) = clock_now(abi, arg(0)) else {
-                    return self.fail(abi, window, Errno::INVAL);
-                };
-
-                timespec(
-                    arg(1),
-                    if call == HostCall::ClockRead {
-                        time
-                    } else {
-                        Duration::from_nanos(100)
-                    },
-                );
-                0
-            }
-            HostCall::TimeOfDay => {
-                let now = realtime();
-
-                if arg(0) != 0 {
-                    // `suseconds_t` is 32 bits on macOS, padded to the structure's 16 bytes.
-                    write_uint(arg(0), 8, now.as_secs());
-                    write_uint(arg(0) + 8, 8, 0);
-                    write_uint(
-                        arg(0) + 8,
-                        if abi.darwin() {
-                            4
-                        } else {
-                            8
-                        },
-                        u64::from(now.subsec_micros()),
-                    );
-                }
-
-                0
-            }
-            // A timebase of 1/1: the ticks are nanoseconds.
-            HostCall::MachTicks => monotonic().as_nanos() as u64,
-            HostCall::MachTimebase => {
-                write_uint(arg(0), 4, 1);
-                write_uint(arg(0) + 4, 4, 1);
-                0
-            }
-            HostCall::Time => {
-                let now = realtime().as_secs();
-
-                if arg(0) != 0 {
-                    write_uint(arg(0), 8, now);
-                }
-
-                now
-            }
-            HostCall::UtcTime | HostCall::SharedUtcTime => {
-                let out = match call {
-                    HostCall::UtcTime => arg(1),
-                    _ => self.static_calendar(window)?,
-                };
-
-                write_tm(out, utc(read_uint(arg(0), 8) as i64), 0);
-                out
-            }
-            HostCall::LocalTime | HostCall::SharedLocalTime => {
-                let out = match call {
-                    HostCall::LocalTime => arg(1),
-                    _ => self.static_calendar(window)?,
-                };
-                let seconds = read_uint(arg(0), 8) as i64;
-                let mut local = [0i32; 9];
-
-                // SAFETY: nine `int`s of a `struct tm` and one `__time64_t`.
-                if unsafe { _localtime64_s(&raw mut local, &raw const seconds) } != 0 {
-                    self.fail(abi, window, Errno::INVAL)?;
-                    return Some(0);
-                }
-
-                // The offset from UTC: how far the local date and time are from the UTC ones.
-                let of_day =
-                    |t: [i32; 9]| i64::from(t[2]) * 3600 + i64::from(t[1]) * 60 + i64::from(t[0]);
-                let universal = utc(seconds);
-                let days = if local[5] == universal[5] {
-                    i64::from(local[7] - universal[7]).signum()
-                } else {
-                    i64::from(local[5] - universal[5]).signum()
-                };
-
-                write_tm(
-                    out,
-                    local,
-                    days * 86_400 + of_day(local) - of_day(universal),
-                );
-                out
-            }
-            HostCall::Nanosleep => {
-                let seconds = read_uint(arg(0), 8);
-                let nanos = read_uint(arg(0) + 8, 8);
-
-                if nanos >= 1_000_000_000 || (seconds as i64) < 0 {
-                    return self.fail(abi, window, Errno::INVAL);
-                }
-
-                std::thread::sleep(Duration::new(seconds, nanos as u32));
-                0
-            }
-            HostCall::MicroSleep => {
-                std::thread::sleep(Duration::from_micros(arg(0) as u32 as u64));
-                0
-            }
-            HostCall::Sleep => {
-                std::thread::sleep(Duration::from_secs(arg(0) as u32 as u64));
                 0
             }
             // `getentropy` gives at most 256 bytes a call.
@@ -660,15 +449,6 @@ impl Interp {
         });
     }
 
-    /// What the program's clock `number` reads now; `None` when this machine has no such clock.
-    pub(in crate::interp) fn program_clock(
-        &self,
-        target: PosixAbi,
-        number: u64,
-    ) -> Option<Duration> {
-        clock_now(target, number)
-    }
-
     /// Answer compile-time code's call of `id`, or refuse it when there is no answer for these
     /// arguments.
     #[cold]
@@ -699,6 +479,27 @@ impl Interp {
 
                 if let Some(call) = answered.host {
                     return host.answer(abi, window.as_ref(), call, args);
+                }
+
+                if let Some(call) = answered.time {
+                    let calendar = &mut host.calendar;
+                    let shared = || {
+                        if calendar.is_none() {
+                            let block = ZeroedBlock::in_window(window.as_ref(), TM_SIZE, 8)?;
+
+                            *calendar = Some(block);
+                        }
+
+                        calendar.as_ref().map(ZeroedBlock::addr)
+                    };
+
+                    return match clock::answer(&mut HostClock, abi, shared, call, args)? {
+                        Ok(value) => Some(value),
+                        Err(failed) => {
+                            host.fail(abi, window.as_ref(), failed.errno)?;
+                            Some(failed.returns)
+                        }
+                    };
                 }
 
                 let call = answered.file?;

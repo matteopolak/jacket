@@ -95,3 +95,27 @@ fn the_virtual_clock_stops_at_its_end() {
 
     assert_eq!(h.clock_ns, u64::MAX);
 }
+
+#[test]
+fn the_sandbox_answers_every_time_call_over_its_own_clock() {
+    let mut h = host();
+    let mut step = [7u64; 2];
+
+    assert_eq!(
+        call(&mut h, "clock_getres", &[0, step.as_mut_ptr() as u64]),
+        0
+    );
+    assert_eq!(step, [0, 1_000]);
+    let seconds = 951_782_400u64;
+    let at = call(&mut h, "gmtime", &[(&raw const seconds) as u64]);
+
+    // `tm_mday`, `tm_mon` and `tm_year` of 2000-02-29.
+    assert_eq!(
+        [12, 16, 20].map(|offset| super::read_u32(at + offset)),
+        [29, 1, 100]
+    );
+    assert_eq!(
+        call(&mut h, "localtime", &[(&raw const seconds) as u64]),
+        at
+    );
+}

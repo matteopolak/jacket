@@ -138,11 +138,6 @@ pub(in crate::interp) fn read_u64(addr: u64) -> u64 {
     read_uint(addr, 8)
 }
 
-/// The `i64` at `addr`, in the program's byte order.
-pub(super) fn read_i64(addr: u64) -> i64 {
-    read_uint(addr, 8) as i64
-}
-
 /// A copy of the `len` bytes at `addr`.
 pub(in crate::interp) fn read_bytes(addr: u64, len: usize) -> Vec<u8> {
     let (access, at) = host(addr);
@@ -156,14 +151,15 @@ pub(in crate::interp) fn write_u16(addr: u64, value: u16) {
     write_uint(addr, 2, value as u64);
 }
 
-/// Stores the `u32` `value` at `addr`, in the program's byte order.
-pub(in crate::interp) fn write_u32(addr: u64, value: u32) {
+/// Writes `value` as an `int` at `addr`, in the program's byte order.
+#[cfg(unix)]
+pub(super) fn write_i32(addr: u64, value: i32) {
     write_uint(addr, 4, value as u64);
 }
 
-/// Stores the `i32` `value` at `addr`, in the program's byte order.
-pub(super) fn write_i32(addr: u64, value: i32) {
-    write_uint(addr, 4, value as u32 as u64);
+/// Stores the `u32` `value` at `addr`, in the program's byte order.
+pub(in crate::interp) fn write_u32(addr: u64, value: u32) {
+    write_uint(addr, 4, value as u64);
 }
 
 /// Stores the `u64` `value` at `addr`, in the program's byte order.

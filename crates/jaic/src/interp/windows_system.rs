@@ -8,6 +8,8 @@ use std::io::IsTerminal;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use super::clock::Clock;
+use super::clock::host::HostClock;
 use super::foreign::SystemCall;
 use super::processors;
 use super::sandbox::guest::{fill, read_uint, write_uint};
@@ -151,7 +153,7 @@ pub(super) fn answer(call: SystemCall, args: &[u64]) -> Option<Answer> {
         }
         SystemCall::ProcessorCores => None,
         SystemCall::Sleep => {
-            std::thread::sleep(Duration::from_millis(arg(0) as u32 as u64));
+            HostClock.sleep(Duration::from_millis(arg(0) as u32 as u64));
             done(0)
         }
         SystemCall::ProcessId => done(u64::from(std::process::id())),

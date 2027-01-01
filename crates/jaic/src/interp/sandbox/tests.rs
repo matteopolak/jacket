@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::guest::read_u32;
+use super::guest::{read_u32, read_u64};
 use super::*;
 use crate::interp::ForeignCall;
 #[cfg(windows)]

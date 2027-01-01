@@ -1,6 +1,7 @@
 //! In-memory backing for the shared Windows call layer.
 use super::symbols::WinFn;
 use super::{Host, SandboxHost};
+use crate::interp::clock::Clock;
 use crate::interp::files::virtual_files::VirtualFiles;
 use crate::interp::windows::WindowsBackend;
 use crate::interp::windows_types::WinError;
@@ -55,11 +56,6 @@ impl WindowsBackend for SandboxHost {
         self.environment_value(name)
     }
 
-    // The sandbox's local time is UTC.
-    fn utc_offset(&mut self, _: i64) -> i64 {
-        0
-    }
-
     fn random(&mut self, len: usize) -> Option<Vec<u8>> {
         super::host_entropy(len)
     }
@@ -68,11 +64,7 @@ impl WindowsBackend for SandboxHost {
         Host::write(self, bytes, stderr);
     }
 
-    fn wall_ns(&mut self) -> u64 {
-        self.clock_reading(false)
-    }
-
-    fn monotonic_ns(&mut self) -> u64 {
-        self.clock_reading(true)
+    fn clock(&mut self) -> &mut impl Clock {
+        self
     }
 }

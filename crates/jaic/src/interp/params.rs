@@ -99,6 +99,13 @@ impl Param for i64 {
     }
 }
 
+/// An `unsigned int`, such as a `clockid_t` or `useconds_t`.
+impl Param for u32 {
+    fn read(word: u64) -> Self {
+        word as u32
+    }
+}
+
 /// A `size_t`.
 impl Param for u64 {
     fn read(word: u64) -> Self {

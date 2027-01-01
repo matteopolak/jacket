@@ -4,6 +4,7 @@
 //! program's libraries give it and what it returns when it fails. [`answer`] turns the arguments
 //! into the row's typed request and performs it. What a call keeps above
 //! the descriptors, `FILE` streams and open directory streams, is here too, in [`CLibrary`].
+use super::super::errno::Failed;
 use super::super::params::{AtFolder, GuestAddr, Mode, OpenFlags, Text, calls};
 use super::super::posix::{Open, PosixAbi, StatSyscall, records};
 use super::super::sandbox::guest::{read_bytes, read_uint, write_bytes, write_uint};
@@ -92,13 +93,6 @@ impl FileCall {
 
         Some(call.request(rest))
     }
-}
-
-/// A failed call: what it returns, and the `errno` the program then reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::interp) struct Failed {
-    pub returns: u64,
-    pub errno: Errno,
 }
 
 /// A `FILE`: a descriptor and what the last reads and writes found.

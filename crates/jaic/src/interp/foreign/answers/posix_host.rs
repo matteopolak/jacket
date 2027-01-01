@@ -1,5 +1,4 @@
 //! A macOS or Linux host answering compile-time code of another POSIX OS (`interp/posix`).
-use std::time::Duration;
 
 use crate::interp::errno::Errno;
 use crate::interp::foreign::reach::other_posix_library;
@@ -79,18 +78,6 @@ impl Interp {
                 .host_errno(libraries, window.as_ref());
             self.foreign_host.posix.set_from_host_errno(libraries, host);
         });
-    }
-
-    /// What the program's clock `number` reads now; `None` when its library has no such clock.
-    pub(in crate::interp) fn program_clock(
-        &self,
-        target: posix::PosixAbi,
-        number: u64,
-    ) -> Option<Duration> {
-        let clock = host_libraries(target)?.host_clock(number)?;
-        let [seconds, nanos] = posix::time::read_clock(clock).unwrap_or_default();
-
-        Some(Duration::new(seconds as u64, nanos as u32))
     }
 
     /// The next native call starts with the program's `errno`, in the host's numbers.

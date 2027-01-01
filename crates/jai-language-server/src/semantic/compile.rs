@@ -350,7 +350,12 @@ pub(super) fn compile(
 
     // Reading the clock is harmless, so the editor shows the real time (a `#run` that reads it
     // is a snapshot of its last evaluation; the hover says so).
-    host.borrow_mut().real_clock = true;
+    {
+        let mut host = host.borrow_mut();
+
+        host.wall_clock = Some(jaic::interp::host_wall_clock);
+        host.steady_clock = Some(jaic::interp::host_steady_clock);
+    }
     // However the check ends (finished, or stopped for a newer request), every interpreter on
     // the host is closed and what compile-time code left allocated goes with it.
     let _release = ReleaseHostMemory(host.clone());

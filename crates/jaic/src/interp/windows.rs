@@ -13,6 +13,8 @@ use super::sandbox::symbols::WinFn;
 use super::sandbox::{absolute, join};
 use super::windows_memory::VirtualMemory;
 use crate::fxhash::HashMap;
+use crate::interp::calendar::{DateTime, SECONDS_PER_DAY};
+use crate::interp::clock::{Clock, ClockKind};
 use crate::interp::windows_types::{Handle, WinError};
 use crate::interp::word_or_zero;
 
@@ -22,11 +24,9 @@ pub(super) trait WindowsBackend {
 
     fn files(&mut self) -> &mut Self::Files;
     fn write(&mut self, bytes: &[u8], stderr: bool);
-    fn wall_ns(&mut self) -> u64;
-    fn monotonic_ns(&mut self) -> u64;
 
-    /// How many seconds local time is ahead of UTC at `seconds` since 1970.
-    fn utc_offset(&mut self, seconds: i64) -> i64;
+    /// The time of this world.
+    fn clock(&mut self) -> &mut impl Clock;
 
     /// The program's environment variable `name`.
     fn variable(&mut self, name: &str) -> Option<String>;
@@ -97,6 +97,9 @@ fn final_path(files: &mut impl Files, fd: Fd) -> Option<String> {
 
     Some(String::from_utf8_lossy(&real).into_owned())
 }
+
+/// 1970-01-01 as a `FILETIME`.
+const FILETIME_UNIX_EPOCH: u64 = 116_444_736_000_000_000;
 
 fn details(files: &mut impl Files, path: &str) -> Option<FileDetails> {
     let mut details = FileDetails::from(&files.stat(path.as_bytes(), true).ok()?);
@@ -530,9 +533,9 @@ impl WindowsCalls {
             }
             WinFn::GetSystemTimeAsFileTime | WinFn::GetSystemTimePreciseAsFileTime => {
                 // FILETIME: 100 ns ticks since 1601.
-                let ns = backend.wall_ns();
+                let now = backend.clock().read(ClockKind::Realtime)?;
 
-                write_u64(arg(0), ns / 100 + 116_444_736_000_000_000);
+                write_u64(arg(0), now.as_nanos() as u64 / 100 + FILETIME_UNIX_EPOCH);
                 0
             }
             WinFn::FileTimeToSystemTime => {
@@ -550,26 +553,31 @@ impl WindowsCalls {
             },
             // The zone argument is not read: a program passes null, for the machine's own.
             WinFn::SystemTimeToTzSpecificLocalTimeEx | WinFn::TzSpecificLocalTimeToSystemTimeEx => {
-                match read_system_time(arg(1)) {
-                    Some(ticks) => {
-                        let seconds = (ticks / 10_000_000) as i64 - DAYS_TO_UNIX_EPOCH * 86_400;
-                        let offset = if fun == WinFn::SystemTimeToTzSpecificLocalTimeEx {
-                            backend.utc_offset(seconds)
-                        } else {
-                            // The offset at the instant this local time names.
-                            let near = backend.utc_offset(seconds);
+                let Some(ticks) = read_system_time(arg(1)) else {
+                    return Some(self.fail(WinError::INVALID_PARAMETER));
+                };
+                let seconds = (ticks / 10_000_000) as i64 - DAYS_TO_UNIX_EPOCH * SECONDS_PER_DAY;
+                let clock = backend.clock();
+                let mut offset = |at| clock.zone(at).map(|zone| zone.offset);
+                let shift = if fun == WinFn::SystemTimeToTzSpecificLocalTimeEx {
+                    offset(seconds)
+                } else {
+                    // The offset at the instant this local time names.
+                    offset(seconds)
+                        .and_then(|near| offset(seconds - near))
+                        .map(|ahead| -ahead)
+                };
+                let Some(shift) = shift else {
+                    return Some(self.fail(WinError::INVALID_PARAMETER));
+                };
 
-                            -backend.utc_offset(seconds - near)
-                        };
-
-                        write_system_time(arg(2), ticks.saturating_add_signed(offset * 10_000_000));
-                        1
-                    }
-                    None => self.fail(WinError::INVALID_PARAMETER),
-                }
+                write_system_time(arg(2), ticks.saturating_add_signed(shift * 10_000_000));
+                1
             }
             WinFn::QueryPerformanceCounter => {
-                write_u64(arg(0), backend.monotonic_ns() / 100);
+                let now = backend.clock().read(ClockKind::Monotonic)?;
+
+                write_u64(arg(0), now.as_nanos() as u64 / 100);
                 1
             }
             WinFn::QueryPerformanceFrequency => {
@@ -1106,42 +1114,23 @@ impl WindowsCalls {
 /// The days from 1601-01-01 to 1970-01-01.
 const DAYS_TO_UNIX_EPOCH: i64 = 134_774;
 
-/// The `SYSTEMTIME` at `at` for `ticks` of 100 ns since 1601.
+/// Writes the `SYSTEMTIME` at `at` for `ticks` of 100 ns since 1601.
 fn write_system_time(at: u64, ticks: u64) {
-    let seconds = ticks / 10_000_000;
-    let (days, second) = (
-        (seconds / 86_400) as i64 - DAYS_TO_UNIX_EPOCH,
-        seconds % 86_400,
-    );
-    // Civil date from days since 1970 (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    let weekday = (days + 4).rem_euclid(7);
+    let seconds = (ticks / 10_000_000) as i64 - DAYS_TO_UNIX_EPOCH * SECONDS_PER_DAY;
+    let time = DateTime::at(seconds);
     let fields = [
-        year as u16,
-        month as u16,
-        weekday as u16,
-        day as u16,
-        (second / 3_600) as u16,
-        (second % 3_600 / 60) as u16,
-        (second % 60) as u16,
-        (ticks / 10_000 % 1_000) as u16,
+        time.year,
+        time.month,
+        time.weekday(),
+        time.day,
+        time.hour,
+        time.minute,
+        time.second,
+        (ticks / 10_000 % 1_000) as i64,
     ];
 
     for (i, field) in fields.iter().enumerate() {
-        super::sandbox::guest::write_bytes(at + 2 * i as u64, &field.to_le_bytes());
+        super::sandbox::guest::write_bytes(at + 2 * i as u64, &(*field as u16).to_le_bytes());
     }
 }
 
@@ -1149,24 +1138,20 @@ fn write_system_time(at: u64, ticks: u64) {
 fn read_system_time(at: u64) -> Option<u64> {
     let bytes = read_bytes(at, 16);
     let field = |i: usize| i64::from(u16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]));
-    let (year, month, day) = (field(0), field(1), field(3));
+    let time = DateTime {
+        year: field(0),
+        month: field(1),
+        day: field(3),
+        hour: field(4),
+        minute: field(5),
+        second: field(6),
+    };
 
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || year < 1601 {
+    if !(1..=12).contains(&time.month) || !(1..=31).contains(&time.day) || time.year < 1601 {
         return None;
     }
 
-    let y = year - i64::from(month <= 2);
-    let era = y.div_euclid(400);
-    let year_of_era = y.rem_euclid(400);
-    let shifted = if month > 2 {
-        month - 3
-    } else {
-        month + 9
-    };
-    let day_of_year = (153 * shifted + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let days = era * 146_097 + day_of_era - 719_468 + DAYS_TO_UNIX_EPOCH;
-    let seconds = days * 86_400 + field(4) * 3_600 + field(5) * 60 + field(6);
+    let seconds = time.seconds() + DAYS_TO_UNIX_EPOCH * SECONDS_PER_DAY;
 
     u64::try_from(seconds * 1_000 + field(7))
         .ok()

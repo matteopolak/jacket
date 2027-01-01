@@ -6,6 +6,7 @@
 //! that maps a name to what implements it; the areas match on enum members, never on text. File
 //! calls are named in `files/calls.rs`.
 
+use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
 use crate::macros::raw_enum;
 
@@ -47,24 +48,10 @@ raw_enum! {
         JaiHostProvides = "jai_host_provides",
         Strerror = "strerror",
         WasmDebugBreak = "wasm_debug_break",
-        Nanosleep = "nanosleep",
-        Nanosleep64 = "__nanosleep64",
-        Usleep = "usleep",
-        Sleep = "sleep",
         SchedYield = "sched_yield",
         Sysconf = "sysconf",
         Getpid = "getpid",
         Getentropy = "getentropy",
-        ClockGettime = "clock_gettime",
-        ClockGettime64 = "__clock_gettime64",
-        Gettimeofday = "gettimeofday",
-        Gettimeofday64 = "__gettimeofday64",
-        Time = "time",
-        Time64 = "__time64",
-        GmtimeR = "gmtime_r",
-        GmtimeR64 = "__gmtime64_r",
-        LocaltimeR = "localtime_r",
-        LocaltimeR64 = "__localtime64_r",
         Atof = "atof",
         Strtod = "strtod",
         Strtof = "strtof",
@@ -271,11 +258,12 @@ impl WinFn {
 pub(in crate::interp) enum SandboxCall {
     Windows(WinFn),
     Objc(ObjcFn),
-    /// A C library procedure: what one of the sandbox's areas does for it (`area`) and the file
-    /// operation it is (`file`). It has at least one; a descriptor may be a pipe's or the
+    /// A C library procedure: what one of the sandbox's areas does for it (`area`), or the time
+    /// (`time`) or file (`file`) operation it is. It has at least one; a descriptor may be a pipe's or the
     /// standard input's, which the areas answer before the files.
     Library {
         area: Option<LibcFn>,
+        time: Option<TimeCall>,
         file: Option<FileCall>,
     },
 }
@@ -294,10 +282,15 @@ impl SandboxCall {
             return Some(Self::Objc(fun));
         }
 
-        let (area, file) = (LibcFn::from_name(name), FileCall::from_name(name));
+        let (area, time, file) = (
+            LibcFn::from_name(name),
+            TimeCall::from_name(name),
+            FileCall::from_name(name),
+        );
 
-        (area.is_some() || file.is_some()).then_some(Self::Library {
+        (area.is_some() || time.is_some() || file.is_some()).then_some(Self::Library {
             area,
+            time,
             file,
         })
     }

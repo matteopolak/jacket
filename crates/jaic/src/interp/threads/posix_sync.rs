@@ -11,6 +11,8 @@ use super::win32::Object;
 use super::worker::absolute_deadline;
 use super::{Interp, Res, Ty};
 use crate::fxhash::HashMap;
+use crate::interp::clock::Clock;
+use crate::interp::clock::host::HostClock;
 use crate::interp::errno::Errno;
 #[cfg(any(unix, windows))]
 use crate::interp::foreign::SyncFn;
@@ -41,7 +43,7 @@ fn until(deadline: Instant) -> u32 {
     u32::try_from(left.as_micros().div_ceil(1000)).unwrap_or(u32::MAX - 1)
 }
 
-// The host modules (`foreign/answers`) give this `set_program_errno` and `program_clock`.
+// The host modules (`foreign/answers`) give this `set_program_errno`.
 #[cfg(any(unix, windows))]
 impl Interp {
     /// Answer `fun` for a program of `abi`. `None`: these arguments ask for
@@ -267,7 +269,7 @@ impl Interp {
             F::Equal => u64::from(arg(0) == arg(1)),
             // `clock_nanosleep(clock, flags, request, remaining)`; flag 1 is an absolute time.
             F::ClockNanosleep => {
-                let Some(now) = self.program_clock(abi, arg(0)) else {
+                let Some(now) = abi.clock_kind(arg(0)).and_then(|kind| HostClock.read(kind)) else {
                     return Ok(Some(number(Errno::INVAL)));
                 };
                 let Some(mut wait) = self.fetch_sleep(arg(2))? else {

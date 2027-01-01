@@ -71,6 +71,16 @@
 //!
 //! To add a call that is not a file call: add a member to the API's enum in `sandbox/symbols.rs` (one place names every such symbol; a symbol must not appear in two APIs) and an arm in the area's `*_call`. Arguments arrive as raw `u64`s; report errors through `set_errno` and return -1.
 //!
+//! ### Time calls
+//!
+//! The same shape as the files, in `interp/clock`:
+//!
+//! - `clock.rs` has the typed interface, [`Clock`](clock::Clock): reading a named clock (`ClockKind`), its step, sleeping and the time zone. It also has the table of time calls (`TimeCall`) and `clock::answer`, which performs one, writing `timespec`, `timeval` and `struct tm` records.
+//! - `clock/host.rs` is the machine's (`HostClock`), with one module per kind of host. The sandbox's virtual one is in `sandbox/time.rs`; it reads the machine's only through clocks an embedder hands over (`SandboxHost::wall_clock`, `steady_clock`).
+//! - `calendar.rs` is the one calendar: `struct tm` and `SYSTEMTIME` are both written from it.
+//!
+//! Which number names which clock is the program's system's (`posix.rs`). The Win32 time calls read the same `Clock` (`windows.rs`). Once a program has threads, its sleeps block in the scheduler instead (`threads`).
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
@@ -81,8 +91,8 @@
 //! - **A target whose OS is not the host's**: the C libraries (`c`, `libc`, `m`, `pthread`, `dl`) differ in symbols (`open64`, `stat$INODE64`), records (`struct stat`, `struct dirent`), flags (`O_CREAT` is `0x40` on Linux and `0x200` on macOS), `errno` numbers and system call numbers. `foreign/reach.rs` is the table that decides each procedure:
 //!   - `SAME_IN_EVERY_C_LIBRARY` (memory, strings, numbers every library sizes alike, `getenv`, exit) runs natively everywhere, the Windows C runtime included.
 //!   - Between Linux, Android and macOS, `SAME_IN_POSIX_C_LIBRARIES` (`long` numbers, descriptor reads and writes, `FILE*` streams, path calls such as `mkdir`, `mkdtemp` and `rename`) runs natively too, and `POSIX_RENAMED` maps a name only one library has (`fopen64`, `realpath$DARWIN_EXTSN`) to the other's name for the same procedure.
-//!   - Between the same three, `posix/native.rs` answers in the target's ABI: `errno` (a cell of the program's own, in its numbers), `open` flags, the `stat` family and directories (through `interp/files`), `strerror` and `sysconf`; clocks (`posix/time.rs`), signal sets and process signals (`posix/signals.rs`), starting and waiting for processes (`posix/process.rs`), mapped memory (`posix/memory.rs`), and locks, semaphores, thread keys and attributes (`threads/posix_sync.rs`). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
-//!   - A Windows host answers a POSIX target's clock, calendar, sleeping, environment, mapped memory, process id and output (`HostCall`, `foreign/answers/windows_host.rs`), and its file calls (`interp/files`), not processes. No host starts processes for a Windows target.
+//!   - Between the same three, `posix/native.rs` answers in the target's ABI: `errno` (a cell of the program's own, in its numbers), `open` flags, the `stat` family and directories (through `interp/files`), `strerror` and `sysconf`; the clocks whose numbers or records differ (`interp/clock`), signal sets and process signals (`posix/signals.rs`), starting and waiting for processes (`posix/process.rs`), mapped memory (`posix/memory.rs`), and locks, semaphores, thread keys and attributes (`threads/posix_sync.rs`). Around every native call of the target's C library the program's `errno` is handed to the host's and taken back (`last_error::translate_next`).
+//!   - A Windows host answers a POSIX target's environment, mapped memory, process id and output (`HostCall`, `foreign/answers/windows_host.rs`), its time calls (`interp/clock`) and its file calls (`interp/files`), not processes. No host starts processes for a Windows target.
 //!   - Everything else (`uname`, `mremap`, `sigaction`, a Windows C runtime `fopen`) is refused with an `unavailable` error naming the call.
 //!
 //!   Other libraries (libclang, a framework, a program's own `#library`) keep their native lookup.
@@ -172,7 +182,7 @@
 //! - **Interpreted code.** `Interp::load`/`store` and the frame accessors in `code/run.rs` take a program address, map it with `AddressMap::host` and swap. Lowering (`code/build.rs`) turns every `Ptr` in an instruction into `int_ty(Ptr)`, and on a narrow target a pointer add becomes an add at that width. A fault caught by the guard is reported through `AddressMap::reported`, as is a crash inside a foreign call (`crash.rs`). A frame slot of type `Ptr` is accessed at the target's pointer width. Atomics (`interp/atomics.rs`) swap too: exchange, compare-exchange and the bitwise operations work on swapped operands directly; add and subtract on swapped memory run as a compare-exchange loop.
 //! - **The compiler.** `Interp::read_*`/`put_*`, `peek`/`poke` and the freezer read and write with the target `DataLayout`. The freezer asks `Interp::is_integer_address` whether a pointer can name compile-time memory at all: on a narrow target, values below the window's first offset or past its span are integers cast to pointers (`SIG_ERR`, registry roots).
 //! - **The emulated C library.** Stand-ins in `interp/sandbox` reach memory only through `sandbox/guest.rs`. A call runs inside `guest::with_memory`, which sets the program's `AddressMap` and `DataLayout` for that call. `read_word`/`write_word` move pointers, `read_size`/`write_size` move `size_t`, and `read_uint`/`write_uint` move a field of any width in the program's byte order.
-//! - **Records the library fills.** `struct stat`, `struct tm` and `struct timespec` are member lists placed with `DataLayout::pack` (`posix/records.rs`, `sandbox/time.rs`), so one list serves every CPU whose C library declares the record the same way; the alignment of a 64-bit field on i686 and armv7 comes from the layout. A C `long` is `guest::layout().c.long` bytes, and a time field `layout().c.time_long` bytes (8 on wasm).
+//! - **Records the library fills.** `struct stat`, `struct tm` and `struct timespec` are member lists placed with `DataLayout::pack` (`posix/records.rs`, `clock.rs`), so one list serves every CPU whose C library declares the record the same way; the alignment of a 64-bit field on i686 and armv7 comes from the layout. A C `long` is `guest::layout().c.long` bytes, and a time field `layout().c.time_long` bytes (8 on wasm).
 //! - **Addresses the interpreter hands out.** Anything the program gets a pointer to (a `setlocale` result, an allocation, a mapping) lives in program memory: `SandboxHost::alloc` and the window's page allocator. A host static's address is not a program address on a narrow target.
 //! - **Mappings.** `mmap`, `mprotect` and `munmap` reserve and commit host pages through `interp/host_pages.rs` on every host, or take pages from the window. Unmapping part of a mapping decommits that part; the reservation is released with the last part.
 //!
@@ -194,6 +204,9 @@
 //! `crate::layout::DataLayout`, `interp/addresses.rs`, `interp/window.rs`, `interp/host_pages.rs`, `interp/sandbox/guest.rs`, `interp/atomics.rs`. Tests: `crates/jaic-cli/tests/n_bit_targets.rs` runs programs for i686, armv7, wasm32, s390x and powerpc64 in the interpreter; `crates/jaic/src/interp/sandbox/tests.rs` checks the records byte by byte.
 
 mod asm;
+mod calendar;
+mod clock;
+pub use clock::host::{steady as host_steady_clock, wall as host_wall_clock};
 mod atomics;
 mod code;
 mod compile_calls;

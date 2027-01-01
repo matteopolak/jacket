@@ -14,9 +14,10 @@ use super::Libraries;
 use super::memory::MemoryFn;
 use super::process::{ProcessFn, Spawns};
 use super::signals::SignalFn;
-use super::time::TimeFn;
 use crate::fxhash::HashMap;
 use crate::interp::Window;
+use crate::interp::clock::host::HostClock;
+use crate::interp::clock::{self, TimeCall};
 use crate::interp::errno::{Errno, HostErrno, ProgramErrno};
 use crate::interp::files::Fd;
 use crate::interp::files::calls::{self, FileCall, FileRequest};
@@ -35,7 +36,8 @@ pub(in crate::interp) enum PosixFn {
     Strerror,
     Sysconf,
     SysctlByName,
-    Time(TimeFn),
+    /// A time call whose numbers or records differ between the libraries.
+    Time(TimeCall),
     Signal(SignalFn),
     Process(ProcessFn),
     Memory(MemoryFn),
@@ -59,7 +61,8 @@ impl PosixFn {
                     return Some(PosixFn::File(call));
                 }
 
-                return TimeFn::from_name(name)
+                return TimeCall::from_name(name)
+                    .filter(|call| call.differs_between_libraries())
                     .map(PosixFn::Time)
                     .or_else(|| SignalFn::from_name(name).map(PosixFn::Signal))
                     .or_else(|| ProcessFn::from_name(name).map(PosixFn::Process))
@@ -143,7 +146,20 @@ impl NativePosix {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
 
         Some(match fun {
-            PosixFn::Time(fun) => self.time(libraries, fun, args)?,
+            PosixFn::Time(call) => {
+                // None of these returns the shared `struct tm`.
+                let none = || None;
+
+                match clock::answer(&mut HostClock, libraries.target, none, call, args)? {
+                    Ok(value) => value,
+                    Err(failed) => {
+                        let code = libraries.host_errno(failed.errno);
+
+                        self.set_from_host_errno(libraries, code);
+                        failed.returns
+                    }
+                }
+            }
             PosixFn::Signal(fun) => self.signal(libraries, fun, args)?,
             PosixFn::Process(fun) => self.process(libraries, window, fun, args)?,
             // A 32-bit program's addresses are offsets into its window, which the host does

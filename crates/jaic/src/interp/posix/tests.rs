@@ -4,6 +4,8 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 use super::{ERRORS, Open, PosixAbi, SYSCONF, StatSyscall};
+#[cfg(unix)]
+use crate::interp::clock::ClockKind;
 use crate::interp::errno::Errno;
 use crate::sema::{Compiler, NativeFs, Options, ProgramSource};
 use crate::target::{TargetCpu, TargetOs};
@@ -168,13 +170,16 @@ fn assertions(abi: PosixAbi) -> String {
             check(name, pick(linux, darwin) as i64);
         }
 
-        for &(name, linux, darwin) in super::CLOCKS {
+        for &(clock, linux, darwin) in super::CLOCKS {
             if let Some(number) = if abi.darwin {
                 darwin
             } else {
                 linux
             } {
-                check(&format!("cast(s64) {name}"), number as i64);
+                check(
+                    &format!("cast(s64) {}", clock_name(clock)),
+                    i64::from(number),
+                );
             }
         }
     }
@@ -198,6 +203,24 @@ fn assertions(abi: PosixAbi) -> String {
 
     text.push_str("main :: () {}\n");
     text
+}
+
+/// The constant the C libraries declare for `clock`.
+#[cfg(unix)]
+fn clock_name(clock: ClockKind) -> &'static str {
+    match clock {
+        ClockKind::Realtime => "CLOCK_REALTIME",
+        ClockKind::RealtimeCoarse => "CLOCK_REALTIME_COARSE",
+        ClockKind::Monotonic => "CLOCK_MONOTONIC",
+        ClockKind::MonotonicCoarse => "CLOCK_MONOTONIC_COARSE",
+        ClockKind::MonotonicRaw => "CLOCK_MONOTONIC_RAW",
+        ClockKind::MonotonicRawApprox => "CLOCK_MONOTONIC_RAW_APPROX",
+        ClockKind::Boottime => "CLOCK_BOOTTIME",
+        ClockKind::UptimeRaw => "CLOCK_UPTIME_RAW",
+        ClockKind::UptimeRawApprox => "CLOCK_UPTIME_RAW_APPROX",
+        ClockKind::ProcessCpu => "CLOCK_PROCESS_CPUTIME_ID",
+        ClockKind::ThreadCpu => "CLOCK_THREAD_CPUTIME_ID",
+    }
 }
 
 #[test]

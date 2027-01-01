@@ -37,10 +37,7 @@ mod windows;
 
 use std::sync::Arc;
 
-use guest::{
-    copy, fill, read_bytes, read_i64, read_u8, read_u64, write_bytes, write_i32, write_u32,
-    write_u64,
-};
+use guest::{copy, fill, read_bytes, read_u8, write_bytes, write_u32};
 use symbols::{LibcFn, SandboxCall};
 
 use super::errno::Errno;
@@ -108,14 +105,15 @@ pub struct SandboxHost {
     /// `getenv` reads the process's real environment (the language server in a trusted
     /// workspace); otherwise every variable is unset.
     pub real_environment: bool,
-    /// `clock_gettime`, `gettimeofday` and `time` read the operating system's clocks instead of
-    /// the fixed virtual clock (the language server). Sleeping still only moves the virtual
-    /// clock, which is added to what is read.
-    pub real_clock: bool,
-    /// The embedder's wall clock, in nanoseconds since 1970, for a host without an operating
-    /// system to read (the playground). It answers the readings that are not steady, with the
-    /// time slept added. The steady ones stay virtual, so the two drift apart.
+    /// The embedder's wall clock, in nanoseconds since 1970 (the language server hands over
+    /// the machine's, the playground the page's). It answers the readings that are not steady,
+    /// with the time slept added. `None`: the virtual clock, which starts at a fixed time.
     pub wall_clock: Option<fn() -> u64>,
+    /// The embedder's clock that only goes forward, in nanoseconds, for the readings that are.
+    /// `None`: the virtual clock, so the two drift apart when only `wall_clock` is given.
+    pub steady_clock: Option<fn() -> u64>,
+    /// The `struct tm` that `gmtime` and `localtime` return, once one of them is called.
+    calendar: u64,
     /// Programs the code starts run for real (the language server in a trusted workspace);
     /// otherwise starting one is refused and counted. Only on Unix.
     pub run_processes: bool,
@@ -368,15 +366,16 @@ impl Host for SandboxHost {
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {
-        let (area, file) = match call.stand_in?.0 {
+        let (area, time, file) = match call.stand_in?.0 {
             SandboxCall::Windows(fun) => {
                 return self.windows_foreign(fun, args, sig).map(|r| Ok(vec![r]));
             }
             SandboxCall::Objc(fun) => return Some(Ok(vec![self.objc_foreign(fun, args)])),
             SandboxCall::Library {
                 area,
+                time,
                 file,
-            } => (area, file),
+            } => (area, time, file),
         };
 
         // Linux arm64 reaches the stat family through syscall(2)
@@ -394,14 +393,15 @@ impl Host for SandboxHost {
             self.stdin_foreign(fun, args)
                 .or_else(|| self.memory_call(fun, arg))
                 .or_else(|| self.virtual_memory_call(fun, arg))
-                .or_else(|| self.time_call(fun, arg))
                 .or_else(|| self.numeric_call(fun, arg))
                 .or_else(|| self.socket_call(fun, arg))
                 .or_else(|| self.child_call(fun, arg))
                 .map(Ok)
                 .or_else(|| self.process_call(fun, arg))
         });
-        let served = served.or_else(|| self.file_call(file?, args).map(Ok))?;
+        let served = served
+            .or_else(|| self.time_call(time?, args).map(Ok))
+            .or_else(|| self.file_call(file?, args).map(Ok))?;
 
         Some(served.map(|value| vec![value]))
     }

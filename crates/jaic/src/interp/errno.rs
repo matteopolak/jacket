@@ -6,6 +6,13 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Errno(pub u32);
 
+/// A failed call: what it returns, and the `errno` the program then reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Failed {
+    pub returns: u64,
+    pub errno: Errno,
+}
+
 /// The number the running program's system gives an error: what its `errno` holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ProgramErrno(pub u32);

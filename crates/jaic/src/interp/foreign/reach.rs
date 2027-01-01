@@ -8,6 +8,7 @@ use super::super::native;
 use super::super::posix;
 use super::super::sandbox::symbols::WinFn;
 use super::super::threads_inline::ThreadFn;
+use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
 use crate::ir::{self, Program};
 use crate::target::{TargetCpu, TargetOs};
@@ -295,14 +296,6 @@ const POSIX_ANSWERED: &[&str] = &[
     "sysconf",
     "sysctlbyname",
     // Clocks.
-    "clock_gettime",
-    "__clock_gettime64",
-    "clock_getres",
-    "__clock_getres64",
-    "gettimeofday",
-    "__gettimeofday64",
-    "mach_absolute_time",
-    "mach_timebase_info",
     // Signals.
     "sigemptyset",
     "sigfillset",
@@ -410,7 +403,7 @@ macro_rules! call_table {
 
 call_table! {
     /// What a Windows machine answers for a POSIX program (`foreign/answers/windows_host.rs`),
-    /// beside its files (`files::calls`): the clock, the calendar, the environment, memory, the
+    /// beside its files (`files::calls`) and clocks (`clock`): the environment, memory, the
     /// process and its output. Other processes are not among them: that code takes `#run,host`.
     HostCall:
     Errno = "__errno_location" | "__error" | "__errno",
@@ -418,19 +411,6 @@ call_table! {
     ProcessId = "getpid",
     SetVariable = "setenv",
     UnsetVariable = "unsetenv",
-    ClockRead = "clock_gettime" | "__clock_gettime64",
-    ClockResolution = "clock_getres" | "__clock_getres64",
-    TimeOfDay = "gettimeofday" | "__gettimeofday64",
-    MachTicks = "mach_absolute_time",
-    MachTimebase = "mach_timebase_info",
-    Time = "time",
-    UtcTime = "gmtime_r",
-    LocalTime = "localtime_r",
-    SharedUtcTime = "gmtime",
-    SharedLocalTime = "localtime",
-    Nanosleep = "nanosleep",
-    MicroSleep = "usleep",
-    Sleep = "sleep",
     Map = "mmap" | "mmap64",
     Unmap = "munmap",
     MapSync = "msync",
@@ -620,6 +600,7 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
         let answered = windows_answers_posix
             && !foreign.is_data
             && (HostCall::from_name(symbol).is_some()
+                || TimeCall::from_name(symbol).is_some()
                 || FileCall::from_name(symbol).is_some()
                 || SyncFn::from_name(symbol).is_some());
 
@@ -665,7 +646,10 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
         });
     }
 
-    if !foreign.is_data && POSIX_ANSWERED.contains(&symbol) {
+    let differing_time =
+        TimeCall::from_name(symbol).is_some_and(TimeCall::differs_between_libraries);
+
+    if !foreign.is_data && (differing_time || POSIX_ANSWERED.contains(&symbol)) {
         return Some(Reach::Answered);
     }
 

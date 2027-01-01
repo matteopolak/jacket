@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- The playground and editor answer `clock_getres`, `gmtime`, `localtime` and the Mach clock.
 - On Windows, a finished `nanosleep` in compile-time code no longer overwrites the remaining time.
 - A Windows program's compile-time local time on Linux and macOS is no longer UTC.
 - `nanosleep` of an invalid time in a program with threads returns `EINVAL` instead of crashing `jaic`.

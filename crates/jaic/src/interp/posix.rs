@@ -17,9 +17,7 @@ mod process;
 pub(super) mod records;
 #[cfg(unix)]
 mod signals;
-#[cfg(unix)]
-pub(super) mod time;
-
+use super::clock::ClockKind;
 #[cfg(unix)]
 use super::errno::HostErrno;
 use super::errno::{Errno, ProgramErrno};
@@ -73,40 +71,65 @@ impl Libraries {
     }
 }
 
-/// A clock: its name, then Linux's (and bionic's) and macOS's numbers for it, `None` where a
-/// library has no such clock.
-pub(super) const CLOCKS: &[(&str, Option<u64>, Option<u64>)] = &[
-    ("CLOCK_REALTIME", Some(0), Some(0)),
-    ("CLOCK_MONOTONIC", Some(1), Some(6)),
-    ("CLOCK_PROCESS_CPUTIME_ID", Some(2), Some(12)),
-    ("CLOCK_THREAD_CPUTIME_ID", Some(3), Some(16)),
-    ("CLOCK_MONOTONIC_RAW", Some(4), Some(4)),
-    ("CLOCK_REALTIME_COARSE", Some(5), None),
-    ("CLOCK_MONOTONIC_COARSE", Some(6), None),
-    ("CLOCK_BOOTTIME", Some(7), None),
-    ("CLOCK_MONOTONIC_RAW_APPROX", None, Some(5)),
-    ("CLOCK_UPTIME_RAW", None, Some(8)),
-    ("CLOCK_UPTIME_RAW_APPROX", None, Some(9)),
+/// Linux's (and bionic's) and macOS's numbers for each clock, `None` where a library has no
+/// such clock.
+const CLOCKS: &[(ClockKind, Option<u32>, Option<u32>)] = &[
+    (ClockKind::Realtime, Some(0), Some(0)),
+    (ClockKind::Monotonic, Some(1), Some(6)),
+    (ClockKind::ProcessCpu, Some(2), Some(12)),
+    (ClockKind::ThreadCpu, Some(3), Some(16)),
+    (ClockKind::MonotonicRaw, Some(4), Some(4)),
+    (ClockKind::RealtimeCoarse, Some(5), None),
+    (ClockKind::MonotonicCoarse, Some(6), None),
+    (ClockKind::Boottime, Some(7), None),
+    (ClockKind::MonotonicRawApprox, None, Some(5)),
+    (ClockKind::UptimeRaw, None, Some(8)),
+    (ClockKind::UptimeRawApprox, None, Some(9)),
 ];
 
 /// The clock of another library a clock without a counterpart is closest to.
 #[cfg(unix)]
-pub(super) const CLOSEST: &[(&str, &str)] = &[
-    ("CLOCK_REALTIME_COARSE", "CLOCK_REALTIME"),
-    ("CLOCK_MONOTONIC_COARSE", "CLOCK_MONOTONIC"),
-    ("CLOCK_BOOTTIME", "CLOCK_MONOTONIC"),
-    ("CLOCK_MONOTONIC_RAW_APPROX", "CLOCK_MONOTONIC_RAW"),
-    ("CLOCK_UPTIME_RAW", "CLOCK_MONOTONIC_RAW"),
-    ("CLOCK_UPTIME_RAW_APPROX", "CLOCK_MONOTONIC_RAW"),
-];
+fn closest_clock(clock: ClockKind) -> ClockKind {
+    match clock {
+        ClockKind::RealtimeCoarse => ClockKind::Realtime,
+        ClockKind::MonotonicCoarse | ClockKind::Boottime => ClockKind::Monotonic,
+        ClockKind::MonotonicRawApprox | ClockKind::UptimeRaw | ClockKind::UptimeRawApprox => {
+            ClockKind::MonotonicRaw
+        }
+        clock => clock,
+    }
+}
+
+/// The number this Unix host gives `clock`, or the one closest to it.
+#[cfg(unix)]
+pub(super) fn host_clock_number(clock: ClockKind) -> Option<u32> {
+    let column = |&(_, linux, darwin): &(ClockKind, Option<u32>, Option<u32>)| {
+        if cfg!(target_vendor = "apple") {
+            darwin
+        } else {
+            linux
+        }
+    };
+    let number = |wanted| CLOCKS.iter().find(|row| row.0 == wanted).and_then(column);
+
+    number(clock).or_else(|| number(closest_clock(clock)))
+}
 
 impl PosixAbi {
-    pub(super) fn clock_number(self, clock: &(&str, Option<u64>, Option<u64>)) -> Option<u64> {
-        if self.darwin() {
-            clock.2
-        } else {
-            clock.1
-        }
+    /// The clock a program of this system names by `number`.
+    pub(super) fn clock_kind(self, number: u64) -> Option<ClockKind> {
+        CLOCKS
+            .iter()
+            .find(|&&(_, linux, darwin)| {
+                let theirs = if self.darwin() {
+                    darwin
+                } else {
+                    linux
+                };
+
+                theirs.map(u64::from) == Some(number)
+            })
+            .map(|row| row.0)
     }
 }
 
