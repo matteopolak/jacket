@@ -45,9 +45,10 @@ fn a_metaprogram_writes_an_application_and_its_runner() {
 
     let output = [build.stdout, runner.stdout].concat();
 
+    // A checkout on Windows may end the lines of the expected file with `\r\n` too.
     assert_eq!(
         String::from_utf8(output).unwrap().replace("\r\n", "\n"),
-        EXPECTED
+        EXPECTED.replace("\r\n", "\n")
     );
 }
 
