@@ -6,7 +6,7 @@ getenv :: (name: *u8) -> *u8 #foreign crt;
 
 #run {
     root := compiler_get_nodes(#code 1);
-    value := getenv("JACKET_BYTES");
+    value := getenv("BYTES_VALUE");
 
     assert(value != null, "unset");
     // A value is bytes, whether or not they are UTF-8.

@@ -70,9 +70,9 @@ fn the_environment_a_program_passes_reaches_the_child() {
         &[
             "sh",
             "-c",
-            "test \"$JACKET_CHILD\" = yes && test -n \"$PATH\"",
+            "test \"$CHILD_VALUE\" = yes && test -n \"$PATH\"",
         ],
-        &["JACKET_CHILD=yes"],
+        &["CHILD_VALUE=yes"],
     );
 
     assert_eq!((spawned, status), (0, Some(0)));

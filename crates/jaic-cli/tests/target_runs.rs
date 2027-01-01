@@ -118,7 +118,7 @@ mod posix {
         run(test_support::jaic!()
             .arg(fixture)
             .args(["-check", "-os", "windows"])
-            .env("JACKET_BYTES", std::ffi::OsStr::from_bytes(b"a\xff")));
+            .env("BYTES_VALUE", std::ffi::OsStr::from_bytes(b"a\xff")));
     }
 
     #[test]
