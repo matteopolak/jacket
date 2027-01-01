@@ -418,3 +418,40 @@ fn a_name_in_a_macro_that_is_never_expanded_names_its_declaration() {
         source.text
     );
 }
+
+#[test]
+fn using_statement_ends_before_its_semicolon() {
+    let source = compile("S :: struct { a: int; }\nmain :: () {\n    s: S;\n    using s;\n}\n");
+    let node = source.node(RecordTag::CodeUsing, "using");
+
+    assert_eq!(
+        source.end(node),
+        5 + "using s".len() as i64,
+        "{}",
+        source.text
+    );
+}
+
+#[test]
+fn it_in_a_loop_body_names_its_declaration() {
+    let source = compile("main :: () {\n    for 0..2 { x := it; }\n}\n");
+    let records = &source.export.records;
+    let name = source.node(RecordTag::CodeIdent, "it;");
+
+    assert_ne!(
+        child(records, name, "resolved_declaration"),
+        0,
+        "{}",
+        source.text
+    );
+}
+
+#[test]
+fn name_after_a_dot_says_so() {
+    let source = compile("S :: struct { a: int; }\nmain :: () {\n    s: S;\n    x := s.a;\n}\n");
+    let records = &source.export.records;
+    let dot = source.node(RecordTag::CodeBinaryOperator, "s.a");
+    let member = child(records, dot, "right");
+
+    assert_eq!(int(records, member, "flags") & 0x2, 0x2, "{}", source.text);
+}
