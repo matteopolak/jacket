@@ -9,95 +9,95 @@
 //! (`xx,trunc` says what it means), nor values masked or shifted to fit (`xx (v & 0xFF)`,
 //! `xx (v >> 56)`). Off by default (`allow`): narrowing `xx` is common and deliberate in
 //! code that talks to C APIs.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 use jaic::types::{TypeId, TypeKind, Types};
 
-use crate::syntax::Cx;
 use crate::syntax::Recorded;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "lossy_xx",
-    check,
+    check: super::Check::nodes::<LossyXx>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let types = &cx.compiler.ty.types;
+#[derive(Default)]
+struct LossyXx;
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+impl Rule for LossyXx {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Expr];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let types = &cx.compiler.ty.types;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Cast {
+            ty: None,
+            value,
+            flags,
+        } = &e.kind
+        else {
+            return;
+        };
+
+        if *flags != jaic::ast::CastFlags::default() {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Cast {
-                ty: None,
-                value,
-                flags,
-            } = &e.kind
-            else {
-                return true;
-            };
+        let Some(c) = cx.compiler.cast_fact(e.span) else {
+            return;
+        };
 
-            if *flags != jaic::ast::CastFlags::default() {
-                return true;
-            }
+        // `xx` is how an integer becomes an enum value; the enum's range is the point.
+        if c.conflicting || c.from_constant || matches!(types.kind(c.target), TypeKind::Enum(_)) {
+            return;
+        }
 
-            let Some(c) = cx.compiler.cast_fact(e.span) else {
-                return true;
-            };
+        let Some(lost) = narrowing(types, c.from, c.target) else {
+            return;
+        };
 
-            // `xx` is how an integer becomes an enum value; the enum's range is the point.
-            if c.conflicting || c.from_constant || matches!(types.kind(c.target), TypeKind::Enum(_))
-            {
-                return true;
-            }
+        if let Some(bits) = target_bits(types, c.target)
+            && fits(value, bits)
+        {
+            return;
+        }
 
-            let Some(lost) = narrowing(types, c.from, c.target) else {
-                return true;
-            };
+        let target = types.name(c.target);
+        let builtin = matches!(
+            types.kind(c.target),
+            TypeKind::Int { .. } | TypeKind::Float { .. }
+        ) && !target.contains(' ');
+        let help = format!("write `cast({target})` to make the conversion visible");
 
-            if let Some(bits) = target_bits(types, c.target)
-                && fits(value, bits)
-            {
-                return true;
-            }
-
-            let target = types.name(c.target);
-            let builtin = matches!(
-                types.kind(c.target),
-                TypeKind::Int { .. } | TypeKind::Float { .. }
-            ) && !target.contains(' ');
-            let help = format!("write `cast({target})` to make the conversion visible");
-
-            out.push(Finding {
-                secondary: Vec::new(),
-                start: e.span.start as usize,
-                end: e.span.end as usize,
-                message: format!(
-                    "`xx` converts `{}` to `{target}`, {lost}",
-                    types.name(c.from)
-                ),
-                label: None,
-                help: Some(help.clone()),
-                fix: builtin.then(|| Fix {
-                    title: help,
-                    edits: vec![Edit {
-                        start: e.span.start as usize,
-                        end: e.span.start as usize + 2,
-                        text: format!("cast({target})"),
-                    }],
-                    machine_applicable: true,
-                }),
-                strict: false,
-            });
-            true
+        out.push(Finding {
+            secondary: Vec::new(),
+            start: e.span.start as usize,
+            end: e.span.end as usize,
+            message: format!(
+                "`xx` converts `{}` to `{target}`, {lost}",
+                types.name(c.from)
+            ),
+            label: None,
+            help: Some(help.clone()),
+            fix: builtin.then(|| Fix {
+                title: help,
+                edits: vec![Edit {
+                    start: e.span.start as usize,
+                    end: e.span.start as usize + 2,
+                    text: format!("cast({target})"),
+                }],
+                machine_applicable: true,
+            }),
+            strict: false,
         });
     }
 }

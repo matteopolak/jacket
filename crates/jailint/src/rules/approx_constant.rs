@@ -13,12 +13,12 @@
 //! alone: they are where such names come from.
 use std::f64::consts;
 
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{DeclKind, ExprKind as E, StmtKind as S};
 use jaic::types::TypeKind;
 
 use super::suggesting;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding};
 
 /// The values, and how to write them with `Math` as `float32` and as `float64`.
@@ -35,64 +35,77 @@ const KNOWN: &[(f64, &str, &str)] = &[
 const MIN_DIGITS: usize = 4;
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "approx_constant",
-    check,
+    check: super::Check::nodes::<ApproxConstant>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        walk(&p.body.stmts, &mut |n, _| match n {
-            Node::Stmt(s) => !matches!(&s.kind, S::Decl(d) if d.kind == DeclKind::Const),
-            Node::Expr(e) => {
-                if let E::Float(v, ..) = e.kind {
-                    let text = cx.src(e.span).trim();
+#[derive(Default)]
+struct ApproxConstant;
 
-                    if let Some((name, wide)) = known(text, v) {
-                        let help = if name == wide {
-                            format!("write `{name}` from `Math`")
-                        } else {
-                            format!("write `{name}` from `Math` (`{wide}` for `float64`)")
-                        };
-                        let types = &cx.compiler.ty.types;
-                        let wide_type = cx.ty(e).is_some_and(|t| {
-                            matches!(
-                                types.kind(t),
-                                TypeKind::Float {
-                                    bits: 64
-                                }
-                            )
-                        });
-                        let written = if wide_type {
-                            wide
-                        } else {
-                            name
-                        };
-                        // A quotient is parenthesized so the neighbouring operators keep their grouping.
-                        let replacement = if written.contains('/') {
-                            format!("({written})")
-                        } else {
-                            written.to_string()
-                        };
+impl Rule for ApproxConstant {
+    type Code = Written;
 
-                        out.push(suggesting(
-                            e.span,
-                            format!("`{text}` is an approximation of `{name}`"),
-                            help,
-                            format!("write `{written}` from `Math`"),
-                            vec![Edit {
-                                start: e.span.start as usize,
-                                end: e.span.end as usize,
-                                text: replacement,
-                            }],
-                        ));
-                    }
-                }
+    const ON: &'static [Kind] = &[Kind::Expr];
 
-                true
-            }
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(e) = node.expr() else {
+            return;
+        };
+        // Nothing under a constant declaration is looked at.
+        let constant = at.up.iter().any(|n| {
+            matches!(n, Node::Stmt(s) if matches!(&s.kind, S::Decl(d) if d.kind == DeclKind::Const))
         });
+
+        if constant {
+            return;
+        }
+
+        if let E::Float(v, ..) = e.kind {
+            let text = cx.src(e.span).trim();
+
+            if let Some((name, wide)) = known(text, v) {
+                let help = if name == wide {
+                    format!("write `{name}` from `Math`")
+                } else {
+                    format!("write `{name}` from `Math` (`{wide}` for `float64`)")
+                };
+                let types = &cx.compiler.ty.types;
+                let wide_type = cx.ty(e).is_some_and(|t| {
+                    matches!(
+                        types.kind(t),
+                        TypeKind::Float {
+                            bits: 64
+                        }
+                    )
+                });
+                let written = if wide_type {
+                    wide
+                } else {
+                    name
+                };
+                // A quotient is parenthesized so the neighbouring operators keep their grouping.
+                let replacement = if written.contains('/') {
+                    format!("({written})")
+                } else {
+                    written.to_string()
+                };
+
+                out.push(suggesting(
+                    e.span,
+                    format!("`{text}` is an approximation of `{name}`"),
+                    help,
+                    format!("write `{written}` from `Math`"),
+                    vec![Edit {
+                        start: e.span.start as usize,
+                        end: e.span.end as usize,
+                        text: replacement,
+                    }],
+                ));
+            }
+        }
     }
 }
 

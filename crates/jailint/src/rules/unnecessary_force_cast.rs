@@ -9,90 +9,91 @@
 //!
 //! Fires on a `cast,force(T)` with no other modifier when the operand is not a constant and its
 //! type is `T` or converts to `T` without losing anything. `--fix` removes the `,force`.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{CastFlags, ExprKind as E};
 use jaic::types::{TypeId, TypeKind, Types};
 
-use crate::syntax::Cx;
 use crate::syntax::Recorded;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "unnecessary_force_cast",
-    check,
+    check: super::Check::nodes::<UnnecessaryForceCast>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let types = &cx.compiler.ty.types;
+#[derive(Default)]
+struct UnnecessaryForceCast;
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+impl Rule for UnnecessaryForceCast {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Expr];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let types = &cx.compiler.ty.types;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Cast {
+            ty: Some(ty),
+            flags,
+            ..
+        } = &e.kind
+        else {
+            return;
+        };
+
+        if *flags
+            != (CastFlags {
+                force: true,
+                ..CastFlags::default()
+            })
+        {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Cast {
-                ty: Some(ty),
-                flags,
-                ..
-            } = &e.kind
-            else {
-                return true;
-            };
+        let Some(c) = cx.compiler.cast_fact(e.span) else {
+            return;
+        };
 
-            if *flags
-                != (CastFlags {
-                    force: true,
-                    ..CastFlags::default()
-                })
-            {
-                return true;
-            }
+        if c.conflicting || c.from_constant || !lossless(types, c.from, c.target) {
+            return;
+        }
 
-            let Some(c) = cx.compiler.cast_fact(e.span) else {
-                return true;
-            };
+        // The `,force` sits between `cast` and the `(` of the type.
+        let head = &cx.text[e.span.start as usize..ty.span.start as usize];
+        let Some(at) = head.find(",force") else {
+            return;
+        };
+        let start = e.span.start as usize + at;
+        let help = "remove `,force`: the plain cast does the same".to_string();
 
-            if c.conflicting || c.from_constant || !lossless(types, c.from, c.target) {
-                return true;
-            }
-
-            // The `,force` sits between `cast` and the `(` of the type.
-            let head = &cx.text[e.span.start as usize..ty.span.start as usize];
-            let Some(at) = head.find(",force") else {
-                return true;
-            };
-            let start = e.span.start as usize + at;
-            let help = "remove `,force`: the plain cast does the same".to_string();
-
-            out.push(Finding {
-                secondary: Vec::new(),
-                start: e.span.start as usize,
-                end: ty.span.end as usize,
-                message: format!(
-                    "`cast,force` from `{}` to `{}` reinterprets nothing and has no range to check",
-                    types.name(c.from),
-                    types.name(c.target)
-                ),
-                label: None,
-                help: Some(help.clone()),
-                fix: Some(Fix {
-                    title: help,
-                    edits: vec![Edit {
-                        start,
-                        end: start + ",force".len(),
-                        text: String::new(),
-                    }],
-                    machine_applicable: true,
-                }),
-                strict: false,
-            });
-            true
+        out.push(Finding {
+            secondary: Vec::new(),
+            start: e.span.start as usize,
+            end: ty.span.end as usize,
+            message: format!(
+                "`cast,force` from `{}` to `{}` reinterprets nothing and has no range to check",
+                types.name(c.from),
+                types.name(c.target)
+            ),
+            label: None,
+            help: Some(help.clone()),
+            fix: Some(Fix {
+                title: help,
+                edits: vec![Edit {
+                    start,
+                    end: start + ",force".len(),
+                    text: String::new(),
+                }],
+                machine_applicable: true,
+            }),
+            strict: false,
         });
     }
 }

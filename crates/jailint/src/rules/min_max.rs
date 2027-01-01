@@ -7,7 +7,7 @@
 //! `a > b`, in either argument order, when the outer and inner calls are to procedures
 //! inferred to select the smaller or larger value (the library's `min` and `max` have
 //! them, whatever they are called where they are used).
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E};
 
 use super::{
@@ -15,95 +15,98 @@ use super::{
     int_literal, suggesting,
 };
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "min_max",
-    check,
+    check: super::Check::nodes::<MinMax>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !(p.clean || p.checked_until.is_some()) {
-            continue;
+#[derive(Default)]
+struct MinMax;
+
+impl Rule for MinMax {
+    type Code = Written;
+
+    const ON: &'static [Kind] = &[Kind::Call];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        // Only what the compiler checked is read; macros it checked count too.
+        let checked = at
+            .procedure
+            .is_some_and(|p| p.clean || p.checked_until.is_some());
+        let Some(e) = node.expr().filter(|_| checked) else {
+            return;
+        };
+
+        if !at.checked(e.span) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
+        let Some((outer, [x, y])) = two_arg_call(cx, e) else {
+            return;
+        };
+        let (bound, inner) = match (literal(x), literal(y)) {
+            (Some(c), None) => (c, y),
+            (None, Some(c)) => (c, x),
+            _ => return,
+        };
+        let Some((inner_name, [p, q])) = two_arg_call(cx, inner) else {
+            return;
+        };
+        let ((Some(other), None) | (None, Some(other))) = (literal(p), literal(q)) else {
+            return;
+        };
+        let always = match (outer, inner_name) {
+            ("min", "max") => bound < other,
+            ("max", "min") => bound > other,
+            _ => false,
+        };
 
-            if !p.checked(e.span) {
-                return true;
-            }
+        if always {
+            let (lo, hi) = (bound.min(other), bound.max(other));
+            let outer_literal = if literal(x).is_some() {
+                x
+            } else {
+                y
+            };
+            let (inner_literal, value) = if literal(p).is_some() {
+                (p, q)
+            } else {
+                (q, p)
+            };
+            let (lo_expr, hi_expr) = if bound <= other {
+                (outer_literal, inner_literal)
+            } else {
+                (inner_literal, outer_literal)
+            };
+            let (lo_text, hi_text) = (cx.whole_src(lo_expr).trim(), cx.whole_src(hi_expr).trim());
+            let value = cx.whole_src(value).trim();
 
-            let Some((outer, [x, y])) = two_arg_call(cx, e) else {
-                return true;
-            };
-            let (bound, inner) = match (literal(x), literal(y)) {
-                (Some(c), None) => (c, y),
-                (None, Some(c)) => (c, x),
-                _ => return true,
-            };
-            let Some((inner_name, [p, q])) = two_arg_call(cx, inner) else {
-                return true;
-            };
-            let ((Some(other), None) | (None, Some(other))) = (literal(p), literal(q)) else {
-                return true;
-            };
-            let always = match (outer, inner_name) {
-                ("min", "max") => bound < other,
-                ("max", "min") => bound > other,
-                _ => false,
-            };
-
-            if always {
-                let (lo, hi) = (bound.min(other), bound.max(other));
-                let outer_literal = if literal(x).is_some() {
-                    x
-                } else {
-                    y
-                };
-                let (inner_literal, value) = if literal(p).is_some() {
-                    (p, q)
-                } else {
-                    (q, p)
-                };
-                let (lo_expr, hi_expr) = if bound <= other {
-                    (outer_literal, inner_literal)
-                } else {
-                    (inner_literal, outer_literal)
-                };
-                let (lo_text, hi_text) =
-                    (cx.whole_src(lo_expr).trim(), cx.whole_src(hi_expr).trim());
-                let value = cx.whole_src(value).trim();
-
-                out.push(suggesting(
-                    e.span,
-                    format!(
-                        "this is always `{}`: the bounds are swapped",
-                        cx.whole_src(match literal(x) {
-                            Some(_) => x,
-                            None => y,
-                        })
-                        .trim()
-                    ),
-                    format!(
-                        "to keep a value between {lo} and {hi}, write `clamp(value, {lo}, {hi})`"
-                    ),
-                    "clamp between the two bounds",
-                    vec![Edit {
-                        start: e.span.start as usize,
-                        end: e.span.end as usize,
-                        text: format!("clamp({value}, {lo_text}, {hi_text})"),
-                    }],
-                ));
-            }
-
-            true
-        });
+            out.push(suggesting(
+                e.span,
+                format!(
+                    "this is always `{}`: the bounds are swapped",
+                    cx.whole_src(match literal(x) {
+                        Some(_) => x,
+                        None => y,
+                    })
+                    .trim()
+                ),
+                format!("to keep a value between {lo} and {hi}, write `clamp(value, {lo}, {hi})`"),
+                "clamp between the two bounds",
+                vec![Edit {
+                    start: e.span.start as usize,
+                    end: e.span.end as usize,
+                    text: format!("clamp({value}, {lo_text}, {hi_text})"),
+                }],
+            ));
+        }
     }
 }
 

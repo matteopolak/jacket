@@ -10,51 +10,53 @@
 //! no less than the bit width of the left operand's integer type. Left operands that are
 //! constants (`1 << 40` takes its type from where it is used) and rotates (`<<<`, `>>>`, which
 //! wrap the count) are not looked at.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::source::Span;
 
 use super::int_literal;
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "shift_overflow",
-    check,
+    check: super::Check::nodes::<ShiftOverflow>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct ShiftOverflow;
 
-        walk(&p.body.stmts, &mut |n, _| {
-            match n {
-                jaic::ast::walk::Node::Expr(e) => {
-                    if let E::Binary(BinOp::Shl | BinOp::Shr | BinOp::ShrLogical, value, count) =
-                        &e.kind
-                    {
-                        examine(cx, e.span, value, count, out);
-                    }
-                }
-                jaic::ast::walk::Node::Stmt(s) => {
-                    if let S::Assign {
-                        op: AssignOp::Op(BinOp::Shl | BinOp::Shr | BinOp::ShrLogical),
-                        lhs,
-                        rhs,
-                    } = &s.kind
-                        && let ([value], [count]) = (lhs.as_slice(), rhs.as_slice())
-                    {
-                        examine(cx, s.span, value, count, out);
-                    }
+impl Rule for ShiftOverflow {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary, Kind::Assign];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        match node {
+            Node::Expr(e) => {
+                if let E::Binary(BinOp::Shl | BinOp::Shr | BinOp::ShrLogical, value, count) =
+                    &e.kind
+                {
+                    examine(cx, e.span, value, count, out);
                 }
             }
-
-            true
-        });
+            Node::Stmt(s) => {
+                if let S::Assign {
+                    op: AssignOp::Op(BinOp::Shl | BinOp::Shr | BinOp::ShrLogical),
+                    lhs,
+                    rhs,
+                } = &s.kind
+                    && let ([value], [count]) = (lhs.as_slice(), rhs.as_slice())
+                {
+                    examine(cx, s.span, value, count, out);
+                }
+            }
+        }
     }
 }
 

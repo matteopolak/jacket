@@ -6,69 +6,72 @@
 //! integer or a float (an unsigned `-1` is its own mistake, and a struct may define `operator *`
 //! to mean something else). The fix writes `-x`, with parentheses when `x` is not a name, call
 //! or other single term; it is machine-applicable unless a comment sits inside.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E, UnOp};
 use jaic::source::Span;
 
 use super::replacing;
 use crate::Finding;
-use crate::syntax::{Cx, is_atom};
+use crate::syntax::is_atom;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "neg_multiply",
-    check,
+    check: super::Check::nodes::<NegMultiply>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct NegMultiply;
+
+impl Rule for NegMultiply {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(BinOp::Mul, a, b) = &e.kind else {
+            return;
+        };
+        let other = match (minus_one(a), minus_one(b)) {
+            (false, true) => a,
+            (true, false) => b,
+            _ => return,
+        };
+        let types = &cx.compiler.ty.types;
+
+        if !cx.ty(other).is_some_and(|t| {
+            types.is_float(t) || types.int_info(t).is_some_and(|(_, signed)| signed)
+        }) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(BinOp::Mul, a, b) = &e.kind else {
-                return true;
-            };
-            let other = match (minus_one(a), minus_one(b)) {
-                (false, true) => a,
-                (true, false) => b,
-                _ => return true,
-            };
-            let types = &cx.compiler.ty.types;
+        let (start, end) = (
+            cx.whole(a).0.min(cx.whole(b).0),
+            cx.whole(b).1.max(cx.whole(a).1),
+        );
+        let written = cx.text.get(start..end).unwrap_or("");
+        let value = cx.whole_src(other).trim();
+        let negated = if is_atom(other) || other.parenthesized() {
+            format!("-{value}")
+        } else {
+            format!("-({value})")
+        };
 
-            if !cx.ty(other).is_some_and(|t| {
-                types.is_float(t) || types.int_info(t).is_some_and(|(_, signed)| signed)
-            }) {
-                return true;
-            }
-
-            let (start, end) = (
-                cx.whole(a).0.min(cx.whole(b).0),
-                cx.whole(b).1.max(cx.whole(a).1),
-            );
-            let written = cx.text.get(start..end).unwrap_or("");
-            let value = cx.whole_src(other).trim();
-            let negated = if is_atom(other) || other.parenthesized() {
-                format!("-{value}")
-            } else {
-                format!("-({value})")
-            };
-
-            out.push(replacing(
-                Span::new(cx.file, start, end),
-                format!("`{written}` is a negation"),
-                format!("write `{negated}`"),
-                (start, end),
-                negated.clone(),
-                !cx.has_comment_between(start, end),
-            ));
-            true
-        });
+        out.push(replacing(
+            Span::new(cx.file, start, end),
+            format!("`{written}` is a negation"),
+            format!("write `{negated}`"),
+            (start, end),
+            negated.clone(),
+            !cx.has_comment_between(start, end),
+        ));
     }
 }
 

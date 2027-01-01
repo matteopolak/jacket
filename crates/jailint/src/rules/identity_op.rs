@@ -16,7 +16,7 @@
 //! with its line when it stands alone. Here shifts and `0 + x` count too, since no neighbour
 //! is lined up with them. The target must be side-effect free (names, members, indexing; no
 //! calls), so `a[next()] += 0` is left alone.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S, UnOp};
 use jaic::source::Span;
 
@@ -25,110 +25,116 @@ use super::{
     finding, int_literal, op_text, pure, replacing, same_pure, statement_lines, statement_range,
 };
 use crate::syntax::{Cx, is_atom};
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "identity_op",
-    check,
+    check: super::Check::nodes::<IdentityOp>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct IdentityOp {
+    /// The right sides of statements reported whole: their operation is part of that finding.
+    covered: Vec<Span>,
+}
+
+impl Rule for IdentityOp {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Assign, Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        if let Some(s) = node.stmt() {
+            let Some(p) = at.procedure else {
+                return;
+            };
+            // A bare `if c x += 0;` body cannot lose its statement.
+            let bare_body = matches!(at.up.last(), Some(Node::Stmt(p)) if !matches!(
+                p.kind,
+                S::Block(_) | S::Switch(_) | S::StaticSwitch(_) | S::StaticIf(_)
+            ));
+
+            if !bare_body
+                && let Some((target, value)) = no_op_assignment(cx, &s.kind)
+                && cx
+                    .ty(target)
+                    .is_some_and(|t| cx.compiler.ty.types.is_integer(t))
+                && same_place(cx, p.header.span.start, s.span.start, target, target)
+            {
+                let (start, end) = statement_range(cx, s.span);
+                let written = cx.text[start..end].trim_end_matches(';').trim_end();
+                let (from, to) = statement_lines(cx, s.span);
+                let mut found = finding(
+                    s.span,
+                    format!("`{written}` changes nothing"),
+                    Some("remove the statement".into()),
+                );
+
+                found.fix = Some(Fix {
+                    title: "remove the statement".into(),
+                    edits: vec![Edit {
+                        start: from,
+                        end: to,
+                        text: String::new(),
+                    }],
+                    machine_applicable: true,
+                });
+                out.push(found);
+                self.covered.extend(value);
+            }
+
+            return;
         }
 
-        // The right sides of statements reported whole: their operation is part of that finding.
-        let mut covered: Vec<Span> = Vec::new();
+        let Some(e) = node.expr() else {
+            return;
+        };
 
-        walk(&p.body.stmts, &mut |n, chain| {
-            if let Some(s) = n.stmt() {
-                // A bare `if c x += 0;` body cannot lose its statement.
-                let bare_body = matches!(chain.last(), Some(Node::Stmt(p)) if !matches!(
-                    p.kind,
-                    S::Block(_) | S::Switch(_) | S::StaticSwitch(_) | S::StaticIf(_)
-                ));
+        if self.covered.contains(&e.span) {
+            return;
+        }
 
-                if !bare_body
-                    && let Some((target, value)) = no_op_assignment(cx, &s.kind)
-                    && cx
-                        .ty(target)
-                        .is_some_and(|t| cx.compiler.ty.types.is_integer(t))
-                    && same_place(cx, p.header.span.start, s.span.start, target, target)
-                {
-                    let (start, end) = statement_range(cx, s.span);
-                    let written = cx.text[start..end].trim_end_matches(';').trim_end();
-                    let (from, to) = statement_lines(cx, s.span);
-                    let mut found = finding(
-                        s.span,
-                        format!("`{written}` changes nothing"),
-                        Some("remove the statement".into()),
-                    );
+        let E::Binary(op, a, b) = &e.kind else {
+            return;
+        };
+        let Some(kept) = identity(*op, a, b) else {
+            return;
+        };
+        let types = &cx.compiler.ty.types;
 
-                    found.fix = Some(Fix {
-                        title: "remove the statement".into(),
-                        edits: vec![Edit {
-                            start: from,
-                            end: to,
-                            text: String::new(),
-                        }],
-                        machine_applicable: true,
-                    });
-                    out.push(found);
-                    covered.extend(value);
-                }
+        if !cx.ty(kept).is_some_and(|t| types.is_integer(t))
+            || cx.constant(kept)
+            || cx.ty(e) != cx.ty(kept)
+            || in_layout(at.up)
+        {
+            return;
+        }
 
-                return true;
-            }
+        let mut kept_text = cx.whole_src(kept).trim().to_string();
 
-            let Some(e) = n.expr() else {
-                return true;
-            };
+        // `(a + b + 0) * c`: the parentheses replaced still group the kept operand.
+        if e.parenthesized() && !kept.parenthesized() && !is_atom(kept) {
+            kept_text = format!("({kept_text})");
+        }
 
-            if covered.contains(&e.span) {
-                return true;
-            }
+        let written = cx.whole_src(e).trim();
 
-            let E::Binary(op, a, b) = &e.kind else {
-                return true;
-            };
-            let Some(kept) = identity(*op, a, b) else {
-                return true;
-            };
-            let types = &cx.compiler.ty.types;
-
-            if !cx.ty(kept).is_some_and(|t| types.is_integer(t))
-                || cx.constant(kept)
-                || cx.ty(e) != cx.ty(kept)
-                || in_layout(chain)
-            {
-                return true;
-            }
-
-            let mut kept_text = cx.whole_src(kept).trim().to_string();
-
-            // `(a + b + 0) * c`: the parentheses replaced still group the kept operand.
-            if e.parenthesized() && !kept.parenthesized() && !is_atom(kept) {
-                kept_text = format!("({kept_text})");
-            }
-
-            let written = cx.whole_src(e).trim();
-
-            out.push(replacing(
-                e.span,
-                format!(
-                    "`{written}` is just `{kept_text}`: `{}` with this operand changes nothing",
-                    op_text(*op)
-                ),
-                format!("write `{kept_text}`"),
-                cx.whole(e),
-                kept_text,
-                true,
-            ));
-            true
-        });
+        out.push(replacing(
+            e.span,
+            format!(
+                "`{written}` is just `{kept_text}`: `{}` with this operand changes nothing",
+                op_text(*op)
+            ),
+            format!("write `{kept_text}`"),
+            cx.whole(e),
+            kept_text,
+            true,
+        ));
     }
 }
 

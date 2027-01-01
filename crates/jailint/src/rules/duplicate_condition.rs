@@ -11,40 +11,46 @@
 //! Fires when a condition in an `if`/`else if` chain is the same side-effect-free expression
 //! (names, member paths, literals, operators; no calls), spelled the same, as an earlier one
 //! in the chain. A repeated `case` value in a `switch` is not checked: the compiler rejects it.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{Expr, StmtKind as S};
 use jaic::source::Span;
 
 use super::{finding, same_pure, statement_range, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "duplicate_condition",
-    check,
+    check: super::Check::nodes::<DuplicateCondition>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        walk(&p.body.stmts, &mut |n, chain| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
+#[derive(Default)]
+struct DuplicateCondition;
 
-            if matches!(s.kind, S::If { .. }) {
-                // The head of a chain only: links are handled from there.
-                let link = matches!(chain.last(), Some(Node::Stmt(parent))
-                    if matches!(&parent.kind, S::If { else_branch: Some(e), .. } if e.span == s.span));
+impl Rule for DuplicateCondition {
+    type Code = Written;
 
-                if !link {
-                    chain_conditions(cx, s, out);
-                }
+    const ON: &'static [Kind] = &[Kind::If];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
+
+        if matches!(s.kind, S::If { .. }) {
+            // The head of a chain only: links are handled from there.
+            let link = matches!(at.up.last(), Some(Node::Stmt(parent))
+                if matches!(&parent.kind, S::If { else_branch: Some(e), .. } if e.span == s.span));
+
+            if !link {
+                chain_conditions(cx, s, out);
             }
-
-            true
-        });
+        }
     }
 }
 

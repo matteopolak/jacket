@@ -19,49 +19,51 @@
 //! (`h + 0xffff_ffff` is `h - 1` either way). Nor are bitwise operators and `==`/`!=`, where the
 //! bit pattern is the point (`h & 0xffff_ffff`, `x == 0xFFFF_FFFF`); anything using `~`; named
 //! constants; casts (`cast,trunc(u8) 300`, `xx`), which say what they mean; enum operands.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S, UnOp};
 use jaic::types::{TypeId, TypeKind};
 
 use super::op_text;
 use crate::syntax::{Cx, is_atom};
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "wrapping_constant",
-    check,
+    check: super::Check::nodes::<WrappingConstant>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct WrappingConstant;
+
+impl Rule for WrappingConstant {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary, Kind::Assign];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        if let Some(e) = node.expr()
+            && let E::Binary(op, a, b) = &e.kind
+            && wrap_matters(*op)
+        {
+            check_operand(cx, *op, a, b, cx.ty(b), true, out);
+            check_operand(cx, *op, b, a, cx.ty(a), true, out);
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(e) = n.expr()
-                && let E::Binary(op, a, b) = &e.kind
-                && wrap_matters(*op)
-            {
-                check_operand(cx, *op, a, b, cx.ty(b), true, out);
-                check_operand(cx, *op, b, a, cx.ty(a), true, out);
-            }
-
-            if let Some(s) = n.stmt()
-                && let S::Assign {
-                    op: AssignOp::Op(op @ (BinOp::Div | BinOp::Rem)),
-                    lhs,
-                    rhs,
-                } = &s.kind
-                && let ([l], [r]) = (lhs.as_slice(), rhs.as_slice())
-            {
-                check_operand(cx, *op, r, l, cx.ty(l), false, out);
-            }
-
-            true
-        });
+        if let Some(s) = node.stmt()
+            && let S::Assign {
+                op: AssignOp::Op(op @ (BinOp::Div | BinOp::Rem)),
+                lhs,
+                rhs,
+            } = &s.kind
+            && let ([l], [r]) = (lhs.as_slice(), rhs.as_slice())
+        {
+            check_operand(cx, *op, r, l, cx.ty(l), false, out);
+        }
     }
 }
 

@@ -113,8 +113,8 @@ The rule states what it may see, and `walk.rs` alone acts on it:
 
 | | Values |
 |---|---|
-| `Code` | `Written` (every body), `OwnCode` (not macros), `Typed` (not polymorphs or macros), `Whole` (checked to the end, not macros) |
-| `ON` | kinds of expression and statement, `List` (each statement list), `Procedure` |
+| `Code` | `Written` (every body), `OwnCode` (not macros), `Checked` (checked at least in part, not macros; ask `at.checked(span)` of what is read), `Typed` (not polymorphs or macros), `Whole` (checked to the end, not macros) |
+| `ON` | kinds of expression and statement, `Expr` and `Stmt` (every one), `List` (each statement list), `Procedure` |
 | `TOP_LEVEL` | also the file's top-level statements |
 
 `at.up` holds the ancestors, `at.procedure` the enclosing procedure and `at.following(stmt)` the statements after one. A rule that must see a whole list takes `Kind::List` and `fn list`. The value lives for one pass over one file, so a rule can keep what it learned in it.

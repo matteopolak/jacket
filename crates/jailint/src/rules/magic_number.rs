@@ -38,81 +38,103 @@ use jaic::types::TypeKind;
 
 use super::{finding, replacing};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Kind, Rule, Written};
 
 /// Numbers allowed whatever the configuration says.
 const ALWAYS: &[f64] = &[10.0, 100.0, 1000.0];
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "magic_number",
-    check,
+    check: super::Check::nodes::<MagicNumber>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let tests = test_spans(cx);
+#[derive(Default)]
+struct MagicNumber {
+    /// [`test_spans`] of the file, worked out at the first procedure.
+    tests: Option<Vec<jaic::source::Span>>,
+    /// The procedure at hand is a test that is left alone.
+    skip: bool,
+    /// [`text_bytes`] of the procedure at hand.
+    text_bytes: Vec<EntityId>,
+}
 
-    for p in cx.checked_procs() {
-        if !cx.magic_numbers.in_tests
+impl Rule for MagicNumber {
+    type Code = Written;
+
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::Expr];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+        let tests = self.tests.get_or_insert_with(|| test_spans(cx));
+
+        self.skip = !cx.magic_numbers.in_tests
             && tests
                 .iter()
-                .any(|t| t.start <= p.header.span.start && p.header.span.end <= t.end)
-        {
-            continue;
+                .any(|t| t.start <= p.header.span.start && p.header.span.end <= t.end);
+        self.text_bytes = if self.skip {
+            Vec::new()
+        } else {
+            text_bytes(cx, &p.body.stmts)
+        };
+    }
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        if self.skip {
+            return;
         }
 
-        let text_bytes = text_bytes(cx, &p.body.stmts);
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let Some(value) = number(e) else {
+            return;
+        };
+        let Some(place) = at.up.last().and_then(|parent| place(*parent, e)) else {
+            return;
+        };
 
-        walk(&p.body.stmts, &mut |n, ancestors| {
-            if skipped(n, ancestors.last().copied()) {
-                return false;
+        if allowed(cx, value) {
+            return;
+        }
+
+        // The literals under a number have a sign for a parent, which is no place, so only what
+        // holds the number can rule it out.
+        let under_skipped =
+            (0..at.up.len()).any(|i| skipped(at.up[i], i.checked_sub(1).map(|above| at.up[above])));
+
+        if under_skipped || skipped(node, at.up.last().copied()) {
+            return;
+        }
+
+        // Compared with a byte: almost always a character code, and `#char` says which.
+        if let Some(c) = byte_character(cx, at.up, &self.text_bytes, e, value) {
+            out.push(replacing(
+                e.span,
+                format!("magic number `{}` in {place}", cx.src(e.span)),
+                format!("write the character: `{c}`"),
+                (e.span.start as usize, e.span.end as usize),
+                c,
+                true,
+            ));
+            return;
+        }
+
+        let help = match char_literal(value) {
+            Some(c) if equality(at.up.last().copied()) => {
+                format!("if this is a character, write `{c}`")
             }
+            _ => "name it with a constant (`NAME :: value;`), or add it to `[lint] magic_number_allow`".into(),
+        };
 
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let Some(value) = number(e) else {
-                return true;
-            };
-            let Some(place) = ancestors.last().and_then(|parent| place(*parent, e)) else {
-                return false;
-            };
-
-            if allowed(cx, value) {
-                return false;
-            }
-
-            // Compared with a byte: almost always a character code, and `#char` says which.
-            if let Some(c) = byte_character(cx, ancestors, &text_bytes, e, value) {
-                out.push(replacing(
-                    e.span,
-                    format!("magic number `{}` in {place}", cx.src(e.span)),
-                    format!("write the character: `{c}`"),
-                    (e.span.start as usize, e.span.end as usize),
-                    c,
-                    true,
-                ));
-                return false;
-            }
-
-            {
-                let help = match char_literal(value) {
-                    Some(c) if equality(ancestors.last().copied()) => {
-                        format!("if this is a character, write `{c}`")
-                    }
-                    _ => "name it with a constant (`NAME :: value;`), or add it to `[lint] magic_number_allow`".into(),
-                };
-
-                out.push(finding(
-                    e.span,
-                    format!("magic number `{}` in {place}", cx.src(e.span)),
-                    Some(help),
-                ));
-            }
-            // A literal has nothing to look into; `-37` is reported whole.
-            false
-        });
+        out.push(finding(
+            e.span,
+            format!("magic number `{}` in {place}", cx.src(e.span)),
+            Some(help),
+        ));
     }
 }
 

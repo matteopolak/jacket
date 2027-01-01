@@ -15,7 +15,7 @@
 //! Left alone: conditions that are compile-time constants or combine one with `&&`/`||` (`if DEBUG`,
 //! `while true`, `if flag && TARGET_OS != .WINDOWS`: written on purpose), tests inside code that is dead anyway, and comparisons with a literal that
 //! `absurd_comparison` already reports.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::ide::interval::{self, Interval};
 use jaic::source::Span;
@@ -23,82 +23,93 @@ use jaic::types::TypeKind;
 
 use super::{finding, int_literal};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "constant_condition",
-    check,
+    check: super::Check::nodes::<ConstantCondition>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let Some(ide) = cx.compiler.ed.facts() else {
-        return;
-    };
+#[derive(Default)]
+struct ConstantCondition {
+    /// The dead runs of the procedure at hand.
+    dead: Vec<Span>,
+}
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+impl Rule for ConstantCondition {
+    type Code = Typed;
 
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::If, Kind::While];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+        self.dead.clear();
+
+        let Some(ide) = cx.compiler.ed.facts() else {
+            return;
+        };
         // The runs of this body every analysis of it found dead.
         let evals = ide.evals_of(p.body.span);
-        let dead: Vec<Span> = ide
-            .dead_run_sites()
-            .filter(|((body, _), n)| *body == p.body.span && Some(*n) == evals)
-            .map(|((_, run), _)| run)
-            .collect();
 
-        if dead.is_empty() {
-            continue;
-        }
+        self.dead.extend(
+            ide.dead_run_sites()
+                .filter(|((body, _), n)| *body == p.body.span && Some(*n) == evals)
+                .map(|((_, run), _)| run),
+        );
+    }
 
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(s) = node.stmt() else {
+            return;
+        };
         let covers =
             |outer: Span, inner: Span| outer.start <= inner.start && inner.end <= outer.end;
+        // Dead already, itself or what holds it: the report belongs to whatever made it so.
+        let already = at
+            .up
+            .iter()
+            .filter_map(|n| n.stmt())
+            .chain([s])
+            .any(|s| self.dead.iter().any(|&run| covers(run, s.span)));
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(s) = n.stmt() else {
-                return true;
-            };
+        if self.dead.is_empty() || already {
+            return;
+        }
 
-            if dead.iter().any(|&run| covers(run, s.span)) {
-                // Dead already: the report belongs to whatever made it so.
-                return false;
-            }
+        let (cond, then, other) = match &s.kind {
+            S::If {
+                cond,
+                then_branch,
+                else_branch,
+            } => (&**cond, &**then_branch, else_branch.as_deref()),
+            S::While(w) => (&w.cond, &*w.body, None),
+            _ => return,
+        };
 
-            let (cond, then, other) = match &s.kind {
-                S::If {
-                    cond,
-                    then_branch,
-                    else_branch,
-                } => (&**cond, &**then_branch, else_branch.as_deref()),
-                S::While(w) => (&w.cond, &*w.body, None),
-                _ => return true,
-            };
+        if constant_part(cx, cond) || decided_by_type(cx, cond) {
+            return;
+        }
 
-            if constant_part(cx, cond) || decided_by_type(cx, cond) {
-                return true;
-            }
+        let never = |branch: &Stmt| self.dead.contains(&contents(branch));
+        let (value, what) = if never(then) {
+            (false, "the code it guards never runs")
+        } else if other.is_some_and(never) {
+            (true, "its `else` never runs")
+        } else {
+            return;
+        };
 
-            let never = |branch: &Stmt| dead.contains(&contents(branch));
-            let (value, what) = if never(then) {
-                (false, "the code it guards never runs")
-            } else if other.is_some_and(never) {
-                (true, "its `else` never runs")
-            } else {
-                return true;
-            };
-
-            out.push(finding(
-                cond.span,
-                format!("this condition is always `{value}`"),
-                Some(format!(
-                    "{what}: the values its operands can take here decide it; remove the test or fix the logic around it"
-                )),
-            ));
-            true
-        });
+        out.push(finding(
+            cond.span,
+            format!("this condition is always `{value}`"),
+            Some(format!(
+                "{what}: the values its operands can take here decide it; remove the test or fix the logic around it"
+            )),
+        ));
     }
 }
 

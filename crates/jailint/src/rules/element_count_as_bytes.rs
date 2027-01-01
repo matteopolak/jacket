@@ -9,83 +9,84 @@
 //! `xs` is an array (fixed-size, view or resizable) of elements larger than one byte and
 //! `xs.data` is another argument of the same call. Arrays of `u8`, `s8` and `bool` are left
 //! alone, as is a count already scaled (`xs.count * size_of(s32)`).
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{Expr, ExprKind as E};
 use jaic::types::TypeKind;
 
 use super::{calls_noted, replacing};
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "element_count_as_bytes",
-    check,
+    check: super::Check::nodes::<ElementCountAsBytes>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct ElementCountAsBytes;
+
+impl Rule for ElementCountAsBytes {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Call];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(E::Call {
+            callee,
+            args,
+            ..
+        }) = node.expr().map(|e| &e.kind)
+        else {
+            return;
+        };
+        let Some((last, rest)) = args.split_last() else {
+            return;
+        };
+
+        if last.spread || last.context || !calls_noted(cx, callee, "TakesByteCount") {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(E::Call {
-                callee,
-                args,
-                ..
-            }) = n.expr().map(|e| &e.kind)
-            else {
-                return true;
-            };
-            let Some((last, rest)) = args.split_last() else {
-                return true;
-            };
+        let E::Member(array, member, _) = &last.value.kind else {
+            return;
+        };
 
-            if last.spread || last.context || !calls_noted(cx, callee, "TakesByteCount") {
-                return true;
-            }
+        if member.name.as_str() != "count" {
+            return;
+        }
 
-            let E::Member(array, member, _) = &last.value.kind else {
-                return true;
-            };
-
-            if member.name.as_str() != "count" {
-                return true;
-            }
-
-            let data_passed = rest.iter().any(|a| {
-                matches!(&uncast(&a.value).kind, E::Member(base, m, _)
-                    if m.name.as_str() == "data" && cx.same_tokens(base, array))
-            });
-
-            if !data_passed {
-                return true;
-            }
-
-            let Some((elem, size)) = element(cx, array) else {
-                return true;
-            };
-
-            if size <= 1 {
-                return true;
-            }
-
-            let count = cx.src(last.value.span).trim();
-
-            out.push(replacing(
-                last.value.span,
-                format!(
-                    "`{count}` counts `{elem}` elements, but this argument is a number of bytes"
-                ),
-                format!("multiply by the element size: `{count} * size_of({elem})`"),
-                (last.value.span.end as usize, last.value.span.end as usize),
-                format!(" * size_of({elem})"),
-                false,
-            ));
-            true
+        let data_passed = rest.iter().any(|a| {
+            matches!(&uncast(&a.value).kind, E::Member(base, m, _)
+                if m.name.as_str() == "data" && cx.same_tokens(base, array))
         });
+
+        if !data_passed {
+            return;
+        }
+
+        let Some((elem, size)) = element(cx, array) else {
+            return;
+        };
+
+        if size <= 1 {
+            return;
+        }
+
+        let count = cx.src(last.value.span).trim();
+
+        out.push(replacing(
+            last.value.span,
+            format!("`{count}` counts `{elem}` elements, but this argument is a number of bytes"),
+            format!("multiply by the element size: `{count} * size_of({elem})`"),
+            (last.value.span.end as usize, last.value.span.end as usize),
+            format!(" * size_of({elem})"),
+            false,
+        ));
     }
 }
 

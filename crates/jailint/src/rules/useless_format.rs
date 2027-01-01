@@ -9,7 +9,7 @@
 //! rather than fixes because a `tprint` result lives in temporary storage and a `sprint`
 //! result is owned by the caller, so replacing either changes who may free what.
 use jaic::ast::ExprKind as E;
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::types::TypeId;
 
 use super::{
@@ -19,75 +19,78 @@ use super::{
 };
 use crate::Edit;
 use crate::Finding;
-use crate::syntax::{Cx, is_atom};
+use crate::syntax::is_atom;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "useless_format",
-    check,
+    check: super::Check::nodes::<UselessFormat>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct UselessFormat;
+
+impl Rule for UselessFormat {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Call];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Call {
+            callee,
+            args,
+            ..
+        } = &e.kind
+        else {
+            return;
+        };
+        let [format, value] = args.as_slice() else {
+            return;
+        };
+
+        if !matches!(&format.value.kind, E::Str(s) if &**s == b"%")
+            || format.name.is_some()
+            || value.name.is_some()
+            || value.spread
+            || value.context
+            || cx.ty(&value.value) != Some(TypeId::STRING)
+            || !calls_noted(cx, callee, "FormatsToString")
+        {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Call {
-                callee,
-                args,
-                ..
-            } = &e.kind
-            else {
-                return true;
-            };
-            let [format, value] = args.as_slice() else {
-                return true;
-            };
+        let name = cx.src(callee.span).trim();
+        let shown = cx.whole_src(&value.value).trim();
+        let owned = effects::calls(cx, callee, Effect::OwnedReturn);
+        let text = if owned {
+            format!("copy_string({shown})")
+        } else if is_atom(&value.value) {
+            shown.to_string()
+        } else {
+            format!("({shown})")
+        };
 
-            if !matches!(&format.value.kind, E::Str(s) if &**s == b"%")
-                || format.name.is_some()
-                || value.name.is_some()
-                || value.spread
-                || value.context
-                || cx.ty(&value.value) != Some(TypeId::STRING)
-                || !calls_noted(cx, callee, "FormatsToString")
-            {
-                return true;
-            }
-
-            let name = cx.src(callee.span).trim();
-            let shown = cx.whole_src(&value.value).trim();
-            let owned = effects::calls(cx, callee, Effect::OwnedReturn);
-            let text = if owned {
-                format!("copy_string({shown})")
-            } else if is_atom(&value.value) {
-                shown.to_string()
+        out.push(suggesting(
+            e.span,
+            format!("`{name}(\"%\", {shown})` only copies a string"),
+            if owned {
+                "use `copy_string` for a copy you own, or the string itself".into()
             } else {
-                format!("({shown})")
-            };
-
-            out.push(suggesting(
-                e.span,
-                format!("`{name}(\"%\", {shown})` only copies a string"),
-                if owned {
-                    "use `copy_string` for a copy you own, or the string itself".into()
-                } else {
-                    "use the string itself, or `copy_string` for a copy you own".into()
-                },
-                format!("write `{text}`"),
-                vec![Edit {
-                    start: e.span.start as usize,
-                    end: e.span.end as usize,
-                    text,
-                }],
-            ));
-            true
-        });
+                "use the string itself, or `copy_string` for a copy you own".into()
+            },
+            format!("write `{text}`"),
+            vec![Edit {
+                start: e.span.start as usize,
+                end: e.span.end as usize,
+                text,
+            }],
+        ));
     }
 }

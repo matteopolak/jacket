@@ -10,87 +10,89 @@
 //! the same at the bottom of a signed type (`s8 < -128`). Only the low end is checked: the
 //! width of aliases like `c_ulong` differs between platforms, so a comparison with the top of
 //! a type may matter on another one.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, ExprKind as E};
 use jaic::types::TypeKind;
 
 use super::{int_literal, op_text, replacing};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "absurd_comparison",
-    check,
+    check: super::Check::nodes::<AbsurdComparison>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct AbsurdComparison;
+
+impl Rule for AbsurdComparison {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(op, a, b) = &e.kind else {
+            return;
+        };
+        // As `value OP literal`.
+        let (value, op, literal) = match (int_literal(a), int_literal(b)) {
+            (None, Some(c)) => (a, *op, c),
+            (Some(c), None) => (b, flip(*op), c),
+            _ => return,
+        };
+        let Some(ty) = cx.ty(value) else {
+            return;
+        };
+        let TypeKind::Int {
+            bits,
+            signed,
+        } = *cx.compiler.ty.types.kind(ty)
+        else {
+            return;
+        };
+
+        if cx.constant(value) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(op, a, b) = &e.kind else {
-                return true;
-            };
-            // As `value OP literal`.
-            let (value, op, literal) = match (int_literal(a), int_literal(b)) {
-                (None, Some(c)) => (a, *op, c),
-                (Some(c), None) => (b, flip(*op), c),
-                _ => return true,
-            };
-            let Some(ty) = cx.ty(value) else {
-                return true;
-            };
-            let TypeKind::Int {
-                bits,
-                signed,
-            } = *cx.compiler.ty.types.kind(ty)
-            else {
-                return true;
-            };
+        let min: i128 = if signed {
+            -(1i128 << (bits - 1))
+        } else {
+            0
+        };
+        let always = match op {
+            BinOp::Ge if literal <= min => true,
+            BinOp::Gt if literal < min => true,
+            BinOp::Lt if literal <= min => false,
+            BinOp::Le if literal < min => false,
+            _ => return,
+        };
+        let ty_name = cx.compiler.ty.types.name(ty);
+        let shown = cx.whole_src(value).trim();
+        let why = if signed {
+            format!("`{ty_name}` holds nothing below {min}")
+        } else {
+            format!("`{ty_name}` is unsigned and holds nothing below 0")
+        };
 
-            if cx.constant(value) {
-                return true;
-            }
-
-            let min: i128 = if signed {
-                -(1i128 << (bits - 1))
-            } else {
-                0
-            };
-            let always = match op {
-                BinOp::Ge if literal <= min => true,
-                BinOp::Gt if literal < min => true,
-                BinOp::Lt if literal <= min => false,
-                BinOp::Le if literal < min => false,
-                _ => return true,
-            };
-            let ty_name = cx.compiler.ty.types.name(ty);
-            let shown = cx.whole_src(value).trim();
-            let why = if signed {
-                format!("`{ty_name}` holds nothing below {min}")
-            } else {
-                format!("`{ty_name}` is unsigned and holds nothing below 0")
-            };
-
-            // Writing the answer down is offered, not applied by `--fix`: the check is
-            // usually a bug to understand (a wrapping countdown), not text to simplify.
-            out.push(replacing(
-                e.span,
-                format!("`{shown} {} {literal}` is always `{always}`", op_text(op)),
-                format!("{why}; compare with a signed value, or drop the check"),
-                (e.span.start as usize, e.span.end as usize),
-                always.to_string(),
-                false,
-            ));
-            true
-        });
+        // Writing the answer down is offered, not applied by `--fix`: the check is
+        // usually a bug to understand (a wrapping countdown), not text to simplify.
+        out.push(replacing(
+            e.span,
+            format!("`{shown} {} {literal}` is always `{always}`", op_text(op)),
+            format!("{why}; compare with a signed value, or drop the check"),
+            (e.span.start as usize, e.span.end as usize),
+            always.to_string(),
+            false,
+        ));
     }
 }
 

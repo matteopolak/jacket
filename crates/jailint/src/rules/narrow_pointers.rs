@@ -15,90 +15,89 @@
 //! - an integer constant of 2³² or more cast to a pointer.
 //!
 //! Off by default (`restriction`): enable it for a project that targets a narrow CPU. No fix.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 
 use super::finding;
 use crate::Finding;
 use crate::syntax::Cx;
-
-/// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
-    name: "narrow_pointers",
-    check,
-    scope: super::Scope::Procedure,
-};
+use crate::walk::{At, Kind, Rule, Typed};
 
 const HELP: &str = "a pointer is 4 bytes on 32-bit targets: keep tags in the low bits, or store them next to the pointer";
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let types = &cx.compiler.ty.types;
+/// The rule's name, group and one-line summary, and its check.
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
+    name: "narrow_pointers",
+    check: super::Check::nodes::<NarrowPointers>(),
+    scope: super::Scope::Procedure,
+};
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct NarrowPointers;
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
+impl Rule for NarrowPointers {
+    type Code = Typed;
 
-            match &e.kind {
-                E::Cast {
-                    value, ..
-                } => {
-                    let Some(to) = cx.ty(e) else {
-                        return true;
-                    };
-                    let Some(target) = types.pointee(to) else {
-                        return true;
-                    };
+    const ON: &'static [Kind] = &[Kind::Expr];
 
-                    if let Some((64, _)) = types.int_info(target)
-                        && let Some(from) = cx.ty(value)
-                        && let Some(held) = types.pointee(from)
-                        && types.is_pointer(held)
-                    {
-                        out.push(finding(
-                            e.span,
-                            "this reads a pointer as a 64-bit integer: it is 4 bytes on 32-bit targets".into(),
-                            Some("read the pointer through its own type".into()),
-                        ));
-                    }
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let types = &cx.compiler.ty.types;
 
-                    if let Some(k) = super::int_literal(uncast(value))
-                        // A small negative number is a sentinel (`cast(*void) -1`): it is
-                        // all ones in a pointer of any width.
-                        && !(i128::from(i32::MIN)..=i128::from(u32::MAX)).contains(&k)
-                    {
-                        let sign = if k < 0 {
-                            "-"
-                        } else {
-                            ""
-                        };
-                        let size = k.unsigned_abs();
+        let Some(e) = node.expr() else {
+            return;
+        };
 
-                        out.push(finding(
-                            e.span,
-                            format!("the address {sign}{size:#x} does not fit in a 32-bit pointer"),
-                            Some(
-                                "use a value below 2^32, or build the pointer from a variable"
-                                    .into(),
-                            ),
-                        ));
-                    }
+        match &e.kind {
+            E::Cast {
+                value, ..
+            } => {
+                let Some(to) = cx.ty(e) else {
+                    return;
+                };
+                let Some(target) = types.pointee(to) else {
+                    return;
+                };
+
+                if let Some((64, _)) = types.int_info(target)
+                    && let Some(from) = cx.ty(value)
+                    && let Some(held) = types.pointee(from)
+                    && types.is_pointer(held)
+                {
+                    out.push(finding(
+                        e.span,
+                        "this reads a pointer as a 64-bit integer: it is 4 bytes on 32-bit targets"
+                            .into(),
+                        Some("read the pointer through its own type".into()),
+                    ));
                 }
-                E::Binary(op, a, b) => {
-                    if let Some(f) = tagged(cx, e, *op, a, b) {
-                        out.push(f);
-                    }
+
+                if let Some(k) = super::int_literal(uncast(value))
+                    // A small negative number is a sentinel (`cast(*void) -1`): it is
+                    // all ones in a pointer of any width.
+                    && !(i128::from(i32::MIN)..=i128::from(u32::MAX)).contains(&k)
+                {
+                    let sign = if k < 0 {
+                        "-"
+                    } else {
+                        ""
+                    };
+                    let size = k.unsigned_abs();
+
+                    out.push(finding(
+                        e.span,
+                        format!("the address {sign}{size:#x} does not fit in a 32-bit pointer"),
+                        Some("use a value below 2^32, or build the pointer from a variable".into()),
+                    ));
                 }
-                _ => {}
             }
-
-            true
-        });
+            E::Binary(op, a, b) => {
+                if let Some(f) = tagged(cx, e, *op, a, b) {
+                    out.push(f);
+                }
+            }
+            _ => {}
+        }
     }
 }
 

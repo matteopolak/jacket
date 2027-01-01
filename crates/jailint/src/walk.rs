@@ -17,6 +17,7 @@ use std::marker::PhantomData;
 
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
+use jaic::source::Span;
 
 use crate::Finding;
 use crate::rules::Scope;
@@ -39,9 +40,13 @@ pub(crate) enum Kind {
     Switch,
     While,
     For,
+    /// Every expression, for a rule that reads several sorts of them.
+    Expr,
+    /// Every statement.
+    Stmt,
 }
 
-const KINDS: usize = Kind::For as usize + 1;
+const KINDS: usize = Kind::Stmt as usize + 1;
 
 fn kind(node: Node<'_>) -> Option<Kind> {
     Some(match node {
@@ -87,6 +92,10 @@ pub(crate) struct OwnCode;
 /// check lacks the types of what was not reached, so a rule skips an expression with none.
 pub(crate) struct Typed;
 
+/// Bodies the compiler checked, at least in part, macros left out. A rule asks
+/// [`At::checked`] of the code it reads.
+pub(crate) struct Checked;
+
 /// Bodies the compiler checked to the end, macros left out: for rules that must have seen
 /// everything the procedure does.
 pub(crate) struct Whole;
@@ -109,6 +118,12 @@ impl Code for Typed {
     }
 }
 
+impl Code for Checked {
+    fn admits(p: &ProcSite) -> bool {
+        !p.is_macro && (p.clean || p.checked_until.is_some())
+    }
+}
+
 impl Code for Whole {
     fn admits(p: &ProcSite) -> bool {
         p.clean && !p.is_macro
@@ -125,6 +140,11 @@ pub(crate) struct At<'w, 'a> {
 }
 
 impl<'a> At<'_, 'a> {
+    /// The compiler checked the code at `span` (`false` at the top level).
+    pub(crate) fn checked(&self, span: Span) -> bool {
+        self.procedure.is_some_and(|p| p.checked(span))
+    }
+
     /// The statements that follow `s`, the node at hand, in its list.
     pub(crate) fn following(&self, s: &'a Stmt) -> &'a [Stmt] {
         let after = |list: &'a [Stmt]| {
@@ -169,7 +189,7 @@ pub(crate) trait Rule: Default + 'static {
     fn node<'a>(&mut self, _at: &At<'_, 'a>, _node: Node<'a>, _out: &mut Vec<Finding>) {
     }
 
-    /// A statement list, for [`Kind::List`]: its owner is `at.up`'s last node.
+    /// A statement list, for [`Kind::List`]. `at.up` is that of the statement holding the list.
     fn list<'a>(&mut self, _at: &At<'_, 'a>, _list: &'a [Stmt], _out: &mut Vec<Finding>) {
     }
 
@@ -305,7 +325,12 @@ impl<'a> Walk<'_, 'a> {
                 procedure,
             };
 
-            if let Some(kind) = kind(node) {
+            let any = match node {
+                Node::Expr(_) => Kind::Expr,
+                Node::Stmt(_) => Kind::Stmt,
+            };
+
+            for kind in kind(node).into_iter().chain([any]) {
                 for &i in table.of(kind) {
                     let active = &mut rules[i];
 

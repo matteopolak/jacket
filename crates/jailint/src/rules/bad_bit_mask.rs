@@ -8,79 +8,80 @@
 //! Fires on `==` and `!=` between a non-constant integer expression `x & c` or `x | c` (the
 //! other operand of the operator an integer literal) and a non-negative integer literal. The
 //! editor offers to write the answer.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, ExprKind as E};
 
 use super::{int_literal, replacing};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "bad_bit_mask",
-    check,
+    check: super::Check::nodes::<BadBitMask>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let types = &cx.compiler.ty.types;
+#[derive(Default)]
+struct BadBitMask;
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+impl Rule for BadBitMask {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let types = &cx.compiler.ty.types;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(cmp @ (BinOp::Eq | BinOp::Ne), a, b) = &e.kind else {
+            return;
+        };
+        let (masked, k) = match (int_literal(a), int_literal(b)) {
+            (None, Some(k)) => (&**a, k),
+            (Some(k), None) => (&**b, k),
+            _ => return,
+        };
+        let E::Binary(op @ (BinOp::BitAnd | BinOp::BitOr), x, y) = &masked.kind else {
+            return;
+        };
+        let (x, c) = match (int_literal(x), int_literal(y)) {
+            (None, Some(c)) => (&**x, c),
+            (Some(c), None) => (&**y, c),
+            _ => return,
+        };
+
+        if k < 0 || c < 0 || cx.constant(x) || !cx.ty(x).is_some_and(|t| types.is_integer(t)) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(cmp @ (BinOp::Eq | BinOp::Ne), a, b) = &e.kind else {
-                return true;
-            };
-            let (masked, k) = match (int_literal(a), int_literal(b)) {
-                (None, Some(k)) => (&**a, k),
-                (Some(k), None) => (&**b, k),
-                _ => return true,
-            };
-            let E::Binary(op @ (BinOp::BitAnd | BinOp::BitOr), x, y) = &masked.kind else {
-                return true;
-            };
-            let (x, c) = match (int_literal(x), int_literal(y)) {
-                (None, Some(c)) => (&**x, c),
-                (Some(c), None) => (&**y, c),
-                _ => return true,
-            };
+        let impossible = match op {
+            BinOp::BitAnd => k & !c != 0,
+            _ => c & !k != 0,
+        };
 
-            if k < 0 || c < 0 || cx.constant(x) || !cx.ty(x).is_some_and(|t| types.is_integer(t)) {
-                return true;
-            }
+        if !impossible {
+            return;
+        }
 
-            let impossible = match op {
-                BinOp::BitAnd => k & !c != 0,
-                _ => c & !k != 0,
-            };
+        let always = *cmp == BinOp::Ne;
+        let shown = cx.whole_src(e).trim();
+        let why = if *op == BinOp::BitAnd {
+            format!("`& {c}` leaves only the bits of {c}, and {k} has others")
+        } else {
+            format!("`| {c}` always sets the bits of {c}, and {k} lacks some of them")
+        };
 
-            if !impossible {
-                return true;
-            }
-
-            let always = *cmp == BinOp::Ne;
-            let shown = cx.whole_src(e).trim();
-            let why = if *op == BinOp::BitAnd {
-                format!("`& {c}` leaves only the bits of {c}, and {k} has others")
-            } else {
-                format!("`| {c}` always sets the bits of {c}, and {k} lacks some of them")
-            };
-
-            out.push(replacing(
-                e.span,
-                format!("`{shown}` is always `{always}`: {why}"),
-                "compare with the mask itself (`(x & m) == m`) or test for non-zero".into(),
-                cx.whole(e),
-                always.to_string(),
-                false,
-            ));
-            true
-        });
+        out.push(replacing(
+            e.span,
+            format!("`{shown}` is always `{always}`: {why}"),
+            "compare with the mask itself (`(x & m) == m`) or test for non-zero".into(),
+            cx.whole(e),
+            always.to_string(),
+            false,
+        ));
     }
 }

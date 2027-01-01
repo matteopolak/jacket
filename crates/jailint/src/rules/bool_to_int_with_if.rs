@@ -13,7 +13,7 @@
 //! literals `1` and `0` (either way round, the second as `cast(int) !c`), and on an `if`/`else`
 //! that assigns them to the same side-effect-free target. The editor offers the cast, naming the
 //! result's type; `--fix` leaves it.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::source::Span;
 use jaic::types::TypeId;
@@ -21,41 +21,43 @@ use jaic::types::TypeId;
 use super::needless_bool::condition;
 use super::{pure, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "bool_to_int_with_if",
-    check,
+    check: super::Check::nodes::<BoolToIntWithIf>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct BoolToIntWithIf;
 
-        walk(&p.body.stmts, &mut |n, _| {
-            match n {
-                Node::Expr(e) => {
-                    if let E::Ifx {
-                        cond,
-                        then_value: Some(a),
-                        else_value: Some(b),
-                        is_static: false,
-                    } = &e.kind
-                        && let Some(inverted) = zero_one(a, b)
-                        && let Some(ty) = int_type(cx, e)
-                    {
-                        report(cx, e.span, cond, inverted, &ty, "", out);
-                    }
+impl Rule for BoolToIntWithIf {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Ifx, Kind::If];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        match node {
+            Node::Expr(e) => {
+                if let E::Ifx {
+                    cond,
+                    then_value: Some(a),
+                    else_value: Some(b),
+                    is_static: false,
+                } = &e.kind
+                    && let Some(inverted) = zero_one(a, b)
+                    && let Some(ty) = int_type(cx, e)
+                {
+                    report(cx, e.span, cond, inverted, &ty, "", out);
                 }
-                Node::Stmt(s) => assignments(cx, s, out),
             }
-
-            true
-        });
+            Node::Stmt(s) => assignments(cx, s, out),
+        }
     }
 }
 

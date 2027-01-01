@@ -16,54 +16,60 @@
 //! (`a | b << c`, `a ^ b & c`, `a | b & c`). The fix writes the parentheses Jai already
 //! implies, so behaviour does not change; it is machine-applicable. If the C reading was the
 //! intent, move the parentheses instead.
-use jaic::ast::walk::walk;
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 
 use super::op_text;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Written};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "bitwise_precedence",
-    check,
+    check: super::Check::nodes::<BitwisePrecedence>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        walk(&p.body.stmts, &mut |n, _| {
-            let Some(e) = n.expr() else {
-                return true;
+#[derive(Default)]
+struct BitwisePrecedence;
+
+impl Rule for BitwisePrecedence {
+    type Code = Written;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(op, a, b) = &e.kind else {
+            return;
+        };
+
+        for (child, left) in [(a, true), (b, false)] {
+            let E::Binary(inner, ..) = &child.kind else {
+                continue;
             };
-            let E::Binary(op, a, b) = &e.kind else {
-                return true;
+            let Some(inner_c) = c_bitwise_level(*inner) else {
+                continue;
+            };
+            let surprising = if arithmetic(*op) {
+                true
+            } else if let Some(outer_c) = c_bitwise_level(*op) {
+                left && inner_c < outer_c
+            } else {
+                false
             };
 
-            for (child, left) in [(a, true), (b, false)] {
-                let E::Binary(inner, ..) = &child.kind else {
-                    continue;
-                };
-                let Some(inner_c) = c_bitwise_level(*inner) else {
-                    continue;
-                };
-                let surprising = if arithmetic(*op) {
-                    true
-                } else if let Some(outer_c) = c_bitwise_level(*op) {
-                    left && inner_c < outer_c
-                } else {
-                    false
-                };
-
-                if !surprising || child.parenthesized() {
-                    continue;
-                }
-
-                out.push(report(cx, e, child, *op, *inner));
+            if !surprising || child.parenthesized() {
+                continue;
             }
 
-            true
-        });
+            out.push(report(cx, e, child, *op, *inner));
+        }
     }
 }
 

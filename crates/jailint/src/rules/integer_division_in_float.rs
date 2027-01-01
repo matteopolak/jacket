@@ -13,93 +13,93 @@
 //! float (`cast(float32)`, `cast(float64)`, or `xx` to a float) or is an operand of arithmetic
 //! that produces a float. A variable divided by a literal power of two (`cast(float)(w / 2)`,
 //! centring on whole pixels) is taken as deliberate and not reported.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 
 use super::{int_literal, suggesting};
-use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "integer_division_in_float",
-    check,
+    check: super::Check::nodes::<IntegerDivisionInFloat>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct IntegerDivisionInFloat;
+
+impl Rule for IntegerDivisionInFloat {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(BinOp::Div, a, b) = &e.kind else {
+            return;
+        };
+        let types = &cx.compiler.ty.types;
+        let int = |x: &Expr| cx.ty(x).is_some_and(|t| types.is_integer(t));
+
+        if !int(e) || !int(a) || !int(b) {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, chain| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(BinOp::Div, a, b) = &e.kind else {
-                return true;
-            };
-            let types = &cx.compiler.ty.types;
-            let int = |x: &Expr| cx.ty(x).is_some_and(|t| types.is_integer(t));
+        let Some(Node::Expr(parent)) = at.up.last() else {
+            return;
+        };
+        let float = cx.ty(parent).is_some_and(|t| types.is_float(t));
 
-            if !int(e) || !int(a) || !int(b) {
-                return true;
+        if !float {
+            return;
+        }
+
+        // Halving a variable (`w / 2`, centring on whole pixels) is usually meant.
+        if !cx.constant(a) && int_literal(b).is_some_and(|d| d > 0 && (d & (d - 1)) == 0) {
+            return;
+        }
+
+        let how = match &parent.kind {
+            E::Cast {
+                ..
+            } => "converted to a float",
+            E::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem, ..) => {
+                "used in float arithmetic"
             }
-
-            let Some(Node::Expr(parent)) = chain.last() else {
-                return true;
-            };
-            let float = cx.ty(parent).is_some_and(|t| types.is_float(t));
-
-            if !float {
-                return true;
+            _ => return,
+        };
+        let a_text = cx.whole_src(a).trim();
+        let float_a = match a.kind {
+            E::Int(..) => format!("{a_text}.0"),
+            E::Ident(..)
+            | E::Member(..)
+            | E::Index(..)
+            | E::Call {
+                ..
+            } => {
+                format!("cast(float) {a_text}")
             }
+            _ if a.parenthesized() => format!("cast(float) {a_text}"),
+            _ => format!("cast(float) ({a_text})"),
+        };
+        let b_text = cx.whole_src(b).trim();
 
-            // Halving a variable (`w / 2`, centring on whole pixels) is usually meant.
-            if !cx.constant(a) && int_literal(b).is_some_and(|d| d > 0 && (d & (d - 1)) == 0) {
-                return true;
-            }
-
-            let how = match &parent.kind {
-                E::Cast {
-                    ..
-                } => "converted to a float",
-                E::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem, ..) => {
-                    "used in float arithmetic"
-                }
-                _ => return true,
-            };
-            let a_text = cx.whole_src(a).trim();
-            let float_a = match a.kind {
-                E::Int(..) => format!("{a_text}.0"),
-                E::Ident(..)
-                | E::Member(..)
-                | E::Index(..)
-                | E::Call {
-                    ..
-                } => {
-                    format!("cast(float) {a_text}")
-                }
-                _ if a.parenthesized() => format!("cast(float) {a_text}"),
-                _ => format!("cast(float) ({a_text})"),
-            };
-            let b_text = cx.whole_src(b).trim();
-
-            out.push(suggesting(
-                e.span,
-                format!(
-                    "integer division `{a_text} / {b_text}` is {how}: the remainder is lost first"
-                ),
-                format!("divide as floats: `{float_a} / {b_text}`"),
-                "convert the dividend to a float",
-                vec![Edit {
-                    start: cx.whole(a).0,
-                    end: cx.whole(a).1,
-                    text: float_a,
-                }],
-            ));
-            true
-        });
+        out.push(suggesting(
+            e.span,
+            format!("integer division `{a_text} / {b_text}` is {how}: the remainder is lost first"),
+            format!("divide as floats: `{float_a} / {b_text}`"),
+            "convert the dividend to a float",
+            vec![Edit {
+                start: cx.whole(a).0,
+                end: cx.whole(a).1,
+                text: float_a,
+            }],
+        ));
     }
 }

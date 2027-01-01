@@ -15,64 +15,69 @@ use jaic::source::Span;
 
 use crate::syntax::Cx;
 use crate::syntax::Recorded;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "redundant_cast",
-    check,
+    check: super::Check::nodes::<RedundantCast>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let spelled = declared_types(cx);
+#[derive(Default)]
+struct RedundantCast {
+    /// [`declared_types`] of the file, worked out at the first node.
+    spelled: Option<HashMap<Span, String>>,
+}
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+impl Rule for RedundantCast {
+    type Code = Typed;
 
-        walk(&p.body.stmts, &mut |n, _| {
-            match n {
-                Node::Expr(e) => {
-                    if let E::Cast {
-                        ty: Some(t),
-                        value,
-                        flags,
-                    } = &e.kind
-                        && *flags == jaic::ast::CastFlags::default()
-                        && let Some(c) = cx.compiler.cast_fact(e.span)
-                        && !c.conflicting
-                        && !c.from_constant
-                        && c.target == c.from
-                        && spelling(cx, value, &spelled).is_some_and(|s| same(&s, cx.src(t.span)))
-                    {
-                        report(cx, e, cx.src(t.span), &without(cx, t.span, value), out);
-                    }
-                }
-                Node::Stmt(s) => {
-                    // `x: T = xx v;`
-                    if let S::Decl(d) = &s.kind
-                        && let (Some(t), Some(v)) = (&d.ty, d.value.get())
-                        && let E::Cast {
-                            ty: None,
-                            value,
-                            flags,
-                        } = &v.kind
-                        && *flags == jaic::ast::CastFlags::default()
-                        && let Some(c) = cx.compiler.cast_fact(v.span)
-                        && !c.conflicting
-                        && !c.from_constant
-                        && c.target == c.from
-                        && spelling(cx, value, &spelled).is_some_and(|s| same(&s, cx.src(t.span)))
-                    {
-                        report(cx, v, cx.src(t.span), cx.whole_src(&**value), out);
-                    }
+    const ON: &'static [Kind] = &[Kind::Expr, Kind::Decl];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let spelled = self.spelled.get_or_insert_with(|| declared_types(cx));
+
+        match node {
+            Node::Expr(e) => {
+                if let E::Cast {
+                    ty: Some(t),
+                    value,
+                    flags,
+                } = &e.kind
+                    && *flags == jaic::ast::CastFlags::default()
+                    && let Some(c) = cx.compiler.cast_fact(e.span)
+                    && !c.conflicting
+                    && !c.from_constant
+                    && c.target == c.from
+                    && spelling(cx, value, spelled).is_some_and(|s| same(&s, cx.src(t.span)))
+                {
+                    report(cx, e, cx.src(t.span), &without(cx, t.span, value), out);
                 }
             }
-
-            true
-        });
+            Node::Stmt(s) => {
+                // `x: T = xx v;`
+                if let S::Decl(d) = &s.kind
+                    && let (Some(t), Some(v)) = (&d.ty, d.value.get())
+                    && let E::Cast {
+                        ty: None,
+                        value,
+                        flags,
+                    } = &v.kind
+                    && *flags == jaic::ast::CastFlags::default()
+                    && let Some(c) = cx.compiler.cast_fact(v.span)
+                    && !c.conflicting
+                    && !c.from_constant
+                    && c.target == c.from
+                    && spelling(cx, value, spelled).is_some_and(|s| same(&s, cx.src(t.span)))
+                {
+                    report(cx, v, cx.src(t.span), cx.whole_src(&**value), out);
+                }
+            }
+        }
     }
 }
 

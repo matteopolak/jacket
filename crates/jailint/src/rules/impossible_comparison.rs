@@ -11,57 +11,55 @@
 //! integer passes all of them (`&&`), or every integer passes one of them (`||`). The whole
 //! range of integers is used, so the answer holds whatever the expression's width. Floats are
 //! left alone: `x > 1 && x < 2` holds for `1.5`.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E};
 use jaic::types::TypeKind;
 
 use super::{finding, int_literal, pure, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "impossible_comparison",
-    check,
+    check: super::Check::nodes::<ImpossibleComparison>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct ImpossibleComparison;
 
-        walk(&p.body.stmts, &mut |n, ancestors| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(op @ (BinOp::And | BinOp::Or), ..) = &e.kind else {
-                return true;
-            };
-            // The top of a run of the same operator.
-            let inner = matches!(
-                ancestors.last().copied().and_then(Node::expr).map(|p| &p.kind),
-                Some(E::Binary(outer, ..)) if outer == op
+impl Rule for ImpossibleComparison {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(op @ (BinOp::And | BinOp::Or), ..) = &e.kind else {
+            return;
+        };
+        // The top of a run of the same operator.
+        let inner = matches!(
+            at.up.last().copied().and_then(Node::expr).map(|p| &p.kind),
+            Some(E::Binary(outer, ..)) if outer == op
+        );
+
+        if !inner {
+            // Swapping the operator keeps the grouping only when no other `&&`/`||` is
+            // wrapped around this one.
+            let alone = !matches!(
+                at.up.last().copied().and_then(Node::expr).map(|p| &p.kind),
+                Some(E::Binary(BinOp::And | BinOp::Or, ..))
             );
 
-            if !inner {
-                // Swapping the operator keeps the grouping only when no other `&&`/`||` is
-                // wrapped around this one.
-                let alone = !matches!(
-                    ancestors
-                        .last()
-                        .copied()
-                        .and_then(Node::expr)
-                        .map(|p| &p.kind),
-                    Some(E::Binary(BinOp::And | BinOp::Or, ..))
-                );
-
-                run(cx, e, *op, alone, out);
-            }
-
-            true
-        });
+            run(cx, e, *op, alone, out);
+        }
     }
 }
 

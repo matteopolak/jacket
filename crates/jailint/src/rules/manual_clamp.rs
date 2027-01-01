@@ -20,48 +20,50 @@
 //!
 //! The editor offers the `clamp` call; `--fix` leaves it, since `clamp` needs `Basic` in scope
 //! and a statement may sit inside a chain that the rewrite would break.
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, Stmt, StmtKind as S};
 
 use super::min_max::{literal, two_arg_call};
 use super::{pure, suggesting};
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "manual_clamp",
-    check,
+    check: super::Check::nodes::<ManualClamp>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct ManualClamp;
 
-        walk(&p.body.stmts, &mut |n, up| {
-            match n {
-                Node::Expr(e) => {
-                    if let Some(found) = calls(cx, e).or_else(|| ifx(cx, e)) {
-                        report(cx, e.span, found, true, out);
-                    }
-                }
-                Node::Stmt(s) => {
-                    if let Some(found) = chain(cx, s) {
-                        // Inside an `else if` chain the replacement would need its own braces.
-                        let editable = !matches!(up.last(), Some(Node::Stmt(parent))
-                            if matches!(&parent.kind, S::If { else_branch: Some(e), .. }
-                                if std::ptr::eq(&raw const **e, s)));
+impl Rule for ManualClamp {
+    type Code = Typed;
 
-                        report(cx, s.span, found, editable, out);
-                    }
+    const ON: &'static [Kind] = &[Kind::Call, Kind::Ifx, Kind::If];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        match node {
+            Node::Expr(e) => {
+                if let Some(found) = calls(cx, e).or_else(|| ifx(cx, e)) {
+                    report(cx, e.span, found, true, out);
                 }
             }
+            Node::Stmt(s) => {
+                if let Some(found) = chain(cx, s) {
+                    // Inside an `else if` chain the replacement would need its own braces.
+                    let editable = !matches!(at.up.last(), Some(Node::Stmt(parent))
+                        if matches!(&parent.kind, S::If { else_branch: Some(e), .. }
+                            if std::ptr::eq(&raw const **e, s)));
 
-            true
-        });
+                    report(cx, s.span, found, editable, out);
+                }
+            }
+        }
     }
 }
 

@@ -6,83 +6,86 @@
 //! Fires when one side is the literal `true` or `false` and the other is a non-constant
 //! expression of type `bool` (checked by the compiler, so `x == true` on an integer or on a
 //! type with `operator ==` is left alone).
-use jaic::ast::walk::{Node, walk};
+use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, ExprKind as E};
 use jaic::types::TypeId;
 
-use crate::syntax::{Cx, is_atom};
+use crate::syntax::is_atom;
+use crate::walk::{At, Kind, Rule, Typed};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "bool_comparison",
-    check,
+    check: super::Check::nodes::<BoolComparison>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
+#[derive(Default)]
+struct BoolComparison;
+
+impl Rule for BoolComparison {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Binary];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) = &e.kind else {
+            return;
+        };
+        let (lit, other) = match (&a.kind, &b.kind) {
+            (E::Bool(v), _) => (*v, b),
+            (_, E::Bool(v)) => (*v, a),
+            _ => return,
+        };
+
+        if matches!(other.kind, E::Bool(_))
+            || cx.ty(other) != Some(TypeId::BOOL)
+            || cx.constant(other)
+        {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, chain| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) = &e.kind else {
-                return true;
-            };
-            let (lit, other) = match (&a.kind, &b.kind) {
-                (E::Bool(v), _) => (*v, b),
-                (_, E::Bool(v)) => (*v, a),
-                _ => return true,
-            };
+        let negate = (*op == BinOp::Eq) != lit;
+        // Spans leave grouping parentheses out: take them in on both sides.
+        let text = cx.whole_src(other).trim();
+        let grouped = other.parenthesized();
+        // Whether the replacement stands alone (a condition, a statement's value) or sits
+        // inside a larger expression.
+        let alone = matches!(at.up.last(), Some(Node::Stmt(_)) | None);
+        let replacement = match (negate, grouped || is_atom(other)) {
+            (false, true) => text.to_string(),
+            (false, false) if alone => text.to_string(),
+            (false, false) => format!("({text})"),
+            (true, true) => format!("!{text}"),
+            (true, false) => format!("!({text})"),
+        };
+        let (start, end) = cx.whole(e);
+        let written = cx.whole_src(e).trim();
+        let help = format!("write `{replacement}`");
 
-            if matches!(other.kind, E::Bool(_))
-                || cx.ty(other) != Some(TypeId::BOOL)
-                || cx.constant(other)
-            {
-                return true;
-            }
-
-            let negate = (*op == BinOp::Eq) != lit;
-            // Spans leave grouping parentheses out: take them in on both sides.
-            let text = cx.whole_src(other).trim();
-            let grouped = other.parenthesized();
-            // Whether the replacement stands alone (a condition, a statement's value) or sits
-            // inside a larger expression.
-            let alone = matches!(chain.last(), Some(Node::Stmt(_)) | None);
-            let replacement = match (negate, grouped || is_atom(other)) {
-                (false, true) => text.to_string(),
-                (false, false) if alone => text.to_string(),
-                (false, false) => format!("({text})"),
-                (true, true) => format!("!{text}"),
-                (true, false) => format!("!({text})"),
-            };
-            let (start, end) = cx.whole(e);
-            let written = cx.whole_src(e).trim();
-            let help = format!("write `{replacement}`");
-
-            out.push(Finding {
-                secondary: Vec::new(),
-                start: e.span.start as usize,
-                end: e.span.end as usize,
-                message: format!("comparing a bool with `{lit}`: `{written}`"),
-                label: None,
-                help: Some(help.clone()),
-                fix: Some(Fix {
-                    title: help,
-                    edits: vec![Edit {
-                        start,
-                        end,
-                        text: replacement,
-                    }],
-                    machine_applicable: true,
-                }),
-                strict: false,
-            });
-            true
+        out.push(Finding {
+            secondary: Vec::new(),
+            start: e.span.start as usize,
+            end: e.span.end as usize,
+            message: format!("comparing a bool with `{lit}`: `{written}`"),
+            label: None,
+            help: Some(help.clone()),
+            fix: Some(Fix {
+                title: help,
+                edits: vec![Edit {
+                    start,
+                    end,
+                    text: replacement,
+                }],
+                machine_applicable: true,
+            }),
+            strict: false,
         });
     }
 }
