@@ -40,6 +40,9 @@ impl Compiler {
         let module = self.new_module(&name, Some(entry.to_path_buf()), params.clone());
         let key = (self.src.canon(entry), params);
 
+        self.src
+            .outlines
+            .module_loads(module, &key.0, !key.1.is_empty());
         self.ns.module_cache.insert(key, module);
         self.import_files(module, Arc::new(records.clone()), entry)?;
         self.apply_program_params(module);

@@ -28,19 +28,19 @@ use crate::sema::{
 /// The outlines of the library files met so far, and what they say of the modules they make up.
 #[derive(Default)]
 pub(in crate::sema) struct Outlines {
-    files: HashMap<Arc<Path>, Option<Arc<OutlinedFile>>>,
+    files: HashMap<EntryPath, Option<Arc<OutlinedFile>>>,
     /// Whether loading a module (by its canonical entry file) only declares names. The flag tells
     /// an import with arguments, which makes an instance that may not be loaded yet, from one
     /// without.
     quiet: HashMap<ModuleKey, bool>,
     /// The modules imports name (`#import "Basic"`) that mean the same from every folder of the
     /// library.
-    targets: HashMap<Arc<str>, Option<Arc<Path>>>,
+    targets: HashMap<Arc<str>, Option<EntryPath>>,
     /// Whether each folder of the library met so far has modules of its own (`modules/`), which
     /// its files find first.
     own_modules: HashMap<PathBuf, bool>,
     /// The files whose names a module shows, filled in on first use.
-    visible: RefCell<HashMap<Arc<Path>, Visible>>,
+    visible: RefCell<HashMap<EntryPath, Visible>>,
     /// The named imports (`X :: #import "Y"`) that wait for a use.
     named: BTreeSet<EntityId>,
     /// Whether imports of the library may wait (`Compiler::may_defer_imports`), as last asked.
@@ -56,6 +56,8 @@ pub(in crate::sema) struct Outlines {
     /// one of those: the lookup that needs it loads it.
     loaded: HashSet<ModuleId>,
     loaded_files: usize,
+    /// The modules loaded so far without arguments.
+    plain: HashMap<EntryPath, ModuleId>,
 }
 
 /// How far loading had got before an import was resolved (`Compiler::before_loading`).
@@ -70,10 +72,41 @@ struct UnitNames {
     /// How many modules had an answer in `quiet`, and what units are stored under, when the names
     /// were made.
     made_from: (usize, String),
-    entries: HashMap<Arc<str>, Arc<Path>>,
+    entries: HashMap<Arc<str>, EntryPath>,
 }
 
-type ModuleKey = (Arc<Path>, bool);
+/// The canonical path of a library file. A table hashes and compares it as one piece of text, where
+/// it takes a [`Path`] apart.
+#[derive(Clone, Debug, Eq)]
+pub(in crate::sema) struct EntryPath(Arc<Path>);
+
+impl PartialEq for EntryPath {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_os_str() == other.0.as_os_str()
+    }
+}
+
+impl std::hash::Hash for EntryPath {
+    fn hash<H: std::hash::Hasher>(&self, hasher: &mut H) {
+        hasher.write(self.0.as_os_str().as_encoded_bytes());
+    }
+}
+
+impl std::ops::Deref for EntryPath {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl<P: Into<Arc<Path>>> From<P> for EntryPath {
+    fn from(path: P) -> Self {
+        Self(path.into())
+    }
+}
+
+type ModuleKey = (EntryPath, bool);
 
 /// The files whose names a module shows. `None` when one of them was never outlined, which one
 /// that was loaded from the start is not.
@@ -89,7 +122,7 @@ struct OutlinedFile {
     checks_layouts: bool,
     names: Names,
     imports: Vec<OutlinedImport>,
-    loads: Vec<Arc<Path>>,
+    loads: Vec<EntryPath>,
 }
 
 struct OutlinedImport {
@@ -113,9 +146,15 @@ impl Outlines {
 
     /// Notes that the module `id`, whose canonical entry file is `entry`, is being loaded, with
     /// arguments or without.
-    pub(super) fn module_loads(&mut self, id: ModuleId, entry: &Path, arguments: bool) {
-        if self.quiet.get(&(entry.into(), arguments)) == Some(&true) {
+    pub(in crate::sema) fn module_loads(&mut self, id: ModuleId, entry: &Path, arguments: bool) {
+        let key = (entry.into(), arguments);
+
+        if self.quiet.get(&key) == Some(&true) {
             self.loaded.insert(id);
+        }
+
+        if !arguments {
+            self.plain.insert(key.0, id);
         }
     }
 
@@ -136,12 +175,12 @@ impl Outlines {
 
     /// The files whose names the module at `entry` shows: its own and those of the modules it
     /// re-exports.
-    fn visible(&self, entry: &Arc<Path>) -> Visible {
+    fn visible(&self, entry: &EntryPath) -> Visible {
         if let Some(files) = self.visible.borrow().get(entry) {
             return files.clone();
         }
 
-        let mut seen: HashSet<Arc<Path>> = HashSet::default();
+        let mut seen: HashSet<EntryPath> = HashSet::default();
         let mut queue = vec![entry.clone()];
         let mut files = Vec::new();
 
@@ -174,11 +213,11 @@ impl Outlines {
 
     /// The text of the library file at the canonical `path`, when its outline was made from it.
     pub(super) fn text(&self, path: &Path) -> Option<&[u8]> {
-        self.files.get(path)?.as_ref()?.text.as_deref()
+        self.files.get(&path.into())?.as_ref()?.text.as_deref()
     }
 
     /// Whether the module at `entry` may show `name`.
-    fn may_declare(&self, entry: &Arc<Path>, name: Sym) -> bool {
+    fn may_declare(&self, entry: &EntryPath, name: Sym) -> bool {
         let key = name_key(name.as_str());
 
         self.visible(entry)
@@ -354,17 +393,16 @@ impl Compiler {
     /// The module of `entry` if it is loaded, by another import when `entry` itself still waits.
     pub(in crate::sema) fn imported_module(&self, entry: &ImportEntry) -> Option<ModuleId> {
         entry.module.or_else(|| {
-            let waits = entry.deferred.as_ref()?;
-
-            self.ns
-                .module_cache
-                .get(&(waits.to_path_buf(), Vec::new()))
+            self.src
+                .outlines
+                .plain
+                .get(entry.deferred.as_ref()?)
                 .copied()
         })
     }
 
     /// Whether the module that import `entry` waits for may show the members of a `using`.
-    pub(in crate::sema) fn deferred_module_is_open(&self, module: &Arc<Path>) -> bool {
+    pub(in crate::sema) fn deferred_module_is_open(&self, module: &EntryPath) -> bool {
         self.src
             .outlines
             .visible(module)
@@ -373,7 +411,7 @@ impl Compiler {
 
     /// The entry file of the module that `import`, written in `from`, names, when the import is
     /// the library's and loading the module only declares names.
-    fn quiet_target(&mut self, from: ScopeId, import: &ast::Import) -> Option<Arc<Path>> {
+    fn quiet_target(&mut self, from: ScopeId, import: &ast::Import) -> Option<EntryPath> {
         let file = self.scope_file(from);
 
         // A program in the library's folder (a test of a module) is a program all the same.
@@ -390,7 +428,7 @@ impl Compiler {
     }
 
     /// The canonical entry file `source` names from `dir`, a folder of the library.
-    fn outlined_target(&mut self, source: &ast::ImportSource, dir: &Path) -> Option<Arc<Path>> {
+    fn outlined_target(&mut self, source: &ast::ImportSource, dir: &Path) -> Option<EntryPath> {
         let ast::ImportSource::Module(name) = source else {
             let entry = import_entry(
                 &*self.src.fs,
@@ -422,7 +460,7 @@ impl Compiler {
             return target.clone();
         }
 
-        let target: Option<Arc<Path>> = self
+        let target: Option<EntryPath> = self
             .find_module(name, dir)
             .map(|entry| self.src.canon(&entry).into());
 
@@ -525,7 +563,7 @@ impl Compiler {
 
     /// Whether what loading the module of `files` asks of names that the file asking does not
     /// declare is answered by constants of the module that run nothing.
-    fn module_reads_are_inert(&mut self, files: &[Arc<Path>], reads: &[Read]) -> bool {
+    fn module_reads_are_inert(&mut self, files: &[EntryPath], reads: &[Read]) -> bool {
         let Some(target) = self.library_platform(&files[0]) else {
             return false;
         };
@@ -550,15 +588,16 @@ impl Compiler {
     fn is_loaded_plainly(&self, (entry, arguments): &ModuleKey) -> bool {
         !arguments
             && self
-                .ns
-                .module_cache
-                .get(&(entry.to_path_buf(), Vec::new()))
+                .src
+                .outlines
+                .plain
+                .get(entry)
                 .is_some_and(|&id: &ModuleId| !self.ns.module_failures.contains_key(&id))
     }
 
     /// The outline of the library file at the canonical `path`, or `None` when it is not one that
     /// can be read.
-    fn outlined_file(&mut self, path: &Arc<Path>) -> Option<Arc<OutlinedFile>> {
+    fn outlined_file(&mut self, path: &EntryPath) -> Option<Arc<OutlinedFile>> {
         if let Some(known) = self.src.outlines.files.get(path) {
             return known.clone();
         }

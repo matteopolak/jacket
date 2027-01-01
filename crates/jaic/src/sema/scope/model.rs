@@ -109,7 +109,7 @@ pub struct ImportEntry {
     pub failed: Option<(u64, Box<crate::diagnostics::Diagnostic>)>,
     /// The entry file of the module, while the import waits for a lookup of a name the module may
     /// declare (`modules::deferred`).
-    pub deferred: Option<Arc<std::path::Path>>,
+    pub(in crate::sema) deferred: Option<crate::sema::modules::EntryPath>,
     /// The file that wrote the import (for relative paths and parameter evaluation).
     pub from_scope: ScopeId,
     /// `using,only(..)` / `using,except(..)` on a named import that also brings its names in.
