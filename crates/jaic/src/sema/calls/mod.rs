@@ -49,6 +49,7 @@ mod overload_sets;
 mod poly_hints;
 mod precheck;
 mod slots;
+mod tightest_fit;
 mod type_lists;
 
 pub(super) use operators::Overloaded;
@@ -820,15 +821,16 @@ impl Compiler {
     }
 
     /// The best of the ranked candidates, and whether another is as good (the editor keeps the
-    /// whole overload set then). Equally good candidates declared together as different
-    /// procedures are an error when the call does not say which one it means: an argument has no
-    /// type of its own, or the candidates are polymorphic (an untyped number fits every numeric
-    /// parameter alike, and declaration order settles that). One in an inner scope is nearer, as
-    /// an inner declaration is to a name of an outer one, and two candidates of one declaration
-    /// are not rivals. A procedure the calling module declares itself is preferred to one it
-    /// imports, unless a `using` in a body nearer to the call (`scope`) brings the import in.
+    /// whole overload set then). An untyped integer goes to the tightest fit. Equally good
+    /// candidates declared together as different procedures are an error when the call does not
+    /// say which one it means: an argument has no type of its own, or the candidates are
+    /// polymorphic (between parameters that hold an untyped number equally tightly, declaration
+    /// order settles it). One in an inner scope is nearer, as an inner declaration is to a name of
+    /// an outer one, and two candidates of one declaration are not rivals. A procedure the calling
+    /// module declares itself is preferred to one it imports, unless a `using` in a body nearer to
+    /// the call (`scope`) brings the import in.
     fn choose_candidate(
-        &self,
+        &mut self,
         mut best: Vec<Candidate>,
         args: &[CallArg],
         span: Span,
@@ -841,6 +843,11 @@ impl Compiler {
 
             self.drop_replaced_reexports(&mut best);
             ambiguous = before == best.len() || self.order_candidates(&mut best);
+        }
+
+        if ambiguous {
+            self.drop_looser_fits(&mut best, args, scope, span)?;
+            ambiguous = self.order_candidates(&mut best);
         }
 
         // An argument whose type is not known (its declaration failed, and says why) fits every

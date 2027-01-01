@@ -185,16 +185,6 @@ fn polymorphic_overloads_of_another_shape_are_not_rivals() {
 }
 
 #[test]
-fn an_untyped_number_fits_every_numeric_parameter_alike() {
-    accepts(
-        "take :: (p: u8) -> s32 { return 1; }
-        take :: (p: s32) -> s32 { return 2; }
-        one :: #run take(200);
-        #assert(one == 1);",
-    );
-}
-
-#[test]
 fn a_named_literal_leaves_members_with_initializers_to_them() {
     ambiguous(&format!(
         "{SHAPES} main :: () {{ take(.{{ a = 1, b = 2 }}); }}"
@@ -253,4 +243,57 @@ fn arithmetic_on_an_untyped_literal_only_fits_where_the_literal_does() {
         nested :: #run take(0, .{{1, 1, 1}} * 2.0 * twice(1));
         #assert(by_literal == 2 && by_call == 2 && nested == 2);"
     ));
+}
+
+/// `call` picks the overload with parameters `want`, whichever of the two is declared first.
+fn picks(want: &str, other: &str, call: &str) {
+    let chosen = format!("pick :: ({want}) -> s32 {{ return 1; }}\n");
+    let passed = format!("pick :: ({other}) -> s32 {{ return 2; }}\n");
+
+    for overloads in [format!("{chosen}{passed}"), format!("{passed}{chosen}")] {
+        accepts(&format!("{overloads}N :: 10;\n#assert({call} == 1);"));
+    }
+}
+
+#[test]
+fn an_integer_literal_goes_to_the_tightest_parameter_that_holds_it() {
+    // Cites: [@jblow-stream-2020-07-23-compiler-working-stuff, 2:04:03], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 0:31:26]
+    picks("x: u16", "x: u64", "pick(10)");
+    picks("x: u64", "x: u16", "pick(68000)");
+    picks("x: u8", "x: u32", "pick(10)");
+    picks("x: s16", "x: s32", "pick(-10)");
+    picks("x: s16", "x: u64", "pick(10)");
+    picks("x: u8", "x: s32", "pick(200)");
+    // A constant is as untyped as the number it names.
+    picks("x: u16", "x: u64", "pick(N)");
+    picks("x: u16", "x: u64", "pick(5 + 5)");
+    picks("x: ..u16", "x: ..u64", "pick(1, 2)");
+    picks("x: ..u64", "x: ..u16", "pick(1, 68000)");
+}
+
+#[test]
+fn the_tightest_fit_needs_no_argument_to_fit_worse() {
+    picks("x: u16, y: u16", "x: u64, y: u16", "pick(10, 10)");
+    picks("x: u16, y: u8", "x: u64, y: u32", "pick(10, 10)");
+    // The better conversion of a typed argument comes before the width of a literal.
+    picks("x: u64, y: s32", "x: u16, y: s64", "pick(10, cast(s32) 1)");
+    // The default integer type takes a literal as it is.
+    picks("x: s64", "x: u8", "pick(1)");
+}
+
+#[test]
+fn the_tightest_fit_applies_between_operator_overloads_and_macros() {
+    for overloads in [["u64", "u16"], ["u16", "u64"]] {
+        let [a, b] = overloads;
+
+        accepts(&format!(
+            "V :: struct {{ n: int; }}
+            operator * :: (v: V, x: {a}) -> int {{ return size_of(type_of(x)); }}
+            operator * :: (v: V, x: {b}) -> int {{ return size_of(type_of(x)); }}
+            width :: (x: {a}) -> int #expand {{ return size_of(type_of(x)); }}
+            width :: (x: {b}) -> int #expand {{ return size_of(type_of(x)); }}
+            check :: () -> bool {{ v: V; return v * 10 == 2 && width(10) == 2; }}
+            #assert check();"
+        ));
+    }
 }

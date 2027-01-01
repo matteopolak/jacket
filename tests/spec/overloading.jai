@@ -61,13 +61,13 @@ score :: (a: [] int) -> string {
     return "view of int";
 }
 
-// An untyped number may take the `u64` overload although it also fits the `u16` one.
+// An untyped number goes to the tightest fit: `10` fits `u16`, and `68000` does not.
 bar :: (a: u64) -> int {
-    return 3;
+    return 10;
 }
 
 bar :: (a: u16) -> int {
-    return 1;
+    return 3;
 }
 
 // Imported modules that define one name contribute separate overloads to a single set.
@@ -180,7 +180,7 @@ main :: () {
 
     assert(score(view) == "view of int", "the concrete view beats the polymorphic candidate");
 
-    assert(bar(10) == 3, "an untyped literal can select the u64 overload over the u16 one");
+    assert(bar(10) == 3 && bar(68000) == 10, "the tightest fit wins");
 
     assert(merged(1) == "first module" && merged("s") == "second module", "modules add overloads to one set");
 
