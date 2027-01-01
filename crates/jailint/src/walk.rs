@@ -17,6 +17,7 @@ use std::marker::PhantomData;
 
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
+use jaic::lints::Category;
 use jaic::source::Span;
 
 use crate::Finding;
@@ -196,6 +197,18 @@ pub(crate) trait Rule: Default + 'static {
 
     /// A procedure, for [`Kind::Procedure`].
     fn procedure<'a>(&mut self, _cx: &Cx<'a>, _p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+    }
+}
+
+/// Whether the rules of `category` run in a generated file. Nobody edits one by hand, so what
+/// is about how its code reads, or about what a project chooses to avoid, is not checked there.
+/// This is the only place that decides it, for the rules of the walk and for the others.
+pub(crate) fn runs_in_generated_files(category: Category) -> bool {
+    match category {
+        Category::Correctness | Category::Suspicious | Category::Complexity | Category::Perf => {
+            true
+        }
+        Category::Style | Category::Pedantic | Category::Restriction => false,
     }
 }
 

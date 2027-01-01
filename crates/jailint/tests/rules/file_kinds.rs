@@ -1,4 +1,6 @@
 //! Which rules read generated files and macro bodies.
+use jaic::lints::Category;
+
 use super::*;
 
 #[test]
@@ -27,7 +29,7 @@ fn files_generated_with_a_tool_are_skipped_by_enum_member_prefix() {
 }
 
 #[test]
-fn generated_files_skip_style_and_pedantic_rules_only() {
+fn generated_files_skip_pedantic_rules_and_keep_correctness_rules() {
     let file = repo().join("tests/lint/float_equality/generated.jai");
     let levels = [
         ("float_equality", Level::Warn),
@@ -45,11 +47,21 @@ fn generated_files_skip_style_and_pedantic_rules_only() {
 }
 
 #[test]
-fn a_restriction_rule_runs_in_a_generated_file() {
+fn a_generated_file_gets_no_style_pedantic_or_restriction_finding() {
     let file = repo().join("tests/lint/exit_in_module/generated.jai");
-    let (lints, text) = lint(&file, &[("exit_in_module", Level::Warn)]);
+    let levels: Vec<(&str, Level)> = jailint::RULES
+        .iter()
+        .filter(|r| {
+            matches!(
+                r.category(),
+                Category::Style | Category::Pedantic | Category::Restriction
+            )
+        })
+        .map(|r| (r.name, Level::Warn))
+        .collect();
+    let (lints, text) = lint(&file, &levels);
 
-    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &file));
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &file));
 }
 
 #[test]
