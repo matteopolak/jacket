@@ -1,5 +1,6 @@
 // Conformance for docs/spec/macros/scope-values.md.
 #import "Basic";
+#import "Compiler";
 
 LIMIT :: 100;
 
@@ -172,7 +173,68 @@ rebind :: (s := #scope_caller) #expand {
     #scope_bind(s)(q);
 }
 
+// "Scope directives in code nodes": the nodes a metaprogram reads for each scope directive.
+scope_nodes :: () -> string {
+    root, nodes := compiler_get_nodes(#code {
+        x := 1;
+        here :: #scope_current;
+        caller :: #scope_caller;
+        declared :: #scope_ident(x);
+        written :: #scope_parent(body);
+        made :: #scope_make(here);
+
+        #scope_bind(made)(x, here);
+        #scope_file;
+        #scope_export;
+        #scope_module;
+    });
+    builder: String_Builder;
+
+    for nodes {
+        if it.kind == .DIRECTIVE_GET_SCOPE {
+            get := cast(*Code_Directive_Get_Scope) it;
+
+            print_to_builder(*builder, "%", get.get_scope_type);
+            if get.argument print_to_builder(*builder, "(%)", get.argument.kind);
+            append(*builder, " ");
+        }
+
+        if it.kind == .DIRECTIVE_BIND_SCOPE {
+            bind := cast(*Code_Directive_Bind_Scope) it;
+
+            print_to_builder(*builder, "bind(%)", bind.scope_argument.kind);
+            for ident: bind.idents print_to_builder(*builder, " %", ident.name);
+            append(*builder, " ");
+        }
+
+        if it.kind == .DIRECTIVE_SET_SCOPE append(*builder, "set ");
+    }
+
+    return builder_to_string(*builder);
+}
+
+// Code built from these nodes compiles back to the same directive.
+current_scope :: () -> Code {
+    root := compiler_get_nodes(#code #scope_current);
+
+    return compiler_get_code(root);
+}
+
+check_scope_nodes :: () {
+    wanted :: "CURRENT CALLER IDENT(IDENT) PARENT(IDENT) MAKE(IDENT) bind(IDENT) x here set set set ";
+    got :: #run scope_nodes();
+
+    assert(got == wanted, "scope directive nodes: %", got);
+
+    local := 7;
+    rebuilt :: #run current_scope();
+    scope :: #insert rebuilt;
+
+    assert(scope.local == 7, "a rebuilt `#scope_current` names the scope it is inserted into");
+}
+
 main :: () {
+    check_scope_nodes();
     // Scope values.
     total := 4;
 

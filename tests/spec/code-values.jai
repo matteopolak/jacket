@@ -149,7 +149,47 @@ holds_code :: (code: Code) -> bool {
     return false;
 }
 
+// Typechecking, "Type member": a `#code { ... }` block has the type `void`.
+BLOCK :: #code {
+    inner := 1;
+};
+
+#assert BLOCK.type == void;
+
+// Insertion, "Scope and procedure calls": a call can be assembled from code nodes, here with one
+// argument replaced.
+add_three :: (a: int, b: int, c: int) -> int {
+    return a + b + c;
+}
+
+assembled :: () -> Code {
+    root := compiler_get_nodes(#code add_three(1, 2, 3));
+    call := cast(*Code_Procedure_Call) root;
+    (cast(*Code_Literal) call.arguments_unsorted[2].expression)._s64 = 30;
+
+    return compiler_get_code(call);
+}
+
+// Insertion, "Source locations": generated nodes with no location are accepted.
+generated :: () -> Code {
+    sum := New(Code_Binary_Operator);
+    sum.operator_type = cast(type_of(sum.operator_type)) #char "+";
+    sum.left = make_integer_literal(41);
+    sum.right = make_integer_literal(1);
+
+    return compiler_get_code(sum);
+}
+
+check_built_from_nodes :: () {
+    call :: #run assembled();
+    sum :: #run generated();
+
+    assert((#insert call) == 33, "a call assembled from nodes");
+    assert((#insert sum) == 42, "nodes with no location");
+}
+
 main :: () {
+    check_built_from_nodes();
     assert(!holds_code(#code,null) && holds_code(#code null));
     empty: Code;
 

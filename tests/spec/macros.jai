@@ -114,6 +114,39 @@ declared_last :: (x: int) -> int #expand {
     return x + 1;
 }
 
+// Expansion: a macro body can contain an `if ==` case block or an `#import`, and it can refer to
+// the procedure that contains it.
+root_of :: (n: int) -> float #expand {
+    Math :: #import "Math";
+
+    if n == {
+        case 0; return 0;
+        case; return Math.sqrt(cast(float) n);
+    }
+}
+
+countdown :: (n: int) -> int {
+    again :: () -> int #expand {
+        if n <= 0 return 0;
+        return countdown(n - 1) + n;
+    }
+
+    return again();
+}
+
+// Compile-time execution: a `#run` in a macro body runs once for each expansion.
+#no_reset runs := 0;
+
+next_run :: () -> int {
+    runs += 1;
+    return runs;
+}
+
+numbered :: () -> int #expand {
+    v :: #run next_run();
+    return v;
+}
+
 // Named results are bound in the body, as in a procedure.
 assigned :: () -> (r: int) #expand {
     r = 5;
@@ -216,6 +249,14 @@ main :: () {
     }
 
     assert(local_add(2) == 42, "macro declared in a procedure body");
+
+    assert(root_of(16) == 4 && root_of(0) == 0, "`#import` and a case block in a macro body");
+    assert(countdown(3) == 6, "a macro uses the procedure that contains it");
+
+    first := numbered();
+    second := numbered();
+
+    assert(first != second, "`#run` in a macro runs for each expansion");
 
     print("ok\n");
 }
