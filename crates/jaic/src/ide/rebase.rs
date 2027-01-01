@@ -752,7 +752,9 @@ impl Compiler {
             }
         }
 
-        for notes in self.pr.proc_decl_notes.values_mut() {
+        for proc in &mut self.pr.procs {
+            let notes = &mut proc.decl_notes;
+
             if notes.iter().any(|n| ours(n.span)) {
                 r.notes(notes);
             }

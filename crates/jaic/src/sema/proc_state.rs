@@ -147,8 +147,6 @@ pub struct ProcState {
     /// Codes `compiler_get_code` made without a scope to copy: their names resolve where
     /// they are inserted.
     pub unscoped_codes: HashMap<usize, Vec<ScopeId>>,
-    /// Notes after a procedure declaration's body (`f :: () { ... } @thread`).
-    pub proc_decl_notes: HashMap<ProcId, Vec<ast::Note>>,
     /// String literals rewritten by `@Interpolates`, by span: their value is no longer the
     /// spelling in the source.
     pub interpolated: HashSet<Span>,

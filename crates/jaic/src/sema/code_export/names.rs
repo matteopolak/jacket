@@ -371,16 +371,11 @@ impl Exporter<'_> {
         let flags = procedure_flags(h, is_poly);
         let ty = self.node_type(sig.as_ref().map(|s| s.ty));
         // Checkers such as MetaThreadSafe read the callee's notes (`@thread`).
-        let decl_notes = (self.c.as_deref())
-            .and_then(|c| c.pr.proc_decl_notes.get(&p).cloned())
-            .unwrap_or_default();
-        let mut notes: Vec<&ast::Note> = h.notes.iter().collect();
-
-        for n in &decl_notes {
-            if !notes.iter().any(|m| m.span == n.span) {
-                notes.push(n);
-            }
-        }
+        let decl_notes = match self.c.as_deref() {
+            Some(c) => c.proc(p).decl_notes.clone(),
+            None => Vec::new(),
+        };
+        let notes = crate::sema::decl_notes::merged(&h.notes, &decl_notes);
 
         let notes = if self.reads("Code_Procedure_Header", "notes")
             || self.reads("Code_Declaration", "notes")

@@ -214,12 +214,12 @@ impl Exporter<'_> {
                     ast::ExprKind::Struct(lit) if d.kind == ast::DeclKind::Const => {
                         let defined = self.constant_type(name);
 
-                        self.struct_lit(lit, defined, name)
+                        self.struct_lit(lit, defined, name, &d.notes)
                     }
                     ast::ExprKind::Enum(lit) if d.kind == ast::DeclKind::Const => {
                         let defined = self.constant_type(name);
 
-                        self.enum_lit(lit, defined)
+                        self.enum_lit(lit, defined, &d.notes)
                     }
                     _ => self.expr(v),
                 },
@@ -376,15 +376,19 @@ impl Exporter<'_> {
                 ty,
             } => {
                 let expression = match d.value.get().map(|v| &v.kind) {
-                    Some(ast::ExprKind::Struct(lit)) => Some(self.struct_lit(lit, Some(*t), name)),
-                    Some(ast::ExprKind::Enum(lit)) => Some(self.enum_lit(lit, Some(*t))),
+                    Some(ast::ExprKind::Struct(lit)) => {
+                        Some(self.struct_lit(lit, Some(*t), name, &d.notes))
+                    }
+                    Some(ast::ExprKind::Enum(lit)) => Some(self.enum_lit(lit, Some(*t), &d.notes)),
                     _ => None,
                 };
                 (Some(*ty), expression)
             }
             Resolved::PolyStruct(_) => {
                 let expression = match d.value.get().map(|v| &v.kind) {
-                    Some(ast::ExprKind::Struct(lit)) => Some(self.struct_lit(lit, None, name)),
+                    Some(ast::ExprKind::Struct(lit)) => {
+                        Some(self.struct_lit(lit, None, name, &d.notes))
+                    }
                     _ => None,
                 };
                 (Some(TypeId::TYPE), expression)
@@ -459,11 +463,16 @@ impl Exporter<'_> {
     }
 
     /// An enum literal; `external_type` is its type when the declaration resolved to one.
-    pub(super) fn enum_lit(&mut self, lit: &ast::EnumLit, defined: Option<TypeId>) -> i64 {
+    pub(super) fn enum_lit(
+        &mut self,
+        lit: &ast::EnumLit,
+        defined: Option<TypeId>,
+        trailing: &[ast::Note],
+    ) -> i64 {
         // From the word `enum` to after its `}`, wherever the literal is written.
         let span = lit.span;
         let notes = if self.follows("Code_Enum", "notes") {
-            self.notes(&lit.notes.iter().collect::<Vec<_>>())
+            self.notes(&crate::sema::decl_notes::merged(&lit.notes, trailing))
         } else {
             Vec::new()
         };
@@ -604,6 +613,7 @@ impl Exporter<'_> {
         lit: &ast::StructLit,
         defined: Option<TypeId>,
         name: Sym,
+        trailing: &[ast::Note],
     ) -> i64 {
         let previous = (self.scope, self.procedure);
 
@@ -694,7 +704,7 @@ impl Exporter<'_> {
         });
         let modify = self.modify_syntax(&lit.modify);
         let notes = if self.follows("Code_Struct", "notes") {
-            self.notes(&lit.notes.iter().collect::<Vec<_>>())
+            self.notes(&crate::sema::decl_notes::merged(&lit.notes, trailing))
         } else {
             Vec::new()
         };

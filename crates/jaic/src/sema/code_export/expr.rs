@@ -539,8 +539,8 @@ impl Exporter<'_> {
                 return Err(id);
             }
             E::Block(block) => return Err(self.syntax_block(block)),
-            E::Struct(lit) => return Err(self.struct_lit(lit, None, Sym::intern(""))),
-            E::Enum(lit) => return Err(self.enum_lit(lit, None)),
+            E::Struct(lit) => return Err(self.struct_lit(lit, None, Sym::intern(""), &[])),
+            E::Enum(lit) => return Err(self.enum_lit(lit, None, &[])),
             _ => unreachable!("dispatched only for this group's operations"),
         })
     }

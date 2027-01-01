@@ -571,9 +571,7 @@ impl Compiler {
 
                 self.check_foreign_not_poly(proc, lit, value.span)?;
 
-                if !decl.notes.is_empty() {
-                    self.pr.proc_decl_notes.insert(proc, decl.notes.to_vec());
-                }
+                self.pr.procs[proc.0 as usize].decl_notes = decl.notes.to_vec();
 
                 return Ok(Resolved::Proc(proc));
             }
@@ -621,16 +619,26 @@ impl Compiler {
                 ));
             }
             ast::ExprKind::Struct(lit) => {
+                // The type's literal holds all its notes, for `type_info` and metaprograms.
+                let lit = if decl.notes.is_empty() {
+                    lit.clone()
+                } else {
+                    let notes = super::decl_notes::merged(&lit.notes, &decl.notes);
+
+                    Arc::new(ast::StructLit {
+                        notes: notes.into_iter().cloned().collect(),
+                        ..(**lit).clone()
+                    })
+                };
+
                 if !lit.params.is_empty() {
-                    return Ok(Resolved::PolyStruct(self.ty.new_poly_struct(
-                        name,
-                        lit.clone(),
-                        scope,
-                    )));
+                    return Ok(Resolved::PolyStruct(
+                        self.ty.new_poly_struct(name, lit, scope),
+                    ));
                 }
 
-                self.check_struct_modify(name, lit)?;
-                let ty = self.new_struct_type(name, lit.clone(), scope, Vec::new(), None);
+                self.check_struct_modify(name, &lit)?;
+                let ty = self.new_struct_type(name, lit, scope, Vec::new(), None);
 
                 return Ok(Resolved::Const {
                     value: Value::Type(ty),

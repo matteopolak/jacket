@@ -1094,12 +1094,14 @@ impl Compiler {
 
         let p = self.proc(id);
         let (name, pspan, is_macro) = (p.name, p.span, p.is_macro);
+        let decl_notes = p.decl_notes.clone();
         let instance_hash = self.instance_hash(&key);
 
         self.pr.add(
             inst,
             ProcInfo {
                 is_macro,
+                decl_notes,
                 code_insert_depth: self.code_insert_depth,
                 bindings: Some(scope),
                 instantiated_at: span,
@@ -1117,10 +1119,6 @@ impl Compiler {
         }
 
         self.meta.perf.poly_instance(id, inst, span);
-
-        if let Some(notes) = self.pr.proc_decl_notes.get(&id).cloned() {
-            self.pr.proc_decl_notes.insert(inst, notes);
-        }
 
         Ok(inst)
     }

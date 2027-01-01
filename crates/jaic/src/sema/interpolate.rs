@@ -35,11 +35,7 @@ impl Compiler {
 
     /// The mode of `p`'s `@Interpolates` note.
     fn interpolation_mode(&self, p: ProcId) -> Option<Mode> {
-        let decl = self
-            .pr
-            .proc_decl_notes
-            .get(&p)
-            .map_or(&[][..], Vec::as_slice);
+        let decl = &self.proc(p).decl_notes;
 
         self.proc(p)
             .lit

@@ -59,7 +59,7 @@ pub(super) fn notes(compiler: &Compiler, proc: ProcId) -> impl Iterator<Item = &
         .header
         .notes
         .iter()
-        .chain(compiler.pr.proc_decl_notes.get(&proc).into_iter().flatten())
+        .chain(&compiler.pr.procs[proc.0 as usize].decl_notes)
 }
 
 pub(super) fn parameters<'a>(text: &'a str, name: &str) -> Option<Vec<&'a str>> {

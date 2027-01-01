@@ -512,13 +512,7 @@ impl Exporter<'_> {
             Vec::new()
         };
 
-        let mut notes: Vec<&ast::Note> = h.notes.iter().collect();
-
-        for n in decl_notes {
-            if !notes.iter().any(|m| m.span == n.span) {
-                notes.push(n);
-            }
-        }
+        let notes = crate::sema::decl_notes::merged(&h.notes, decl_notes);
 
         let notes = if self.follows("Code_Procedure_Header", "notes") {
             self.notes(&notes)
@@ -847,11 +841,11 @@ pub(super) fn export_code_in(
     let named = ex.c.as_deref().and_then(|c| {
         let p = *c.pr.code_procs.get(&code?)?;
 
-        Some((c.proc(p).name, p))
+        Some((c.proc(p).name, c.proc(p).decl_notes.clone(), p))
     });
     let root = match body {
         ast::CodeBody::Expr(e)
-            if let (Some((name, p)), ast::ExprKind::Proc(lit)) = (named, &e.kind) =>
+            if let (Some((name, ref notes, p)), ast::ExprKind::Proc(lit)) = (named, &e.kind) =>
         {
             // The body's names and declarations were checked as `f`'s, not as this code's.
             if ex
@@ -862,7 +856,7 @@ pub(super) fn export_code_in(
                 ex.at = Some(Place::root(Unit::Body(p)));
             }
 
-            ex.literal_proc(lit, &[], Some(name), Some(p), e.span)
+            ex.literal_proc(lit, notes, Some(name), Some(p), e.span)
         }
         ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => ex.expr(e),
         ast::CodeBody::Stmt(stmt) => match ex.stmt(stmt) {

@@ -160,6 +160,7 @@ mod consteval;
 mod convert;
 mod debug_info;
 mod decl_count_hints;
+mod decl_notes;
 mod decls;
 mod dependencies;
 pub mod deprecated;

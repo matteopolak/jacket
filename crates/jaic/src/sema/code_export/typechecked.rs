@@ -508,7 +508,7 @@ impl Compiler {
 
             let span = self.proc(p).span;
             let sig = self.signature(p, span).ok();
-            let notes = self.pr.proc_decl_notes.get(&p).cloned().unwrap_or_default();
+            let notes = self.proc(p).decl_notes.clone();
 
             self.meta.export.omit_bodies = omit;
             let mut ex = Exporter {

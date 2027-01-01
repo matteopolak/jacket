@@ -474,8 +474,7 @@ impl Compiler {
                     let proc = self.proc(p);
 
                     Some(self.scope(proc.scope).module) == self.ns.main_module
-                        && (!proc.lit.header.notes.is_empty()
-                            || self.pr.proc_decl_notes.contains_key(&p))
+                        && (!proc.lit.header.notes.is_empty() || !proc.decl_notes.is_empty())
                 })
                 .collect();
 

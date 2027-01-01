@@ -309,9 +309,9 @@ impl Compiler {
         } else {
             let mut header = (*self.proc(procedure).lit.header).clone();
 
-            if let Some(notes) = self.pr.proc_decl_notes.get(&procedure) {
-                header.notes.extend(notes.iter().cloned());
-            }
+            header
+                .notes
+                .extend(self.proc(procedure).decl_notes.iter().cloned());
 
             Some(Arc::new(header))
         };

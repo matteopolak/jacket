@@ -422,7 +422,7 @@ fn without_body_notes(c: &mut Compiler) {
         header.notes.clear();
         lit.header = std::sync::Arc::new(header);
         c.pr.procs[i].lit = std::sync::Arc::new(lit);
-        c.pr.proc_decl_notes.remove(&ProcId(i as u32));
+        c.pr.procs[i].decl_notes.clear();
     }
 
     let syntax: Vec<_> = c.pr.procs.iter().map(|p| p.lit.clone()).collect();

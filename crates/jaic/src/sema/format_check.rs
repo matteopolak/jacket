@@ -57,8 +57,7 @@ impl Compiler {
     pub fn proc_has_note(&self, p: ProcId, name: &str) -> bool {
         let noted = |notes: &[ast::Note]| notes.iter().any(|n| n.is(name));
 
-        noted(&self.proc(p).lit.header.notes)
-            || self.pr.proc_decl_notes.get(&p).is_some_and(|n| noted(n))
+        noted(&self.proc(p).lit.header.notes) || noted(&self.proc(p).decl_notes)
     }
 
     /// The text of `proc`'s note `@name("text")`, from its header or its declaration.
@@ -70,8 +69,7 @@ impl Compiler {
                 .map(str::to_string)
         };
 
-        found(&self.proc(p).lit.header.notes)
-            .or_else(|| self.pr.proc_decl_notes.get(&p).and_then(|n| found(n)))
+        found(&self.proc(p).lit.header.notes).or_else(|| found(&self.proc(p).decl_notes))
     }
 
     /// Where `proc` takes a format string: the `string` parameter right before a variadic

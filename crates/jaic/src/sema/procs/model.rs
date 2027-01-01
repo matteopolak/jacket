@@ -82,6 +82,8 @@ pub(in crate::sema) fn validate_variadic_header(header: &ast::ProcHeader) -> Res
 pub struct ProcInfo {
     pub name: Sym,
     pub lit: Arc<ast::ProcLit>,
+    /// Notes after the declaration's body (`f :: () { ... } @thread`).
+    pub decl_notes: Vec<ast::Note>,
     /// Defining scope.
     pub scope: ScopeId,
     pub span: Span,
@@ -140,6 +142,7 @@ impl ProcInfo {
         Self {
             name,
             lit,
+            decl_notes: Vec::new(),
             scope,
             span,
             is_poly: false,
