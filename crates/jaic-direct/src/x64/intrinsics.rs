@@ -9,6 +9,7 @@ use jaic_asm::Prec;
 use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Packed, Scale, Shift, Size, UnaryOp, Xmm};
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
+use super::select::{self, Math};
 use crate::abi::{ArgLoc, ArgPlan};
 use crate::func::calls::{CallTarget, call_helper};
 use crate::func::cx::FuncCx;
@@ -247,27 +248,19 @@ impl<E: Emit> X64Lower<'_, E> {
                 }
             }
             Intrinsic::CompilerWrite => self.compiler_write(cx, args),
-            Intrinsic::Sqrt => {
-                let r = result.expect("sqrt has a result");
-                let p = prec(cx.ty(r));
-                let s = self.float_use(cx, args[0], p);
-                let d = xmm(cx.def_reg(self, r));
+            Intrinsic::Sqrt
+            | Intrinsic::Fabs
+            | Intrinsic::Sin
+            | Intrinsic::Cos
+            | Intrinsic::Floor
+            | Intrinsic::Ceil
+            | Intrinsic::Round
+            | Intrinsic::Trunc
+            | Intrinsic::Fma => {
+                let how = select::math(inst.op).expect("a math intrinsic");
 
-                self.e.farith(FArith::Sqrt, p, d, s);
+                self.math(cx, how, args, results);
             }
-            Intrinsic::Fabs => {
-                let r = result.expect("fabs has a result");
-                let d = cx.def_reuse(self, r, args[0]);
-
-                self.fabs(cx.ty(r), xmm(d));
-            }
-            Intrinsic::Sin => self.libm(cx, Helper::Sin, Helper::SinF, args, results),
-            Intrinsic::Cos => self.libm(cx, Helper::Cos, Helper::CosF, args, results),
-            Intrinsic::Floor => self.libm(cx, Helper::Floor, Helper::FloorF, args, results),
-            Intrinsic::Ceil => self.libm(cx, Helper::Ceil, Helper::CeilF, args, results),
-            Intrinsic::Round => self.libm(cx, Helper::Round, Helper::RoundF, args, results),
-            Intrinsic::Trunc => self.libm(cx, Helper::Trunc, Helper::TruncF, args, results),
-            Intrinsic::Fma => self.libm(cx, Helper::Fma, Helper::FmaF, args, results),
             Intrinsic::ReturnAddress => {
                 let d = gpr(cx.def_reg(self, result.expect("a result")));
 
@@ -573,6 +566,26 @@ impl<E: Emit> X64Lower<'_, E> {
     fn combine_edx_eax(&mut self) {
         self.e.shift_ri(Shift::Shl, Size::B8, Gpr::RDX, 32);
         self.e.alu_rr(Alu::Or, Size::B8, Gpr::RAX, Gpr::RDX);
+    }
+
+    /// A float math intrinsic, as [`select::math`] says.
+    fn math(&mut self, cx: &mut FuncCx<'_>, how: Math, args: &[Val], results: &[Val]) {
+        match how {
+            Math::Sqrt => {
+                let r = results[0];
+                let p = prec(cx.ty(r));
+                let s = self.float_use(cx, args[0], p);
+                let d = xmm(cx.def_reg(self, r));
+
+                self.e.farith(FArith::Sqrt, p, d, s);
+            }
+            Math::Abs => {
+                let d = cx.def_reuse(self, results[0], args[0]);
+
+                self.fabs(cx.ty(results[0]), xmm(d));
+            }
+            Math::Libm(double, single) => self.libm(cx, double, single, args, results),
+        }
     }
 
     fn fabs(&mut self, ty: Ty, d: Xmm) {
@@ -888,24 +901,15 @@ impl<E: Emit> X64Lower<'_, E> {
         match op {
             LlvmIntrinsic::Trap => self.e.ud2(),
             LlvmIntrinsic::DebugTrap => self.e.int3(),
-            LlvmIntrinsic::Sqrt => {
-                let r = results[0];
-                let p = prec(cx.ty(r));
-                let s = self.float_use(cx, args[0], p);
-                let d = xmm(cx.def_reg(self, r));
+            LlvmIntrinsic::Sqrt
+            | LlvmIntrinsic::FAbs
+            | LlvmIntrinsic::Floor
+            | LlvmIntrinsic::Ceil
+            | LlvmIntrinsic::Trunc
+            | LlvmIntrinsic::Nearest => {
+                let how = select::llvm_math(op).expect("a math intrinsic");
 
-                self.e.farith(FArith::Sqrt, p, d, s);
-            }
-            LlvmIntrinsic::FAbs => {
-                let d = cx.def_reuse(self, results[0], args[0]);
-
-                self.fabs(cx.ty(results[0]), xmm(d));
-            }
-            LlvmIntrinsic::Floor => self.libm(cx, Helper::Floor, Helper::FloorF, args, results),
-            LlvmIntrinsic::Ceil => self.libm(cx, Helper::Ceil, Helper::CeilF, args, results),
-            LlvmIntrinsic::Trunc => self.libm(cx, Helper::Trunc, Helper::TruncF, args, results),
-            LlvmIntrinsic::Nearest => {
-                self.libm(cx, Helper::Nearbyint, Helper::NearbyintF, args, results);
+                self.math(cx, how, args, results);
             }
             LlvmIntrinsic::CtPop | LlvmIntrinsic::BitReverse | LlvmIntrinsic::ByteSwap => {
                 let ty = cx.ty(args[0]);

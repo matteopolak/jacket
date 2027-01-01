@@ -567,13 +567,7 @@ impl Emit for Text<'_> {
     }
 
     fn farith(&mut self, op: FArith, p: Prec, dst: Xmm, src: Xmm) {
-        let name = match op {
-            FArith::Add => "add",
-            FArith::Sub => "sub",
-            FArith::Mul => "mul",
-            FArith::Div => "div",
-            FArith::Sqrt => "sqrt",
-        };
+        let name = op.name();
 
         self.line(format_args!(
             "{name}{}\t%xmm{}, %xmm{}",

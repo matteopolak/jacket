@@ -29,14 +29,8 @@ pub mod a64;
 mod buf;
 pub mod x64;
 
-/// Scalar float precision.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Prec {
-    F32,
-    F64,
-}
-
 pub use buf::{AsmError, CodeBuf, CodeReloc, FixupKind, Label};
+pub use jaic_isa::Prec;
 
 /// What one finished function is: bytes and relocations, or assembly text.
 #[derive(Clone, Copy, Debug)]

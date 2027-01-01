@@ -22,6 +22,11 @@ use super::sem::{Sem, Ty, VOp};
 /// Prefix, map and opcode.
 type Code = (Pp, Map, u8);
 
+/// The prefix, map and opcode of a definition the code generator also uses.
+const fn code(enc: Enc) -> Code {
+    (enc.pp, enc.map, enc.op)
+}
+
 /// The encodings of one opcode.
 #[derive(Clone)]
 struct Set(Vec<Enc>);

@@ -15,7 +15,7 @@ use super::sem::{Alu, ShiftKind};
 
 const BASE: &str = "x86-64";
 
-const fn base(map: Map, op: u8) -> Enc {
+pub(super) const fn base(map: Map, op: u8) -> Enc {
     Enc::new(Legacy, BASE, Np, map, op)
 }
 

@@ -1,19 +1,30 @@
 //! Moves, broadcasts and mask-register independent loads and stores.
+use super::super::float::{
+    MOVAPS, MOVD_FROM_GPR, MOVD_TO_GPR, MOVDQU_MR, MOVDQU_RM, PMOVMSKB, load_scalar, store_scalar,
+};
 use super::super::row::Layout::{Mr, Zo};
 use super::super::row::Map::{M0F, M38};
 use super::super::row::Pp::{F2, F3, Np, P66};
 use super::super::row::W::{W0, W1};
 use super::super::sem::{DupKind, Ty, VOp};
-use super::{Rows, evex, lane_w, legacy, precision, sse, vex};
+use super::{Rows, code, evex, lane_w, legacy, precision, sse, vex};
+use crate::Prec;
 
 pub(super) fn moves(r: &mut Rows) {
     for (name, feature, int, pp, load, store) in [
         ("movups", "SSE", false, Np, 0x10, 0x11),
         ("movupd", "SSE2", false, P66, 0x10, 0x11),
-        ("movaps", "SSE", false, Np, 0x28, 0x29),
+        ("movaps", "SSE", false, MOVAPS.pp, MOVAPS.op, 0x29),
         ("movapd", "SSE2", false, P66, 0x28, 0x29),
         ("movdqa", "SSE2", true, P66, 0x6f, 0x7f),
-        ("movdqu", "SSE2", true, F3, 0x6f, 0x7f),
+        (
+            "movdqu",
+            "SSE2",
+            true,
+            MOVDQU_RM.pp,
+            MOVDQU_RM.op,
+            MOVDQU_MR.op,
+        ),
     ] {
         // `vmovdqa` of a zmm register assembles as the qword form.
         let w = if matches!(name, "movupd" | "movapd" | "movdqa" | "movdqu") {
@@ -76,17 +87,17 @@ pub(super) fn moves(r: &mut Rows) {
     r.add(
         "movd",
         VOp::MovScalarInt(4),
-        sse("SSE2", false, (P66, M0F, 0x6e))
+        sse("SSE2", false, code(MOVD_FROM_GPR))
             .wide("AVX512F", W0)
-            .store(0x7e),
+            .store(MOVD_TO_GPR.op),
     );
     r.add(
         "movq",
         VOp::MovScalarInt(8),
-        sse("SSE2", false, (P66, M0F, 0x6e))
+        sse("SSE2", false, code(MOVD_FROM_GPR))
             .wide("AVX512F", W1)
             .w(W1)
-            .store(0x7e)
+            .store(MOVD_TO_GPR.op)
             .then(sse("SSE2", false, (F3, M0F, 0x7e)).wide("AVX512F", W1))
             .then(
                 sse("SSE2", false, (P66, M0F, 0xd6))
@@ -95,13 +106,13 @@ pub(super) fn moves(r: &mut Rows) {
             ),
     );
 
-    for (name, ty, pp) in [("movss", Ty::F32, F3), ("movsd", Ty::F64, F2)] {
+    for (name, ty, p) in [("movss", Ty::F32, Prec::F32), ("movsd", Ty::F64, Prec::F64)] {
         r.add(
             name,
             VOp::MovScalarFloat(ty),
-            sse(precision(ty), false, (pp, M0F, 0x10))
+            sse(precision(ty), false, code(load_scalar(p)))
                 .wide("AVX512F", lane_w(ty))
-                .store(0x11),
+                .store(store_scalar(p).op),
         );
     }
 
@@ -167,7 +178,7 @@ pub(super) fn moves(r: &mut Rows) {
     r.add(
         "pmovmskb",
         VOp::Movmsk(1),
-        sse("SSE2", true, (P66, M0F, 0xd7)),
+        sse("SSE2", true, code(PMOVMSKB)),
     );
 
     r.add("emms", VOp::Nop, legacy("MMX", (Np, M0F, 0x77)).lay(Zo));

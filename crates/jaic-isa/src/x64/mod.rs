@@ -2,6 +2,7 @@
 pub mod block;
 mod describe;
 mod eval;
+mod float;
 mod forms;
 mod general;
 mod insn;
@@ -18,6 +19,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 pub use eval::{Flags, State, flags, run};
+pub use float::*;
 pub use insn::{Address, Insn, Operand};
 pub use int::*;
 pub use row::{Enc, Layout, Map, NO_EXT, Pp, Row, Space, W};

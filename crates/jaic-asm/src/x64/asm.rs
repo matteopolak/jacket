@@ -67,11 +67,13 @@ fn imm_len(enc: Enc, size: Size) -> usize {
     }
 }
 
-/// The mandatory prefix of a scalar float instruction.
-fn sp(p: Prec) -> u8 {
-    match p {
-        Prec::F32 => 0xf3,
-        Prec::F64 => 0xf2,
+/// The byte of a row's mandatory prefix, 0 for none.
+const fn prefix(enc: Enc) -> u8 {
+    match enc.pp {
+        Pp::Np => 0,
+        Pp::P66 => 0x66,
+        Pp::F3 => 0xf3,
+        Pp::F2 => 0xf2,
     }
 }
 
@@ -345,7 +347,22 @@ impl Asm {
         self.buf.put_u8(enc.op);
     }
 
-    /// A `/digit` instruction on a 64-bit `rm`: an indirect call or jump.
+    /// A row of the `0F` map with a mandatory prefix; `w` is `REX.W`.
+    #[inline(always)]
+    fn sse_row(&mut self, enc: Enc, w: bool, reg: u8, rm: Rm<'_>) {
+        debug_assert_eq!(enc.map, Map::M0F);
+        self.sse(prefix(enc), w, enc.op, reg, rm);
+    }
+
+    /// As [`Self::sse_row`] without `REX.W`, the common forms written at once.
+    #[inline(always)]
+    fn float_move(&mut self, enc: Enc, reg: u8, rm: Rm<'_>) {
+        if !self.quick(prefix(enc), false, &[0x0f, enc.op], reg, rm, 0, 0) {
+            self.sse_row(enc, false, reg, rm);
+        }
+    }
+
+    /// A `/digit` instruction on a memory or 64-bit `rm`: an indirect call, jump or x87 move.
     #[inline(always)]
     fn group_rm(&mut self, enc: Enc, rm: Rm<'_>) {
         self.raw(&[], false, &[enc.op], enc.ext, rm, 0, false);
@@ -746,113 +763,69 @@ impl Emit for Asm {
     }
 
     fn fmov_rr(&mut self, _p: Prec, dst: Xmm, src: Xmm) {
-        if self.quick(0, false, &[0x0f, 0x28], dst.0, Rm::Reg(src.0), 0, 0) {
-            return;
-        }
-
-        self.sse(0, false, 0x28, dst.0, Rm::Reg(src.0));
+        self.float_move(isa::MOVAPS, dst.0, Rm::Reg(src.0));
     }
 
     fn fmov_rm(&mut self, p: Prec, dst: Xmm, src: &Mem) {
-        if self.quick(sp(p), false, &[0x0f, 0x10], dst.0, Rm::Mem(src), 0, 0) {
-            return;
-        }
-
-        self.sse(sp(p), false, 0x10, dst.0, Rm::Mem(src));
+        self.float_move(isa::load_scalar(p), dst.0, Rm::Mem(src));
     }
 
     fn fmov_mr(&mut self, p: Prec, dst: &Mem, src: Xmm) {
-        if self.quick(sp(p), false, &[0x0f, 0x11], src.0, Rm::Mem(dst), 0, 0) {
-            return;
-        }
-
-        self.sse(sp(p), false, 0x11, src.0, Rm::Mem(dst));
+        self.float_move(isa::store_scalar(p), src.0, Rm::Mem(dst));
     }
 
     fn farith(&mut self, op: FArith, p: Prec, dst: Xmm, src: Xmm) {
-        let code = match op {
-            FArith::Add => 0x58,
-            FArith::Sub => 0x5c,
-            FArith::Mul => 0x59,
-            FArith::Div => 0x5e,
-            FArith::Sqrt => 0x51,
-        };
-
-        self.sse(sp(p), false, code, dst.0, Rm::Reg(src.0));
+        self.sse_row(op.code(p), false, dst.0, Rm::Reg(src.0));
     }
 
     fn fcmp(&mut self, p: Prec, a: Xmm, b: Xmm) {
-        let pre = if p == Prec::F64 {
-            0x66
-        } else {
-            0
-        };
-
-        self.sse(pre, false, 0x2e, a.0, Rm::Reg(b.0));
+        self.sse_row(isa::compare(p), false, a.0, Rm::Reg(b.0));
     }
 
     fn fbits_to_gpr(&mut self, p: Prec, dst: Gpr, src: Xmm) {
-        self.sse(0x66, p == Prec::F64, 0x7e, src.0, Rm::Reg(dst.0));
+        self.sse_row(isa::MOVD_TO_GPR, p == Prec::F64, src.0, Rm::Reg(dst.0));
     }
 
     fn fbits_from_gpr(&mut self, p: Prec, dst: Xmm, src: Gpr) {
-        self.sse(0x66, p == Prec::F64, 0x6e, dst.0, Rm::Reg(src.0));
+        self.sse_row(isa::MOVD_FROM_GPR, p == Prec::F64, dst.0, Rm::Reg(src.0));
     }
 
     fn cvt_int_to_f(&mut self, int: Size, p: Prec, dst: Xmm, src: Gpr) {
         debug_assert!(matches!(int, Size::B4 | Size::B8));
-        self.sse(sp(p), int == Size::B8, 0x2a, dst.0, Rm::Reg(src.0));
+        self.sse_row(isa::int_to_float(p), int == Size::B8, dst.0, Rm::Reg(src.0));
     }
 
     fn cvt_f_to_int_trunc(&mut self, p: Prec, int: Size, dst: Gpr, src: Xmm) {
         debug_assert!(matches!(int, Size::B4 | Size::B8));
-        self.sse(sp(p), int == Size::B8, 0x2c, dst.0, Rm::Reg(src.0));
+        self.sse_row(isa::float_to_int(p), int == Size::B8, dst.0, Rm::Reg(src.0));
     }
 
     fn cvt_f_to_f(&mut self, from: Prec, dst: Xmm, src: Xmm) {
-        self.sse(sp(from), false, 0x5a, dst.0, Rm::Reg(src.0));
+        self.sse_row(isa::convert(from), false, dst.0, Rm::Reg(src.0));
     }
 
     fn fxor(&mut self, p: Prec, dst: Xmm, src: Xmm) {
-        let pre = if p == Prec::F64 {
-            0x66
-        } else {
-            0
-        };
-
-        self.sse(pre, false, 0x57, dst.0, Rm::Reg(src.0));
+        self.sse_row(isa::xor_bits(p), false, dst.0, Rm::Reg(src.0));
     }
 
     fn fand_m(&mut self, p: Prec, dst: Xmm, mask: &Mem) {
-        let pre = if p == Prec::F64 {
-            0x66
-        } else {
-            0
-        };
-
-        self.sse(pre, false, 0x54, dst.0, Rm::Mem(mask));
+        self.sse_row(isa::and_bits(p), false, dst.0, Rm::Mem(mask));
     }
 
     fn fxor_m(&mut self, p: Prec, dst: Xmm, mask: &Mem) {
-        let pre = if p == Prec::F64 {
-            0x66
-        } else {
-            0
-        };
-
-        self.sse(pre, false, 0x57, dst.0, Rm::Mem(mask));
+        self.sse_row(isa::xor_bits(p), false, dst.0, Rm::Mem(mask));
     }
 
     fn movdqu_rm(&mut self, dst: Xmm, src: &Mem) {
-        self.sse(0xf3, false, 0x6f, dst.0, Rm::Mem(src));
+        self.sse_row(isa::MOVDQU_RM, false, dst.0, Rm::Mem(src));
     }
 
     fn movdqu_mr(&mut self, dst: &Mem, src: Xmm) {
-        self.sse(0xf3, false, 0x7f, src.0, Rm::Mem(dst));
+        self.sse_row(isa::MOVDQU_MR, false, src.0, Rm::Mem(dst));
     }
 
     fn pmovmskb(&mut self, dst: Gpr, src: Xmm) {
-        self.sse(0x66, false, 0xd7, dst.0, Rm::Reg(src.0));
+        self.sse_row(isa::PMOVMSKB, false, dst.0, Rm::Reg(src.0));
     }
 
     fn ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm) {
@@ -1002,11 +975,11 @@ impl Emit for Asm {
     }
 
     fn fld_m80(&mut self, m: &Mem) {
-        self.raw(&[], false, &[0xdb], 5, Rm::Mem(m), 0, false);
+        self.group_rm(isa::FLD_M80, Rm::Mem(m));
     }
 
     fn fstp_m80(&mut self, m: &Mem) {
-        self.raw(&[], false, &[0xdb], 7, Rm::Mem(m), 0, false);
+        self.group_rm(isa::FSTP_M80, Rm::Mem(m));
     }
 
     fn cpuid(&mut self) {

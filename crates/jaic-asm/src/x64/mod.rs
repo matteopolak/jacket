@@ -10,7 +10,7 @@ mod text;
 pub mod block;
 pub mod table;
 pub use asm::Asm;
-pub use jaic_isa::x64::{AluOp as Alu, Cond, ShiftOp as Shift, UnaryOp};
+pub use jaic_isa::x64::{AluOp as Alu, Cond, FArith, ShiftOp as Shift, UnaryOp};
 pub use text::Text;
 
 /// A general register by hardware number: 0 `rax`, 1 `rcx`, 2 `rdx`, 3 `rbx`, 4 `rsp`, 5 `rbp`,
@@ -112,16 +112,6 @@ impl Mem {
             disp,
         }
     }
-}
-
-/// Scalar float arithmetic.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum FArith {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Sqrt,
 }
 
 /// A memory fence.

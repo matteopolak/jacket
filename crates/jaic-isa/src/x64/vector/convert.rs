@@ -1,10 +1,19 @@
 //! Conversions, widening, narrowing and packing.
+use super::super::float::{convert as convert_scalar, float_to_int, int_to_float};
 use super::super::row::Layout::Mr;
 use super::super::row::Map::{M0F, M3A, M38};
+use super::super::row::Pp;
 use super::super::row::Pp::{F2, F3, Np, P66};
 use super::super::row::W::{W0, W1};
 use super::super::sem::{Conv, Cvt, Sat, Ty, VOp};
-use super::{Rows, evex, precision, sse, vex};
+use super::{Rows, code, evex, precision, sse, vex};
+use crate::Prec;
+
+/// The scalar float operands, with their mandatory prefix.
+const SCALARS: [(&str, Ty, Pp, Prec); 2] = [
+    ("ss", Ty::F32, F3, Prec::F32),
+    ("sd", Ty::F64, F2, Prec::F64),
+];
 
 pub(super) fn conversions(r: &mut Rows) {
     // The packed dword conversions of the core set.
@@ -52,12 +61,12 @@ pub(super) fn conversions(r: &mut Rows) {
     r.add(
         "cvtss2sd",
         VOp::Cvt(Conv::ScalarFloat(Ty::F32, Ty::F64)),
-        sse("SSE2", false, (F3, M0F, 0x5a)).wide("AVX512F", W0),
+        sse("SSE2", false, code(convert_scalar(Prec::F32))).wide("AVX512F", W0),
     );
     r.add(
         "cvtsd2ss",
         VOp::Cvt(Conv::ScalarFloat(Ty::F64, Ty::F32)),
-        sse("SSE2", false, (F2, M0F, 0x5a)).wide("AVX512F", W1),
+        sse("SSE2", false, code(convert_scalar(Prec::F64))).wide("AVX512F", W1),
     );
 
     // AVX-512 only.
@@ -210,13 +219,13 @@ pub(super) fn conversions(r: &mut Rows) {
         r.add(name, VOp::Cvt(conv), evex(feature, (pp, M0F, op)).w(w));
     }
 
-    for (suffix, ty, pp) in [("ss", Ty::F32, F3), ("sd", Ty::F64, F2)] {
+    for (suffix, ty, pp, p) in SCALARS {
         let feature = precision(ty);
 
         r.add(
             format!("cvtsi2{suffix}"),
             VOp::Cvt(Conv::GprToScalar(ty, false)),
-            sse(feature, false, (pp, M0F, 0x2a)).wide("AVX512F", W0),
+            sse(feature, false, code(int_to_float(p))).wide("AVX512F", W0),
         );
         r.add(
             format!("cvtusi2{suffix}"),
@@ -224,7 +233,7 @@ pub(super) fn conversions(r: &mut Rows) {
             evex("AVX512F", (pp, M0F, 0x7b)),
         );
 
-        for (stem, truncate, op) in [("cvt", false, 0x2d), ("cvtt", true, 0x2c)] {
+        for (stem, truncate, op) in [("cvt", false, 0x2d), ("cvtt", true, float_to_int(p).op)] {
             r.add(
                 format!("{stem}{suffix}2si"),
                 VOp::Cvt(Conv::ScalarToGpr(ty, truncate, false)),

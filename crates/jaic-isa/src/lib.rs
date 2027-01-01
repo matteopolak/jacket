@@ -17,3 +17,10 @@ mod machine;
 pub mod x64;
 
 pub use machine::{Fault, Memory};
+
+/// Scalar float precision.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Prec {
+    F32,
+    F64,
+}

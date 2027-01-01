@@ -1,18 +1,20 @@
 //! Floating-point arithmetic.
+use super::super::float::{FArith, and_bits, compare, xor_bits};
 use super::super::row::Map::{M0F, M3A, M38};
 use super::super::row::Pp::{Np, P66};
 use super::super::sem::{FmaKind, Lane, Ty, U1, VOp};
 use super::{FLOATS, Rows, evex, lane_w, precision, sse, vex};
+use crate::Prec;
 
 pub(super) fn float_math(r: &mut Rows) {
     for (stem, lane, op) in [
-        ("add", Some(Lane::FAdd), 0x58),
-        ("mul", Some(Lane::FMul), 0x59),
-        ("sub", Some(Lane::FSub), 0x5c),
+        ("add", Some(Lane::FAdd), FArith::Add.opcode()),
+        ("mul", Some(Lane::FMul), FArith::Mul.opcode()),
+        ("sub", Some(Lane::FSub), FArith::Sub.opcode()),
         ("min", Some(Lane::FMin), 0x5d),
-        ("div", Some(Lane::FDiv), 0x5e),
+        ("div", Some(Lane::FDiv), FArith::Div.opcode()),
         ("max", Some(Lane::FMax), 0x5f),
-        ("sqrt", None, 0x51),
+        ("sqrt", None, FArith::Sqrt.opcode()),
     ] {
         for (suffix, ty, scalar, pp) in FLOATS {
             let kind = match lane {
@@ -29,10 +31,10 @@ pub(super) fn float_math(r: &mut Rows) {
     }
 
     for (stem, lane, op) in [
-        ("and", Lane::And, 0x54),
+        ("and", Lane::And, and_bits(Prec::F32).op),
         ("andn", Lane::AndNot, 0x55),
         ("or", Lane::Or, 0x56),
-        ("xor", Lane::Xor, 0x57),
+        ("xor", Lane::Xor, xor_bits(Prec::F32).op),
     ] {
         for (suffix, ty, _, pp) in &FLOATS[..2] {
             r.add(
@@ -60,7 +62,7 @@ pub(super) fn float_math(r: &mut Rows) {
         ("ucomisd", Ty::F64, P66),
     ] {
         let op = if name.starts_with('u') {
-            0x2e
+            compare(Prec::F32).op
         } else {
             0x2f
         };
