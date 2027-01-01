@@ -64,6 +64,25 @@ class PackagesTests(unittest.TestCase):
                 self.assertEqual(pre_push_clippy.packages({file}), ["jacket", "jaic"], file)
 
 
+class FuzzTests(unittest.TestCase):
+    def test_a_crate_the_fuzz_workspace_builds_needs_it_checked(self):
+        self.assertIn("jaic", pre_push_clippy.fuzz_crates())
+        self.assertTrue(pre_push_clippy.needs_fuzz_check({"crates/jaic/src/lib.rs"}, ["jaic"]))
+
+    def test_a_change_to_the_fuzz_workspace_itself_needs_it_checked(self):
+        for file in ("fuzz/harness/src/lib.rs", "fuzz/harness/Cargo.toml", "fuzz/Cargo.lock"):
+            self.assertTrue(pre_push_clippy.needs_fuzz_check({file}, []), file)
+
+    def test_other_changes_leave_it_alone(self):
+        self.assertFalse(pre_push_clippy.needs_fuzz_check({"fuzz/targets.json", "docs/a.md"}, []))
+        self.assertFalse(pre_push_clippy.needs_fuzz_check({"crates/rust-spacing/src/main.rs"}, ["rust-spacing"]))
+
+    def test_a_push_needs_a_stamp_with_the_fuzz_check(self):
+        with mock.patch.object(pre_push_clippy, "packages", return_value=["jaic"]):
+            self.assertEqual(pre_push_clippy.required({"crates/jaic/src/lib.rs"}),
+                             ["jaic", pre_push_clippy.FUZZ_CHECK])
+
+
 class ChangedFilesTests(unittest.TestCase):
     def test_a_rebased_branch_is_compared_with_the_default_branch(self):
         # After a rebase the remote tip is an old base; what `check` linted is the change against main.
@@ -202,6 +221,7 @@ class StampTests(unittest.TestCase):
         with (
             mock.patch.object(pre_push_clippy, "changed_files", return_value={"f"}),
             mock.patch.object(pre_push_clippy, "packages", return_value=["jaic", "jacket"]),
+            mock.patch.object(pre_push_clippy, "needs_fuzz_check", return_value=False),
             mock.patch.object(pre_push_clippy, "tree_of", return_value="T"),
         ):
             self.assertEqual(pre_push_clippy.unlinted([line], {}), [("abc", ["jaic", "jacket"])])

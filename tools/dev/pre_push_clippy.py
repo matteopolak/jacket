@@ -4,7 +4,9 @@
 `check` runs CI's lint (`cargo clippy --all-targets --locked -- -D warnings`) on the workspace
 packages whose files differ between HEAD and the default branch (`jaic` for Windows and macOS too), and `jacket test` on the stdlib
 modules whose sources changed (the stdlib runtime tests are not part of
-`cargo nextest`, so CI would be the first to run them), then records that HEAD's tree passed.
+`cargo nextest`, so CI would be the first to run them), and `cargo check` on the `fuzz/` workspace
+when a crate it builds changed (no build of the main workspace compiles it), then records that
+HEAD's tree passed.
 Only those modules' own tests run: finding every test a change can reach (`--changed`) compiles
 every root with the debug compiler, minutes where the modules take seconds, and CI runs the rest. Run it before pushing: a cold build takes minutes, and git holds the SSH connection to the
 remote while its pre-push hook runs, so a slow lint there gets the connection closed.
@@ -22,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
@@ -41,6 +44,8 @@ X86_TARGET = "x86_64-apple-darwin"
 OTHER_SYSTEMS = {"Windows": "x86_64-pc-windows-msvc", "Darwin": "aarch64-apple-darwin"}
 # The stamp's name for "the stdlib tests the change can affect passed", beside the package names.
 STDLIB_TESTS = "stdlib-tests"
+# The stamp's name for "the `fuzz/` workspace still compiles".
+FUZZ_CHECK = "fuzz-check"
 # The stdlib files whose module's tests `check` runs: sources, which hold the golden outputs.
 STDLIB_SUFFIXES = (".jai",)
 KEPT_STAMPS = 20
@@ -129,9 +134,25 @@ def stdlib_roots(files: list[str]) -> list[str]:
     return sorted(roots)
 
 
+def fuzz_crates() -> set[str]:
+    """The packages of this repository the `fuzz/` workspace builds: those its lock file has no source
+    for."""
+    lock = tomllib.loads((ROOT / "fuzz/Cargo.lock").read_text(encoding="utf-8"))
+    return {p["name"] for p in lock["package"] if "source" not in p}
+
+
+def needs_fuzz_check(files: set[str], selected: list[str]) -> bool:
+    """Whether `files`, which belong to the packages `selected`, can stop `fuzz/` compiling."""
+    own = any(f.startswith("fuzz/") and f.endswith((".rs", "Cargo.toml", "Cargo.lock")) for f in files)
+    return own or not fuzz_crates().isdisjoint(selected)
+
+
 def required(files: set[str]) -> list[str]:
-    """What a passing `check` must have covered for `files`: the packages to lint and STDLIB_TESTS."""
-    return packages(files) + ([STDLIB_TESTS] if stdlib_files(files) else [])
+    """What a passing `check` must have covered for `files`: the packages to lint, FUZZ_CHECK and
+    STDLIB_TESTS."""
+    selected = packages(files)
+    return (selected + ([FUZZ_CHECK] if needs_fuzz_check(files, selected) else [])
+            + ([STDLIB_TESTS] if stdlib_files(files) else []))
 
 
 def unlinted(lines: list[str], stamps: dict[str, set[str]]) -> list[tuple[str, list[str]]]:
@@ -247,6 +268,16 @@ def lint_other_systems(selected: list[str]) -> int:
     return result.returncode
 
 
+def fuzz_check() -> int:
+    """`cargo check` of the `fuzz/` workspace, which has its own lock file."""
+    print("pre-push: cargo check fuzz/", file=sys.stderr)
+    result = subprocess.run(["cargo", "check", "--all-targets", "--locked", "--message-format", "short",
+                             "--manifest-path", str(ROOT / "fuzz/Cargo.toml")], cwd=ROOT)
+    if result.returncode:
+        print("pre-push: fuzz/ does not compile; fix it or push with --no-verify", file=sys.stderr)
+    return result.returncode
+
+
 def format_check(files: set[str]) -> int:
     """`cargo fmt --check` and `rust-spacing --check` when `files` hold Rust or the rustfmt config."""
     if not any(f.endswith(".rs") or f == "rustfmt.toml" for f in files):
@@ -293,7 +324,8 @@ def check() -> int:
     files = changed_files([f"HEAD {head} HEAD {ZERO}"])
     selected = packages(files)
     stdlib = stdlib_files(files)
-    if not selected and not stdlib:
+    covered = required(files)
+    if not covered:
         print("pre-push: no Rust or stdlib changes to check", file=sys.stderr)
         return 0
     dirty = dirty_rust() or bool(git("status", "--porcelain", "--", "stdlib").strip())
@@ -303,10 +335,12 @@ def check() -> int:
         code = lock_check(files) or format_check(files)
         if code == 0 and selected:
             code = clippy(selected)
+        if code == 0 and FUZZ_CHECK in covered:
+            code = fuzz_check()
         if code == 0 and stdlib:
             code = stdlib_tests(stdlib)
     if code == 0 and not dirty:
-        write_stamp(stamp_file(), tree_of("HEAD"), selected + ([STDLIB_TESTS] if stdlib else []))
+        write_stamp(stamp_file(), tree_of("HEAD"), covered)
     return code
 
 
