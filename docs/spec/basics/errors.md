@@ -98,7 +98,7 @@ A reference to a foreign procedure that no library defines is a link error. When
 
 ## Extensions
 
-[Error and warning extensions](../extensions/errors-extensions.md): more warnings.
+[Error and warning extensions](../extensions/errors-extensions.md): more errors and warnings.
 
 [1]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:36:23
 [2]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:36:28

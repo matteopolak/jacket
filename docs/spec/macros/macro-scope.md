@@ -52,6 +52,10 @@ Without an export, a declaration in a nested macro cannot be seen from the proce
 
 A backticked declaration such as `it_index` stays exported when it is written several blocks deep inside the macro. A `for` loop may give the exported `it` and `it_index` new names. Names that should be reachable from outside a macro are written with a backtick, and an export cannot be sent past the immediate caller.[22][23][24]
 
+## Extensions
+
+[Error and warning extensions](../extensions/errors-extensions.md): what is rejected in a macro used in a struct body.
+
 [1]: @jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs 1:55:09
 [2]: @jblow-stream-2019-10-01-compiler-demo-macros-iteration 2:10:46
 [3]: @lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation 0:27:55

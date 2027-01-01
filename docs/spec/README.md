@@ -130,4 +130,4 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 - [Target extensions](extensions/targets-extensions.md): Targets named by LLVM triple, and 32-bit WebAssembly.
 - [Build system extensions](extensions/build-system-extensions.md): How `jaic` picks a code generator, and its command-line options.
 - [Metaprogram extensions](extensions/metaprogram-extensions.md): How `jaic` starts a build, runs plugins, orders its messages, treats unknown `#compiler` procedures and debugs compile-time code.
-- [Error and warning extensions](extensions/errors-extensions.md): The warnings `jaic` adds to those of the language.
+- [Error and warning extensions](extensions/errors-extensions.md): The errors and warnings `jaic` adds to those of the language.
