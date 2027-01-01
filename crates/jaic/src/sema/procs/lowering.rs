@@ -725,6 +725,8 @@ impl Compiler {
             }
         }
 
+        self.note_parameters(&f, scope, &header);
+
         // Parameters and named results live in an outer scope; the body may shadow them.
         let body_scope = self.new_block_scope(scope, body.span);
 

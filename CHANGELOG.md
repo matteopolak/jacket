@@ -86,6 +86,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A struct declared inside a struct or body keeps its name in a metaprogram's messages.
 - Metaprograms see the names and types of local procedures and of `code_of` headers.
 - Metaprograms see the types of struct members, their constants and loop variables.
+- A backticked name in a macro reports the caller's parameter it means, not the macro's variable.
 - `num_items_waiting_to_typecheck` counts what still waits, and a declaration that waited is reported.
 - An argument every overload rejects for the same parameter type is named, with both types.
 

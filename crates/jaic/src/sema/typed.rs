@@ -400,6 +400,50 @@ impl Compiler {
         }
     }
 
+    /// Records the entity each parameter and named return of `header` is in `scope`, if anything
+    /// reads it: parameters by their position, then returns by theirs after the last parameter.
+    pub(in crate::sema) fn note_parameters(
+        &mut self,
+        f: &FnCtx,
+        scope: ScopeId,
+        header: &crate::ast::ProcHeader,
+    ) {
+        if !self.typed_wanted(f.expression_code) {
+            return;
+        }
+
+        let params = header.params.iter().map(|param| param.name);
+        let returns = header.returns.iter().map(|result| result.name);
+
+        for (index, name) in params.chain(returns).enumerate() {
+            let Some(name) = name else {
+                continue;
+            };
+
+            // A return named like a parameter makes no variable of its own.
+            if index >= header.params.len()
+                && header
+                    .params
+                    .iter()
+                    .any(|param| param.name.is_some_and(|param| param.name == name.name))
+            {
+                continue;
+            }
+
+            let found = self
+                .scope_names(scope, name.name)
+                .and_then(|ids| ids.first().copied());
+
+            if let Some(id) = found
+                && let crate::sema::scope::EntityKind::Local {
+                    ty, ..
+                } = self.entity(id).kind
+            {
+                self.note_declared(f, scope, (header.id, index), ty, Some(id));
+            }
+        }
+    }
+
     /// Records the type of a declaration of a file, a module or a struct (`index`th name of
     /// `decl`, declared in `scope`), if anything reads it.
     pub(in crate::sema) fn note_declaration_type(

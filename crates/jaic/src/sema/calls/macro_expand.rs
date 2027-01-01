@@ -757,6 +757,7 @@ impl Compiler {
         let saved_backtick = f.backtick_scope.take();
         let previous_lifetime_site = f.lifetime_enter_site(Some(span));
         let result = self.checking_at(f, expansion, |compiler, f| {
+            compiler.note_parameters(f, mscope, &header);
             compiler.check_block_stmts(f, body_scope, &body.stmts)
         });
 

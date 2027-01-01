@@ -144,6 +144,8 @@ impl Exporter<'_> {
             c.meta.export.expanding.push(written);
         }
 
+        self.note_parameter_records(expansion, lit.header.id, &decls);
+
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
 
         if let Some(c) = self.c.as_deref_mut() {
@@ -158,6 +160,28 @@ impl Exporter<'_> {
         self.locals.truncate(locals);
         self.code_args.truncate(bound);
         block
+    }
+
+    /// Notes that `records`, the declarations of a header's parameters and then of its returns,
+    /// declare the variables checking made for them in the frame `place`.
+    fn note_parameter_records(
+        &mut self,
+        place: Option<Place>,
+        header: ast::AstId,
+        records: &[i64],
+    ) {
+        let Some(place) = place else {
+            return;
+        };
+
+        for (index, &record) in records.iter().enumerate() {
+            let declared = self
+                .c
+                .as_deref()
+                .and_then(|c| c.meta.typed.declared(place, header, index));
+
+            self.note_declaration(declared, record);
+        }
     }
 
     /// A `Code_Procedure_Body` record for `body`, belonging to header record `header_id`.
@@ -179,6 +203,14 @@ impl Exporter<'_> {
 
                 self.locals.push((name, declaration));
             }
+        }
+
+        if let Some(proc) = proc
+            && let Some(id) = self.c.as_deref().map(|c| c.proc(proc).lit.header.id)
+        {
+            let place = Some(Place::root(Unit::Body(proc)));
+
+            self.note_parameter_records(place, id, parameters);
         }
 
         let previous = std::mem::replace(&mut self.procedure, proc);

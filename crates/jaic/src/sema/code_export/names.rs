@@ -67,19 +67,7 @@ impl Exporter<'_> {
                 owner,
                 name,
             } => self.field_declaration(owner, name),
-            Target::Entity(id) => {
-                // A parameter is declared by the header being exported, not where its entity is.
-                let c = self.c.as_deref()?;
-
-                if matches!(c.entity(id).kind, EntityKind::Local { .. })
-                    && !c.meta.export.resolved_decls.contains_key(&id)
-                    && let Some(&(_, decl)) = self.locals.iter().rev().find(|(n, _)| *n == name)
-                {
-                    return Some(decl);
-                }
-
-                self.entity_declaration(name, id)
-            }
+            Target::Entity(id) => self.entity_declaration(name, id),
         }
     }
 
