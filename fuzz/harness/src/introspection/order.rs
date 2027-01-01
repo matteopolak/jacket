@@ -8,7 +8,7 @@ use jaic::records::{FieldRef, Item, Records};
 
 use super::check::{Differences, listing};
 use super::export::{Export, Files};
-use super::tree::{child, refs, tag, text, type_name};
+use super::tree::{child, int, refs, tag, text, type_name};
 
 /// Fields that differ with where a node is written, or point back up or elsewhere.
 const LEFT_OUT: &[&str] = &[
@@ -94,6 +94,14 @@ fn items(export: &Export) -> BTreeMap<String, Vec<String>> {
                 "Code_Procedure_Body" => child(records, node, "header"),
                 _ => node,
             };
+            // A polymorph's own body is not checked: only its instances, among the bodies, say
+            // anything.
+            let value = child(records, node, "expression");
+
+            if list == "declarations" && int(records, value, "procedure_flags") & 0x4 != 0 {
+                continue;
+            }
+
             let mut key = format!("{list} {}", text(records, named, "name"));
 
             // Instances of one polymorph differ in their argument types.
@@ -134,7 +142,7 @@ fn first_difference(a: &str, b: &str) -> String {
 
     format!(
         "{}\n  here `{}`, there `{}`",
-        lines[from..at].join("\n"),
+        lines[from.saturating_sub(30)..at].join("\n"),
         lines.get(at).unwrap_or(&"<end>"),
         other.get(at).unwrap_or(&"<end>")
     )
