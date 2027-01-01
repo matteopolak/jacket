@@ -1,0 +1,592 @@
+//! Comparing what the compiler exports for a generated program with what the generator wrote and
+//! with what the program prints when it runs.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+use jaic::records::{FieldRef, Records};
+
+use super::export::{Export, Files};
+use super::generate::Program;
+use super::model::{Expect, Id, Part, Tree, WRITTEN_FLAGS};
+use super::tree::{child, int, refs, tag, text, type_name};
+
+/// One difference: what it is about, and the node and both answers.
+#[derive(Clone, Debug)]
+pub struct Difference {
+    /// `Code_X.field`, or the name of a whole-tree rule.
+    pub kind: String,
+    pub detail: String,
+}
+
+/// The differences a program shows, one of each kind.
+#[derive(Default, Debug)]
+pub struct Differences {
+    pub found: BTreeMap<String, String>,
+}
+
+impl Differences {
+    fn add(&mut self, kind: impl Into<String>, detail: impl FnOnce() -> String) {
+        self.found.entry(kind.into()).or_insert_with(detail);
+    }
+}
+
+/// Fields every node has, checked apart from the others, and back references.
+const NOT_PLAIN: &[&str] = &[
+    "kind",
+    "l0",
+    "c0",
+    "l1",
+    "c1",
+    "enclosing_load",
+    "serial",
+    "type",
+    "node_flags",
+    "parent",
+    "belongs_to_struct",
+    "owning_statement",
+    "header",
+    "constants_block",
+];
+
+/// Bits of a field that the source text decides; the others are the compiler's own.
+fn mask(tag: &str, field: &str) -> i64 {
+    match (tag, field) {
+        ("Code_Literal", "value_flags") => 0xE7,
+        ("Code_Declaration", "flags") => 0x18_000F,
+        _ => -1,
+    }
+}
+
+struct Checker<'a> {
+    export: &'a Export,
+    tree: &'a Tree,
+    program: &'a str,
+    out: Differences,
+    seen: BTreeSet<Id>,
+    /// Type of `T` in the body being compared, when it is an instance.
+    subst: Option<String>,
+    /// Call site number to the procedures and argument types exported for it.
+    calls: BTreeMap<i64, BTreeSet<String>>,
+    /// Traced declaration to the types exported for it.
+    types: BTreeMap<Id, BTreeSet<String>>,
+    /// Procedure number by where its body's block starts.
+    bodies: BTreeMap<(i64, i64), usize>,
+    /// Traced declarations.
+    traced: BTreeSet<Id>,
+}
+
+impl Checker<'_> {
+    fn records(&self) -> &Records {
+        &self.export.records
+    }
+
+    fn start(&self, id: i64) -> (i64, i64) {
+        (int(self.records(), id, "l0"), int(self.records(), id, "c0"))
+    }
+
+    fn describe(&self, node: Id) -> String {
+        let text = self.tree.text(node);
+        let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let short: String = text.chars().take(60).collect();
+
+        match self.tree.nodes[node].span {
+            Some(span) => format!(
+                "`{short}` at {}:{}-{}:{}",
+                span.l0, span.c0, span.l1, span.c1
+            ),
+            None => format!("`{short}`"),
+        }
+    }
+
+    fn differ(
+        &mut self,
+        node: Id,
+        what: &str,
+        expected: impl std::fmt::Display,
+        got: impl std::fmt::Display,
+    ) {
+        let kind = self.kind(node, what);
+        let at = self.describe(node);
+        let program = self.program;
+        self.out.add(kind.clone(), || {
+            format!("{kind} of {at}: expected {expected}, the compiler reports {got}\n{program}")
+        });
+    }
+
+    /// What a difference is about; code that never runs is kept apart.
+    fn kind(&self, node: Id, what: &str) -> String {
+        let node = &self.tree.nodes[node];
+        let dead = if node.dead {
+            " under a constant condition"
+        } else {
+            ""
+        };
+        format!("{}.{what}{dead}", node.tag)
+    }
+
+    /// A record as a short answer in a message.
+    fn show(&self, id: i64) -> String {
+        if id == 0 {
+            return "null".into();
+        }
+
+        let (l0, c0) = self.start(id);
+        let name = text(self.records(), id, "name");
+        format!(
+            "{} {name:?} at {l0}:{c0}-{}:{}",
+            tag(self.records(), id),
+            int(self.records(), id, "l1"),
+            int(self.records(), id, "c1")
+        )
+    }
+
+    fn compare(&mut self, node: Id, actual: i64) {
+        let expected = &self.tree.nodes[node];
+
+        if actual == 0 {
+            let tag = expected.tag;
+            self.differ(node, "missing", tag, "null");
+            self.skip(node);
+            return;
+        }
+
+        let got_tag = tag(self.records(), actual);
+
+        if got_tag != expected.tag {
+            let tag = expected.tag;
+            self.differ(node, "tag", tag, got_tag);
+            self.skip(node);
+            return;
+        }
+
+        self.seen.insert(node);
+
+        if let Some(span) = expected.span {
+            let got = (
+                self.start(actual),
+                (
+                    int(self.records(), actual, "l1"),
+                    int(self.records(), actual, "c1"),
+                ),
+            );
+
+            if got != ((span.l0, span.c0), (span.l1, span.c1)) {
+                let ((a, b), (c, d)) = got;
+                self.differ(
+                    node,
+                    "position",
+                    format!("{}:{}-{}:{}", span.l0, span.c0, span.l1, span.c1),
+                    format!("{a}:{b}-{c}:{d}"),
+                );
+            }
+        }
+
+        if expected.opaque {
+            return;
+        }
+
+        let got_type = child(self.records(), actual, "type");
+        let got_type = (got_type != 0).then(|| type_name(self.records(), got_type));
+
+        if self.traced.contains(&node)
+            && let Some(ty) = &got_type
+        {
+            self.types.entry(node).or_default().insert(ty.clone());
+        }
+
+        let wanted_type = match expected.ty.as_deref() {
+            Some("$T") => self.subst.clone(),
+            other => other.map(str::to_string),
+        };
+
+        if let Some(wanted) = wanted_type {
+            let got = got_type.unwrap_or_else(|| "no type".into());
+
+            if got != wanted {
+                let what = if got == "no type" {
+                    "untyped"
+                } else {
+                    "type"
+                };
+                self.differ(node, what, wanted, got);
+            }
+        }
+
+        if expected.tag != "Code_Argument" {
+            let flags = int(self.records(), actual, "node_flags") & WRITTEN_FLAGS;
+
+            if flags != expected.flags {
+                let wanted = expected.flags;
+                self.differ(node, "node_flags", wanted, flags);
+            }
+        }
+
+        let tree = self.tree;
+
+        for (field, expect) in &tree.nodes[node].fields {
+            self.compare_field(node, actual, field, expect);
+        }
+
+        let Some(record) = self.export.records.get(actual) else {
+            return;
+        };
+        let mut unexpected = Vec::new();
+
+        for slot in 0..record.slot_count() {
+            let name = record.slot_name(slot).as_str();
+
+            if name.starts_with("__") || NOT_PLAIN.contains(&name) {
+                continue;
+            }
+
+            if tree.nodes[node].fields.iter().any(|(f, _)| *f == name) {
+                continue;
+            }
+
+            let mask = mask(tree.nodes[node].tag, name);
+            let set = match record.slot_value(slot) {
+                FieldRef::Int(v) => (v & mask != 0).then(|| v.to_string()),
+                FieldRef::Str(s) => {
+                    (!s.is_empty()).then(|| format!("{:?}", String::from_utf8_lossy(s)))
+                }
+                FieldRef::Ref(id) => (id != 0).then(|| self.show(id)),
+                FieldRef::List(list) => (!list.is_empty()).then(|| format!("{} items", list.len())),
+            };
+
+            if let Some(value) = set {
+                unexpected.push((name, value));
+            }
+        }
+
+        for (name, value) in unexpected {
+            self.differ(node, name, "nothing", value);
+        }
+
+        if tree.nodes[node].tag == "Code_Procedure_Call" {
+            self.record_call(actual);
+        }
+    }
+
+    fn compare_field(&mut self, node: Id, actual: i64, field: &str, expect: &Expect) {
+        let tree = self.tree;
+        let records = &self.export.records;
+
+        match expect {
+            Expect::Int(wanted) => {
+                let mask = mask(tree.nodes[node].tag, field);
+                let got = int(records, actual, field) & mask;
+
+                if got != *wanted & mask {
+                    self.differ(node, field, wanted, got);
+                }
+            }
+            Expect::Str(wanted) => {
+                let got = text(records, actual, field);
+
+                if got != wanted {
+                    let (wanted, got) = (format!("{wanted:?}"), format!("{got:?}"));
+                    self.differ(node, field, wanted, got);
+                }
+            }
+            Expect::Node(wanted) => {
+                let got = child(records, actual, field);
+                self.compare(*wanted, got);
+            }
+            Expect::Nodes(wanted) => {
+                let got = match records.field(actual, field) {
+                    Some(FieldRef::List(list)) => list
+                        .iter()
+                        .map(|item| match item {
+                            jaic::records::Item::Ref(id) => id,
+                            _ => 0,
+                        })
+                        .collect(),
+                    _ => Vec::new(),
+                };
+
+                if got.len() != wanted.len() {
+                    let shown: Vec<String> = got.iter().map(|&id| self.show(id)).collect();
+                    let sources: Vec<String> = wanted.iter().map(|&n| self.describe(n)).collect();
+                    self.differ(
+                        node,
+                        field,
+                        format!("{} items {sources:?}", wanted.len()),
+                        format!("{} items {shown:?}", got.len()),
+                    );
+
+                    // Already reported: its elements are not also missing.
+                    for &item in wanted {
+                        self.skip(item);
+                    }
+
+                    return;
+                }
+
+                for (&wanted, got) in wanted.iter().zip(got) {
+                    self.compare(wanted, got);
+                }
+            }
+            Expect::Same(wanted) => {
+                let got = child(records, actual, field);
+                let wanted_node = &tree.nodes[*wanted];
+                let same = got != 0
+                    && tag(records, got) == wanted_node.tag
+                    && wanted_node.span.is_none_or(|span| {
+                        // Where it ends: a wrong start is reported where the node is compared.
+                        (int(records, got, "l1"), int(records, got, "c1")) == (span.l1, span.c1)
+                    });
+
+                if !same {
+                    let (wanted, got) = (self.describe(*wanted), self.show(got));
+                    self.differ(node, field, wanted, got);
+                }
+            }
+            Expect::Decl(wanted) => {
+                let got = child(records, actual, field);
+                let decl = &tree.nodes[*wanted];
+                let same = got != 0
+                    && text(records, got, "name") == decl.name
+                    && decl
+                        .span
+                        .is_none_or(|span| self.start(got) == (span.l0, span.c0));
+
+                if !same {
+                    let (wanted, got) = (self.describe(*wanted), self.show(got));
+                    self.differ(node, field, format!("the declaration {wanted}"), got);
+                }
+            }
+            Expect::Tag(wanted) => {
+                let got = child(records, actual, field);
+
+                if got == 0 || tag(records, got) != *wanted {
+                    let got = self.show(got);
+                    self.differ(node, field, wanted, got);
+                }
+            }
+            Expect::Skip => {}
+        }
+    }
+
+    /// What the export says a numbered call reaches.
+    fn record_call(&mut self, actual: i64) {
+        let records = &self.export.records;
+        let arguments = refs(records, actual, "arguments_sorted");
+        let Some(&site) = arguments.first() else {
+            return;
+        };
+        let site = int(records, site, "_s64");
+        let header = child(records, actual, "resolved_procedure_expression");
+
+        if header == 0 {
+            return;
+        }
+
+        let block = child(records, child(records, header, "body_or_null"), "block");
+        let procedure = self
+            .bodies
+            .get(&self.start(block))
+            .map_or_else(|| self.show(header), ToString::to_string);
+        let mut reached = procedure;
+
+        for &argument in refs(records, header, "arguments").iter().skip(1) {
+            let _ = write!(
+                reached,
+                " {}",
+                type_name(records, child(records, argument, "type"))
+            );
+        }
+
+        self.calls.entry(site).or_default().insert(reached);
+    }
+
+    /// Compare every top-level declaration and every procedure body.
+    fn program(&mut self, program: &Program, stdout: &str) {
+        let export = self.export;
+
+        for &(uid, _, body) in &program.procs {
+            let span = self.tree.nodes[body].span.expect("a body is written");
+            self.bodies.insert((span.l0, span.c0), uid);
+        }
+
+        let declarations = export.own("declarations");
+
+        for &node in &program.top {
+            let span = self.tree.nodes[node]
+                .span
+                .expect("a declaration is written");
+            let found = declarations
+                .iter()
+                .copied()
+                .find(|&id| self.start(id) == (span.l0, span.c0));
+
+            match found {
+                Some(id) => self.compare(node, id),
+                None => {
+                    self.differ(node, "unlisted", "a typechecked declaration", "none");
+                    self.skip(node);
+                }
+            }
+        }
+
+        let bodies = export.own("procedure_bodies");
+
+        for &(uid, header, body) in &program.procs {
+            let span = self.tree.nodes[body].span.expect("a body is written");
+            let found: Vec<i64> = bodies
+                .iter()
+                .copied()
+                .filter(|&id| self.start(child(&export.records, id, "block")) == (span.l0, span.c0))
+                .collect();
+
+            let polymorphic = self.tree.nodes[header].fields.iter().any(|(field, expect)| {
+                *field == "arguments"
+                    && matches!(expect, Expect::Nodes(a) if a.iter().any(|&n| self.tree.nodes[n].ty.as_deref() == Some("$T")))
+            });
+
+            if found.is_empty() {
+                if polymorphic && !stdout.contains(&format!("E {uid} ")) {
+                    // Never instantiated, so there is no body to compare.
+                    self.skip(body);
+                } else {
+                    self.differ(body, "unlisted", "a typechecked body", "none");
+                }
+            }
+
+            for id in found {
+                if polymorphic {
+                    let instance = child(&export.records, id, "header");
+                    let argument = refs(&export.records, instance, "arguments")
+                        .get(1)
+                        .copied()
+                        .unwrap_or(0);
+                    let ty = child(&export.records, argument, "type");
+                    self.subst = (ty != 0).then(|| type_name(&export.records, ty));
+                }
+
+                let block = child(&export.records, id, "block");
+                self.compare(body, block);
+                self.subst = None;
+            }
+        }
+    }
+
+    /// Compare with what the program printed.
+    fn run(&mut self, program: &Program, stdout: &str) {
+        let mut ran: BTreeMap<i64, BTreeSet<String>> = BTreeMap::new();
+
+        for line in stdout.lines() {
+            let mut words = line.splitn(3, ' ');
+            let (Some(what), Some(number), Some(rest)) = (words.next(), words.next(), words.next())
+            else {
+                continue;
+            };
+
+            if what == "E" {
+                // `E <procedure> <site> <types>`, with `number` the procedure.
+                let (site, types) = rest.split_once(' ').unwrap_or((rest, ""));
+                let reached = format!("{number} {types}").trim_end().to_string();
+
+                if let Ok(site) = site.parse() {
+                    ran.entry(site).or_default().insert(reached);
+                }
+            } else if what == "T" {
+                let Some(&(_, node)) = number
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|n| program.traces.get(n))
+                else {
+                    continue;
+                };
+
+                for got in self.types.get(&node).cloned().unwrap_or_default() {
+                    let generic = self.tree.nodes[node].ty.as_deref() == Some("$T");
+
+                    if got != rest && !generic {
+                        self.differ(node, "type_of", rest, got);
+                    }
+                }
+            }
+        }
+
+        for (site, reached) in ran {
+            let exported = self.calls.get(&site).cloned().unwrap_or_default();
+
+            if !reached.is_subset(&exported) {
+                let program = self.program;
+                self.out.add("Code_Procedure_Call.runs", || {
+                    format!(
+                        "the call numbered {site} runs {reached:?} (procedure and argument types), \
+                         the export says {exported:?}\n{program}"
+                    )
+                });
+            }
+        }
+    }
+
+    /// Count `node` and what it holds as reported.
+    fn skip(&mut self, node: Id) {
+        self.seen.insert(node);
+
+        for part in &self.tree.nodes[node].parts {
+            if let Part::Node(child) = part {
+                self.skip(*child);
+            }
+        }
+    }
+
+    /// Every node written is reported somewhere.
+    fn unreported(&mut self) {
+        for id in 0..self.tree.nodes.len() {
+            let node = &self.tree.nodes[id];
+
+            if node.span.is_none() || self.seen.contains(&id) {
+                continue;
+            }
+
+            // Text written again for `type_of` is not a node of its own.
+            let kind = self.kind(id, "unreported");
+            let at = self.describe(id);
+            let program = self.program;
+            self.out.add(kind.clone(), || {
+                format!("{kind}: {at} is nowhere in the exported tree\n{program}")
+            });
+        }
+    }
+}
+
+/// The text of the program, for a message.
+pub fn listing(files: &Files) -> String {
+    let mut out = String::new();
+
+    for (name, text) in files {
+        let _ = writeln!(out, "--- {name}");
+
+        for (number, line) in text.lines().enumerate() {
+            let _ = writeln!(out, "{:3}  {line}", number + 1);
+        }
+    }
+
+    out
+}
+
+/// Compare the export of a generated program, and its run, with the tree the generator wrote.
+pub fn compare(program: &Program, export: &Export, stdout: &str, listing: &str) -> Differences {
+    let mut checker = Checker {
+        export,
+        tree: &program.tree,
+        program: listing,
+        out: Differences::default(),
+        seen: BTreeSet::new(),
+        subst: None,
+        calls: BTreeMap::new(),
+        types: BTreeMap::new(),
+        bodies: BTreeMap::new(),
+        traced: program.traces.iter().map(|&(_, node)| node).collect(),
+    };
+
+    checker.program(program, stdout);
+    checker.run(program, stdout);
+    checker.unreported();
+    checker.out
+}
