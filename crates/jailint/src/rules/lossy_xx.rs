@@ -43,6 +43,7 @@ impl Rule for LossyXx {
             ty: None,
             value,
             flags,
+            form: _,
         } = &e.kind
         else {
             return;

@@ -47,6 +47,7 @@ impl Rule for RedundantCast {
                     ty: Some(t),
                     value,
                     flags,
+                    form: _,
                 } = &e.kind
                     && *flags == jaic::ast::CastFlags::default()
                     && let Some(c) = cx.compiler.cast_fact(e.span)
@@ -66,6 +67,7 @@ impl Rule for RedundantCast {
                         ty: None,
                         value,
                         flags,
+                        form: _,
                     } = &v.kind
                     && *flags == jaic::ast::CastFlags::default()
                     && let Some(c) = cx.compiler.cast_fact(v.span)

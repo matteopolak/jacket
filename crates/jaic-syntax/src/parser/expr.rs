@@ -263,6 +263,7 @@ impl Parser<'_> {
                     ty: Some(Box::new(ty)),
                     value: Box::new(value),
                     flags,
+                    form: crate::ast::CastForm::Call,
                 },
                 span,
             );
@@ -279,6 +280,7 @@ impl Parser<'_> {
                 ty: Some(Box::new(ty)),
                 value: Box::new(value),
                 flags,
+                form: crate::ast::CastForm::Prefix,
             },
             span,
         ))
@@ -305,6 +307,7 @@ impl Parser<'_> {
                 ty: None,
                 value: Box::new(value),
                 flags,
+                form: crate::ast::CastForm::Prefix,
             },
             span,
         ))
@@ -440,6 +443,7 @@ impl Parser<'_> {
                         ty: Some(Box::new(ty)),
                         value: Box::new(expr),
                         flags,
+                        form: crate::ast::CastForm::Postfix,
                     };
 
                     expr = mk(kind, start.to(end));

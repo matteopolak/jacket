@@ -258,7 +258,7 @@ impl Exporter<'_> {
         &mut self,
         ty: Option<&ast::Expr>,
         value: &ast::Expr,
-        flags: ast::CastFlags,
+        (flags, form): (ast::CastFlags, ast::CastForm),
         span: crate::source::Span,
     ) -> Record {
         let target = ty.map_or(0, |t| self.type_inst(t));
@@ -266,7 +266,12 @@ impl Exporter<'_> {
         let cast_flags = (i64::from(ty.is_none()) * cast::IS_AUTO)
             | (i64::from(flags.no_check) * cast::NO_BOUNDS_CHECK)
             | (i64::from(flags.truncate) * cast::TRUNCATE)
-            | (i64::from(flags.force) * cast::FORCE);
+            | (i64::from(flags.force) * cast::FORCE)
+            | match form {
+                ast::CastForm::Prefix => 0,
+                ast::CastForm::Call => cast::HAS_FUNCTION_SYNTAX,
+                ast::CastForm::Postfix => cast::HAS_POSTFIX_SYNTAX,
+            };
         let mut rec = self.node(RecordTag::CodeCast, node::CAST, span);
 
         rec.ptr("target_type", target)
@@ -439,7 +444,8 @@ impl Exporter<'_> {
                 ty,
                 value,
                 flags,
-            } => self.cast_record(ty.as_deref(), value, *flags, span),
+                form,
+            } => self.cast_record(ty.as_deref(), value, (*flags, *form), span),
             E::Ifx {
                 cond,
                 then_value,

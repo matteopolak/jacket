@@ -62,6 +62,8 @@ pub(super) mod cast_flags {
     pub(crate) const NO_BOUNDS_CHECK: i64 = 0x8;
     pub(crate) const TRUNCATE: i64 = 0x10;
     pub(crate) const FORCE: i64 = 0x80;
+    pub(crate) const HAS_FUNCTION_SYNTAX: i64 = 0x800;
+    pub(crate) const HAS_POSTFIX_SYNTAX: i64 = 0x1000;
 }
 
 /// `Code_If.if_flags`.

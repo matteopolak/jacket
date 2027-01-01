@@ -4,8 +4,9 @@ use std::sync::Arc;
 use super::{Convert, R, quote_bytes};
 use crate::{
     ast::{
-        self, ArraySize, BinOp, CallHint, CastFlags, CodeBody, DirectiveKind, Expr, ExprKind,
-        Int128, ScopeValue, TypeModifier, UnOp, UnknownDirective, relocate::PLACEHOLDER_FILE,
+        self, ArraySize, BinOp, CallHint, CastFlags, CastForm, CodeBody, DirectiveKind, Expr,
+        ExprKind, Int128, ScopeValue, TypeModifier, UnOp, UnknownDirective,
+        relocate::PLACEHOLDER_FILE,
     },
     builtin_keys::SyntaxKey,
     intern::Sym,
@@ -739,14 +740,30 @@ impl Convert<'_, '_> {
 
     fn cast(&mut self, at: u64, ty: TypeId) -> R<ExprKind> {
         let flags = self.num(at, ty, "cast_flags")?;
-        let target = if flags & 4 != 0 {
+        let form = if flags & 0x1000 != 0 {
+            CastForm::Postfix
+        } else if flags & 0x800 != 0 {
+            CastForm::Call
+        } else {
+            CastForm::Prefix
+        };
+        let (target, value) = if flags & 4 != 0 {
             self.word("xx");
-            None
+            (None, self.child(at, ty, "expression")?)
+        } else if form == CastForm::Postfix {
+            let value = self.child(at, ty, "expression")?;
+
+            self.word(".(");
+            let target = self.child(at, ty, "target_type")?;
+
+            self.word(")");
+            (Some(Box::new(target)), value)
         } else {
             self.word("cast");
-            Some(Box::new(self.child(at, ty, "target_type")?))
+            let target = self.child(at, ty, "target_type")?;
+
+            (Some(Box::new(target)), self.child(at, ty, "expression")?)
         };
-        let value = self.child(at, ty, "expression")?;
 
         Ok(ExprKind::Cast {
             ty: target,
@@ -756,6 +773,7 @@ impl Convert<'_, '_> {
                 truncate: flags & 16 != 0,
                 force: flags & 128 != 0,
             },
+            form,
         })
     }
 

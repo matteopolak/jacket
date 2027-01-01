@@ -729,6 +729,7 @@ impl Compiler {
                 ty,
                 value,
                 flags,
+                form: _,
             } => {
                 let target = match ty {
                     Some(t) => self.eval_type_in(f, scope, t)?,

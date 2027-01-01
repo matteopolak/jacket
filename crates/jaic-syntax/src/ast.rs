@@ -279,6 +279,18 @@ pub struct Arg {
     pub value: Expr,
 }
 
+/// How a cast is written. It means the same either way.
+#[derive(Clone, Copy, Debug, StructEq, PartialEq, Eq)]
+#[struct_eq(crate::parser::Compare)]
+pub enum CastForm {
+    /// `cast(T) value` and `xx value`.
+    Prefix,
+    /// `cast(T, value)`.
+    Call,
+    /// `value.(T)`.
+    Postfix,
+}
+
 #[derive(Clone, Copy, Debug, StructEq, Default, PartialEq, Eq)]
 #[struct_eq(crate::parser::Compare)]
 /// The options written after `cast`: `cast,no_check`, `cast,force`, and `cast,trunc` (any other
@@ -385,6 +397,7 @@ pub enum ExprKind {
         ty: Option<Box<Expr>>,
         value: Box<Expr>,
         flags: CastFlags,
+        form: CastForm,
     },
     /// `ifx c then a else b`; `then_value == None` means the condition value is reused.
     /// `#ifx` sets `is_static` (the condition is a compile-time constant).

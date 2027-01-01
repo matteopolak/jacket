@@ -39,6 +39,7 @@ impl Rule for ZeroPtr {
             ty: Some(ty),
             value,
             flags,
+            form: _,
         } = &e.kind
             && *flags == CastFlags::default()
             && matches!(ty.kind, E::Unary(UnOp::Star, _))
