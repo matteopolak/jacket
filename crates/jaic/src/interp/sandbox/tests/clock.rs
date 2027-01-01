@@ -20,3 +20,51 @@ fn an_embedders_wall_clock_answers_the_readings_that_are_not_steady() {
     call(&mut h, "clock_gettime", &[1, steady.as_mut_ptr() as u64]);
     assert!(steady[0] < 2_000_000_000, "{}", steady[0]);
 }
+
+/// What `clock_gettime` of `id` returns, and the seconds it wrote.
+fn clock_gettime(h: &mut SandboxHost, id: u64) -> (u64, u64) {
+    let mut time = [0u64; 2];
+    let status = call(h, "clock_gettime", &[id, time.as_mut_ptr() as u64]);
+
+    (status, time[0])
+}
+
+/// Every clock but the two of the time of day counts from when the program started, whatever
+/// number the program's system gives it, and a number that names none is `EINVAL`.
+#[test]
+fn clock_numbers_are_those_of_the_programs_system() {
+    use crate::target::TargetOs;
+
+    let mut h = host();
+
+    h.wall_clock = Some(|| 2_000_000_000 * 1_000_000_000);
+
+    for (os, steady, wall, none) in [
+        (TargetOs::Linux, &[1, 4, 6, 7][..], &[0, 5][..], [8, 99]),
+        (TargetOs::MacOS, &[4, 5, 6, 8, 9][..], &[0][..], [1, 99]),
+    ] {
+        h.set_file_target(os);
+
+        for &id in steady {
+            let (status, seconds) = clock_gettime(&mut h, id);
+
+            assert_eq!(status, 0, "{os:?} clock {id}");
+            assert!(seconds < 2_000_000_000, "{os:?} clock {id}: {seconds}");
+        }
+
+        for &id in wall {
+            let (status, seconds) = clock_gettime(&mut h, id);
+
+            assert_eq!(
+                (status, seconds >= 2_000_000_000),
+                (0, true),
+                "{os:?} clock {id}"
+            );
+        }
+
+        for id in none {
+            assert_eq!(clock_gettime(&mut h, id).0, u64::MAX, "{os:?} clock {id}");
+            assert_eq!(super::errno(&h), 22, "{os:?} clock {id}");
+        }
+    }
+}

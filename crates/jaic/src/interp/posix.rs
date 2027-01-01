@@ -75,7 +75,6 @@ impl Libraries {
 
 /// A clock: its name, then Linux's (and bionic's) and macOS's numbers for it, `None` where a
 /// library has no such clock.
-#[cfg(any(unix, windows, test))]
 pub(super) const CLOCKS: &[(&str, Option<u64>, Option<u64>)] = &[
     ("CLOCK_REALTIME", Some(0), Some(0)),
     ("CLOCK_MONOTONIC", Some(1), Some(6)),
@@ -102,7 +101,6 @@ pub(super) const CLOSEST: &[(&str, &str)] = &[
 ];
 
 impl PosixAbi {
-    #[cfg(any(unix, windows, test))]
     pub(super) fn clock_number(self, clock: &(&str, Option<u64>, Option<u64>)) -> Option<u64> {
         if self.darwin() {
             clock.2

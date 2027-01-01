@@ -2,6 +2,8 @@
 
 use super::guest::{layout, read_uint, write_uint, write_word};
 use super::{LibcFn, SandboxHost, fill, read_i64, read_u64, write_i32, write_u64};
+use crate::interp::errno::Errno;
+use crate::interp::posix::CLOCKS;
 use crate::layout::Member;
 
 /// The origin of the steady clock a host with a real clock reads (so it starts above zero).
@@ -68,12 +70,15 @@ impl SandboxHost {
                 0
             }
             LibcFn::ClockGettime | LibcFn::ClockGettime64 => {
-                // Linux counts clocks 1 (monotonic), 4 (raw) and 7 (boot time) as the steady
-                // ones; macOS 6 (monotonic) and 4 (raw).
-                let steady = matches!(
-                    (self.darwin_files, arg(0) as i32),
-                    (true, 4 | 6) | (false, 1 | 4 | 7)
-                );
+                let abi = self.abi();
+                let Some(&(name, ..)) = CLOCKS
+                    .iter()
+                    .find(|clock| abi.clock_number(clock) == Some(arg(0) as u32 as u64))
+                else {
+                    return Some(self.set_errno(Errno::INVAL));
+                };
+                // Only these two tell the time of day.
+                let steady = !matches!(name, "CLOCK_REALTIME" | "CLOCK_REALTIME_COARSE");
                 let ns = self.clock_reading(steady);
                 let out = arg(1);
 
