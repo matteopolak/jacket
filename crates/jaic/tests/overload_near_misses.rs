@@ -138,6 +138,32 @@ main :: () { only(\"no\"); }",
 }
 
 #[test]
+fn an_argument_every_overload_rejects_for_one_type_is_named() {
+    let (d, text) = rendered(
+        "check :: (ok: bool, why: string) {}
+check :: (ok: bool) {}
+main :: () { n := 1; check(*n); }",
+    );
+
+    assert_eq!(
+        d.message,
+        "in call to `check`: argument of type `*s64` does not match parameter type `bool`",
+        "{text}"
+    );
+}
+
+#[test]
+fn overloads_that_want_another_type_there_are_all_listed() {
+    let (d, text) = rendered(
+        "check :: (ok: s32, why: string) {}
+check :: (ok: bool) {}
+main :: () { n := 1; check(*n); }",
+    );
+
+    assert!(d.message.ends_with("among 2 overloads"), "{text}");
+}
+
+#[test]
 fn an_operator_names_the_count_and_the_near_misses() {
     let overloads: String = (0..6)
         .map(|i| format!("S{i} :: struct {{ n: s64; }}\noperator + :: (a: S{i}, b: S{i}) -> S{i} {{ return a; }}\n"))

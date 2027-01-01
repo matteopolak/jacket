@@ -65,6 +65,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `procedure_bodies` no longer lists the bodies of macros.
 - A metaprogram reading `TYPECHECKED` messages no longer fails a build that waits on a `#placeholder`.
 - `num_items_waiting_to_typecheck` counts what still waits, and a declaration that waited is reported.
+- An argument every overload rejects for the same parameter type is named, with both types.
 
 #### Bindings
 

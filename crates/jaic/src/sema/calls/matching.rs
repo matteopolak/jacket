@@ -79,6 +79,76 @@ impl Compiler {
         d
     }
 
+    /// The candidate of `procs` whose error alone tells the whole story: the only one whose
+    /// parameters `args` fill by count and names, where every other one rejects the same
+    /// argument for a parameter of the same type.
+    pub(super) fn only_candidate_to_report(
+        &mut self,
+        procs: &[ProcId],
+        args: &[CallArg],
+        span: Span,
+    ) -> Option<usize> {
+        let mut filled = (0..procs.len()).filter(|&i| self.fills_parameters(procs[i], args, span));
+        let (only, None) = (filled.next()?, filled.next()) else {
+            return None;
+        };
+        let is_macro = self.proc(procs[only]).is_macro;
+
+        for (a, arg) in args.iter().enumerate() {
+            let Some(wanted) = self.parameter_taking(procs[only], args, a, span) else {
+                continue;
+            };
+
+            if self.arg_cost(arg, wanted, is_macro).is_err()
+                && procs
+                    .iter()
+                    .all(|&p| self.parameter_taking(p, args, a, span) == Some(wanted))
+            {
+                return Some(only);
+            }
+        }
+
+        None
+    }
+
+    /// The type of the parameter that argument `a` goes to alone, in a procedure that is not
+    /// polymorphic.
+    fn parameter_taking(
+        &mut self,
+        proc: ProcId,
+        args: &[CallArg],
+        a: usize,
+        span: Span,
+    ) -> Option<TypeId> {
+        if self.proc(proc).is_poly {
+            return None;
+        }
+
+        let header = self.proc(proc).lit.header.clone();
+        let slots = assign_slots(&header.params, args, &[], span).ok()?;
+        let at = slots
+            .iter()
+            .position(|slot| matches!(slot, Slot::Arg(given) if *given == a))?;
+        let runtime = header.params[..at].iter().filter(|p| !p.baked).count();
+
+        Some(self.signature(proc, span).ok()?.params.get(runtime)?.ty)
+    }
+
+    fn fills_parameters(&self, proc: ProcId, args: &[CallArg], span: Span) -> bool {
+        let header = &self.proc(proc).lit.header;
+        let poly_vars = if self.proc(proc).is_poly {
+            header_poly_names(header)
+        } else {
+            Vec::new()
+        };
+
+        assign_slots(&header.params, args, &poly_vars, span).is_ok_and(|slots| {
+            header.params.iter().zip(slots).all(|(param, slot)| {
+                !matches!(slot, Slot::Default) || param.default.is_some() || param.variadic
+            })
+        })
+    }
+
     /// Whether `span` lies in the body of one of the program's procedures.
     fn in_a_body(&self, span: Span) -> bool {
         self.pr.procs.iter().any(|p| {

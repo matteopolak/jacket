@@ -1213,9 +1213,20 @@ impl Compiler {
                 .first()
                 .map_or_default(|&p| self.proc(p).name.to_string());
 
-            if procs.len() == 1 {
-                let error = errors.into_iter().next();
-                return Err(Box::new(self.call_mismatch(procs[0], &name, error, span)));
+            let only = match procs {
+                [_] => Some(0),
+                _ => self.only_candidate_to_report(procs, &args, span),
+            };
+
+            if let Some(only) = only {
+                let error = errors.into_iter().nth(only);
+
+                return Err(Box::new(self.call_mismatch(
+                    procs[only],
+                    &name,
+                    error,
+                    span,
+                )));
             }
 
             let mut d = Diagnostic::new(
