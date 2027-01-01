@@ -199,11 +199,11 @@ impl Asm {
         self.buf.fixup(at, to, kind);
     }
 
-    /// `ldxr` and its relatives: `base` is the opcode with the size field clear.
-    fn exclusive(&mut self, base: u32, width: Width, rs: u32, rt: Gpr, rn: Gpr) {
+    /// `ldxr` and its relatives, whose size field is clear in `code`.
+    fn exclusive(&mut self, code: Encoding, width: Width, rs: u32, rt: Gpr, rn: Gpr) {
         debug_assert_ne!(width, Width::B16);
         self.word(
-            base | (width.bytes().trailing_zeros() << 30) | (rs << 16) | (r(rn) << 5) | r(rt),
+            code.bits | (width.bytes().trailing_zeros() << 30) | (rs << 16) | (r(rn) << 5) | r(rt),
         );
     }
 }
@@ -600,27 +600,27 @@ impl Emit for Asm {
     }
 
     fn ldxr(&mut self, width: Width, dst: Gpr, base: Gpr) {
-        self.exclusive(0x085f_7c00, width, 0, dst, base);
+        self.exclusive(isa::LDXR, width, 0, dst, base);
     }
 
     fn stxr(&mut self, width: Width, status: Gpr, src: Gpr, base: Gpr) {
-        self.exclusive(0x0800_7c00, width, r(status), src, base);
+        self.exclusive(isa::STXR, width, r(status), src, base);
     }
 
     fn ldaxr(&mut self, width: Width, dst: Gpr, base: Gpr) {
-        self.exclusive(0x085f_fc00, width, 0, dst, base);
+        self.exclusive(isa::LDAXR, width, 0, dst, base);
     }
 
     fn stlxr(&mut self, width: Width, status: Gpr, src: Gpr, base: Gpr) {
-        self.exclusive(0x0800_fc00, width, r(status), src, base);
+        self.exclusive(isa::STLXR, width, r(status), src, base);
     }
 
     fn ldar(&mut self, width: Width, dst: Gpr, base: Gpr) {
-        self.exclusive(0x08df_fc00, width, 0, dst, base);
+        self.exclusive(isa::LDAR, width, 0, dst, base);
     }
 
     fn stlr(&mut self, width: Width, src: Gpr, base: Gpr) {
-        self.exclusive(0x089f_fc00, width, 0, src, base);
+        self.exclusive(isa::STLR, width, 0, src, base);
     }
 
     fn dmb(&mut self, kind: Barrier) {

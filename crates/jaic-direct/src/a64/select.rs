@@ -1,6 +1,9 @@
 //! Which arm64 instruction each IR operation is. Only what is not a one-to-one choice is written
 //! out as code: division, shifts and rotates at narrow widths, conversions.
-use jaic::ir::{BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, UnOp};
+use jaic::ir::{
+    AtomicOp, BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, ORDER_ACQ_REL, ORDER_ACQUIRE,
+    ORDER_RELEASE, ORDER_SEQ_CST, UnOp,
+};
 use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Neon, Rint, ShiftOp};
 
 use crate::select::Divide;
@@ -225,5 +228,63 @@ pub(super) const fn lanes(spec: LaneSpec) -> Lanes {
         LaneOp::Lt => Lanes::Swapped(gt),
         LaneOp::Le => Lanes::Swapped(ge),
         LaneOp::ToBits | LaneOp::ReduceOr | LaneOp::ReduceAnd => Lanes::NotElementwise,
+    }
+}
+
+/// The load of an atomic access: `ldr` and `ldxr`, or their acquiring forms `ldar` and `ldaxr`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Load {
+    Plain,
+    Acquire,
+}
+
+/// Its store: `str` and `stxr`, or `stlr` and `stlxr`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Store {
+    Plain,
+    Release,
+}
+
+/// What a memory order asks of the load and of the store. A load or store uses one of the two,
+/// an exclusive pair both.
+pub(super) const fn order(order: u8) -> (Load, Store) {
+    match order {
+        ORDER_ACQUIRE => (Load::Acquire, Store::Plain),
+        ORDER_RELEASE => (Load::Plain, Store::Release),
+        // `ldar` and `stlr` are also sequentially consistent with each other.
+        ORDER_ACQ_REL | ORDER_SEQ_CST => (Load::Acquire, Store::Release),
+        // `ORDER_RELAXED`.
+        _ => (Load::Plain, Store::Plain),
+    }
+}
+
+/// A compare-exchange loads once for both outcomes, so it acquires if either order does; it
+/// stores only on success.
+pub(super) const fn compare_exchange_order(success: u8, failure: u8) -> (Load, Store) {
+    let (load, store) = order(success);
+
+    match order(failure).0 {
+        Load::Acquire => (Load::Acquire, store),
+        Load::Plain => (load, store),
+    }
+}
+
+/// What a read-modify-write stores, between `ldxr` and `stxr`.
+#[derive(Clone, Copy)]
+pub(super) enum Rmw {
+    /// The operand as it is.
+    Exchange,
+    AddSub(AddSubOp),
+    Logic(LogicOp),
+}
+
+pub(super) const fn rmw(op: AtomicOp) -> Rmw {
+    match op {
+        AtomicOp::Xchg => Rmw::Exchange,
+        AtomicOp::Add => Rmw::AddSub(AddSubOp::Add),
+        AtomicOp::Sub => Rmw::AddSub(AddSubOp::Sub),
+        AtomicOp::And => Rmw::Logic(LogicOp::And),
+        AtomicOp::Or => Rmw::Logic(LogicOp::Orr),
+        AtomicOp::Xor => Rmw::Logic(LogicOp::Eor),
     }
 }

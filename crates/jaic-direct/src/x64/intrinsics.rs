@@ -2,14 +2,13 @@
 //! x86-64 (SSE2): bit counts by `bsf`/`bsr` and shifts, rounding and trigonometry as C library
 //! calls, atomics as `lock` instructions.
 use jaic::ir::{
-    AtomicOp, CallInst, CheckReason, Conv, Intrinsic, IntrinsicInst, LlvmIntrinsic, ORDER_SEQ_CST,
-    Sig, Ty, Val,
+    AtomicOp, CallInst, CheckReason, Conv, Intrinsic, IntrinsicInst, LlvmIntrinsic, Sig, Ty, Val,
 };
 use jaic_asm::Prec;
 use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Packed, Scale, Shift, Size, UnaryOp, Xmm};
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
-use super::select::{self, Math};
+use super::select::{self, AtomicStore, Math, Rmw};
 use crate::abi::{ArgLoc, ArgPlan};
 use crate::func::calls::{CallTarget, call_helper};
 use crate::func::cx::FuncCx;
@@ -188,13 +187,17 @@ impl<E: Emit> X64Lower<'_, E> {
                 let p = self.int_use(cx, args[0]);
                 let v = self.int_use(cx, args[1]);
                 let m = Mem::base(p, 0);
-                let seq_cst = inst.op == Intrinsic::AtomicStore(ORDER_SEQ_CST);
+                let store = match inst.op {
+                    Intrinsic::AtomicStore(order) => select::atomic_store(order),
+                    _ => AtomicStore::Mov,
+                };
 
-                if seq_cst {
-                    self.e.mov_rr(Size::B8, Gpr::R11, v);
-                    self.e.xchg_mr(size_of(ty), &m, Gpr::R11);
-                } else {
-                    self.e.mov_mr(size_of(ty), &m, v);
+                match store {
+                    AtomicStore::Mov => self.e.mov_mr(size_of(ty), &m, v),
+                    AtomicStore::Exchange => {
+                        self.e.mov_rr(Size::B8, Gpr::R11, v);
+                        self.e.xchg_mr(size_of(ty), &m, Gpr::R11);
+                    }
                 }
             }
             Intrinsic::AtomicRmw(op, _) => {
@@ -703,8 +706,8 @@ impl<E: Emit> X64Lower<'_, E> {
         let ty = cx.ty(result);
         let size = size_of(ty);
 
-        match op {
-            AtomicOp::Xchg | AtomicOp::Add | AtomicOp::Sub => {
+        match select::rmw(op) {
+            how @ (Rmw::Exchange | Rmw::Add | Rmw::Subtract) => {
                 let p = self.int_use(cx, args[0]);
                 let v = self.int_use(cx, args[1]);
                 let d = cx.def_reg(self, result);
@@ -717,13 +720,14 @@ impl<E: Emit> X64Lower<'_, E> {
 
                 self.e.mov_rr(Size::B8, r, v);
 
-                match op {
-                    AtomicOp::Xchg => self.e.xchg_mr(size, &m, r),
-                    AtomicOp::Add => self.e.lock_xadd(size, &m, r),
-                    _ => {
-                        self.e.unary_r(UnaryOp::Neg, Size::B8, r);
-                        self.e.lock_xadd(size, &m, r);
-                    }
+                if matches!(how, Rmw::Subtract) {
+                    self.e.unary_r(UnaryOp::Neg, Size::B8, r);
+                }
+
+                if matches!(how, Rmw::Exchange) {
+                    self.e.xchg_mr(size, &m, r);
+                } else {
+                    self.e.lock_xadd(size, &m, r);
                 }
 
                 if d.class() == RegClass::Float {
@@ -732,7 +736,7 @@ impl<E: Emit> X64Lower<'_, E> {
                     self.ext(ty, r);
                 }
             }
-            AtomicOp::And | AtomicOp::Or | AtomicOp::Xor => {
+            Rmw::Loop(alu) => {
                 cx.use_reg_in(self, args[0], RDX);
                 self.bits_into(cx, args[1], RCX);
                 cx.clobber(self, RegSet::of(&[RAX]));
@@ -741,11 +745,6 @@ impl<E: Emit> X64Lower<'_, E> {
 
                 let m = Mem::base(Gpr::RDX, 0);
                 let again = self.e.label();
-                let alu = match op {
-                    AtomicOp::And => Alu::And,
-                    AtomicOp::Or => Alu::Or,
-                    _ => Alu::Xor,
-                };
 
                 match size {
                     Size::B1 => self.e.movzx_rm(Size::B1, Gpr::RAX, &m),

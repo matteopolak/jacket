@@ -38,15 +38,6 @@ fn rex8(size: Size, r: Gpr) -> bool {
     size == Size::B1 && (4..8).contains(&r.0)
 }
 
-/// The opcode of the byte form (`even`) or of the wide form (`even | 1`).
-fn pick(size: Size, even: u8) -> u8 {
-    if size == Size::B1 {
-        even
-    } else {
-        even | 1
-    }
-}
-
 /// The opcode of a row for `size`: the byte form is one below the row's.
 #[inline(always)]
 fn opcode(enc: Enc, size: Size) -> u8 {
@@ -892,7 +883,7 @@ impl Emit for Asm {
         self.sized(
             true,
             size,
-            &[0x0f, pick(size, 0xb0)],
+            &[0x0f, opcode(isa::CMPXCHG, size)],
             src.0,
             Rm::Mem(dst),
             0,
@@ -904,7 +895,7 @@ impl Emit for Asm {
         self.sized(
             false,
             size,
-            &[pick(size, 0x86)],
+            &[opcode(isa::XCHG, size)],
             src.0,
             Rm::Mem(dst),
             0,
@@ -916,7 +907,7 @@ impl Emit for Asm {
         self.sized(
             true,
             size,
-            &[0x0f, pick(size, 0xc0)],
+            &[0x0f, opcode(isa::XADD, size)],
             src.0,
             Rm::Mem(dst),
             0,

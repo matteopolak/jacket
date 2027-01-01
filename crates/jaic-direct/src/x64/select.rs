@@ -1,6 +1,6 @@
 //! Which x86-64 instruction each IR operation is. Only what is not a one-to-one choice is
 //! written out as code ([`super::ops`]): division, shifts by a register, conversions.
-use jaic::ir::{BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, UnOp};
+use jaic::ir::{AtomicOp, BinOp, CmpOp, LaneKind, LaneOp, LaneSpec, MathOp, ORDER_SEQ_CST, UnOp};
 use jaic_asm::x64::{Alu, Cond, FArith, Packed, PackedImm, Shift, UnaryOp};
 
 use crate::select::Divide;
@@ -333,5 +333,48 @@ pub(super) const fn lanes(spec: LaneSpec) -> Lanes {
         LaneKind::Float => float_lanes(spec.op, spec.size),
         LaneKind::Signed => int_lanes(spec.op, spec.size, true),
         LaneKind::Unsigned => int_lanes(spec.op, spec.size, false),
+    }
+}
+
+/// How an atomic store is done. x86-64 keeps every load and store of memory in program order but
+/// a store before a later load, which only a sequentially consistent store must prevent; so every
+/// load, and every other store, is a `mov`.
+#[derive(Clone, Copy)]
+pub(super) enum AtomicStore {
+    Mov,
+    /// `xchg`, which locks.
+    Exchange,
+}
+
+pub(super) const fn atomic_store(order: u8) -> AtomicStore {
+    match order {
+        ORDER_SEQ_CST => AtomicStore::Exchange,
+        _ => AtomicStore::Mov,
+    }
+}
+
+/// How a read-modify-write is done. A locked instruction is sequentially consistent, whatever
+/// order was asked for; so is `lock cmpxchg`, the compare-exchange.
+#[derive(Clone, Copy)]
+pub(super) enum Rmw {
+    /// `xchg`.
+    Exchange,
+    /// `lock xadd`.
+    Add,
+    /// A sequence: `neg`, then `lock xadd`.
+    Subtract,
+    /// A loop: `lock xadd` is the only one that gives the old value back, so the new one is
+    /// computed and stored with `lock cmpxchg` until memory has not changed in between.
+    Loop(Alu),
+}
+
+pub(super) const fn rmw(op: AtomicOp) -> Rmw {
+    match op {
+        AtomicOp::Xchg => Rmw::Exchange,
+        AtomicOp::Add => Rmw::Add,
+        AtomicOp::Sub => Rmw::Subtract,
+        AtomicOp::And => Rmw::Loop(Alu::And),
+        AtomicOp::Or => Rmw::Loop(Alu::Or),
+        AtomicOp::Xor => Rmw::Loop(Alu::Xor),
     }
 }

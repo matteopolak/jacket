@@ -223,6 +223,10 @@ pub const MOVSX8: Enc = base(M0F, 0xbe);
 pub const MOVSX16: Enc = base(M0F, 0xbf);
 pub const MOVSXD: Enc = base(One, 0x63).w(W1);
 pub const LEA: Enc = base(One, 0x8d);
+/// The three a locked access is made of; `xchg` with memory locks by itself.
+pub const XCHG: Enc = base(One, 0x87).b().lay(Mr);
+pub const XADD: Enc = base(M0F, 0xc1).b().lay(Mr);
+pub const CMPXCHG: Enc = base(M0F, 0xb1).b().lay(Mr);
 
 pub const TEST_MR: Enc = base(One, 0x85).b().lay(Mr);
 pub const TEST_MI: Enc = base(One, 0xf7).b().ext(0).lay(M).imm(4);

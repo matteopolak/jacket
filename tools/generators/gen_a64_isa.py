@@ -56,6 +56,7 @@ WANTED = {
     "ldst/ldstpair_post": "STP LDP",
     "dpimm/pcreladdr": "ADR ADRP",
     "ldst/ldstord": "STLRB LDARB STLRH LDARH STLR LDAR",
+    "ldst/ldstexclr": "STXRB STLXRB LDXRB LDAXRB",
     "ldst/comswap": "CASB CASLB CASAB CASALB CASH CASLH CASAH CASALH CAS CASL CASA CASAL",
     "ldst/memop": " ".join(
         f"{op}{order}{size}" for op in ("LDADD", "LDCLR", "LDEOR", "LDSET", "SWP") for order in ("", "A", "L", "AL")

@@ -4,16 +4,15 @@
 //! baseline without LSE. Rounding, `fma`, square root and absolute value are single
 //! instructions; `sin` and `cos` call the C library.
 use jaic::ir::{
-    AtomicOp, CheckReason, Func, Intrinsic, IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE,
-    ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Ty, Val,
+    CheckReason, Func, Intrinsic, IntrinsicInst, ORDER_RELAXED, ORDER_SEQ_CST, Ty, Val,
 };
 use jaic::target::Target;
 use jaic_asm::Prec;
-use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, Mem, ShiftOp, Size, Width};
+use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, Emit, Gpr, Mem, ShiftOp, Size, Width};
 
 use super::checks::Opnd;
 use super::lower::{A64Lower, F0, S0, S1, call_clobbers, fpr, gpr, prec, width};
-use super::select::{self, Math};
+use super::select::{self, Load, Math, Rmw, Store};
 use crate::check::{Refusal, Rule};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass};
@@ -28,14 +27,6 @@ pub(crate) fn refuses(_func: &Func, inst: &IntrinsicInst, target: Target) -> Opt
             .map(|why| Refusal::new(Rule::WideInt, format!("Intrinsic({:?}) ({why})", inst.op))),
         _ => None,
     }
-}
-
-fn acquires(order: u8) -> bool {
-    matches!(order, ORDER_ACQUIRE | ORDER_ACQ_REL | ORDER_SEQ_CST)
-}
-
-fn releases(order: u8) -> bool {
-    matches!(order, ORDER_RELEASE | ORDER_ACQ_REL | ORDER_SEQ_CST)
 }
 
 impl<E: Emit> A64Lower<'_, E> {
@@ -88,6 +79,22 @@ impl<E: Emit> A64Lower<'_, E> {
 
     /// `cbnz status, again` for an exclusive-store loop: the loop is a few instructions, so the
     /// branch always reaches.
+    /// Loads into `S1` and watches the address.
+    fn load_exclusive(&mut self, load: Load, w: Width, p: Gpr) {
+        match load {
+            Load::Acquire => self.e.ldaxr(w, S1, p),
+            Load::Plain => self.e.ldxr(w, S1, p),
+        }
+    }
+
+    /// Stores `src` if the address is still watched, and says in `status` whether it was not.
+    fn store_exclusive(&mut self, store: Store, w: Width, status: Gpr, src: Gpr, p: Gpr) {
+        match store {
+            Store::Release => self.e.stlxr(w, status, src, p),
+            Store::Plain => self.e.stxr(w, status, src, p),
+        }
+    }
+
     fn retry(&mut self, status: Gpr, again: jaic_asm::Label) {
         self.e.cbnz(Size::W, status, again);
     }
@@ -401,10 +408,9 @@ impl<E: Emit> A64Lower<'_, E> {
                 let ty = cx.ty(res[0]);
                 let p = gpr(cx.use_reg(self, a[0]));
 
-                if acquires(order) {
-                    self.e.ldar(width(ty), S1, p);
-                } else {
-                    self.e.load(width(ty), S1, &Mem::offset(p, 0));
+                match select::order(order).0 {
+                    Load::Acquire => self.e.ldar(width(ty), S1, p),
+                    Load::Plain => self.e.load(width(ty), S1, &Mem::offset(p, 0)),
                 }
 
                 self.def_bits(cx, res[0], S1);
@@ -418,10 +424,9 @@ impl<E: Emit> A64Lower<'_, E> {
                 let p = gpr(cx.use_reg(self, a[0]));
                 let r = self.use_bits(cx, a[1]);
 
-                if releases(order) {
-                    self.e.stlr(width(ty), r, p);
-                } else {
-                    self.e.store(width(ty), r, &Mem::offset(p, 0));
+                match select::order(order).1 {
+                    Store::Release => self.e.stlr(width(ty), r, p),
+                    Store::Plain => self.e.store(width(ty), r, &Mem::offset(p, 0)),
                 }
             }
             Intrinsic::AtomicRmw(op, order) => {
@@ -432,44 +437,24 @@ impl<E: Emit> A64Lower<'_, E> {
                 let status = gpr(cx.temp(self, RegClass::Int));
                 let again = self.e.label();
 
+                let (load, store) = select::order(order);
+
                 self.e.bind(again);
+                self.load_exclusive(load, w, p);
 
-                if acquires(order) {
-                    self.e.ldaxr(w, S1, p);
-                } else {
-                    self.e.ldxr(w, S1, p);
-                }
-
-                let new = match op {
-                    AtomicOp::Xchg => val,
-                    AtomicOp::Add | AtomicOp::Sub => {
-                        let add = if op == AtomicOp::Add {
-                            AddSubOp::Add
-                        } else {
-                            AddSubOp::Sub
-                        };
-
+                let new = match select::rmw(op) {
+                    Rmw::Exchange => val,
+                    Rmw::AddSub(add) => {
                         self.e.add_sub_rr(add, Size::X, S0, S1, val);
                         S0
                     }
-                    AtomicOp::And | AtomicOp::Or | AtomicOp::Xor => {
-                        let logic = match op {
-                            AtomicOp::And => LogicOp::And,
-                            AtomicOp::Or => LogicOp::Orr,
-                            _ => LogicOp::Eor,
-                        };
-
+                    Rmw::Logic(logic) => {
                         self.e.logic_rr(logic, Size::X, S0, S1, val);
                         S0
                     }
                 };
 
-                if releases(order) {
-                    self.e.stlxr(w, status, new, p);
-                } else {
-                    self.e.stxr(w, status, new, p);
-                }
-
+                self.store_exclusive(store, w, status, new, p);
                 self.retry(status, again);
 
                 if let Some(&r) = res.first() {
@@ -493,23 +478,15 @@ impl<E: Emit> A64Lower<'_, E> {
         let done = self.e.label();
 
         self.extend(ty, false, S0, old);
-        self.e.bind(again);
+        let (load, store) = select::compare_exchange_order(success, failure);
 
-        if acquires(success) || acquires(failure) {
-            self.e.ldaxr(w, S1, p);
-        } else {
-            self.e.ldxr(w, S1, p);
-        }
+        self.e.bind(again);
+        self.load_exclusive(load, w, p);
 
         self.e.add_sub_rr(AddSubOp::Subs, Size::X, Gpr::ZR, S1, S0);
         self.e.b_cond(Cond::Ne, done);
 
-        if releases(success) {
-            self.e.stlxr(w, status, new, p);
-        } else {
-            self.e.stxr(w, status, new, p);
-        }
-
+        self.store_exclusive(store, w, status, new, p);
         self.retry(status, again);
         // The flags are still those of the equal compare.
         self.e.bind(done);

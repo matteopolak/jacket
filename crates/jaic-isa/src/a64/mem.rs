@@ -23,6 +23,15 @@ impl Width {
     }
 }
 
+/// The loads and stores of atomic accesses: the byte forms, with the size in bits 30 and 31.
+/// `Rt` is at bit 0, `Rn` at 5, and the status register of a store-exclusive at 16.
+pub const LDXR: Code = codes::LDXRB_LR32_LDSTEXCLR;
+pub const LDAXR: Code = codes::LDAXRB_LR32_LDSTEXCLR;
+pub const STXR: Code = codes::STXRB_SR32_LDSTEXCLR;
+pub const STLXR: Code = codes::STLXRB_SR32_LDSTEXCLR;
+pub const LDAR: Code = codes::LDARB_LR32_LDSTORD;
+pub const STLR: Code = codes::STLRB_SL32_LDSTORD;
+
 /// One register loaded or stored, in each way its address is written.
 #[derive(Clone, Copy, Debug)]
 pub struct Access {
