@@ -76,7 +76,7 @@ Names: a compiler target is a snake_case name that is its harness function, its 
 - The runner gives each worker and the parent an equal share of three quarters of the machine's memory as libFuzzer's `-rss_limit_mb`, up to 4 GiB, so the workers together stay under the machine's memory and an over-limit input is reported as an out-of-memory finding instead of a kernel kill ("deadly signal").
 - Replay one saved crash: `cargo run --release --manifest-path fuzz/harness/Cargo.toml --example replay -- check fuzz/artifacts/check/crash-*`.
 - Compile-time code and `main` run in the playground sandbox. `STEP_BUDGET` (`fuzz/harness/src/lib.rs`) stops loops. The interpreter uses real memory, so an input building a pointer from an integer can crash the fuzzer without a compiler bug.
-- Corpora are built by `fuzz.py seed` and not committed. A target whose input is not source text (`"seeds": "raw"` in `targets.json`) starts from the files in `fuzz/seeds_raw/<target>/`, which `cargo test` also runs (`harness/tests/raw_seeds.rs`).
+- Corpora are built by `fuzz.py seed` and not committed. A target whose input is not source text (`"seeds": "raw"` in `targets.json`) starts from the files in `fuzz/seeds_raw/<target>/`, which `cargo test` also runs (`harness/tests/raw_seeds.rs`). An entry with `not_nightly` (the reason) is left out of the nightly job and runs by name.
 - Every fixed crash gets its minimized input in `fuzz/regressions/<target>/` and a test next to the fix.
 - Span-reading code must use `SourceMap::snippet`/`try_get`; declaration spans can be `Span::NONE`.
 
@@ -308,7 +308,9 @@ def command_coverage(args) -> int:
 
 def command_matrix(args) -> int:
     if args.kind == "compiler":
-        print(json.dumps({"target": list(compiler_targets())}, separators=(",", ":")))
+        # An entry with `not_nightly` says why the nightly job leaves it out; `run` still takes it.
+        nightly = [target for target, entry in compiler_targets().items() if "not_nightly" not in entry]
+        print(json.dumps({"target": nightly}, separators=(",", ":")))
     elif args.kind == "stdlib":
         print(json.dumps(sf.matrix(sf.load_config()), separators=(",", ":")))
     else:

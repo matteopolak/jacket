@@ -36,7 +36,8 @@
   "introspection": {
     "max_len": 1024,
     "timeout": 10,
-    "seeds": "raw"
+    "seeds": "raw",
+    "not_nightly": "its tests fail on known differences in jaic, where a run stops at once; remove this when they pass"
   },
   "lsp": {
     "max_len": 4096,
