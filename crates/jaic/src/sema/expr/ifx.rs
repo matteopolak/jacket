@@ -21,6 +21,17 @@ impl Compiler {
         }
     }
 
+    /// Whether `op` is a string constant and `ty` a `*u8`, which a string constant converts to.
+    fn is_text_for_c_string(&self, op: &Operand, ty: TypeId) -> bool {
+        matches!(
+            op,
+            Operand::Const {
+                value: Value::String(_),
+                ..
+            }
+        ) && self.ty.types.pointee(ty) == Some(TypeId::U8)
+    }
+
     /// Whether the else-value of an `ifx` is a `ty` already: a value of that type, or an untyped
     /// integer constant that fits it.
     fn ifx_arm_has_type(&self, op: &Operand, ty: TypeId) -> bool {
@@ -181,6 +192,8 @@ impl Compiler {
 
                 to(self, a, b)
                     || to(self, b, a)
+                    || self.is_text_for_c_string(then_op, b)
+                    || self.is_text_for_c_string(else_op, a)
                     || expected.is_some_and(|e| to(self, a, e) && to(self, b, e))
             }
             (None, Some(b)) => !(number(self, then_op) && self.ty.types.repr(b) == TypeId::STRING),
@@ -324,6 +337,11 @@ impl Compiler {
                 untyped: true,
                 origin: Origin::Run,
             });
+        }
+
+        // A string constant beside a `*u8` is one too, whether or not that arm is taken.
+        if expected.is_none() && self.is_text_for_c_string(&taken, other.ty()) {
+            return self.convert(f, taken, other.ty(), Site::from(taken_e));
         }
 
         Ok(taken)
@@ -715,6 +733,10 @@ impl Compiler {
             }
             _ => None,
         };
+        // A string constant takes the `*u8` of the other branch.
+        let c_string = else_op
+            .filter(|op| self.is_text_for_c_string(then_op, op.ty()))
+            .map(Operand::ty);
         let overflow = match else_op {
             Some(op) if expected.is_none() => self.ifx_overflow_widening((then_op, op)),
             _ => None,
@@ -726,7 +748,14 @@ impl Compiler {
         };
 
         Ok(
-            match (joined.or(overflow).or(else_wider).or(result_ty), else_op) {
+            match (
+                joined
+                    .or(overflow)
+                    .or(else_wider)
+                    .or(c_string)
+                    .or(result_ty),
+                else_op,
+            ) {
                 (Some(t), _) => t,
                 (None, Some(Operand::Procs(p))) if p.len() == 1 => self.proc_type(p[0], span)?,
                 // Untyped float constants in both arms with no type to take (none expected, or one they cannot become) are `float32`, as a
