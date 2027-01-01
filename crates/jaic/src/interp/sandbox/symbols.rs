@@ -8,6 +8,7 @@
 
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
+use crate::interp::spawn::SpawnCall;
 use crate::macros::raw_enum;
 
 raw_enum! {
@@ -73,29 +74,16 @@ raw_enum! {
         Read = "read",
         Fread = "fread",
         Feof = "feof",
-        Pipe = "pipe",
-        Pipe2 = "pipe2",
         Socketpair = "socketpair",
         Fork = "fork",
         Vfork = "vfork",
         Execv = "execv",
         Execve = "execve",
         Execvp = "execvp",
-        PosixSpawn = "posix_spawn",
-        PosixSpawnp = "posix_spawnp",
-        PosixSpawnFileActionsInit = "posix_spawn_file_actions_init",
-        PosixSpawnFileActionsDestroy = "posix_spawn_file_actions_destroy",
-        PosixSpawnFileActionsAdddup2 = "posix_spawn_file_actions_adddup2",
-        PosixSpawnFileActionsAddclose = "posix_spawn_file_actions_addclose",
-        PosixSpawnFileActionsAddchdir = "posix_spawn_file_actions_addchdir",
-        PosixSpawnFileActionsAddchdirNp = "posix_spawn_file_actions_addchdir_np",
-        Fcntl = "fcntl",
-        FcntlTime64 = "__fcntl_time64",
         Poll = "poll",
         Kill = "kill",
         Waitpid = "waitpid",
         Atexit = "atexit",
-        NsGetEnviron = "_NSGetEnviron",
         ShmOpen = "shm_open",
         ShmUnlink = "shm_unlink",
         Fgets = "fgets",
@@ -259,12 +247,14 @@ pub(in crate::interp) enum SandboxCall {
     Windows(WinFn),
     Objc(ObjcFn),
     /// A C library procedure: what one of the sandbox's areas does for it (`area`), or the time
-    /// (`time`) or file (`file`) operation it is. It has at least one; a descriptor may be a pipe's or the
-    /// standard input's, which the areas answer before the files.
+    /// (`time`), file (`file`) or process (`process`) operation it is. It has at least one; a
+    /// descriptor may be a pipe's or the standard input's, which the areas answer before the
+    /// files.
     Library {
         area: Option<LibcFn>,
         time: Option<TimeCall>,
         file: Option<FileCall>,
+        process: Option<SpawnCall>,
     },
 }
 
@@ -282,17 +272,21 @@ impl SandboxCall {
             return Some(Self::Objc(fun));
         }
 
-        let (area, time, file) = (
+        let (area, time, file, process) = (
             LibcFn::from_name(name),
             TimeCall::from_name(name),
             FileCall::from_name(name),
+            SpawnCall::from_name(name).filter(|call| call.supervised()),
         );
 
-        (area.is_some() || time.is_some() || file.is_some()).then_some(Self::Library {
-            area,
-            time,
-            file,
-        })
+        (area.is_some() || time.is_some() || file.is_some() || process.is_some()).then_some(
+            Self::Library {
+                area,
+                time,
+                file,
+                process,
+            },
+        )
     }
 }
 

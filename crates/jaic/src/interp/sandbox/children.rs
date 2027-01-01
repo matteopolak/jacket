@@ -21,11 +21,12 @@ use std::time::{Duration, Instant};
 use rustix::event::{PollFd, PollFlags};
 use rustix::io::FdFlags;
 
-use super::guest::{read_u64, read_uint, read_word, write_i32, write_u64, write_uint};
-use super::{LibcFn, SandboxHost, cstr, read_bytes, write_bytes};
+use super::guest::{read_uint, write_i32, write_uint};
+use super::{LibcFn, SandboxHost, read_bytes, write_bytes};
 use crate::fxhash::HashMap;
 use crate::interp::errno::Errno;
 use crate::interp::files::{Fd, Files};
+use crate::interp::spawn::{Action, Launch, Objects, Processes, Setting};
 
 
 const POLLIN: i16 = 0x1;
@@ -47,12 +48,6 @@ const LIMIT: Duration = Duration::from_secs(5);
 
 /// How many bytes one run may read from its children.
 const OUTPUT_CAP: usize = 1 << 20;
-
-/// What the guest can ask a child's file actions to do before the program starts.
-enum Action {
-    Dup2(i32, i32),
-    Chdir(String),
-}
 
 struct Live {
     child: Child,
@@ -86,8 +81,7 @@ struct PipeEnd {
 pub(super) struct Children {
     live: BTreeMap<i64, Live>,
     pipes: HashMap<i64, PipeEnd>,
-    actions: HashMap<u64, Vec<Action>>,
-    next_actions: u64,
+    objects: Objects<()>,
     /// The `environ` the guest sees: a null pointer, because children inherit the real one.
     environment: u64,
     output: usize,
@@ -129,36 +123,14 @@ enum Ready {
 }
 
 impl SandboxHost {
-    /// The calls that start and talk to a child, when this host lets code do that. `None`: not
-    /// one of them, or not a descriptor of a child.
+    /// The calls that talk to a child, when this host lets code do that. `None`: not one of
+    /// them, or not a descriptor of a child.
     pub(super) fn child_call(&mut self, fun: LibcFn, arg: impl Fn(usize) -> u64) -> Option<u64> {
         if !self.run_processes {
             return None;
         }
 
         Some(match fun {
-            LibcFn::Pipe => self.make_pipe(arg(0), false),
-            LibcFn::Pipe2 => self.make_pipe(arg(0), arg(1) & self.nonblock_flag() != 0),
-            LibcFn::Fcntl | LibcFn::FcntlTime64 => {
-                let fd = arg(0) as i32 as i64;
-                let flag = self.nonblock_flag();
-
-                if let Some(end) = self.children.pipes.get_mut(&fd) {
-                    match arg(1) {
-                        F_GETFL => u64::from(end.nonblocking) * flag,
-                        F_SETFL => {
-                            end.nonblocking = arg(2) & flag != 0;
-                            0
-                        }
-                        _ => 0,
-                    }
-                } else if self.files.is_open(Fd(fd as i32)) {
-                    // A flag the sandbox has no use for (`FD_CLOEXEC`, `O_NONBLOCK` on a file).
-                    0
-                } else {
-                    self.set_errno(Errno::BADF)
-                }
-            }
             LibcFn::Close if self.children.pipes.contains_key(&(arg(0) as i32 as i64)) => {
                 self.children.pipes.remove(&(arg(0) as i32 as i64));
                 0
@@ -170,36 +142,10 @@ impl SandboxHost {
                 self.write_pipe(arg(0) as i32 as i64, arg(1), arg(2) as usize)
             }
             LibcFn::Poll => self.poll(arg(0), arg(1) as usize, arg(2) as i32),
-            LibcFn::PosixSpawnFileActionsInit => {
-                self.children.next_actions += 1;
-                self.children
-                    .actions
-                    .insert(self.children.next_actions, Vec::new());
-                write_u64(arg(0), self.children.next_actions);
-                0
-            }
-            LibcFn::PosixSpawnFileActionsDestroy => {
-                self.children.actions.remove(&read_u64(arg(0)));
-                0
-            }
-            LibcFn::PosixSpawnFileActionsAdddup2 => {
-                self.add_action(arg(0), Action::Dup2(arg(1) as i32, arg(2) as i32))
-            }
-            // Every descriptor of the guest is already closed in a child: they are not inherited.
-            LibcFn::PosixSpawnFileActionsAddclose => 0,
-            LibcFn::PosixSpawnFileActionsAddchdir | LibcFn::PosixSpawnFileActionsAddchdirNp => {
-                self.add_action(arg(0), Action::Chdir(cstr(arg(1))))
-            }
-            LibcFn::PosixSpawn | LibcFn::PosixSpawnp => {
-                let search = fun == LibcFn::PosixSpawnp;
-
-                self.spawn(search, arg(0), arg(1), arg(2), arg(4), arg(5))
-            }
             LibcFn::Waitpid => self.wait(arg(0) as i32 as i64, arg(1), arg(2)),
             LibcFn::Kill => self.signal(arg(0) as i32 as i64, arg(1) as i32),
             // The compiler's own exit is not the program's: nothing runs at it.
             LibcFn::Atexit => 0,
-            LibcFn::NsGetEnviron => self.environment_cell(),
             _ => return None,
         })
     }
@@ -226,166 +172,8 @@ impl SandboxHost {
         }
     }
 
-    fn make_pipe(&mut self, out: u64, nonblocking: bool) -> u64 {
-        let Ok((read, write)) = rustix::pipe::pipe() else {
-            return self.set_errno(Errno::PERM);
-        };
-
-        for end in [&read, &write] {
-            if rustix::io::fcntl_setfd(end, FdFlags::CLOEXEC).is_err() {
-                return self.set_errno(Errno::PERM);
-            }
-        }
-
-        let fds = [self.new_descriptor(), self.new_descriptor()];
-
-        for (fd, end) in fds.into_iter().zip([read, write]) {
-            self.children.pipes.insert(
-                fd,
-                PipeEnd {
-                    fd: end,
-                    nonblocking,
-                },
-            );
-        }
-
-        write_i32(out, fds[0] as i32);
-        write_i32(out + 4, fds[1] as i32);
-        0
-    }
-
     fn new_descriptor(&mut self) -> i64 {
         i64::from(self.files.reserve().0)
-    }
-
-    fn add_action(&mut self, handle: u64, action: Action) -> u64 {
-        match self.children.actions.get_mut(&read_u64(handle)) {
-            Some(list) => {
-                list.push(action);
-                0
-            }
-            None => Errno::INVAL.returned(),
-        }
-    }
-
-    /// `posix_spawn(pid, path, actions, attributes, argv, environment)`, and with `search`
-    /// `posix_spawnp`: the error number, or 0 with the child's id at `pid`.
-    fn spawn(
-        &mut self,
-        search: bool,
-        pid: u64,
-        program: u64,
-        actions: u64,
-        argv: u64,
-        envp: u64,
-    ) -> u64 {
-        let argv = self.read_argv(argv);
-        let mut program = os_string(program);
-
-        // A name without a slash is a file of the working directory unless the call searches
-        // `PATH` for it.
-        if !search && !program.as_bytes().contains(&b'/') {
-            let mut path = OsString::from("./");
-
-            path.push(&program);
-            program = path;
-        }
-
-        let mut command = Command::new(&program);
-
-        if let Some(first) = argv.first() {
-            command.arg0(first);
-        }
-
-        command.args(argv.iter().skip(1));
-        // The program does not see the environment its children inherit (`environ` is null),
-        // so what it passes is set on top of it.
-        let environment = self.read_argv(envp);
-
-        command.envs(environment.iter().filter_map(|entry| {
-            let bytes = entry.as_bytes();
-            let at = bytes.iter().position(|&byte| byte == b'=')?;
-
-            Some((
-                OsStr::from_bytes(&bytes[..at]),
-                OsStr::from_bytes(&bytes[at + 1..]),
-            ))
-        }));
-        command.current_dir(super::host_path(self.files.cwd()));
-        command.process_group(0);
-
-        let mut streams = [Stdio::null(), Stdio::null(), Stdio::null()];
-        let list = self
-            .children
-            .actions
-            .get(&read_u64(actions))
-            .map_or_default(Vec::as_slice);
-
-        for action in list {
-            match action {
-                Action::Dup2(from, to @ 0..=2) => {
-                    streams[*to as usize] = self
-                        .children
-                        .pipes
-                        .get(&i64::from(*from))
-                        .and_then(|end| end.fd.try_clone().ok())
-                        .map_or_else(Stdio::null, Stdio::from);
-                }
-                Action::Dup2(..) => {}
-                Action::Chdir(path) => {
-                    let path = super::absolute(self.files.cwd(), path);
-
-                    command.current_dir(super::host_path(&path));
-                }
-            }
-        }
-
-        let [input, output, error] = streams;
-
-        command.stdin(input).stdout(output).stderr(error);
-
-        let line = argv.join(OsStr::new(" ")).to_string_lossy().into_owned();
-
-        match command.spawn() {
-            Ok(child) => {
-                let id = i64::from(child.id());
-
-                self.effects.spawned += 1;
-                self.children.last_command = Some(line);
-                self.children.live.insert(
-                    id,
-                    Live {
-                        child,
-                        started: Instant::now(),
-                    },
-                );
-                write_i32(pid, id as i32);
-                0
-            }
-            Err(e) => match e.kind() {
-                std::io::ErrorKind::NotFound => Errno::NOENT.returned(),
-                std::io::ErrorKind::PermissionDenied => Errno::ACCES.returned(),
-                _ => Errno::PERM.returned(),
-            },
-        }
-    }
-
-    fn read_argv(&self, mut at: u64) -> Vec<OsString> {
-        let mut argv = Vec::new();
-        let width = u64::from(super::guest::layout().pointer_size);
-
-        while at != 0 {
-            let text = read_word(at);
-
-            if text == 0 {
-                break;
-            }
-
-            argv.push(os_string(text));
-            at += width;
-        }
-
-        argv
     }
 
     /// Kills the children that ran too long, and all of them once the host is asked to stop.
@@ -657,11 +445,6 @@ impl SandboxHost {
     }
 }
 
-/// The string at `addr`, byte for byte.
-fn os_string(addr: u64) -> OsString {
-    OsString::from_vec(super::cbytes(addr))
-}
-
 fn read_i32(addr: u64) -> i32 {
     read_uint(addr, 4) as u32 as i32
 }
@@ -672,6 +455,178 @@ fn read_i16(addr: u64) -> i16 {
 
 fn write_i16(addr: u64, value: i16) {
     write_uint(addr, 2, u64::from(value as u16));
+}
+
+/// The supervised children of a trusted host. Their descriptors share the numbering of the
+/// sandbox's files.
+impl Processes for SandboxHost {
+    type Attributes = ();
+    type Error = Errno;
+
+    fn error(&self, error: Errno) -> Errno {
+        error
+    }
+
+    fn number(&self, error: Errno) -> u64 {
+        error.returned()
+    }
+
+    fn fail(&mut self, error: Errno) -> u64 {
+        self.set_errno(error)
+    }
+
+    fn objects(&mut self) -> &mut Objects<()> {
+        &mut self.children.objects
+    }
+
+    fn control(&mut self, fd: i32, command: u32, value: u64) -> Option<Result<u64, Errno>> {
+        let flag = self.nonblock_flag();
+
+        Some(
+            if let Some(end) = self.children.pipes.get_mut(&i64::from(fd)) {
+                Ok(match u64::from(command) {
+                    F_GETFL => u64::from(end.nonblocking) * flag,
+                    F_SETFL => {
+                        end.nonblocking = value & flag != 0;
+                        0
+                    }
+                    _ => 0,
+                })
+            } else if self.files.is_open(Fd(fd)) {
+                // A flag the sandbox has no use for (`FD_CLOEXEC`, `O_NONBLOCK` on a file).
+                Ok(0)
+            } else {
+                Err(Errno::BADF)
+            },
+        )
+    }
+
+    fn pipe(&mut self, flags: u32) -> Result<[i32; 2], Errno> {
+        let (read, write) = rustix::pipe::pipe().map_err(|_| Errno::PERM)?;
+
+        for end in [&read, &write] {
+            rustix::io::fcntl_setfd(end, FdFlags::CLOEXEC).map_err(|_| Errno::PERM)?;
+        }
+
+        let nonblocking = u64::from(flags) & self.nonblock_flag() != 0;
+        let fds = [self.new_descriptor(), self.new_descriptor()];
+
+        for (fd, end) in fds.into_iter().zip([read, write]) {
+            self.children.pipes.insert(
+                fd,
+                PipeEnd {
+                    fd: end,
+                    nonblocking,
+                },
+            );
+        }
+
+        Ok(fds.map(|fd| fd as i32))
+    }
+
+    /// No file is opened for a child: `SpawnCall::supervised` leaves that call out.
+    fn open_flags(&self, _: u32) -> Option<i32> {
+        None
+    }
+
+    /// A child has no attributes: `SpawnCall::supervised` leaves those calls out.
+    fn set(&mut self, (): &mut (), _: Setting) {
+    }
+
+    fn start(&mut self, launch: Launch<'_, ()>) -> Result<i32, Errno> {
+        let text = OsString::from_vec;
+        let argv: Vec<OsString> = launch.arguments.into_iter().map(text).collect();
+        let mut program = text(launch.program);
+
+        // A name without a slash is a file of the working directory unless the call searches
+        // `PATH` for it.
+        if !launch.search && !program.as_bytes().contains(&b'/') {
+            let mut path = OsString::from("./");
+
+            path.push(&program);
+            program = path;
+        }
+
+        let mut command = Command::new(&program);
+
+        if let Some(first) = argv.first() {
+            command.arg0(first);
+        }
+
+        command.args(argv.iter().skip(1));
+        // The program does not see the environment its children inherit (`environ` is null),
+        // so what it passes is set on top of it.
+        command.envs(launch.environment.iter().filter_map(|entry| {
+            let at = entry.iter().position(|&byte| byte == b'=')?;
+
+            Some((
+                OsStr::from_bytes(&entry[..at]),
+                OsStr::from_bytes(&entry[at + 1..]),
+            ))
+        }));
+        command.current_dir(super::host_path(self.files.cwd()));
+        command.process_group(0);
+
+        let mut streams = [Stdio::null(), Stdio::null(), Stdio::null()];
+
+        for action in launch.actions {
+            match action {
+                Action::Duplicate {
+                    from,
+                    to: to @ 0..=2,
+                } => {
+                    streams[*to as usize] = self
+                        .children
+                        .pipes
+                        .get(&i64::from(*from))
+                        .and_then(|end| end.fd.try_clone().ok())
+                        .map_or_else(Stdio::null, Stdio::from);
+                }
+                // Every descriptor of the guest is already closed in a child: they are not
+                // inherited.
+                Action::Duplicate {
+                    ..
+                }
+                | Action::Close(_)
+                | Action::Open {
+                    ..
+                } => {}
+                Action::ChangeDirectory(path) => {
+                    let path = String::from_utf8_lossy(path);
+                    let path = super::absolute(self.files.cwd(), &path);
+
+                    command.current_dir(super::host_path(&path));
+                }
+            }
+        }
+
+        let [input, output, error] = streams;
+
+        command.stdin(input).stdout(output).stderr(error);
+
+        let line = argv.join(OsStr::new(" ")).to_string_lossy().into_owned();
+        let child = command.spawn().map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Errno::NOENT,
+            std::io::ErrorKind::PermissionDenied => Errno::ACCES,
+            _ => Errno::PERM,
+        })?;
+        let id = i64::from(child.id());
+
+        self.effects.spawned += 1;
+        self.children.last_command = Some(line);
+        self.children.live.insert(
+            id,
+            Live {
+                child,
+                started: Instant::now(),
+            },
+        );
+        Ok(id as i32)
+    }
+
+    fn environment_pointer(&mut self) -> Option<u64> {
+        Some(self.environment_cell())
+    }
 }
 
 impl SandboxHost {

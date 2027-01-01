@@ -378,7 +378,7 @@ impl Host for SandboxHost {
         args: &[u64],
         sig: &ir::Sig,
     ) -> Option<Result<Vec<u64>, String>> {
-        let (area, time, file) = match call.stand_in?.0 {
+        let (area, time, file, process) = match call.stand_in?.0 {
             SandboxCall::Windows(fun) => {
                 return self.windows_foreign(fun, args, sig).map(|r| Ok(vec![r]));
             }
@@ -387,7 +387,8 @@ impl Host for SandboxHost {
                 area,
                 time,
                 file,
-            } => (area, time, file),
+                process,
+            } => (area, time, file, process),
         };
 
         // Linux arm64 reaches the stat family through syscall(2)
@@ -412,6 +413,7 @@ impl Host for SandboxHost {
                 .or_else(|| self.process_call(fun, arg))
         });
         let served = served
+            .or_else(|| self.spawn_call(process?, args).map(Ok))
             .or_else(|| self.time_call(time?, args).map(Ok))
             .or_else(|| self.file_call(file?, args).map(Ok))?;
 

@@ -7,12 +7,12 @@
 //! directory streams and `struct dirent`, `strerror`, and the stat-family system calls.
 // Foreign code: the host libc calls that answer compile-time code.
 #![allow(unsafe_code)]
-use std::ffi::{CStr, CString};
+use std::ffi::CStr;
 use std::sync::Arc;
 
 use super::Libraries;
 use super::memory::MemoryFn;
-use super::process::{ProcessFn, Spawns};
+use super::process::{HostProcesses, Spawns};
 use super::signals::SignalFn;
 use crate::fxhash::HashMap;
 use crate::interp::Window;
@@ -25,7 +25,8 @@ use crate::interp::files::host_files::{HostLibrary, HostWorld};
 use crate::interp::foreign::SyncFn;
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::processors;
-use crate::interp::sandbox::guest::{read_u8, read_uint, write_bytes, write_uint};
+use crate::interp::sandbox::guest::{read_uint, write_bytes, write_uint};
+use crate::interp::spawn::{self, SpawnCall};
 
 /// A procedure answered here, by the name the program's C library gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +40,7 @@ pub(in crate::interp) enum PosixFn {
     /// A time call whose numbers or records differ between the libraries.
     Time(TimeCall),
     Signal(SignalFn),
-    Process(ProcessFn),
+    Process(SpawnCall),
     Memory(MemoryFn),
     /// Answered by the thread scheduler (`threads/posix_sync.rs`), which may have to block.
     Sync(SyncFn),
@@ -65,7 +66,11 @@ impl PosixFn {
                     .filter(|call| call.differs_between_libraries())
                     .map(PosixFn::Time)
                     .or_else(|| SignalFn::from_name(name).map(PosixFn::Signal))
-                    .or_else(|| ProcessFn::from_name(name).map(PosixFn::Process))
+                    .or_else(|| {
+                        SpawnCall::from_name(name)
+                            .filter(|call| call.differs_between_libraries())
+                            .map(PosixFn::Process)
+                    })
                     .or_else(|| MemoryFn::from_name(name).map(PosixFn::Memory))
                     .or_else(|| SyncFn::from_name(name).map(PosixFn::Sync));
             }
@@ -105,25 +110,6 @@ pub(in crate::interp) struct NativePosix {
     task: Option<ZeroedBlock>,
 }
 
-/// A zero-terminated string of the program, as a host path.
-pub(super) fn c_string(addr: u64) -> CString {
-    let mut bytes = Vec::new();
-
-    if addr != 0 {
-        loop {
-            let byte = read_u8(addr + bytes.len() as u64);
-
-            if byte == 0 {
-                break;
-            }
-
-            bytes.push(byte);
-        }
-    }
-
-    CString::new(bytes).unwrap_or_default()
-}
-
 unsafe extern "C" {
     #[link_name = "strerror"]
     fn host_strerror(code: i32) -> *const std::ffi::c_char;
@@ -161,7 +147,15 @@ impl NativePosix {
                 }
             }
             PosixFn::Signal(fun) => self.signal(libraries, fun, args)?,
-            PosixFn::Process(fun) => self.process(libraries, window, fun, args)?,
+            PosixFn::Process(call) => {
+                let mut processes = HostProcesses {
+                    native: self,
+                    libraries,
+                    window,
+                };
+
+                spawn::answer(&mut processes, call, args)?
+            }
             // A 32-bit program's addresses are offsets into its window, which the host does
             // not map into.
             PosixFn::Memory(_) if window.is_some() => return None,

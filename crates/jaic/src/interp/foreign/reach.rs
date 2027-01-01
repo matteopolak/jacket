@@ -10,6 +10,7 @@ use super::super::sandbox::symbols::WinFn;
 use super::super::threads_inline::ThreadFn;
 use crate::interp::clock::TimeCall;
 use crate::interp::files::calls::FileCall;
+use crate::interp::spawn::SpawnCall;
 use crate::ir::{self, Program};
 use crate::target::{TargetCpu, TargetOs};
 
@@ -308,27 +309,6 @@ const POSIX_ANSWERED: &[&str] = &[
     "sigwait",
     "kill",
     "raise",
-    // Processes.
-    "fcntl",
-    "fcntl64",
-    "__fcntl_time64",
-    "pipe2",
-    "posix_spawn",
-    "posix_spawnp",
-    "posix_spawn_file_actions_init",
-    "posix_spawn_file_actions_destroy",
-    "posix_spawn_file_actions_addopen",
-    "posix_spawn_file_actions_adddup2",
-    "posix_spawn_file_actions_addclose",
-    "posix_spawn_file_actions_addchdir_np",
-    "posix_spawn_file_actions_addchdir",
-    "posix_spawnattr_init",
-    "posix_spawnattr_destroy",
-    "posix_spawnattr_setflags",
-    "posix_spawnattr_setpgroup",
-    "posix_spawnattr_setsigmask",
-    "posix_spawnattr_setsigdefault",
-    "_NSGetEnviron",
     // Mapped memory.
     "mmap",
     "mmap64",
@@ -649,7 +629,11 @@ fn reach_on(machine: Machine, program: &Program, foreign: &ir::Foreign) -> Optio
     let differing_time =
         TimeCall::from_name(symbol).is_some_and(TimeCall::differs_between_libraries);
 
-    if !foreign.is_data && (differing_time || POSIX_ANSWERED.contains(&symbol)) {
+    let differing_process =
+        SpawnCall::from_name(symbol).is_some_and(SpawnCall::differs_between_libraries);
+
+    if !foreign.is_data && (differing_time || differing_process || POSIX_ANSWERED.contains(&symbol))
+    {
         return Some(Reach::Answered);
     }
 

@@ -83,6 +83,10 @@
 //!
 //! The environment is the same shape and smaller: `environment.rs` has the interface every `getenv` reads, on either side.
 //!
+//! ### Starting processes
+//!
+//! `spawn.rs` describes the `posix_spawn` family, `pipe2` and `fcntl` once (`SpawnCall`) and has the typed interface, [`Processes`](spawn::Processes): pipes, `fcntl`, and starting a program with its file actions and attributes. `posix/process.rs` is the machine's own children, for a program of another POSIX system; `sandbox/children.rs` is the supervised children of a trusted sandbox, which also reads, polls, waits for and signals them. Any other sandbox refuses, and a Windows host starts programs through the Win32 calls (`sandbox/win_children.rs`).
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).
@@ -283,6 +287,7 @@ pub mod profile;
 mod read_only;
 mod rets;
 mod sandbox;
+mod spawn;
 pub(crate) mod spent;
 mod thread_sync;
 #[cfg(not(target_arch = "wasm32"))]

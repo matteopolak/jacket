@@ -2,6 +2,7 @@
 
 use super::{Errno, Host, LibcFn, SandboxHost, read_bytes};
 use crate::interp::environment::Environment;
+use crate::interp::spawn::SpawnCall;
 
 /// Unset, unless the embedder handed over a reader of the real environment (read-only, so
 /// asking twice gives the same answer while the variable is unchanged).
@@ -82,9 +83,7 @@ impl SandboxHost {
             // Nothing a sandboxed program runs may start another process. It fails as a
             // refused call does, so code with a fallback (a build stamping its version from
             // `git`) carries on, and code that called it holding a lock lets go of it.
-            LibcFn::Pipe
-            | LibcFn::Pipe2
-            | LibcFn::Socketpair
+            LibcFn::Socketpair
             | LibcFn::Fork
             | LibcFn::Vfork
             | LibcFn::Execv
@@ -92,10 +91,6 @@ impl SandboxHost {
             | LibcFn::Execvp => {
                 self.effects.process += 1;
                 self.set_errno(Errno::PERM)
-            }
-            LibcFn::PosixSpawn | LibcFn::PosixSpawnp => {
-                self.effects.process += 1;
-                u64::from(Errno::PERM.0)
             }
             // Nor share memory with one (the memory debugger's visualizer channel).
             LibcFn::ShmOpen | LibcFn::ShmUnlink => self.set_errno(Errno::PERM),
@@ -105,6 +100,31 @@ impl SandboxHost {
 }
 
 impl SandboxHost {
+    /// A call that starts a process or makes the descriptors to talk to one: a trusted host
+    /// starts it (`sandbox/children.rs`), any other refuses.
+    pub(super) fn spawn_call(&mut self, call: SpawnCall, args: &[u64]) -> Option<u64> {
+        // Only Unix starts programs for a sandbox.
+        #[cfg(unix)]
+        if self.run_processes {
+            return crate::interp::spawn::answer(self, call, args);
+        }
+
+        #[cfg(not(unix))]
+        let _ = args;
+
+        match call {
+            SpawnCall::Spawn | SpawnCall::SpawnOnPath => {
+                self.effects.process += 1;
+                Some(u64::from(Errno::PERM.0))
+            }
+            SpawnCall::Pipe | SpawnCall::PipeWith => {
+                self.effects.process += 1;
+                Some(self.set_errno(Errno::PERM))
+            }
+            _ => None,
+        }
+    }
+
     fn getenv(&mut self, name: u64) -> u64 {
         let name = super::cstr(name);
         let Some(value) = self.variable(&name) else {
