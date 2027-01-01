@@ -25,7 +25,8 @@ use jaic_object::{SymId, WasmTy};
 
 use super::LlvmCall;
 use super::cfg::{self, Ctl, Exit};
-use super::emit::{Emit, FuncType, Mem, Op};
+use super::emit::{Emit, FuncType, Op};
+use super::select::{self, int_ops};
 use crate::Error;
 use crate::symbols::Symbols;
 
@@ -38,7 +39,6 @@ mod memory;
 mod vector;
 mod wide;
 
-use arith::int_ops;
 pub use calls::call_site_sig;
 use calls::{piece_store, piece_ty, vararg_cell};
 use classify::{deferrable, remat, writes};
@@ -1165,7 +1165,7 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                 self.checks.store(*ty, *addr, *value);
                 self.push(*value);
-                self.e.mem(self.store_kind(*ty), off);
+                self.e.mem(select::store(*ty, self.sh.wasm64), off);
             }
             Inst::Load {
                 dst,
@@ -1175,7 +1175,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 let off = self.checked_addr(*addr, jaic::ir::NULL_READ);
 
                 self.checks.load(*dst, *ty, *addr);
-                self.e.mem(self.load_kind(*ty), off);
+                self.e.mem(select::load(*ty, self.sh.wasm64), off);
                 self.define(*dst);
             }
             Inst::Copy {
@@ -1204,32 +1204,6 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.value(other);
                 self.define(v);
             }
-        }
-    }
-
-    fn load_kind(&self, ty: Ty) -> Mem {
-        match ty {
-            Ty::I8 => Mem::I32Load8U,
-            Ty::I16 => Mem::I32Load16U,
-            Ty::I32 => Mem::I32Load,
-            Ty::I64 => Mem::I64Load,
-            Ty::F32 => Mem::F32Load,
-            Ty::F64 => Mem::F64Load,
-            Ty::Ptr if self.sh.wasm64 => Mem::I64Load,
-            _ => Mem::I32Load,
-        }
-    }
-
-    fn store_kind(&self, ty: Ty) -> Mem {
-        match ty {
-            Ty::I8 => Mem::I32Store8,
-            Ty::I16 => Mem::I32Store16,
-            Ty::I32 => Mem::I32Store,
-            Ty::I64 => Mem::I64Store,
-            Ty::F32 => Mem::F32Store,
-            Ty::F64 => Mem::F64Store,
-            Ty::Ptr if self.sh.wasm64 => Mem::I64Store,
-            _ => Mem::I32Store,
         }
     }
 
@@ -1297,7 +1271,7 @@ impl<E: Emit> Lower<'_, '_, E> {
             } => {
                 let off = self.addr(*addr);
 
-                self.e.mem(self.load_kind(*ty), off);
+                self.e.mem(select::load(*ty, self.sh.wasm64), off);
             }
             Inst::PtrAdd {
                 base,

@@ -10,8 +10,9 @@ use jaic::fxhash::HashSet;
 use jaic::ir::{Func, Inst, SlotId, Val};
 use jaic_object::WasmTy;
 
-use super::{Lower, int_ops};
+use super::Lower;
 use crate::wasm::emit::{Emit, Mem};
+use crate::wasm::select::int_ops;
 
 /// Where a named variable lives.
 #[derive(Clone, Copy)]

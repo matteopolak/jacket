@@ -29,6 +29,7 @@ pub mod cfg;
 pub mod emit;
 pub mod lower;
 pub mod reducible;
+mod select;
 pub mod simd;
 
 use lower::{Extra, Shared};

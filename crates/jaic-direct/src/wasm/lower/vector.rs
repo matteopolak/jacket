@@ -7,10 +7,10 @@
 use jaic::ir::{LaneKind, LaneOp, LaneSpec, Val};
 use jaic_object::WasmTy;
 
-use super::super::emit::{Emit, Mem, Op};
+use super::super::emit::{Emit, Op};
+use super::super::select::{self, int_ops};
 use super::super::simd::{Simd, SimdMem};
 use super::Lower;
-use super::arith::int_ops;
 
 /// The operand addresses, each in a local.
 #[derive(Clone, Copy)]
@@ -19,31 +19,6 @@ struct Operands {
     b: Option<u32>,
     /// The second operand where it is a scalar.
     scalar: Option<Val>,
-}
-
-/// The instruction of `spec`'s lane size among those of 8, 16, 32 and 64 bits.
-fn sized(spec: LaneSpec, ops: [Simd; 4]) -> Simd {
-    ops[spec.size.trailing_zeros() as usize]
-}
-
-/// `op` on lanes of `spec`'s size for signed or unsigned integers.
-fn signed(spec: LaneSpec, signed: [Simd; 4], unsigned: [Simd; 4]) -> Simd {
-    sized(
-        spec,
-        if spec.kind == LaneKind::Signed {
-            signed
-        } else {
-            unsigned
-        },
-    )
-}
-
-fn float(spec: LaneSpec, single: Simd, double: Simd) -> Simd {
-    if spec.size == 8 {
-        double
-    } else {
-        single
-    }
 }
 
 impl<E: Emit> Lower<'_, '_, E> {
@@ -128,9 +103,9 @@ impl<E: Emit> Lower<'_, '_, E> {
             return self.load_piece(operands.b.expect("a second vector"), at, width);
         };
         let splat = if spec.kind == LaneKind::Float {
-            float(spec, Simd::SplatF32, Simd::SplatF64)
+            select::float(spec, Simd::SplatF32, Simd::SplatF64)
         } else {
-            sized(
+            select::sized(
                 spec,
                 [
                     Simd::SplatI8,
@@ -202,9 +177,9 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.second(spec, operands, at, width);
                 self.first(operands, at, width);
                 self.e.simd(if spec.op == L::Min {
-                    float(spec, S::PminF32, S::PminF64)
+                    select::float(spec, S::PminF32, S::PminF64)
                 } else {
-                    float(spec, S::PmaxF32, S::PmaxF64)
+                    select::float(spec, S::PmaxF32, S::PmaxF64)
                 });
             }
             // No 64-bit `min` or `max`: pick by the comparison.
@@ -220,59 +195,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.simd(S::Bitselect);
             }
             _ => {
-                let op = match spec.op {
-                    L::Add if floating => float(spec, S::AddF32, S::AddF64),
-                    L::Add => sized(spec, [S::AddI8, S::AddI16, S::AddI32, S::AddI64]),
-                    L::Sub if floating => float(spec, S::SubF32, S::SubF64),
-                    L::Sub => sized(spec, [S::SubI8, S::SubI16, S::SubI32, S::SubI64]),
-                    L::Mul if floating => float(spec, S::MulF32, S::MulF64),
-                    // The byte case is above.
-                    L::Mul => sized(spec, [S::MulI16, S::MulI16, S::MulI32, S::MulI64]),
-                    L::And => S::And,
-                    L::Or => S::Or,
-                    L::Xor => S::Xor,
-                    L::Min => signed(
-                        spec,
-                        [S::MinSI8, S::MinSI16, S::MinSI32, S::MinSI32],
-                        [S::MinUI8, S::MinUI16, S::MinUI32, S::MinUI32],
-                    ),
-                    L::Max => signed(
-                        spec,
-                        [S::MaxSI8, S::MaxSI16, S::MaxSI32, S::MaxSI32],
-                        [S::MaxUI8, S::MaxUI16, S::MaxUI32, S::MaxUI32],
-                    ),
-                    L::Eq if floating => float(spec, S::EqF32, S::EqF64),
-                    L::Eq => sized(spec, [S::EqI8, S::EqI16, S::EqI32, S::EqI64]),
-                    L::Ne if floating => float(spec, S::NeF32, S::NeF64),
-                    L::Ne => sized(spec, [S::NeI8, S::NeI16, S::NeI32, S::NeI64]),
-                    L::Lt if floating => float(spec, S::LtF32, S::LtF64),
-                    L::Lt => signed(
-                        spec,
-                        [S::LtSI8, S::LtSI16, S::LtSI32, S::LtSI64],
-                        [S::LtUI8, S::LtUI16, S::LtUI32, S::LtSI64],
-                    ),
-                    L::Gt if floating => float(spec, S::GtF32, S::GtF64),
-                    L::Gt => signed(
-                        spec,
-                        [S::GtSI8, S::GtSI16, S::GtSI32, S::GtSI64],
-                        [S::GtUI8, S::GtUI16, S::GtUI32, S::GtSI64],
-                    ),
-                    L::Le if floating => float(spec, S::LeF32, S::LeF64),
-                    L::Le => signed(
-                        spec,
-                        [S::LeSI8, S::LeSI16, S::LeSI32, S::LeSI64],
-                        [S::LeUI8, S::LeUI16, S::LeUI32, S::LeSI64],
-                    ),
-                    L::Ge if floating => float(spec, S::GeF32, S::GeF64),
-                    L::Ge => signed(
-                        spec,
-                        [S::GeSI8, S::GeSI16, S::GeSI32, S::GeSI64],
-                        [S::GeUI8, S::GeUI16, S::GeUI32, S::GeSI64],
-                    ),
-                    L::Splat | L::Not | L::ToBits | L::ReduceOr | L::ReduceAnd => {
-                        unreachable!("not an operation of two vectors")
-                    }
-                };
+                let op = select::simd(spec);
                 let ordered = matches!(spec.op, L::Lt | L::Le | L::Gt | L::Ge) && !floating;
 
                 if ordered {
@@ -292,15 +215,7 @@ impl<E: Emit> Lower<'_, '_, E> {
     fn vector_lanes(&mut self, spec: LaneSpec, to: u32, operands: Operands) {
         let size = u64::from(spec.size);
         let lanes = spec.bytes() as u64 / size;
-        let store = match (spec.size, spec.kind, spec.op) {
-            (1, ..) => Mem::I32Store8,
-            (2, ..) => Mem::I32Store16,
-            // A comparison of floats gives an integer mask.
-            (4, LaneKind::Float, op) if !compares(op) => Mem::F32Store,
-            (8, LaneKind::Float, op) if !compares(op) => Mem::F64Store,
-            (4, ..) => Mem::I32Store,
-            _ => Mem::I64Store,
-        };
+        let store = select::lane_store(spec);
 
         for lane in 0..lanes {
             self.e.local_get(to);
@@ -315,7 +230,6 @@ impl<E: Emit> Lower<'_, '_, E> {
     /// Pushes a lane of an operand as its type's value: an integer lane narrower than 32 bits is
     /// extended as its kind says.
     fn operand_lane(&mut self, spec: LaneSpec, operands: Operands, second: bool, at: u64) {
-        let signed = spec.kind == LaneKind::Signed;
         let local = match (second, operands.scalar) {
             (true, Some(scalar)) => {
                 return match (spec.kind, spec.size) {
@@ -327,16 +241,7 @@ impl<E: Emit> Lower<'_, '_, E> {
             (true, None) => operands.b,
             (false, _) => operands.a,
         };
-        let load = match (spec.kind, spec.size) {
-            (LaneKind::Float, 4) => Mem::F32Load,
-            (LaneKind::Float, _) => Mem::F64Load,
-            (_, 1) if signed => Mem::I32Load8S,
-            (_, 1) => Mem::I32Load8U,
-            (_, 2) if signed => Mem::I32Load16S,
-            (_, 2) => Mem::I32Load16U,
-            (_, 4) => Mem::I32Load,
-            _ => Mem::I64Load,
-        };
+        let load = select::lane_load(spec.kind, spec.size);
 
         self.e.local_get(local.expect("a vector operand"));
         self.e.mem(load, at);
@@ -350,30 +255,6 @@ impl<E: Emit> Lower<'_, '_, E> {
         let second = |l: &mut Self| l.operand_lane(spec, operands, true, at);
         let floating = spec.kind == LaneKind::Float;
         let wide = spec.size == 8;
-        let unsigned = spec.kind == LaneKind::Unsigned;
-        // The instruction for this lane type among the integers' signed and unsigned ones of 32
-        // and 64 bits and the floats'.
-        let pick = |int: [Op; 2], uint: [Op; 2], float: [Op; 2]| {
-            let of = if floating {
-                float
-            } else if unsigned {
-                uint
-            } else {
-                int
-            };
-
-            of[usize::from(wide)]
-        };
-        let less = pick(
-            [Op::I32LtS, Op::I64LtS],
-            [Op::I32LtU, Op::I64LtU],
-            [Op::F32Lt, Op::F64Lt],
-        );
-        let greater = pick(
-            [Op::I32GtS, Op::I64GtS],
-            [Op::I32GtU, Op::I64GtU],
-            [Op::F32Gt, Op::F64Gt],
-        );
         let ty = match (floating, wide) {
             (true, false) => WasmTy::F32,
             (true, true) => WasmTy::F64,
@@ -399,38 +280,18 @@ impl<E: Emit> Lower<'_, '_, E> {
                 second(self);
                 first(self);
                 second(self);
-                self.e.op(if spec.op == L::Min {
-                    less
+                let order = if spec.op == L::Min {
+                    L::Lt
                 } else {
-                    greater
-                });
+                    L::Gt
+                };
+
+                self.e
+                    .op(select::cmp(select::lane_cmp(order, spec.kind), ty));
                 self.e.select(ty);
             }
-            op if compares(op) => {
-                let compare = match op {
-                    L::Eq => pick(
-                        [Op::I32Eq, Op::I64Eq],
-                        [Op::I32Eq, Op::I64Eq],
-                        [Op::F32Eq, Op::F64Eq],
-                    ),
-                    L::Ne => pick(
-                        [Op::I32Ne, Op::I64Ne],
-                        [Op::I32Ne, Op::I64Ne],
-                        [Op::F32Ne, Op::F64Ne],
-                    ),
-                    L::Lt => less,
-                    L::Gt => greater,
-                    L::Le => pick(
-                        [Op::I32LeS, Op::I64LeS],
-                        [Op::I32LeU, Op::I64LeU],
-                        [Op::F32Le, Op::F64Le],
-                    ),
-                    _ => pick(
-                        [Op::I32GeS, Op::I64GeS],
-                        [Op::I32GeU, Op::I64GeU],
-                        [Op::F32Ge, Op::F64Ge],
-                    ),
-                };
+            op if select::compares(op) => {
+                let compare = select::cmp(select::lane_cmp(op, spec.kind), ty);
 
                 // 0 minus the comparison's 0 or 1: all ones where it held.
                 if wide {
@@ -454,22 +315,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 first(self);
                 second(self);
 
-                let arithmetic = |i32_: Op, i64_: Op, f32_: Op, f64_: Op| match (floating, wide) {
-                    (true, false) => f32_,
-                    (true, true) => f64_,
-                    (false, false) => i32_,
-                    (false, true) => i64_,
-                };
-
-                self.e.op(match op {
-                    L::Add => arithmetic(Op::I32Add, Op::I64Add, Op::F32Add, Op::F64Add),
-                    L::Sub => arithmetic(Op::I32Sub, Op::I64Sub, Op::F32Sub, Op::F64Sub),
-                    L::Mul => arithmetic(Op::I32Mul, Op::I64Mul, Op::F32Mul, Op::F64Mul),
-                    L::And => arithmetic(Op::I32And, Op::I64And, Op::I32And, Op::I64And),
-                    L::Or => arithmetic(Op::I32Or, Op::I64Or, Op::I32Or, Op::I64Or),
-                    L::Xor => arithmetic(Op::I32Xor, Op::I64Xor, Op::I32Xor, Op::I64Xor),
-                    _ => unreachable!("not an element-wise operation"),
-                });
+                self.e.op(select::bin(select::lane_bin(op, spec.kind), ty));
             }
         }
     }
@@ -506,11 +352,4 @@ impl<E: Emit> Lower<'_, '_, E> {
             }
         }
     }
-}
-
-fn compares(op: LaneOp) -> bool {
-    matches!(
-        op,
-        LaneOp::Eq | LaneOp::Ne | LaneOp::Lt | LaneOp::Le | LaneOp::Gt | LaneOp::Ge
-    )
 }

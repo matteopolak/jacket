@@ -2,8 +2,9 @@
 use jaic::ir::{CheckReason, Inst, Val};
 use jaic_object::WasmTy;
 
-use super::{INLINE_COPY, Kind, Lower, int_ops};
+use super::{INLINE_COPY, Kind, Lower};
 use crate::wasm::emit::{Emit, Mem, Op};
+use crate::wasm::select::int_ops;
 
 impl<E: Emit> Lower<'_, '_, E> {
     /// Pushes the address of an access through `v`, null-checked when it must be; returns the

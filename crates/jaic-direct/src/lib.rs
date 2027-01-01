@@ -28,13 +28,13 @@
 //!
 //! | Crate | What it holds |
 //! | --- | --- |
-//! | `jaic-object` | `ObjectSink`, the symbol, section and relocation types, the ELF, Mach-O, COFF and wasm writers (`create`), the unwind-table writers (`unwind_writer`, from one `FrameDesc` per function), and `text::AsmSink`, which writes an object as assembly text so tests can check the writers against clang. |
+//! | `jaic-object` | `ObjectSink`, the symbol, section and relocation types, what the writers share (the symbol set and which symbols a table holds, the scratch files), the ELF, Mach-O, COFF and wasm writers (`create`), the unwind-table writers (`unwind_writer`, from one `FrameDesc` per function), and `text::AsmSink`, which writes an object as assembly text so tests can check the writers against clang. |
 //! | `jaic-asm` | `CodeBuf` (bytes, labels, patching), the `Code` supertrait, the `x64::Emit` and `a64::Emit` traits with their operand types, and the encoders `x64::Asm` and `a64::Asm`. |
 //! | `jaic-codeview` | `CodeView` records from the same function descriptions DWARF uses. |
 //! | `jaic-direct` | `check` (what is refused, found before anything is released), `units` (tasks, one arena per task), `symbols`, `data`, `reg`, `func/*` (analysis, frame, the two allocators, calls, null checks, the lowering loop), `abi/*` (System V, Microsoft x64, AAPCS64 with its Apple and Windows variants, wasm), `x64/`, `a64/` and `wasm/` (the lowerings), `debug/` (the DWARF and `CodeView` writers). |
 //!
 //! Which instruction an operation is (integer, float, compare, math function, conversion, lanes
-//! of a vector, atomic access) is one table per target, `x64/select.rs` and `a64/select.rs`. An
+//! of a vector, atomic access) is one table per target, `x64/select.rs`, `a64/select.rs` and `wasm/select.rs`. An
 //! entry that is not one instruction is a named outcome there, which the code beside it writes
 //! out.
 //! Lowering and encoding run in parallel over runs of functions (`units`), and the object is the same

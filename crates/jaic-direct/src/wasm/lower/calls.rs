@@ -4,10 +4,10 @@ use jaic::ir::{CallInst, Callee, Func, Sig, Term, Ty};
 use jaic::layout::DataLayout;
 use jaic_object::{SymId, WasmTy};
 
-use super::intrinsics;
-use super::{LlvmCall, Lower, int_ops};
+use super::{LlvmCall, Lower};
 use crate::func::calls::c_result_extension;
 use crate::wasm::emit::{Emit, Mem, Op};
+use crate::wasm::select::{self, int_ops};
 
 impl<E: Emit> Lower<'_, '_, E> {
     /// The signature of a call as the call site sees it: a variadic callee's declared parameters
@@ -138,7 +138,7 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                         let kind = match ty {
                             Ty::I8 | Ty::I16 | Ty::I32 => Mem::I32Store,
-                            other => self.store_kind(*other),
+                            other => select::store(*other, self.sh.wasm64),
                         };
 
                         self.e.mem(kind, at);
@@ -206,7 +206,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.op(Op::Unreachable);
                 return;
             }
-            LlvmCall::Common(L::Math(op)) => self.math(intrinsics::math(op), &call.args, f32),
+            LlvmCall::Common(L::Math(op)) => self.math(select::math(op), &call.args, f32),
             LlvmCall::Common(L::CtPop) => {
                 let ops = int_ops(self.wty(call.args[0]));
 

@@ -1,44 +1,10 @@
 //! The intrinsics wasm has an answer for.
-use jaic::ir::{AtomicOp, CheckReason, Inst, Intrinsic, IntrinsicInst, MathOp, Ty, Val};
+use jaic::ir::{AtomicOp, CheckReason, Inst, Intrinsic, IntrinsicInst, Ty, Val};
 use jaic_object::WasmTy;
 
-use super::{Lower, int_ops, narrow, width_mask};
+use super::{Lower, narrow, width_mask};
 use crate::wasm::emit::{Emit, Mem, Op};
-
-/// The `math.h` functions a module imports for itself, in the order of
-/// [`libm`](super::Extra::libm).
-#[derive(Clone, Copy)]
-pub(super) enum Libm {
-    Sin,
-    Cos,
-    Fma,
-}
-
-/// How a float math function is done.
-#[derive(Clone, Copy)]
-pub(super) enum Math {
-    /// One instruction: of `f32`, and of `f64`.
-    Instruction(Op, Op),
-    /// A sequence: `nearest` rounds halfway cases to even.
-    RoundAway,
-    /// A library call.
-    Call(Libm),
-}
-
-pub(super) const fn math(op: MathOp) -> Math {
-    match op {
-        MathOp::Sqrt => Math::Instruction(Op::F32Sqrt, Op::F64Sqrt),
-        MathOp::Abs => Math::Instruction(Op::F32Abs, Op::F64Abs),
-        MathOp::Floor => Math::Instruction(Op::F32Floor, Op::F64Floor),
-        MathOp::Ceil => Math::Instruction(Op::F32Ceil, Op::F64Ceil),
-        MathOp::Trunc => Math::Instruction(Op::F32Trunc, Op::F64Trunc),
-        MathOp::RoundEven => Math::Instruction(Op::F32Nearest, Op::F64Nearest),
-        MathOp::RoundAway => Math::RoundAway,
-        MathOp::Sin => Math::Call(Libm::Sin),
-        MathOp::Cos => Math::Call(Libm::Cos),
-        MathOp::Fma => Math::Call(Libm::Fma),
-    }
-}
+use crate::wasm::select::{self, Math, int_ops, math};
 
 impl<E: Emit> Lower<'_, '_, E> {
     pub(super) fn result(&mut self, call: &IntrinsicInst, i: usize) {
@@ -73,7 +39,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 let old = self.temp(self.sh.wty(ty));
 
                 self.e.local_get(p);
-                self.e.mem(self.load_kind(ty), 0);
+                self.e.mem(select::load(ty, self.sh.wasm64), 0);
                 self.e.local_set(old);
 
                 let ok = self.temp(WasmTy::I32);
@@ -84,7 +50,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.if_(None);
                 self.e.local_get(p);
                 self.push_as_bits(args[2]);
-                self.e.mem(self.store_kind(ty), 0);
+                self.e.mem(select::store(ty, self.sh.wasm64), 0);
                 self.e.end();
                 self.e.local_get(ok);
                 self.result(call, 0);
@@ -96,7 +62,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 let ty = rty.expect("a load has a result");
                 let off = self.addr(args[0]);
 
-                self.e.mem(self.load_kind(ty), off);
+                self.e.mem(select::load(ty, self.sh.wasm64), off);
                 self.result(call, 0);
             }
             Intrinsic::AtomicStore(_) | Intrinsic::VolatileStore => {
@@ -104,17 +70,16 @@ impl<E: Emit> Lower<'_, '_, E> {
                 let off = self.addr(args[0]);
 
                 self.push(args[1]);
-                self.e.mem(self.store_kind(ty), off);
+                self.e.mem(select::store(ty, self.sh.wasm64), off);
             }
             Intrinsic::AtomicRmw(op, _) => {
                 let ty = bits_ty(self.ty(args[1]));
                 let w = self.sh.wty(ty);
-                let ops = int_ops(w);
                 let p = self.in_local(args[0]);
                 let old = self.temp(w);
 
                 self.e.local_get(p);
-                self.e.mem(self.load_kind(ty), 0);
+                self.e.mem(select::load(ty, self.sh.wasm64), 0);
                 self.e.local_set(old);
                 self.e.local_get(p);
 
@@ -124,16 +89,11 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                 self.push_as_bits(args[1]);
 
-                match op {
-                    AtomicOp::Xchg => {}
-                    AtomicOp::Add => self.e.op(ops.add),
-                    AtomicOp::Sub => self.e.op(ops.sub),
-                    AtomicOp::And => self.e.op(ops.and),
-                    AtomicOp::Or => self.e.op(ops.or),
-                    AtomicOp::Xor => self.e.op(ops.xor),
+                if let Some(combine) = select::rmw(op) {
+                    self.e.op(select::bin(combine, w));
                 }
 
-                self.e.mem(self.store_kind(ty), 0);
+                self.e.mem(select::store(ty, self.sh.wasm64), 0);
                 self.e.local_get(old);
                 self.bits_as(self.ty(args[1]));
                 self.result(call, 0);

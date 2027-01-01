@@ -4,143 +4,21 @@ use jaic_object::WasmTy;
 
 use super::{Lower, narrow};
 use crate::wasm::emit::{Emit, Op};
+use crate::wasm::select::{self, int_ops};
 
-
-/// The ops of one integer width.
-pub(super) struct IntOps {
-    pub(super) ty: WasmTy,
-    pub(super) add: Op,
-    pub(super) sub: Op,
-    pub(super) mul: Op,
-    pub(super) and: Op,
-    pub(super) or: Op,
-    pub(super) xor: Op,
-    pub(super) shl: Op,
-    pub(super) shr_s: Op,
-    pub(super) shr_u: Op,
-    pub(super) div_s: Op,
-    pub(super) div_u: Op,
-    pub(super) rem_s: Op,
-    pub(super) rem_u: Op,
-    pub(super) eq: Op,
-    pub(super) ne: Op,
-    pub(super) lt_u: Op,
-    pub(super) lt_s: Op,
-    pub(super) gt_u: Op,
-    pub(super) gt_s: Op,
-    pub(super) le_u: Op,
-    pub(super) le_s: Op,
-    pub(super) ge_u: Op,
-    pub(super) ge_s: Op,
-    pub(super) clz: Op,
-    pub(super) ctz: Op,
-    pub(super) popcnt: Op,
-    pub(super) rotl: Op,
-    pub(super) rotr: Op,
-    pub(super) bits: u32,
-}
-
-const I32_OPS: IntOps = IntOps {
-    ty: WasmTy::I32,
-    add: Op::I32Add,
-    sub: Op::I32Sub,
-    mul: Op::I32Mul,
-    and: Op::I32And,
-    or: Op::I32Or,
-    xor: Op::I32Xor,
-    shl: Op::I32Shl,
-    shr_s: Op::I32ShrS,
-    shr_u: Op::I32ShrU,
-    div_s: Op::I32DivS,
-    div_u: Op::I32DivU,
-    rem_s: Op::I32RemS,
-    rem_u: Op::I32RemU,
-    eq: Op::I32Eq,
-    ne: Op::I32Ne,
-    lt_u: Op::I32LtU,
-    lt_s: Op::I32LtS,
-    gt_u: Op::I32GtU,
-    gt_s: Op::I32GtS,
-    le_u: Op::I32LeU,
-    le_s: Op::I32LeS,
-    ge_u: Op::I32GeU,
-    ge_s: Op::I32GeS,
-    clz: Op::I32Clz,
-    ctz: Op::I32Ctz,
-    popcnt: Op::I32Popcnt,
-    rotl: Op::I32Rotl,
-    rotr: Op::I32Rotr,
-    bits: 32,
-};
-
-const I64_OPS: IntOps = IntOps {
-    ty: WasmTy::I64,
-    add: Op::I64Add,
-    sub: Op::I64Sub,
-    mul: Op::I64Mul,
-    and: Op::I64And,
-    or: Op::I64Or,
-    xor: Op::I64Xor,
-    shl: Op::I64Shl,
-    shr_s: Op::I64ShrS,
-    shr_u: Op::I64ShrU,
-    div_s: Op::I64DivS,
-    div_u: Op::I64DivU,
-    rem_s: Op::I64RemS,
-    rem_u: Op::I64RemU,
-    eq: Op::I64Eq,
-    ne: Op::I64Ne,
-    lt_u: Op::I64LtU,
-    lt_s: Op::I64LtS,
-    gt_u: Op::I64GtU,
-    gt_s: Op::I64GtS,
-    le_u: Op::I64LeU,
-    le_s: Op::I64LeS,
-    ge_u: Op::I64GeU,
-    ge_s: Op::I64GeS,
-    clz: Op::I64Clz,
-    ctz: Op::I64Ctz,
-    popcnt: Op::I64Popcnt,
-    rotl: Op::I64Rotl,
-    rotr: Op::I64Rotr,
-    bits: 64,
-};
-
-pub(super) fn int_ops(w: WasmTy) -> &'static IntOps {
-    if w == WasmTy::I64 {
-        &I64_OPS
-    } else {
-        &I32_OPS
-    }
-}
 
 impl<E: Emit> Lower<'_, '_, E> {
     pub(super) fn cmp(&mut self, op: CmpOp, ty: Ty, a: Val, b: Val) {
-        if ty.is_float() {
-            let f32 = ty == Ty::F32;
-            let o = match (op, f32) {
-                (CmpOp::FEq, true) => Op::F32Eq,
-                (CmpOp::FNe, true) => Op::F32Ne,
-                (CmpOp::FLt, true) => Op::F32Lt,
-                (CmpOp::FLe, true) => Op::F32Le,
-                (CmpOp::FGt, true) => Op::F32Gt,
-                (CmpOp::FGe, true) => Op::F32Ge,
-                (CmpOp::FEq, false) => Op::F64Eq,
-                (CmpOp::FNe, false) => Op::F64Ne,
-                (CmpOp::FLt, false) => Op::F64Lt,
-                (CmpOp::FLe, false) => Op::F64Le,
-                (CmpOp::FGt, false) => Op::F64Gt,
-                _ => Op::F64Ge,
-            };
+        let w = self.sh.wty(ty);
 
+        if ty.is_float() {
             self.push(a);
             self.push(b);
-            self.e.op(o);
+            self.e.op(select::cmp(op, w));
 
             return;
         }
 
-        let ops = int_ops(self.sh.wty(ty));
         let signed = matches!(op, CmpOp::SLt | CmpOp::SLe | CmpOp::SGt | CmpOp::SGe);
 
         if signed {
@@ -151,34 +29,12 @@ impl<E: Emit> Lower<'_, '_, E> {
             self.push_zext(b);
         }
 
-        self.e.op(match op {
-            CmpOp::Eq => ops.eq,
-            CmpOp::Ne => ops.ne,
-            CmpOp::SLt => ops.lt_s,
-            CmpOp::SLe => ops.le_s,
-            CmpOp::SGt => ops.gt_s,
-            CmpOp::SGe => ops.ge_s,
-            CmpOp::ULt => ops.lt_u,
-            CmpOp::ULe => ops.le_u,
-            CmpOp::UGt => ops.gt_u,
-            CmpOp::UGe => ops.ge_u,
-            _ => unreachable!("a float compare of an integer"),
-        });
+        self.e.op(select::cmp(op, w));
     }
 
     pub(super) fn bin(&mut self, op: BinOp, ty: Ty, a: Val, b: Val) {
         if ty.is_float() {
-            let f32 = ty == Ty::F32;
-            let o = match (op, f32) {
-                (BinOp::FAdd, true) => Op::F32Add,
-                (BinOp::FSub, true) => Op::F32Sub,
-                (BinOp::FMul, true) => Op::F32Mul,
-                (BinOp::FDiv, true) => Op::F32Div,
-                (BinOp::FAdd, false) => Op::F64Add,
-                (BinOp::FSub, false) => Op::F64Sub,
-                (BinOp::FMul, false) => Op::F64Mul,
-                _ => Op::F64Div,
-            };
+            let o = select::bin(op, self.sh.wty(ty));
 
             self.push(a);
             self.push(b);
@@ -198,14 +54,7 @@ impl<E: Emit> Lower<'_, '_, E> {
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::And | BinOp::Or | BinOp::Xor => {
                 self.push(a);
                 self.push(b);
-                self.e.op(match op {
-                    BinOp::Add => ops.add,
-                    BinOp::Sub => ops.sub,
-                    BinOp::Mul => ops.mul,
-                    BinOp::And => ops.and,
-                    BinOp::Or => ops.or,
-                    _ => ops.xor,
-                });
+                self.e.op(select::bin(op, w));
             }
             BinOp::UDiv | BinOp::URem => {
                 self.push_zext(a);
@@ -474,32 +323,13 @@ impl<E: Emit> Lower<'_, '_, E> {
                     self.push_zext(src);
                 }
 
-                self.e.op(match (wf, wt, signed) {
-                    (WasmTy::I32, WasmTy::F32, true) => Op::F32ConvertI32S,
-                    (WasmTy::I32, WasmTy::F32, false) => Op::F32ConvertI32U,
-                    (WasmTy::I64, WasmTy::F32, true) => Op::F32ConvertI64S,
-                    (WasmTy::I64, WasmTy::F32, false) => Op::F32ConvertI64U,
-                    (WasmTy::I32, _, true) => Op::F64ConvertI32S,
-                    (WasmTy::I32, _, false) => Op::F64ConvertI32U,
-                    (_, _, true) => Op::F64ConvertI64S,
-                    _ => Op::F64ConvertI64U,
-                });
+                self.e.op(select::int_to_float(wf, wt, signed));
             }
             ConvOp::FToS | ConvOp::FToU => {
                 let signed = op == ConvOp::FToS;
-                let f32 = from == Ty::F32;
 
                 self.push(src);
-                self.e.op(match (wt, f32, signed) {
-                    (WasmTy::I32, true, true) => Op::I32TruncSatF32S,
-                    (WasmTy::I32, true, false) => Op::I32TruncSatF32U,
-                    (WasmTy::I32, false, true) => Op::I32TruncSatF64S,
-                    (WasmTy::I32, false, false) => Op::I32TruncSatF64U,
-                    (_, true, true) => Op::I64TruncSatF32S,
-                    (_, true, false) => Op::I64TruncSatF32U,
-                    (_, false, true) => Op::I64TruncSatF64S,
-                    _ => Op::I64TruncSatF64U,
-                });
+                self.e.op(select::float_to_int(wf, wt, signed));
 
                 if narrow(to) {
                     // Saturate to the narrow range too.
