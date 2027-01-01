@@ -60,14 +60,23 @@ impl Rule for UsingPollution {
         }
 
         let globals = self.globals.get_or_insert_with(|| {
-            cx.stmts
-                .iter()
-                .filter_map(|s| match &s.kind {
-                    S::Decl(d) if holds_a_value(d) => Some(d),
-                    _ => None,
-                })
-                .flat_map(|d| d.names.iter().map(|n| n.name))
-                .collect()
+            let mut names = Vec::new();
+            // An arm this build did not compile declares nothing here.
+            let compiled = |arm| {
+                cx.compiler
+                    .ed
+                    .facts()
+                    .is_none_or(|facts| facts.branch_ran(arm) != Some(false))
+            };
+
+            super::file_scope(cx.stmts, &compiled, &mut |s| {
+                if let S::Decl(d) = &s.kind
+                    && holds_a_value(d)
+                {
+                    names.extend(d.names.iter().map(|n| n.name));
+                }
+            });
+            names
         });
         let mut scan = Scan {
             cx,

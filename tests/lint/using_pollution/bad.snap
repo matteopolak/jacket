@@ -36,3 +36,12 @@ warning[using_pollution]: `using l` brings in `limit`, which is already in scope
    |
    = help: list the members that are meant (`using,only(...)`) or write `name.member`
    = note: see https://jacket.matteopolak.com/lint-rules/using_pollution
+
+warning[using_pollution]: `using b` brings in `margin`, which is already in scope
+  --> tests/lint/using_pollution/bad.jai:55:5
+   |
+55 |     using b;
+   |     ^^^^^^^^
+   |
+   = help: list the members that are meant (`using,only(...)`) or write `name.member`
+   = note: see https://jacket.matteopolak.com/lint-rules/using_pollution

@@ -103,6 +103,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `freestanding` counts `push_context,defer_pop` as a pushed allocator.
 - `missing_doc` looks inside top-level `#if`.
 - `unpaired_lock` and `leaked_allocation` follow only the arm a constant `#if` compiled.
+- `using_pollution` counts globals declared inside a top-level `#if`.
 - `unconditional_recursion` looks inside `push_context` and constant `#if`.
 - `uninit_read` reports `x = x + 1` on a `---` variable.
 - `push_in_static_if` reports a push in a `case` of `#if ==`.

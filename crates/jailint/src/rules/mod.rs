@@ -521,6 +521,34 @@ pub(crate) fn in_builtin(cx: &Cx, chain: &[Node<'_>]) -> bool {
     })
 }
 
+/// Calls `f` on each statement of the file's scope: the top level, and what the arms of its
+/// `#if`s hold, `keep` saying which arms count.
+pub(crate) fn file_scope<'a>(
+    stmts: &'a [Stmt],
+    keep: &dyn Fn(Span) -> bool,
+    f: &mut dyn FnMut(&'a Stmt),
+) {
+    for stmt in stmts {
+        match &stmt.kind {
+            S::StaticIf(branches) => {
+                if keep(branches.then_arm) {
+                    file_scope(&branches.then_branch, keep, f);
+                }
+
+                if branches.else_arm.is_some_and(keep) {
+                    file_scope(&branches.else_branch, keep, f);
+                }
+            }
+            S::StaticSwitch(switch) => {
+                for case in &switch.cases {
+                    file_scope(&case.body, keep, f);
+                }
+            }
+            _ => f(stmt),
+        }
+    }
+}
+
 /// A call, in a file that belongs to a module, with the inferred `effect`: for rules about what
 /// a library should leave to the program that uses it.
 #[derive(Default)]

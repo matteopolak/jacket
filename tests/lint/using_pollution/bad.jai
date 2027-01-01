@@ -40,7 +40,25 @@ cap :: (l: Limits) -> int {
     return limit + depth;
 }
 
+// A global declared in an `#if` is one of the file's.
+#if true {
+    margin: int;
+}
+
+Box :: struct {
+    margin: int;
+}
+
+boxed :: () -> int {
+    b: Box;
+
+    using b;
+
+    return margin;
+}
+
 main :: () {
+    print("%\n", boxed());
     f: Frame;
     print("%\n", draw(1, f.style) + stack(1, f) + nest(2) + cap(.{ 1, 2 }));
 }
