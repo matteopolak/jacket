@@ -24,7 +24,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
-use std::sync::atomic::{AtomicBool, AtomicU8};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize};
 use std::sync::{OnceLock, RwLock};
 
 use crate::shared::Lock;
@@ -536,6 +536,10 @@ struct FileTable {
     named_outside: AtomicBool,
     /// The same for the answer of `SourceMap::may_export_types`.
     types_read_outside: AtomicBool,
+    /// How many of the files have been searched for `code_of` without finding it, and whether
+    /// one names it (`SourceMap::names_code_of`).
+    code_of_searched: AtomicUsize,
+    code_of_named: AtomicBool,
     /// The blocks that have a segment now.
     replaced: Lock<Vec<Replaced>>,
     /// Files `SourceMap::replace_file` took the place of while another map read the table, kept
@@ -848,10 +852,11 @@ impl SourceMap {
             return true;
         }
 
-        if bits & TYPECHECKED_NAMED == 0 {
-            return false;
-        }
+        bits & TYPECHECKED_NAMED != 0 && self.message_named_outside()
+    }
 
+    /// Whether a source of another map names `Message_Typechecked`.
+    fn message_named_outside(&self) -> bool {
         // Once another map names the message it keeps naming it, so only the answer `no` is looked up again.
         if self.table.named_outside.load(Relaxed) {
             return true;
@@ -861,6 +866,50 @@ impl SourceMap {
 
         if named {
             self.table.named_outside.store(true, Relaxed);
+        }
+
+        named
+    }
+
+    /// Whether the checked body of a procedure may be read: compile-time code may take a
+    /// workspace's `TYPECHECKED` messages, or ask for the nodes of `code_of(f)`, which takes both
+    /// names.
+    #[inline]
+    pub fn may_export_bodies(&self) -> bool {
+        // Asked for every checked expression, and no for nearly every build.
+        self.typechecked_use.get() & (CODE_NODES_NAMED | TYPECHECKED_NAMED) != 0
+            && self.bodies_read()
+    }
+
+    fn bodies_read(&self) -> bool {
+        let bits = self.typechecked_use.get();
+
+        bits & CODE_NODES_NAMED != 0 && self.names_code_of()
+            || bits & TYPECHECKED_NAMED != 0 && self.message_named_outside()
+    }
+
+    /// Whether a file of this map spells `code_of`. Only asked where `compiler_get_nodes` is
+    /// named, and each file is searched once.
+    fn names_code_of(&self) -> bool {
+        if self.table.code_of_named.load(Relaxed) {
+            return true;
+        }
+
+        let files = self.table.files();
+        let searched = self.table.code_of_searched.load(Relaxed);
+
+        if searched >= files.len() {
+            return false;
+        }
+
+        let named = files[searched..]
+            .iter()
+            .any(|file| file.text.contains("code_of"));
+
+        self.table.code_of_searched.store(files.len(), Relaxed);
+
+        if named {
+            self.table.code_of_named.store(true, Relaxed);
         }
 
         named
@@ -1137,6 +1186,9 @@ impl SourceMap {
     /// map alone.
     fn replace_file(&mut self, id: FileId, file: SourceFile) {
         let old = self.table.replace(id, file);
+
+        // The new text is searched with the others.
+        self.table.code_of_searched.store(0, Relaxed);
         let registered = self
             .typechecked_use
             .tables

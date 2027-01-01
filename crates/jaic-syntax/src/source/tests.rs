@@ -752,3 +752,26 @@ fn types_are_kept_once_a_reader_of_the_message_may_look_at_one() {
     host.note_node_read(ALL_RECORDS, "*");
     assert!(workspace.may_export_types());
 }
+
+#[test]
+fn bodies_are_exported_only_where_some_code_can_reach_one() {
+    let mut map = SourceMap::default();
+
+    map.add("/app/a.jai", "y := compiler_get_nodes(c);".into());
+    // Nodes of a code value only: no name there stands for a procedure's body.
+    assert!(!map.may_export_bodies());
+    map.add("/app/b.jai", "z := code_of(f);".into());
+    assert!(map.may_export_bodies());
+
+    // Another workspace takes the messages of this one.
+    let usage = TypecheckedUse::default();
+    let mut metaprogram = SourceMap::default();
+    let mut target = SourceMap::default();
+
+    metaprogram.share_typechecked_use(usage.clone());
+    target.share_typechecked_use(usage);
+    metaprogram.add("/app/build.jai", "m: *Message_Typechecked;".into());
+    target.add("/app/main.jai", "main :: () {}".into());
+    assert!(target.may_export_bodies());
+    assert!(!metaprogram.may_export_bodies());
+}

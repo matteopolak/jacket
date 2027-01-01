@@ -318,7 +318,7 @@ impl Compiler {
     pub(in crate::sema) fn typed_wanted(&self, code: Option<usize>) -> bool {
         (code.is_some()
             || self.options.keep_expression_types()
-            || self.src.sources.may_export_typed_code())
+            || self.src.sources.may_export_bodies())
             && !self.ed.sketching()
     }
 
