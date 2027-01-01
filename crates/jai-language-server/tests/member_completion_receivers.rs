@@ -50,10 +50,11 @@ main :: () {
 ";
     let l = labels(source);
 
-    assert!(
-        l.contains(&"count".to_string()) && !l.contains(&"data".to_string()) || l.len() == 2,
-        "{l:?}"
-    );
+    let mut l = l;
+
+    l.sort();
+    // `M.shape` is an array view: its members, not `Grid`'s.
+    assert_eq!(l, ["count", "data"]);
 }
 
 const CALLS: &str = "G :: #import \"Extensions/Grpc\";

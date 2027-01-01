@@ -25,10 +25,10 @@ fn a_field_of_an_unused_generic_struct() {
 
 #[test]
 fn the_field_shows_its_type() {
-    for (field, shown) in [("count: int", "int"), ("item: T", "T")] {
+    for field in ["count: int", "item: T"] {
         let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-        server.hover(&main, field).check(&[Has(shown)]);
+        server.hover(&main, field).check(&[Is(field)]);
     }
 }
 
@@ -38,7 +38,7 @@ fn the_type_parameter_of_a_generic_struct_has_a_hover() {
 
     server
         .hover(&main, "T: Type")
-        .check(&[Has("T"), Lacks(SYNTAX_ONLY)]);
+        .check(&[StartsWith("T :: "), Lacks(SYNTAX_ONLY)]);
 }
 
 #[test]
@@ -49,5 +49,5 @@ fn the_type_parameter_has_a_hover_after_every_other_name_was_asked() {
         let _ = server.try_hover(&main, position(PROGRAM, offset));
     }
 
-    server.hover(&main, "T: Type").check(&[Has("T")]);
+    server.hover(&main, "T: Type").check(&[StartsWith("T :: ")]);
 }
