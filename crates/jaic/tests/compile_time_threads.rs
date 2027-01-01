@@ -52,8 +52,35 @@ ident_name :: (code: Code) -> string {
 main :: () {}
 "#;
 
-#[test]
-fn code_parsed_on_a_started_thread_keeps_its_names() {
+/// A thread layer that answers `nanosleep` leaves a request for no time to what answers it
+/// without threads, which refuses it: -1 and `EINVAL`.
+const SLEEPS: &str = r#"
+#import "Basic";
+#import "POSIX";
+
+worker :: (data: *void) -> *void #c_call { return null; }
+
+refused :: (seconds: s64, nanos: s64) -> bool {
+    request: timespec;
+    request.tv_sec = xx seconds;
+    request.tv_nsec = xx nanos;
+    return nanosleep(*request, null) == -1 && errno() == EINVAL;
+}
+
+#run {
+    thread: pthread_t;
+    assert(pthread_create(*thread, null, worker, null) == 0);
+    assert(refused(-1, 0));
+    assert(refused(0, 1_000_000_000));
+    assert(refused(0, -1));
+    assert(pthread_join(thread, null) == 0);
+}
+
+main :: () {}
+"#;
+
+/// Compile `program`, whose `#run` code runs on a host `host` makes.
+fn compile_time(program: &str, host: fn() -> Box<dyn jaic::interp::Host>) {
     let library = test_support::repo::stdlib().canonicalize().unwrap();
     let mut options = Options::host();
 
@@ -66,7 +93,7 @@ fn code_parsed_on_a_started_thread_keeps_its_names() {
         backend: None,
         unwritten_output_hint: None,
         command_line: Vec::new(),
-        make_host: Box::new(|_, _| Box::new(jaic::interp::NativeHost)),
+        make_host: Box::new(move |_, _| host()),
         report: Box::new(|_, message| panic!("unexpected diagnostic: {message}")),
         observer: None,
     });
@@ -74,7 +101,22 @@ fn code_parsed_on_a_started_thread_keeps_its_names() {
 
     compiler.attach_workspaces(&workspaces);
 
-    if let Err(error) = compiler.compile_sources(&[ProgramSource::String(PROGRAM.into())]) {
+    if let Err(error) = compiler.compile_sources(&[ProgramSource::String(program.into())]) {
         panic!("{}", error.render(&compiler.src.sources));
     }
+}
+
+#[test]
+fn code_parsed_on_a_started_thread_keeps_its_names() {
+    compile_time(PROGRAM, || Box::new(jaic::interp::NativeHost));
+}
+
+#[test]
+fn a_sleep_for_no_time_is_refused_once_a_thread_runs() {
+    compile_time(SLEEPS, || Box::new(jaic::interp::NativeHost));
+}
+
+#[test]
+fn a_sleep_for_no_time_is_refused_once_a_cooperative_thread_runs() {
+    compile_time(SLEEPS, || Box::new(jaic::interp::SandboxHost::default()));
 }

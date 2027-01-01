@@ -510,10 +510,12 @@ impl Interp {
             }
             // Sleeping and yielding only matter once another thread exists.
             ThreadFn::Nanosleep | ThreadFn::Nanosleep64 if started => {
-                match self.fetch_timespec(arg(0)) {
-                    Ok((secs, nanos)) => {
-                        self.inline_sleep(secs.saturating_mul(1_000_000_000) + nanos)
+                match self.fetch_sleep(arg(0)) {
+                    Ok(Some(wait)) => {
+                        self.inline_sleep(u64::try_from(wait.as_nanos()).unwrap_or(u64::MAX))
                     }
+                    // As on OS threads: the host refuses it, with `errno`.
+                    Ok(None) => return None,
                     Err(trap) => Err(trap),
                 }
             }

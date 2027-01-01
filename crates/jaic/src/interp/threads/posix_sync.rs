@@ -270,8 +270,9 @@ impl Interp {
                 let Some(now) = self.program_clock(abi, arg(0)) else {
                     return Ok(Some(number(Errno::INVAL)));
                 };
-                let (seconds, nanos) = self.fetch_timespec(arg(2))?;
-                let mut wait = Duration::new(seconds, nanos as u32);
+                let Some(mut wait) = self.fetch_sleep(arg(2))? else {
+                    return Ok(Some(number(Errno::INVAL)));
+                };
 
                 if arg(1) & 1 != 0 {
                     wait = wait.saturating_sub(now);

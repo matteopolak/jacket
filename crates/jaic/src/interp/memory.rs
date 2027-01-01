@@ -225,6 +225,15 @@ impl Interp {
         Ok(())
     }
 
+    /// How long the `timespec` at `addr` says to sleep; `None` when it holds no such time, which
+    /// `nanosleep` refuses.
+    pub(super) fn fetch_sleep(&self, addr: u64) -> Res<Option<std::time::Duration>> {
+        let (secs, nanos) = self.fetch_timespec(addr)?;
+        let is_time = (secs as i64) >= 0 && nanos < 1_000_000_000;
+
+        Ok(is_time.then(|| std::time::Duration::new(secs, nanos as u32)))
+    }
+
     /// The `struct timespec` at `addr` an emulated library call was given, as seconds and
     /// nanoseconds: a 64-bit `time_t` (every target the interpreter runs has one, 32-bit Linux
     /// through its `*64` time entry points) then a `long` of `CModel::time_long` bytes.

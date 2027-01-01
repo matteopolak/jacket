@@ -186,8 +186,10 @@ impl Interp {
             }
             // Sleeping and yielding only matter once another thread may exist.
             ThreadFn::Nanosleep | ThreadFn::Nanosleep64 if started => {
-                match self.fetch_timespec(arg(0)) {
-                    Ok((secs, nanos)) => self.sleep_for(Duration::new(secs, nanos as u32)),
+                match self.fetch_sleep(arg(0)) {
+                    Ok(Some(wait)) => self.sleep_for(wait),
+                    // What answers the call without threads refuses it, with `errno`.
+                    Ok(None) => return None,
                     Err(trap) => Err(trap),
                 }
             }
@@ -582,7 +584,10 @@ impl Interp {
     }
 
     pub(super) fn sleep_for(&mut self, duration: Duration) -> Res<u64> {
-        self.block(Block::Sleep(Instant::now() + duration))?;
+        // A sleep past the end of the host's clock lasts as long as the program does.
+        let longest = Duration::from_secs(u32::MAX.into());
+
+        self.block(Block::Sleep(Instant::now() + duration.min(longest)))?;
         Ok(0)
     }
 
