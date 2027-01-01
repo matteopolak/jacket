@@ -50,7 +50,7 @@ impl FileSystem for Epoch {
     }
 }
 
-const PROGRAM: &str = "#import \"Basic\";\n\
+const PROGRAM: &str = "#import \"Basic\";\n#if OS == .WINDOWS { #import \"Windows\"; } else { #import \"Linux\"; }\n\
     main :: () { print(\"hi\\n\"); x: s64 = \"not a number\"; }\n";
 
 struct Run {

@@ -107,7 +107,7 @@ fn matching(tokens: &[Token], open: usize) -> Option<usize> {
     None
 }
 
-fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(super) fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().collect();
 
     entries.sort_by_key(std::fs::DirEntry::path);
@@ -475,7 +475,7 @@ fn a_scan_finds_the_first_stop_wherever_that_is() {
         (0..=255).collect()
     };
 
-    for stops in [&BODY_STOPS, &NESTED_STOPS, &VALUE_STOPS] {
+    for stops in [&NESTED_STOPS, &VALUE_STOPS] {
         for &byte in &bytes {
             for at in 0..40 {
                 let mut text = [b'x'; 40];

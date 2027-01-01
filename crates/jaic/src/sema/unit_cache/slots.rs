@@ -106,14 +106,9 @@ impl Compiler {
             return;
         }
 
-        // A file loaded after the program key was made is not in it: what was made with it is
-        // not kept under that key.
-        if self
-            .pr
-            .program_key
-            .as_ref()
-            .is_some_and(|(made_from, _)| *made_from != self.src.files.len())
-        {
+        // A file of the program loaded after its key was made is not in it: what was made with it
+        // is not kept under that key.
+        if !self.program_key_holds() {
             return;
         }
 

@@ -1,5 +1,8 @@
 //! The object's symbols: one per function, global, foreign symbol and helper, declared before any
 //! code is made so lowering only looks ids up.
+use std::hash::{Hash, Hasher};
+
+use jaic::fxhash::FxHasher;
 use jaic::ir::{ForeignId, FuncId, GlobalId, Linkage, Program};
 use jaic::target::{Target, TargetAbi};
 use jaic_object::{Binding, ObjectSink, SymId, SymKind, text::asm_name};
@@ -152,8 +155,12 @@ pub struct NameTable {
     func_order: Vec<usize>,
     /// The number of the global behind each name of `globals` (`Program::output_globals`).
     global_order: Vec<usize>,
-    /// The symbols of the source file names failed checks report, by file.
+    /// The symbols of the source file names failed checks report.
     pub files: NameList,
+    /// A number of the file behind each name of `files`, by path (`Program::files_by_path`).
+    file_order: Vec<u32>,
+    /// The place in `files` of the name of each file number.
+    file_places: Vec<u32>,
 }
 
 /// Names in one string: no allocation per name.
@@ -281,12 +288,30 @@ impl NameTable {
         });
 
         let mut files = NameList::default();
+        let mut file_order: Vec<u32> = Vec::new();
+        let mut file_places = Vec::new();
 
         if program.check_failed.is_some() {
-            for i in 0..program.file_paths.len() {
-                files.text.push_str("__jaic_file_");
-                files.text.push_str(&i.to_string());
-                files.end();
+            file_places.resize(program.file_paths.len(), 0);
+
+            for file in program.files_by_path(0..program.file_paths.len() as u32) {
+                let path = &program.file_paths[file as usize];
+
+                // A file that is loaded more than once has a number for each, and one name.
+                if file_order
+                    .last()
+                    .is_none_or(|&last| program.file_paths[last as usize] != *path)
+                {
+                    let mut hash = FxHasher::default();
+
+                    path.hash(&mut hash);
+                    files.text.push_str("__jaic_file_");
+                    push_hex(&mut files.text, hash.finish(), 16);
+                    files.end();
+                    file_order.push(file);
+                }
+
+                file_places[file as usize] = file_order.len() as u32 - 1;
             }
         }
 
@@ -296,6 +321,8 @@ impl NameTable {
             func_order,
             global_order,
             files,
+            file_order,
+            file_places,
         }
     }
 }
@@ -312,7 +339,7 @@ pub struct Symbols<'n> {
     /// The first symbol of the file names and their count.
     files: (u32, u32),
     /// Which file names a failed check's report has asked for: only those are written
-    /// ([`Symbols::used_files`]): only the ones its checks name are written.
+    /// ([`Symbols::used_files`]).
     files_used: Vec<std::sync::atomic::AtomicBool>,
     /// The fiber routines (switch, then prepare), when the program switches fibers.
     fibers: Option<SymId>,
@@ -557,10 +584,10 @@ impl<'n> Symbols<'n> {
 
     /// The symbol of the NUL-terminated name of source file `file`, when failed checks report.
     pub fn file(&self, file: u32) -> Option<SymId> {
-        let used = self.files_used.get(file as usize)?;
+        let place = *self.names.file_places.get(file as usize)?;
 
-        used.store(true, std::sync::atomic::Ordering::Relaxed);
-        Some(SymId(self.files.0 + file))
+        self.files_used[place as usize].store(true, std::sync::atomic::Ordering::Relaxed);
+        Some(SymId(self.files.0 + place))
     }
 
     /// The files whose names a report asked for ([`Symbols::file`]), with their symbols.
@@ -569,7 +596,7 @@ impl<'n> Symbols<'n> {
             .iter()
             .enumerate()
             .filter(|(_, used)| used.load(std::sync::atomic::Ordering::Relaxed))
-            .map(|(i, _)| (i as u32, SymId(self.files.0 + i as u32)))
+            .map(|(i, _)| (self.names.file_order[i], SymId(self.files.0 + i as u32)))
     }
 
     /// The fiber routine `jaic_fiber_prepare` (`prepare`) or `jaic_fiber_switch`, when the
@@ -596,8 +623,8 @@ impl<'n> Symbols<'n> {
             .filter(|&i| self.globals[i as usize] == sym)
         {
             Some(Entity::Global(i))
-        } else if let Some(i) = within(self.files) {
-            Some(Entity::File(i))
+        } else if let Some(n) = within(self.files) {
+            Some(Entity::File(self.names.file_order[n as usize]))
         } else if let Some(f) = self.fibers.filter(|f| (f.0..f.0 + 2).contains(&sym.0)) {
             Some(Entity::Fiber(sym.0 != f.0))
         } else {

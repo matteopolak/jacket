@@ -300,7 +300,7 @@ pub fn reexport_unit(
     compiler.export_records(module, true)
 }
 
-pub(super) fn unit_name(entry: &Path) -> String {
+pub(in crate::sema) fn unit_name(entry: &Path) -> String {
     let stem = entry.file_stem().map(|s| s.to_string_lossy().into_owned());
 
     match stem.as_deref() {

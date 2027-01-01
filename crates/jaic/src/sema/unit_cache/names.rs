@@ -8,7 +8,7 @@ use crate::sema::scope::{EntityId, EntityState, Resolved};
 use crate::sema::{Compiler, FileId, ModuleId, ProcId, Span, Value};
 
 impl Compiler {
-    /// The module of the unit `unit` in this compile.
+    /// The module of the unit `unit` in this compile, loaded now when an import still waits for it.
     fn find_unit_module(&mut self, unit: &str) -> Option<ModuleId> {
         // The module a unit was last found as is tried first; a unit whose key is still changing
         // (a module that is loading, the program's own) is checked against it again.
@@ -22,7 +22,8 @@ impl Compiler {
 
         let module = (0..self.ns.modules.len())
             .map(|i| ModuleId(i as u32))
-            .find(|&m| self.module_unit_key(m).as_deref() == Some(unit))?;
+            .find(|&m| self.module_unit_key(m).as_deref() == Some(unit))
+            .or_else(|| self.load_waiting_unit(unit))?;
 
         self.pr.unit_modules.insert(unit.to_string(), module);
 

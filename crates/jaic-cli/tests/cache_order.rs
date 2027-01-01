@@ -63,10 +63,21 @@ const DATA_PROGRAMS: [&str; 4] = [
     "tests/compiler/regressions/leak-scan-modify.jai",
 ];
 
-/// Builds each of [`DATA_PROGRAMS`] with `backend` twice over one cache, to the same place, and
-/// fails unless the two executables are the same bytes.
+/// [`write_the_same_bytes`] for each of [`DATA_PROGRAMS`] and this machine.
 fn cold_and_warm_write_the_same_bytes(backend: &str) {
-    for program in DATA_PROGRAMS {
+    write_the_same_bytes(&DATA_PROGRAMS, backend, &[]);
+}
+
+/// Builds each of `programs` for `target` (arguments that name one) twice over one cache, to the
+/// same place, and fails unless the two executables are the same bytes.
+fn write_the_same_bytes(programs: &[&str], backend: &str, target: &[&str]) {
+    let suffix = if target.contains(&"wasm") {
+        ".wasm"
+    } else {
+        std::env::consts::EXE_SUFFIX
+    };
+
+    for program in programs {
         // Our own code generator writes unoptimized builds only.
         let levels: &[&str] = if backend == "direct" {
             &["-O0"]
@@ -78,11 +89,10 @@ fn cold_and_warm_write_the_same_bytes(backend: &str) {
             let source = test_support::repo::path(program);
             let dir = test_support::TempDir::new(&format!("cache-bytes-{backend}"));
             let cache = dir.path().join("cache");
-            let exe = dir
-                .path()
-                .join(format!("out{}", std::env::consts::EXE_SUFFIX));
+            let exe = dir.path().join(format!("out{suffix}"));
             let build = || {
                 let out = test_support::jaic!()
+                    .args(target)
                     .args(["-backend", backend, optimization, "-quiet", "-cache"])
                     .arg(&cache)
                     .arg("-exe")
@@ -121,4 +131,13 @@ fn llvm_writes_a_warm_build_as_the_cold_build() {
 #[test]
 fn direct_writes_a_warm_build_as_the_cold_build() {
     cold_and_warm_write_the_same_bytes("direct");
+}
+
+/// A WebAssembly module holds the names of the files its code is written in, which are read in
+/// another order, or not at all, when bodies are taken from the cache.
+#[test]
+fn a_warm_wasm_build_writes_the_same_bytes_as_the_cold_build() {
+    for backend in ["direct", "llvm"] {
+        write_the_same_bytes(&["examples/files/main.jai"], backend, &["-os", "wasm"]);
+    }
 }

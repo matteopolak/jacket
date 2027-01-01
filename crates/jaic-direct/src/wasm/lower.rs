@@ -63,8 +63,8 @@ pub struct Extra {
     pub libm: [SymId; 6],
     /// `Runtime_Support`'s `wasm_write_string(count, data, to_stderr)`.
     pub write_string: SymId,
-    /// The file paths failed checks report, one after another with a zero after each, and the
-    /// offset of each `Program::file_paths` entry.
+    /// The paths of the files code is written in, which failed checks report, one after another with
+    /// a zero after each, and by file number where its path starts.
     pub check_files: Option<(SymId, Vec<u32>)>,
     /// The names of all of these, for the text emitter.
     pub names: Vec<(SymId, String)>,

@@ -1,5 +1,5 @@
 //! Looking names up in a module's declarations and `using` members.
-use super::model::{EntityId, Found, UsingEntry};
+use super::model::{EntityId, Found, ScopeId, UsingEntry};
 use crate::few::Few;
 use crate::sema::Namespaces;
 use crate::sema::{Compiler, ModuleId, Result, Span, Sym, ast};
@@ -98,6 +98,11 @@ impl Compiler {
             else {
                 break;
             };
+
+            if self.waits_without(scope, index, name) {
+                continue;
+            }
+
             let ids = match self.lookup_import(scope, index) {
                 Ok(Some(inner)) => {
                     let Some(target) =
@@ -192,6 +197,16 @@ impl Compiler {
         Ok(Found::Entities(params))
     }
 
+    /// Whether import `index` of `scope` waits for a use and does not show `name`, so that a lookup
+    /// of the name need not load it.
+    pub(super) fn waits_without(&self, scope: ScopeId, index: usize, name: Sym) -> bool {
+        let import = &self.scope(scope).imports[index];
+
+        import.deferred.is_some()
+            && filter_name(Some(&import.filter), name)
+                .is_none_or(|target| self.deferred_import_lacks(scope, index, target))
+    }
+
     /// A qualified name sees this module's declarations and using members. Following a
     /// using edge still imports only the other module's exports, not its private names.
     pub fn module_member_lookup(&mut self, module: ModuleId, name: Sym) -> Result<Found> {
@@ -238,6 +253,10 @@ impl Compiler {
             else {
                 continue;
             };
+
+            if self.waits_without(scope, index, name) {
+                continue;
+            }
 
             if let Some(inner) = self.lookup_import(scope, index)? {
                 let found = self.module_lookup(inner, target)?;
@@ -292,7 +311,17 @@ impl Compiler {
         let scope = self.scope(data.scope);
 
         for &index in &data.exported_using_imports {
-            match scope.imports.get(index).and_then(|import| import.module) {
+            let import = scope.imports.get(index);
+
+            if let Some(module) = import.and_then(|import| import.deferred.as_ref()) {
+                if self.deferred_module_is_open(module) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            match import.and_then(|import| import.module) {
                 Some(inner) => {
                     if self.module_may_have_using_members_inner(inner, visiting) {
                         return true;
@@ -368,6 +397,10 @@ impl Compiler {
             else {
                 break;
             };
+
+            if self.waits_without(scope, index, name) {
+                continue;
+            }
 
             match self.lookup_import(scope, index) {
                 Ok(Some(inner)) => {

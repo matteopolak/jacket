@@ -97,6 +97,22 @@ fn by_key(text: &str, funcs: &[u64], globals: &[u64], foreigns: &[String]) -> St
     out
 }
 
+/// Replaces the number of each source location's file in `text` by its path: the files a compile
+/// reads, and when, depend on what it took from the cache.
+fn by_path(text: &str, paths: &[String]) -> String {
+    let mut parts = text.split(" file: ");
+    let mut out = parts.next().unwrap_or_default().to_string();
+
+    for part in parts {
+        let (number, rest) = part.split_once(',').expect("a number and more");
+        let path = &paths[number.parse::<usize>().expect("the number of a file")];
+
+        out.push_str(&format!(" file: {path},{rest}"));
+    }
+
+    out
+}
+
 /// The listing of every function, by key, one per entry, in key order.
 fn listings(compiler: &Compiler) -> Vec<(u64, String)> {
     let p = &compiler.out.program;
@@ -108,9 +124,11 @@ fn listings(compiler: &Compiler) -> Vec<(u64, String)> {
         .filter_map(|(i, f)| {
             let f = f.as_ref()?;
 
+            let text = by_path(&f.listing(), &p.file_paths);
+
             Some((
                 p.func_keys[i],
-                by_key(&f.listing(), &p.func_keys, &p.global_keys, &foreigns),
+                by_key(&text, &p.func_keys, &p.global_keys, &foreigns),
             ))
         })
         .collect();

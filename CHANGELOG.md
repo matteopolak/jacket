@@ -25,6 +25,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - An `operator` on built-in types alone, such as two ints, is an error, since nothing calls it.
 - A program that never formats text builds without the formatter, with half the work for an empty program.
 - **Breaking:** an integer literal goes to the overload that fits it tightest, such as `10` to `u16` over `u64`.
+- A library module loads only when a program uses a name from it, so most programs compile faster.
 - **Breaking:** only an `#as` member converts a struct to its type. Where a plain `using` member did, add `#as`.
 
 #### Standard library

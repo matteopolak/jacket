@@ -76,6 +76,8 @@ mod declaration_edits;
 mod declaration_notes;
 #[path = "default_type.rs"]
 mod default_type;
+#[path = "deferred_imports.rs"]
+mod deferred_imports;
 #[path = "deprecations.rs"]
 mod deprecations;
 #[path = "diagnostic_messages_sema.rs"]

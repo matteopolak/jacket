@@ -463,8 +463,7 @@ impl Compiler {
             return self.lower_epoch();
         }
 
-        let base =
-            self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done;
+        let base = self.loaded_sources() + self.ct.runs_done;
         let generation = if self.struct_outside_local_scopes(s) {
             self.epochs.declaration_generation
         } else {
@@ -499,13 +498,21 @@ impl Compiler {
         true
     }
 
+    /// Counts the sources, files and modules loaded so far, whatever loaded them.
+    fn loaded_sources(&self) -> usize {
+        self.src.added + self.src.files.len() + self.ns.modules.len()
+    }
+
     /// Counts the sources, files, modules and compile-time runs that came since a compile
-    /// began: what a waiting body is woken by whatever it waits for. A change to a scope is
+    /// began: what a waiting body is woken by whatever it waits for. A module of the library that
+    /// a lookup loads is not counted: what waits looked there too. A change to a scope is
     /// not counted here: `declared_log` says which name it declared, and a body waits for that
     /// (`Waiters::wake`), where counting it would wake every waiting body after each struct
     /// that is instantiated.
     fn source_epoch(&self) -> u64 {
-        (self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done) as u64
+        let loaded = self.loaded_sources() - self.src.outlines.loaded_on_use();
+
+        (loaded + self.ct.runs_done) as u64
     }
 
     /// Counts the events after which a body that failed to lower may succeed.

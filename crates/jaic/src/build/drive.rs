@@ -271,13 +271,8 @@ fn advance(
     if let Ok(mut reg) = shared.try_borrow_mut()
         && reg.record_files
     {
-        reg.read_files.extend(
-            compiler
-                .src
-                .sources
-                .files()
-                .map(std::path::Path::to_path_buf),
-        );
+        reg.read_files
+            .extend(compiler.read_files().map(std::path::Path::to_path_buf));
     }
 
     (result, lowering)

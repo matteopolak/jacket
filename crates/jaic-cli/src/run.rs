@@ -913,9 +913,7 @@ pub(super) fn disable_check_bindings(cli: &mut Cli, options: &jaic::sema::Option
 /// sorted and unique. Virtual sources have no file.
 fn read_files(compiler: &Compiler, workspaces: &Workspaces) -> Vec<String> {
     let mut files: Vec<String> = compiler
-        .src
-        .sources
-        .files()
+        .read_files()
         .map(Path::to_path_buf)
         .chain(workspaces.source_files())
         .map(|path| {

@@ -236,14 +236,21 @@ impl Compiler {
     }
 
     /// Has `expand_all` nothing left to do in `scope`: every item expanded, every import
-    /// loaded (or being loaded by a caller further up)?
+    /// loaded, being loaded by a caller further up, or waiting for a use?
     pub(in crate::sema) fn settled(&self, scope: ScopeId) -> bool {
         let s = self.scope(scope);
 
         s.pending[s.pending_done..]
             .iter()
             .all(|p| p.state == PendingState::Done)
-            && s.imports.iter().all(|i| i.module.is_some() || i.loading)
+            && s.imports
+                .iter()
+                .all(|i| i.module.is_some() || i.loading || i.deferred.is_some())
+    }
+
+    /// The scope that `new_scope` makes next.
+    pub(in crate::sema) fn next_scope(&self) -> ScopeId {
+        ScopeId(self.ns.scopes.len() as u32)
     }
 
     /// Returns the scope `id`.

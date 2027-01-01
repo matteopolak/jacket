@@ -31,7 +31,12 @@ impl Compiler {
 
         let entry = known.clone();
 
-        self.scope_mut(scope).imports[index].loading = true;
+        let import = &mut self.scope_mut(scope).imports[index];
+
+        import.loading = true;
+
+        let waited = import.deferred.take().is_some();
+        let before = self.before_loading(waited);
         let mapping = matches!(
             entry.filter,
             ast::UsingFilter::Computed {
@@ -82,6 +87,8 @@ impl Compiler {
         };
 
         self.scope_mut(scope).imports[index].module = Some(module);
+
+        self.loaded(&before)?;
 
         if mapping {
             self.epochs.namespace_generation += 1;

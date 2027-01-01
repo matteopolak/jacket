@@ -176,15 +176,25 @@ impl Compiler {
         self.collect_debug_types_of(None);
     }
 
-    /// Puts the globals in the order they are declared in. They were recorded as they were made,
-    /// and a body or a run taken from a cache makes them later than checking it does, or not.
+    /// Puts the globals in the order they are declared in, file after file by path. They were
+    /// recorded as they were made, and a body or a run taken from a cache makes them later than
+    /// checking it does, or not, and reads the files in another order.
     pub(super) fn order_debug_globals(&mut self) {
+        self.name_source_files();
+
         let program = &mut self.out.program;
+        let mut places = vec![0; program.file_paths.len()];
+
+        for (place, file) in (0..).zip(program.files_by_path(0..places.len() as u32)) {
+            places[file as usize] = place;
+        }
+
         let keys = &program.global_keys;
 
         // The key tells apart those of one line: the instances of a procedure's.
         program.debug_globals.sort_by(|a, b| {
-            let place = |g: &ir::DebugGlobal| (g.file, g.line, keys[g.global.0 as usize]);
+            let place =
+                |g: &ir::DebugGlobal| (places[g.file as usize], g.line, keys[g.global.0 as usize]);
 
             place(a).cmp(&place(b)).then_with(|| a.name.cmp(&b.name))
         });

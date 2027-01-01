@@ -16,7 +16,9 @@ mod relex_tests;
 mod scan;
 pub(crate) mod skip;
 mod statement;
-pub use skip::identifier_counts;
+pub use skip::{
+    ImportKind, Names, Outline, OutlineImport, Read, identifier_counts, name_key, reads_are_inert,
+};
 mod value_map;
 
 use std::sync::Arc;

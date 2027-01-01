@@ -193,6 +193,7 @@ pub(super) fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
     }
 }
 
+#[inline]
 pub(super) fn is_ident_start(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'_' || c >= 0x80
 }

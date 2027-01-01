@@ -57,7 +57,7 @@ pub fn check_not_a_source(compiler: &Compiler, path: &std::path::Path) -> Result
         return Ok(());
     };
     let name = target.file_name().unwrap_or_default();
-    let overwrites = compiler.src.sources.files().any(|source| {
+    let overwrites = compiler.read_files().any(|source| {
         // Resolving a path costs system calls: only a file of the same name can be the one.
         source
             .file_name()

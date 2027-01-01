@@ -1,6 +1,7 @@
 //! Source loading: files, `#load`, `#import`, module instances and the
 //! declaration pass that enters top-level statements into scopes.
 mod declare;
+mod deferred;
 mod filesystem;
 mod imports;
 mod libraries;
@@ -12,6 +13,7 @@ mod repeated_imports;
 use std::path::Path;
 
 pub(super) use self::declare::file_scope_for_eval;
+pub(super) use self::deferred::Outlines;
 pub(super) use self::filesystem::module_listed;
 pub use self::filesystem::{
     BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
@@ -49,6 +51,23 @@ impl Compiler {
     /// Load every module reachable through imports and expand all pending
     /// top-level items, until nothing changes.
     pub fn expand_all(&mut self) -> Result<()> {
+        let outer = std::mem::replace(&mut self.src.outlines.expanding, true);
+        let result = self.expand_until_settled();
+
+        self.src.outlines.expanding = outer;
+        result
+    }
+
+    fn expand_until_settled(&mut self) -> Result<()> {
+        // What the library imports only for its names waits for a use of one.
+        let defers = self.may_defer_imports();
+
+        self.src.outlines.defers = defers;
+
+        if !defers {
+            self.load_deferred_imports()?;
+        }
+
         // First the plain `#if`s and imports everywhere (they decide which files and
         // `#add_context`s exist), then everything else.
         // Only unsettled module and file scopes are visited, in scope order (scopes made on the
@@ -62,7 +81,9 @@ impl Compiler {
             self.expand_plain_ifs(sid)?;
 
             for i in 0..self.scope(sid).imports.len() {
-                self.import_module_or_wait(sid, i)?;
+                if !defers || !self.defer_import(sid, i) {
+                    self.import_module_or_wait(sid, i)?;
+                }
             }
         }
 
@@ -79,7 +100,9 @@ impl Compiler {
                 }
 
                 for i in 0..self.scope(sid).imports.len() {
-                    self.import_module_or_wait(sid, i)?;
+                    if !defers || !self.defer_import(sid, i) {
+                        self.import_module_or_wait(sid, i)?;
+                    }
                 }
 
                 if self.settled(sid) {
@@ -135,6 +158,7 @@ impl Compiler {
                         self.scope(e.scope).kind,
                         ScopeKind::Module | ScopeKind::File
                     )
+                    && !(defers && self.defer_named_import(id))
                 {
                     let misses = self.epochs.in_progress_misses;
 

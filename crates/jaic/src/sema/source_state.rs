@@ -87,6 +87,8 @@ pub struct SourceState {
     /// The entry file of the unit an export compile writes the records of (canonical): it may
     /// be a standard-library internal unit, which only library code loads otherwise.
     pub(in crate::sema) export_entry: Option<PathBuf>,
+    /// What the library files declare that no name has needed yet (`modules::deferred`).
+    pub(in crate::sema) outlines: modules::Outlines,
 }
 
 impl SourceState {
@@ -96,6 +98,7 @@ impl SourceState {
 
         self.file_slots.insert(info.id, slot);
         self.scope_slots.insert(info.scope, slot);
+        self.outlines.file_loads(info.module);
         self.files.push(info);
     }
 
@@ -143,6 +146,7 @@ impl SourceState {
             twin_outbox: Vec::default(),
             import_trace: super::ImportTrace::default(),
             export_entry: None,
+            outlines: modules::Outlines::default(),
         }
     }
 }

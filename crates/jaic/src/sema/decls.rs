@@ -212,7 +212,12 @@ impl Compiler {
                 )
             }
             EntityKind::Import(import) => {
-                Ok(Resolved::Module(self.resolve_import(scope, &import)?))
+                let waited = self.named_import_used(id);
+                let before = self.before_loading(waited);
+                let module = self.resolve_import(scope, &import)?;
+
+                self.loaded(&before)?;
+                Ok(Resolved::Module(module))
             }
             EntityKind::Builtin(Builtin::Type(t)) => Ok(Resolved::Const {
                 value: Value::Type(t),

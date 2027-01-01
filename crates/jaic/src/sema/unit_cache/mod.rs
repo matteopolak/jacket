@@ -94,7 +94,8 @@ mod program_files;
 mod recheck;
 mod runs;
 mod slots;
-pub(in crate::sema) use export::relative_to;
+pub(in crate::sema) use bodies::unit_name_print;
+pub(in crate::sema) use export::{relative_to, unit_name};
 pub(in crate::sema) use import::Replay;
 pub mod records;
 

@@ -26,7 +26,7 @@
 //!
 //! - `load_module` keys a module by path and parameter values. The first `#module_parameters` list is part of the instance key; the second is shared program parameters.
 //! - All member lookup goes through `module_lookup` (plain `#import`, `M.name`, `using M;`, re-exports). A new kind of module member goes there.
-//! - `expand_all` first expands imports and `#if` items whose condition is a plain constant, so `#add_context` lands before a `#run` lays out the Context. It reruns after each source a metaprogram adds, visiting only unsettled scopes.
+//! - `expand_all` first expands imports and `#if` items whose condition is a plain constant, so `#add_context` lands before a `#run` lays out the Context. It reruns after each source a metaprogram adds, visiting only unsettled scopes. An `#import` of the library that only brings in names is left waiting until a lookup asks for one of them (`modules/deferred.rs`), so a loaded scope may still hold imports without a module.
 //! - `context_type` lays out the Context once: the base members, then every `#add_context` sorted by member name, so the layout depends on which declarations exist, not on load order. Two builds of the same modules (a program and its hot-reload library) agree. A `#add_context` met after compile-time code used the Context is appended by `extend_context`, which keeps earlier offsets and grows the compile-time context in place.
 //! - Queue scope items with `push_pending`/`push_import`, never directly.
 //! - Import search order: `<importing file dir>/modules`, the importing package's own folders, then `Options::import_paths` (`<main file dir>/modules`, configured and `-I` folders, then the stdlib); see `crates/jaic/src/project.rs`.

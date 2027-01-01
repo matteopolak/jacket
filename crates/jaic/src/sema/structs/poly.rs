@@ -227,6 +227,7 @@ impl Compiler {
                                 module: None,
                                 loading: false,
                                 failed: None,
+                                deferred: None,
                                 from_scope: scope,
                                 filter,
                             },

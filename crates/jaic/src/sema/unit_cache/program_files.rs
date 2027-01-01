@@ -15,11 +15,14 @@
 //! interface, since what ran may read any body. That is a program where some file calls a
 //! procedure that a file declares, in the value of a constant, a `#if`, a `#run`, an `#insert`
 //! or an `#assert`.
+use std::hash::{Hash, Hasher};
+
 use jaic_syntax::intern::Sym;
 use jaic_syntax::lexer::{P, Tok, Token, lex};
 use jaic_syntax::source::FileId;
 
 use crate::fingerprint::Fingerprint;
+use crate::sema::{Arc, Compiler, SourcePath};
 
 /// The keys of one file of the program.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +42,114 @@ pub(in crate::sema) struct FileKeys {
     /// The names the file calls where code runs while it compiles: in a constant, a `#if`, a
     /// `#run`, an `#insert` or an `#assert`.
     pub mentioned: Vec<Sym>,
+}
+
+impl Compiler {
+    /// What the program's own files make, as far as they are loaded and while nothing may add
+    /// more code: a hash of the path and interface of each of them (their text, where any file
+    /// runs code at compile time). An edit inside a procedure body leaves it as it was. A file of
+    /// the program that arrives later makes another key. `None` for a program a metaprogram or an
+    /// editor shapes.
+    pub(in crate::sema) fn program_key(&mut self) -> Option<Arc<str>> {
+        if self.epochs.code_may_arrive || self.ed.is_live() {
+            return None;
+        }
+
+        let files = self.src.files.len();
+
+        if self.program_key_holds()
+            && let Some((made_from, key)) = &mut self.pr.program_key
+        {
+            *made_from = files;
+
+            return key.clone();
+        }
+
+        let mut own: Vec<(String, Arc<FileKeys>)> = Vec::new();
+        let mut closed = true;
+        // A test or an example may lie in the library's folder and is a program all the same.
+        let main = self
+            .ns
+            .main_module
+            .map_or_default(|m| self.ns.modules[m.0 as usize].files.clone());
+
+        let listed: Vec<(SourcePath, FileId)> = self
+            .src
+            .files
+            .iter()
+            .map(|i| (i.path.clone(), i.id))
+            .collect();
+
+        for (source, id) in &listed {
+            match source {
+                SourcePath::File(path) => {
+                    let canonical = self.src.canon(path);
+
+                    if self.library_platform(&canonical).is_none() || main.contains(id) {
+                        match self.program_file_keys(*id) {
+                            Some(keys) => {
+                                own.push((canonical.to_string_lossy().into_owned(), keys));
+                            }
+                            None => closed = false,
+                        }
+                    }
+                }
+                SourcePath::Virtual(_) => closed = false,
+            }
+        }
+
+        let key = closed.then(|| {
+            own.sort_by(|a, b| a.0.cmp(&b.0));
+
+            let executes = runs_own_code(own.iter().map(|(_, keys)| &**keys));
+
+            self.pr.program_text_is_key = executes;
+
+            let mut h = crate::fxhash::FxHasher::default();
+
+            for (path, keys) in &own {
+                Hash::hash(path, &mut h);
+                Hash::hash(
+                    &if executes {
+                        keys.text
+                    } else {
+                        keys.interface
+                    },
+                    &mut h,
+                );
+            }
+
+            Arc::<str>::from(format!("{:x}", Hasher::finish(&h)))
+        });
+
+        self.pr.program_key = Some((files, key.clone()));
+        key
+    }
+
+    /// Whether every file that arrived since the program key was made is one of the library, which
+    /// the key does not name. `true` when no key was made.
+    pub(super) fn program_key_holds(&self) -> bool {
+        let Some((made_from, _)) = self.pr.program_key else {
+            return true;
+        };
+        let own = self.ns.main_module;
+
+        self.src.files[made_from..]
+            .iter()
+            .all(|file| Some(file.module) != own && self.is_library_file(file.id))
+    }
+
+    /// What the program's file `id` shows the others, read from its text once.
+    fn program_file_keys(&mut self, id: FileId) -> Option<Arc<FileKeys>> {
+        if let Some(known) = self.pr.program_files.get(&id) {
+            return known.clone();
+        }
+
+        let keys = file_keys(id, &self.src.sources.get(id).text).map(Arc::new);
+
+        self.pr.program_files.insert(id, keys.clone());
+        keys
+    }
 }
 
 /// How a `name :: (` declaration goes on after its parameters.

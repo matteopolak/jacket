@@ -16,8 +16,7 @@ use super::debug::StoredDebug;
 use crate::ir;
 use crate::sema::procs::ProcTarget;
 use crate::sema::scope::{EntityId, EntityState, Resolved, ScopeKind};
-use crate::sema::{Compiler, ModuleId, ProcId, ScopeId, Span, TypeId, Value};
-use crate::sema::{FileId, SourcePath};
+use crate::sema::{Compiler, FileId, ModuleId, ProcId, ScopeId, Span, TypeId, Value};
 
 /// A declaration named by where it is made, not by a number of one compile.
 #[derive(Clone, Debug, PartialEq, Eq, jaic_codec::Codec)]
@@ -506,9 +505,9 @@ impl Compiler {
         self.capture_body(id, log)
     }
 
-    /// Whether what the body made since its log began is procedures of units found by name, and
-    /// no scope of a type or a module: a struct, an instance, a lambda or a nested
-    /// procedure made by the body is not something a name finds again.
+    /// Whether what the body made since its log began is found again by a name: a procedure or a
+    /// type of a unit, or a module that waited for a use. An instance, a lambda or a nested
+    /// procedure made by the body is not.
     fn made_only_plain_procs(&mut self, log: &EffectLog) -> bool {
         for index in log.counts.procs..self.pr.procs.len() {
             let id = ProcId(index as u32);
@@ -544,6 +543,10 @@ impl Compiler {
                         return false;
                     }
                 }
+                // A module that waited for a use: what a replayed body needs of it is found by
+                // name, which loads it, and loading it does nothing else.
+                ScopeKind::Module | ScopeKind::File
+                    if self.waited_for_use(self.ns.scopes[index].module) => {}
                 _ => return false,
             }
         }
@@ -879,13 +882,9 @@ impl Compiler {
             return known.clone();
         }
 
-        let found = self.module_unit_key_made(module).map(|full| {
-            // Every name a stored body holds carries its unit, so the key is kept as a hash.
-            let mut print = crate::fingerprint::Fingerprint::new("unit name");
-
-            std::hash::Hasher::write(&mut print, full.as_bytes());
-            Arc::<str>::from(format!("{:032x}", print.finish128()))
-        });
+        let found = self
+            .module_unit_key_made(module)
+            .map(|full| unit_name_print(&full));
         let own = self.ns.modules[module.0 as usize]
             .path
             .clone()
@@ -937,98 +936,6 @@ impl Compiler {
         }
 
         Some(self.unit_cache_key(&self.unit_path(&path), &key).into())
-    }
-
-    /// What the program's own files make, as far as they are loaded and while nothing may add
-    /// more code: a hash of the path and interface of each of them (their text, where any file
-    /// runs code at compile time). An edit inside a procedure body leaves it as it was. A file
-    /// that arrives later makes another key. `None` for a program a metaprogram or an editor
-    /// shapes.
-    pub(in crate::sema) fn program_key(&mut self) -> Option<Arc<str>> {
-        if self.epochs.code_may_arrive || self.ed.is_live() {
-            return None;
-        }
-
-        let files = self.src.files.len();
-
-        if let Some((made_from, key)) = &self.pr.program_key
-            && *made_from == files
-        {
-            return key.clone();
-        }
-
-        let mut own: Vec<(String, Arc<super::ProgramFileKeys>)> = Vec::new();
-        let mut closed = true;
-        // A test or an example may lie in the library's folder and is a program all the same.
-        let main = self
-            .ns
-            .main_module
-            .map_or_default(|m| self.ns.modules[m.0 as usize].files.clone());
-
-        let listed: Vec<(SourcePath, FileId)> = self
-            .src
-            .files
-            .iter()
-            .map(|i| (i.path.clone(), i.id))
-            .collect();
-
-        for (source, id) in &listed {
-            match source {
-                SourcePath::File(path) => {
-                    let canonical = self.src.canon(path);
-
-                    if self.library_platform(&canonical).is_none() || main.contains(id) {
-                        match self.program_file_keys(*id) {
-                            Some(keys) => {
-                                own.push((canonical.to_string_lossy().into_owned(), keys));
-                            }
-                            None => closed = false,
-                        }
-                    }
-                }
-                SourcePath::Virtual(_) => closed = false,
-            }
-        }
-
-        let key = closed.then(|| {
-            own.sort_by(|a, b| a.0.cmp(&b.0));
-
-            let executes = super::program_files::runs_own_code(own.iter().map(|(_, keys)| &**keys));
-
-            self.pr.program_text_is_key = executes;
-
-            let mut h = crate::fxhash::FxHasher::default();
-
-            for (path, keys) in &own {
-                std::hash::Hash::hash(path, &mut h);
-                std::hash::Hash::hash(
-                    &if executes {
-                        keys.text
-                    } else {
-                        keys.interface
-                    },
-                    &mut h,
-                );
-            }
-
-            Arc::<str>::from(format!("{:x}", std::hash::Hasher::finish(&h)))
-        });
-
-        self.pr.program_key = Some((files, key.clone()));
-        key
-    }
-
-    /// What the program's file `id` shows the others, read from its text once.
-    fn program_file_keys(&mut self, id: FileId) -> Option<Arc<super::ProgramFileKeys>> {
-        if let Some(known) = self.pr.program_files.get(&id) {
-            return known.clone();
-        }
-
-        let keys =
-            super::program_files::file_keys(id, &self.src.sources.get(id).text).map(Arc::new);
-
-        self.pr.program_files.insert(id, keys.clone());
-        keys
     }
 
     /// A print of the `Context` layout: every member's name, offset and alignment, and the size.
@@ -1393,4 +1300,13 @@ impl Compiler {
             r.at.unit, r.at.file, r.at.name, r.at.ordinal
         ))
     }
+}
+
+/// What names a unit in a stored body, given what the unit is stored under. Every name a body holds
+/// carries its unit, so it is a hash.
+pub(in crate::sema) fn unit_name_print(full: &str) -> Arc<str> {
+    let mut print = crate::fingerprint::Fingerprint::new("unit name");
+
+    std::hash::Hasher::write(&mut print, full.as_bytes());
+    format!("{:032x}", print.finish128()).into()
 }

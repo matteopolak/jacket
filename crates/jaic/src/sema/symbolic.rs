@@ -53,9 +53,10 @@ impl KeyBuilder {
 }
 
 impl Compiler {
-    /// A key for `file` as the module it belongs to sees it: the module's name and the path
+    /// A key for `file` as the module it belongs to sees it: which module that is and the path
     /// below the folder of the module's entry file (the file name alone when it is not below
-    /// it). Worked out once per file.
+    /// it). A module of the library is told by its place there, as its name is the one the first
+    /// import to need it wrote. Worked out once per file.
     fn file_key(&mut self, file: FileId) -> u64 {
         let at = file.0 as usize;
 
@@ -85,8 +86,15 @@ impl Compiler {
                 .file_name()
                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
         };
+        let place = module
+            .and_then(|m| m.path.as_deref())
+            .and_then(|entry| entry.strip_prefix(self.options.stdlib_root()?).ok())
+            .map(|below| below.to_string_lossy().replace('\\', "/"));
+        let module = place
+            .as_deref()
+            .unwrap_or_else(|| module.map_or("", |m| m.name.as_str()));
         let key = KeyBuilder::new("file")
-            .text(module.map_or("", |m| m.name.as_str()))
+            .text(module)
             .text(&relative)
             .finish();
 

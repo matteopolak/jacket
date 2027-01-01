@@ -578,6 +578,42 @@ impl Program {
         order
     }
 
+    /// `files` (indices into `file_paths`) in the order to write their names: by path. Which files
+    /// are read, and when, differs between a build that takes code from a cache and the build
+    /// that made it, so their numbers show nowhere.
+    #[must_use]
+    pub fn files_by_path(&self, files: impl Iterator<Item = u32>) -> Vec<u32> {
+        let mut order: Vec<u32> = files.collect();
+
+        order.sort_unstable_by_key(|&file| (self.file_paths.get(file as usize), file));
+        order
+    }
+
+    /// The files that the lowered code says it was written in, and the first, which code that
+    /// says nothing counts as written in, in the order of `files_by_path`.
+    #[must_use]
+    pub fn files_of_code(&self) -> Vec<u32> {
+        let mut named = vec![false; self.file_paths.len()];
+
+        if let Some(first) = named.first_mut() {
+            *first = true;
+        }
+
+        for func in self.funcs.iter().flatten() {
+            for inst in func.blocks.iter().flat_map(|block| &block.insts) {
+                if let Inst::Loc {
+                    file, ..
+                } = inst
+                    && let Some(named) = named.get_mut(*file as usize)
+                {
+                    *named = true;
+                }
+            }
+        }
+
+        self.files_by_path((0..named.len() as u32).filter(|&file| named[file as usize]))
+    }
+
     /// Whether `#program_export` marks a procedure or variable of the program.
     #[must_use]
     pub fn exports_symbols(&self) -> bool {

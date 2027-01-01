@@ -130,6 +130,7 @@ impl Compiler {
 
         let lints = self.ed.marks.is_some();
 
+        self.src.outlines.defers = self.may_defer_imports();
         self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots, lints);
     }
 
@@ -631,6 +632,10 @@ impl Compiler {
             && let Some(mode) = crate::build::dead_code_setting(&workspaces, self.meta.workspace)
         {
             self.options.dead_code = mode;
+        }
+
+        if self.options.dead_code() == DeadCode::None {
+            self.load_waiting_imports()?;
         }
 
         if self.options.dead_code() == DeadCode::All {

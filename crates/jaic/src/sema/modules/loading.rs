@@ -1,4 +1,5 @@
 //! Reading source files, loading modules and strings, and creating modules.
+use std::borrow::Cow;
 use std::path::Path;
 
 use super::filesystem::find_module_in;
@@ -26,8 +27,13 @@ impl Compiler {
     pub(in crate::sema) fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
         self.note_library_file(path, None);
 
-        let Some(bytes) = self.src.fs.read(path) else {
-            return Err(Box::new(self.src.unreadable_file(path, span)));
+        // Read already, when an outline was made of it.
+        let bytes = match self.src.outlines.text(path) {
+            Some(bytes) => Cow::Borrowed(bytes),
+            None => match self.src.fs.read(path) {
+                Some(bytes) => Cow::Owned(bytes),
+                None => return Err(Box::new(self.src.unreadable_file(path, span))),
+            },
         };
 
         if let Some((text, lines)) = self.ed.kept_source(path, &bytes) {
@@ -52,7 +58,7 @@ impl Compiler {
     /// Ties what the module cache writes to `path`, if it is a file of the library: what this
     /// compile makes from it is not used once the file has changed. `stamp` is what the file was
     /// before it was read, when it has been read already.
-    fn note_library_file(&mut self, path: &Path, stamp: Option<u64>) {
+    pub(super) fn note_library_file(&mut self, path: &Path, stamp: Option<u64>) {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
@@ -387,6 +393,9 @@ impl Compiler {
         let scope = self.new_scope(ScopeKind::Module, Some(self.ns.root_scope), id, None);
 
         crate::progress::module_created();
+        self.src
+            .outlines
+            .module_loads(id, &key.0, !key.1.is_empty());
         self.ns.modules.push(Module {
             loading: true,
             argument_span: span,

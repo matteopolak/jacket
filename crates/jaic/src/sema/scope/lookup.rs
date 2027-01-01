@@ -324,6 +324,12 @@ impl Compiler {
 
                 for n in 0..plan.as_ref().map_or(imports, |p| p.len()) {
                     let i = plan.as_ref().map_or(n, |p| p[n] as usize);
+
+                    // One that waits for a use, and lacks the name: nothing to ask.
+                    if self.waits_without(sid, i, name) {
+                        continue;
+                    }
+
                     let resolved = match self.scope(sid).imports[i].module {
                         Some(module) => Some(module),
                         // A mapper runs arbitrary compile-time code, which needs modules whose
@@ -479,6 +485,11 @@ impl Compiler {
         let mut plan = Vec::new();
 
         for (i, entry) in imports.iter().enumerate() {
+            if entry.deferred.is_some() {
+                plan.push(i as u32);
+                continue;
+            }
+
             let module = entry.module?;
 
             if matches!(entry.filter, UsingFilter::None) && !plain.insert(module) {

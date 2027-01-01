@@ -205,7 +205,7 @@ impl Workspaces {
             .list
             .iter()
             .filter_map(|w| w.compiler.as_deref())
-            .flat_map(|c| c.src.sources.files().map(Path::to_path_buf));
+            .flat_map(|c| c.read_files().map(Path::to_path_buf));
         let opened = self
             .opened_files
             .iter()

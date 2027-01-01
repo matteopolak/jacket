@@ -107,6 +107,9 @@ pub struct ImportEntry {
     /// program's progress and the module search paths): asked again before either changed, it fails the same way without evaluating its arguments
     /// (and every struct their lookups lay out) once more.
     pub failed: Option<(u64, Box<crate::diagnostics::Diagnostic>)>,
+    /// The entry file of the module, while the import waits for a lookup of a name the module may
+    /// declare (`modules::deferred`).
+    pub deferred: Option<Arc<std::path::Path>>,
     /// The file that wrote the import (for relative paths and parameter evaluation).
     pub from_scope: ScopeId,
     /// `using,only(..)` / `using,except(..)` on a named import that also brings its names in.

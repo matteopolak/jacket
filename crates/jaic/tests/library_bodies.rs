@@ -185,7 +185,7 @@ fn looking_for_the_programs_own_procedures_parses_no_library_value() {
         compiler.options.dead_code = dead_code;
         compiler
             .compile_sources(&[ProgramSource::String(
-                "#import \"Basic\";\nmain :: () { }\nunused :: () { }\n".into(),
+                "#import \"Basic\";\n#import \"Linux\";\nmain :: () { }\nunused :: () { }\n".into(),
             )])
             .unwrap_or_else(|error| panic!("{}", error.render(&compiler.src.sources)));
         compiler.lower_source_bodies();

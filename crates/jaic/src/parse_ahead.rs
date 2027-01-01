@@ -17,7 +17,7 @@
 //!
 //! `-serial_parse` (`[experimental] serial_parse`) turns the crawl off and `-parse_threads N` sets the
 //! worker count (`crate::knobs`).
-pub use imp::{ParseAhead, Prepared, PreparedTree};
+pub use imp::{ParseAhead, Prepared, PreparedOutline, PreparedTree};
 
 #[cfg(target_arch = "wasm32")]
 mod imp {
@@ -26,6 +26,7 @@ mod imp {
 
     use crate::ast;
     use crate::ide::marks::Lexed;
+    use crate::lexer::{Names, Outline};
     use crate::sema::Options;
     use crate::source::FileId;
 
@@ -33,12 +34,22 @@ mod imp {
     pub struct Prepared;
     pub struct PreparedTree;
 
+    pub struct PreparedOutline {
+        pub outline: Outline,
+        pub names: Names,
+        pub library_stamp: Option<u64>,
+    }
+
     impl ParseAhead {
         pub fn start(_: &Options, _: Vec<PathBuf>, _: bool) -> Option<ParseAhead> {
             None
         }
 
         pub fn claim(&self, _: &Path) -> Option<Prepared> {
+            None
+        }
+
+        pub fn outline(&self, _: &Path) -> Option<PreparedOutline> {
             None
         }
 
@@ -72,7 +83,10 @@ mod imp {
     use crate::ast::{self, StmtKind, relocate};
     use crate::fxhash::HashMap;
     use crate::ide::marks::Lexed;
-    use crate::sema::{BootstrapModule, FileSystem, Libraries, NativeFs, Options, find_module_in};
+    use crate::lexer::{Names, Outline};
+    use crate::sema::{
+        BootstrapModule, DeadCode, FileSystem, Libraries, NativeFs, Options, find_module_in,
+    };
     use crate::source::FileId;
     use crate::target::{TargetCpu, TargetOs};
 
@@ -89,6 +103,14 @@ mod imp {
         file: ast::File,
         /// The tokens and comments of a file the lints cover, when the compile runs them.
         lexed: Option<Lexed>,
+    }
+
+    /// What a library file declares and does when it is loaded, which says whether it is.
+    pub struct PreparedOutline {
+        pub outline: Outline,
+        pub names: Names,
+        /// What the file was before it was read (`UnitCache::library_stamp`).
+        pub library_stamp: Option<u64>,
     }
 
     impl Prepared {
@@ -156,6 +178,9 @@ mod imp {
 
     struct Shared {
         state: Mutex<State>,
+        /// The outlines of the library files that workers read and sema has not asked for, or
+        /// `None` for a compile that has no use for them.
+        outlines: Option<Mutex<HashMap<PathBuf, PreparedOutline>>>,
         /// Workers wait here for queued files.
         work: Condvar,
         /// `claim` waits here for a running file.
@@ -223,6 +248,7 @@ mod imp {
                     entries: HashMap::default(),
                     shutdown: false,
                 }),
+                outlines: (options.dead_code() != DeadCode::None).then(Mutex::default),
                 work: Condvar::new(),
                 done: Condvar::new(),
                 import_paths: options.import_paths().clone(),
@@ -272,6 +298,12 @@ mod imp {
             Some(ahead)
         }
 
+        /// The outline of the library file `path` (canonical), if a worker has read the file. Sema
+        /// makes it otherwise, which takes less time than waiting.
+        pub fn outline(&self, path: &Path) -> Option<PreparedOutline> {
+            self.shared.outlines.as_ref()?.lock().unwrap().remove(path)
+        }
+
         /// The parse of `path` (canonical), if the crawl reached it and it parsed cleanly. Waits
         /// for a worker that is parsing it; a file no worker has started is left to the caller.
         pub fn claim(&self, path: &Path) -> Option<Prepared> {
@@ -313,6 +345,7 @@ mod imp {
                 entries: HashMap::default(),
                 shutdown: false,
             }),
+            outlines: None,
             work: Condvar::new(),
             done: Condvar::new(),
             import_paths: Vec::new(),
@@ -451,6 +484,19 @@ mod imp {
                 .into();
             let (file, lexed) = match platform {
                 Some(target) => {
+                    if let Some(outlines) = &self.outlines {
+                        let (outline, names) = Outline::of(text.as_bytes(), target);
+
+                        outlines.lock().unwrap().insert(
+                            path.to_path_buf(),
+                            PreparedOutline {
+                                outline,
+                                names,
+                                library_stamp,
+                            },
+                        );
+                    }
+
                     let parsed = crate::parser::parse_file_for_target(
                         relocate::PLACEHOLDER_FILE,
                         &text,

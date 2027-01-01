@@ -185,17 +185,15 @@ fn declare_extra(
 
     let check_files = program.check_failed.map(|_| {
         let mut bytes = Vec::new();
-        let offsets = program
-            .file_paths
-            .iter()
-            .map(|p| {
-                let at = bytes.len() as u32;
+        let mut offsets = vec![0; program.file_paths.len()];
 
-                bytes.extend_from_slice(jaic::display_path(std::path::Path::new(p)).as_bytes());
-                bytes.push(0);
-                at
-            })
-            .collect();
+        for file in program.files_of_code() {
+            let path = std::path::Path::new(&program.file_paths[file as usize]);
+
+            offsets[file as usize] = bytes.len() as u32;
+            bytes.extend_from_slice(jaic::display_path(path).as_bytes());
+            bytes.push(0);
+        }
 
         bytes.push(0);
 

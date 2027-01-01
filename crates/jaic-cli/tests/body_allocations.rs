@@ -494,14 +494,19 @@ fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
 const EMPTY: &str = "main :: () {}\n#run { value := 1; };\n";
 
 /// Importing `Extensions/System` does not declare the whole C library: it asks the system for the process id through
-/// the file bindings that `Extensions/File` imports anyway. A program that imports it, which `Extensions/File` and
-/// everything that reads files does, cost 2.1 times the empty program in blocks with the `POSIX` module, 1.4 times
-/// without it.
+/// the file bindings that `Extensions/File` uses too, so it costs about what opening files does. With the `POSIX`
+/// module it cost half as much again.
 #[test]
 fn importing_system_does_not_declare_the_whole_c_library() {
     // The host, and Windows, whose `System` asks for the kernel declarations it uses, not every Windows declaration.
     for arguments in [&[][..], &["-os", "windows", "-cpu", "x64"][..]] {
-        let empty = counts_for(EMPTY, &[], "total", arguments).0;
+        let file = counts_for(
+            "File :: #import \"Extensions/File\";\nmain :: () { File.exists(\"x\"); }\n",
+            &[],
+            "total",
+            arguments,
+        )
+        .0;
         let system = counts_for(
             "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
             &[],
@@ -510,10 +515,10 @@ fn importing_system_does_not_declare_the_whole_c_library() {
         )
         .0;
 
-        println!("{arguments:?}: empty {empty} blocks, system {system} blocks");
+        println!("{arguments:?}: file {file} blocks, system {system} blocks");
         assert!(
-            system * 10 < empty * 16,
-            "importing System {arguments:?} costs {system} blocks, an empty program {empty}"
+            system * 10 < file * 11,
+            "importing System {arguments:?} costs {system} blocks, a program that uses File {file}"
         );
     }
 }

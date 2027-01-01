@@ -716,7 +716,11 @@ impl Compiler {
         let scope = self.scope(module.scope);
 
         for &index in &module.exported_using_imports {
-            let Some(used) = scope.imports.get(index).and_then(|entry| entry.module) else {
+            let Some(used) = scope
+                .imports
+                .get(index)
+                .and_then(|entry| self.imported_module(entry))
+            else {
                 continue;
             };
 

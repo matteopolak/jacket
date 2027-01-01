@@ -7,8 +7,16 @@
 //! a here-string without its terminator) it returns `None`, so the caller lexes the text and
 //! gets the lexer's own error. It does not check what the lexer checks inside a token (an
 //! unknown escape, a number too large): that is found when the skipped text is lexed.
+mod marks;
+mod outline;
+#[cfg(test)]
+mod outline_tests;
+
 use std::ops::Range;
 
+pub use self::outline::{
+    ImportKind, Names, Outline, OutlineImport, Read, name_key, reads_are_inert,
+};
 use super::here;
 use super::punct::{P, match_punct};
 use super::scan::{is_ident_char, is_ident_start, note_end, word_end};
@@ -72,6 +80,7 @@ struct Scan<'a> {
 }
 
 /// Whether `b` is a blank the lexer steps over between tokens (no-break space aside).
+#[inline]
 fn blank(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\r' | b'\n' | 0x0c | 0x0b)
 }
@@ -151,22 +160,8 @@ impl<'a> Scan<'a> {
 
             match src[at] {
                 b'"' => self.token(string_end(src, at + 1)?),
-                b'@' if src.get(at + 1) == Some(&b'"') => {
-                    self.token(string_end(src, at + 2)?);
-
-                    return Some(Hit::Note);
-                }
                 b'@' => {
-                    let end = note_end(src, at + 1).ok()?;
-                    let quotes = src[at + 1..end]
-                        .iter()
-                        .fold(0usize, |n, &b| n + usize::from(b == b'"'));
-
-                    if quotes % 2 == 1 {
-                        return None;
-                    }
-
-                    self.token(end);
+                    self.token(note(src, at)?);
 
                     return Some(Hit::Note);
                 }
@@ -233,6 +228,20 @@ impl<'a> Scan<'a> {
             }
         }
     }
+}
+
+/// Just past the note at `at`: `@name`, `@name(..)` or `@"text"`.
+fn note(src: &[u8], at: usize) -> Option<usize> {
+    if src.get(at + 1) == Some(&b'"') {
+        return string_end(src, at + 2);
+    }
+
+    let end = note_end(src, at + 1).ok()?;
+    let quotes = src[at + 1..end]
+        .iter()
+        .fold(0usize, |n, &b| n + usize::from(b == b'"'));
+
+    (quotes % 2 == 0).then_some(end)
 }
 
 /// Whether `chunk` may hold a byte of `BODY_STOPS` or `NESTED_STOPS`. It looks at every byte, with
