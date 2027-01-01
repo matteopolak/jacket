@@ -44,6 +44,8 @@ END
         if event.kind == .TYPECHECKED for tc: (cast(*Message_Typechecked) event).procedure_bodies {
             body := tc.expression;
             if !body || !body.header || body.header.name != "plain_directives" continue;
+            // A modified body is delivered again.
+            if body.body_flags & .ALREADY_MODIFIED continue;
 
             compiler_modify_procedure(w, body);
             modified = true;

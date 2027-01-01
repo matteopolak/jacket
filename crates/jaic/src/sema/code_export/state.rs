@@ -64,8 +64,6 @@ pub struct ExportState {
     pub(super) reported_bodies: HashSet<ProcId>,
     /// Records of this compiler's own type descriptors (`__address`), by type.
     pub(super) own_types: HashMap<TypeId, i64>,
-    /// Procedures whose header still holds the body record of before a modification.
-    pub(super) superseded: HashSet<ProcId>,
     /// Modified procedures to lower again (`relower_modified`).
     pub(super) relower: Vec<ProcId>,
     /// Procedures `compiler_modify_procedure` gave new statements; their bodies export with
@@ -130,11 +128,12 @@ impl ExportState {
         }
     }
 
-    /// The body of `p` is about to change: it is reported once more, as a new record.
+    /// The body of `p` is about to change: it is reported once more, under a new header
+    /// record. A header that was read keeps pointing at the body it was read with.
     pub(super) fn report_again(&mut self, p: ProcId) {
         self.scheduled_bodies.remove(&p);
         self.reported_bodies.remove(&p);
-        self.superseded.insert(p);
+        self.resolved_headers.remove(&(p, false));
     }
 
     /// Procedures whose header was reported and whose body is still waiting.

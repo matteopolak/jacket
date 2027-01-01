@@ -595,13 +595,8 @@ impl Exporter<'_> {
                 body_id = body;
             }
         } else if let Some(body) = exported_body {
-            let superseded = match (&resolved, self.c.as_deref_mut()) {
-                (Some((p, _)), Some(c)) => c.meta.export.superseded.remove(p),
-                _ => false,
-            };
-
             body_id = match self.r.field(header_id, "body_or_null") {
-                Some(FieldRef::Ref(body)) if body != 0 && !superseded => body,
+                Some(FieldRef::Ref(body)) if body != 0 => body,
                 _ => {
                     let parameters = [arguments.as_slice(), &returns].concat();
 

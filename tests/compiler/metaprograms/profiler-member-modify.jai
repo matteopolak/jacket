@@ -17,6 +17,8 @@
         if event.kind == .TYPECHECKED for tc: (cast(*Message_Typechecked) event).procedure_bodies {
             body := tc.expression;
             if !body || !body.header || !body.enclosing_load || !body.enclosing_load.enclosing_import continue;
+            // A modified body is delivered again.
+            if body.body_flags & .ALREADY_MODIFIED continue;
 
             if body.enclosing_load.enclosing_import.module_type == .MAIN_PROGRAM && body.header.name != "main" {
                 print("member name=[%], flags=%\n", body.header.name, cast(u64) body.header.procedure_flags);

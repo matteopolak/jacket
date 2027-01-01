@@ -18,6 +18,8 @@ Print :: #import "Program_Print";
         if event.kind == .TYPECHECKED for tc: (cast(*Message_Typechecked) event).procedure_bodies {
             body := tc.expression;
             if !body || !body.header || !body.enclosing_load || !body.enclosing_load.enclosing_import continue;
+            // A modified body is delivered again.
+            if body.body_flags & .ALREADY_MODIFIED continue;
 
             module := body.enclosing_load.enclosing_import;
 

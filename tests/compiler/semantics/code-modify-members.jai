@@ -32,6 +32,9 @@
             if body.header.name == "main" continue;
 
             assert(body.header.body_or_null == body);
+            // A modified body is delivered again.
+            if body.body_flags & .ALREADY_MODIFIED continue;
+
             compiler_modify_procedure(w, body);
             add_build_string("#run {assert(R.touch(8)==9);}", w);
             members += 1;
