@@ -63,6 +63,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - A metaprogram's resolved calls name the overload chosen, not the first that fits. (#126, @max3a3)
 - Each polymorphic instance and macro expansion reports its own calls to a metaprogram. (#127, @max3a3)
 - `procedure_bodies` no longer lists the bodies of macros.
+- A metaprogram reading `TYPECHECKED` messages no longer fails a build that waits on a `#placeholder`.
 - `num_items_waiting_to_typecheck` counts what still waits, and a declaration that waited is reported.
 
 #### Bindings

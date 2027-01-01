@@ -18,7 +18,44 @@ pub(super) struct Dependencies {
     pub source_scopes: HashMap<FileId, ScopeId>,
 }
 
+/// The error for a call, while compiling, of a procedure whose body is being checked.
+fn needed_while_compiled(info: &procs::ProcInfo) -> Diagnostic {
+    Diagnostic::new(
+        Code::CyclicCompileTime,
+        info.span,
+        format!(
+            "`{0}` is needed at compile time while it is still being compiled",
+            info.name
+        ),
+    )
+    .with_help(format!(
+        "a `#run` cannot call the procedure that contains it: call another procedure, or move the code it needs out of `{0}`",
+        info.name
+    ))
+}
+
 impl Compiler {
+    /// Keeps the run of a pending top-level item (an `#insert`, an `#if`) from starting when it
+    /// calls `procedure` while the body of that is being checked, which is how the item was
+    /// reached: a run that has started cannot be started again, and this item can be expanded
+    /// once the body is done. Any other run that does this calls itself, and fails where it does.
+    fn check_not_mid_lowering(&mut self, procedure: ProcId) -> Result<()> {
+        if self.ns.expanding.is_none() {
+            return Ok(());
+        }
+
+        let info = self.proc(procedure);
+
+        if info.body_state != procs::BodyState::Lowering {
+            return Ok(());
+        }
+
+        let error = needed_while_compiled(info);
+
+        self.epochs.in_progress_misses += 1;
+        Err(Box::new(error))
+    }
+
     /// Resolve a guaranteed entry call's body before starting a thunk. This keeps
     /// missing semantic bindings parkable at a workspace phase, without capturing
     /// or cancelling an executed caller. Memory effects/calls/control flow stop
@@ -27,10 +64,12 @@ impl Compiler {
         if let Some(callee) = initial_direct_callee(function) {
             let procedure = self.procs_of_func(callee).next();
 
-            if let Some(procedure) = procedure
-                && self.proc(procedure).needs_body()
-            {
-                self.lower_body(procedure)?;
+            if let Some(procedure) = procedure {
+                self.check_not_mid_lowering(procedure)?;
+
+                if self.proc(procedure).needs_body() {
+                    self.lower_body(procedure)?;
+                }
             }
         }
 
@@ -59,6 +98,8 @@ impl Compiler {
             if self.is_library_file(self.proc(procedure).span.file) {
                 continue;
             }
+
+            self.check_not_mid_lowering(procedure)?;
 
             if self.proc(procedure).needs_body()
                 && let Err(error) = self.lower_body(procedure)
@@ -310,18 +351,7 @@ impl Compiler {
                 return Ok(false);
             }
 
-            return crate::sema::err_help(
-                Code::CyclicCompileTime,
-                info.span,
-                format!(
-                    "`{0}` is needed at compile time while it is still being compiled",
-                    info.name
-                ),
-                format!(
-                    "a `#run` cannot call the procedure that contains it: call another procedure, or move the code it needs out of `{0}`",
-                    info.name
-                ),
-            );
+            return Err(Box::new(needed_while_compiled(info)));
         }
 
         self.diag.dependencies.controllers.push(procedure);
