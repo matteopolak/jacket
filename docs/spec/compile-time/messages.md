@@ -81,6 +81,10 @@ Calling `compiler_end_intercept` with a workspace ends interception for that wor
 compiler_end_intercept(w);
 ```
 
+## Extensions
+
+[Metaprogram extensions](../extensions/metaprogram-extensions.md): the order of items in a message, repeated phases and failed builds.
+
 [1]: @jblow-stream-2022-07-31-value-go-brrrrrrr 0:13:44
 [2]: @jblow-stream-2019-01-29-game-engine-programming-compile-time-checks 1:03:24
 [3]: @jblow-stream-2019-09-04-compiler-game-bug-divestment-program-qh0e7yvpss 0:24:00

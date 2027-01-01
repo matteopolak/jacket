@@ -1,8 +1,8 @@
 # Metaprogram extensions
 
-How `jaic` starts a build, runs plugins, treats unknown `#compiler` procedures and debugs compile-time code.
+How `jaic` starts a build, runs plugins, orders its messages, treats unknown `#compiler` procedures and debugs compile-time code.
 
-Extends [The metaprogram](../compile-time/metaprogram.md), [Compilation model and the default metaprogram](../compile-time/compilation-model.md), [Compile-time procedures](../compile-time/compile-time-procedures.md), [Code values](../macros/code-values.md) and [Plugins and test runners](../compile-time/plugins.md).
+Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](../compile-time/messages.md), [Compilation model and the default metaprogram](../compile-time/compilation-model.md), [Compile-time procedures](../compile-time/compile-time-procedures.md), [Code values](../macros/code-values.md) and [Plugins and test runners](../compile-time/plugins.md).
 
 ## No default metaprogram
 
@@ -17,6 +17,22 @@ A `#code { ... }` block has the type `void`, so a macro that returns `body.type`
 ## Compiler procedures
 
 `jaic` accepts a declaration of a `#compiler` procedure that it does not provide. Running it at compile time is an error, `unsupported compiler operation`.
+
+## Compiler messages
+
+No public source states the rules in this section. They are `jaic`'s choice and may change.
+
+### Order of items in a TYPECHECKED message
+
+Each list of a `TYPECHECKED` message has the same order every time the same source is built with the same options. The order is not sorted by name or position, and a metaprogram that needs such an order sorts the items itself.
+
+### Repeating TYPECHECKED_ALL_WE_CAN
+
+`TYPECHECKED_ALL_WE_CAN` arrives at least once in a build that gets that far. It arrives again after code is added, and after further items are type checked. The number of times is not fixed, so a metaprogram that adds code at this phase records that it has done so. Every `TYPECHECKED` message comes before the last `TYPECHECKED_ALL_WE_CAN`.
+
+### Failed builds
+
+A build that fails sends an `ERROR` message and then `COMPLETE`, whose `error_code` says that compilation failed. `COMPLETE` is the last message of its workspace. The phases that arrive are those reached before the error: an error in parsing allows none, and an error in type checking may follow `ALL_SOURCE_CODE_PARSED` and `TYPECHECKED_ALL_WE_CAN`. `ALL_TARGET_CODE_BUILT` does not arrive when the error is in the source. A missing module also sends `FAILED_IMPORT` before the `ERROR`.
 
 ## Tests
 
