@@ -34,10 +34,9 @@ use windows_sys::Win32::System::JobObjects::{
 use super::SandboxHost;
 use super::child_limits::{LIMIT, OUTPUT_CAP};
 use super::guest::{read_bytes, read_u64, read_uint, write_bytes, write_u32, write_u64};
-use super::symbols::WinFn;
+use super::symbols::{WinFn, WinRequest};
 use crate::fxhash::HashMap;
 use crate::interp::windows_types::{Handle, WinError};
-use crate::interp::word_or_zero;
 
 
 const WAIT_TIMEOUT: u64 = 258;
@@ -252,13 +251,25 @@ impl SandboxHost {
             return None;
         }
 
-        let arg = |i: usize| word_or_zero(args, i);
-        let handle = Handle(arg(0));
+        use WinRequest as R;
 
-        Some(match fun {
-            WinFn::CreateNamedPipeW => self.win_named_pipe(arg(0), arg(1) as u32),
-            WinFn::CreateFileW => {
-                let name = wide(arg(0));
+        let request = fun.read(args);
+
+        Some(match request {
+            R::CreateNamedPipeW {
+                name_at,
+                open_mode,
+            } => self.win_named_pipe(name_at.0, open_mode),
+            R::CreateFileW {
+                path_at,
+                access: _,
+                share: _,
+                security: _,
+                disposition: _,
+                attributes: _,
+                template: _,
+            } => {
+                let name = wide(path_at.0);
                 let server = *self.win.names.get(&name)?;
                 let client = match self.win.objects.get_mut(&server)? {
                     Object::Reading {
@@ -272,23 +283,34 @@ impl SandboxHost {
 
                 self.win.add(Object::Client(client)).0
             }
-            WinFn::ConnectNamedPipe if self.win.objects.contains_key(&handle) => {
+            R::ConnectNamedPipe {
+                pipe: handle,
+            } if self.win.objects.contains_key(&handle) => {
                 self.win_error(WinError::PIPE_CONNECTED);
                 0
             }
-            WinFn::CreateEventW => {
-                let set = arg(2) != 0;
+            R::CreateEventW {
+                security: _,
+                manual: _,
+                set,
+                name_at: _,
+            } => {
+                let set = set != 0;
 
                 self.win.add(Object::Event(set)).0
             }
-            WinFn::ResetEvent => match self.win.objects.get_mut(&handle) {
+            R::ResetEvent {
+                event: handle,
+            } => match self.win.objects.get_mut(&handle) {
                 Some(Object::Event(set)) => {
                     *set = false;
                     1
                 }
                 _ => return None,
             },
-            WinFn::CloseHandle if self.win.objects.contains_key(&handle) => {
+            R::CloseHandle {
+                object: handle,
+            } if self.win.objects.contains_key(&handle) => {
                 match self.win.objects.remove(&handle) {
                     Some(Object::Process(proc)) => self.win.detached.push(*proc),
                     Some(Object::Reading {
@@ -301,17 +323,45 @@ impl SandboxHost {
 
                 1
             }
-            WinFn::ReadFile if self.win.objects.contains_key(&handle) => {
-                self.win_read(handle, arg(1), arg(2) as u32 as usize, arg(3), arg(4))
+            R::ReadFile {
+                file: handle,
+                buffer_at,
+                wanted,
+                done_at,
+                overlapped_at,
+            } if self.win.objects.contains_key(&handle) => self.win_read(
+                handle,
+                buffer_at.0,
+                wanted as usize,
+                done_at.0,
+                overlapped_at.0,
+            ),
+            R::WriteFile {
+                file: handle,
+                buffer_at,
+                wanted,
+                done_at,
+                overlapped_at,
+            } if self.win.objects.contains_key(&handle) => self.win_write(
+                handle,
+                buffer_at.0,
+                wanted as usize,
+                done_at.0,
+                overlapped_at.0,
+            ),
+            R::GetOverlappedResult {
+                file: handle,
+                overlapped_at,
+                done_at,
+                wait,
+            } if self.win.objects.contains_key(&handle) => {
+                self.win_result(overlapped_at.0, done_at.0, wait != 0)
             }
-            WinFn::WriteFile if self.win.objects.contains_key(&handle) => {
-                self.win_write(handle, arg(1), arg(2) as u32 as usize, arg(3), arg(4))
-            }
-            WinFn::GetOverlappedResult if self.win.objects.contains_key(&handle) => {
-                self.win_result(arg(1), arg(2), arg(3) != 0)
-            }
-            WinFn::CancelIoEx if self.win.objects.contains_key(&handle) => {
-                if let Some(read) = self.win.reads.get_mut(&arg(1)) {
+            R::CancelIoEx {
+                file: handle,
+                overlapped_at,
+            } if self.win.objects.contains_key(&handle) => {
+                if let Some(read) = self.win.reads.get_mut(&overlapped_at.0) {
                     read.cancelled = true;
                     1
                 } else {
@@ -319,20 +369,25 @@ impl SandboxHost {
                     0
                 }
             }
-            WinFn::InitializeProcThreadAttributeList => {
+            R::InitializeProcThreadAttributeList {
+                list_at,
+                wanted: _,
+                flags: _,
+                size_at,
+            } => {
                 // The list is only a place for `UpdateProcThreadAttribute`, which is not needed:
                 // the child is given the three handles of the startup record.
-                if arg(0) == 0 {
-                    write_u64(arg(3), 64);
+                if list_at.0 == 0 {
+                    write_u64(size_at.0, 64);
                     self.win_error(WinError::INSUFFICIENT_BUFFER);
                     0
                 } else {
                     1
                 }
             }
-            WinFn::UpdateProcThreadAttribute => 1,
-            WinFn::DeleteProcThreadAttributeList => 0,
-            WinFn::CreateJobObjectA => {
+            R::UpdateProcThreadAttribute {} => 1,
+            R::DeleteProcThreadAttributeList {} => 0,
+            R::CreateJobObjectA {} => {
                 // SAFETY: no pointers are passed.
                 let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
 
@@ -345,24 +400,32 @@ impl SandboxHost {
 
                 self.win.add(Object::Job(job)).0
             }
-            WinFn::SetInformationJobObject => match self.win.objects.get(&handle) {
+            R::SetInformationJobObject {
+                job: handle,
+                class,
+                record_at,
+                capacity,
+            } => match self.win.objects.get(&handle) {
                 Some(Object::Job(job)) => {
                     // SAFETY: the record is the guest's, with the layout the call reads.
                     u64::from(
                         unsafe {
                             SetInformationJobObject(
                                 job.as_raw_handle(),
-                                arg(1) as i32,
-                                arg(2) as *const _,
-                                arg(3) as u32,
+                                class as i32,
+                                record_at.0 as *const _,
+                                capacity,
                             )
                         } != 0,
                     )
                 }
                 _ => return None,
             },
-            WinFn::AssignProcessToJobObject => match self.win.objects.get(&handle) {
-                Some(Object::Job(job)) => match self.win.objects.get(&Handle(arg(1))) {
+            R::AssignProcessToJobObject {
+                job: handle,
+                process,
+            } => match self.win.objects.get(&handle) {
+                Some(Object::Job(job)) => match self.win.objects.get(&process) {
                     Some(Object::Process(proc)) => {
                         // SAFETY: both handles are open and owned.
                         u64::from(
@@ -378,47 +441,75 @@ impl SandboxHost {
                 },
                 _ => return None,
             },
-            WinFn::CreateProcessW => self.win_spawn(args),
-            WinFn::ResumeThread
-                if matches!(self.win.objects.get(&handle), Some(Object::Thread)) =>
-            {
-                0
-            }
-            WinFn::GetExitCodeProcess => match self.win.objects.get_mut(&handle) {
+            R::CreateProcessW {
+                application_at,
+                line_at,
+                process_security: _,
+                thread_security: _,
+                inherit: _,
+                flags: _,
+                environment_at: _,
+                directory_at,
+                startup_at,
+                information_at,
+            } => self.win_spawn(
+                application_at.0,
+                line_at.0,
+                directory_at.0,
+                startup_at.0,
+                information_at.0,
+            ),
+            R::ResumeThread {
+                thread: handle,
+            } if matches!(self.win.objects.get(&handle), Some(Object::Thread)) => 0,
+            R::GetExitCodeProcess {
+                process: handle,
+                code_at,
+            } => match self.win.objects.get_mut(&handle) {
                 Some(Object::Process(proc)) => {
                     let code = match proc.child.try_wait() {
                         Ok(Some(status)) => status.code().map_or(1, |c| c as u32),
                         _ => STILL_ACTIVE,
                     };
 
-                    write_u32(arg(1), code);
+                    write_u32(code_at.0, code);
                     1
                 }
                 _ => return None,
             },
-            WinFn::TerminateProcess => match self.win.objects.get_mut(&handle) {
+            R::TerminateProcess {
+                process: handle,
+            } => match self.win.objects.get_mut(&handle) {
                 Some(Object::Process(proc)) => {
                     WinChildren::end(proc);
                     1
                 }
                 _ => return None,
             },
-            WinFn::WaitForSingleObject if self.win.objects.contains_key(&handle) => {
-                self.win_wait(&[handle], arg(1))
+            R::WaitForSingleObject {
+                object: handle,
+                milliseconds,
+            } if self.win.objects.contains_key(&handle) => {
+                self.win_wait(&[handle], u64::from(milliseconds))
             }
-            WinFn::WaitForMultipleObjects => {
-                let count = arg(0) as u32 as usize;
+            R::WaitForMultipleObjects {
+                wanted,
+                handles_at,
+                all: _,
+                milliseconds,
+            } => {
+                let count = wanted as usize;
                 let handles: Vec<Handle> = (0..count)
-                    .map(|i| Handle(read_u64(arg(1) + 8 * i as u64)))
+                    .map(|i| Handle(read_u64(handles_at.0 + 8 * i as u64)))
                     .collect();
 
                 if !handles.iter().all(|h| self.win.objects.contains_key(h)) {
                     return None;
                 }
 
-                self.win_wait(&handles, arg(3))
+                self.win_wait(&handles, u64::from(milliseconds))
             }
-            WinFn::GetCurrentProcessId => u64::from(std::process::id()),
+            R::GetCurrentProcessId {} => u64::from(std::process::id()),
             _ => return None,
         })
     }
@@ -695,12 +786,20 @@ impl SandboxHost {
         stopped
     }
 
-    fn win_spawn(&mut self, args: &[u64]) -> u64 {
-        let arg = |i: usize| word_or_zero(args, i);
-        let line = wide(if arg(1) != 0 {
-            arg(1)
+    /// `CreateProcessW`: the addresses of its application name, command line, directory,
+    /// startup record and process information.
+    fn win_spawn(
+        &mut self,
+        application_at: u64,
+        line_at: u64,
+        directory_at: u64,
+        info: u64,
+        out: u64,
+    ) -> u64 {
+        let line = wide(if line_at != 0 {
+            line_at
         } else {
-            arg(0)
+            application_at
         });
         let line = line.trim();
         let (program, rest) = match line.strip_prefix('"') {
@@ -708,7 +807,7 @@ impl SandboxHost {
             None => line.split_once(' ').unwrap_or((line, "")),
         };
         let mut command = Command::new(program);
-        let directory = wide(arg(7));
+        let directory = wide(directory_at);
 
         command.raw_arg(rest.trim());
         command.creation_flags(CREATE_NO_WINDOW);
@@ -718,7 +817,6 @@ impl SandboxHost {
             std::path::PathBuf::from(directory)
         });
 
-        let info = arg(8);
         let uses_pipes = read_uint(info + 60, 4) as u32 & USE_STD_HANDLES != 0;
         let stream = |host: &Self, offset: u64| -> Stdio {
             if !uses_pipes {
@@ -782,7 +880,6 @@ impl SandboxHost {
             started: Instant::now(),
         })));
         let thread = self.win.add(Object::Thread);
-        let out = arg(9);
 
         write_u64(out, process.0);
         write_u64(out + 8, thread.0);

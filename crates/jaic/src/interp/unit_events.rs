@@ -89,6 +89,7 @@ pub struct UnitEvents {
 
 impl UnitEvents {
     /// Notes a call of a foreign procedure that is not pure, once per drain.
+    #[inline]
     pub fn host_call(&mut self, id: ForeignId) {
         let i = id.0 as usize;
 

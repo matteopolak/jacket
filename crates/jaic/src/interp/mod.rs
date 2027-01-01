@@ -99,6 +99,10 @@
 //!
 //! `thread_calls.rs` describes each `pthread` call once (`ThreadCall`) and has the typed interface, [`Scheduler`](thread_calls::Scheduler), and each synchronisation call (`SyncCall`). `threads/ops.rs` implements it with an OS thread per program thread, which blocks, and `threads_inline.rs` with all of them on one, which suspends. The calls only another C library needs (semaphores, read-write locks, keys, attributes) are in `threads/posix_sync.rs` and the Win32 ones (`Win32Call`) in `threads/win32.rs`, both on the OS-thread scheduler only.
 //!
+//! ### Win32 calls
+//!
+//! `sandbox/symbols.rs` describes each Win32 procedure answered in place of Windows once (`WinFn`), with its typed arguments. `windows.rs` translates them to the operations above (`Files`, `Environment`, the clock) for the sandbox and for a compile of a Windows program; `sandbox/win_children.rs` runs processes where the host lets the sandbox do so.
+//!
 //! ### Compile-time code for another target
 //!
 //! `#run` runs on the compiling machine whatever `-os` says, but in a cross build a plain `#run` is compiled for the target; `#run,host` is compiled for this machine by a second compiler, the host twin (`sema/host_twin.rs`).

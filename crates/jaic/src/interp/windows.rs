@@ -9,7 +9,7 @@ use super::posix::{Open, records};
 use super::sandbox::guest::{
     fill, read_bytes, read_u8, write_bytes, write_u32, write_u64, write_units,
 };
-use super::sandbox::symbols::WinFn;
+use super::sandbox::symbols::{WinFn, WinRequest};
 use super::sandbox::{absolute, join};
 use super::windows_memory::VirtualMemory;
 use crate::fxhash::HashMap;
@@ -17,7 +17,8 @@ use crate::interp::calendar::{DateTime, SECONDS_PER_DAY};
 use crate::interp::clock::{Clock, ClockKind};
 use crate::interp::environment::Environment;
 use crate::interp::windows_types::{Handle, WinError};
-use crate::interp::word_or_zero;
+
+mod on_files;
 
 /// What a Win32 call needs of the machine or sandbox it is answered by.
 pub(super) trait WindowsBackend: Environment {
@@ -466,62 +467,95 @@ impl WindowsCalls {
             args
         };
 
-        self.windows_text_and_time(backend, fun, args)
-            .or_else(|| self.windows_paths(backend, fun, args))
-            .or_else(|| self.windows_handles(backend, fun, args))
-            .or_else(|| self.windows_mappings(backend, fun, args))
-            .or_else(|| self.windows_memory(fun, args))
+        let request = fun.read(args);
+
+        self.windows_text_and_time(backend, &request)
+            .or_else(|| self.windows_paths(backend, &request))
+            .or_else(|| self.windows_handles(backend, &request))
+            .or_else(|| self.windows_mappings(backend, &request))
+            .or_else(|| self.windows_memory(&request))
     }
 
     /// Error codes, code page conversion and the clocks.
     fn windows_text_and_time(
         &mut self,
         backend: &mut impl WindowsBackend,
-        fun: WinFn,
-        args: &[u64],
+        request: &WinRequest,
     ) -> Option<u64> {
-        let arg = |i: usize| word_or_zero(args, i);
+        use WinRequest as R;
 
-        Some(match fun {
-            WinFn::GetLastError => u64::from(self.last_error.0),
-            WinFn::SetLastError => {
-                self.last_error = WinError(arg(0) as u32);
+
+        Some(match *request {
+            R::GetLastError {} => u64::from(self.last_error.0),
+            R::SetLastError {
+                code,
+            } => {
+                self.last_error = WinError(code);
                 0
             }
             // Unanswered where this machine's generator cannot be read.
-            WinFn::BCryptGenRandom => {
-                let bytes = backend.random(arg(2) as u32 as usize)?;
+            R::BCryptGenRandom {
+                algorithm: _,
+                buffer_at,
+                wanted,
+                flags: _,
+            } => {
+                let bytes = backend.random(wanted as usize)?;
 
-                super::sandbox::guest::write_bytes(arg(1), &bytes);
+                super::sandbox::guest::write_bytes(buffer_at.0, &bytes);
                 0
             }
-            WinFn::GetEnvironmentVariableA => {
-                let name = counted(arg(0), -1, 1);
+            R::GetEnvironmentVariableA {
+                name_at,
+                buffer_at,
+                capacity,
+            } => {
+                let name = counted(name_at.0, -1, 1);
                 let name = String::from_utf8_lossy(&name);
                 let value = backend.variable(name.trim_end_matches('\0'));
 
-                self.put_variable(value, arg(1), arg(2), 1)
+                self.put_variable(value, buffer_at.0, u64::from(capacity), 1)
             }
-            WinFn::GetEnvironmentVariableW => {
-                let value = backend.variable(&wide_string(arg(0)));
+            R::GetEnvironmentVariableW {
+                name_at,
+                buffer_at,
+                capacity,
+            } => {
+                let value = backend.variable(&wide_string(name_at.0));
                 let units = value.map(|v| {
                     let text = String::from_utf8_lossy(&v);
 
                     text.encode_utf16().flat_map(u16::to_le_bytes).collect()
                 });
 
-                self.put_variable(units, arg(1), arg(2), 2)
+                self.put_variable(units, buffer_at.0, u64::from(capacity), 2)
             }
             // Every code page is taken as UTF-8.
-            WinFn::MultiByteToWideChar => {
-                let text = counted(arg(2), arg(3) as i32 as i64, 1);
+            R::MultiByteToWideChar {
+                code_page: _,
+                flags: _,
+                text_at,
+                text_length,
+                wide_at,
+                wide_length,
+            } => {
+                let text = counted(text_at.0, i64::from(text_length), 1);
                 let wide: Vec<u16> = String::from_utf8_lossy(&text).encode_utf16().collect();
 
-                put_counted(&wide, arg(4), arg(5) as i32 as i64)
+                put_counted(&wide, wide_at.0, i64::from(wide_length))
                     .unwrap_or_else(|error| self.fail(error))
             }
-            WinFn::WideCharToMultiByte => {
-                let wide = counted(arg(2), arg(3) as i32 as i64, 2);
+            R::WideCharToMultiByte {
+                code_page: _,
+                flags: _,
+                wide_at,
+                wide_length,
+                text_at,
+                text_length,
+                default_at: _,
+                used_at: _,
+            } => {
+                let wide = counted(wide_at.0, i64::from(wide_length), 2);
                 let units: Vec<u16> = wide
                     .as_chunks::<2>()
                     .0
@@ -530,38 +564,58 @@ impl WindowsCalls {
                     .collect();
                 let text = String::from_utf16_lossy(&units).into_bytes();
 
-                put_counted(&text, arg(4), arg(5) as i32 as i64)
+                put_counted(&text, text_at.0, i64::from(text_length))
                     .unwrap_or_else(|error| self.fail(error))
             }
-            WinFn::GetSystemTimeAsFileTime | WinFn::GetSystemTimePreciseAsFileTime => {
+            R::GetSystemTimeAsFileTime {
+                time_at,
+            }
+            | R::GetSystemTimePreciseAsFileTime {
+                time_at,
+            } => {
                 // FILETIME: 100 ns ticks since 1601.
                 let now = backend.clock().read(ClockKind::Realtime)?;
 
-                write_u64(arg(0), now.as_nanos() as u64 / 100 + FILETIME_UNIX_EPOCH);
+                write_u64(time_at.0, now.as_nanos() as u64 / 100 + FILETIME_UNIX_EPOCH);
                 0
             }
-            WinFn::FileTimeToSystemTime => {
-                let ticks = super::sandbox::guest::read_u64(arg(0));
+            R::FileTimeToSystemTime {
+                time_at,
+                system_at,
+            } => {
+                let ticks = super::sandbox::guest::read_u64(time_at.0);
 
-                write_system_time(arg(1), ticks);
+                write_system_time(system_at.0, ticks);
                 1
             }
-            WinFn::SystemTimeToFileTime => match read_system_time(arg(0)) {
+            R::SystemTimeToFileTime {
+                system_at,
+                time_at,
+            } => match read_system_time(system_at.0) {
                 Some(ticks) => {
-                    write_u64(arg(1), ticks);
+                    write_u64(time_at.0, ticks);
                     1
                 }
                 None => self.fail(WinError::INVALID_PARAMETER),
             },
             // The zone argument is not read: a program passes null, for the machine's own.
-            WinFn::SystemTimeToTzSpecificLocalTimeEx | WinFn::TzSpecificLocalTimeToSystemTimeEx => {
-                let Some(ticks) = read_system_time(arg(1)) else {
+            R::SystemTimeToTzSpecificLocalTimeEx {
+                zone_at: _,
+                from_at,
+                to_at,
+            }
+            | R::TzSpecificLocalTimeToSystemTimeEx {
+                zone_at: _,
+                from_at,
+                to_at,
+            } => {
+                let Some(ticks) = read_system_time(from_at.0) else {
                     return Some(self.fail(WinError::INVALID_PARAMETER));
                 };
                 let seconds = (ticks / 10_000_000) as i64 - DAYS_TO_UNIX_EPOCH * SECONDS_PER_DAY;
                 let clock = backend.clock();
                 let mut offset = |at| clock.zone(at).map(|zone| zone.offset);
-                let shift = if fun == WinFn::SystemTimeToTzSpecificLocalTimeEx {
+                let shift = if matches!(request, R::SystemTimeToTzSpecificLocalTimeEx { .. }) {
                     offset(seconds)
                 } else {
                     // The offset at the instant this local time names.
@@ -573,539 +627,59 @@ impl WindowsCalls {
                     return Some(self.fail(WinError::INVALID_PARAMETER));
                 };
 
-                write_system_time(arg(2), ticks.saturating_add_signed(shift * 10_000_000));
+                write_system_time(to_at.0, ticks.saturating_add_signed(shift * 10_000_000));
                 1
             }
-            WinFn::QueryPerformanceCounter => {
+            R::QueryPerformanceCounter {
+                count_at,
+            } => {
                 let now = backend.clock().read(ClockKind::Monotonic)?;
 
-                write_u64(arg(0), now.as_nanos() as u64 / 100);
+                write_u64(count_at.0, now.as_nanos() as u64 / 100);
                 1
             }
-            WinFn::QueryPerformanceFrequency => {
-                write_u64(arg(0), PERFORMANCE_FREQUENCY);
+            R::QueryPerformanceFrequency {
+                frequency_at,
+            } => {
+                write_u64(frequency_at.0, PERFORMANCE_FREQUENCY);
                 1
-            }
-            _ => return None,
-        })
-    }
-
-    /// Directories and file names.
-    fn windows_paths(
-        &mut self,
-        backend: &mut impl WindowsBackend,
-        fun: WinFn,
-        args: &[u64],
-    ) -> Option<u64> {
-        let arg = |i: usize| word_or_zero(args, i);
-
-        Some(match fun {
-            WinFn::GetCurrentDirectoryW => {
-                put_wide_path(&cwd(backend.files()), arg(1), arg(0) as u32 as u64)
-            }
-            WinFn::SetCurrentDirectoryW => {
-                let path = self.wide_path(backend, arg(0));
-
-                if !is_dir(backend.files(), &path) {
-                    return Some(self.fail(WinError::PATH_NOT_FOUND));
-                }
-
-                let result = backend.files().set_working_directory(path.as_bytes());
-                self.win_result(result)
-            }
-            WinFn::GetFullPathNameW => {
-                let path = self.wide_path(backend, arg(0));
-
-                if arg(3) != 0 {
-                    write_u64(arg(3), 0);
-                }
-
-                put_wide_path(&path, arg(2), arg(1) as u32 as u64)
-            }
-            // No path here has a short name, so an existing one is its own long one.
-            WinFn::GetLongPathNameW => {
-                let path = self.wide_path(backend, arg(0));
-
-                if details(backend.files(), &path).is_none() {
-                    return Some(self.fail(WinError::FILE_NOT_FOUND));
-                }
-
-                put_wide_path(&wide_string(arg(0)), arg(1), arg(2) as u32 as u64)
-            }
-            WinFn::GetFileAttributesW => {
-                let path = self.wide_path(backend, arg(0));
-
-                if let Some(details) = details(backend.files(), &path) {
-                    details.attributes as u64
-                } else {
-                    self.last_error = WinError::FILE_NOT_FOUND;
-                    INVALID_FILE_ATTRIBUTES
-                }
-            }
-            WinFn::GetFileAttributesExW => {
-                let path = self.wide_path(backend, arg(0));
-                let Some(details) = details(backend.files(), &path) else {
-                    return Some(self.fail(WinError::FILE_NOT_FOUND));
-                };
-
-                if arg(1) != 0 || arg(2) == 0 {
-                    return Some(self.fail(WinError::INVALID_PARAMETER));
-                }
-
-                let out = arg(2);
-
-                write_u32(out, details.attributes);
-                write_u64(out + 4, details.created);
-                write_u64(out + 12, details.accessed);
-                write_u64(out + 20, details.written);
-                write_u32(out + 28, (details.size >> 32) as u32);
-                write_u32(out + 32, details.size as u32);
-                1
-            }
-            WinFn::CopyFileW | WinFn::CreateHardLinkW => {
-                let first = self.wide_path(backend, arg(0));
-                let second = self.wide_path(backend, arg(1));
-                let result = if fun == WinFn::CopyFileW {
-                    if arg(2) != 0 && exists_file(backend.files(), &second) {
-                        return Some(self.fail(WinError::FILE_EXISTS));
-                    }
-
-                    copy_file(backend.files(), &first, &second)
-                } else {
-                    backend
-                        .files()
-                        .hard_link(second.as_bytes(), first.as_bytes())
-                };
-
-                self.win_result(result)
-            }
-            WinFn::CreateDirectoryW => {
-                let path = self.wide_path(backend, arg(0));
-
-                if is_dir(backend.files(), &path) || exists_file(backend.files(), &path) {
-                    return Some(self.fail(WinError::ALREADY_EXISTS));
-                }
-
-                let result = backend.files().make_directory(path.as_bytes(), 0o777);
-                self.win_result(result)
-            }
-
-            WinFn::RemoveDirectoryW => {
-                let path = self.wide_path(backend, arg(0));
-                let result = backend.files().remove_directory(path.as_bytes());
-
-                self.win_result(result)
-            }
-            WinFn::DeleteFileW => {
-                let path = self.wide_path(backend, arg(0));
-                let result = backend.files().unlink(path.as_bytes());
-
-                self.win_result(result)
-            }
-
-            WinFn::MoveFileExW | WinFn::MoveFileW => {
-                let (from, to) = (
-                    self.wide_path(backend, arg(0)),
-                    self.wide_path(backend, arg(1)),
-                );
-
-                // Without MOVEFILE_REPLACE_EXISTING an existing target stays.
-                if (fun == WinFn::MoveFileW || arg(2) & 1 == 0) && exists_file(backend.files(), &to)
-                {
-                    return Some(self.fail(WinError::ALREADY_EXISTS));
-                }
-
-                let result = backend.files().rename(from.as_bytes(), to.as_bytes());
-                self.win_result(result)
-            }
-            _ => return None,
-        })
-    }
-
-    /// File handles, the standard handles, directory searches, and what the sandbox refuses.
-    fn windows_handles(
-        &mut self,
-        backend: &mut impl WindowsBackend,
-        fun: WinFn,
-        args: &[u64],
-    ) -> Option<u64> {
-        let arg = |i: usize| word_or_zero(args, i);
-
-        Some(match fun {
-            WinFn::FlushFileBuffers => {
-                let Some(fd) = self.handle_fd(backend, Handle(arg(0))) else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-                let result = backend.files().sync(fd);
-
-                self.win_result(result)
-            }
-            // Cuts or extends the file at the handle's current position.
-            WinFn::SetEndOfFile => {
-                let Some(fd) = self.handle_fd(backend, Handle(arg(0))) else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-                let result = cut_at_position(backend.files(), fd);
-
-                self.win_result(result)
-            }
-            WinFn::GetFinalPathNameByHandleW => {
-                let Some(path) = self
-                    .handle_fd(backend, Handle(arg(0)))
-                    .and_then(|fd| final_path(backend.files(), fd))
-                else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-                put_wide_path(&path, arg(1), arg(2) as u32 as u64)
-            }
-            WinFn::GetFileInformationByHandleEx => {
-                if arg(1) != 18 || arg(3) < 24 {
-                    return Some(self.fail(WinError::INVALID_PARAMETER));
-                }
-
-                let Some(details) = self
-                    .handle_fd(backend, Handle(arg(0)))
-                    .and_then(|fd| backend.files().descriptor_stat(fd).ok())
-                    .map(|file| FileDetails::from(&file))
-                else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-
-                write_units(arg(2), &details.identity);
-                1
-            }
-            WinFn::CreateFileW => {
-                let path = self.wide_path(backend, arg(0));
-                let access = arg(1);
-                let write = access & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA) != 0;
-                // The right to append alone writes at the end, wherever the position is.
-                let append = !write && access & FILE_APPEND_DATA != 0;
-                let read = access & (GENERIC_READ | GENERIC_ALL | FILE_READ_DATA) != 0;
-                let (create, exclusive, truncate) = match arg(4) {
-                    1 => (true, true, false),   // CREATE_NEW
-                    2 => (true, false, true),   // CREATE_ALWAYS
-                    4 => (true, false, false),  // OPEN_ALWAYS
-                    5 => (false, false, true),  // TRUNCATE_EXISTING
-                    _ => (false, false, false), // OPEN_EXISTING
-                };
-
-                // Windows cuts an existing file only for a handle that may write to it.
-                if truncate && !create && !write {
-                    self.last_error = WinError::INVALID_PARAMETER;
-                    return Some(Handle::INVALID.0);
-                }
-
-                let open = Open {
-                    // A handle with neither right asks about the file.
-                    read: read || !(write || append),
-                    write: write || append,
-                    create,
-                    exclusive,
-                    truncate,
-                    append,
-                    ..Open::default()
-                };
-
-                match backend.files().open(path.as_bytes(), open, 0o666) {
-                    Ok(fd) => fd.0 as u64 + FILE_HANDLES,
-                    Err(failure) => {
-                        self.last_error = windows_error(failure);
-                        Handle::INVALID.0
-                    }
-                }
-            }
-            WinFn::GetStdHandle => match arg(0) as u32 {
-                0xFFFF_FFF6 => FILE_HANDLES,     // STD_INPUT_HANDLE
-                0xFFFF_FFF5 => FILE_HANDLES + 1, // STD_OUTPUT_HANDLE
-                0xFFFF_FFF4 => FILE_HANDLES + 2, // STD_ERROR_HANDLE
-                _ => Handle::INVALID.0,
-            },
-            WinFn::CloseHandle => {
-                if self.mappings.remove(&Handle(arg(0))).is_some() {
-                    return Some(1);
-                }
-
-                if self.finds.remove(&Handle(arg(0))).is_some() {
-                    return Some(1);
-                }
-
-                match self.handle_fd(backend, Handle(arg(0))) {
-                    Some(fd) if fd.0 > 2 => {
-                        let result = backend.files().close(fd);
-
-                        self.win_result(result)
-                    }
-                    Some(_) => 1,
-                    None => self.fail(WinError::INVALID_HANDLE),
-                }
-            }
-            WinFn::ReadFile => {
-                let (count, overlapped) = (arg(2) as u32 as usize, arg(4));
-                let Some(fd) = self.handle_fd(backend, Handle(arg(0))) else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-
-                if let Err(error) = seek_overlapped(backend.files(), fd, overlapped) {
-                    return Some(self.fail(error));
-                }
-
-                let mut bytes = vec![0; count];
-                let Ok(n) = backend.files().read(fd, &mut bytes) else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-
-                write_bytes(arg(1), &bytes[..n]);
-
-                if arg(3) != 0 {
-                    write_u32(arg(3), n as u32);
-                }
-
-                if overlapped != 0 {
-                    // Only a read at an offset takes the end of the file for an error.
-                    if n == 0 && count != 0 {
-                        write_units(overlapped, &[STATUS_END_OF_FILE, 0]);
-                        return Some(self.fail(WinError::HANDLE_EOF));
-                    }
-
-                    write_units(overlapped, &[0, n as u64]);
-                }
-
-                1
-            }
-            WinFn::WriteFile => {
-                let len = arg(2) as u32 as usize;
-                let bytes = counted(arg(1), len as i64, 1);
-                let overlapped = arg(4);
-                let written = match self.handle_fd(backend, Handle(arg(0))) {
-                    Some(fd @ Fd(1 | 2)) => {
-                        backend.write(&bytes, fd.0 == 2);
-                        Some(len)
-                    }
-                    Some(fd) => {
-                        if let Err(error) = seek_overlapped(backend.files(), fd, overlapped) {
-                            return Some(self.fail(error));
-                        }
-
-                        backend.files().write(fd, &bytes).ok()
-                    }
-                    None => None,
-                };
-                let Some(n) = written else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-
-                if arg(3) != 0 {
-                    write_u32(arg(3), n as u32);
-                }
-
-                if overlapped != 0 {
-                    write_units(overlapped, &[0, n as u64]);
-                }
-
-                1
-            }
-            WinFn::GetFileSizeEx => {
-                let Some(len) = self
-                    .handle_fd(backend, Handle(arg(0)))
-                    .and_then(|fd| backend.files().descriptor_stat(fd).ok())
-                    .map(|file| file.size)
-                else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-
-                write_u64(arg(1), len);
-                1
-            }
-            WinFn::SetFilePointerEx => {
-                let Some(pos) = self.handle_fd(backend, Handle(arg(0))).and_then(|fd| {
-                    let whence = match arg(3) {
-                        0 => Whence::Start,
-                        1 => Whence::Current,
-                        2 => Whence::End,
-                        _ => return None,
-                    };
-
-                    backend.files().seek(fd, arg(1) as i64, whence).ok()
-                }) else {
-                    return Some(self.fail(WinError::INVALID_PARAMETER));
-                };
-
-                if arg(2) != 0 {
-                    write_u64(arg(2), pos);
-                }
-
-                1
-            }
-            WinFn::FindFirstFileW | WinFn::FindFirstFileExW => {
-                // `dir/*`, `dir/*.*` or one exact name.
-                let pattern = self.wide_path(backend, arg(0));
-                let out = if fun == WinFn::FindFirstFileExW {
-                    arg(2)
-                } else {
-                    arg(1)
-                };
-                let (dir, name) = pattern.rsplit_once('/').unwrap_or(("/", &pattern));
-                let dir = if dir.is_empty() {
-                    "/"
-                } else {
-                    dir
-                };
-                let mut entries: Vec<(String, bool)> = if name == "*" || name == "*.*" {
-                    let mut all = vec![(".".to_string(), true), ("..".to_string(), true)];
-
-                    all.extend(list(backend.files(), dir));
-                    all
-                } else {
-                    let path = join(dir, name);
-
-                    if is_dir(backend.files(), &path) {
-                        vec![(name.to_string(), true)]
-                    } else if exists_file(backend.files(), &path) {
-                        vec![(name.to_string(), false)]
-                    } else {
-                        Vec::new()
-                    }
-                };
-
-                if entries.is_empty() || !is_dir(backend.files(), dir) {
-                    self.last_error = WinError::FILE_NOT_FOUND;
-                    return Some(Handle::INVALID.0);
-                }
-
-                let (first, is_dir) = entries.remove(0);
-
-                self.fill_find_data(backend, dir, &first, is_dir, out);
-                self.next_find += 1;
-                let handle = Handle(OBJECT_HANDLES + self.next_find);
-                let rest = entries
-                    .into_iter()
-                    .rev()
-                    .map(|(n, d)| (join(dir, &n), d))
-                    .collect();
-
-                self.finds.insert(handle, rest);
-                handle.0
-            }
-            WinFn::FindNextFileW => {
-                let Some(next) = self.finds.get_mut(&Handle(arg(0))).map(Vec::pop) else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-                let Some((path, is_dir)) = next else {
-                    return Some(self.fail(WinError::NO_MORE_FILES));
-                };
-                let (dir, name) = path.rsplit_once('/').unwrap_or(("/", &path));
-                let dir = if dir.is_empty() {
-                    "/"
-                } else {
-                    dir
-                };
-
-                self.fill_find_data(backend, dir, name, is_dir, arg(1));
-                1
-            }
-            WinFn::FindClose => {
-                if self.finds.remove(&Handle(arg(0))).is_none() {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                }
-
-                1
-            }
-            // Nothing a sandboxed program runs may start another process or share memory
-            // with one (see `pipe` and `shm_open`).
-            WinFn::CreatePipe
-            | WinFn::CreateProcessW
-            | WinFn::CreateProcessA
-            | WinFn::CreateFileMappingA
-            | WinFn::OpenFileMappingW
-            | WinFn::OpenFileMappingA => self.fail(WinError::ACCESS_DENIED),
-
-            _ => return None,
-        })
-    }
-
-    /// Read-only views of files; no process-shared or anonymous mappings.
-    fn windows_mappings(
-        &mut self,
-        backend: &mut impl WindowsBackend,
-        fun: WinFn,
-        args: &[u64],
-    ) -> Option<u64> {
-        let arg = |i: usize| word_or_zero(args, i);
-
-        Some(match fun {
-            // Only unnamed, read-only file mappings are supported. Anonymous or shared
-            // mappings retain the sandbox's refusal; views own a snapshot until unmapped.
-            WinFn::CreateFileMappingW => {
-                if arg(2) != 2 || arg(3) != 0 || arg(4) != 0 || arg(5) != 0 {
-                    return Some(self.fail(WinError::ACCESS_DENIED));
-                }
-
-                let Some(bytes) = self
-                    .handle_fd(backend, Handle(arg(0)))
-                    .and_then(|fd| contents(backend.files(), fd))
-                else {
-                    return Some(self.fail(WinError::ACCESS_DENIED));
-                };
-
-                self.next_find += 1;
-                let handle = Handle(OBJECT_HANDLES + self.next_find);
-
-                self.mappings.insert(handle, bytes);
-                handle.0
-            }
-            WinFn::MapViewOfFile => {
-                let Some(bytes) = self.mappings.get(&Handle(arg(0))) else {
-                    return Some(self.fail(WinError::INVALID_HANDLE));
-                };
-
-                if arg(1) != 4 {
-                    return Some(self.fail(WinError::ACCESS_DENIED));
-                }
-
-                let offset = ((arg(2) as u32 as u64) << 32) | arg(3) as u32 as u64;
-                let Some(rest) = usize::try_from(offset).ok().and_then(|n| bytes.get(n..)) else {
-                    return Some(self.fail(WinError::INVALID_PARAMETER));
-                };
-                let count = if arg(4) == 0 {
-                    rest.len()
-                } else {
-                    arg(4) as usize
-                };
-                let Some(bytes) = rest.get(..count) else {
-                    return Some(self.fail(WinError::INVALID_PARAMETER));
-                };
-                let Some(block) = ZeroedBlock::new(count.max(1), 8) else {
-                    return Some(self.fail(WinError::ACCESS_DENIED));
-                };
-                let address = block.addr();
-
-                super::sandbox::guest::write_bytes(address, bytes);
-                self.views.insert(address, block);
-                address
-            }
-            WinFn::UnmapViewOfFile => {
-                if self.views.remove(&arg(0)).is_some() {
-                    1
-                } else {
-                    self.fail(WinError::INVALID_PARAMETER)
-                }
             }
             _ => return None,
         })
     }
 
     /// Address space: reservations, committed pages and their protection.
-    fn windows_memory(&mut self, fun: WinFn, args: &[u64]) -> Option<u64> {
-        let arg = |i: usize| word_or_zero(args, i);
-        let dword = |i: usize| arg(i) as u32 as u64;
-        let result = match fun {
-            WinFn::GetSystemInfo => {
-                VirtualMemory::system_info(arg(0));
+    fn windows_memory(&mut self, request: &WinRequest) -> Option<u64> {
+        use WinRequest as R;
+
+        let result = match *request {
+            R::GetSystemInfo {
+                info_at,
+            } => {
+                VirtualMemory::system_info(info_at.0);
                 return Some(0);
             }
-            WinFn::VirtualAlloc => self.memory.alloc(arg(0), arg(1), dword(2), dword(3)),
-            WinFn::VirtualProtect => self.memory.protect(arg(0), arg(1), dword(2), arg(3)),
-            WinFn::VirtualFree => self.memory.free(arg(0), arg(1), dword(2)),
+            R::VirtualAlloc {
+                address,
+                size,
+                kind,
+                protection,
+            } => self
+                .memory
+                .alloc(address.0, size, u64::from(kind), u64::from(protection)),
+            R::VirtualProtect {
+                address,
+                size,
+                protection,
+                old_at,
+            } => self
+                .memory
+                .protect(address.0, size, u64::from(protection), old_at.0),
+            R::VirtualFree {
+                address,
+                size,
+                kind,
+            } => self.memory.free(address.0, size, u64::from(kind)),
             _ => return None,
         };
 

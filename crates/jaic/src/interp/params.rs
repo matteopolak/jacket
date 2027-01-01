@@ -163,6 +163,20 @@ macro_rules! calls {
         }
 
         impl $calls {
+            /// Every call of the table.
+            #[cfg(test)]
+            #[allow(dead_code, reason = "not every table is walked by a test")]
+            $vis const ALL: &'static [$calls] = &[$($calls::$call),+];
+
+            /// The call's first name.
+            #[cfg(test)]
+            #[allow(dead_code, reason = "not every table is walked by a test")]
+            $vis fn name(self) -> &'static str {
+                match self {
+                    $($calls::$call => [$($name),+][0],)+
+                }
+            }
+
             /// The call named `symbol`; Darwin's x86-64 ending for the 64-bit-inode records
             /// (`stat$INODE64`) is not part of the name.
             $vis fn from_name(symbol: &str) -> Option<$calls> {
