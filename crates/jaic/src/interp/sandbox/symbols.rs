@@ -114,6 +114,7 @@ calls! {
     UnmapViewOfFile(view_at: GuestAddr) = "UnmapViewOfFile",
     GetLastError() = "GetLastError",
     SetLastError(code: u32) = "SetLastError",
+    FormatMessageW() = "FormatMessageW",
     MultiByteToWideChar(code_page: u32, flags: u32, text_at: GuestAddr, text_length: i32, wide_at: GuestAddr, wide_length: i32) = "MultiByteToWideChar",
     WideCharToMultiByte(code_page: u32, flags: u32, wide_at: GuestAddr, wide_length: i32, text_at: GuestAddr, text_length: i32, default_at: GuestAddr, used_at: GuestAddr) = "WideCharToMultiByte",
     GetSystemTimeAsFileTime(time_at: GuestAddr) = "GetSystemTimeAsFileTime",

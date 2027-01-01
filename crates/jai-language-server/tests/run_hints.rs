@@ -1,6 +1,7 @@
 //! The value an inlay hint shows after a `#run` follows the code: an edit of the block that
 //! returns another value shows the new value in a kept compile, without an error in between.
 // Ours: regression tests for the stale `#run` hint.
+use jaic::target::TargetOs;
 use serde_json::json;
 use test_support::lsp::project;
 use test_support::lsp::server::{Doc, Expect::*, Server, Setup};
@@ -97,6 +98,29 @@ main :: () {}
 fn a_run_that_starts_a_process_in_the_sandbox_needs_the_build() {
     let setup = Setup::stdlib().settings(json!({ "compileTime": { "runInEditor": false } }));
     let (_dir, mut server, main) = opened(setup, "run-hint-process", PROCESS);
+
+    assert_eq!(
+        run_hints(&mut server, &main),
+        ["= (needs the build: starts a process)"]
+    );
+}
+
+const WINDOWS_PROCESS: &str = "\
+#import \"Process\";
+ANSWER :: #run -> string {
+    result, output := run_command(\"cmd\", \"/c\", \"echo hi\", capture_and_return_output = true);
+    if result.type == .EXITED return output;
+    return \"failed\";
+}
+main :: () {}
+";
+
+/// Windows' library asks for the text of the refusal's error code before it returns.
+#[test]
+fn a_windows_run_that_starts_a_process_needs_the_build() {
+    let setup = Setup::modules(TargetOs::Windows)
+        .settings(json!({ "compileTime": { "runInEditor": false } }));
+    let (_dir, mut server, main) = opened(setup, "run-hint-windows-process", WINDOWS_PROCESS);
 
     assert_eq!(
         run_hints(&mut server, &main),

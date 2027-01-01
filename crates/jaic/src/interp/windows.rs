@@ -487,6 +487,8 @@ impl WindowsCalls {
 
         Some(match *request {
             R::GetLastError {} => u64::from(self.last_error.0),
+            // No text for an error code: the standard library then reports the code alone.
+            R::FormatMessageW {} => 0,
             R::SetLastError {
                 code,
             } => {
