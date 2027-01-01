@@ -288,7 +288,9 @@ fn a_declaration_pasted_after_compile_time_code_failed_checks_the_program_again(
 
 #[test]
 fn procedures_pasted_into_a_program_with_every_kind_of_declaration_are_added_in_place() {
-    let text = include_str!("../../../tests/lsp/declarations/main.jai");
+    // Written with `\n`, as the repository holds it: the edits below are spelled that way.
+    let text = include_str!("../../../tests/lsp/declarations/main.jai").replace("\r\n", "\n");
+    let text = text.as_str();
     let dir = project("declaration-kinds", &[("main.jai", text)]);
     let (mut s, uri, _) = open_file(&dir, "main.jai");
 

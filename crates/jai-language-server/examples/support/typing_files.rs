@@ -60,15 +60,21 @@ fn sibling_files(path: &Path, text: &str) -> Vec<PathBuf> {
     out
 }
 
+/// The text with `\n` line endings, as the repository holds it. The checker counts a line's
+/// characters up to `\n`, so in a `\r\n` checkout it would name positions between the two.
+fn read_text(path: &Path) -> Option<String> {
+    Some(std::fs::read_to_string(path).ok()?.replace("\r\n", "\n"))
+}
+
 /// `None` when the file cannot be read as UTF-8.
 pub(crate) fn read_file_input(path: &Path) -> Option<FileInput> {
     let path = jaic::paths::canonicalize_or_absolute(path).ok()?;
-    let text = std::fs::read_to_string(&path).ok()?;
+    let text = read_text(&path)?;
     let uri = |p: &Path| DocumentUri::from_path(p).ok();
     let mut docs = vec![(uri(&path)?, text.clone())];
 
     for sibling in sibling_files(&path, &text).into_iter().take(2) {
-        let content = std::fs::read_to_string(&sibling).ok()?;
+        let content = read_text(&sibling)?;
 
         docs.push((uri(&sibling)?, content));
     }
