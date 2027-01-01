@@ -5,7 +5,7 @@
 use jaic_asm::Prec;
 use jaic_asm::x64::{
     Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
-    Prefetch, Scale, Shift, Size, Xmm,
+    Prefetch, Scale, Shift, Size, UnaryOp, Xmm,
 };
 use jaic_object::{RelocKind, SymId};
 
@@ -69,6 +69,13 @@ fn alu(s: &str) -> Alu {
         "Cmp" => Alu::Cmp,
         _ => panic!("alu {s}"),
     }
+}
+
+fn unary(s: &str) -> UnaryOp {
+    UnaryOp::ALL
+        .into_iter()
+        .find(|o| o.name().eq_ignore_ascii_case(s))
+        .unwrap_or_else(|| panic!("unary {s}"))
 }
 
 fn shift(s: &str) -> Shift {
@@ -305,13 +312,8 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
         "test_ri" => e.test_ri(size(a[0]), gpr(a[1]), imm(a[2])),
         "imul_rr" => e.imul_rr(size(a[0]), gpr(a[1]), gpr(a[2])),
         "imul_rri" => e.imul_rri(size(a[0]), gpr(a[1]), gpr(a[2]), imm(a[3])),
-        "mul_r" => e.mul_r(size(a[0]), gpr(a[1])),
-        "imul_r" => e.imul_r(size(a[0]), gpr(a[1])),
-        "div_r" => e.div_r(size(a[0]), gpr(a[1])),
-        "idiv_r" => e.idiv_r(size(a[0]), gpr(a[1])),
+        "unary_r" => e.unary_r(unary(a[0]), size(a[1]), gpr(a[2])),
         "sign_extend_acc" => e.sign_extend_acc(size(a[0])),
-        "neg_r" => e.neg_r(size(a[0]), gpr(a[1])),
-        "not_r" => e.not_r(size(a[0]), gpr(a[1])),
         "shift_ri" => e.shift_ri(shift(a[0]), size(a[1]), gpr(a[2]), int(a[3]) as u8),
         "shift_cl" => e.shift_cl(shift(a[0]), size(a[1]), gpr(a[2])),
         "bswap" => e.bswap(size(a[0]), gpr(a[1])),

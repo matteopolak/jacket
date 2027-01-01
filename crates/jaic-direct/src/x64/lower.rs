@@ -9,8 +9,7 @@
 //! compare and a branch not taken.
 use jaic::abi::Arch;
 use jaic::ir::{
-    BlockId, CallInst, CheckReason, CmpOp, Extend, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term,
-    Ty, Val,
+    BlockId, CallInst, CheckReason, Extend, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term, Ty, Val,
 };
 use jaic::target::Target;
 use jaic::target_features::{Feature, FeatureSet};
@@ -19,6 +18,7 @@ use jaic_asm::{Code, Label, Prec};
 use jaic_object::{Epilogue, FrameDesc, RelocKind, SymId};
 
 use super::regs::{REGS, WIN_REGS};
+use super::select::{self, Compare};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
 use crate::check::Refusal;
 use crate::func::calls::CallTarget;
@@ -184,28 +184,6 @@ pub(super) fn plus(m: &Mem, by: i32) -> Mem {
         disp: m.disp + by,
         ..*m
     }
-}
-
-pub(super) fn int_cond(op: CmpOp) -> Cond {
-    match op {
-        CmpOp::Eq => Cond::E,
-        CmpOp::Ne => Cond::Ne,
-        CmpOp::SLt => Cond::L,
-        CmpOp::SLe => Cond::Le,
-        CmpOp::SGt => Cond::G,
-        CmpOp::SGe => Cond::Ge,
-        CmpOp::ULt => Cond::B,
-        CmpOp::ULe => Cond::Be,
-        CmpOp::UGt => Cond::A,
-        _ => Cond::Ae,
-    }
-}
-
-pub(super) fn is_float_cmp(op: CmpOp) -> bool {
-    matches!(
-        op,
-        CmpOp::FEq | CmpOp::FNe | CmpOp::FLt | CmpOp::FLe | CmpOp::FGt | CmpOp::FGe
-    )
 }
 
 impl<'a, E: Emit> X64Lower<'a, E> {
@@ -921,10 +899,10 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
                     b,
                     ..
                 }) = cx.lazy_def(*cond)
-                    && !is_float_cmp(op)
+                    && let Compare::Int(cond) = select::compare(op)
                 {
                     self.int_compare(cx, ty, a, b);
-                    self.term_branch(cx, *then_block, *else_block, int_cond(op), next);
+                    self.term_branch(cx, *then_block, *else_block, cond, next);
 
                     return;
                 }
@@ -1208,12 +1186,11 @@ impl<E: Emit> X64Lower<'_, E> {
                 a,
                 b,
             } => {
-                if !is_float_cmp(*op) && cx.is_lazy(*dst) {
-                    // Its `Branch` compares and jumps (`term`).
-                } else if is_float_cmp(*op) {
-                    self.fcmp(cx, *dst, *op, *ty, *a, *b);
-                } else {
-                    self.icmp(cx, *dst, *op, *ty, *a, *b);
+                // A lazy integer compare is emitted by its `Branch`, which jumps on the flags.
+                let branches = matches!(select::compare(*op), Compare::Int(_)) && cx.is_lazy(*dst);
+
+                if !branches {
+                    self.cmp(cx, *dst, *op, *ty, *a, *b);
                 }
             }
             Inst::Conv {

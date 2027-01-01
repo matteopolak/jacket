@@ -35,6 +35,9 @@
 //! | `jaic-direct` | `check` (what is refused, found before anything is released), `units` (tasks, one arena per task), `symbols`, `data`, `reg`, `func/*` (analysis, frame, the two allocators, calls, null checks, the lowering loop), `abi/*` (System V, Microsoft x64, AAPCS64 with its Apple and Windows variants, wasm), `x64/`, `a64/` and `wasm/` (the lowerings), `debug/` (the DWARF and `CodeView` writers). |
 //!
 //! Lowering is generic over the emitter, so the same code writes text (tests) and bytes (product).
+//! On x86-64 the choice of instruction for an integer or float operation and a compare is the
+//! table in `x64/select.rs`; code in `x64/ops.rs` handles what is not one instruction (division,
+//! shifts, conversions).
 //! Lowering and encoding run in parallel over runs of functions (`units`), and the object is the same
 //! whatever the number of threads.
 //!

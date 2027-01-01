@@ -6,7 +6,7 @@ use jaic::ir::{
     Sig, Ty, Val,
 };
 use jaic_asm::Prec;
-use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Packed, Scale, Shift, Size, Xmm};
+use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Packed, Scale, Shift, Size, UnaryOp, Xmm};
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
 use crate::abi::{ArgLoc, ArgPlan};
@@ -327,7 +327,7 @@ impl<E: Emit> X64Lower<'_, E> {
                     self.e.bsr(Size::B8, d, Gpr::R11);
                     self.e.mov_ri(Size::B8, Gpr::R11, -1);
                     self.e.cmovcc(Cond::E, Size::B8, d, Gpr::R11);
-                    self.e.neg_r(Size::B8, d);
+                    self.e.unary_r(UnaryOp::Neg, Size::B8, d);
                     self.e.alu_ri(Alu::Add, Size::B8, d, (bits - 1) as i32);
                 }
             }
@@ -352,7 +352,7 @@ impl<E: Emit> X64Lower<'_, E> {
                 cx.clobber(self, RegSet::of(&[RDX]));
                 cx.def_in(self, results[0], RDX);
                 cx.def_in(self, results[1], RAX);
-                self.e.mul_r(Size::B8, Gpr::R11);
+                self.e.unary_r(UnaryOp::Mul, Size::B8, Gpr::R11);
             }
             Intrinsic::ByteLookup(width) => self.byte_lookup(cx, width, args),
             Intrinsic::SignMask(width) => {
@@ -720,7 +720,7 @@ impl<E: Emit> X64Lower<'_, E> {
                     AtomicOp::Xchg => self.e.xchg_mr(size, &m, r),
                     AtomicOp::Add => self.e.lock_xadd(size, &m, r),
                     _ => {
-                        self.e.neg_r(Size::B8, r);
+                        self.e.unary_r(UnaryOp::Neg, Size::B8, r);
                         self.e.lock_xadd(size, &m, r);
                     }
                 }
@@ -811,7 +811,7 @@ impl<E: Emit> X64Lower<'_, E> {
             cx.clobber(self, RegSet::of(&[RDX]));
             cx.def_in(self, result, RDX);
             self.e.mov_rr(Size::B8, Gpr::R11, Gpr::RAX);
-            self.e.mul_r(Size::B8, Gpr::RCX);
+            self.e.unary_r(UnaryOp::Mul, Size::B8, Gpr::RCX);
             self.e.setcc(Cond::O, Gpr::RDX);
             self.e.movzx_rr(Size::B1, Gpr::RDX, Gpr::RDX);
             self.e.mov_rr(Size::B8, Gpr::RAX, Gpr::R11);

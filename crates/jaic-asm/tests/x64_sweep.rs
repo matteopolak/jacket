@@ -92,6 +92,8 @@ const SIZES: &[&str] = &["B1", "B2", "B4", "B8"];
 const WIDE: &[&str] = &["B2", "B4", "B8"];
 const ALU: &[&str] = &["Add", "Or", "Adc", "Sbb", "And", "Sub", "Xor", "Cmp"];
 const LOCKABLE: &[&str] = &["Add", "Or", "Adc", "Sbb", "And", "Sub", "Xor"];
+const UNARY: &[&str] = &["Mul", "Imul", "Div", "Idiv", "Neg", "Not"];
+
 const SHIFT: &[&str] = &["Rol", "Ror", "Shl", "Shr", "Sar"];
 
 const COND: &[&str] = &[
@@ -146,7 +148,7 @@ const PACKED: &[&str] = &[
 
 /// Operand kinds of a method, as a signature: `S` size, `W` size of two bytes or more, `D` size
 /// of four or eight, `r` general register, `x` xmm register, `m` memory, `i` immediate for the
-/// last size, `A` alu operation, `L` lockable alu operation, `H` shift, `C` condition, `P`
+/// last size, `A` alu operation, `L` lockable alu operation, `H` shift, `U` one-operand operation, `C` condition, `P`
 /// precision, `c` shift count, `K` packed operation, `I` packed operation with
 /// an immediate, `u` that immediate, `T` packed shift.
 const METHODS: &[(&str, &str)] = &[
@@ -164,13 +166,8 @@ const METHODS: &[(&str, &str)] = &[
     ("test_ri", "S r i"),
     ("imul_rr", "W r r"),
     ("imul_rri", "W r r i"),
-    ("mul_r", "S r"),
-    ("imul_r", "S r"),
-    ("div_r", "S r"),
-    ("idiv_r", "S r"),
+    ("unary_r", "U S r"),
     ("sign_extend_acc", "S"),
-    ("neg_r", "S r"),
-    ("not_r", "S r"),
     ("shift_ri", "H S r c"),
     ("shift_cl", "H S r"),
     ("bswap", "D r"),
@@ -304,6 +301,7 @@ fn call(rng: &mut Rng) -> String {
                     "A" => rng.pick(ALU).to_string(),
                     "L" => rng.pick(LOCKABLE).to_string(),
                     "H" => rng.pick(SHIFT).to_string(),
+                    "U" => rng.pick(UNARY).to_string(),
                     "C" => rng.pick(COND).to_string(),
                     "P" => rng.pick(PREC).to_string(),
                     "c" => [1, 2, 3, 7, 31, 63, 64, 255][rng.below(8)].to_string(),

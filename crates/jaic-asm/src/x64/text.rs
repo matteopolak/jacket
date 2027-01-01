@@ -5,7 +5,7 @@ use jaic_object::{RelocKind, SymId};
 
 use super::{
     Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
-    Prefetch, Shift, Size, Xmm,
+    Prefetch, Shift, Size, UnaryOp, Xmm,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
 
@@ -29,10 +29,6 @@ const R8: [&str; 16] = [
     "r13b", "r14b", "r15b",
 ];
 
-const CONDS: [&str; 16] = [
-    "o", "no", "b", "ae", "e", "ne", "be", "a", "s", "ns", "p", "np", "l", "ge", "le", "g",
-];
-
 /// The register name (with `%`) of `r` at `size`.
 fn reg(size: Size, r: Gpr) -> String {
     let i = (r.0 & 15) as usize;
@@ -52,20 +48,6 @@ fn suffix(size: Size) -> char {
         Size::B2 => 'w',
         Size::B4 => 'l',
         Size::B8 => 'q',
-    }
-}
-
-fn alu_name(op: Alu) -> &'static str {
-    ["add", "or", "adc", "sbb", "and", "sub", "xor", "cmp"][op as usize]
-}
-
-fn shift_name(op: Shift) -> &'static str {
-    match op {
-        Shift::Rol => "rol",
-        Shift::Ror => "ror",
-        Shift::Shl => "shl",
-        Shift::Shr => "shr",
-        Shift::Sar => "sar",
     }
 }
 
@@ -312,7 +294,7 @@ impl Emit for Text<'_> {
     fn alu_rr(&mut self, op: Alu, size: Size, dst: Gpr, src: Gpr) {
         self.line(format_args!(
             "{}{}\t{}, {}",
-            alu_name(op),
+            op.name(),
             suffix(size),
             reg(size, src),
             reg(size, dst)
@@ -322,7 +304,7 @@ impl Emit for Text<'_> {
     fn alu_ri(&mut self, op: Alu, size: Size, dst: Gpr, imm: i32) {
         self.line(format_args!(
             "{}{}\t${imm}, {}",
-            alu_name(op),
+            op.name(),
             suffix(size),
             reg(size, dst)
         ));
@@ -333,7 +315,7 @@ impl Emit for Text<'_> {
 
         self.line(format_args!(
             "{}{}\t{m}, {}",
-            alu_name(op),
+            op.name(),
             suffix(size),
             reg(size, dst)
         ));
@@ -344,7 +326,7 @@ impl Emit for Text<'_> {
 
         self.line(format_args!(
             "{}{}\t{}, {m}",
-            alu_name(op),
+            op.name(),
             suffix(size),
             reg(size, src)
         ));
@@ -353,11 +335,7 @@ impl Emit for Text<'_> {
     fn alu_mi(&mut self, op: Alu, size: Size, dst: &Mem, imm: i32) {
         let m = self.mem(dst);
 
-        self.line(format_args!(
-            "{}{}\t${imm}, {m}",
-            alu_name(op),
-            suffix(size)
-        ));
+        self.line(format_args!("{}{}\t${imm}, {m}", op.name(), suffix(size)));
     }
 
     fn test_rr(&mut self, size: Size, a: Gpr, b: Gpr) {
@@ -397,20 +375,13 @@ impl Emit for Text<'_> {
         ));
     }
 
-    fn mul_r(&mut self, size: Size, src: Gpr) {
-        self.line(format_args!("mul{}\t{}", suffix(size), reg(size, src)));
-    }
-
-    fn imul_r(&mut self, size: Size, src: Gpr) {
-        self.line(format_args!("imul{}\t{}", suffix(size), reg(size, src)));
-    }
-
-    fn div_r(&mut self, size: Size, src: Gpr) {
-        self.line(format_args!("div{}\t{}", suffix(size), reg(size, src)));
-    }
-
-    fn idiv_r(&mut self, size: Size, src: Gpr) {
-        self.line(format_args!("idiv{}\t{}", suffix(size), reg(size, src)));
+    fn unary_r(&mut self, op: UnaryOp, size: Size, r: Gpr) {
+        self.line(format_args!(
+            "{}{}\t{}",
+            op.name(),
+            suffix(size),
+            reg(size, r)
+        ));
     }
 
     fn sign_extend_acc(&mut self, size: Size) {
@@ -424,18 +395,10 @@ impl Emit for Text<'_> {
         self.line(format_args!("{name}"));
     }
 
-    fn neg_r(&mut self, size: Size, r: Gpr) {
-        self.line(format_args!("neg{}\t{}", suffix(size), reg(size, r)));
-    }
-
-    fn not_r(&mut self, size: Size, r: Gpr) {
-        self.line(format_args!("not{}\t{}", suffix(size), reg(size, r)));
-    }
-
     fn shift_ri(&mut self, op: Shift, size: Size, r: Gpr, count: u8) {
         self.line(format_args!(
             "{}{}\t${count}, {}",
-            shift_name(op),
+            op.name(),
             suffix(size),
             reg(size, r)
         ));
@@ -444,7 +407,7 @@ impl Emit for Text<'_> {
     fn shift_cl(&mut self, op: Shift, size: Size, r: Gpr) {
         self.line(format_args!(
             "{}{}\t%cl, {}",
-            shift_name(op),
+            op.name(),
             suffix(size),
             reg(size, r)
         ));
@@ -474,17 +437,13 @@ impl Emit for Text<'_> {
     }
 
     fn setcc(&mut self, cond: Cond, dst: Gpr) {
-        self.line(format_args!(
-            "set{}\t{}",
-            CONDS[cond as usize],
-            reg(Size::B1, dst)
-        ));
+        self.line(format_args!("set{}\t{}", cond.name(), reg(Size::B1, dst)));
     }
 
     fn cmovcc(&mut self, cond: Cond, size: Size, dst: Gpr, src: Gpr) {
         self.line(format_args!(
             "cmov{}{}\t{}, {}",
-            CONDS[cond as usize],
+            cond.name(),
             suffix(size),
             reg(size, src),
             reg(size, dst)
@@ -498,7 +457,7 @@ impl Emit for Text<'_> {
     fn jcc(&mut self, cond: Cond, to: Label) {
         self.line(format_args!(
             "j{}\t{}",
-            CONDS[cond as usize],
+            cond.name(),
             Self::name_of(to, self.unit)
         ));
     }
@@ -913,7 +872,7 @@ impl Emit for Text<'_> {
 
         self.line(format_args!(
             "lock {}{}\t{}, {m}",
-            alu_name(op),
+            op.name(),
             suffix(size),
             reg(size, src)
         ));

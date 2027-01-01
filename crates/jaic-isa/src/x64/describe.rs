@@ -1,7 +1,8 @@
 //! One-line descriptions of each instruction.
+use super::int::Cond;
 use super::sem::{
-    AesOp, Alu, B2, BitTest, Cond, Conv, Cvt, DupKind, Fence, FmaKind, GfOp, KOp, Lane, Logic, Op,
-    Rep, Sat, Sem, ShaOp, Shift, ShiftKind, StrOp, Ty, U1, VOp, XOp,
+    AesOp, Alu, B2, BitTest, Conv, Cvt, DupKind, Fence, FmaKind, GfOp, KOp, Lane, Logic, Op, Rep,
+    Sat, Sem, ShaOp, Shift, ShiftKind, StrOp, Ty, U1, VOp, XOp,
 };
 
 fn lanes(ty: Ty) -> &'static str {

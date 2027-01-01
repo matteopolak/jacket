@@ -1,15 +1,17 @@
-//! The binary encoder: `impl Emit for Asm`, written from the Intel and AMD manuals and checked
-//! against `llvm-mc` fixtures (`tests/fixtures/x64.txt`).
+//! The binary encoder: `impl Emit for Asm`, checked against `llvm-mc` fixtures
+//! (`tests/fixtures/x64.txt`). Integer instructions take their bytes from the rows of
+//! `jaic_isa::x64`; the rest is written here from the Intel and AMD manuals.
 //!
 //! Every method writes one instruction in its shortest form: an 8-bit immediate or displacement
 //! when the value fits, `mov r32, imm32` for a value that zero-extends, the accumulator forms
 //! (`add eax, imm32`), and no REX prefix unless a bit of it is needed. Jumps to labels are always
 //! the 32-bit form: a forward jump cannot shrink once written.
+use jaic_isa::x64::{self as isa, Enc, Map, NO_EXT, Pp, W};
 use jaic_object::{RelocKind, SymId};
 
 use super::{
     Alu, Base, Cond, Emit, ExtOp, FArith, Fence, Gpr, Mem, Packed, PackedImm, PackedShift,
-    Prefetch, Shift, Size, Xmm,
+    Prefetch, Shift, Size, UnaryOp, Xmm,
 };
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
@@ -42,6 +44,26 @@ fn pick(size: Size, even: u8) -> u8 {
         even
     } else {
         even | 1
+    }
+}
+
+/// The opcode of a row for `size`: the byte form is one below the row's.
+#[inline(always)]
+fn opcode(enc: Enc, size: Size) -> u8 {
+    if size == Size::B1 && enc.byte {
+        enc.op - 1
+    } else {
+        enc.op
+    }
+}
+
+/// The immediate bytes of a row for `size`: a full immediate is as wide as the operand, up to 4.
+#[inline(always)]
+fn imm_len(enc: Enc, size: Size) -> usize {
+    if enc.imm == 4 {
+        size.bytes().min(4) as usize
+    } else {
+        enc.imm as usize
     }
 }
 
@@ -238,8 +260,65 @@ impl Asm {
         self.buf.put_u8(op + (r & 7));
     }
 
-    /// The prefixes of an accumulator form (no `ModRM`), then its opcode.
-    fn acc(&mut self, size: Size, op: u8) {
+    /// The instruction of a row with a `ModRM` operand: `reg` is the register of `ModRM.reg`
+    /// (the row's `/digit` if it has one), `imm` the immediate if the row takes one.
+    #[inline(always)]
+    fn put(&mut self, lock: bool, enc: Enc, size: Size, reg: u8, rm: Rm<'_>, imm: i32) {
+        debug_assert_eq!(enc.pp, Pp::Np);
+        debug_assert!(matches!(enc.map, Map::One | Map::M0F));
+
+        // At 32 and 64 bits the opcode is the row's and a full immediate four bytes: nothing is
+        // worked out before the common path.
+        if let Size::B4 | Size::B8 = size
+            && !lock
+        {
+            let (w, len) = (size == Size::B8, usize::from(enc.imm));
+            let done = match enc.map {
+                Map::One => self.quick(0, w, &[enc.op], reg, rm, imm, len),
+                _ => self.quick(0, w, &[0x0f, enc.op], reg, rm, imm, len),
+            };
+
+            if done {
+                return;
+            }
+        }
+
+        // Any byte register of `spl`..`dil` needs a REX prefix. A `/digit` is no register.
+        let force = (enc.ext == NO_EXT && rex8(size, Gpr(reg)))
+            || matches!(rm, Rm::Reg(r) if rex8(size, Gpr(r)));
+
+        self.put_general(lock, enc, size, reg, rm, imm, force);
+    }
+
+    /// [`Self::put`] for the forms `quick` does not write; `force` asks for a REX prefix.
+    #[inline(always)]
+    #[expect(clippy::too_many_arguments, reason = "the parts of one instruction")]
+    fn put_general(
+        &mut self,
+        lock: bool,
+        enc: Enc,
+        size: Size,
+        reg: u8,
+        rm: Rm<'_>,
+        imm: i32,
+        force: bool,
+    ) {
+        let (op, len) = (opcode(enc, size), imm_len(enc, size));
+
+        match enc.map {
+            Map::One => self.sized(lock, size, &[op], reg, rm, len as u32, force),
+            _ => self.sized(lock, size, &[0x0f, op], reg, rm, len as u32, force),
+        }
+
+        // The common rows take none, and a copy of no bytes still checks for room.
+        if len != 0 {
+            self.buf.put(&imm.to_le_bytes()[..len]);
+        }
+    }
+
+    /// The accumulator form of a row (no `ModRM`) and its immediate.
+    #[inline(always)]
+    fn put_acc(&mut self, enc: Enc, size: Size, imm: i32) {
         if size == Size::B2 {
             self.buf.put_u8(0x66);
         }
@@ -248,21 +327,26 @@ impl Asm {
             self.buf.put_u8(0x48);
         }
 
-        self.buf.put_u8(op);
+        self.buf.put_u8(opcode(enc, size));
+        self.buf.put(&imm.to_le_bytes()[..imm_len(enc, size)]);
     }
 
-    /// An immediate of `size` bytes (`B8` takes a 32-bit field).
-    fn imm(&mut self, size: Size, v: i32) {
-        match size {
-            Size::B1 => self.buf.put_u8(v as u8),
-            Size::B2 => self.buf.put_u16(v as u16),
-            Size::B4 | Size::B8 => self.buf.put_u32(v as u32),
+    /// A row without operands.
+    #[inline(always)]
+    fn put_fixed(&mut self, enc: Enc) {
+        if enc.pp == Pp::P66 {
+            self.buf.put_u8(0x66);
         }
+
+        if enc.w == W::W1 {
+            self.buf.put_u8(0x48);
+        }
+
+        self.buf.put_u8(enc.op);
     }
 
-    /// The group-1 operation `op` with an immediate on `rm`.
-    fn alu_imm(&mut self, op: Alu, size: Size, rm: Rm<'_>, imm: i32, force: bool) {
-        let d = op as u8;
+    /// The operation `op` with an immediate on `rm`.
+    fn alu_imm(&mut self, op: Alu, size: Size, rm: Rm<'_>, imm: i32) {
         let acc = matches!(rm, Rm::Reg(0));
         let narrow = match size {
             Size::B1 => false,
@@ -270,56 +354,13 @@ impl Asm {
             _ => i8::try_from(imm).is_ok(),
         };
 
-        if let Size::B4 | Size::B8 = size
-            && !force
-            && (narrow || !acc)
-        {
-            let (op, len) = if narrow {
-                (0x83, 1)
-            } else {
-                (0x81, 4)
-            };
-
-            if self.quick(0, size == Size::B8, &[op], d, rm, imm, len) {
-                return;
-            }
-        }
-
-        if size == Size::B1 && acc {
-            self.buf.put_u8((d << 3) | 4);
-            self.buf.put_u8(imm as u8);
-        } else if size == Size::B1 {
-            self.sized(false, size, &[0x80], d, rm, 1, force);
-            self.buf.put_u8(imm as u8);
-        } else if narrow {
-            self.sized(false, size, &[0x83], d, rm, 1, force);
-            self.buf.put_u8(imm as u8);
+        if narrow {
+            self.put(false, op.imm8(), size, op.digit(), rm, imm);
         } else if acc {
-            self.acc(size, (d << 3) | 5);
-            self.imm(size, imm);
+            self.put_acc(op.acc(), size, imm);
         } else {
-            let len = if size == Size::B2 {
-                2
-            } else {
-                4
-            };
-
-            self.sized(false, size, &[0x81], d, rm, len, force);
-            self.imm(size, imm);
+            self.put(false, op.imm(), size, op.digit(), rm, imm);
         }
-    }
-
-    /// A group-3 (`F6`/`F7`) operation on a register.
-    fn group3(&mut self, digit: u8, size: Size, r: Gpr) {
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0xf6)],
-            digit,
-            Rm::Reg(r.0),
-            0,
-            rex8(size, r),
-        );
     }
 
     /// A two-byte `0F xx` instruction with a mandatory prefix `pre` (0 for none).
@@ -331,18 +372,6 @@ impl Asm {
         };
 
         self.raw(pre, w, &[0x0f, op], reg, rm, 0, false);
-    }
-
-    fn alu_op_rm(&mut self, lock: bool, op: Alu, size: Size, dst: &Mem, src: Gpr) {
-        self.sized(
-            lock,
-            size,
-            &[pick(size, (op as u8) << 3)],
-            src.0,
-            Rm::Mem(dst),
-            0,
-            rex8(size, src),
-        );
     }
 }
 
@@ -381,291 +410,137 @@ impl Code for Asm {
 
 impl Emit for Asm {
     fn mov_rr(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(0, size == Size::B8, &[0x89], src.0, Rm::Reg(dst.0), 0, 0)
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0x88)],
-            src.0,
-            Rm::Reg(dst.0),
-            0,
-            rex8(size, dst) || rex8(size, src),
-        );
+        self.put(false, isa::MOV_MR, size, src.0, Rm::Reg(dst.0), 0);
     }
 
     fn mov_ri(&mut self, size: Size, dst: Gpr, imm: i64) {
         match size {
             Size::B8 if (0..=i64::from(u32::MAX)).contains(&imm) => {
-                self.plus_r(&[], false, 0xb8, dst.0, false);
+                self.plus_r(&[], false, isa::MOV_OI.op, dst.0, false);
                 self.buf.put_u32(imm as u32);
             }
             Size::B8 if super::imm32_ok(imm) => {
-                self.sized(false, size, &[0xc7], 0, Rm::Reg(dst.0), 4, false);
-                self.buf.put_u32(imm as u32);
+                self.put(false, isa::MOV_MI, size, 0, Rm::Reg(dst.0), imm as i32);
             }
             Size::B8 => {
-                self.plus_r(&[], true, 0xb8, dst.0, false);
+                self.plus_r(&[], true, isa::MOV_OI.op, dst.0, false);
                 self.buf.put_u64(imm as u64);
             }
             Size::B4 => {
-                self.plus_r(&[], false, 0xb8, dst.0, false);
+                self.plus_r(&[], false, isa::MOV_OI.op, dst.0, false);
                 self.buf.put_u32(imm as u32);
             }
             Size::B2 => {
-                self.plus_r(&[0x66], false, 0xb8, dst.0, false);
+                self.plus_r(&[0x66], false, isa::MOV_OI.op, dst.0, false);
                 self.buf.put_u16(imm as u16);
             }
             Size::B1 => {
-                self.plus_r(&[], false, 0xb0, dst.0, rex8(size, dst));
+                self.plus_r(&[], false, isa::MOV_OI8.op, dst.0, rex8(size, dst));
                 self.buf.put_u8(imm as u8);
             }
         }
     }
 
     fn mov_rm(&mut self, size: Size, dst: Gpr, src: &Mem) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(0, size == Size::B8, &[0x8b], dst.0, Rm::Mem(src), 0, 0)
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0x8a)],
-            dst.0,
-            Rm::Mem(src),
-            0,
-            rex8(size, dst),
-        );
+        self.put(false, isa::MOV_RM, size, dst.0, Rm::Mem(src), 0);
     }
 
     fn mov_mr(&mut self, size: Size, dst: &Mem, src: Gpr) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(0, size == Size::B8, &[0x89], src.0, Rm::Mem(dst), 0, 0)
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0x88)],
-            src.0,
-            Rm::Mem(dst),
-            0,
-            rex8(size, src),
-        );
+        self.put(false, isa::MOV_MR, size, src.0, Rm::Mem(dst), 0);
     }
 
     fn mov_mi(&mut self, size: Size, dst: &Mem, imm: i32) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(0, size == Size::B8, &[0xc7], 0, Rm::Mem(dst), imm, 4)
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0xc6)],
-            0,
-            Rm::Mem(dst),
-            size.bytes().min(4),
-            false,
-        );
-        self.imm(size, imm);
+        self.put(false, isa::MOV_MI, size, 0, Rm::Mem(dst), imm);
     }
 
     fn movzx_rr(&mut self, from: Size, dst: Gpr, src: Gpr) {
+        let rm = Rm::Reg(src.0);
+
         match from {
-            Size::B1 => self.raw(
-                &[],
-                false,
-                &[0x0f, 0xb6],
-                dst.0,
-                Rm::Reg(src.0),
-                0,
-                rex8(from, src),
-            ),
-            Size::B2 => self.raw(&[], false, &[0x0f, 0xb7], dst.0, Rm::Reg(src.0), 0, false),
+            // The byte source is narrower than the operand size, so ask for its REX prefix.
+            Size::B1 => {
+                let force = rex8(from, src);
+
+                self.put_general(false, isa::MOVZX8, Size::B4, dst.0, rm, 0, force);
+            }
+            Size::B2 => self.put(false, isa::MOVZX16, Size::B4, dst.0, rm, 0),
             _ => self.mov_rr(Size::B4, dst, src),
         }
     }
 
     fn movzx_rm(&mut self, from: Size, dst: Gpr, src: &Mem) {
-        let op = if from == Size::B1 {
-            0xb6
-        } else {
-            0xb7
-        };
-
-        if let Size::B1 | Size::B2 = from
-            && self.quick(0, false, &[0x0f, op], dst.0, Rm::Mem(src), 0, 0)
-        {
-            return;
-        }
+        let rm = Rm::Mem(src);
 
         match from {
-            Size::B1 => self.raw(&[], false, &[0x0f, 0xb6], dst.0, Rm::Mem(src), 0, false),
-            Size::B2 => self.raw(&[], false, &[0x0f, 0xb7], dst.0, Rm::Mem(src), 0, false),
+            Size::B1 => self.put(false, isa::MOVZX8, Size::B4, dst.0, rm, 0),
+            Size::B2 => self.put(false, isa::MOVZX16, Size::B4, dst.0, rm, 0),
             _ => self.mov_rm(Size::B4, dst, src),
         }
     }
 
     fn movsx_rr(&mut self, from: Size, to: Size, dst: Gpr, src: Gpr) {
-        let op: &[u8] = match from {
-            Size::B1 => &[0x0f, 0xbe],
-            Size::B2 => &[0x0f, 0xbf],
-            _ => &[0x63],
-        };
+        let rm = Rm::Reg(src.0);
 
-        self.sized(false, to, op, dst.0, Rm::Reg(src.0), 0, rex8(from, src));
+        match from {
+            Size::B1 => {
+                let force = rex8(from, src);
+
+                self.put_general(false, isa::MOVSX8, to, dst.0, rm, 0, force);
+            }
+            Size::B2 => self.put(false, isa::MOVSX16, to, dst.0, rm, 0),
+            _ => self.put(false, isa::MOVSXD, to, dst.0, rm, 0),
+        }
     }
 
     fn movsx_rm(&mut self, from: Size, to: Size, dst: Gpr, src: &Mem) {
-        let op: &[u8] = match from {
-            Size::B1 => &[0x0f, 0xbe],
-            Size::B2 => &[0x0f, 0xbf],
-            _ => &[0x63],
-        };
+        let rm = Rm::Mem(src);
 
-        self.sized(false, to, op, dst.0, Rm::Mem(src), 0, false);
+        match from {
+            Size::B1 => self.put(false, isa::MOVSX8, to, dst.0, rm, 0),
+            Size::B2 => self.put(false, isa::MOVSX16, to, dst.0, rm, 0),
+            _ => self.put(false, isa::MOVSXD, to, dst.0, rm, 0),
+        }
     }
 
     fn lea(&mut self, dst: Gpr, src: &Mem) {
-        if self.quick(0, true, &[0x8d], dst.0, Rm::Mem(src), 0, 0) {
-            return;
-        }
-
-        self.raw(&[], true, &[0x8d], dst.0, Rm::Mem(src), 0, false);
+        self.put(false, isa::LEA, Size::B8, dst.0, Rm::Mem(src), 0);
     }
 
     fn alu_rr(&mut self, op: Alu, size: Size, dst: Gpr, src: Gpr) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(
-                0,
-                size == Size::B8,
-                &[((op as u8) << 3) | 1],
-                src.0,
-                Rm::Reg(dst.0),
-                0,
-                0,
-            )
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, (op as u8) << 3)],
-            src.0,
-            Rm::Reg(dst.0),
-            0,
-            rex8(size, dst) || rex8(size, src),
-        );
+        self.put(false, op.mr(), size, src.0, Rm::Reg(dst.0), 0);
     }
 
     fn alu_ri(&mut self, op: Alu, size: Size, dst: Gpr, imm: i32) {
-        self.alu_imm(op, size, Rm::Reg(dst.0), imm, rex8(size, dst));
+        self.alu_imm(op, size, Rm::Reg(dst.0), imm);
     }
 
     fn alu_rm(&mut self, op: Alu, size: Size, dst: Gpr, src: &Mem) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(
-                0,
-                size == Size::B8,
-                &[((op as u8) << 3) | 3],
-                dst.0,
-                Rm::Mem(src),
-                0,
-                0,
-            )
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, ((op as u8) << 3) | 2)],
-            dst.0,
-            Rm::Mem(src),
-            0,
-            rex8(size, dst),
-        );
+        self.put(false, op.rm(), size, dst.0, Rm::Mem(src), 0);
     }
 
     fn alu_mr(&mut self, op: Alu, size: Size, dst: &Mem, src: Gpr) {
-        self.alu_op_rm(false, op, size, dst, src);
+        self.put(false, op.mr(), size, src.0, Rm::Mem(dst), 0);
     }
 
     fn alu_mi(&mut self, op: Alu, size: Size, dst: &Mem, imm: i32) {
-        self.alu_imm(op, size, Rm::Mem(dst), imm, false);
+        self.alu_imm(op, size, Rm::Mem(dst), imm);
     }
 
     fn test_rr(&mut self, size: Size, a: Gpr, b: Gpr) {
-        if let Size::B4 | Size::B8 = size
-            && self.quick(0, size == Size::B8, &[0x85], b.0, Rm::Reg(a.0), 0, 0)
-        {
-            return;
-        }
-
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0x84)],
-            b.0,
-            Rm::Reg(a.0),
-            0,
-            rex8(size, a) || rex8(size, b),
-        );
+        self.put(false, isa::TEST_MR, size, b.0, Rm::Reg(a.0), 0);
     }
 
     fn test_ri(&mut self, size: Size, a: Gpr, imm: i32) {
         if a == Gpr::RAX {
-            self.acc(size, pick(size, 0xa8));
+            self.put_acc(isa::TEST_ACC, size, imm);
         } else {
-            let len = size.bytes().min(4);
-
-            self.sized(
-                false,
-                size,
-                &[pick(size, 0xf6)],
-                0,
-                Rm::Reg(a.0),
-                len,
-                rex8(size, a),
-            );
+            self.put(false, isa::TEST_MI, size, 0, Rm::Reg(a.0), imm);
         }
-
-        self.imm(size, imm);
     }
 
     fn imul_rr(&mut self, size: Size, dst: Gpr, src: Gpr) {
         debug_assert_ne!(size, Size::B1);
-
-        if let Size::B4 | Size::B8 = size
-            && self.quick(
-                0,
-                size == Size::B8,
-                &[0x0f, 0xaf],
-                dst.0,
-                Rm::Reg(src.0),
-                0,
-                0,
-            )
-        {
-            return;
-        }
-
-        self.sized(false, size, &[0x0f, 0xaf], dst.0, Rm::Reg(src.0), 0, false);
+        self.put(false, isa::IMUL_RM, size, dst.0, Rm::Reg(src.0), 0);
     }
 
     fn imul_rri(&mut self, size: Size, dst: Gpr, src: Gpr, imm: i32) {
@@ -675,93 +550,40 @@ impl Emit for Asm {
             Size::B2 => i8::try_from(imm as i16).is_ok(),
             _ => i8::try_from(imm).is_ok(),
         };
+        let rm = Rm::Reg(src.0);
 
         if narrow {
-            self.sized(false, size, &[0x6b], dst.0, Rm::Reg(src.0), 1, false);
-            self.buf.put_u8(imm as u8);
+            self.put(false, isa::IMUL_RMI8, size, dst.0, rm, imm);
         } else {
-            let len = if size == Size::B2 {
-                2
-            } else {
-                4
-            };
-
-            self.sized(false, size, &[0x69], dst.0, Rm::Reg(src.0), len, false);
-            self.imm(size, imm);
+            self.put(false, isa::IMUL_RMI, size, dst.0, rm, imm);
         }
     }
 
-    fn mul_r(&mut self, size: Size, src: Gpr) {
-        self.group3(4, size, src);
-    }
-
-    fn imul_r(&mut self, size: Size, src: Gpr) {
-        self.group3(5, size, src);
-    }
-
-    fn div_r(&mut self, size: Size, src: Gpr) {
-        self.group3(6, size, src);
-    }
-
-    fn idiv_r(&mut self, size: Size, src: Gpr) {
-        self.group3(7, size, src);
+    fn unary_r(&mut self, op: UnaryOp, size: Size, r: Gpr) {
+        self.put(false, op.rm(), size, op as u8, Rm::Reg(r.0), 0);
     }
 
     fn sign_extend_acc(&mut self, size: Size) {
-        match size {
-            Size::B1 => self.buf.put(&[0x66, 0x98]),
-            Size::B2 => self.buf.put(&[0x66, 0x99]),
-            Size::B4 => self.buf.put_u8(0x99),
-            Size::B8 => self.buf.put(&[0x48, 0x99]),
-        }
-    }
-
-    fn neg_r(&mut self, size: Size, r: Gpr) {
-        self.group3(3, size, r);
-    }
-
-    fn not_r(&mut self, size: Size, r: Gpr) {
-        self.group3(2, size, r);
+        self.put_fixed(match size {
+            Size::B1 => isa::CBW,
+            Size::B2 => isa::CWD,
+            Size::B4 => isa::CDQ,
+            Size::B8 => isa::CQO,
+        });
     }
 
     fn shift_ri(&mut self, op: Shift, size: Size, r: Gpr, count: u8) {
-        let digit = op as u8;
-        let force = rex8(size, r);
+        let rm = Rm::Reg(r.0);
 
         if count == 1 {
-            self.sized(
-                false,
-                size,
-                &[pick(size, 0xd0)],
-                digit,
-                Rm::Reg(r.0),
-                0,
-                force,
-            );
+            self.put(false, op.by_one(), size, op as u8, rm, 0);
         } else {
-            self.sized(
-                false,
-                size,
-                &[pick(size, 0xc0)],
-                digit,
-                Rm::Reg(r.0),
-                1,
-                force,
-            );
-            self.buf.put_u8(count);
+            self.put(false, op.by_imm(), size, op as u8, rm, i32::from(count));
         }
     }
 
     fn shift_cl(&mut self, op: Shift, size: Size, r: Gpr) {
-        self.sized(
-            false,
-            size,
-            &[pick(size, 0xd2)],
-            op as u8,
-            Rm::Reg(r.0),
-            0,
-            rex8(size, r),
-        );
+        self.put(false, op.by_cl(), size, op as u8, Rm::Reg(r.0), 0);
     }
 
     fn bswap(&mut self, size: Size, r: Gpr) {
@@ -772,39 +594,23 @@ impl Emit for Asm {
             self.buf.put_u8(rex);
         }
 
-        self.buf.put(&[0x0f, 0xc8 + (r.0 & 7)]);
+        self.buf.put(&[0x0f, isa::BSWAP.op + (r.0 & 7)]);
     }
 
     fn bsf(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        self.sized(false, size, &[0x0f, 0xbc], dst.0, Rm::Reg(src.0), 0, false);
+        self.put(false, isa::BSF, size, dst.0, Rm::Reg(src.0), 0);
     }
 
     fn bsr(&mut self, size: Size, dst: Gpr, src: Gpr) {
-        self.sized(false, size, &[0x0f, 0xbd], dst.0, Rm::Reg(src.0), 0, false);
+        self.put(false, isa::BSR, size, dst.0, Rm::Reg(src.0), 0);
     }
 
     fn setcc(&mut self, cond: Cond, dst: Gpr) {
-        self.raw(
-            &[],
-            false,
-            &[0x0f, 0x90 | cond as u8],
-            0,
-            Rm::Reg(dst.0),
-            0,
-            rex8(Size::B1, dst),
-        );
+        self.put(false, cond.set(), Size::B1, 0, Rm::Reg(dst.0), 0);
     }
 
     fn cmovcc(&mut self, cond: Cond, size: Size, dst: Gpr, src: Gpr) {
-        self.sized(
-            false,
-            size,
-            &[0x0f, 0x40 | cond as u8],
-            dst.0,
-            Rm::Reg(src.0),
-            0,
-            false,
-        );
+        self.put(false, cond.mov(), size, dst.0, Rm::Reg(src.0), 0);
     }
 
     fn jmp(&mut self, to: Label) {
@@ -1149,7 +955,7 @@ impl Emit for Asm {
     }
 
     fn lock_alu_mr(&mut self, op: Alu, size: Size, dst: &Mem, src: Gpr) {
-        self.alu_op_rm(true, op, size, dst, src);
+        self.put(true, op.mr(), size, src.0, Rm::Mem(dst), 0);
     }
 
     fn rep_movsb(&mut self) {

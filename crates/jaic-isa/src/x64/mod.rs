@@ -5,6 +5,7 @@ mod eval;
 mod forms;
 mod general;
 mod insn;
+mod int;
 mod mask;
 mod plan;
 mod row;
@@ -18,6 +19,7 @@ use std::sync::OnceLock;
 
 pub use eval::{Flags, State, flags, run};
 pub use insn::{Address, Insn, Operand};
+pub use int::*;
 pub use row::{Enc, Layout, Map, NO_EXT, Pp, Row, Space, W};
 pub use select::{immediate_bytes, mmx, select};
 pub use sem::*;

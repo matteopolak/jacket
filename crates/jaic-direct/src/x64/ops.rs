@@ -2,48 +2,43 @@
 //! conversions, on values kept zero-extended from their type's width.
 use jaic::ir::{BinOp, CheckReason, CmpOp, ConvOp, Ty, UnOp, Val};
 use jaic_asm::Prec;
-use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Shift, Size, Xmm};
+use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Shift, Size, UnaryOp, Xmm};
 
 use super::lower::{
-    Opnd, X64Lower, arith_size, bits_of, gpr, imm_at, int_cond, mask, prec, sext, size_of, xmm,
+    Opnd, X64Lower, arith_size, bits_of, gpr, imm_at, mask, prec, sext, size_of, xmm,
 };
+use super::select::{self, Bin, Compare};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass, RegSet};
 
 impl<E: Emit> X64Lower<'_, E> {
     pub(super) fn bin(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
         let size = arith_size(ty);
+        let kind = select::bin(op);
 
-        match op {
-            BinOp::FAdd | BinOp::FSub | BinOp::FMul | BinOp::FDiv => {
+        match kind {
+            Bin::Float(f) => {
                 let p = prec(ty);
                 let rb = self.float_use(cx, b, p);
                 let d = xmm(cx.def_reuse(self, dst, a));
-                let f = match op {
-                    BinOp::FAdd => FArith::Add,
-                    BinOp::FSub => FArith::Sub,
-                    BinOp::FMul => FArith::Mul,
-                    _ => FArith::Div,
-                };
 
                 self.e.farith(f, p, d, rb);
             }
-            BinOp::Add | BinOp::Sub | BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Mul => {
+            Bin::Alu(_) | Bin::Mul => {
                 let imm = self.konst(b).and_then(|c| imm_at(size, c));
 
                 if let Some(imm) = imm {
                     let d = gpr(cx.def_reuse(self, dst, a));
 
-                    match op {
-                        BinOp::Mul if imm == 1 => {}
-                        BinOp::Mul => self.e.imul_rri(size, d, d, imm),
-                        _ => self.e.alu_ri(alu_of(op), size, d, imm),
+                    match kind {
+                        // Nothing is written over `d` when the factor is one: it holds `ty`
+                        // already.
+                        Bin::Mul if imm == 1 => return,
+                        Bin::Alu(alu) => self.e.alu_ri(alu, size, d, imm),
+                        _ => self.e.imul_rri(size, d, d, imm),
                     }
 
-                    // Nothing was written over `d` when the factor is one: it holds `ty` already.
-                    if !(op == BinOp::Mul && imm == 1) {
-                        self.ext_result(ty, d);
-                    }
+                    self.ext_result(ty, d);
 
                     return;
                 }
@@ -51,19 +46,18 @@ impl<E: Emit> X64Lower<'_, E> {
                 let rb = self.int_use(cx, b);
                 let d = gpr(cx.def_reuse(self, dst, a));
 
-                match op {
-                    BinOp::Mul => self.e.imul_rr(size, d, rb),
-                    _ => self.e.alu_rr(alu_of(op), size, d, rb),
+                match kind {
+                    Bin::Alu(alu) => self.e.alu_rr(alu, size, d, rb),
+                    _ => self.e.imul_rr(size, d, rb),
                 }
 
                 self.ext_result(ty, d);
             }
-            BinOp::SDiv | BinOp::SRem | BinOp::UDiv | BinOp::URem => {
-                self.divide(cx, dst, op, ty, a, b);
-            }
-            BinOp::Shl | BinOp::LShr | BinOp::AShr | BinOp::Rotl | BinOp::Rotr => {
-                self.shift(cx, dst, op, ty, a, b);
-            }
+            Bin::Divide {
+                signed,
+                rem,
+            } => self.divide(cx, dst, (signed, rem), ty, a, b),
+            Bin::Shift(shift) => self.shift(cx, dst, shift, ty, a, b),
         }
     }
 
@@ -75,9 +69,16 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
-    fn divide(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
-        let signed = matches!(op, BinOp::SDiv | BinOp::SRem);
-        let rem = matches!(op, BinOp::SRem | BinOp::URem);
+    /// The quotient or, with `rem`, the remainder of `a / b`.
+    fn divide(
+        &mut self,
+        cx: &mut FuncCx<'_>,
+        dst: Val,
+        (signed, rem): (bool, bool),
+        ty: Ty,
+        a: Val,
+        b: Val,
+    ) {
         let size = arith_size(ty);
         let divisor = self.konst(b).map(|c| mask(ty, c));
         let (rax, rdx) = (PReg::int(0), PReg::int(2));
@@ -133,7 +134,7 @@ impl<E: Emit> X64Lower<'_, E> {
             if rem {
                 self.e.alu_rr(Alu::Xor, Size::B4, Gpr::RDX, Gpr::RDX);
             } else {
-                self.e.neg_r(size, Gpr::RAX);
+                self.e.unary_r(UnaryOp::Neg, size, Gpr::RAX);
             }
 
             self.e.jmp(done);
@@ -142,10 +143,10 @@ impl<E: Emit> X64Lower<'_, E> {
 
         if signed {
             self.e.sign_extend_acc(size);
-            self.e.idiv_r(size, Gpr::R11);
+            self.e.unary_r(UnaryOp::Idiv, size, Gpr::R11);
         } else {
             self.e.alu_rr(Alu::Xor, Size::B4, Gpr::RDX, Gpr::RDX);
-            self.e.div_r(size, Gpr::R11);
+            self.e.unary_r(UnaryOp::Div, size, Gpr::R11);
         }
 
         self.e.bind(done);
@@ -159,48 +160,39 @@ impl<E: Emit> X64Lower<'_, E> {
         );
     }
 
-    fn shift(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
+    fn shift(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: Shift, ty: Ty, a: Val, b: Val) {
         let bits = bits_of(ty);
 
         if let Some(c) = self.konst(b).map(|c| mask(cx.ty(b), c)) {
             let d = gpr(cx.def_reuse(self, dst, a));
 
             match op {
-                BinOp::Rotl | BinOp::Rotr => {
+                Shift::Rol | Shift::Ror => {
                     let n = (c % u64::from(bits)) as u8;
-                    let s = if op == BinOp::Rotl {
-                        Shift::Rol
-                    } else {
-                        Shift::Ror
-                    };
 
                     if n != 0 {
-                        self.e.shift_ri(s, size_of(ty), d, n);
+                        self.e.shift_ri(op, size_of(ty), d, n);
                     }
                 }
-                BinOp::AShr => {
+                Shift::Sar => {
                     self.e.movsx_rr_to8(ty, d);
-                    self.e.shift_ri(Shift::Sar, Size::B8, d, c.min(63) as u8);
+                    self.e.shift_ri(op, Size::B8, d, c.min(63) as u8);
                 }
                 _ if c >= u64::from(bits) => {
                     self.e.alu_rr(Alu::Xor, Size::B4, d, d);
                 }
                 // At 32 bits the shift itself leaves the upper half clear.
-                BinOp::Shl | BinOp::LShr if ty == Ty::I32 => {
-                    let s = if op == BinOp::Shl {
-                        Shift::Shl
-                    } else {
-                        Shift::Shr
-                    };
-
-                    self.e.shift_ri(s, Size::B4, d, c as u8);
+                _ if ty == Ty::I32 => {
+                    self.e.shift_ri(op, Size::B4, d, c as u8);
 
                     return;
                 }
-                BinOp::Shl => self.e.shift_ri(Shift::Shl, Size::B8, d, c as u8),
                 _ => {
-                    self.ext(ty, d);
-                    self.e.shift_ri(Shift::Shr, Size::B8, d, c as u8);
+                    if op == Shift::Shr {
+                        self.ext(ty, d);
+                    }
+
+                    self.e.shift_ri(op, Size::B8, d, c as u8);
                 }
             }
 
@@ -227,33 +219,24 @@ impl<E: Emit> X64Lower<'_, E> {
         }
 
         match op {
-            BinOp::Rotl | BinOp::Rotr => {
-                let s = if op == BinOp::Rotl {
-                    Shift::Rol
-                } else {
-                    Shift::Ror
-                };
-
+            Shift::Rol | Shift::Ror => {
                 self.ext(ty, w);
-                self.e.shift_cl(s, size_of(ty), w);
+                self.e.shift_cl(op, size_of(ty), w);
             }
-            BinOp::AShr => {
+            Shift::Sar => {
                 self.e.movsx_rr_to8(ty, w);
                 self.e.mov_rr(Size::B8, other, w);
-                self.e.shift_ri(Shift::Sar, Size::B8, other, 63);
-                self.e.shift_cl(Shift::Sar, Size::B8, w);
+                self.e.shift_ri(op, Size::B8, other, 63);
+                self.e.shift_cl(op, Size::B8, w);
                 self.e.alu_ri(Alu::Cmp, Size::B8, Gpr::RCX, 63);
                 self.e.cmovcc(Cond::A, Size::B8, w, other);
             }
-            _ => {
-                let s = if op == BinOp::Shl {
-                    Shift::Shl
-                } else {
+            Shift::Shl | Shift::Shr => {
+                if op == Shift::Shr {
                     self.ext(ty, w);
-                    Shift::Shr
-                };
+                }
 
-                self.e.shift_cl(s, Size::B8, w);
+                self.e.shift_cl(op, Size::B8, w);
                 self.e.alu_rr(Alu::Xor, Size::B4, other, other);
                 self.e.alu_ri(Alu::Cmp, Size::B8, Gpr::RCX, 63);
                 self.e.cmovcc(Cond::A, Size::B8, w, other);
@@ -268,26 +251,19 @@ impl<E: Emit> X64Lower<'_, E> {
     }
 
     pub(super) fn un(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: UnOp, ty: Ty, a: Val) {
-        match op {
-            UnOp::FNeg => {
-                let p = prec(ty);
-                let d = xmm(cx.def_reuse(self, dst, a));
+        let Some(unary) = select::unary(op) else {
+            let p = prec(ty);
+            let d = xmm(cx.def_reuse(self, dst, a));
 
-                self.sign_mask(p);
-                self.e.fxor(p, d, self.xs);
-            }
-            UnOp::Neg | UnOp::Not => {
-                let d = gpr(cx.def_reuse(self, dst, a));
+            self.sign_mask(p);
+            self.e.fxor(p, d, self.xs);
 
-                if op == UnOp::Neg {
-                    self.e.neg_r(arith_size(ty), d);
-                } else {
-                    self.e.not_r(arith_size(ty), d);
-                }
+            return;
+        };
+        let d = gpr(cx.def_reuse(self, dst, a));
 
-                self.ext(ty, d);
-            }
-        }
+        self.e.unary_r(unary, arith_size(ty), d);
+        self.ext(ty, d);
     }
 
     /// `xmm15` = the sign bit of precision `p`.
@@ -301,21 +277,44 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.fbits_from_gpr(Prec::F64, self.xs, Gpr::R11);
     }
 
-    pub(super) fn icmp(
-        &mut self,
-        cx: &mut FuncCx<'_>,
-        dst: Val,
-        op: CmpOp,
-        ty: Ty,
-        a: Val,
-        b: Val,
-    ) {
-        self.int_compare(cx, ty, a, b);
+    pub(super) fn cmp(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: CmpOp, ty: Ty, a: Val, b: Val) {
+        let d = match select::compare(op) {
+            Compare::Int(cond) => {
+                self.int_compare(cx, ty, a, b);
 
-        // The moves a result's register may need leave the flags alone.
-        let d = gpr(cx.def_reg(self, dst));
+                // The moves a result's register may need leave the flags alone.
+                let d = gpr(cx.def_reg(self, dst));
 
-        self.e.setcc(int_cond(op), d);
+                self.e.setcc(cond, d);
+                d
+            }
+            Compare::Float {
+                swap,
+                cond,
+                also,
+            } => {
+                let p = prec(ty);
+                let ra = self.float_use(cx, a, p);
+                let rb = self.float_use(cx, b, p);
+                let d = gpr(cx.def_reg(self, dst));
+
+                if swap {
+                    self.e.fcmp(p, rb, ra);
+                } else {
+                    self.e.fcmp(p, ra, rb);
+                }
+
+                self.e.setcc(cond, d);
+
+                if let Some((second, combine)) = also {
+                    self.e.setcc(second, Gpr::R11);
+                    self.e.alu_rr(combine, Size::B1, d, Gpr::R11);
+                }
+
+                d
+            }
+        };
+
         self.e.movzx_rr(Size::B1, d, d);
     }
 
@@ -331,62 +330,6 @@ impl<E: Emit> X64Lower<'_, E> {
 
             self.e.alu_rr(Alu::Cmp, size, ra, rb);
         }
-    }
-
-    pub(super) fn fcmp(
-        &mut self,
-        cx: &mut FuncCx<'_>,
-        dst: Val,
-        op: CmpOp,
-        ty: Ty,
-        a: Val,
-        b: Val,
-    ) {
-        let p = prec(ty);
-        let ra = self.float_use(cx, a, p);
-        let rb = self.float_use(cx, b, p);
-        let d = gpr(cx.def_reg(self, dst));
-
-        // Unordered sets ZF, PF and CF: "above" and "above or equal" are false for NaN.
-        match op {
-            CmpOp::FEq | CmpOp::FNe => {
-                self.e.fcmp(p, ra, rb);
-
-                if op == CmpOp::FEq {
-                    self.e.setcc(Cond::E, d);
-                    self.e.setcc(Cond::Np, Gpr::R11);
-                    self.e.alu_rr(Alu::And, Size::B1, d, Gpr::R11);
-                } else {
-                    self.e.setcc(Cond::Ne, d);
-                    self.e.setcc(Cond::P, Gpr::R11);
-                    self.e.alu_rr(Alu::Or, Size::B1, d, Gpr::R11);
-                }
-            }
-            CmpOp::FLt | CmpOp::FLe => {
-                self.e.fcmp(p, rb, ra);
-                self.e.setcc(
-                    if op == CmpOp::FLt {
-                        Cond::A
-                    } else {
-                        Cond::Ae
-                    },
-                    d,
-                );
-            }
-            _ => {
-                self.e.fcmp(p, ra, rb);
-                self.e.setcc(
-                    if op == CmpOp::FGt {
-                        Cond::A
-                    } else {
-                        Cond::Ae
-                    },
-                    d,
-                );
-            }
-        }
-
-        self.e.movzx_rr(Size::B1, d, d);
     }
 
     pub(super) fn conv(
@@ -590,16 +533,6 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.bind(nan);
         self.e.alu_rr(Alu::Xor, Size::B4, d, d);
         self.e.bind(done);
-    }
-}
-
-fn alu_of(op: BinOp) -> Alu {
-    match op {
-        BinOp::Add => Alu::Add,
-        BinOp::Sub => Alu::Sub,
-        BinOp::And => Alu::And,
-        BinOp::Or => Alu::Or,
-        _ => Alu::Xor,
     }
 }
 

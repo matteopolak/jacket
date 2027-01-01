@@ -4,7 +4,7 @@
 //! take and return a 128-bit integer in two general registers.
 use jaic::ir::{Val, WideIntArith as Arith, WideIntOp};
 use jaic_asm::Prec;
-use jaic_asm::x64::{Alu, Cond, Emit, Gpr, Mem, Shift, Size, Xmm};
+use jaic_asm::x64::{Alu, Cond, Emit, Gpr, Mem, Shift, Size, UnaryOp, Xmm};
 
 use super::lower::X64Lower;
 use crate::func::cx::FuncCx;
@@ -198,9 +198,9 @@ impl<E: Emit> X64Lower<'_, E> {
                 self.e.test_rr(Size::B8, Gpr::RDX, Gpr::RDX);
                 self.e.jcc(Cond::Ns, done);
                 self.e.alu_ri(Alu::Xor, Size::B4, Gpr::R9, 1);
-                self.e.neg_r(Size::B8, Gpr::RAX);
+                self.e.unary_r(UnaryOp::Neg, Size::B8, Gpr::RAX);
                 self.e.alu_ri(Alu::Adc, Size::B8, Gpr::RDX, 0);
-                self.e.neg_r(Size::B8, Gpr::RDX);
+                self.e.unary_r(UnaryOp::Neg, Size::B8, Gpr::RDX);
                 self.e.bind(done);
             }
 
@@ -227,18 +227,18 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.bind(skip);
         self.e.mov_rm(Size::B8, Gpr::RAX, &m(8));
         self.e.mov_rm(Size::B8, Gpr::RCX, &m(16));
-        self.e.mul_r(Size::B8, Gpr::RCX);
+        self.e.unary_r(UnaryOp::Mul, Size::B8, Gpr::RCX);
         flag(self);
         self.e.mov_rr(Size::B8, Gpr::R8, Gpr::RAX);
         self.e.mov_rm(Size::B8, Gpr::RAX, &m(0));
         self.e.mov_rm(Size::B8, Gpr::RCX, &m(24));
-        self.e.mul_r(Size::B8, Gpr::RCX);
+        self.e.unary_r(UnaryOp::Mul, Size::B8, Gpr::RCX);
         flag(self);
         self.e.alu_rr(Alu::Add, Size::B8, Gpr::R8, Gpr::RAX);
         flag(self);
         self.e.mov_rm(Size::B8, Gpr::RAX, &m(0));
         self.e.mov_rm(Size::B8, Gpr::RCX, &m(16));
-        self.e.mul_r(Size::B8, Gpr::RCX);
+        self.e.unary_r(UnaryOp::Mul, Size::B8, Gpr::RCX);
         self.e.alu_rr(Alu::Add, Size::B8, Gpr::R8, Gpr::RDX);
         flag(self);
 
@@ -283,7 +283,7 @@ impl<E: Emit> X64Lower<'_, E> {
 
         self.e.mov_rm(Size::B8, Gpr::RAX, &at(a, 0));
         self.e.mov_rm(Size::B8, Gpr::RCX, &at(b, 0));
-        self.e.mul_r(Size::B8, Gpr::RCX);
+        self.e.unary_r(UnaryOp::Mul, Size::B8, Gpr::RCX);
         self.e.mov_rm(Size::B8, Gpr::R11, &at(a, 0));
         self.e.mov_rm(Size::B8, Gpr::RCX, &at(b, 8));
         self.e.imul_rr(Size::B8, Gpr::RCX, Gpr::R11);
@@ -331,14 +331,14 @@ impl<E: Emit> X64Lower<'_, E> {
             self.e.mov_rr(Size::B8, Gpr::R11, lo);
             self.e.shift_cl(Shift::Shl, Size::B8, hi);
             self.e.shift_cl(Shift::Shl, Size::B8, lo);
-            self.e.neg_r(Size::B8, Gpr::RCX);
+            self.e.unary_r(UnaryOp::Neg, Size::B8, Gpr::RCX);
             self.e.shift_cl(Shift::Shr, Size::B8, Gpr::R11);
             self.e.alu_rr(Alu::Or, Size::B8, hi, Gpr::R11);
         } else {
             self.e.mov_rr(Size::B8, Gpr::R11, hi);
             self.e.shift_cl(Shift::Shr, Size::B8, lo);
             self.e.shift_cl(right, Size::B8, hi);
-            self.e.neg_r(Size::B8, Gpr::RCX);
+            self.e.unary_r(UnaryOp::Neg, Size::B8, Gpr::RCX);
             self.e.shift_cl(Shift::Shl, Size::B8, Gpr::R11);
             self.e.alu_rr(Alu::Or, Size::B8, lo, Gpr::R11);
         }

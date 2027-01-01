@@ -251,12 +251,11 @@ def build():
             d, c = PAIRS[i % len(PAIRS)]
             r.add("imul_rri", [s, f"r{d}", f"r{c}", imm], f"imul{SUFFIX[s]}\t${imm}, {gp(s, c)}, {gp(s, d)}")
 
-    for name, text in (("mul_r", "mul"), ("imul_r", "imul"), ("div_r", "div"), ("idiv_r", "idiv"),
-                       ("neg_r", "neg"), ("not_r", "not")):
-        r = method(name)
+    r = method("unary_r")
+    for op in ("Mul", "Imul", "Div", "Idiv", "Neg", "Not"):
         for s in SIZES:
             for n in range(16):
-                r.add(name, [s, f"r{n}"], f"{text}{SUFFIX[s]}\t{gp(s, n)}")
+                r.add("unary_r", [op, s, f"r{n}"], f"{op.lower()}{SUFFIX[s]}\t{gp(s, n)}")
 
     r = method("sign_extend_acc")
     for s, text in zip(SIZES, ["cbtw", "cwtd", "cltd", "cqto"]):

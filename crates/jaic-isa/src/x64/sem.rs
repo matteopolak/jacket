@@ -1,5 +1,7 @@
 //! What an x86 instruction does: the operation of a table row.
 
+pub(super) use super::int::Cond;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Alu {
     Add,
@@ -30,25 +32,6 @@ pub enum BitTest {
     Btc,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Cond {
-    E,
-    Ne,
-    B,
-    Ae,
-    Be,
-    A,
-    S,
-    Ns,
-    O,
-    No,
-    L,
-    Ge,
-    Le,
-    G,
-    P,
-    Np,
-}
 
 /// Instruction semantics. One entry per mnemonic family in `lookup_op`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

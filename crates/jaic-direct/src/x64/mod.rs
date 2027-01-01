@@ -6,5 +6,6 @@ mod mem;
 mod ops;
 mod refuse;
 mod regs;
+mod select;
 mod vector;
 mod wide;

@@ -1,13 +1,15 @@
 //! General-purpose instructions. Encodings are from the Intel and AMD manuals.
 //!
 //! An opcode here is the 16/32/64-bit one; [`Enc::byte`] says the 8-bit form is one below it.
-use super::row::Layout::{M, Mr, O, Rmv, Str, Vm, Zo};
+use super::int;
+use super::row::Layout::{M, Mr, Rmv, Str, Vm, Zo};
 use super::row::Map::{M0F, M3A, M38, One};
 use super::row::Pp::{F2, F3, Np, P66};
 use super::row::Space::{Legacy, Vex};
-use super::row::W::{W0, W1};
+use super::row::W::W1;
 use super::row::{Enc, Map, Pp, Row};
-use super::sem::{Alu, BitTest, Cond, Fence, Op, Rep, Sem, ShiftKind, StrOp, Ty, XOp};
+use super::sem::{Alu, BitTest, Fence, Op, Rep, Sem, ShiftKind, StrOp, Ty, XOp};
+use super::{AluOp, Cond, ShiftOp, UnaryOp};
 
 const BASE: &str = "x86-64";
 
@@ -40,33 +42,26 @@ fn scalar(name: &'static str, op: XOp, encs: Vec<Enc>) -> Row {
     }
 }
 
-/// `add r/m, r`, `add r, r/m`, `add r/m, imm8` and `add r/m, imm`: `digit` picks the group.
-fn alu(name: &'static str, alu: Alu, digit: u8) -> Row {
-    let base = digit << 3;
-
+/// `add r/m, r`, `add r, r/m`, `add r/m, imm8` and `add r/m, imm`.
+fn alu(op: AluOp) -> Row {
     row(
-        name,
-        Op::Alu(alu),
-        vec![
-            x(BASE, One, base + 1).b().lay(Mr),
-            x(BASE, One, base + 3).b(),
-            x(BASE, One, 0x83).ext(digit).lay(M).imm(1),
-            x(BASE, One, 0x81).b().ext(digit).lay(M).imm(4),
-        ],
+        op.name(),
+        Op::Alu(op.sem()),
+        vec![op.mr(), op.rm(), op.imm8(), op.imm()],
     )
 }
 
 /// The shifts and rotates: by one, by `cl` and by an immediate.
-fn shifts(op: Op, name: &'static str, digit: u8) -> Row {
+fn shift(name: &'static str, op: ShiftOp) -> Row {
     row(
         name,
-        op,
-        vec![
-            x(BASE, One, 0xd1).b().ext(digit).lay(M),
-            x(BASE, One, 0xd3).b().ext(digit).lay(M),
-            x(BASE, One, 0xc1).b().ext(digit).lay(M).imm(1),
-        ],
+        Op::Shift(op.sem()),
+        vec![op.by_one(), op.by_cl(), op.by_imm()],
     )
+}
+
+fn group3(op: UnaryOp, sem: Op) -> Row {
+    row(op.name(), sem, vec![op.rm()])
 }
 
 fn unary(name: &'static str, op: Op, opcode: u8, digit: u8) -> Row {
@@ -76,26 +71,6 @@ fn unary(name: &'static str, op: Op, opcode: u8, digit: u8) -> Row {
 fn zero(name: &'static str, op: Op, feature: &'static str, map: Map, opcode: u8) -> Row {
     row(name, op, vec![x(feature, map, opcode).lay(Zo)])
 }
-
-/// The condition codes: their hardware number and every spelling.
-const CONDITIONS: [(Cond, u8, &[&str]); 16] = [
-    (Cond::O, 0, &["o"]),
-    (Cond::No, 1, &["no"]),
-    (Cond::B, 2, &["b", "c", "nae"]),
-    (Cond::Ae, 3, &["ae", "nb", "nc"]),
-    (Cond::E, 4, &["e", "z"]),
-    (Cond::Ne, 5, &["ne", "nz"]),
-    (Cond::Be, 6, &["be", "na"]),
-    (Cond::A, 7, &["a", "nbe"]),
-    (Cond::S, 8, &["s"]),
-    (Cond::Ns, 9, &["ns"]),
-    (Cond::P, 10, &["p", "pe"]),
-    (Cond::Np, 11, &["np", "po"]),
-    (Cond::L, 12, &["l", "nge"]),
-    (Cond::Ge, 13, &["ge", "nl"]),
-    (Cond::Le, 14, &["le", "ng"]),
-    (Cond::G, 15, &["g", "nle"]),
-];
 
 pub(super) fn rows(out: &mut Vec<Row>) {
     core(out);
@@ -109,12 +84,7 @@ fn core(out: &mut Vec<Row>) {
         row(
             "mov",
             Op::Mov,
-            vec![
-                x(BASE, One, 0x89).b().lay(Mr),
-                x(BASE, One, 0x8b).b(),
-                x(BASE, One, 0xc7).b().ext(0).lay(M).imm(4),
-                x(BASE, One, 0xb8).lay(O).imm(8),
-            ],
+            vec![int::MOV_MR, int::MOV_RM, int::MOV_MI, int::MOV_OI],
         ),
         row("movnti", Op::Mov, vec![x("SSE2", M0F, 0xc3).lay(Mr)]),
         row(
@@ -122,58 +92,43 @@ fn core(out: &mut Vec<Row>) {
             Op::Movbe,
             vec![x("MOVBE", M38, 0xf0), x("MOVBE", M38, 0xf1).lay(Mr)],
         ),
-        row(
-            "movzx",
-            Op::Movzx,
-            vec![x(BASE, M0F, 0xb6), x(BASE, M0F, 0xb7)],
-        ),
-        row(
-            "movsx",
-            Op::Movsx,
-            vec![x(BASE, M0F, 0xbe), x(BASE, M0F, 0xbf)],
-        ),
-        row("movsxd", Op::Movsx, vec![x(BASE, One, 0x63).w(W1)]),
-        row("lea", Op::Lea, vec![x(BASE, One, 0x8d)]),
+        row("movzx", Op::Movzx, vec![int::MOVZX8, int::MOVZX16]),
+        row("movsx", Op::Movsx, vec![int::MOVSX8, int::MOVSX16]),
+        row("movsxd", Op::Movsx, vec![int::MOVSXD]),
+        row("lea", Op::Lea, vec![int::LEA]),
         row("xchg", Op::Xchg, vec![x(BASE, One, 0x87).b().lay(Mr)]),
         row("xadd", Op::Xadd, vec![x(BASE, M0F, 0xc1).b().lay(Mr)]),
         row("cmpxchg", Op::Cmpxchg, vec![x(BASE, M0F, 0xb1).b().lay(Mr)]),
-        alu("add", Alu::Add, 0),
-        alu("or", Alu::Or, 1),
-        alu("adc", Alu::Adc, 2),
-        alu("sbb", Alu::Sbb, 3),
-        alu("and", Alu::And, 4),
-        alu("sub", Alu::Sub, 5),
-        alu("xor", Alu::Xor, 6),
-        alu("cmp", Alu::Cmp, 7),
-        row(
-            "test",
-            Op::Alu(Alu::Test),
-            vec![
-                x(BASE, One, 0x85).b().lay(Mr),
-                x(BASE, One, 0xf7).b().ext(0).lay(M).imm(4),
-            ],
-        ),
+        alu(AluOp::Add),
+        alu(AluOp::Or),
+        alu(AluOp::Adc),
+        alu(AluOp::Sbb),
+        alu(AluOp::And),
+        alu(AluOp::Sub),
+        alu(AluOp::Xor),
+        alu(AluOp::Cmp),
+        row("test", Op::Alu(Alu::Test), vec![int::TEST_MR, int::TEST_MI]),
         unary("inc", Op::Inc, 0xff, 0),
         unary("dec", Op::Dec, 0xff, 1),
-        unary("not", Op::Not, 0xf7, 2),
-        unary("neg", Op::Neg, 0xf7, 3),
-        unary("mul", Op::Mul, 0xf7, 4),
+        group3(UnaryOp::Not, Op::Not),
+        group3(UnaryOp::Neg, Op::Neg),
+        group3(UnaryOp::Mul, Op::Mul),
         row(
             "imul",
             Op::Imul,
             vec![
-                x(BASE, M0F, 0xaf),
-                x(BASE, One, 0x6b).imm(1),
-                x(BASE, One, 0x69).imm(4),
-                x(BASE, One, 0xf7).b().ext(5).lay(M),
+                int::IMUL_RM,
+                int::IMUL_RMI8,
+                int::IMUL_RMI,
+                UnaryOp::Imul.rm(),
             ],
         ),
-        shifts(Op::Shift(ShiftKind::Rol), "rol", 0),
-        shifts(Op::Shift(ShiftKind::Ror), "ror", 1),
-        shifts(Op::Shift(ShiftKind::Shl), "shl", 4),
-        shifts(Op::Shift(ShiftKind::Shl), "sal", 4),
-        shifts(Op::Shift(ShiftKind::Shr), "shr", 5),
-        shifts(Op::Shift(ShiftKind::Sar), "sar", 7),
+        shift("rol", ShiftOp::Rol),
+        shift("ror", ShiftOp::Ror),
+        shift("shl", ShiftOp::Shl),
+        shift("sal", ShiftOp::Shl),
+        shift("shr", ShiftOp::Shr),
+        shift("sar", ShiftOp::Sar),
     ]);
 
     for (name, test, opcode, digit) in [
@@ -193,12 +148,12 @@ fn core(out: &mut Vec<Row>) {
     }
 
     out.extend([
-        row("bsf", Op::Bsf, vec![x(BASE, M0F, 0xbc)]),
-        row("bsr", Op::Bsr, vec![x(BASE, M0F, 0xbd)]),
+        row("bsf", Op::Bsf, vec![int::BSF]),
+        row("bsr", Op::Bsr, vec![int::BSR]),
         row("popcnt", Op::Popcnt, vec![px("POPCNT", F3, M0F, 0xb8)]),
         row("tzcnt", Op::Tzcnt, vec![px("BMI1", F3, M0F, 0xbc)]),
         row("lzcnt", Op::Lzcnt, vec![px("LZCNT", F3, M0F, 0xbd)]),
-        row("bswap", Op::Bswap, vec![x(BASE, M0F, 0xc8).lay(O)]),
+        row("bswap", Op::Bswap, vec![int::BSWAP]),
         row(
             "blsr",
             Op::Blsr,
@@ -257,55 +212,37 @@ fn core(out: &mut Vec<Row>) {
 }
 
 fn conditional(out: &mut Vec<Row>) {
-    for (cond, code, spellings) in CONDITIONS {
-        for spelling in spellings {
+    for cond in Cond::ALL {
+        for spelling in cond.spellings() {
             out.push(Row {
                 name: format!("set{spelling}").into(),
                 sem: Sem::Core(Op::Setcc(cond)),
-                encs: vec![x(BASE, M0F, 0x90 + code).ext(0).lay(M)],
+                encs: vec![cond.set()],
             });
             out.push(Row {
                 name: format!("cmov{spelling}").into(),
                 sem: Sem::Core(Op::Cmovcc(cond)),
-                encs: vec![x("CMOV", M0F, 0x40 + code)],
+                encs: vec![cond.mov()],
             });
         }
     }
 }
 
 fn extended(out: &mut Vec<Row>) {
-    let group3 = |name, signed, digit| {
-        scalar(
-            name,
-            XOp::Div(signed),
-            vec![x(BASE, One, 0xf7).b().ext(digit).lay(M)],
-        )
-    };
+    let divide = |op: UnaryOp, signed| scalar(op.name(), XOp::Div(signed), vec![op.rm()]);
     // `66` is the 16-bit operand size, `REX.W` the 64-bit one.
-    let widen = |name, ty, opcode, pp, w| {
-        scalar(
-            name,
-            XOp::WidenA(ty),
-            vec![px(BASE, pp, One, opcode).w(w).lay(Zo)],
-        )
-    };
-    let fill = |name, ty, pp, w| {
-        scalar(
-            name,
-            XOp::SignFill(ty),
-            vec![px(BASE, pp, One, 0x99).w(w).lay(Zo)],
-        )
-    };
+    let widen = |name, ty, enc| scalar(name, XOp::WidenA(ty), vec![enc]);
+    let fill = |name, ty, enc| scalar(name, XOp::SignFill(ty), vec![enc]);
 
     out.extend([
-        group3("div", false, 6),
-        group3("idiv", true, 7),
-        widen("cbw", Ty::I16, 0x98, P66, W0),
-        widen("cwde", Ty::I32, 0x98, Np, W0),
-        widen("cdqe", Ty::I64, 0x98, Np, W1),
-        fill("cwd", Ty::I16, P66, W0),
-        fill("cdq", Ty::I32, Np, W0),
-        fill("cqo", Ty::I64, Np, W1),
+        divide(UnaryOp::Div, false),
+        divide(UnaryOp::Idiv, true),
+        widen("cbw", Ty::I16, int::CBW),
+        widen("cwde", Ty::I32, int::CWDE),
+        widen("cdqe", Ty::I64, int::CDQE),
+        fill("cwd", Ty::I16, int::CWD),
+        fill("cdq", Ty::I32, int::CDQ),
+        fill("cqo", Ty::I64, int::CQO),
         scalar(
             "shld",
             XOp::DoubleShift(true),

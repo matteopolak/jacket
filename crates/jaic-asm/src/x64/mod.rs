@@ -10,6 +10,7 @@ mod text;
 pub mod block;
 pub mod table;
 pub use asm::Asm;
+pub use jaic_isa::x64::{AluOp as Alu, Cond, ShiftOp as Shift, UnaryOp};
 pub use text::Text;
 
 /// A general register by hardware number: 0 `rax`, 1 `rcx`, 2 `rdx`, 3 `rbx`, 4 `rsp`, 5 `rbp`,
@@ -77,54 +78,6 @@ impl Scale {
     }
 }
 
-/// A condition code, in hardware order (the low nibble of `jcc`).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Cond {
-    O,
-    No,
-    B,
-    Ae,
-    E,
-    Ne,
-    Be,
-    A,
-    S,
-    Ns,
-    P,
-    Np,
-    L,
-    Ge,
-    Le,
-    G,
-}
-
-impl Cond {
-    /// The condition that holds when this one does not.
-    #[must_use]
-    pub fn negate(self) -> Cond {
-        const ALL: [Cond; 16] = [
-            Cond::O,
-            Cond::No,
-            Cond::B,
-            Cond::Ae,
-            Cond::E,
-            Cond::Ne,
-            Cond::Be,
-            Cond::A,
-            Cond::S,
-            Cond::Ns,
-            Cond::P,
-            Cond::Np,
-            Cond::L,
-            Cond::Ge,
-            Cond::Le,
-            Cond::G,
-        ];
-
-        ALL[(self as usize) ^ 1]
-    }
-}
-
 /// What a memory operand is relative to.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Base {
@@ -159,29 +112,6 @@ impl Mem {
             disp,
         }
     }
-}
-
-/// The two-operand integer operations that share one encoding family, in hardware order.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Alu {
-    Add,
-    Or,
-    Adc,
-    Sbb,
-    And,
-    Sub,
-    Xor,
-    Cmp,
-}
-
-/// Shifts and rotates, with the `/digit` of their opcode.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Shift {
-    Rol = 0,
-    Ror = 1,
-    Shl = 4,
-    Shr = 5,
-    Sar = 7,
 }
 
 /// Scalar float arithmetic.
@@ -505,21 +435,14 @@ pub trait Emit: crate::Code {
 
     fn imul_rri(&mut self, size: Size, dst: Gpr, src: Gpr, imm: i32);
 
-    /// `rdx:rax = rax * src` (unsigned, then signed).
-    fn mul_r(&mut self, size: Size, src: Gpr);
-
-    fn imul_r(&mut self, size: Size, src: Gpr);
-
-    /// `rax = rdx:rax / src`, `rdx` the remainder.
-    fn div_r(&mut self, size: Size, src: Gpr);
-
-    fn idiv_r(&mut self, size: Size, src: Gpr);
+    /// `not` and `neg` change `r`. The others work on `rdx:rax`: `mul` and `imul` make it
+    /// `rax * r` (unsigned, signed), `div` and `idiv` divide it by `r`, leaving the quotient in
+    /// `rax` and the remainder in `rdx`.
+    fn unary_r(&mut self, op: UnaryOp, size: Size, r: Gpr);
 
     /// `cbw`, `cwd`, `cdq` or `cqo` for `B1`, `B2`, `B4`, `B8`.
     fn sign_extend_acc(&mut self, size: Size);
 
-    fn neg_r(&mut self, size: Size, r: Gpr);
-    fn not_r(&mut self, size: Size, r: Gpr);
     fn shift_ri(&mut self, op: Shift, size: Size, r: Gpr, count: u8);
 
     /// By `cl`.
