@@ -11,7 +11,8 @@ pub mod block;
 pub mod table;
 pub use asm::Asm;
 pub use jaic_isa::x64::{
-    AluOp as Alu, Cond, FArith, Packed, PackedImm, PackedShift, ShiftOp as Shift, UnaryOp,
+    AluOp as Alu, Cond, ExtOp, FArith, Fence, Packed, PackedImm, PackedShift, Prefetch,
+    ShiftOp as Shift, UnaryOp,
 };
 pub use text::Text;
 
@@ -114,70 +115,6 @@ impl Mem {
             disp,
         }
     }
-}
-
-/// A memory fence.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Fence {
-    Load,
-    Store,
-    Full,
-}
-
-/// A prefetch hint.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Prefetch {
-    T0,
-    T1,
-    T2,
-    Nta,
-}
-
-/// An extension instruction with register operands, for [`Emit::ext`]. Next to each is what its
-/// `dst`, `a` and `b` are; `size` is the operand size (of the data for `Crc32`).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ExtOp {
-    /// `dst = op(a)`; `B2`, `B4` or `B8`, as `Lzcnt` and `Tzcnt`.
-    Popcnt,
-    Lzcnt,
-    Tzcnt,
-    /// `dst = op(a)`; `B4` or `B8`, as every operation below up to `Adox`.
-    Blsr,
-    Blsi,
-    Blsmsk,
-    /// `dst = !a & b`.
-    Andn,
-    /// `dst = op(a, b)`: the source, then the control word, index, mask or count.
-    Bextr,
-    Bzhi,
-    Pdep,
-    Pext,
-    Shlx,
-    Shrx,
-    Sarx,
-    /// `dst = a` rotated right by the immediate.
-    Rorx(u8),
-    /// `dst:a = rdx * b`, the high half in `dst`.
-    Mulx,
-    /// `dst` (32 bits, or 64 with `B8` data) accumulates the CRC-32C of `a`, of any size.
-    Crc32,
-    /// `dst = dst + a + CF` (`Adcx`) or `+ OF` (`Adox`).
-    Adcx,
-    Adox,
-    /// `dst` = the bytes reversed of the memory at the address in `a`; `B2`, `B4` or `B8`.
-    MovbeLoad,
-    /// The memory at the address in `a` = `dst` with its bytes reversed.
-    MovbeStore,
-    /// The rest are on `xmm` registers, `size` unused: `dst = op(dst, a)`, one AES round.
-    Aesenc,
-    Aesenclast,
-    Aesdec,
-    Aesdeclast,
-    /// `dst = op(a)`.
-    Aesimc,
-    Aeskeygenassist(u8),
-    /// `dst` times `a`, the quadwords the immediate picks, without carries.
-    Pclmulqdq(u8),
 }
 
 /// Whether `value` fits a sign-extended 32-bit immediate, which is what most instructions take.

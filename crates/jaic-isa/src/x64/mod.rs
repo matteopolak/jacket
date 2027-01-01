@@ -14,6 +14,7 @@ mod row;
 mod select;
 mod sem;
 mod shape;
+mod system;
 mod vector;
 
 use std::collections::BTreeMap;
@@ -31,6 +32,7 @@ pub use shape::{
     Arg, Class, Masking, Width, alignment, broadcast_element, lengths, masking, memory_element,
     operands, sizes,
 };
+pub use system::*;
 
 pub use crate::{Fault, Memory};
 

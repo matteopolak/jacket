@@ -3,7 +3,8 @@ use super::super::row::Map::{M3A, M38};
 use super::super::row::Pp::{Np, P66};
 use super::super::row::W::{W0, W1};
 use super::super::sem::{AesOp, GfOp, ShaOp, VOp};
-use super::{Code, Rows, legacy, vex};
+use super::super::system::ExtOp;
+use super::{Code, Rows, code, legacy, vex};
 
 pub(super) fn crypto(r: &mut Rows) {
     // The VEX and EVEX forms need the same feature; 512 bits also needs the vector one.
@@ -20,16 +21,16 @@ pub(super) fn crypto(r: &mut Rows) {
         ("pclmullqhqdq", Some(0x10)),
         ("pclmulhqhqdq", Some(0x11)),
     ] {
-        let set = same("PCLMULQDQ", "VPCLMULQDQ", (P66, M3A, 0x44));
+        let set = same("PCLMULQDQ", "VPCLMULQDQ", code(ExtOp::Pclmulqdq(0).enc()));
 
         r.add(name, VOp::Pclmul(imm), set.imm());
     }
 
     for (name, aes, op) in [
-        ("aesenc", AesOp::Enc, 0xdc),
-        ("aesenclast", AesOp::EncLast, 0xdd),
-        ("aesdec", AesOp::Dec, 0xde),
-        ("aesdeclast", AesOp::DecLast, 0xdf),
+        ("aesenc", AesOp::Enc, ExtOp::Aesenc.enc().op),
+        ("aesenclast", AesOp::EncLast, ExtOp::Aesenclast.enc().op),
+        ("aesdec", AesOp::Dec, ExtOp::Aesdec.enc().op),
+        ("aesdeclast", AesOp::DecLast, ExtOp::Aesdeclast.enc().op),
     ] {
         r.add(name, VOp::Aes(aes), same("AES", "VAES", (P66, M38, op)));
     }
@@ -37,13 +38,13 @@ pub(super) fn crypto(r: &mut Rows) {
     r.add(
         "aesimc",
         VOp::Aes(AesOp::Imc),
-        legacy("AES", (P66, M38, 0xdb)).then(vex("AES", (P66, M38, 0xdb))),
+        legacy("AES", code(ExtOp::Aesimc.enc())).then(vex("AES", code(ExtOp::Aesimc.enc()))),
     );
     r.add(
         "aeskeygenassist",
         VOp::Aes(AesOp::KeygenAssist),
-        legacy("AES", (P66, M3A, 0xdf))
-            .then(vex("AES", (P66, M3A, 0xdf)))
+        legacy("AES", code(ExtOp::Aeskeygenassist(0).enc()))
+            .then(vex("AES", code(ExtOp::Aeskeygenassist(0).enc())))
             .imm(),
     );
 

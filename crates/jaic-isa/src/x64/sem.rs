@@ -460,7 +460,7 @@ impl Ty {
 }
 
 /// `lfence`, `sfence` and `mfence`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Fence {
     Load,
     Store,
