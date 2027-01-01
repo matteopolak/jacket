@@ -20,6 +20,9 @@ mod signals;
 #[cfg(unix)]
 pub(super) mod time;
 
+#[cfg(unix)]
+use super::errno::HostErrno;
+use super::errno::{Errno, ProgramErrno};
 use crate::target::{TargetCpu, TargetOs};
 
 /// Whose C library a POSIX program calls: macOS's, or Linux's on one CPU.
@@ -45,23 +48,28 @@ pub(super) struct Libraries {
 #[cfg(unix)]
 impl Libraries {
     /// The program's number for the host's error `code`.
-    pub(super) fn to_target(self, code: u64) -> u64 {
+    pub(super) fn to_target(self, code: HostErrno) -> ProgramErrno {
         // 0 is no error, which the tables do not list.
-        if code == 0 {
-            return 0;
+        if code.0 == 0 {
+            return ProgramErrno(0);
         }
 
-        self.target.errno(self.host.linux_errno(code))
+        self.target.errno(self.host.neutral_errno(code.0))
     }
 
     /// The host's number for the program's error `code`.
-    pub(super) fn to_host(self, code: u64) -> u64 {
+    pub(super) fn to_host(self, code: ProgramErrno) -> HostErrno {
         // 0 is no error, which the tables do not list.
-        if code == 0 {
-            return 0;
+        if code.0 == 0 {
+            return HostErrno(0);
         }
 
-        self.host.errno(self.target.linux_errno(code))
+        HostErrno(self.host.errno(self.target.neutral_errno(code.0)).0)
+    }
+
+    /// The host's number for `error`.
+    pub(super) fn host_errno(self, error: Errno) -> HostErrno {
+        HostErrno(self.host.errno(error).0)
     }
 }
 
@@ -419,29 +427,33 @@ impl PosixAbi {
             | flag(open.sync, bits.sync)
     }
 
-    /// This ABI's number for the error Linux numbers `linux`.
-    pub(super) fn errno(self, linux: u64) -> u64 {
+    /// This ABI's number for `error`.
+    pub(super) fn errno(self, error: Errno) -> ProgramErrno {
         if !self.darwin {
-            return linux;
+            return ProgramErrno(error.0);
         }
 
-        ERRORS
+        let number = ERRORS
             .iter()
-            .find(|&&(_, number, _)| number == linux)
-            .map_or(EIO, |&(_, _, darwin)| darwin)
+            .find(|&&(_, number, _)| number == u64::from(error.0))
+            .map_or(EIO, |&(_, _, darwin)| darwin);
+
+        ProgramErrno(number as u32)
     }
 
-    /// The Linux number of this ABI's error `code`.
+    /// The error this ABI numbers `code`.
     #[cfg(any(unix, test))]
-    pub(super) fn linux_errno(self, code: u64) -> u64 {
+    pub(super) fn neutral_errno(self, code: u32) -> Errno {
         if !self.darwin {
-            return code;
+            return Errno(code);
         }
 
-        ERRORS
+        let number = ERRORS
             .iter()
-            .find(|&&(_, _, darwin)| darwin == code)
-            .map_or(EIO, |&(_, linux, _)| linux)
+            .find(|&&(_, _, darwin)| darwin == u64::from(code))
+            .map_or(EIO, |&(_, linux, _)| linux);
+
+        Errno(number as u32)
     }
 
     /// The index in `SYSCONF` of the setting this ABI numbers `number`, if it is one of them.

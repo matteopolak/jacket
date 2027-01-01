@@ -4,6 +4,7 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 use super::{ERRORS, Open, PosixAbi, SYSCONF, StatSyscall};
+use crate::interp::errno::Errno;
 use crate::sema::{Compiler, NativeFs, Options, ProgramSource};
 use crate::target::{TargetCpu, TargetOs};
 
@@ -40,7 +41,7 @@ fn assertions(abi: PosixAbi) -> String {
     };
 
     for &(name, linux, _) in ERRORS {
-        check(name, abi.errno(linux) as i64);
+        check(name, i64::from(abi.errno(Errno(linux as u32)).0));
     }
 
     for (index, &(name, ..)) in SYSCONF.iter().enumerate() {
@@ -224,13 +225,21 @@ fn errors_one_os_lacks_become_eio_and_the_rest_round_trip() {
     let darwin = PosixAbi::new(true, None);
 
     for &(name, linux, number) in ERRORS {
-        assert_eq!(darwin.errno(linux), number, "{name}");
-        assert_eq!(darwin.linux_errno(number), linux, "{name}");
+        assert_eq!(
+            u64::from(darwin.errno(Errno(linux as u32)).0),
+            number,
+            "{name}"
+        );
+        assert_eq!(
+            u64::from(darwin.neutral_errno(number as u32).0),
+            linux,
+            "{name}"
+        );
     }
 
     // Linux's EHWPOISON and Darwin's EAUTH have no counterpart.
-    assert_eq!(darwin.errno(133), 5);
-    assert_eq!(darwin.linux_errno(80), 5);
+    assert_eq!(darwin.errno(Errno(133)).0, 5);
+    assert_eq!(darwin.neutral_errno(80).0, 5);
 }
 
 #[test]

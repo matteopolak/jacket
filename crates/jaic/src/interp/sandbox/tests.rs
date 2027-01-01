@@ -6,6 +6,8 @@ use std::sync::Arc;
 use super::guest::read_u32;
 use super::*;
 use crate::interp::ForeignCall;
+#[cfg(windows)]
+use crate::interp::errno::Errno;
 use crate::interp::files::virtual_files::{BASE_MTIME, from_windows, to_windows};
 use crate::interp::posix::records::{S_IFDIR, S_IFREG};
 
@@ -106,7 +108,7 @@ fn sysconf_queries_follow_the_programs_posix_target() {
         assert_eq!(call(&mut h, "sysconf", &[configured]), 1, "{os:?}");
         assert_eq!(call(&mut h, "sysconf", &[online]), 1, "{os:?}");
         assert_eq!(call(&mut h, "sysconf", &[u64::MAX]), u64::MAX);
-        assert_eq!(errno(&h), EINVAL as u32);
+        assert_eq!(errno(&h), Errno::INVAL.0);
     }
 }
 
@@ -127,12 +129,18 @@ fn process_creation_and_shared_memory_are_refused() {
         "shm_unlink",
     ] {
         assert_eq!(call(&mut h, symbol, &[0, 0, 0]), u64::MAX, "{symbol}");
-        assert_eq!(errno(&h), EPERM as u32, "{symbol}");
+        assert_eq!(errno(&h), Errno::PERM.0, "{symbol}");
     }
 
     // posix_spawn returns the error number itself.
-    assert_eq!(call(&mut h, "posix_spawn", &[0, 0, 0, 0, 0, 0]), EPERM);
-    assert_eq!(call(&mut h, "posix_spawnp", &[0, 0, 0, 0, 0, 0]), EPERM);
+    assert_eq!(
+        call(&mut h, "posix_spawn", &[0, 0, 0, 0, 0, 0]),
+        Errno::PERM.returned()
+    );
+    assert_eq!(
+        call(&mut h, "posix_spawnp", &[0, 0, 0, 0, 0, 0]),
+        Errno::PERM.returned()
+    );
 }
 
 #[test]
@@ -334,7 +342,7 @@ fn file_descriptors_write_read_seek_and_report_errors() {
     assert_eq!(h.stdout, b"out");
     assert_eq!(h.stderr, b"err");
     assert_eq!(write_to(&mut h, 77, b"x"), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
 
     let fd = open(&mut h, "a.txt", O_CREAT | O_RDWR);
 
@@ -347,15 +355,15 @@ fn file_descriptors_write_read_seek_and_report_errors() {
     assert_eq!(read_from(&mut h, fd, 2), b"wo");
     // Before the start, or with an unknown origin, the seek fails.
     assert_eq!(call(&mut h, "lseek", &[fd, (-1i64) as u64, 0]), u64::MAX);
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
     assert_eq!(call(&mut h, "lseek", &[fd, 0, 9]), u64::MAX);
     assert_eq!(call(&mut h, "lseek", &[500, 0, 0]), u64::MAX);
 
     assert_eq!(call(&mut h, "close", &[fd]), 0);
     assert_eq!(call(&mut h, "close", &[fd]), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
     assert_eq!(read_from(&mut h, fd, 4), b"");
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
 }
 
 #[test]
@@ -377,17 +385,17 @@ fn ftruncate_sets_the_length_and_fsync_checks_the_descriptor() {
     assert_eq!(call(&mut h, "lseek", &[fd, 0, 2]), 0);
     // A negative length, an unknown descriptor and a read-only descriptor fail with the errno C gives.
     assert_eq!(call(&mut h, "ftruncate", &[fd, (-1i64) as u64]), u64::MAX);
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
     assert_eq!(call(&mut h, "ftruncate", &[500, 0]), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
     assert_eq!(call(&mut h, "fsync", &[500]), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
     call(&mut h, "close", &[fd]);
 
     let reader = open(&mut h, "cut", 0);
 
     assert_eq!(call(&mut h, "ftruncate", &[reader, 0]), u64::MAX);
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
 }
 
 #[test]
@@ -428,7 +436,7 @@ fn a_stream_opens_over_a_descriptor() {
     assert_eq!(call(&mut h, "fclose", &[file]), 0);
     assert_eq!(size_of_path(&mut h, "over"), 3);
     assert_eq!(call(&mut h, "fdopen", &[fd, mode.as_ptr() as u64]), 0);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
 }
 
 #[test]
@@ -450,7 +458,7 @@ fn an_exclusive_stream_open_refuses_an_existing_file() {
     );
 
     assert_eq!(second, 0);
-    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(errno(&h), Errno::EXIST.0);
 }
 
 #[test]
@@ -481,7 +489,7 @@ fn rename_moves_a_directory_with_everything_in_it() {
         call(&mut h, "rename", &[a.as_ptr() as u64, c.as_ptr() as u64]),
         u64::MAX
     );
-    assert_eq!(errno(&h), ENOTEMPTY as u32);
+    assert_eq!(errno(&h), Errno::NOTEMPTY.0);
     assert_eq!(
         call(
             &mut h,
@@ -490,7 +498,7 @@ fn rename_moves_a_directory_with_everything_in_it() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
 }
 
 #[test]
@@ -511,7 +519,7 @@ fn rename_over_a_directory_fails() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), EISDIR as u32);
+    assert_eq!(errno(&h), Errno::ISDIR.0);
     // The file is still where it was.
     assert_ne!(open(&mut h, "file", 0), u64::MAX);
 }
@@ -521,18 +529,18 @@ fn open_flags_decide_creation_truncation_and_access() {
     let mut h = host();
 
     assert_eq!(open(&mut h, "missing", 0), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     assert_eq!(open(&mut h, "nodir/file", O_CREAT | O_WRONLY), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
 
     let fd = open(&mut h, "f", O_CREAT | O_WRONLY);
 
     write_to(&mut h, fd, b"abcdef");
     call(&mut h, "close", &[fd]);
     assert_eq!(open(&mut h, "f", O_CREAT | O_EXCL | O_WRONLY), u64::MAX);
-    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(errno(&h), Errno::EXIST.0);
     assert_eq!(open(&mut h, "/tmp", O_WRONLY), u64::MAX);
-    assert_eq!(errno(&h), EISDIR as u32);
+    assert_eq!(errno(&h), Errno::ISDIR.0);
     // A directory can be opened for reading.
     assert_ne!(open(&mut h, "/tmp", 0), u64::MAX);
 
@@ -545,7 +553,7 @@ fn open_flags_decide_creation_truncation_and_access() {
     assert_eq!(read_from(&mut h, read, 32), b"abcdef!");
     // A read-only descriptor refuses writes.
     assert_eq!(write_to(&mut h, read, b"x"), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
     call(&mut h, "close", &[read]);
 
     // Truncation needs write access.
@@ -556,7 +564,7 @@ fn open_flags_decide_creation_truncation_and_access() {
     assert_eq!(size_of_path(&mut h, "f"), 0);
     // A write-only descriptor refuses reads.
     assert_eq!(read_from(&mut h, truncated, 4), b"");
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
 }
 
 /// A macOS program's `open` flags and error numbers are Darwin's, not Linux's.
@@ -579,7 +587,7 @@ fn open_flags_and_errors_follow_the_darwin_target() {
     assert_eq!(h.files.fs.file_size("/tmp/made"), 4);
     // O_CREAT | O_EXCL (0x800) on an existing file.
     assert_eq!(open(&mut h, "made", 0x200 | 0x800 | 1), u64::MAX);
-    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(errno(&h), Errno::EXIST.0);
     // O_TRUNC is 0x400.
     let fd = open(&mut h, "made", 0x400 | 1);
 
@@ -612,9 +620,9 @@ fn stat_access_and_chmod_describe_files_and_directories() {
     assert_eq!((mode, size), (S_IFDIR | 0o755, 4096));
     assert_eq!(
         stat_of(&mut h, "stat", cstring("nope").as_ptr() as u64),
-        Err(ENOENT as u32)
+        Err(Errno::NOENT.0)
     );
-    assert_eq!(stat_of(&mut h, "fstat", 99), Err(EBADF as u32));
+    assert_eq!(stat_of(&mut h, "fstat", 99), Err(Errno::BADF.0));
 
     for symbol in ["access", "chmod"] {
         assert_eq!(call(&mut h, symbol, &[file.as_ptr() as u64, 0o600]), 0);
@@ -627,12 +635,12 @@ fn stat_access_and_chmod_describe_files_and_directories() {
             call(&mut h, symbol, &[missing.as_ptr() as u64, 0]),
             u64::MAX
         );
-        assert_eq!(errno(&h), ENOENT as u32, "{symbol}");
+        assert_eq!(errno(&h), Errno::NOENT.0, "{symbol}");
     }
 
     assert_eq!(call(&mut h, "fchmod", &[fd, 0o600]), 0);
     assert_eq!(call(&mut h, "fchmod", &[fd + 40, 0o600]), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
 }
 
 #[test]
@@ -650,7 +658,7 @@ fn unlink_remove_and_rename_move_files_and_keep_their_identity() {
 
     assert_eq!(call(&mut h, "rename", &pair), 0);
     assert_eq!(open(&mut h, "old", 0), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     assert_eq!(h.files.fs.inode("/tmp/new"), before);
     assert_eq!(h.files.fs.mtimes["/tmp/new"], stamp);
     let moved = open(&mut h, "new", 0);
@@ -658,7 +666,7 @@ fn unlink_remove_and_rename_move_files_and_keep_their_identity() {
     assert_eq!(read_from(&mut h, moved, 8), b"data");
     // Renaming what is gone, or a directory, fails.
     assert_eq!(call(&mut h, "rename", &pair), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     let tmp = cstring("/tmp");
 
     assert_eq!(
@@ -669,11 +677,11 @@ fn unlink_remove_and_rename_move_files_and_keep_their_identity() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
 
     assert_eq!(call(&mut h, "unlink", &[new.as_ptr() as u64]), 0);
     assert_eq!(call(&mut h, "unlink", &[new.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
 
     // `remove` also takes empty directories; `unlink` leaves directories alone.
     h.files.fs.dirs.insert("/tmp/empty".to_string());
@@ -688,7 +696,7 @@ fn unlink_remove_and_rename_move_files_and_keep_their_identity() {
     let nothing = cstring("nothing");
 
     assert_eq!(call(&mut h, "remove", &[nothing.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
 }
 
 #[test]
@@ -710,11 +718,11 @@ fn hard_links_share_contents_and_count_in_stat() {
 
     assert_eq!(read_from(&mut h, via, 32), b"shared+more");
     assert_eq!(call(&mut h, "link", &link), u64::MAX);
-    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(errno(&h), Errno::EXIST.0);
     let from_gone = [gone.as_ptr() as u64, two.as_ptr() as u64];
 
     assert_eq!(call(&mut h, "link", &from_gone), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     // Dropping one name leaves the other with the contents and a single link.
     assert_eq!(call(&mut h, "unlink", &[one.as_ptr() as u64]), 0);
     assert_eq!(
@@ -748,7 +756,7 @@ fn realpath_fills_the_given_buffer_or_allocates_one() {
     let nothing = cstring("nothing");
     let missing = call(&mut h, "realpath", &[nothing.as_ptr() as u64, 0]);
 
-    assert_eq!((missing, errno(&h)), (0, ENOENT as u32));
+    assert_eq!((missing, errno(&h)), (0, Errno::NOENT.0));
 }
 
 #[test]
@@ -760,23 +768,23 @@ fn mkdir_and_rmdir_enforce_the_directory_rules() {
         call(&mut h, "mkdir", &[ab.as_ptr() as u64, 0o755]),
         u64::MAX
     );
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     assert_eq!(call(&mut h, "mkdir", &[a.as_ptr() as u64, 0o755]), 0);
     assert_eq!(call(&mut h, "mkdir", &[a.as_ptr() as u64, 0o755]), u64::MAX);
-    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(errno(&h), Errno::EXIST.0);
     open(&mut h, "file", O_CREAT | O_WRONLY);
     assert_eq!(call(&mut h, "mkdir", &[file.as_ptr() as u64, 0]), u64::MAX);
-    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(errno(&h), Errno::EXIST.0);
 
     assert_eq!(call(&mut h, "mkdir", &[ab.as_ptr() as u64, 0o755]), 0);
     assert_eq!(call(&mut h, "rmdir", &[a.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOTEMPTY as u32);
+    assert_eq!(errno(&h), Errno::NOTEMPTY.0);
     assert_eq!(call(&mut h, "rmdir", &[file.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOTDIR as u32);
+    assert_eq!(errno(&h), Errno::NOTDIR.0);
     let absent = cstring("zzz");
 
     assert_eq!(call(&mut h, "rmdir", &[absent.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     assert_eq!(call(&mut h, "rmdir", &[ab.as_ptr() as u64]), 0);
     assert_eq!(call(&mut h, "rmdir", &[a.as_ptr() as u64]), 0);
     assert!(!h.files.fs.is_dir("/tmp/a"));
@@ -815,17 +823,17 @@ fn directory_streams_list_dot_entries_then_the_contents() {
     assert_eq!(call(&mut h, "readdir", &[stream]), 0);
     assert_eq!(call(&mut h, "closedir", &[stream]), 0);
     assert_eq!(call(&mut h, "closedir", &[stream]), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
     assert_eq!(call(&mut h, "readdir", &[stream]), 0);
 
     let file = cstring("d/file.txt");
     let opened = call(&mut h, "opendir", &[file.as_ptr() as u64]);
 
-    assert_eq!((opened, errno(&h)), (0, ENOTDIR as u32));
+    assert_eq!((opened, errno(&h)), (0, Errno::NOTDIR.0));
     let nowhere = cstring("nowhere");
     let opened = call(&mut h, "opendir", &[nowhere.as_ptr() as u64]);
 
-    assert_eq!((opened, errno(&h)), (0, ENOENT as u32));
+    assert_eq!((opened, errno(&h)), (0, Errno::NOENT.0));
 }
 
 fn stdin_stream(h: &mut SandboxHost) -> u64 {
@@ -1263,8 +1271,8 @@ fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
         call(&mut h, "symlink", &[ptr(&target), ptr(&link)]),
         u64::MAX
     );
-    assert_eq!(errno(&h), EEXIST as u32);
-    assert_eq!(stat_of(&mut h, "stat", ptr(&link)), Err(ENOENT as u32));
+    assert_eq!(errno(&h), Errno::EXIST.0);
+    assert_eq!(stat_of(&mut h, "stat", ptr(&link)), Err(Errno::NOENT.0));
     let (mode, size, _) = stat_of(&mut h, "lstat", ptr(&link)).unwrap();
 
     assert_eq!(mode & 0o170_000, 0o120_000);
@@ -1300,7 +1308,7 @@ fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
     assert_eq!(
         call(
             &mut h,
@@ -1309,7 +1317,7 @@ fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
 
     // A link to a folder is entered by the paths below it, and is listed by name.
     assert_eq!(call(&mut h, "mkdir", &[ptr(&folder), 0o755]), 0);
@@ -1325,7 +1333,7 @@ fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
 
     // Removing the link leaves what it pointed at.
     assert_eq!(call(&mut h, "unlink", &[ptr(&link)]), 0);
-    assert_eq!(stat_of(&mut h, "lstat", ptr(&link)), Err(ENOENT as u32));
+    assert_eq!(stat_of(&mut h, "lstat", ptr(&link)), Err(Errno::NOENT.0));
     assert_eq!(stat_of(&mut h, "stat", ptr(&target)).unwrap().1, 2);
 
     // Links that point at each other are a loop.

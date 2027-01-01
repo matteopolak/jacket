@@ -48,7 +48,7 @@ mod worker;
 
 pub use self::sched::DEADLOCK_GRACE;
 pub(super) use self::sched::Shared;
-use self::sched::{Block, ETIMEDOUT, GThread, Worker};
+use self::sched::{Block, GThread, Worker};
 pub(super) use self::win32::handles as win32_handles;
 #[cfg(windows)]
 pub(super) use self::win32::release_own_windows;

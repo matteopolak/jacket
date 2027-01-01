@@ -85,7 +85,7 @@ pub(super) fn errno(error: &io::Error) -> Errno {
         return Errno::IO;
     };
 
-    PosixAbi::host().map_or(Errno::IO, |host| Errno(host.linux_errno(code as u64)))
+    PosixAbi::host().map_or(Errno::IO, |host| host.neutral_errno(code as u32))
 }
 
 /// `open` with the program's flags in the host's numbers, and no others: a descriptor is

@@ -11,6 +11,7 @@ pub(super) mod calls;
 pub(super) mod host_files;
 pub(super) mod virtual_files;
 
+pub(super) use super::errno::Errno;
 use super::posix::{Open, records};
 
 /// A file descriptor of the program.
@@ -22,32 +23,6 @@ impl Fd {
     pub(super) fn from_arg(value: u64) -> Fd {
         Fd(value as u32 as i32)
     }
-}
-
-/// An error number in Linux's numbering, the neutral one: each program's own system has its
-/// numbers for the same errors (`posix::PosixAbi::errno`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Errno(pub u64);
-
-impl Errno {
-    pub(super) const ACCES: Errno = Errno(13);
-    pub(super) const AGAIN: Errno = Errno(11);
-    pub(super) const BADF: Errno = Errno(9);
-    pub(super) const EXIST: Errno = Errno(17);
-    pub(super) const INVAL: Errno = Errno(22);
-    pub(super) const IO: Errno = Errno(5);
-    pub(super) const ISDIR: Errno = Errno(21);
-    pub(super) const LOOP: Errno = Errno(40);
-    pub(super) const NOENT: Errno = Errno(2);
-    pub(super) const NOSPC: Errno = Errno(28);
-    pub(super) const NOTDIR: Errno = Errno(20);
-    pub(super) const NOTEMPTY: Errno = Errno(39);
-    pub(super) const PERM: Errno = Errno(1);
-    pub(super) const RANGE: Errno = Errno(34);
-    #[cfg(windows)]
-    pub(super) const ROFS: Errno = Errno(30);
-    #[cfg(windows)]
-    pub(super) const XDEV: Errno = Errno(18);
 }
 
 /// Why an operation did not happen.

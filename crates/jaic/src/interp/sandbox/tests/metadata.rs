@@ -1,6 +1,7 @@
 //! What `stat` reports besides the content: permission bits and times set by `chmod` and `utimensat`, the locks
 //! descriptors of one file hold against each other, and the volume's sizes.
 use super::*;
+use crate::interp::errno::Errno;
 
 #[test]
 fn chmod_changes_the_permission_bits_that_stat_reports() {
@@ -56,7 +57,7 @@ fn chmod_changes_the_permission_bits_that_stat_reports() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
 }
 
 #[test]
@@ -114,7 +115,7 @@ fn utimensat_sets_the_modification_time_that_stat_reports() {
         ),
         u64::MAX
     );
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
 }
 
 const LOCK_SH: u64 = 1;
@@ -155,7 +156,7 @@ fn flock_orders_descriptors_that_open_the_same_file() {
 
     // A descriptor that is not open has no lock, and waiting for a lock nobody will release fails instead of hanging.
     assert_eq!(call(&mut h, "flock", &[first + 40, LOCK_EX]), u64::MAX);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
     let third = open(&mut h, "f", O_RDWR);
 
     assert_eq!(call(&mut h, "flock", &[third, LOCK_EX]), u64::MAX);
@@ -205,9 +206,9 @@ fn statvfs_describes_one_volume_for_every_path() {
         volume_of(&mut h, "statvfs", cstring("missing").as_ptr() as u64),
         None
     );
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     assert_eq!(volume_of(&mut h, "fstatvfs", fd + 40), None);
-    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(errno(&h), Errno::BADF.0);
 }
 
 #[test]

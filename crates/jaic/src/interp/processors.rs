@@ -1,7 +1,7 @@
 //! What compile-time code built for another OS is told about this machine's processors, through
 //! the calls of its own system: the logical processors, which are counted as cores too, since
 //! the count of physical ones is not portable.
-use super::errno::{ENOENT, ENOMEM};
+use super::errno::Errno;
 use super::sandbox::guest::{read_uint, write_uint};
 
 /// The logical processors this process may run on.
@@ -11,7 +11,7 @@ pub(super) fn count() -> u64 {
 
 /// Darwin's `sysctlbyname(name, old, old_length, new, new_length)` for the processor counts.
 /// `None` for another name or a write, which are not answered; `Err` holds Linux's `errno`.
-pub(super) fn sysctl(args: &[u64]) -> Option<Result<(), u64>> {
+pub(super) fn sysctl(args: &[u64]) -> Option<Result<(), Errno>> {
     let arg = |i: usize| args.get(i).copied().unwrap_or(0);
     let (name, old, length, new) = (arg(0), arg(1), arg(2), arg(3));
 
@@ -27,7 +27,7 @@ pub(super) fn sysctl(args: &[u64]) -> Option<Result<(), u64>> {
     match name.as_slice() {
         b"hw.ncpu" | b"hw.activecpu" | b"hw.logicalcpu" | b"hw.physicalcpu" => {}
         // The machine says nothing of performance levels, as a Mac with one kind of core.
-        level if level.starts_with(b"hw.perflevel") => return Some(Err(ENOENT)),
+        level if level.starts_with(b"hw.perflevel") => return Some(Err(Errno::NOENT)),
         _ => return None,
     }
 
@@ -41,7 +41,7 @@ pub(super) fn sysctl(args: &[u64]) -> Option<Result<(), u64>> {
 
     if old != 0 {
         if room < 4 {
-            return Some(Err(ENOMEM));
+            return Some(Err(Errno::NOMEM));
         }
 
         write_uint(old, 4, count());

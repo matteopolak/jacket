@@ -1161,7 +1161,14 @@ mod native_handoff_tests {
 
         interp.shared();
 
-        for error in [4, crate::interp::errno::ETIMEDOUT_HOST as i32] {
+        for error in [
+            4,
+            if cfg!(target_os = "macos") {
+                60
+            } else {
+                110
+            },
+        ] {
             let result = interp
                 .call_native(
                     &Program::default(),

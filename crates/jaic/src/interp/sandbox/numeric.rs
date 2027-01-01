@@ -3,6 +3,7 @@
 
 use super::guest::write_word;
 use super::{LibcFn, SandboxHost, cstr};
+use crate::interp::errno::Errno;
 
 pub(super) struct Parsed {
     pub bits: u64,
@@ -323,7 +324,7 @@ impl SandboxHost {
                 }
 
                 if parsed.range_error {
-                    self.set_errno(34);
+                    self.set_errno(Errno::RANGE);
                 }
 
                 parsed.bits

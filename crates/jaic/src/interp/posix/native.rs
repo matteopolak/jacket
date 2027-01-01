@@ -17,7 +17,7 @@ use super::signals::SignalFn;
 use super::time::TimeFn;
 use crate::fxhash::HashMap;
 use crate::interp::Window;
-use crate::interp::errno::EINVAL;
+use crate::interp::errno::{Errno, HostErrno, ProgramErrno};
 use crate::interp::files::Fd;
 use crate::interp::files::calls::{self, FileCall, FileRequest};
 use crate::interp::files::host_files::{HostLibrary, HostWorld};
@@ -164,7 +164,7 @@ impl NativePosix {
             }
             PosixFn::SysctlByName => match processors::sysctl(args)? {
                 Ok(()) => 0,
-                Err(code) => self.fail(libraries, libraries.host.errno(code)),
+                Err(code) => self.fail(libraries, libraries.host_errno(code)),
             },
         })
     }
@@ -194,17 +194,17 @@ impl NativePosix {
         &mut self,
         libraries: Libraries,
         window: Option<&Arc<Window>>,
-    ) -> u32 {
+    ) -> HostErrno {
         match self.errno_address(window) {
-            Some(cell) => libraries.to_host(read_uint(cell, 4)) as u32,
-            None => 0,
+            Some(cell) => libraries.to_host(ProgramErrno(read_uint(cell, 4) as u32)),
+            None => HostErrno(0),
         }
     }
 
     /// A native call left the host's error `code`: the program now reads it as its own.
-    pub(in crate::interp) fn set_from_host_errno(&mut self, libraries: Libraries, code: u32) {
+    pub(in crate::interp) fn set_from_host_errno(&mut self, libraries: Libraries, code: HostErrno) {
         if let Some(cell) = &self.errno {
-            write_uint(cell.addr(), 4, libraries.to_target(u64::from(code)));
+            write_uint(cell.addr(), 4, u64::from(libraries.to_target(code).0));
         }
     }
 
@@ -217,8 +217,8 @@ impl NativePosix {
     }
 
     /// Set the program's `errno` to the host's error `code`; returns -1.
-    pub(super) fn fail(&mut self, libraries: Libraries, code: u64) -> u64 {
-        self.set_from_host_errno(libraries, code as u32);
+    pub(super) fn fail(&mut self, libraries: Libraries, code: HostErrno) -> u64 {
+        self.set_from_host_errno(libraries, code);
         u64::MAX
     }
 
@@ -243,7 +243,7 @@ impl NativePosix {
 
         // A flag the program's library gives no meaning to is not passed on as another.
         if opens.is_some_and(|flags| libraries.target.decode_open(u64::from(flags.0)).1 != 0) {
-            return Some(self.fail(libraries, libraries.host.errno(EINVAL)));
+            return Some(self.fail(libraries, libraries.host_errno(Errno::INVAL)));
         }
 
         let mut world = HostWorld::new(&mut self.files, libraries.target, window);
@@ -260,7 +260,7 @@ impl NativePosix {
             Err(failed) => {
                 let cell = self.errno_address(window)?;
 
-                write_uint(cell, 4, libraries.target.errno(failed.errno.0));
+                write_uint(cell, 4, u64::from(libraries.target.errno(failed.errno).0));
                 Some(failed.returns)
             }
         }
@@ -279,9 +279,13 @@ impl NativePosix {
 
         // SAFETY: `strerror` returns a zero-terminated string the C library keeps; it is
         // copied before any other call can change it.
-        let text = unsafe { CStr::from_ptr(host_strerror(libraries.to_host(code) as i32)) }
-            .to_bytes()
-            .to_vec();
+        let text = unsafe {
+            CStr::from_ptr(host_strerror(
+                libraries.to_host(ProgramErrno(code as u32)).0 as i32,
+            ))
+        }
+        .to_bytes()
+        .to_vec();
         let block = ZeroedBlock::in_window(window, text.len() + 1, 1)?;
 
         write_bytes(block.addr(), &text);

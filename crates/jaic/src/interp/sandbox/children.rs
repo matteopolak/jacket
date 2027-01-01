@@ -20,17 +20,11 @@ use rustix::event::{PollFd, PollFlags};
 use rustix::io::FdFlags;
 
 use super::guest::{read_u64, read_uint, read_word, write_i32, write_u64, write_uint};
-use super::{
-    EAGAIN, EBADF, EINVAL, ENOENT, EPERM, LibcFn, SandboxHost, cstr, read_bytes, write_bytes,
-};
+use super::{LibcFn, SandboxHost, cstr, read_bytes, write_bytes};
 use crate::fxhash::HashMap;
+use crate::interp::errno::Errno;
 use crate::interp::files::{Fd, Files};
 
-const ESRCH: u64 = 3;
-const ECHILD: u64 = 10;
-const EACCES: u64 = 13;
-const EPIPE: u64 = 32;
-const EINTR: u64 = 4;
 
 const POLLIN: i16 = 0x1;
 const POLLOUT: i16 = 0x4;
@@ -159,7 +153,7 @@ impl SandboxHost {
                     // A flag the sandbox has no use for (`FD_CLOEXEC`, `O_NONBLOCK` on a file).
                     0
                 } else {
-                    self.set_errno(EBADF)
+                    self.set_errno(Errno::BADF)
                 }
             }
             LibcFn::Close if self.children.pipes.contains_key(&(arg(0) as i32 as i64)) => {
@@ -227,12 +221,12 @@ impl SandboxHost {
 
     fn make_pipe(&mut self, out: u64) -> u64 {
         let Ok((read, write)) = rustix::pipe::pipe() else {
-            return self.set_errno(EPERM);
+            return self.set_errno(Errno::PERM);
         };
 
         for end in [&read, &write] {
             if rustix::io::fcntl_setfd(end, FdFlags::CLOEXEC).is_err() {
-                return self.set_errno(EPERM);
+                return self.set_errno(Errno::PERM);
             }
         }
 
@@ -263,7 +257,7 @@ impl SandboxHost {
                 list.push(action);
                 0
             }
-            None => EINVAL,
+            None => Errno::INVAL.returned(),
         }
     }
 
@@ -331,9 +325,9 @@ impl SandboxHost {
                 0
             }
             Err(e) => match e.kind() {
-                std::io::ErrorKind::NotFound => ENOENT,
-                std::io::ErrorKind::PermissionDenied => EACCES,
-                _ => EPERM,
+                std::io::ErrorKind::NotFound => Errno::NOENT.returned(),
+                std::io::ErrorKind::PermissionDenied => Errno::ACCES.returned(),
+                _ => Errno::PERM.returned(),
             },
         }
     }
@@ -381,7 +375,7 @@ impl SandboxHost {
         loop {
             let stopped = self.enforce_limits();
             let Some(live) = self.children.live.get_mut(&pid) else {
-                return self.set_errno(ECHILD);
+                return self.set_errno(Errno::CHILD);
             };
 
             match live.child.try_wait() {
@@ -399,16 +393,16 @@ impl SandboxHost {
                     std::thread::sleep(Duration::from_millis(1));
                     return 0;
                 }
-                Ok(None) if stopped => return self.set_errno(EINTR),
+                Ok(None) if stopped => return self.set_errno(Errno::INTR),
                 Ok(None) => std::thread::sleep(Duration::from_millis(1)),
-                Err(_) => return self.set_errno(ECHILD),
+                Err(_) => return self.set_errno(Errno::CHILD),
             }
         }
     }
 
     fn signal(&mut self, pid: i64, signal: i32) -> u64 {
         if !self.children.live.contains_key(&pid) {
-            return self.set_errno(ESRCH);
+            return self.set_errno(Errno::SRCH);
         }
 
         if signal == 0 {
@@ -424,7 +418,7 @@ impl SandboxHost {
         if sent {
             0
         } else {
-            self.set_errno(EINVAL)
+            self.set_errno(Errno::INVAL)
         }
     }
 
@@ -462,7 +456,7 @@ impl SandboxHost {
         if self.children.pipes[&fd].nonblocking {
             match self.pipe_ready(fd, PollFlags::IN, Some(Duration::ZERO)) {
                 Ready::Yes => {}
-                Ready::No => return self.set_errno(EAGAIN),
+                Ready::No => return self.set_errno(Errno::AGAIN),
                 Ready::Stopped => return 0,
             }
         } else if matches!(self.pipe_ready(fd, PollFlags::IN, None), Ready::Stopped) {
@@ -477,7 +471,7 @@ impl SandboxHost {
 
         let mut buffer = vec![0; count.min(1 << 16).min(cap - self.children.output)];
         let Ok(n) = rustix::io::read(&self.children.pipes[&fd].fd, &mut buffer) else {
-            return self.set_errno(EINVAL);
+            return self.set_errno(Errno::INVAL);
         };
 
         write_bytes(out, &buffer[..n]);
@@ -493,14 +487,14 @@ impl SandboxHost {
 
     fn write_pipe(&mut self, fd: i64, from: u64, count: usize) -> u64 {
         if !matches!(self.pipe_ready(fd, PollFlags::OUT, None), Ready::Yes) {
-            return self.set_errno(EPIPE);
+            return self.set_errno(Errno::PIPE);
         }
 
         let bytes = read_bytes(from, count.min(1 << 16));
 
         match rustix::io::write(&self.children.pipes[&fd].fd, &bytes) {
             Ok(n) => n as u64,
-            Err(_) => self.set_errno(EPIPE),
+            Err(_) => self.set_errno(Errno::PIPE),
         }
     }
 

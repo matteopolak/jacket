@@ -15,7 +15,7 @@ use super::signals::{HostSet, host_set};
 use super::{Libraries, Open, PosixAbi};
 use crate::fxhash::HashMap;
 use crate::interp::Window;
-use crate::interp::errno::EINVAL;
+use crate::interp::errno::{Errno, HostErrno};
 use crate::interp::globals::ZeroedBlock;
 use crate::interp::sandbox::guest::{layout, read_word, write_uint, write_word};
 
@@ -196,10 +196,10 @@ fn pointers(strings: &[CString]) -> Vec<*const c_char> {
         .collect()
 }
 
-fn last_error() -> u64 {
+fn last_error() -> HostErrno {
     std::io::Error::last_os_error()
         .raw_os_error()
-        .map_or(5, |code| code as u64)
+        .map_or(HostErrno(5), |code| HostErrno(code as u32))
 }
 
 /// The program's `open` flags `flags` as the host's; `None` with a flag not named.
@@ -335,7 +335,7 @@ impl NativePosix {
                 let set = matches!(fun, ProcessFn::SetMask | ProcessFn::SetDefaults)
                     .then(|| host_set(libraries, arg(1)));
                 let Some(attributes) = self.spawns.attributes.get_mut(&arg(0)) else {
-                    return Some(libraries.to_target(EINVAL));
+                    return Some(u64::from(libraries.target.errno(Errno::INVAL).0));
                 };
 
                 match fun {
@@ -368,7 +368,7 @@ impl NativePosix {
                 actions.push(action);
                 0
             }
-            None => libraries.to_target(EINVAL),
+            None => u64::from(libraries.target.errno(Errno::INVAL).0),
         }
     }
 
@@ -436,7 +436,7 @@ impl NativePosix {
         let (open, unknown) = libraries.target.decode_open(flags as u32 as u64);
 
         if unknown != 0 {
-            return self.fail(libraries, libraries.host.errno(EINVAL));
+            return self.fail(libraries, libraries.host_errno(Errno::INVAL));
         }
 
         let mut fds = [0; 2];
@@ -481,21 +481,21 @@ impl NativePosix {
 
         if arg(2) != 0 {
             let Some(actions) = self.spawns.actions.get(&arg(2)) else {
-                return libraries.to_target(EINVAL);
+                return u64::from(libraries.target.errno(Errno::INVAL).0);
             };
 
             for action in actions {
                 let status = host.add(action);
 
                 if status != 0 {
-                    return libraries.to_target(status as u64);
+                    return u64::from(libraries.to_target(HostErrno(status as u32)).0);
                 }
             }
         }
 
         if arg(3) != 0 {
             let Some(wanted) = self.spawns.attributes.get(&arg(3)) else {
-                return libraries.to_target(EINVAL);
+                return u64::from(libraries.target.errno(Errno::INVAL).0);
             };
 
             host.set(wanted);
@@ -524,6 +524,6 @@ impl NativePosix {
             write_uint(arg(0), 4, process as u64);
         }
 
-        libraries.to_target(status as u64)
+        u64::from(libraries.to_target(HostErrno(status as u32)).0)
     }
 }

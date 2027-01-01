@@ -1,5 +1,6 @@
 //! The folder calls: making one and working in it.
 use super::*;
+use crate::interp::errno::Errno;
 
 #[test]
 fn mkdtemp_fills_the_template_with_a_new_directory() {
@@ -24,13 +25,13 @@ fn mkdtemp_fills_the_template_with_a_new_directory() {
     let bad = cstring("tmp-XXXXX");
 
     assert_eq!(call(&mut h, "mkdtemp", &[bad.as_ptr() as u64]), 0);
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
     // No directory is made under a file.
     open(&mut h, "plain", O_CREAT | O_WRONLY);
     let under = cstring("plain/XXXXXX");
 
     assert_eq!(call(&mut h, "mkdtemp", &[under.as_ptr() as u64]), 0);
-    assert_eq!(errno(&h), ENOTDIR as u32);
+    assert_eq!(errno(&h), Errno::NOTDIR.0);
 }
 
 #[test]
@@ -57,11 +58,11 @@ fn working_directory_follows_chdir_and_resolves_relative_paths() {
     let inside = cstring("inside");
 
     assert_eq!(call(&mut h, "chdir", &[inside.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOTDIR as u32);
+    assert_eq!(errno(&h), Errno::NOTDIR.0);
     let missing = cstring("missing");
 
     assert_eq!(call(&mut h, "chdir", &[missing.as_ptr() as u64]), u64::MAX);
-    assert_eq!(errno(&h), ENOENT as u32);
+    assert_eq!(errno(&h), Errno::NOENT.0);
     let up = cstring("..");
 
     assert_eq!(call(&mut h, "chdir", &[up.as_ptr() as u64]), 0);

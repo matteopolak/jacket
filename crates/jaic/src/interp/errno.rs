@@ -1,31 +1,57 @@
-//! The `errno` values the interpreter reports to Jai programs.
-//!
-//! The low numbers agree on Linux and macOS. `ETIMEDOUT` does not. The scheduler uses Linux's
-//! number internally and a `pthread_cond_timedwait` result is translated to the target's.
+//! Error numbers. A program's system, the machine the interpreter runs on and the interpreter
+//! itself each number errors, and a number of one means nothing to another, so each has its type.
 
-pub(super) const EPERM: u64 = 1;
-pub(super) const ENOENT: u64 = 2;
-pub(super) const EBADF: u64 = 9;
+/// An error as the interpreter names it, in Linux's numbering. `posix::PosixAbi` turns it into a
+/// program's number or the machine's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Errno(pub u32);
 
-/// `EAGAIN`, which is also `EWOULDBLOCK`: the call would have to wait.
-pub(super) const EAGAIN: u64 = 11;
+/// The number the running program's system gives an error: what its `errno` holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ProgramErrno(pub u32);
 
-pub(super) const ENOMEM: u64 = 12;
+/// The number the machine the interpreter runs on gives an error.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct HostErrno(pub u32);
 
-pub(super) const EBUSY: u64 = 16;
-pub(super) const EEXIST: u64 = 17;
-pub(super) const ENOTDIR: u64 = 20;
-pub(super) const EISDIR: u64 = 21;
-pub(super) const EINVAL: u64 = 22;
-pub(super) const ENOTEMPTY: u64 = 39;
+impl Errno {
+    pub(super) const ACCES: Errno = Errno(13);
+    /// Also `EWOULDBLOCK`: the call would have to wait.
+    pub(super) const AGAIN: Errno = Errno(11);
+    pub(super) const BADF: Errno = Errno(9);
+    pub(super) const BUSY: Errno = Errno(16);
+    #[cfg(not(windows))]
+    pub(super) const CHILD: Errno = Errno(10);
+    pub(super) const CONNRESET: Errno = Errno(104);
+    pub(super) const EXIST: Errno = Errno(17);
+    #[cfg(not(windows))]
+    pub(super) const INTR: Errno = Errno(4);
+    pub(super) const INVAL: Errno = Errno(22);
+    pub(super) const IO: Errno = Errno(5);
+    pub(super) const ISDIR: Errno = Errno(21);
+    pub(super) const LOOP: Errno = Errno(40);
+    pub(super) const NOENT: Errno = Errno(2);
+    pub(super) const NOMEM: Errno = Errno(12);
+    pub(super) const NOSPC: Errno = Errno(28);
+    pub(super) const NOTCONN: Errno = Errno(107);
+    pub(super) const NOTDIR: Errno = Errno(20);
+    pub(super) const NOTEMPTY: Errno = Errno(39);
+    pub(super) const NOTSOCK: Errno = Errno(88);
+    pub(super) const PERM: Errno = Errno(1);
+    pub(super) const PIPE: Errno = Errno(32);
+    pub(super) const RANGE: Errno = Errno(34);
+    #[cfg(windows)]
+    pub(super) const ROFS: Errno = Errno(30);
+    #[cfg(not(windows))]
+    pub(super) const SRCH: Errno = Errno(3);
+    pub(super) const TIMEDOUT: Errno = Errno(110);
+    #[cfg(windows)]
+    pub(super) const XDEV: Errno = Errno(18);
 
-/// `ETIMEDOUT` as the sandbox's Linux guest sees it.
-pub(super) const ETIMEDOUT_LINUX: u64 = 110;
-
-/// `ETIMEDOUT` as the host the interpreter runs on defines it.
-#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
-pub(super) const ETIMEDOUT_HOST: u64 = if cfg!(target_os = "macos") {
-    60
-} else {
-    ETIMEDOUT_LINUX
-};
+    /// The number as a `pthread` call returns it. Only for the errors Linux and macOS number
+    /// alike; a timeout is translated where the wait ends (`timed_out_for`).
+    pub(super) const fn returned(self) -> u64 {
+        self.0 as u64
+    }
+}

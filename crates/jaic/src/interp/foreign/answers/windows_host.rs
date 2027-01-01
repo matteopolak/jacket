@@ -17,7 +17,7 @@ use windows_sys::Win32::System::Memory::{
     PAGE_NOACCESS, PAGE_READONLY, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualProtect,
 };
 
-use crate::interp::errno::{EINVAL, ENOMEM};
+use crate::interp::errno::Errno;
 use crate::interp::files::Fd;
 use crate::interp::files::calls::{self, FileCall};
 use crate::interp::files::host_files::{HostLibrary, HostWorld};
@@ -241,11 +241,11 @@ impl HostState {
         &mut self,
         abi: PosixAbi,
         window: Option<&std::sync::Arc<crate::interp::Window>>,
-        code: u64,
+        code: Errno,
     ) -> Option<u64> {
         let cell = self.errno_address(window)?;
 
-        write_uint(cell, 4, abi.errno(code));
+        write_uint(cell, 4, u64::from(abi.errno(code).0));
         Some(u64::MAX)
     }
 
@@ -425,7 +425,7 @@ impl HostState {
                 // Every CPU Windows runs on has pages of this size.
                 Some("PAGESIZE") => 4096,
                 Some("NPROCESSORS_CONF" | "NPROCESSORS_ONLN") => processors::count(),
-                _ => return self.fail(abi, window, EINVAL),
+                _ => return self.fail(abi, window, Errno::INVAL),
             },
             HostCall::ProcessorSetting => match processors::sysctl(args)? {
                 Ok(()) => 0,
@@ -451,14 +451,14 @@ impl HostState {
 
                 // SAFETY: two zero-terminated strings.
                 if unsafe { _putenv_s(name.as_ptr(), value.as_ptr()) } != 0 {
-                    return self.fail(abi, window, EINVAL);
+                    return self.fail(abi, window, Errno::INVAL);
                 }
 
                 0
             }
             HostCall::ClockRead | HostCall::ClockResolution => {
                 let Some(time) = clock_now(abi, arg(0)) else {
-                    return self.fail(abi, window, EINVAL);
+                    return self.fail(abi, window, Errno::INVAL);
                 };
 
                 timespec(
@@ -526,7 +526,7 @@ impl HostState {
 
                 // SAFETY: nine `int`s of a `struct tm` and one `__time64_t`.
                 if unsafe { _localtime64_s(&raw mut local, &raw const seconds) } != 0 {
-                    self.fail(abi, window, EINVAL)?;
+                    self.fail(abi, window, Errno::INVAL)?;
                     return Some(0);
                 }
 
@@ -552,7 +552,7 @@ impl HostState {
                 let nanos = read_uint(arg(0) + 8, 8);
 
                 if nanos >= 1_000_000_000 || (seconds as i64) < 0 {
-                    return self.fail(abi, window, EINVAL);
+                    return self.fail(abi, window, Errno::INVAL);
                 }
 
                 std::thread::sleep(Duration::new(seconds, nanos as u32));
@@ -583,7 +583,7 @@ impl HostState {
                     } >= 0;
 
                 if !filled {
-                    return self.fail(abi, window, EINVAL);
+                    return self.fail(abi, window, Errno::INVAL);
                 }
 
                 for (i, &byte) in bytes[..length].iter().enumerate() {
@@ -593,19 +593,19 @@ impl HostState {
                 0
             }
             HostCall::Map => match self.map(abi, std::array::from_fn(arg))? {
-                0 => return self.fail(abi, window, ENOMEM),
+                0 => return self.fail(abi, window, Errno::NOMEM),
                 at => at,
             },
             HostCall::MapSync => {
                 if self.sync(arg(0), arg(1)).is_err() {
-                    return self.fail(abi, window, EINVAL);
+                    return self.fail(abi, window, Errno::INVAL);
                 }
 
                 0
             }
             HostCall::Unmap => {
                 if !self.unmap(arg(0), arg(1)) {
-                    return self.fail(abi, window, EINVAL);
+                    return self.fail(abi, window, Errno::INVAL);
                 }
 
                 0
@@ -625,7 +625,7 @@ impl HostState {
                 };
 
                 if !done {
-                    return self.fail(abi, window, ENOMEM);
+                    return self.fail(abi, window, Errno::NOMEM);
                 }
 
                 0
@@ -653,7 +653,7 @@ impl Interp {
     }
 
     /// Set the program's `errno` to Linux's error `code`, in the numbers of `target`.
-    pub(in crate::interp) fn set_program_errno(&mut self, target: PosixAbi, code: u64) {
+    pub(in crate::interp) fn set_program_errno(&mut self, target: PosixAbi, code: Errno) {
         let window = self.window.clone();
 
         guest::with_memory(self.memory, self.addresses, self.layout, || {
@@ -708,7 +708,7 @@ impl Interp {
                 match calls::answer(&mut world, call, args)? {
                     Ok(value) => Some(value),
                     Err(failed) => {
-                        host.fail(abi, window.as_ref(), failed.errno.0)?;
+                        host.fail(abi, window.as_ref(), failed.errno)?;
                         Some(failed.returns)
                     }
                 }

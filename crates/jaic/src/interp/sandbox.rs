@@ -43,7 +43,7 @@ use guest::{
 };
 use symbols::{LibcFn, SandboxCall};
 
-use super::errno::{EAGAIN, EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
+use super::errno::Errno;
 use super::files::calls::{self, CLibrary, FileCall, World};
 use super::files::virtual_files::VirtualFiles;
 use super::posix::PosixAbi;
@@ -244,12 +244,12 @@ impl SandboxHost {
     }
 
     /// Set `errno` to the error Linux numbers `code`, in the program's numbering; returns -1.
-    fn set_errno(&mut self, code: u64) -> u64 {
+    fn set_errno(&mut self, code: Errno) -> u64 {
         if self.errno_cell == 0 {
             self.errno_cell = self.alloc(8);
         }
 
-        write_u32(self.errno_cell, self.abi().errno(code) as u32);
+        write_u32(self.errno_cell, self.abi().errno(code).0);
         u64::MAX
     }
 
@@ -258,7 +258,7 @@ impl SandboxHost {
         Some(match calls::answer(self, call, args)? {
             Ok(value) => value,
             Err(failed) => {
-                self.set_errno(failed.errno.0);
+                self.set_errno(failed.errno);
                 failed.returns
             }
         })

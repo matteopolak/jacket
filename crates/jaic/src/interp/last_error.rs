@@ -64,6 +64,7 @@ pub(super) mod program {
 #[cfg(unix)]
 pub(super) mod program {
     use super::{get, set};
+    use crate::interp::errno::HostErrno;
 
     thread_local! {
         static TRANSLATED: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
@@ -71,13 +72,13 @@ pub(super) mod program {
 
     /// The next native call on this thread starts with `errno` set to the host's error `code`,
     /// and what it leaves is kept for `take_translated`.
-    pub(in crate::interp) fn translate_next(code: u32) {
-        TRANSLATED.set(Some(code));
+    pub(in crate::interp) fn translate_next(code: HostErrno) {
+        TRANSLATED.set(Some(code.0));
     }
 
     /// The `errno` the native call after `translate_next` left, in the host's numbers.
-    pub(in crate::interp) fn take_translated() -> Option<u32> {
-        TRANSLATED.take()
+    pub(in crate::interp) fn take_translated() -> Option<HostErrno> {
+        TRANSLATED.take().map(HostErrno)
     }
 
     /// Records the value a native call of the program just left. Call it right after the call

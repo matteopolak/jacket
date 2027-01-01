@@ -1,8 +1,8 @@
 //! Anonymous private mappings owned by one sandbox; no file mappings or executable pages.
 use std::sync::Arc;
 
-use super::{EINVAL, EPERM};
 use super::{LibcFn, SandboxHost};
+use crate::interp::errno::Errno;
 use crate::interp::host_pages::{self, Access};
 
 /// The most address space one sandbox host maps in total. Compile-time code that maps without
@@ -153,7 +153,7 @@ impl SandboxHost {
             .map(|n| n / page * page)
             .filter(|&n| n > 0 && isize::try_from(n).is_ok())
         else {
-            return Some(self.set_errno(EINVAL));
+            return Some(self.set_errno(Errno::INVAL));
         };
 
         if matches!(fun, LibcFn::Mmap | LibcFn::Mmap64) {
@@ -169,16 +169,16 @@ impl SandboxHost {
                 || arg(5) != 0
                 || arg(2) & !3 != 0
             {
-                return Some(self.set_errno(EPERM));
+                return Some(self.set_errno(Errno::PERM));
             }
 
             if self.mapped_bytes.saturating_add(length) > self.map_limit.unwrap_or(MAX_MAPPED_BYTES)
             {
-                return Some(self.set_errno(super::super::errno::ENOMEM));
+                return Some(self.set_errno(super::super::errno::Errno::NOMEM));
             }
 
             let Some(mapping) = Mapping::reserve(length, arg(2), self.window.as_ref()) else {
-                return Some(self.set_errno(super::super::errno::ENOMEM));
+                return Some(self.set_errno(super::super::errno::Errno::NOMEM));
             };
 
             self.mapped_bytes += length;
@@ -192,11 +192,11 @@ impl SandboxHost {
         let base = arg(0);
 
         if !base.is_multiple_of(page) {
-            return Some(self.set_errno(EINVAL));
+            return Some(self.set_errno(Errno::INVAL));
         }
 
         let Some(end) = base.checked_add(length) else {
-            return Some(self.set_errno(EINVAL));
+            return Some(self.set_errno(Errno::INVAL));
         };
         let key = self
             .mappings
@@ -204,23 +204,23 @@ impl SandboxHost {
             .next_back()
             .map(|(&key, _)| key);
         let Some(key) = key else {
-            return Some(self.set_errno(EINVAL));
+            return Some(self.set_errno(Errno::INVAL));
         };
         let mapping = &self.mappings[&key];
 
         if end > mapping.base + mapping.len {
-            return Some(self.set_errno(EINVAL));
+            return Some(self.set_errno(Errno::INVAL));
         }
 
         if fun == LibcFn::Mprotect {
             if arg(2) & !3 != 0 {
-                return Some(self.set_errno(EPERM));
+                return Some(self.set_errno(Errno::PERM));
             }
 
             return Some(if mapping.protect(base, length, arg(2)) {
                 0
             } else {
-                self.set_errno(EINVAL)
+                self.set_errno(Errno::INVAL)
             });
         }
 
@@ -228,7 +228,7 @@ impl SandboxHost {
 
         if !mapping.unmap(base, length) {
             self.mappings.insert(key, mapping);
-            return Some(self.set_errno(EINVAL));
+            return Some(self.set_errno(Errno::INVAL));
         }
 
         self.mapped_bytes -= length;

@@ -22,7 +22,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::worker::join_ended_worker;
-use super::{Block, ETIMEDOUT, GThread, Interp, Program, Res, Trap, TrapKind, Ty};
+use super::{Block, GThread, Interp, Program, Res, Trap, TrapKind, Ty};
+use crate::interp::errno::Errno;
 use crate::interp::word_or_zero;
 use crate::macros::raw_enum;
 
@@ -484,7 +485,7 @@ impl Interp {
                 };
 
                 match waited {
-                    Ok(ETIMEDOUT) => {
+                    Ok(code) if code == Errno::TIMEDOUT.returned() => {
                         self.set_last_error(ERROR_TIMEOUT);
                         Ok(0)
                     }

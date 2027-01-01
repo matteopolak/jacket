@@ -9,7 +9,6 @@ use std::path::Path;
 use super::super::posix::{Open, records};
 use super::{Entry, Errno, Failure, Fd, Files, Lock, Stamp, Standard, Whence};
 use crate::fxhash::{HashMap, HashSet};
-use crate::interp::errno::{ENOENT, ENOTDIR};
 use crate::sema::SharedFs;
 
 /// The bits a new file or folder never gets, whatever mode its creator asks for.
@@ -194,12 +193,12 @@ impl SandboxFs {
     }
 
     /// The file or folder `path` names when a program in `cwd` asks for it, as Linux and macOS
-    /// look it up: part by part, so that every part but the last must be a folder (`ENOTDIR` under
-    /// a file, `ENOENT` under nothing), also before a `..`. Links on the way are followed, and one
+    /// look it up: part by part, so that every part but the last must be a folder (`Errno::NOTDIR` under
+    /// a file, `Errno::NOENT` under nothing), also before a `..`. Links on the way are followed, and one
     /// at the end when `follow` (`ELOOP` after 40). The last part need not exist.
-    fn lookup(&self, cwd: &str, path: &str, follow: bool) -> Result<String, u64> {
+    fn lookup(&self, cwd: &str, path: &str, follow: bool) -> Result<String, Errno> {
         if path.is_empty() {
-            return Err(ENOENT);
+            return Err(Errno::NOENT);
         }
 
         // A Windows host names its drives' files `/C:/...` here, and `C:/...` names them too.
@@ -229,9 +228,9 @@ impl SandboxFs {
 
             if !self.is_dir(&here) {
                 return Err(if self.exists_file(&here) {
-                    ENOTDIR
+                    Errno::NOTDIR
                 } else {
-                    ENOENT
+                    Errno::NOENT
                 });
             }
 
@@ -253,7 +252,7 @@ impl SandboxFs {
                             hops += 1;
 
                             if hops > 40 {
-                                return Err(Errno::LOOP.0);
+                                return Err(Errno::LOOP);
                             }
 
                             if text.starts_with('/') {
@@ -273,7 +272,7 @@ impl SandboxFs {
         let found = format!("/{}", found.join("/"));
 
         if folder && self.exists_file(&found) {
-            return Err(ENOTDIR);
+            return Err(Errno::NOTDIR);
         }
 
         Ok(found)
@@ -466,9 +465,7 @@ impl VirtualFiles {
     pub(in crate::interp) fn lookup(&self, path: &[u8]) -> super::Result<String> {
         let path = String::from_utf8_lossy(path);
 
-        self.fs
-            .lookup(&self.cwd, &path, true)
-            .map_err(|code| Errno(code).into())
+        self.fs.lookup(&self.cwd, &path, true).map_err(Into::into)
     }
 
     /// Like `lookup`, but not following a link at the end: for the calls that work on the link
@@ -476,9 +473,7 @@ impl VirtualFiles {
     fn lookup_name(&self, path: &[u8]) -> super::Result<String> {
         let path = String::from_utf8_lossy(path);
 
-        self.fs
-            .lookup(&self.cwd, &path, false)
-            .map_err(|code| Errno(code).into())
+        self.fs.lookup(&self.cwd, &path, false).map_err(Into::into)
     }
 
     /// `path`, which must name a file or folder.

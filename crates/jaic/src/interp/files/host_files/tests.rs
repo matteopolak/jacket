@@ -3,13 +3,10 @@ use std::path::Path;
 
 use super::super::calls::{self, FileCall};
 use super::*;
-use crate::interp::errno::{EBADF, EEXIST, ENOENT, ENOTDIR, ENOTEMPTY};
+use crate::interp::errno::Errno;
 use crate::interp::posix::records::{S_IFDIR, S_IFREG};
 use crate::interp::sandbox::guest::read_uint;
-
 /// Linux's 'result too large'.
-const ERANGE: u64 = 34;
-
 use crate::interp::sandbox::guest::use_host_memory_laid_out;
 use crate::layout::DataLayout;
 use crate::target::{TargetCpu, TargetOs};
@@ -75,18 +72,18 @@ impl Program {
     }
 
     /// `None` when the call has no answer here.
-    fn answer(&mut self, call: FileCall, args: &[u64]) -> Option<Result<u64, u64>> {
+    fn answer(&mut self, call: FileCall, args: &[u64]) -> Option<Result<u64, Errno>> {
         let mut world = HostWorld::new(&mut self.files, self.abi, None);
         let answer = calls::answer(&mut world, call, args)?;
 
-        Some(answer.map_err(|failed| failed.errno.0))
+        Some(answer.map_err(|failed| failed.errno))
     }
 
-    fn call(&mut self, call: FileCall, args: &[u64]) -> Result<u64, u64> {
+    fn call(&mut self, call: FileCall, args: &[u64]) -> Result<u64, Errno> {
         self.answer(call, args).expect("an answered call")
     }
 
-    fn open(&mut self, path: &Path, mode: &str) -> Result<u64, u64> {
+    fn open(&mut self, path: &Path, mode: &str) -> Result<u64, Errno> {
         let (path, mode) = (self.path(path), self.string(mode));
 
         self.call(FileCall::StreamOpen, &[path, mode])
@@ -137,7 +134,7 @@ fn a_stream_keeps_every_byte_and_moves_as_the_program_asks() {
         let file = dir.join("data.txt");
         let mut program = Program::new(os);
 
-        assert_eq!(program.open(&file, "rb"), Err(ENOENT));
+        assert_eq!(program.open(&file, "rb"), Err(Errno::NOENT));
 
         let stream = program.open(&file, "wb").expect("create");
 
@@ -157,7 +154,10 @@ fn a_stream_keeps_every_byte_and_moves_as_the_program_asks() {
         assert_eq!(program.call(FileCall::StreamAtEnd, &[stream]), Ok(1));
         assert_eq!(program.call(FileCall::StreamFailed, &[stream]), Ok(0));
         assert_eq!(program.call(FileCall::StreamClose, &[stream]), Ok(0));
-        assert_eq!(program.call(FileCall::StreamClose, &[stream]), Err(EBADF));
+        assert_eq!(
+            program.call(FileCall::StreamClose, &[stream]),
+            Err(Errno::BADF)
+        );
     }
 }
 
@@ -175,7 +175,7 @@ fn folders_are_made_listed_renamed_and_removed() {
         );
         assert_eq!(
             program.call(FileCall::MakeDirectory, &[folder, 0o777]),
-            Err(EEXIST)
+            Err(Errno::EXIST)
         );
 
         let stream = program.open(&inside, "wb").expect("create");
@@ -183,7 +183,7 @@ fn folders_are_made_listed_renamed_and_removed() {
         program.call(FileCall::StreamClose, &[stream]).unwrap();
         assert_eq!(
             program.call(FileCall::RemoveDirectory, &[folder]),
-            Err(ENOTEMPTY)
+            Err(Errno::NOTEMPTY)
         );
 
         let handle = program.call(FileCall::OpenDirectory, &[folder]).unwrap();
@@ -214,7 +214,7 @@ fn folders_are_made_listed_renamed_and_removed() {
         let (old, new) = (program.path(&inside), program.path(&dir.join("sub/b.txt")));
 
         assert_eq!(program.call(FileCall::Rename, &[old, new]), Ok(0));
-        assert_eq!(program.call(FileCall::Unlink, &[old]), Err(ENOENT));
+        assert_eq!(program.call(FileCall::Unlink, &[old]), Err(Errno::NOENT));
         assert_eq!(program.call(FileCall::Unlink, &[new]), Ok(0));
         assert_eq!(program.call(FileCall::RemoveDirectory, &[folder]), Ok(0));
     }
@@ -273,7 +273,10 @@ fn paths_the_program_reads_are_absolute_with_forward_slashes() {
     let mut small = [0u8; 2];
     let args = [small.as_mut_ptr() as u64, 2];
 
-    assert_eq!(program.call(FileCall::WorkingDirectory, &args), Err(ERANGE));
+    assert_eq!(
+        program.call(FileCall::WorkingDirectory, &args),
+        Err(Errno::RANGE)
+    );
 
     let cwd = program.call(FileCall::WorkingDirectory, &[0, 0]).unwrap();
 
@@ -292,7 +295,7 @@ fn descriptors_read_write_seek_and_truncate() {
 
     assert_eq!(
         program.call(FileCall::Open, &[path, 0o302, 0o644]),
-        Err(EEXIST)
+        Err(Errno::EXIST)
     );
     let args = [number, b"abcdef".as_ptr() as u64, 6];
 
@@ -309,7 +312,7 @@ fn descriptors_read_write_seek_and_truncate() {
     assert_eq!(program.call(FileCall::Lock, &[number, 8]), Ok(0));
     assert_eq!(program.call(FileCall::Sync, &[number]), Ok(0));
     assert_eq!(program.call(FileCall::Close, &[number]), Ok(0));
-    assert_eq!(program.call(FileCall::Close, &[number]), Err(EBADF));
+    assert_eq!(program.call(FileCall::Close, &[number]), Err(Errno::BADF));
 }
 
 #[cfg(windows)]
@@ -350,7 +353,7 @@ fn a_name_under_a_file_is_not_a_directory() {
     let under = program.path(&file.join("below"));
     let args = [under, [0u64; 32].as_mut_ptr() as u64];
 
-    assert_eq!(program.call(FileCall::Stat, &args), Err(ENOTDIR));
+    assert_eq!(program.call(FileCall::Stat, &args), Err(Errno::NOTDIR));
 }
 
 #[cfg(windows)]
@@ -360,7 +363,10 @@ fn a_linux_name_matches_only_in_its_own_case() {
 
     std::fs::write(dir.join("Readme"), "").unwrap();
 
-    for (os, found) in [(TargetOs::Linux, Err(ENOENT)), (TargetOs::MacOS, Ok(0))] {
+    for (os, found) in [
+        (TargetOs::Linux, Err(Errno::NOENT)),
+        (TargetOs::MacOS, Ok(0)),
+    ] {
         let mut program = Program::new(os);
         let path = program.path(&dir.join("README"));
         let args = [path, [0u64; 32].as_mut_ptr() as u64];

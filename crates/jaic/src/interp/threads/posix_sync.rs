@@ -11,7 +11,7 @@ use super::win32::Object;
 use super::worker::absolute_deadline;
 use super::{Interp, Res, Ty};
 use crate::fxhash::HashMap;
-use crate::interp::errno::{EAGAIN, EBUSY, EINVAL, ETIMEDOUT_LINUX};
+use crate::interp::errno::Errno;
 #[cfg(any(unix, windows))]
 use crate::interp::foreign::SyncFn;
 use crate::interp::posix::PosixAbi;
@@ -56,7 +56,7 @@ impl Interp {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
         let object = arg(0);
         // The `pthread` calls return the error number; the semaphore calls set `errno`.
-        let number = |code: u64| abi.errno(code);
+        let number = |code: Errno| u64::from(abi.errno(code).0);
 
         Ok(Some(match fun {
             F::SemInit => {
@@ -81,16 +81,16 @@ impl Interp {
                 if self.release_semaphore(object) {
                     0
                 } else {
-                    self.sync_failed(abi, EINVAL)?
+                    self.sync_failed(abi, Errno::INVAL)?
                 }
             }
-            F::SemWait => self.take_semaphore(abi, object, u32::MAX, EAGAIN)?,
-            F::SemTryWait => self.take_semaphore(abi, object, 0, EAGAIN)?,
+            F::SemWait => self.take_semaphore(abi, object, u32::MAX, Errno::AGAIN)?,
+            F::SemTryWait => self.take_semaphore(abi, object, 0, Errno::AGAIN)?,
             F::SemTimedWait => {
                 let (seconds, nanos) = self.fetch_timespec(arg(1))?;
                 let wait = until(absolute_deadline(seconds, nanos));
 
-                self.take_semaphore(abi, object, wait, ETIMEDOUT_LINUX)?
+                self.take_semaphore(abi, object, wait, Errno::TIMEDOUT)?
             }
             F::SemGetValue => {
                 let count = self.with_sched(|s| match s.objects.get(object) {
@@ -105,7 +105,7 @@ impl Interp {
                         self.store(Ty::I32, arg(1), u64::from(count))?;
                         0
                     }
-                    None => self.sync_failed(abi, EINVAL)?,
+                    None => self.sync_failed(abi, Errno::INVAL)?,
                 }
             }
             // `semaphore_create(task, out, policy, value)`.
@@ -208,7 +208,7 @@ impl Interp {
                 if self.with_sched(|s| s.rwlocks.try_lock(object, fun == F::RwTryWrite)) {
                     0
                 } else {
-                    number(EBUSY)
+                    number(Errno::BUSY)
                 }
             }
             F::RwReadLock | F::RwWriteLock => {
@@ -260,7 +260,7 @@ impl Interp {
             // `clock_nanosleep(clock, flags, request, remaining)`; flag 1 is an absolute time.
             F::ClockNanosleep => {
                 let Some(now) = self.program_clock(abi, arg(0)) else {
-                    return Ok(Some(number(EINVAL)));
+                    return Ok(Some(number(Errno::INVAL)));
                 };
                 let (seconds, nanos) = self.fetch_timespec(arg(2))?;
                 let mut wait = Duration::new(seconds, nanos as u32);
@@ -281,7 +281,7 @@ impl Interp {
     }
 
     /// Fail a call that reports through `errno` with Linux's error `code`; returns -1.
-    fn sync_failed(&mut self, abi: PosixAbi, code: u64) -> Res<u64> {
+    fn sync_failed(&mut self, abi: PosixAbi, code: Errno) -> Res<u64> {
         self.set_program_errno(abi, code);
         Ok(u64::MAX)
     }
@@ -308,10 +308,10 @@ impl Interp {
         abi: PosixAbi,
         handle: u64,
         milliseconds: u32,
-        late: u64,
+        late: Errno,
     ) -> Res<u64> {
         if !self.with_sched(|s| s.objects.contains_key(handle)) {
-            return self.sync_failed(abi, EINVAL);
+            return self.sync_failed(abi, Errno::INVAL);
         }
 
         match self.wait_objects(&[handle], false, milliseconds)? {

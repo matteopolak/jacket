@@ -1,9 +1,7 @@
 //! Heap memory, byte and C string procedures.
 
-use super::{
-    EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, LibcFn, SandboxHost, copy, cstr,
-    fill, read_bytes, read_u8, write_bytes,
-};
+use super::{LibcFn, SandboxHost, copy, cstr, fill, read_bytes, read_u8, write_bytes};
+use crate::interp::errno::Errno;
 
 impl SandboxHost {
     /// Heap memory, byte and C string procedures, and `errno`.
@@ -100,16 +98,16 @@ impl SandboxHost {
                     return Some(text);
                 }
 
-                let message = match code {
-                    0 => "Success".to_string(),
-                    ENOENT => "No such file or directory".to_string(),
-                    EBADF => "Bad file descriptor".to_string(),
-                    EEXIST => "File exists".to_string(),
-                    ENOTDIR => "Not a directory".to_string(),
-                    EISDIR => "Is a directory".to_string(),
-                    EINVAL => "Invalid argument".to_string(),
-                    ENOTEMPTY => "Directory not empty".to_string(),
-                    other => format!("Unknown error {other}"),
+                let message = match Errno(code as u32) {
+                    Errno(0) => "Success".to_string(),
+                    Errno::NOENT => "No such file or directory".to_string(),
+                    Errno::BADF => "Bad file descriptor".to_string(),
+                    Errno::EXIST => "File exists".to_string(),
+                    Errno::NOTDIR => "Not a directory".to_string(),
+                    Errno::ISDIR => "Is a directory".to_string(),
+                    Errno::INVAL => "Invalid argument".to_string(),
+                    Errno::NOTEMPTY => "Directory not empty".to_string(),
+                    _ => format!("Unknown error {code}"),
                 };
                 let text = self.alloc(message.len() + 1);
 

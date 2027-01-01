@@ -8,8 +8,8 @@
 //! identities are scheduler slot indices.
 use std::collections::VecDeque;
 
-use super::errno::EPERM;
 use crate::fxhash::{HashMap, HashSet};
+use crate::interp::errno::Errno;
 
 /// The thread slots, and the handles Jai code holds to them (`pthread_t`).
 ///
@@ -184,13 +184,13 @@ impl Mutexes {
 
     /// Give back one level. `Ok(true)` when the mutex became free (waiters can take it),
     /// `Err(EPERM)` when `thread` does not hold it.
-    pub(super) fn unlock(&mut self, addr: u64, thread: usize) -> Result<bool, u64> {
+    pub(super) fn unlock(&mut self, addr: u64, thread: usize) -> Result<bool, Errno> {
         let Some(state) = self.held.get_mut(&addr) else {
-            return Err(EPERM);
+            return Err(Errno::PERM);
         };
 
         if state.owner != Some(thread) {
-            return Err(EPERM);
+            return Err(Errno::PERM);
         }
 
         state.count -= 1;

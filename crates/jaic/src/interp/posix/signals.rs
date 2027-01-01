@@ -8,7 +8,7 @@ use std::ffi::c_int;
 
 use super::native::NativePosix;
 use super::{Libraries, PosixAbi};
-use crate::interp::errno::{EINVAL, EPERM};
+use crate::interp::errno::{Errno, HostErrno};
 use crate::interp::sandbox::guest::{fill, read_uint, write_uint};
 
 /// A signal: its name, then Linux's (and bionic's) and macOS's numbers for it.
@@ -226,7 +226,7 @@ impl NativePosix {
     ) -> Option<u64> {
         let arg = |i: usize| args.get(i).copied().unwrap_or(0);
         let target = libraries.target;
-        let invalid = libraries.host.errno(EINVAL);
+        let invalid = libraries.host_errno(Errno::INVAL);
 
         Some(match fun {
             SignalFn::Empty => {
@@ -257,7 +257,7 @@ impl NativePosix {
                 let set = (arg(1) != 0).then(|| host_set(libraries, arg(1)));
                 let mut old = HostSet([0; 16]);
                 let status = match how {
-                    None if set.is_some() => invalid as c_int,
+                    None if set.is_some() => invalid.0 as c_int,
                     // SAFETY: the pointers are null or to sets of the host's size or more.
                     _ => unsafe {
                         pthread_sigmask(
@@ -274,8 +274,10 @@ impl NativePosix {
 
                 match (fun, status) {
                     (_, 0) => 0,
-                    (SignalFn::ThreadMask, code) => libraries.to_target(code as u64),
-                    (_, code) => self.fail(libraries, code as u64),
+                    (SignalFn::ThreadMask, code) => {
+                        u64::from(libraries.to_target(HostErrno(code as u32)).0)
+                    }
+                    (_, code) => self.fail(libraries, HostErrno(code as u32)),
                 }
             }
             SignalFn::Pending => {
@@ -296,7 +298,7 @@ impl NativePosix {
                 let status = unsafe { sigwait(&raw const set, &raw mut signal) };
 
                 if status != 0 {
-                    return Some(libraries.to_target(status as u64));
+                    return Some(u64::from(libraries.to_target(HostErrno(status as u32)).0));
                 }
 
                 let number = translate(SIGNALS, libraries.host, target, signal as u64)?;
@@ -312,7 +314,7 @@ impl NativePosix {
 
                 // A compile-time program may not signal the compiler's whole process group.
                 if fun == SignalFn::Kill && arg(0) as i32 == 0 {
-                    return Some(self.fail(libraries, libraries.host.errno(EPERM)));
+                    return Some(self.fail(libraries, libraries.host_errno(Errno::PERM)));
                 }
 
                 // SAFETY: both calls take only numbers.
@@ -327,7 +329,7 @@ impl NativePosix {
                 if status != 0 {
                     let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
 
-                    return Some(self.fail(libraries, code as u64));
+                    return Some(self.fail(libraries, HostErrno(code as u32)));
                 }
 
                 0

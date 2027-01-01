@@ -5,14 +5,13 @@ use std::time::{Duration, Instant};
 use super::pthread;
 #[cfg(not(windows))]
 use super::sched::NATIVE_STACK;
-use super::sched::{
-    Block, EBUSY, EINVAL, ETIMEDOUT, GThread, PREEMPT_TICKS, Sched, Shared, THREAD_STACK,
-};
+use super::sched::{Block, GThread, PREEMPT_TICKS, Sched, Shared, THREAD_STACK};
 #[cfg(windows)]
 use super::win32;
 #[cfg(not(windows))]
 use super::worker::run_worker;
 use super::worker::{absolute_deadline, join_ended_worker};
+use crate::interp::errno::Errno;
 use crate::interp::posix::PosixAbi;
 use crate::interp::threads_inline::ThreadFn;
 use crate::interp::word_or_zero;
@@ -158,7 +157,7 @@ impl Interp {
             ThreadFn::MutexTryLock => Ok(if self.try_lock_mutex(arg(0)) {
                 0
             } else {
-                EBUSY
+                Errno::BUSY.returned()
             }),
             ThreadFn::MutexUnlock => Ok(self.unlock_mutex(arg(0)).err().unwrap_or(0)),
             ThreadFn::CondInit | ThreadFn::CondDestroy => {
@@ -413,7 +412,7 @@ impl Interp {
         }
 
         let Some(id) = self.spawn_thread(program, start, argument)? else {
-            return Ok(11); // EAGAIN
+            return Ok(11); // Errno::AGAIN
         };
 
         if out != 0 {
@@ -431,11 +430,11 @@ impl Interp {
         let me = self.me();
         let id = self.with_sched(|s| s.resolve_joinable(handle));
         let Some(id) = id else {
-            return Ok(EINVAL);
+            return Ok(Errno::INVAL.returned());
         };
 
         if id == me {
-            return Ok(EINVAL);
+            return Ok(Errno::INVAL.returned());
         }
 
         let (result, worker) = loop {
@@ -454,7 +453,7 @@ impl Interp {
             });
 
             match step {
-                Err(()) => return Ok(EINVAL),
+                Err(()) => return Ok(Errno::INVAL.returned()),
                 Ok(Some(done)) => break done,
                 Ok(None) => self.block(Block::Join(id))?,
             }
@@ -484,7 +483,7 @@ impl Interp {
                 join_ended_worker(worker);
                 0
             }
-            None => EINVAL,
+            None => Errno::INVAL.returned(),
         }
     }
 
@@ -505,7 +504,10 @@ impl Interp {
     /// Release one level of the mutex; `Err(EPERM)` when the caller does not hold it.
     pub(super) fn unlock_mutex(&mut self, addr: u64) -> Result<(), u64> {
         self.with_sched(|s| {
-            if s.mutexes.unlock(addr, s.current().unwrap_or(0))? {
+            if s.mutexes
+                .unlock(addr, s.current().unwrap_or(0))
+                .map_err(Errno::returned)?
+            {
                 s.wake(Block::Mutex(addr));
             }
 
@@ -554,7 +556,7 @@ impl Interp {
 
         Ok(
             if self.with_sched(|s| std::mem::take(&mut s.threads[me].timed_out)) {
-                ETIMEDOUT
+                Errno::TIMEDOUT.returned()
             } else {
                 0
             },
@@ -685,7 +687,7 @@ impl Interp {
 /// `code` as the program's C library numbers it: a scheduler result of `ETIMEDOUT` (Linux's
 /// number) becomes the target's own `ETIMEDOUT`, whichever OS the host is.
 fn timed_out_for(program: &Program, code: u64) -> u64 {
-    if code != ETIMEDOUT {
+    if code != Errno::TIMEDOUT.returned() {
         return code;
     }
 
@@ -694,7 +696,10 @@ fn timed_out_for(program: &Program, code: u64) -> u64 {
         Some(crate::target::TargetOs::MacOS | crate::target::TargetOs::IOS)
     );
 
-    PosixAbi::new(darwin, program.target_cpu).errno(ETIMEDOUT)
+    PosixAbi::new(darwin, program.target_cpu)
+        .errno(Errno::TIMEDOUT)
+        .0
+        .into()
 }
 
 #[cfg(test)]
@@ -712,13 +717,22 @@ mod timeout_tests {
 
     #[test]
     fn a_timed_out_wait_reports_the_targets_etimedout() {
-        assert_eq!(timed_out_for(&program(TargetOs::Linux), ETIMEDOUT), 110);
-        assert_eq!(timed_out_for(&program(TargetOs::MacOS), ETIMEDOUT), 60);
+        assert_eq!(
+            timed_out_for(&program(TargetOs::Linux), Errno::TIMEDOUT.returned()),
+            110
+        );
+        assert_eq!(
+            timed_out_for(&program(TargetOs::MacOS), Errno::TIMEDOUT.returned()),
+            60
+        );
     }
 
     #[test]
     fn other_wait_results_pass_through() {
         assert_eq!(timed_out_for(&program(TargetOs::MacOS), 0), 0);
-        assert_eq!(timed_out_for(&program(TargetOs::MacOS), EBUSY), EBUSY);
+        assert_eq!(
+            timed_out_for(&program(TargetOs::MacOS), Errno::BUSY.returned()),
+            Errno::BUSY.returned()
+        );
     }
 }

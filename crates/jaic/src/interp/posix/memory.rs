@@ -9,6 +9,7 @@ use std::io;
 
 use super::native::NativePosix;
 use super::{Libraries, PosixAbi};
+use crate::interp::errno::HostErrno;
 
 /// `MAP_SHARED`, `MAP_PRIVATE` and `MAP_FIXED`, the same everywhere.
 const SHARED_FLAGS: u64 = 0x1 | 0x2 | 0x10;
@@ -223,7 +224,7 @@ impl NativePosix {
                     return Some(if code == 0 {
                         0
                     } else {
-                        libraries.to_target(code as u64)
+                        u64::from(libraries.to_target(HostErrno(code as u32)).0)
                     });
                 }
                 MemoryFn::Lock => i64::from(host_mlock(address, length)),
@@ -234,7 +235,7 @@ impl NativePosix {
         Some(if result == -1 {
             let code = io::Error::last_os_error().raw_os_error().unwrap_or(5);
 
-            self.fail(libraries, code as u64)
+            self.fail(libraries, HostErrno(code as u32))
         } else {
             result as u64
         })

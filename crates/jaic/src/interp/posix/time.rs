@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::native::NativePosix;
 use super::{CLOCKS, CLOSEST, Libraries};
-use crate::interp::errno::EINVAL;
+use crate::interp::errno::Errno;
 use crate::interp::sandbox::guest::write_uint;
 
 impl Libraries {
@@ -77,7 +77,7 @@ impl NativePosix {
         Some(match fun {
             TimeFn::ClockGettime | TimeFn::ClockGetres => {
                 let Some(clock) = libraries.host_clock(arg(0)) else {
-                    return Some(self.fail(libraries, libraries.host.errno(EINVAL)));
+                    return Some(self.fail(libraries, libraries.host_errno(Errno::INVAL)));
                 };
                 let time = if fun == TimeFn::ClockGettime {
                     read_clock(clock)
@@ -89,7 +89,7 @@ impl NativePosix {
                     (status == 0).then_some(time)
                 };
                 let Some([seconds, nanos]) = time else {
-                    return Some(self.fail(libraries, libraries.host.errno(EINVAL)));
+                    return Some(self.fail(libraries, libraries.host_errno(Errno::INVAL)));
                 };
 
                 if arg(1) != 0 {

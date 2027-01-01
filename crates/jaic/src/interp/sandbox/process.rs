@@ -1,6 +1,6 @@
 //! Output, exiting, and process-level procedures.
 
-use super::{EINVAL, EPERM, Host, LibcFn, SandboxHost, read_bytes};
+use super::{Errno, Host, LibcFn, SandboxHost, read_bytes};
 
 impl SandboxHost {
     /// Program output, exiting, and the process-level procedures a sandboxed run answers with
@@ -45,7 +45,7 @@ impl SandboxHost {
             LibcFn::Sysconf => match (self.darwin_files, arg(0) as i32) {
                 (true, 57 | 58) | (false, 83 | 84) => 1,
                 (true, 29) | (false, 30) => super::virtual_memory::page_size(),
-                _ => self.set_errno(EINVAL),
+                _ => self.set_errno(Errno::INVAL),
             },
             LibcFn::Getpid => 1,
             // Secure random bytes, at most 256 per call like the C function. Elsewhere (the
@@ -59,7 +59,7 @@ impl SandboxHost {
                     super::write_bytes(arg(0), &bytes);
                     0
                 }
-                None => self.set_errno(EINVAL),
+                None => self.set_errno(Errno::INVAL),
             },
             // Nothing a sandboxed program runs may start another process. It fails as a
             // refused call does, so code with a fallback (a build stamping its version from
@@ -73,14 +73,14 @@ impl SandboxHost {
             | LibcFn::Execve
             | LibcFn::Execvp => {
                 self.effects.process += 1;
-                self.set_errno(EPERM)
+                self.set_errno(Errno::PERM)
             }
             LibcFn::PosixSpawn | LibcFn::PosixSpawnp => {
                 self.effects.process += 1;
-                EPERM
+                u64::from(Errno::PERM.0)
             }
             // Nor share memory with one (the memory debugger's visualizer channel).
-            LibcFn::ShmOpen | LibcFn::ShmUnlink => self.set_errno(EPERM),
+            LibcFn::ShmOpen | LibcFn::ShmUnlink => self.set_errno(Errno::PERM),
             _ => return None,
         }))
     }

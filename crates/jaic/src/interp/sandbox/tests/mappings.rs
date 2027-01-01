@@ -2,6 +2,7 @@
 //! reservations (`VirtualAlloc`, `VirtualProtect` and `VirtualFree`). Each reserves real host
 //! address space (`interp::host_pages`).
 use super::*;
+use crate::interp::errno::Errno;
 
 /// A 32-bit Linux program's `mmap` links to `mmap64` (64-bit file offsets); the sandbox answers both.
 #[test]
@@ -49,7 +50,7 @@ fn unmapping_part_of_a_mapping_keeps_the_rest() {
     assert_eq!(byte(at), 7);
     assert_eq!(byte(at + 2 * page), 9);
     assert_eq!(call(&mut h, "mprotect", &[at + page, page, 1]), u64::MAX);
-    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(errno(&h), Errno::INVAL.0);
     assert_eq!(call(&mut h, "mprotect", &[at + 2 * page, page, 1]), 0);
     assert_eq!(call(&mut h, "munmap", &[at, page]), 0);
     assert_eq!(call(&mut h, "munmap", &[at + 2 * page, page]), 0);

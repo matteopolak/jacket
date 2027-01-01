@@ -8,14 +8,10 @@
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 
-use super::{EAGAIN, EBADF, EINVAL, LibcFn, SandboxHost, read_bytes, write_bytes, write_u32};
+use super::{LibcFn, SandboxHost, read_bytes, write_bytes, write_u32};
+use crate::interp::errno::Errno;
 use crate::interp::files::{Fd, Files};
 
-const ENOTSOCK: u64 = 88;
-const ENOTCONN: u64 = 107;
-const EPIPE: u64 = 32;
-const ECONNRESET: u64 = 104;
-const EIO: u64 = 5;
 const MSG_PEEK: u64 = 0x2;
 const MSG_WAITALL: u64 = 0x100;
 
@@ -71,7 +67,7 @@ impl SandboxHost {
             LibcFn::Accept => {
                 let accepted = match self.sockets.get(&fd) {
                     Some(Socket::Listener(listener)) => listener.accept(),
-                    Some(Socket::Stream(_)) => return Some(self.set_errno(EINVAL)),
+                    Some(Socket::Stream(_)) => return Some(self.set_errno(Errno::INVAL)),
                     None => return Some(self.set_errno(self.not_a_socket(fd))),
                 };
 
@@ -95,13 +91,13 @@ impl SandboxHost {
                 let flags = arg(3) as u32 as u64;
 
                 if flags & !(MSG_PEEK | MSG_WAITALL) != 0 {
-                    return Some(self.set_errno(EINVAL));
+                    return Some(self.set_errno(Errno::INVAL));
                 }
 
                 let count = arg(2) as usize;
                 let stream = match self.sockets.get_mut(&fd) {
                     Some(Socket::Stream(stream)) => stream,
-                    Some(Socket::Listener(_)) => return Some(self.set_errno(ENOTCONN)),
+                    Some(Socket::Listener(_)) => return Some(self.set_errno(Errno::NOTCONN)),
                     None => return Some(self.set_errno(self.not_a_socket(fd))),
                 };
                 let mut buffer = vec![0u8; count];
@@ -123,13 +119,13 @@ impl SandboxHost {
             }
             LibcFn::Send => {
                 if arg(3) as u32 != 0 {
-                    return Some(self.set_errno(EINVAL));
+                    return Some(self.set_errno(Errno::INVAL));
                 }
 
                 let bytes = read_bytes(arg(1), arg(2) as usize);
                 let stream = match self.sockets.get_mut(&fd) {
                     Some(Socket::Stream(stream)) => stream,
-                    Some(Socket::Listener(_)) => return Some(self.set_errno(ENOTCONN)),
+                    Some(Socket::Listener(_)) => return Some(self.set_errno(Errno::NOTCONN)),
                     None => return Some(self.set_errno(self.not_a_socket(fd))),
                 };
 
@@ -144,7 +140,7 @@ impl SandboxHost {
                     0 => Shutdown::Read,
                     1 => Shutdown::Write,
                     2 => Shutdown::Both,
-                    _ => return Some(self.set_errno(EINVAL)),
+                    _ => return Some(self.set_errno(Errno::INVAL)),
                 };
 
                 match self.sockets.get(&fd) {
@@ -152,7 +148,7 @@ impl SandboxHost {
                         Ok(()) => 0,
                         Err(error) => self.set_errno(errno_of(&error)),
                     },
-                    Some(Socket::Listener(_)) => self.set_errno(ENOTCONN),
+                    Some(Socket::Listener(_)) => self.set_errno(Errno::NOTCONN),
                     None => self.set_errno(self.not_a_socket(fd)),
                 }
             }
@@ -161,11 +157,11 @@ impl SandboxHost {
     }
 
     /// `ENOTSOCK` for an open file, `EBADF` for a number that is nothing.
-    fn not_a_socket(&self, fd: i64) -> u64 {
+    fn not_a_socket(&self, fd: i64) -> Errno {
         if self.files.is_open(Fd(fd as i32)) || (0..3).contains(&fd) {
-            ENOTSOCK
+            Errno::NOTSOCK
         } else {
-            EBADF
+            Errno::BADF
         }
     }
 }
@@ -188,17 +184,17 @@ fn read_all(stream: &mut TcpStream, buffer: &mut [u8]) -> std::io::Result<usize>
 }
 
 /// The Linux `errno` for an I/O error.
-fn errno_of(error: &std::io::Error) -> u64 {
+fn errno_of(error: &std::io::Error) -> Errno {
     use std::io::ErrorKind::{
         BrokenPipe, ConnectionAborted, ConnectionReset, InvalidInput, NotConnected, WouldBlock,
     };
 
     match error.kind() {
-        BrokenPipe => EPIPE,
-        ConnectionReset | ConnectionAborted => ECONNRESET,
-        NotConnected => ENOTCONN,
-        WouldBlock => EAGAIN,
-        InvalidInput => EINVAL,
-        _ => EIO,
+        BrokenPipe => Errno::PIPE,
+        ConnectionReset | ConnectionAborted => Errno::CONNRESET,
+        NotConnected => Errno::NOTCONN,
+        WouldBlock => Errno::AGAIN,
+        InvalidInput => Errno::INVAL,
+        _ => Errno::IO,
     }
 }

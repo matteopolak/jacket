@@ -35,6 +35,7 @@ use super::{
     suspended,
 };
 use crate::fxhash::HashSet;
+use crate::interp::errno::Errno;
 use crate::interp::word_or_zero;
 use crate::macros::raw_enum;
 
@@ -70,7 +71,6 @@ raw_enum! {
     }
 }
 
-use super::errno::{EBUSY, EINVAL, ETIMEDOUT_LINUX as ETIMEDOUT};
 
 /// Polls (see `inline_poll`) after which a running thread lets the others run.
 const POLLS_BEFORE_SWITCH: u64 = 1_000;
@@ -439,9 +439,9 @@ impl Interp {
                     }
                     Some(_) => {
                         self.inline_poll();
-                        Ok(EBUSY)
+                        Ok(Errno::BUSY.returned())
                     }
-                    None => Ok(EINVAL),
+                    None => Ok(Errno::INVAL.returned()),
                 }
             }
             ThreadFn::Detach => {
@@ -452,7 +452,7 @@ impl Interp {
                         sched.release_handle(id);
                         0
                     }
-                    None => EINVAL,
+                    None => Errno::INVAL.returned(),
                 })
             }
             ThreadFn::SelfId => {
@@ -478,7 +478,7 @@ impl Interp {
                     Ok(0)
                 } else {
                     self.inline_poll();
-                    Ok(EBUSY)
+                    Ok(Errno::BUSY.returned())
                 }
             }
             ThreadFn::MutexUnlock => Ok(match self.inline_unlock(arg(0)) {
@@ -557,14 +557,14 @@ impl Interp {
         let me = sched.current;
 
         if sched.resolve_joinable(handle).is_none_or(|id| id == me) {
-            return Ok(EINVAL);
+            return Ok(Errno::INVAL.returned());
         }
 
         self.wait_until(Wait::Join(handle), None)?;
         // Another joiner or a detach may have taken the thread while this one waited.
         let sched = self.isched();
         let Some(id) = sched.resolve_joinable(handle) else {
-            return Ok(EINVAL);
+            return Ok(Errno::INVAL.returned());
         };
         let value = sched.threads[id].result;
 
@@ -592,7 +592,12 @@ impl Interp {
     /// Release one level of the mutex; `Err(EPERM)` when the caller does not hold it.
     fn inline_unlock(&mut self, addr: u64) -> Result<(), u64> {
         let me = self.isched().current;
-        self.isched().mutexes.unlock(addr, me).map(|_| ())
+
+        self.isched()
+            .mutexes
+            .unlock(addr, me)
+            .map(|_| ())
+            .map_err(Errno::returned)
     }
 
     fn inline_cond_wait(&mut self, cond: u64, mutex: u64, deadline: Option<u64>) -> Res<u64> {
@@ -641,7 +646,7 @@ impl Interp {
         }
 
         Ok(if timed_out {
-            ETIMEDOUT
+            Errno::TIMEDOUT.returned()
         } else {
             0
         })

@@ -1,6 +1,7 @@
 //! A macOS or Linux host answering compile-time code of another POSIX OS (`interp/posix`).
 use std::time::Duration;
 
+use crate::interp::errno::Errno;
 use crate::interp::foreign::reach::other_posix_library;
 use crate::interp::rets::Rets;
 use crate::interp::sandbox;
@@ -64,11 +65,11 @@ impl Interp {
     }
 
     /// Set the program's `errno` to Linux's error `code`, in the numbers of `target`.
-    pub(in crate::interp) fn set_program_errno(&mut self, target: posix::PosixAbi, code: u64) {
+    pub(in crate::interp) fn set_program_errno(&mut self, target: posix::PosixAbi, code: Errno) {
         let Some(libraries) = host_libraries(target) else {
             return;
         };
-        let host = libraries.host.errno(code);
+        let host = libraries.host_errno(code);
         let window = self.window.clone();
 
         sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
@@ -76,9 +77,7 @@ impl Interp {
             self.foreign_host
                 .posix
                 .host_errno(libraries, window.as_ref());
-            self.foreign_host
-                .posix
-                .set_from_host_errno(libraries, host as u32);
+            self.foreign_host.posix.set_from_host_errno(libraries, host);
         });
     }
 
