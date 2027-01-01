@@ -218,11 +218,18 @@ const CHUNK: usize = 16 * 1024;
 
 /// Reads at most `count` bytes of `fd` into the program's memory at `out`.
 fn read_to<W: World>(world: &mut W, fd: Fd, out: u64, count: u64) -> super::Result<u64> {
-    let mut chunk = [0u8; CHUNK];
+    // No larger than the read asks for: a program reads a few bytes far more often than many.
+    let (mut small, mut large) = ([0u8; 256], Vec::new());
+    let chunk: &mut [u8] = if count <= small.len() as u64 {
+        &mut small[..count as usize]
+    } else {
+        large.resize(count.min(CHUNK as u64) as usize, 0);
+        &mut large
+    };
     let mut done = 0;
 
     loop {
-        let want = CHUNK.min((count - done) as usize);
+        let want = chunk.len().min((count - done) as usize);
         let got = world.files().read(fd, &mut chunk[..want])?;
 
         write_bytes(out + done, &chunk[..got]);
