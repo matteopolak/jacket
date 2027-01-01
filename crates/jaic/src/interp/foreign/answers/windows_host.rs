@@ -166,7 +166,7 @@ impl HostState {
         const FIXED: u64 = 0x10;
         const SHARED: u64 = 0x01;
 
-        if length == 0 || flags & FIXED != 0 {
+        if flags & FIXED != 0 {
             return None;
         }
 
@@ -380,6 +380,7 @@ impl HostState {
 
                 0
             }
+            HostCall::Map if arg(1) == 0 => return self.fail(abi, window, Errno::INVAL),
             HostCall::Map => match self.map(abi, std::array::from_fn(arg))? {
                 0 => return self.fail(abi, window, Errno::NOMEM),
                 at => at,

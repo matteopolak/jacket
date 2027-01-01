@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- Compile-time `mmap` of no bytes on Windows fails with `EINVAL` instead of stopping the build.
 - A cross-target `#run` reads the right `errno` after its first failed call.
 - The editor's compile-time processes get arguments that are not UTF-8 unchanged.
 - `pipe2` in the editor keeps `O_NONBLOCK`, so reading an empty pipe no longer blocks.
