@@ -14,6 +14,8 @@ What the fields of a syntax node hold where no public source says. These are `ja
 
 - A node's range leaves out the parentheses written around it. The expression around it covers them, so `(a + 2) * (a - 3)` runs from the first `(` to the last `)`, and its operands are `a + 2` and `a - 3`.
 - A statement's range leaves out its `;`, for every kind of statement.
+- An enum member's declaration runs from its name to the end of its value.
+- A `name = value` member of a struct literal runs from the name to the end of the value.
 - An enum node starts at the word `enum`, as a struct node starts at `struct`, and ends after its `}`. Notes written after it are outside the range.
 - The block of an `#if` branch runs from its `{` to after its `}`. A branch written without braces has a block with the range of its one statement.
 - A procedure with a `$$` parameter is reported as polymorphic (`Code_Procedure_Header.procedure_flags`), like one with a `$` parameter.
