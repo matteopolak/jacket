@@ -16,6 +16,8 @@
 //! Between two items of a file, `mod`, `impl`, `trait` or `extern` block, a blank line goes in
 //! when either is multi-line (attributes count) or one is an import (`use`, `extern crate`,
 //! `mod name;`) and the other is not. Two imports in a row are left to rustfmt's import grouping.
+//! Two associated constants, or two associated types, of an `impl` block get none: rustfmt keeps
+//! them together.
 //!
 //! Statements inside macro invocations are token trees and are left alone.
 
@@ -72,6 +74,10 @@ enum Kind {
     Flow,
     Tail,
     Import,
+    /// An associated constant of an `impl` block.
+    Const,
+    /// An associated type of an `impl` block.
+    Type,
     Other,
 }
 
@@ -220,9 +226,11 @@ impl Pass<'_> {
         for pair in nodes.windows(2) {
             let (prev, next) = (&pair[0], &pair[1]);
 
-            let imports = prev.kind == Kind::Import && next.kind == Kind::Import;
+            // Runs that rustfmt lays out itself.
+            let grouped = prev.kind == next.kind
+                && matches!(prev.kind, Kind::Import | Kind::Const | Kind::Type);
 
-            if !imports
+            if !grouped
                 && (prev.multi
                     || next.multi
                     || (prev.kind == Kind::Import) != (next.kind == Kind::Import))
@@ -290,9 +298,15 @@ enum ItemRef<'a> {
 }
 
 fn node_of_member(item: ItemRef<'_>, span: Span) -> Node {
+    let kind = match item {
+        ItemRef::Impl(ImplItem::Const(_)) => Kind::Const,
+        ItemRef::Impl(ImplItem::Type(_)) => Kind::Type,
+        _ => Kind::Other,
+    };
+
     match plain_head(item) {
-        Some(head) => Node::with_head(Kind::Other, true, span, head),
-        None => Node::new(Kind::Other, true, span),
+        Some(head) => Node::with_head(kind, true, span, head),
+        None => Node::new(kind, true, span),
     }
 }
 

@@ -282,3 +282,21 @@ fn text_without_a_final_newline_round_trips() {
         "fn f() {\n    a();\n\n    if x {\n        b();\n    }\n}",
     );
 }
+
+/// rustfmt's `reorder_impl_items` takes these blank lines out, so adding one would leave no
+/// spelling that both checks accept.
+#[test]
+fn associated_constants_and_types_of_an_impl_stay_together() {
+    unchanged(
+        "impl S {\n    type X = [u8;\n        1];\n    type Y = u8;\n\n    const A: S = S {\n        a: true,\n    };\n    /// Doc.\n    const B: S = S {\n        a: false,\n    };\n}\n",
+    );
+}
+
+/// rustfmt keeps the blank lines of a trait's items, so they are still wanted there.
+#[test]
+fn multi_line_constants_of_a_trait_are_set_apart() {
+    check(
+        "trait T {\n    const A: [u8; 2] = [\n        0,\n    ];\n    const B: u8 = 0;\n}\n",
+        "trait T {\n    const A: [u8; 2] = [\n        0,\n    ];\n\n    const B: u8 = 0;\n}\n",
+    );
+}
