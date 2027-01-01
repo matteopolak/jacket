@@ -39,11 +39,7 @@ fn hover_shows_the_declared_type() {
             .expect("hover");
         let text = &hover.contents.value;
 
-        assert!(
-            text.contains(&format!("$T/{r}")) || text.contains("Has_Position"),
-            "{r}: {text}"
-        );
-        assert!(!text.starts_with("thing: Ship"), "{r}: {text}");
+        assert_eq!(text, &format!("thing: $T/{r}"));
     }
 }
 

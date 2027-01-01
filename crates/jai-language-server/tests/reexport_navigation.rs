@@ -29,5 +29,8 @@ fn names_a_module_reexports_resolve_through_it() {
     );
     let hover = s.hover(&uri, at(source, "succ(1)")).unwrap().unwrap();
 
-    assert!(format!("{hover:?}").contains("succ"), "{hover:?}");
+    assert_eq!(
+        hover.contents.value,
+        "#scope_export succ :: (x: int) -> int\n\nAdds one."
+    );
 }

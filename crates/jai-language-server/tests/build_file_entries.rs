@@ -64,7 +64,9 @@ fn check_via(
         .definition(&uri, at(&text, "helper(21)"))
         .unwrap_or_else(|e| panic!("{name}: {e:?}"));
 
-    assert!(format!("{def:?}").contains("main.jai"), "{name}: {def:?}");
+    assert_eq!(def.len(), 1, "{name}: {def:?}");
+    assert_eq!(def[0].uri, uri.as_str(), "{name}");
+    assert_eq!(def[0].range.start, at(&text, "helper ::"), "{name}");
 }
 
 #[test]

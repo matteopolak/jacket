@@ -117,7 +117,7 @@ fn an_untrusted_workspace_starts_nothing() {
     std::fs::write(dir.join("main.jai"), &text).unwrap();
     s.set_trusted(false);
     s.open(uri.clone(), 1, text).unwrap();
-    assert!(!run_hints(&s, &uri, 10).contains(&"= \"hi\"".to_string()));
+    assert_eq!(run_hints(&s, &uri, 10), Vec::<String>::new());
     assert!(!marker.exists());
 }
 

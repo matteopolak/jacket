@@ -87,7 +87,7 @@ fn root_prelude_preserves_diagnostics_hover_and_definition() {
     let status = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "root_prelude_preserves_diagnostics_hover_and_definition",
+            "prelude_entry::root_prelude_preserves_diagnostics_hover_and_definition",
             "--nocapture",
         ])
         .env("JAIC_PRELUDE_TEST_CHILD", "1")

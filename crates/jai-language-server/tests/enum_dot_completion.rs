@@ -149,6 +149,14 @@ fn a_struct_literal_field() {
         0,
         &SHAPES,
     );
+    // The literal itself: the marker above is first in the call to `paint`.
+    check(
+        "color = .RED, shape = .ROUND",
+        "color = .RED, shape = .",
+        "color = .RED, shape = .",
+        0,
+        &SHAPES,
+    );
 }
 
 /// Only the members that start with the typed letters are offered, none of them left from before

@@ -202,7 +202,10 @@ fn hover_and_definition_work_on_a_scope_handed_on_by_another_macro() {
     let found = session.definition(&uri, at(&text, "depth;")).unwrap();
 
     assert_eq!(found.len(), 1, "{found:?}");
-    assert!(session.hover(&uri, at(&text, "depth;")).unwrap().is_some());
+    assert_eq!(found[0].range.start, at(&text, "depth := 7"), "{found:?}");
+    let hover = session.hover(&uri, at(&text, "depth;")).unwrap().unwrap();
+
+    assert_eq!(hover.contents.value, "depth: s64");
 }
 
 #[test]
@@ -262,17 +265,23 @@ demo :: () {\n    depth := 7;\n    read_depth(#scope_current);\n}\n",
 
     let mut session = test_support::lsp::workspace_session(&link);
     let (uri, _) = test_support::lsp::open_from_disk(&mut session, &link, "part.jai");
-    let labels: Vec<String> = session
-        .completion(&uri, position)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
+    let list = session.completion(&uri, position).unwrap();
 
-    assert!(labels.contains(&"depth".to_string()), "{labels:?}");
-    assert!(session.hover(&uri, position).unwrap().is_some());
-    assert_eq!(session.definition(&uri, position).unwrap().len(), 1);
+    assert!(list.is_incomplete, "the list is not cut short");
+    let labels: Vec<String> = list.items.into_iter().map(|i| i.label).collect();
+
+    assert_eq!(
+        labels.first().map(String::as_str),
+        Some("depth"),
+        "{labels:?}"
+    );
+    let hover = session.hover(&uri, position).unwrap().unwrap();
+
+    assert_eq!(hover.contents.value, "depth: s64");
+    let found = session.definition(&uri, position).unwrap();
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].range.start, at(&loaded, "depth := 7"), "{found:?}");
 }
 
 #[test]

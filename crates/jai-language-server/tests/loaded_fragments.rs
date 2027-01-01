@@ -56,7 +56,7 @@ fn fragment_sees_its_loaders_struct_constant_and_imports() {
         .contents
         .value;
 
-    assert!(hover.contains('7'), "{hover}");
+    assert_eq!(hover, "#scope_export LIMIT : s64 : 7");
 }
 
 #[test]
