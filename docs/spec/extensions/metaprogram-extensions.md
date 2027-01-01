@@ -19,6 +19,7 @@ What the fields of a syntax node hold where no public source says. These are `ja
 - A procedure with a `$$` parameter is reported as polymorphic (`Code_Procedure_Header.procedure_flags`), like one with a `$` parameter.
 - The type node of a variadic parameter, as in `values: ..int`, starts at the `..`.
 - A literal has the type it ends up with where it is used: `x := 9.5` and the default of `by := 9.5` give `float32`, and a constant with no other type gives `float64`.
+- The block of every statement that holds one, `defer` and `push_context` included, has that statement in `owning_statement`. A struct's block has `belongs_to_struct` instead, and a null `owning_statement`.
 
 ## Empty code and blocks
 

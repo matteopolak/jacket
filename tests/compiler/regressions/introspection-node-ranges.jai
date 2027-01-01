@@ -28,6 +28,8 @@ main :: () {
     y = count(1, 2);
     half := 9.5;
     scale();
+    c := context;
+    push_context c { y = 10; }
     if !y return;
     #if true { y = 6; }
     #if true y = 7; else { y = 8; }
@@ -39,6 +41,44 @@ JAI
 
 // The text of `node`, cut out of SOURCE by its lines and columns: both count from 1, columns count
 // bytes, and the end column is one past the last byte.
+// Every block a statement holds names it; a struct's block names its struct instead.
+check_owners :: (program: Program, body: Typechecked(Code_Procedure_Body)) {
+    owned :: (block: *Code_Block, by: *Code_Node) {
+        assert(block.owning_statement == by, "a block of a % does not name it", by.kind);
+    }
+
+    checked: [..] Code_Node.Kind;
+
+    for body.subexpressions {
+        if it.kind == {
+            case .IF;
+                owned((cast(*Code_If) it).then_block, it);
+            case .WHILE;
+                owned((cast(*Code_While) it).block, it);
+            case .FOR;
+                owned((cast(*Code_For) it).block, it);
+            case .DEFER;
+                owned((cast(*Code_Defer) it).block, it);
+            case .PUSH_CONTEXT;
+                owned((cast(*Code_Push_Context) it).block, it);
+            case;
+                continue;
+        }
+
+        array_add_if_unique(*checked, it.kind);
+    }
+
+    assert(checked.count == 5, "% kinds of statement with a block were seen", checked.count);
+    assert(program.structs.count > 0, "no struct was reported");
+
+    for program.structs {
+        block := it.expression.block;
+
+        assert(block.belongs_to_struct == it.expression, "a struct's block does not name it");
+        assert(!block.owning_statement, "a struct's block has an owning statement");
+    }
+}
+
 check_statements :: (body: Typechecked(Code_Procedure_Body)) {
     wanted := string.[
         "using v", "y += 1", "#insert \"y = 3;\"", "if y y = 5", "while y > 100 y -= 1", "for 0..1 y += it",
@@ -104,6 +144,8 @@ check :: () {
     }
 
     assert(found == 2, "% of the two operators are written as expected", found);
+
+    check_owners(program, body);
 
     // A statement leaves out its `;`.
     check_statements(body);

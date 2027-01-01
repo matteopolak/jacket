@@ -282,9 +282,11 @@ impl Exporter<'_> {
     fn add(&mut self, rec: Record) -> i64 {
         let serial = NODE_NAMES.with(|names| names.serial);
         // The blocks that are this node's body (`Code_Block.owning_statement`). Their records
-        // were made first, so they learn their owner now.
+        // were made first, so they learn their owner now. A struct's block says
+        // `belongs_to_struct` instead.
+        let holds = rec.tag != RecordTag::CodeStruct;
         let bodies = ["block", "then_block", "else_block"].map(|name| match rec.field(name) {
-            Some(FieldRef::Ref(body)) => body,
+            Some(FieldRef::Ref(body)) if holds => body,
             _ => 0,
         });
         let id = self.r.add_numbered(rec, serial);
