@@ -100,7 +100,8 @@ JAI
 
                 for typechecked.procedure_bodies {
                     body := it.expression;
-                    if body.header.name != "work" continue;
+                    // A modified body is delivered again (docs/spec/compile-time/messages.md).
+                    if body.header.name != "work" || body.body_flags & .ALREADY_MODIFIED continue;
 
                     statements: [..] *Code_Node;
 

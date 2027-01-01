@@ -101,6 +101,7 @@ impl Compiler {
     /// code that uses it.
     pub fn relower_modified(&mut self) -> Result<()> {
         for p in std::mem::take(&mut self.meta.export.relower) {
+            self.meta.export.report_again(p);
             self.lower_body(p)?;
         }
 
