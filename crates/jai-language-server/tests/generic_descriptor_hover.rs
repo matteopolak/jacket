@@ -1,44 +1,28 @@
 //! Making the runtime descriptor of a generic struct declares nothing for the editor: its
 //! parameters read the same after an edit as in a fresh session.
-use jai_language_server::{Position, Session, TextChange};
-use test_support::lsp::{session, uri};
+use test_support::lsp::server::{Doc, Server, Setup};
 
-fn parameter_hover(session: &Session) -> String {
-    let at = Position {
-        line: 1,
-        character: 14,
-    };
+fn program(q: u32) -> String {
+    format!(
+        "#import \"Basic\";\nBox :: struct(Item: Type) {{ slot: Item; }}\nmain :: () {{\n    a := type_info(Box(u8)).polymorph_source_struct;\n    q := {q};\n}}\n"
+    )
+}
 
-    session
-        .hover(&uri(), at)
-        .unwrap()
-        .expect("a hover on the parameter")
-        .contents
-        .value
+fn parameter_hover(server: &mut Server, doc: &Doc) -> String {
+    server.hover(doc, "struct(|Item").text
 }
 
 #[test]
 fn a_generic_parameter_hovers_alike_after_an_edit_beside_type_info() {
-    let program = |n: u32| {
-        format!(
-            "#import \"Basic\";\nBox :: struct(Item: Type) {{ slot: Item; }}\nmain :: () {{\n    a := type_info(Box(u8)).polymorph_source_struct;\n    q := {n};\n}}\n"
-        )
-    };
-    let mut edited = session();
+    let (mut edited, mut doc) = Setup::stdlib().open(&program(1));
+    let _ = parameter_hover(&mut edited, &doc);
 
-    edited.open(uri(), 1, program(1)).unwrap();
-    let _ = parameter_hover(&edited);
-    let whole = TextChange {
-        range: None,
-        range_length: None,
-        text: program(2),
-    };
+    edited.replace(&mut doc, &program(2));
 
-    edited.change(&uri(), 2, &[whole]).unwrap();
+    let (mut fresh, fresh_doc) = Setup::stdlib().open(&program(2));
 
-    let mut fresh = session();
-
-    fresh.open(uri(), 1, program(2)).unwrap();
-
-    assert_eq!(parameter_hover(&edited), parameter_hover(&fresh));
+    assert_eq!(
+        parameter_hover(&mut edited, &doc),
+        parameter_hover(&mut fresh, &fresh_doc)
+    );
 }

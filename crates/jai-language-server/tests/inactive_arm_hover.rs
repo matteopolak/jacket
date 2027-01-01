@@ -1,8 +1,8 @@
 //! A name used only in an `#if` arm the target skips is described the same however often, and
 //! after whatever else, it is asked about.
-use jai_language_server::{Limits, Position, Session};
+use jai_language_server::Position;
 use jaic::target::TargetOs;
-use test_support::lsp::{file_uri, modules_environment, uri};
+use test_support::lsp::server::{Doc, Server, Setup};
 
 const SOURCE: &str = r#"#import "Basic";
 
@@ -20,7 +20,7 @@ main :: () {
 "#;
 
 /// The hover at the start of every identifier, in order.
-fn hovers(s: &Session) -> Vec<(String, Option<String>)> {
+fn hovers(server: &mut Server, main: &Doc) -> Vec<(String, Option<String>)> {
     let mut out = Vec::new();
 
     for (line, text) in SOURCE.lines().enumerate() {
@@ -44,10 +44,10 @@ fn hovers(s: &Session) -> Vec<(String, Option<String>)> {
                         line: line as u32,
                         character: start as u32,
                     };
-                    let hover = s.hover(&uri(), at).ok().flatten();
+                    let hover = server.try_hover(main, at);
 
-                    s.definition(&uri(), at).unwrap();
-                    out.push((name.to_owned(), hover.map(|h| h.contents.value)));
+                    server.definition(main, at);
+                    out.push((name.to_owned(), hover.map(|h| h.text)));
                 }
                 _ => {}
             }
@@ -61,22 +61,16 @@ fn hovers(s: &Session) -> Vec<(String, Option<String>)> {
 fn an_alias_in_a_skipped_arm_is_described_the_same_each_time() {
     // Linux skips the `.MACOS` arms; asking about the call's name looks the callee up, which
     // must not bind the alias before the hover on it is asked for.
-    let mut s = Session::new(
-        Limits::default(),
-        modules_environment(Some(TargetOs::Linux)),
-    );
+    let mut server = Setup::modules(TargetOs::Linux)
+        .without_auto_import()
+        .start();
 
-    s.open(
-        file_uri("/lsp-test/jacket.toml"),
-        1,
-        "[project]\nentry = [\"main.jai\"]\n".into(),
-    )
-    .unwrap();
-    s.set_auto_import(false);
-    s.open(uri(), 1, SOURCE.into()).unwrap();
-    let _ = s.diagnostics(&uri());
+    server.open("jacket.toml", "[project]\nentry = [\"main.jai\"]\n");
 
-    let first = hovers(&s);
+    let main = server.open("main.jai", SOURCE);
+    let _ = server.diagnostics(&main);
+
+    let first = hovers(&mut server, &main);
     let alias: Vec<_> = first.iter().filter(|(name, _)| name == "I").collect();
 
     assert_eq!(alias.len(), 2);
@@ -87,5 +81,9 @@ fn an_alias_in_a_skipped_arm_is_described_the_same_each_time() {
         assert!(hover.starts_with("I :: #import \"Input\""), "{hover}");
     }
 
-    assert_eq!(hovers(&s), first, "a second pass over the same text");
+    assert_eq!(
+        hovers(&mut server, &main),
+        first,
+        "a second pass over the same text"
+    );
 }

@@ -1,8 +1,7 @@
 //! A procedure's parameter hovers and goes to its own declaration inside the procedure, whether
 //! or not a `#bake_arguments` copy of the body (which binds the parameter as a constant) was
 //! checked before or after the procedure itself.
-use jai_language_server::Session;
-use test_support::lsp::{at, at_offset, session, uri};
+use test_support::lsp::server::{Expect::*, Setup};
 
 const BAKE_AFTER: &str = "weighted :: (a: int, b: int) -> int {
     return a * 10 + b;
@@ -21,29 +20,18 @@ weighted :: (a: int, b: int) -> int {
 main :: () { x := weighted_a(2); }
 ";
 
-fn open(defer: bool, program: &str) -> Session {
-    let mut s = session();
-
-    s.defer_library_bodies(defer);
-    s.open(uri(), 1, program.into()).unwrap();
-    s
-}
-
+/// The parameter in the body of `weighted`, with library bodies deferred and checked.
 fn check(program: &str) {
-    for defer in [false, true] {
-        check_in(&open(defer, program), program);
+    for setup in [Setup::stdlib().check_library_bodies(), Setup::stdlib()] {
+        let (mut server, main) = setup.open(program);
+
+        server.hover(&main, "a * 10").check(&[Is("a: s64")]);
+
+        let found = server.definition(&main, "a * 10");
+        let starts: Vec<_> = found.iter().map(|range| range.start).collect();
+
+        assert_eq!(starts, [main.position("a: int")], "{program}");
     }
-}
-
-fn check_in(s: &Session, program: &str) {
-    let use_site = at_offset(program, "a * 10", 0);
-    let hover = s.hover(&uri(), use_site).unwrap().expect("hover");
-
-    assert_eq!(hover.contents.value, "a: s64", "{hover:?}");
-    let defs = s.definition(&uri(), use_site).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(program, "a: int"), "{defs:?}");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! A struct instantiated with procedure arguments spells them by name in its hover, the same in
 //! every run.
-use test_support::lsp::{at, open, uri};
+use test_support::lsp::server::{Expect::*, Setup};
 
 const PROGRAM: &str = "Trait :: struct(type: Type, get: (a: type) -> int) {}
 
@@ -16,14 +16,9 @@ main :: () { t: Thing; x := t.get(t); }
 
 #[test]
 fn a_procedure_argument_shows_its_name() {
-    let s = open(PROGRAM);
-    let text = s
-        .hover(&uri(), at(PROGRAM, "_t: Trait"))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value;
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    assert!(text.contains("Trait(Thing, thing_get)"), "{text}");
-    assert!(!text.contains("proc#"), "{text}");
+    server
+        .hover(&main, "_t: Trait")
+        .check(&[Has("Trait(Thing, thing_get)"), Lacks("proc#")]);
 }

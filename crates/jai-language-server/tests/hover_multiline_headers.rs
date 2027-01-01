@@ -1,5 +1,5 @@
 //! A hover shows a whole declaration header, even one written over several lines, as one line.
-use test_support::lsp::{at, open, uri};
+use test_support::lsp::server::{Expect, Expect::*, Setup};
 
 const PROGRAM: &str = "copy :: (
     using source: Bits, // the bits to copy
@@ -25,35 +25,28 @@ main :: () {
 }
 ";
 
-fn hover(marker: &str) -> String {
-    let s = open(PROGRAM);
+#[track_caller]
+fn check(cursor: &str, expected: &[Expect]) {
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    s.hover(&uri(), at(PROGRAM, marker))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value
+    server.hover(&main, cursor).check(expected);
 }
 
 #[test]
 fn a_multi_line_procedure_header_shows_every_parameter() {
-    for marker in ["copy ::", "copy(b)"] {
-        let text = hover(marker);
-
-        assert!(
-            text.contains("copy :: (using source: Bits, extra: s64 = 0) -> Bits"),
-            "{text}"
-        );
-        assert!(
-            !text.contains("bits to copy") && !text.contains("return"),
-            "{text}"
+    for cursor in ["copy ::", "copy(b)"] {
+        check(
+            cursor,
+            &[
+                Has("copy :: (using source: Bits, extra: s64 = 0) -> Bits"),
+                Lacks("bits to copy"),
+                Lacks("return"),
+            ],
         );
     }
 }
 
 #[test]
 fn a_multi_line_polymorphic_struct_shows_every_parameter() {
-    let text = hover("Pair ::");
-
-    assert!(text.contains("Pair :: struct (A: Type, B: Type)"), "{text}");
+    check("Pair ::", &[Has("Pair :: struct (A: Type, B: Type)")]);
 }

@@ -2,9 +2,7 @@
 //! hover writes a value's struct type out as its fields under their `///` docs, a field's own
 //! hover reads its docs from the inserted text, diagnostics cut the argument short and an inlay
 //! hint names the polymorphic struct alone.
-use jai_language_server::DiagnosticCode;
-use jai_language_server::Range;
-use test_support::lsp::{at, open, position, uri};
+use test_support::lsp::server::{Expect, Expect::*, Setup};
 
 const PROGRAM: &str = "Row :: struct ($shape: string) { #insert shape; }
 
@@ -25,56 +23,48 @@ Spot :: struct {
 }
 ";
 
-fn hover(marker: &str) -> String {
-    let s = open(PROGRAM);
+#[track_caller]
+fn check(cursor: &str, expected: &[Expect]) {
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    s.hover(&uri(), at(PROGRAM, marker))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value
+    server.hover(&main, cursor).check(expected);
 }
 
 #[test]
 fn hover_shows_the_fields_under_their_docs() {
-    let text = hover("row: Row");
-    let fields = "row: Row {
-    /// users.id: bigint, not null
-    id: s64;
-    /// users.email: text, not null
-    email: string;
-}";
-
-    assert!(text.contains(fields), "{text}");
-    assert!(!text.contains("Row(\""), "{text}");
+    check(
+        "row: Row",
+        &[
+            Has(
+                "row: Row {\n    /// users.id: bigint, not null\n    id: s64;\n    /// users.email: text, not null\n    email: string;\n}",
+            ),
+            Lacks("Row(\""),
+        ],
+    );
 }
 
 #[test]
 fn a_field_use_shows_the_docs_written_in_the_inserted_text() {
-    let text = hover("id);");
-
-    assert!(text.contains("id: s64"), "{text}");
-    assert!(text.contains("users.id: bigint, not null"), "{text}");
+    check("id);", &[Has("id: s64"), Has("users.id: bigint, not null")]);
 }
 
 #[test]
 fn an_ordinary_struct_value_lists_its_fields() {
-    let text = hover("spot: Spot");
-
-    assert!(
-        text.contains("spot: Spot {\n    /// Across.\n    x: float32;\n    y: float32;\n}"),
-        "{text}"
+    check(
+        "spot: Spot",
+        &[Has(
+            "spot: Spot {\n    /// Across.\n    x: float32;\n    y: float32;\n}",
+        )],
     );
 }
 
 #[test]
 fn diagnostics_cut_the_argument_short() {
-    let s = open(PROGRAM);
-    let messages: Vec<String> = s
-        .diagnostics(&uri())
-        .unwrap()
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let messages: Vec<String> = server
+        .diagnostics(&main)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| d.message)
         .collect();
 
@@ -92,17 +82,13 @@ fn diagnostics_cut_the_argument_short() {
 
 #[test]
 fn an_inlay_hint_names_the_polymorphic_struct_alone() {
-    let s = open(PROGRAM);
-    let all = Range {
-        start: position(PROGRAM, 0),
-        end: position(PROGRAM, PROGRAM.len()),
-    };
-    let hints = s.inlay_hints(&uri(), all).unwrap();
-    let copy = at(PROGRAM, "copy :=");
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let hints = server.inlay_hints(&main);
+    let line = main.position("copy :=").line;
     let label = hints
         .iter()
-        .find(|h| h.position.line == copy.line)
-        .map(|h| h.label.clone());
+        .find(|(position, _)| position.line == line)
+        .map(|(_, label)| label.as_str());
 
-    assert_eq!(label.as_deref(), Some(": Row"), "{hints:?}");
+    assert_eq!(label, Some(": Row"), "{hints:?}");
 }

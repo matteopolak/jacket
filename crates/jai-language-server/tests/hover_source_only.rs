@@ -1,18 +1,12 @@
 //! A declaration quoted without type information is cut by what it writes, not by its layout.
-use jai_language_server::{DocumentUri, Limits, Position, Session};
+use test_support::lsp::server::Setup;
 
+/// The hover on a declaration of `big`, answered before anything was compiled, so it is the
+/// declaration as written.
 fn quoted(text: &str) -> String {
-    let uri = DocumentUri::parse("file:///lsp-test/main.jai").unwrap();
-    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
+    let (mut server, main) = Setup::lean().defer_compiles().open(text);
 
-    // No compile is made, so the answer is the declaration as written.
-    s.defer_compiles(true);
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    let at = Position {
-        line: 0,
-        character: 1,
-    };
-    s.hover(&uri, at).unwrap().expect("hover").contents.value
+    server.hover(&main, "b|ig ::").text
 }
 
 fn without_space(text: &str) -> String {
