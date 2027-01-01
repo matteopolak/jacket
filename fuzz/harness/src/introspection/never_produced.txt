@@ -1,0 +1,42 @@
+# What `contract-records.jai` declares and no program here makes `jaic` produce: a record type,
+# or `Record.field`, and the reason. The coverage test fails for anything missing from this list,
+# and for an entry that is produced after all.
+#
+# Where the reason says what jaic writes in its place, the record or field is a gap in jaic.
+
+# The contract lists these under "Nodes the compiler does not produce yet".
+Code_Placeholder jaic never makes this record; an unknown directive is a plain Code_Node of kind PLACEHOLDER
+Code_Directive_Context_Type jaic never makes this record
+Code_Directive_Library jaic never makes this record; `x :: #library` is a declaration of a plain node
+Code_Directive_Poke_Name jaic never makes this record
+Code_Directive_Wildcard jaic never makes this record
+Code_Expression_Query jaic never makes this record; `type_of(x)` and `code_of(x)` are procedure calls
+Code_Extract jaic never makes this record
+Code_Resolved_Overload jaic never makes this record
+Code_Type_Definition jaic never makes this record
+Code_Type_Query jaic never makes this record; `size_of(T)` and `type_info(T)` are procedure calls
+
+# Never the tag of a record of its own.
+Code_Scope_Entry only the first part of a Code_Declaration; no node is one by itself
+
+# Fields jaic never writes.
+Code_Array_Literal_Info.alignment jaic never writes it
+Code_Compound_Declaration.alignment_expression jaic writes it on declaration_properties only
+Code_Directive_Exists.sync_expression jaic never writes it
+Code_Directive_Get_Scope.result the contract says the compiler fills it after reading; jaic never does
+Code_Directive_Import.flags jaic never writes it
+Code_Directive_Import.import_type jaic keeps the kind of import in a syntax attribute instead
+Code_Directive_Overlay.declaration_or_using jaic writes only the target
+Code_For.macro_expansion_procedure_call jaic never writes it
+Code_For.want_replacement_for_expansion jaic never writes it
+Code_Literal._u64 the same eight bytes as _s64, which is how jaic writes an integer
+Code_Pointer_Literal_Info.data_pointer no written pointer literal has an address; `null` is the only one
+Code_Pointer_Literal_Info.offset_from_symbol 0 for `null`, the only pointer literal
+Code_Procedure_Body.body_flags set only on a body a metaprogram has changed, which no message here reports
+Code_Procedure_Call.context_modification jaic keeps `,,` changes in a syntax attribute instead
+Code_Procedure_Call.flags jaic keeps `inline` and `no_inline` in a syntax attribute instead
+Code_Procedure_Header.constants_block jaic never writes it
+Code_Struct.constants_block jaic never writes it
+Code_Return.arguments_sorted jaic never writes it
+Code_Type_Instantiation.must_implement jaic never writes it
+Code_Using.no_parameters jaic never writes it

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use jai_fuzz_harness::introspection::{audit_contract_records, check_introspection};
+use jai_fuzz_harness::introspection::{check_introspection, coverage};
 
 fn seed_bytes(seed: u64) -> Vec<u8> {
     let mut x = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -45,21 +45,14 @@ fn report_introspection_violations_across_seeds() {
     );
 }
 
+/// Every record type and field the contract declares is produced by some program here, or
+/// listed in `never_produced.txt` with the reason.
 #[test]
-fn report_contract_records_field_coverage() {
+fn contract_records_are_all_produced() {
     let seeds: Vec<Vec<u8>> = (0u64..8).map(seed_bytes).collect();
-    let seed_slices: Vec<&[u8]> = seeds.iter().map(|v| v.as_slice()).collect();
-    let audit = audit_contract_records(&seed_slices);
-    let unpopulated = audit.unpopulated();
+    let coverage = coverage(&seeds);
+    let problems = coverage.problems();
 
-    eprintln!(
-        "=== contract-records.jai Field-Coverage Audit ({} Code_* structs) ===",
-        audit.declared.len()
-    );
-    for (st, fields) in &unpopulated {
-        let pop_count = audit.populated.get(st).map_or(0, |s| s.len());
-        if pop_count > 0 {
-            eprintln!("  {st} (partially populated, missing {}): {:?}", fields.len(), fields);
-        }
-    }
+    eprintln!("{}", coverage.summary());
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
