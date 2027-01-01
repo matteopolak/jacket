@@ -37,11 +37,10 @@ constants :: (header: *Code_Procedure_Header) -> string {
 
             if !value {
                 print_to_builder(*builder, "?;");
-            } else if value.value_type == {
-                case .STRING;
-                    print_to_builder(*builder, "%;", value._string);
-                case;
-                    print_to_builder(*builder, "%;", value._s64);
+            } else if value.value_type == .STRING {
+                print_to_builder(*builder, "%;", value._string);
+            } else {
+                print_to_builder(*builder, "%;", value._s64);
             }
         }
     }
