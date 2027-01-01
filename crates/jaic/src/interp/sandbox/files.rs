@@ -1,8 +1,8 @@
 //! File descriptors and path operations over the virtual file system.
 
 use super::{
-    EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, Host, LibcFn, SandboxHost, join,
-    read_bytes, read_u64,
+    EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM, Host, LibcFn, SandboxHost,
+    join, read_bytes, read_u64,
 };
 
 impl SandboxHost {
@@ -186,8 +186,13 @@ impl SandboxHost {
                     return Some(0);
                 }
 
-                if self.fs.is_dir(&path) && fun == LibcFn::Remove {
-                    return Some(self.rmdir(&path));
+                if self.fs.is_dir(&path) {
+                    return Some(match fun {
+                        LibcFn::Remove => self.rmdir(&path),
+                        // Darwin forbids what Linux says is the wrong kind of file.
+                        _ if self.darwin_files => self.set_errno(EPERM),
+                        _ => self.set_errno(EISDIR),
+                    });
                 }
 
                 if self.fs.exists_file(&path) {
@@ -262,7 +267,9 @@ impl SandboxHost {
                     Err(code) => return Some(self.set_errno(code)),
                 };
 
-                if !self.fs.exists_file(&from) {
+                if self.fs.is_dir(&from) {
+                    self.set_errno(EPERM)
+                } else if !self.fs.exists_file(&from) {
                     self.set_errno(ENOENT)
                 } else if self.fs.exists_file(&to) {
                     self.set_errno(EEXIST)

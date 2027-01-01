@@ -13,6 +13,7 @@ mkdtemp :: (template: *u8) -> *u8 #foreign libc;
 read :: (fd: s32, buffer: *u8, count: u64) -> s64 #foreign libc;
 lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc;
 fstat :: (fd: s32, record: *u8) -> s32 #foreign libc;
+link :: (from: *u8, to: *u8) -> s32 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -112,6 +113,13 @@ permissions :: () {
     rmdir("jaic-probe/d");
 }
 
+folder_names :: () {
+    mkdir("jaic-probe/d", 448);
+    say("unlink-folder", unlink("jaic-probe/d"));
+    say("link-folder", link("jaic-probe/d", "jaic-probe/e"));
+    rmdir("jaic-probe/d");
+}
+
 // Last, because it closes standard input.
 descriptors :: () {
     buffer: [4] u8;
@@ -134,6 +142,7 @@ main :: () {
     path_lookup();
     open_flags();
     permissions();
+    folder_names();
     descriptors();
     rmdir("jaic-probe");
 }

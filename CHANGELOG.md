@@ -61,6 +61,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - In the playground and editor, `open` now honours `O_NOFOLLOW`, `O_DIRECTORY` and `O_EXCL` on folders.
 - In the playground and editor, new files and folders now keep the permissions asked for.
 - In the playground and editor, closing standard streams and reading folders now report the right errors.
+- In the playground and editor, unlinking or hard-linking a folder now reports the right error.
 - With `--lifetime-mode strict`, every `use_after_free` and `double_free` finding shows a path that leads to it.
 - The header of a `jacket doc` site fits phones and narrow windows, and its tabs mark the open section.
 - `returned_local_address` no longer reports pointers into the caller's value: a parameter's first member, or `*it` over a view.
