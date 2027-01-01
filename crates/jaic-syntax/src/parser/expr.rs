@@ -479,7 +479,7 @@ impl Parser<'_> {
                     expr = mk(
                         ExprKind::StructLit {
                             ty: Some(Box::new(expr)),
-                            fields,
+                            fields: fields.into(),
                         },
                         start.to(end),
                     );
@@ -492,7 +492,7 @@ impl Parser<'_> {
                     expr = mk(
                         ExprKind::ArrayLit {
                             ty: Some(Box::new(expr)),
-                            elems,
+                            elems: elems.into(),
                         },
                         start.to(end),
                     );
@@ -529,7 +529,7 @@ impl Parser<'_> {
                     expr = mk(
                         ExprKind::Call {
                             callee: Box::new(expr),
-                            args,
+                            args: args.into(),
                             hint: CallHint::None,
                             id: crate::ast::AstId::fresh(),
                         },
@@ -787,7 +787,7 @@ impl Parser<'_> {
                 Ok(mk(
                     ExprKind::ArrayLit {
                         ty: None,
-                        elems,
+                        elems: elems.into(),
                     },
                     span.to(self.prev_span()),
                 ))
@@ -800,7 +800,7 @@ impl Parser<'_> {
                 Ok(mk(
                     ExprKind::StructLit {
                         ty: None,
-                        fields,
+                        fields: fields.into(),
                     },
                     span.to(self.prev_span()),
                 ))
@@ -812,7 +812,7 @@ impl Parser<'_> {
                 Ok(mk(
                     ExprKind::ArrayLit {
                         ty: None,
-                        elems,
+                        elems: elems.into(),
                     },
                     span.to(self.prev_span()),
                 ))
@@ -829,7 +829,7 @@ impl Parser<'_> {
                 Ok(mk(
                     ExprKind::StructLit {
                         ty: None,
-                        fields,
+                        fields: fields.into(),
                     },
                     span.to(self.prev_span()),
                 ))

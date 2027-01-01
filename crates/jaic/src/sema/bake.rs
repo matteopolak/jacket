@@ -324,6 +324,7 @@ impl Compiler {
             kind,
             span,
             parens: None,
+            id: crate::ast::AstId::fresh(),
         };
         let stmt = |kind, span| ast::Stmt {
             kind,

@@ -37,6 +37,7 @@ pub(super) fn lambda_lit(header: &ast::ProcHeader, body: &ast::Expr) -> Arc<ast:
                 },
                 span: p.span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             });
         }
     }

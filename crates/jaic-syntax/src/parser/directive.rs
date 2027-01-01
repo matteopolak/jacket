@@ -291,7 +291,7 @@ impl Parser<'_> {
             RunBody::Expr(mk(
                 ExprKind::Call {
                     callee: Box::new(proc),
-                    args: Vec::new(),
+                    args: Vec::new().into(),
                     hint: crate::ast::CallHint::None,
                     id: crate::ast::AstId::fresh(),
                 },
@@ -583,7 +583,7 @@ impl Parser<'_> {
             ExprKind::TypeDirective {
                 modifier,
                 ty: Box::new(ty),
-                from,
+                from: from.into(),
             },
             span,
         ))

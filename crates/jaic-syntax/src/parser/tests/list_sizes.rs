@@ -43,7 +43,7 @@ E :: enum { A; B; C; }
         panic!("a call");
     };
 
-    exact(args, 3);
+    assert_eq!(args.len(), 3);
 
     let value = decl(&body[1]).value.get().expect("a value");
     let ExprKind::ArrayLit {
@@ -53,7 +53,7 @@ E :: enum { A; B; C; }
         panic!("an array literal");
     };
 
-    exact(elems, 3);
+    assert_eq!(elems.len(), 3);
 
     let StmtKind::Assign {
         lhs,

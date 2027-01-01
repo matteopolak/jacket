@@ -29,7 +29,7 @@ impl Convert<'_, '_> {
             let call = mk(
                 ExprKind::Call {
                     callee: Box::new(callee),
-                    args: Vec::new(),
+                    args: Vec::new().into(),
                     hint: ast::CallHint::None,
                     id: crate::ast::AstId::fresh(),
                 },

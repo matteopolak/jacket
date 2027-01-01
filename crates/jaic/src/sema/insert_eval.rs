@@ -149,12 +149,13 @@ impl Compiler {
             let call = ast::Expr {
                 kind: ast::ExprKind::Call {
                     callee: Box::new(value.clone()),
-                    args: Vec::new(),
+                    args: Vec::new().into(),
                     hint: ast::CallHint::None,
                     id: crate::ast::AstId::fresh(),
                 },
                 span: value.span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             };
             let op = self.check_run_inner(scope, &ast::RunBody::Expr(call), None, value.span)?;
 

@@ -195,15 +195,19 @@ pub struct Expr {
     /// leaves them out, so a rule about how code was written reads this instead of the source
     /// text.
     pub parens: Option<Parens>,
+    /// Which expression this is, kept by clones: what checking decides about it is found by
+    /// this (`jaic::sema::typed`).
+    pub id: AstId,
 }
 
 impl Expr {
-    /// An expression of `kind` at `span`, with no parentheses recorded.
+    /// A new expression of `kind` at `span`, with no parentheses recorded.
     pub fn new(kind: ExprKind, span: Span) -> Self {
         Self {
             kind,
             span,
             parens: None,
+            id: AstId::fresh(),
         }
     }
 
@@ -362,7 +366,7 @@ pub enum ExprKind {
     Unary(UnOp, Box<Expr>),
     Call {
         callee: Box<Expr>,
-        args: Vec<Arg>,
+        args: Box<[Arg]>,
         hint: CallHint,
         /// Which call this is, kept by clones: what checking records for it is found again
         /// (`jaic::sema::typed`).
@@ -397,12 +401,12 @@ pub enum ExprKind {
     /// `T.{...}` / `.{...}`
     StructLit {
         ty: Option<Box<Expr>>,
-        fields: Vec<Arg>,
+        fields: Box<[Arg]>,
     },
     /// `T.[...]` / `.[...]`
     ArrayLit {
         ty: Option<Box<Expr>>,
-        elems: Vec<Expr>,
+        elems: Box<[Expr]>,
     },
     ArrayType {
         size: ArraySize,
@@ -425,12 +429,12 @@ pub enum ExprKind {
         modifier: TypeModifier,
         ty: Box<Expr>,
         /// `#from(A, B)` after the type: types whose values a distinct type takes as its own bits.
-        from: Vec<Expr>,
+        from: Box<[Expr]>,
     },
     /// `#run expr` or `#run { ... }`.
     Run {
         body: Arc<RunBody>,
-        flags: Vec<Ident>,
+        flags: Box<[Ident]>,
     },
     /// `#code expr`, `#code { ... }`; the flag is `#code,typed`, which typechecks an expression
     /// where it is written.
@@ -456,7 +460,7 @@ pub enum ExprKind {
     /// `#dynamic_specialize P(n = count)`.
     Bake {
         callee: Box<Expr>,
-        args: Vec<Arg>,
+        args: Box<[Arg]>,
         kind: BakeKind,
     },
     /// `#procedure_of_call f(x)`

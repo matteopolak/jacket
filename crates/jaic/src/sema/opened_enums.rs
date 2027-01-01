@@ -53,6 +53,7 @@ fn member_constants(decl: &ast::Decl) -> Option<Vec<Arc<ast::Decl>>> {
         kind,
         span,
         parens: None,
+        id: crate::ast::AstId::fresh(),
     };
 
     Some(

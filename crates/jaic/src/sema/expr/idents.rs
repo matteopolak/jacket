@@ -362,6 +362,7 @@ impl Compiler {
             }),
             span: e.span,
             parens: e.parens,
+            id: e.id,
         }))
     }
 

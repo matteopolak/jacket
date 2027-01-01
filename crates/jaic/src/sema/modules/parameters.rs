@@ -341,6 +341,7 @@ impl Compiler {
                             ),
                             span,
                             parens: None,
+                            id: crate::ast::AstId::fresh(),
                         }),
                         args: vec![ast::Arg {
                             name: None,
@@ -348,12 +349,14 @@ impl Compiler {
                             context: false,
                             spread: false,
                             value: default,
-                        }],
+                        }]
+                        .into(),
                         hint: ast::CallHint::None,
                         id: crate::ast::AstId::fresh(),
                     },
                     span,
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 });
             }
 
@@ -365,6 +368,7 @@ impl Compiler {
                 }),
                 span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             };
             let mut names = member.split('|');
             let first = member_expr(names.next().unwrap_or_default());
@@ -378,6 +382,7 @@ impl Compiler {
                     ),
                     span,
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 })));
 
             return Ok(());
@@ -925,11 +930,13 @@ fn literal_sized_type(param: &ast::Param) -> Option<ast::Expr> {
                 ),
                 span: size.span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             })),
             elem: elem.clone(),
         },
         span: *span,
         parens: None,
+        id: crate::ast::AstId::fresh(),
     })
 }
 

@@ -733,6 +733,7 @@ impl Exporter<'_> {
                     },
                     span,
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 };
                 let call = self.expr(&call);
                 let mut rec = self.node(RecordTag::CodeDirectiveBake, node::DIRECTIVE_BAKE, span);

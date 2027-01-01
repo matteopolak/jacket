@@ -193,6 +193,7 @@ impl Parser<'_> {
                 kind: ExprKind::Bool(decided),
                 span: value.span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             },
             None => value,
         };

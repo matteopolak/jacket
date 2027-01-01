@@ -104,6 +104,7 @@ impl Compiler {
                     },
                 span: ty_span,
                 parens,
+                id,
             }) = &p.ty
             else {
                 continue;
@@ -139,6 +140,7 @@ impl Compiler {
                 kind: ast::ExprKind::Ident(*ty, crate::ast::AstId::fresh()),
                 span: *ty_span,
                 parens: *parens,
+                id: *id,
             });
         }
 

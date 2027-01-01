@@ -129,7 +129,7 @@ pub(super) fn two_arg_call<'e>(cx: &Cx, e: &'e Expr) -> Option<(&'static str, [&
     else {
         return None;
     };
-    let [a, b] = args.as_slice() else {
+    let [a, b] = &args[..] else {
         return None;
     };
 

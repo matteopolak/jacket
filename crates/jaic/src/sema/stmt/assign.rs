@@ -138,11 +138,13 @@ impl Compiler {
                             kind: E::Ident(tmp, crate::ast::AstId::fresh()),
                             span: target.span,
                             parens: None,
+                            id: crate::ast::AstId::fresh(),
                         }),
                         Box::new(rhs.clone()),
                     ),
                     span,
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 };
                 self.check_expr(f, inner, &expr, Some(old_ty))?
             }
@@ -478,6 +480,7 @@ impl Compiler {
                 kind: E::Ident(tmp, crate::ast::AstId::fresh()),
                 span: value.span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             });
         }
 
@@ -579,6 +582,7 @@ impl Compiler {
                 kind: E::Binary(bin, Box::new(lhs[0].clone()), Box::new(rhs[0].clone())),
                 span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             };
             let result = self.check_expr(f, scope, &value, Some(ty))?;
             let result = self.convert(f, result, ty, Site::opaque(span))?;
@@ -608,6 +612,7 @@ impl Compiler {
             kind: E::Binary(bin, Box::new(target), Box::new(operand.clone())),
             span,
             parens: None,
+            id: crate::ast::AstId::fresh(),
         };
         let result = self.check_expr(f, inner, &value, Some(ty))?;
         let result = self.convert(f, result, ty, Site::opaque(span))?;
@@ -654,10 +659,12 @@ impl Compiler {
                     kind: E::Ident(tmp, crate::ast::AstId::fresh()),
                     span: Span::new(at.file, at.start as usize, at.start as usize),
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 }),
             ),
             span: at,
             parens: None,
+            id: crate::ast::AstId::fresh(),
         };
 
         Ok((inner, target))

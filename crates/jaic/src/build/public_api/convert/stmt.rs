@@ -559,7 +559,7 @@ impl Convert<'_, '_> {
         Ok(StmtKind::Run(Box::new(mk(
             ExprKind::Run {
                 body: Arc::new(body),
-                flags,
+                flags: flags.into(),
             },
             self.since(start),
         ))))

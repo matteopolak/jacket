@@ -343,6 +343,7 @@ impl Compiler {
                     kind: ast::ExprKind::Proc(lit),
                     span,
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 };
                 let id = self.add_code(Arc::new(ast::CodeBody::Expr(expr)), pscope);
 

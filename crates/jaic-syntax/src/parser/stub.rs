@@ -328,6 +328,7 @@ impl StubForeign {
             kind: ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
             span: name.span,
             parens: None,
+            id: crate::ast::AstId::fresh(),
         };
 
         for &start in self.stars.iter().rev() {
@@ -338,6 +339,7 @@ impl StubForeign {
                 },
                 kind: ExprKind::Unary(UnOp::Star, Box::new(ty)),
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             };
         }
 

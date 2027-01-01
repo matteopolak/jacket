@@ -51,7 +51,7 @@ impl Rule for UselessFormat {
         else {
             return;
         };
-        let [format, value] = args.as_slice() else {
+        let [format, value] = &args[..] else {
             return;
         };
 

@@ -20,6 +20,7 @@ pub(super) fn mk(kind: ExprKind, span: Span) -> Expr {
         kind,
         span,
         parens: None,
+        id: crate::ast::AstId::fresh(),
     }
 }
 
@@ -65,7 +66,7 @@ impl Convert<'_, '_> {
                 let (callee, args, hint) = self.call(at, ty)?;
                 let call = ExprKind::Call {
                     callee: Box::new(callee),
-                    args,
+                    args: args.into(),
                     hint,
                     id: crate::ast::AstId::fresh(),
                 };
@@ -229,7 +230,7 @@ impl Convert<'_, '_> {
 
                 ExprKind::Run {
                     body: Arc::new(body),
-                    flags,
+                    flags: flags.into(),
                 }
             }
             "TYPE_DEFINITION" => {
@@ -349,7 +350,7 @@ impl Convert<'_, '_> {
                 self.word("}");
                 ExprKind::StructLit {
                     ty: target.map(Box::new),
-                    fields,
+                    fields: fields.into(),
                 }
             }
             6 => {
@@ -372,7 +373,7 @@ impl Convert<'_, '_> {
                 self.word("]");
                 ExprKind::ArrayLit {
                     ty: element.map(Box::new),
-                    elems,
+                    elems: elems.into(),
                 }
             }
             8 => {
@@ -851,7 +852,7 @@ impl Convert<'_, '_> {
                 ExprKind::TypeDirective {
                     modifier,
                     ty: Box::new(value),
-                    from: Vec::new(),
+                    from: Vec::new().into(),
                 },
                 self.since(start),
             ),

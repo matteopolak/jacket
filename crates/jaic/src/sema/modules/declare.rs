@@ -379,6 +379,7 @@ impl Compiler {
                                         ),
                                         span: name.span,
                                         parens: None,
+                                        id: crate::ast::AstId::fresh(),
                                     },
                                     filter: ast::UsingFilter::None,
                                 })),

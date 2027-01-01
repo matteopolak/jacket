@@ -273,6 +273,7 @@ impl Compiler {
                             },
                             span: t.span,
                             parens: None,
+                            id: crate::ast::AstId::fresh(),
                         };
 
                         self.match_pattern_value(

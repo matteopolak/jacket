@@ -516,7 +516,7 @@ impl DeferredValue {
         let call = Expr::new(
             ExprKind::Call {
                 callee: Box::new(ident(&check.function)),
-                args,
+                args: args.into(),
                 hint: CallHint::None,
                 id: crate::ast::AstId::fresh(),
             },
@@ -538,6 +538,7 @@ impl DeferredValue {
                 span(check.close - 1..check.close),
                 written,
             )),
+            id: crate::ast::AstId::fresh(),
         })
     }
 

@@ -432,13 +432,14 @@ impl Compiler {
                 let call = ast::Expr {
                     kind: E::Call {
                         callee: Box::new(callee.clone()),
-                        args: args.to_vec(),
+                        args: args.to_vec().into(),
                         hint: ast::CallHint::None,
                         // Only the expression asks for it back, never what it calls.
                         id: node.unwrap_or_else(ast::AstId::fresh),
                     },
                     span,
                     parens: None,
+                    id: crate::ast::AstId::fresh(),
                 };
 
                 self.pr.calls_in_flight.push((Arc::new(call), scope));

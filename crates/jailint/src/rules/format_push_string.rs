@@ -54,7 +54,7 @@ impl Rule for FormatPushString {
         else {
             return;
         };
-        let [builder, text] = args.as_slice() else {
+        let [builder, text] = &args[..] else {
             return;
         };
         let E::Call {

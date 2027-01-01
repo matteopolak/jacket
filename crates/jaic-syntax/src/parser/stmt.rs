@@ -447,6 +447,7 @@ impl Parser<'_> {
             },
             span,
             parens: None,
+            id: crate::ast::AstId::fresh(),
         })
     }
 
@@ -462,6 +463,7 @@ impl Parser<'_> {
                 kind: crate::ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
                 span: name.span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             });
         }
 
@@ -1001,6 +1003,7 @@ impl Parser<'_> {
             kind: ExprKind::Ident(first.name, crate::ast::AstId::fresh()),
             span: first.span,
             parens: None,
+            id: crate::ast::AstId::fresh(),
         };
 
         while self.at(P::Dot) && matches!(self.tok_at(1), Tok::Ident(_)) {
@@ -1012,6 +1015,7 @@ impl Parser<'_> {
                 kind: ExprKind::Member(Box::new(path), member, crate::ast::AstId::fresh()),
                 span,
                 parens: None,
+                id: crate::ast::AstId::fresh(),
             };
         }
 

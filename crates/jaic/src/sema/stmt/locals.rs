@@ -109,6 +109,7 @@ impl Compiler {
                         kind: ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
                         span: name.span,
                         parens: None,
+                        id: crate::ast::AstId::fresh(),
                     };
 
                     // `n=, m := f();` writes `n` as `n = 1;` does.
@@ -132,6 +133,7 @@ impl Compiler {
                         kind: ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
                         span: name.span,
                         parens: None,
+                        id: crate::ast::AstId::fresh(),
                     };
                     return Err(self.not_assignable(scope, &target, &place));
                 };
@@ -147,6 +149,7 @@ impl Compiler {
                         kind: ast::ExprKind::Ident(name.name, crate::ast::AstId::fresh()),
                         span: name.span,
                         parens: None,
+                        id: crate::ast::AstId::fresh(),
                     },
                 };
 
