@@ -23,33 +23,39 @@ use jaic::ast::{
 use jaic::fxhash::HashSet;
 use jaic::source::Span;
 
+use super::calls_noted;
 use super::effects::{self, Effect};
-use super::{calls_noted, statement_lists};
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "useless_resizable",
-    check,
+    check: super::Check::nodes::<UselessResizable>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct UselessResizable;
 
-        statement_lists(&p.body.stmts, &mut |list| {
-            for (i, s) in list.iter().enumerate() {
-                if let S::Decl(d) = &s.kind
-                    && let Some(found) = examine(cx, &p.body.stmts, list, i, d)
-                {
-                    out.push(found);
-                }
+impl Rule for UselessResizable {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::List];
+
+    fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>) {
+        let Some(p) = at.procedure else {
+            return;
+        };
+
+        for (i, s) in list.iter().enumerate() {
+            if let S::Decl(d) = &s.kind
+                && let Some(found) = examine(at.cx, &p.body.stmts, list, i, d)
+            {
+                out.push(found);
             }
-        });
+        }
     }
 }
 

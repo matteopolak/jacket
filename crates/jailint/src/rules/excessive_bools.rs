@@ -13,25 +13,33 @@ use jaic::ast::{ExprKind as E, Param};
 
 use super::proc_label;
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "excessive_bools",
-    check,
+    check: super::Check::nodes::<ExcessiveBools>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
+#[derive(Default)]
+struct ExcessiveBools;
+
+impl Rule for ExcessiveBools {
+    type Code = Written;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         if p.header.uses_c_abi() {
-            continue;
+            return;
         }
 
         let count = p.header.params.iter().filter(|q| is_bool(q)).count();
 
         if count <= cx.max_bools {
-            continue;
+            return;
         }
 
         let (span, name) = proc_label(p);

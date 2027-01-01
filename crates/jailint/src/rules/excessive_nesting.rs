@@ -27,21 +27,29 @@ use jaic::source::Span;
 
 use crate::Finding;
 use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "excessive_nesting",
-    check,
+    check: super::Check::nodes::<ExcessiveNesting>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
+#[derive(Default)]
+struct ExcessiveNesting;
+
+impl Rule for ExcessiveNesting {
+    type Code = Written;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         // Inside a block that was already reported: the outer finding covers it.
         let base = enclosing_depth(cx, p);
 
         if base > cx.max_nesting {
-            continue;
+            return;
         }
 
         walk(&p.body.stmts, &mut |n, ancestors| {

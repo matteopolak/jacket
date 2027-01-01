@@ -16,21 +16,29 @@ use jaic::ast::walk::{Node, walk};
 use jaic::ast::{BinOp, ExprKind as E, Stmt, StmtKind as S};
 
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, Rule, Written};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "cognitive_complexity",
-    check,
+    check: super::Check::nodes::<CognitiveComplexity>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
+#[derive(Default)]
+struct CognitiveComplexity;
+
+impl Rule for CognitiveComplexity {
+    type Code = Written;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         let score = score(&p.body.stmts);
 
         if score <= cx.max_complexity {
-            continue;
+            return;
         }
 
         let (span, name) = super::proc_label(p);

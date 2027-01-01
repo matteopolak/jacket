@@ -15,30 +15,39 @@
 //! limit, 64 KiB by default; an array of arrays or structs counts by its total size. Locals of
 //! polymorphic procedures and macros, and generated files, are skipped. No fix. Off by default
 //! (`allow`): programs that run on a large stack may be fine with it.
-use jaic::ast::walk::walk;
-use jaic::ast::{DeclKind, Ident, Stmt, StmtKind as S};
+use jaic::ast::walk::{Node, walk};
+use jaic::ast::{Decl, DeclKind, Ident, Stmt, StmtKind as S};
 use jaic::sema::scope::EntityKind;
 use jaic::types::{ArrayKind, TypeId, TypeKind};
 
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "large_stack_array",
-    check,
+    check: super::Check::nodes::<LargeStackArray>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let types = &cx.compiler.ty.types;
+#[derive(Default)]
+struct LargeStackArray;
 
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+impl Rule for LargeStackArray {
+    type Code = Typed;
 
-        locals(cx, &p.body.stmts, &mut |name, ty| {
+    const ON: &'static [Kind] = &[Kind::Decl];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let types = &cx.compiler.ty.types;
+
+        let Some(S::Decl(d)) = node.stmt().map(|s| &s.kind) else {
+            return;
+        };
+
+        declared(cx, d, &mut |name, ty| {
             if !matches!(
                 types.kind(ty),
                 TypeKind::Array {
@@ -81,42 +90,42 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 /// type the checks agree on, with its name and type.
 pub(super) fn locals(cx: &Cx, stmts: &[Stmt], f: &mut dyn FnMut(&Ident, TypeId)) {
     walk(stmts, &mut |n, _| {
-        let Some(s) = n.stmt() else {
-            return true;
-        };
-        let S::Decl(d) = &s.kind else {
-            return true;
-        };
-
-        if d.kind != DeclKind::Var {
-            return true;
-        }
-
-        for name in &d.names {
-            let mut found = None;
-
-            for &e in &*cx.locals(name.span) {
-                let EntityKind::Local {
-                    ty, ..
-                } = cx.compiler.entity(e).kind
-                else {
-                    continue;
-                };
-
-                found = match found {
-                    None => Some(ty),
-                    Some(other) if other == ty => Some(ty),
-                    Some(_) => None,
-                };
-            }
-
-            if let Some(ty) = found {
-                f(name, ty);
-            }
+        if let Some(S::Decl(d)) = n.stmt().map(|s| &s.kind) {
+            declared(cx, d, f);
         }
 
         true
     });
+}
+
+/// The variables `d` declares whose type the checks agree on, each with its name and type.
+fn declared(cx: &Cx, d: &Decl, f: &mut dyn FnMut(&Ident, TypeId)) {
+    if d.kind != DeclKind::Var {
+        return;
+    }
+
+    for name in &d.names {
+        let mut found = None;
+
+        for &e in &*cx.locals(name.span) {
+            let EntityKind::Local {
+                ty, ..
+            } = cx.compiler.entity(e).kind
+            else {
+                continue;
+            };
+
+            found = match found {
+                None => Some(ty),
+                Some(other) if other == ty => Some(ty),
+                Some(_) => None,
+            };
+        }
+
+        if let Some(ty) = found {
+            f(name, ty);
+        }
+    }
 }
 
 /// `65536` as `64 KiB`.

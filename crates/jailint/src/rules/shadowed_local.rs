@@ -30,19 +30,27 @@ use jaic::intern::Sym;
 
 use super::local_scopes::{self, Scopes};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, OwnCode, Rule};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "shadowed_local",
-    check,
+    check: super::Check::nodes::<ShadowedLocal>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if p.is_macro || p.header.flags.expand() {
-            continue;
+#[derive(Default)]
+struct ShadowedLocal;
+
+impl Rule for ShadowedLocal {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
+        if p.header.flags.expand() {
+            return;
         }
 
         let params = p
@@ -63,7 +71,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 }
 
 struct Shadows<'a, 'o> {
-    cx: &'a Cx<'a>,
+    cx: &'o Cx<'a>,
     out: &'o mut Vec<Finding>,
     /// Names visible at the point reached, innermost scope last, each with the offset where it
     /// is declared.

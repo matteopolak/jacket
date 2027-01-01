@@ -87,13 +87,6 @@ impl<'a> Cx<'a> {
     pub(crate) fn unreused(&self, at: usize) -> bool {
         !crate::reuse::in_ranges(&self.reused, at)
     }
-
-    /// The procedures the rule running checks (see [`Cx::checks`]).
-    pub(crate) fn checked_procs(&self) -> impl Iterator<Item = &ProcSite<'a>> {
-        self.procs
-            .iter()
-            .filter(|p| self.checks(p.header.span.start as usize))
-    }
 }
 
 pub(crate) use jaic::meaning::{ProcSite, Site};

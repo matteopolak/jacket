@@ -33,7 +33,8 @@ use jaic::types::TypeKind;
 
 use super::{calls_noted, finding};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Kind, Rule, Whole};
 
 /// A local that an `@Opens` call acquired something for.
 struct Opened<'a> {
@@ -46,86 +47,94 @@ struct Opened<'a> {
 }
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "unclosed_resource",
-    check,
+    check: super::Check::nodes::<UnclosedResource>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
-            continue;
-        }
+#[derive(Default)]
+struct UnclosedResource {
+    /// The variables already found opened in the procedure being walked.
+    opened: Vec<EntityId>,
+}
 
-        let mut opened: Vec<Opened> = Vec::new();
+impl Rule for UnclosedResource {
+    type Code = Whole;
 
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(s) = n.stmt() {
-                match &s.kind {
-                    S::Decl(d) if d.rare.is_none() && !d.using && !d.backtick => {
-                        if let Some(value) = d.value.get()
-                            && let Some(call) = opening(cx, value)
-                            && let Some(name) = d.names.first()
-                            && name.name.as_str() != "_"
-                            && let Some(var) = single(&cx.locals(name.span))
-                        {
-                            opened.push(Opened {
-                                name: name.name,
-                                var,
-                                call,
-                                after: d.span.end,
-                            });
-                        }
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::Stmt];
+
+    fn procedure<'a>(&mut self, _cx: &Cx<'a>, _p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+        self.opened.clear();
+    }
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let (Some(p), Some(s)) = (at.procedure, node.stmt()) else {
+            return;
+        };
+        let opened = match &s.kind {
+            S::Decl(d) if d.rare.is_none() && !d.using && !d.backtick => {
+                if let Some(value) = d.value.get()
+                    && let Some(call) = opening(cx, value)
+                    && let Some(name) = d.names.first()
+                    && name.name.as_str() != "_"
+                    && let Some(var) = single(&cx.locals(name.span))
+                {
+                    Opened {
+                        name: name.name,
+                        var,
+                        call,
+                        after: d.span.end,
                     }
-                    S::Expr(e) => {
-                        if let E::Call {
-                            args, ..
-                        } = &e.kind
-                            && opening(cx, e).is_some()
-                            && let Some(first) = args.first()
-                            && !first.spread
-                            && let E::Unary(UnOp::Star, target) = &first.value.kind
-                            && let E::Ident(name, _) = &target.kind
-                            && let Some(var) = single(&cx.entities(target.span))
-                            && declared_in(cx, var, p.body)
-                            && !opened.iter().any(|o| o.var == var)
-                        {
-                            opened.push(Opened {
-                                name: *name,
-                                var,
-                                call: e,
-                                after: cx.compiler.entity(var).span.end,
-                            });
-                        }
-                    }
-                    _ => {}
+                } else {
+                    return;
                 }
             }
-
-            true
-        });
-
-        for o in opened {
-            if left_open(cx, p.body, &o) {
-                let callee = match &o.call.kind {
-                    E::Call {
-                        callee, ..
-                    } => cx.whole_src(callee).trim(),
-                    _ => "",
-                };
-
-                out.push(finding(
-                    o.call.span,
-                    format!(
-                        "`{}` is opened by `{callee}` but nothing closes it",
-                        o.name.as_str()
-                    ),
-                    Some(
-                        "close it when done, for example with a `defer` right after opening".into(),
-                    ),
-                ));
+            S::Expr(e) => {
+                if let E::Call {
+                    args, ..
+                } = &e.kind
+                    && opening(cx, e).is_some()
+                    && let Some(first) = args.first()
+                    && !first.spread
+                    && let E::Unary(UnOp::Star, target) = &first.value.kind
+                    && let E::Ident(name, _) = &target.kind
+                    && let Some(var) = single(&cx.entities(target.span))
+                    && declared_in(cx, var, p.body)
+                    && !self.opened.contains(&var)
+                {
+                    Opened {
+                        name: *name,
+                        var,
+                        call: e,
+                        after: cx.compiler.entity(var).span.end,
+                    }
+                } else {
+                    return;
+                }
             }
+            _ => return,
+        };
+
+        self.opened.push(opened.var);
+
+        if left_open(cx, p.body, &opened) {
+            let callee = match &opened.call.kind {
+                E::Call {
+                    callee, ..
+                } => cx.whole_src(callee).trim(),
+                _ => "",
+            };
+
+            out.push(finding(
+                opened.call.span,
+                format!(
+                    "`{}` is opened by `{callee}` but nothing closes it",
+                    opened.name.as_str()
+                ),
+                Some("close it when done, for example with a `defer` right after opening".into()),
+            ));
         }
     }
 }

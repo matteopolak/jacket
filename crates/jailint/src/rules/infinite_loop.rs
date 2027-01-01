@@ -28,66 +28,76 @@ use jaic::types::TypeKind;
 
 use super::{PlaceUse, any_stmt, callee_procs, finding, place_use};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "infinite_loop",
-    check,
+    check: super::Check::nodes::<InfiniteLoop>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct InfiniteLoop {
+    /// The procedure being walked has a `using`, so it is skipped.
+    has_using: bool,
+}
 
+impl Rule for InfiniteLoop {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::While];
+
+    fn procedure<'a>(&mut self, _cx: &Cx<'a>, p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
         // `using` anywhere in the procedure makes names alias fields.
-        let has_using = p.header.params.iter().any(|q| q.using)
+        self.has_using = p.header.params.iter().any(|q| q.using)
             || p.body
                 .stmts
                 .iter()
                 .any(|s| any_stmt(s, &mut |s| matches!(s.kind, S::Using(_))));
+    }
 
-        if has_using {
-            continue;
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let cx = at.cx;
+        let Some(p) = at.procedure else {
+            return;
+        };
+
+        if self.has_using {
+            return;
         }
 
-        walk(&p.body.stmts, &mut |n, _| {
-            if let Some(s) = n.stmt()
-                && let S::While(w) = &s.kind
-                && !w.bind_label
-                && let jaic::ast::WhileStmt {
-                    cond,
-                    body,
-                    ..
-                } = &**w
-                && let Some(vars) = condition_vars(cx, cond)
-                && !vars.is_empty()
-                && !escapes(cx, body)
-                && !modified(cx, body, &vars)
-                && !address_taken(cx, &p.body.stmts, &vars)
-            {
-                let names: Vec<String> = vars
-                    .iter()
-                    .map(|&e| format!("`{}`", cx.compiler.entity(e).name))
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .into_iter()
-                    .collect();
+        if let Some(s) = node.stmt()
+            && let S::While(w) = &s.kind
+            && !w.bind_label
+            && let jaic::ast::WhileStmt {
+                cond,
+                body,
+                ..
+            } = &**w
+            && let Some(vars) = condition_vars(cx, cond)
+            && !vars.is_empty()
+            && !escapes(cx, body)
+            && !modified(cx, body, &vars)
+            && !address_taken(cx, &p.body.stmts, &vars)
+        {
+            let names: Vec<String> = vars
+                .iter()
+                .map(|&e| format!("`{}`", cx.compiler.entity(e).name))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect();
 
-                out.push(finding(
-                    cond.span,
-                    "this loop's condition never changes inside it".into(),
-                    Some(format!(
-                        "nothing in the loop assigns {}, and it has no `break` or `return`: once entered it never ends",
-                        names.join(" or ")
-                    )),
-                ));
-            }
-
-            true
-        });
+            out.push(finding(
+                cond.span,
+                "this loop's condition never changes inside it".into(),
+                Some(format!(
+                    "nothing in the loop assigns {}, and it has no `break` or `return`: once entered it never ends",
+                    names.join(" or ")
+                )),
+            ));
+        }
     }
 }
 

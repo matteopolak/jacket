@@ -30,38 +30,49 @@ use jaic::types::{TypeId, TypeKind};
 
 use super::local_scopes::{self, Scopes};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, OwnCode, Rule};
 
 /// How far to follow structs that `using` other structs.
 const DEPTH: usize = 4;
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "using_pollution",
-    check,
+    check: super::Check::nodes::<UsingPollution>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let globals: Vec<Sym> = cx
-        .stmts
-        .iter()
-        .filter_map(|s| match &s.kind {
-            S::Decl(d) if holds_a_value(d) => Some(d),
-            _ => None,
-        })
-        .flat_map(|d| d.names.iter().map(|n| n.name))
-        .collect();
+#[derive(Default)]
+struct UsingPollution {
+    /// The file's top-level variables and constants, gathered for the first procedure.
+    globals: Option<Vec<Sym>>,
+}
 
-    for p in cx.checked_procs() {
-        if p.is_macro || p.header.flags.expand() {
-            continue;
+impl Rule for UsingPollution {
+    type Code = OwnCode;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
+        if p.header.flags.expand() {
+            return;
         }
 
+        let globals = self.globals.get_or_insert_with(|| {
+            cx.stmts
+                .iter()
+                .filter_map(|s| match &s.kind {
+                    S::Decl(d) if holds_a_value(d) => Some(d),
+                    _ => None,
+                })
+                .flat_map(|d| d.names.iter().map(|n| n.name))
+                .collect()
+        });
         let mut scan = Scan {
             cx,
             out,
-            globals: &globals,
+            globals,
             scopes: vec![Vec::new(), Vec::new()],
         };
 
@@ -91,9 +102,9 @@ fn holds_a_value(d: &Decl) -> bool {
 }
 
 struct Scan<'a, 'o> {
-    cx: &'a Cx<'a>,
+    cx: &'o Cx<'a>,
     out: &'o mut Vec<Finding>,
-    globals: &'a [Sym],
+    globals: &'o [Sym],
     /// Names in scope at the point reached, innermost scope last.
     scopes: Vec<Vec<Sym>>,
 }

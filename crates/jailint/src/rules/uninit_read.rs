@@ -16,66 +16,77 @@ use jaic::sema::EntityId;
 use jaic::types::{ArrayKind, TypeKind};
 
 use super::frees::{local_of, opaque};
-use super::{PlaceUse, finding, place_use, statement_lists, suggesting};
-use crate::syntax::Cx;
+use super::{PlaceUse, finding, place_use, suggesting};
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{At, Kind, Rule, Whole};
 use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "uninit_read",
-    check,
+    check: super::Check::nodes::<UninitRead>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.clean || p.is_macro || p.header.params.iter().any(|q| q.using) {
-            continue;
+#[derive(Default)]
+struct UninitRead {
+    /// The procedure being walked uses `using`, so it is skipped.
+    has_using: bool,
+}
+
+impl Rule for UninitRead {
+    type Code = Whole;
+
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::List];
+
+    fn procedure<'a>(&mut self, _cx: &Cx<'a>, p: &ProcSite<'a>, _out: &mut Vec<Finding>) {
+        self.has_using = p.header.params.iter().any(|q| q.using)
+            || p.body
+                .stmts
+                .iter()
+                .any(|s| super::any_stmt(s, &mut |s| matches!(s.kind, S::Using(_))));
+    }
+
+    fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>) {
+        let cx = at.cx;
+
+        if self.has_using {
+            return;
         }
 
-        if p.body
-            .stmts
-            .iter()
-            .any(|s| super::any_stmt(s, &mut |s| matches!(s.kind, S::Using(_))))
-        {
-            continue;
-        }
+        for (k, s) in list.iter().enumerate() {
+            let Some((var, name)) = uninitialized(cx, s) else {
+                continue;
+            };
 
-        statement_lists(&p.body.stmts, &mut |list: &[Stmt]| {
-            for (k, s) in list.iter().enumerate() {
-                let Some((var, name)) = uninitialized(cx, s) else {
-                    continue;
+            if let Some(read) = first_read(cx, var, &list[k + 1..]) {
+                let message = format!("`{name}` is read here before anything is written to it");
+                let help = format!(
+                    "`= ---` leaves `{name}` holding whatever was in memory: give it a \
+                     value first, or drop the `= ---`"
+                );
+                // Without `= ---` the variable starts out zeroed.
+                let init = match &s.kind {
+                    S::Decl(d) => d.ty.as_ref().zip(d.value.get()),
+                    _ => None,
                 };
 
-                if let Some(read) = first_read(cx, var, &list[k + 1..]) {
-                    let message = format!("`{name}` is read here before anything is written to it");
-                    let help = format!(
-                        "`= ---` leaves `{name}` holding whatever was in memory: give it a \
-                         value first, or drop the `= ---`"
-                    );
-                    // Without `= ---` the variable starts out zeroed.
-                    let init = match &s.kind {
-                        S::Decl(d) => d.ty.as_ref().zip(d.value.get()),
-                        _ => None,
-                    };
-
-                    out.push(match init {
-                        Some((ty, value)) => suggesting(
-                            read.span,
-                            message,
-                            help,
-                            "drop the `= ---` so it starts out zeroed",
-                            vec![Edit {
-                                start: cx.whole(ty).1,
-                                end: cx.whole(value).1,
-                                text: String::new(),
-                            }],
-                        ),
-                        None => finding(read.span, message, Some(help)),
-                    });
-                }
+                out.push(match init {
+                    Some((ty, value)) => suggesting(
+                        read.span,
+                        message,
+                        help,
+                        "drop the `= ---` so it starts out zeroed",
+                        vec![Edit {
+                            start: cx.whole(ty).1,
+                            end: cx.whole(value).1,
+                            text: String::new(),
+                        }],
+                    ),
+                    None => finding(read.span, message, Some(help)),
+                });
             }
-        });
+        }
     }
 }
 

@@ -38,77 +38,82 @@ use jaic::types::{ArrayKind, StructId, TypeId, TypeKind, Types};
 
 use crate::Finding;
 use crate::syntax::Cx;
+use crate::walk::{At, Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "union_read",
-    check,
+    check: super::Check::nodes::<UnionRead>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct UnionRead;
 
+impl Rule for UnionRead {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Expr];
+
+    fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
+        let (cx, chain) = (at.cx, at.up);
+        let Some(p) = at.procedure else {
+            return;
+        };
         let body = &p.body.stmts;
 
-        walk(body, &mut |n, chain| {
-            let Some(e) = n.expr() else {
-                return true;
-            };
-            let E::Member(base, member, _) = &e.kind else {
-                return true;
-            };
+        let Some(e) = node.expr() else {
+            return;
+        };
+        let E::Member(base, member, _) = &e.kind else {
+            return;
+        };
 
-            if super::place_use(e, chain) != super::PlaceUse::Read
-                || !super::pure(base)
-                || super::in_builtin(cx, chain)
-            {
-                return true;
-            }
+        if super::place_use(e, chain) != super::PlaceUse::Read
+            || !super::pure(base)
+            || super::in_builtin(cx, chain)
+        {
+            return;
+        }
 
-            let Some(read) = union_member(cx, base, member.name) else {
-                return true;
-            };
-            let then = match chain.last() {
-                Some(Node::Expr(Expr {
-                    kind: E::Member(of, field, _),
-                    ..
-                })) if of.span == e.span => Some(field.name),
-                _ => None,
-            };
+        let Some(read) = union_member(cx, base, member.name) else {
+            return;
+        };
+        let then = match chain.last() {
+            Some(Node::Expr(Expr {
+                kind: E::Member(of, field, _),
+                ..
+            })) if of.span == e.span => Some(field.name),
+            _ => None,
+        };
 
-            if in_common_sequence(&cx.compiler.ty.types, &read, member.name, then) {
-                return true;
-            }
+        if in_common_sequence(&cx.compiler.ty.types, &read, member.name, then) {
+            return;
+        }
 
-            if filled_by_caller(cx, p.header, base)
-                || guarded(cx, &read, e, chain, body)
-                || written_before(cx, &read, e, body)
-            {
-                return true;
-            }
+        if filled_by_caller(cx, p.header, base)
+            || guarded(cx, &read, e, chain, body)
+            || written_before(cx, &read, e, body)
+        {
+            return;
+        }
 
-            let shown = cx.whole_src(e).trim();
-            let help = match tag_of(cx, &read) {
-                Some(tag) => format!(
-                    "check `{}.{tag}` first, or write `{shown}` here before reading it",
-                    cx.whole_src(base).trim()
-                ),
-                None => format!(
-                    "keep the union in a struct beside a tag and check it, or write `{shown}` here before reading it"
-                ),
-            };
+        let shown = cx.whole_src(e).trim();
+        let help = match tag_of(cx, &read) {
+            Some(tag) => format!(
+                "check `{}.{tag}` first, or write `{shown}` here before reading it",
+                cx.whole_src(base).trim()
+            ),
+            None => format!(
+                "keep the union in a struct beside a tag and check it, or write `{shown}` here before reading it"
+            ),
+        };
 
-            out.push(super::finding(
-                e.span,
-                format!("`{shown}` reads a union member, but nothing here says it is the live one"),
-                Some(help),
-            ));
-            true
-        });
+        out.push(super::finding(
+            e.span,
+            format!("`{shown}` reads a union member, but nothing here says it is the live one"),
+            Some(help),
+        ));
     }
 }
 

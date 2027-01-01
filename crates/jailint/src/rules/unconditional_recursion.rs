@@ -23,29 +23,33 @@ use jaic::source::Span;
 
 use super::{any_stmt, callee_procs, finding};
 use crate::Finding;
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
+use crate::walk::{Kind, Rule, Typed};
 
 /// The rule's name, group and one-line summary, and its check.
-pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
+pub(crate) const INFO: super::RuleInfo<super::Check> = super::RuleInfo {
     name: "unconditional_recursion",
-    check,
+    check: super::Check::nodes::<UnconditionalRecursion>(),
     scope: super::Scope::Procedure,
 };
 
-pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in cx.checked_procs() {
-        if !p.typed() {
-            continue;
-        }
+#[derive(Default)]
+struct UnconditionalRecursion;
 
+impl Rule for UnconditionalRecursion {
+    type Code = Typed;
+
+    const ON: &'static [Kind] = &[Kind::Procedure];
+
+    fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         let Some([name]) = p.decl.map(|d| d.names.as_slice()) else {
-            continue;
+            return;
         };
         let name = name.name;
 
         // A procedure that never mentions its own name cannot call itself by it.
         if !any_stmt_expr(&p.body.stmts, &mut |e| names_call(e, name)) {
-            continue;
+            return;
         }
 
         let Some(me) = cx
@@ -55,7 +59,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             .iter()
             .position(|q| q.lit.header.span == p.header.span)
         else {
-            continue;
+            return;
         };
         let me = jaic::sema::ProcId(me as u32);
         let mut at = None;
