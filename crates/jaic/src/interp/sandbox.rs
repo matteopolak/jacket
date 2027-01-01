@@ -460,7 +460,8 @@ struct OpenFile {
 
 struct DirStream {
     abi: PosixAbi,
-    entries: Vec<(String, bool)>,
+    /// Each entry's name, `d_type` and inode.
+    entries: Vec<(String, u8, u64)>,
     next: usize,
     /// Host address of the `dirent` returned by `readdir`.
     entry: u64,

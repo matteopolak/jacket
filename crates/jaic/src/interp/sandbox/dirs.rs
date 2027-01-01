@@ -158,9 +158,25 @@ impl SandboxHost {
                 };
 
                 if self.fs.is_dir(&path) {
-                    let mut entries = vec![(".".to_string(), true), ("..".to_string(), true)];
+                    let parent = super::absolute(&path, "..");
+                    let mut entries = vec![
+                        (".".to_string(), records::DT_DIR, self.fs.inode(&path)),
+                        ("..".to_string(), records::DT_DIR, self.fs.inode(&parent)),
+                    ];
 
-                    entries.extend(self.fs.list(&path));
+                    for (name, dir) in self.fs.list(&path) {
+                        let child = super::join(&path, &name);
+                        let kind = if self.fs.symlinks.contains_key(&child) {
+                            records::DT_LNK
+                        } else if dir {
+                            records::DT_DIR
+                        } else {
+                            records::DT_REG
+                        };
+
+                        entries.push((name, kind, self.fs.inode(&child)));
+                    }
+
                     let handle = self.alloc(16);
                     let abi = self.abi();
                     let entry = self.alloc(records::dirent_size(abi));
@@ -186,17 +202,12 @@ impl SandboxHost {
             }
             LibcFn::Readdir | LibcFn::Readdir64 => match self.dirs.get_mut(&arg(0)) {
                 Some(stream) if stream.next < stream.entries.len() => {
-                    let (name, dir) = stream.entries[stream.next].clone();
+                    let (name, kind, inode) = stream.entries[stream.next].clone();
 
                     stream.next += 1;
                     let entry = stream.entry;
-                    let kind = if dir {
-                        records::DT_DIR
-                    } else {
-                        records::DT_REG
-                    };
                     let record = records::DirEntry {
-                        inode: stream.next as u64,
+                        inode,
                         next: stream.next as u64,
                         kind,
                         name: name.as_bytes(),

@@ -21,6 +21,10 @@ fwrite :: (buffer: *u8, size: u64, count: u64, stream: *void) -> u64 #foreign li
 ferror :: (stream: *void) -> s32 #foreign libc;
 rewind :: (stream: *void) #foreign libc;
 fclose :: (stream: *void) -> s32 #foreign libc;
+lstat :: (path: *u8, record: *u8) -> s32 #foreign libc;
+opendir :: (path: *u8) -> *void #foreign libc;
+readdir :: (folder: *void) -> *u8 #foreign libc;
+closedir :: (folder: *void) -> s32 #foreign libc;
 __errno_location :: () -> *s32 #foreign libc;
 
 #import "Basic";
@@ -163,6 +167,35 @@ stream_modes :: () {
     unlink("jaic-probe/f");
 }
 
+// What `readdir` says of each name, which `lstat` must agree with.
+listing :: () {
+    mkdir("jaic-probe/d", 448);
+    close(open("jaic-probe/f", O_WRONLY | O_CREAT, 384));
+    symlink("f", "jaic-probe/l");
+
+    names := string.["f", "d", "l"];
+    for name: names {
+        folder := opendir("jaic-probe");
+
+        defer closedir(folder);
+
+        while true {
+            entry := readdir(folder);
+            if !entry break;
+            if to_string(entry + 19) != name continue;
+
+            lstat(tprint("jaic-probe/%\0", name).data, record.data);
+            inode := (cast(*u64) entry).*;
+
+            print("%: type % same-inode %\n", name, entry[18], inode == (cast(*u64) (record.data + 8)).*);
+        }
+    }
+
+    unlink("jaic-probe/l");
+    unlink("jaic-probe/f");
+    rmdir("jaic-probe/d");
+}
+
 // Last, because it closes standard input.
 descriptors :: () {
     buffer: [4] u8;
@@ -186,6 +219,7 @@ main :: () {
     open_flags();
     permissions();
     folder_names();
+    listing();
     stream_modes();
     working_directory();
     descriptors();

@@ -322,6 +322,7 @@ pub(in crate::interp) fn fill_volume(abi: PosixAbi, out: u64, volume: &VolumeSta
 pub(in crate::interp) const DT_DIR: u8 = 4;
 
 pub(in crate::interp) const DT_REG: u8 = 8;
+pub(in crate::interp) const DT_LNK: u8 = 10;
 
 /// One `readdir` result.
 pub(in crate::interp) struct DirEntry<'a> {
