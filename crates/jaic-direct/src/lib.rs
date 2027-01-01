@@ -206,6 +206,7 @@ pub mod data;
 pub mod debug;
 pub mod func;
 pub mod reg;
+mod select;
 pub mod symbols;
 pub mod units;
 pub mod wasm;

@@ -3,42 +3,56 @@
 use jaic::ir::{BinOp, CmpOp, UnOp};
 use jaic_asm::x64::{Alu, Cond, FArith, Shift, UnaryOp};
 
-/// How a binary operation is done.
+use crate::select::Divide;
+
+/// An integer instruction `op dst, src`, which also takes an immediate.
 #[derive(Clone, Copy)]
-pub(super) enum Bin {
-    /// `op dst, src`, or with an immediate.
+pub(super) enum IntOp {
     Alu(Alu),
     /// `imul`, its two-operand or immediate form.
     Mul,
-    Divide {
-        signed: bool,
-        rem: bool,
-    },
+}
+
+const fn alu(op: Alu) -> Bin {
+    Bin::Int(IntOp::Alu(op))
+}
+
+/// How a binary operation is done.
+#[derive(Clone, Copy)]
+pub(super) enum Bin {
+    /// A two-operand integer instruction.
+    Int(IntOp),
+    Divide(Divide),
     /// By a constant or by `cl`.
     Shift(Shift),
     /// A scalar SSE instruction.
     Float(FArith),
 }
 
-const fn divide(signed: bool, rem: bool) -> Bin {
-    Bin::Divide {
-        signed,
-        rem,
-    }
-}
-
 pub(super) const fn bin(op: BinOp) -> Bin {
     match op {
-        BinOp::Add => Bin::Alu(Alu::Add),
-        BinOp::Sub => Bin::Alu(Alu::Sub),
-        BinOp::And => Bin::Alu(Alu::And),
-        BinOp::Or => Bin::Alu(Alu::Or),
-        BinOp::Xor => Bin::Alu(Alu::Xor),
-        BinOp::Mul => Bin::Mul,
-        BinOp::SDiv => divide(true, false),
-        BinOp::UDiv => divide(false, false),
-        BinOp::SRem => divide(true, true),
-        BinOp::URem => divide(false, true),
+        BinOp::Add => alu(Alu::Add),
+        BinOp::Sub => alu(Alu::Sub),
+        BinOp::And => alu(Alu::And),
+        BinOp::Or => alu(Alu::Or),
+        BinOp::Xor => alu(Alu::Xor),
+        BinOp::Mul => Bin::Int(IntOp::Mul),
+        BinOp::SDiv => Bin::Divide(Divide {
+            signed: true,
+            rem: false,
+        }),
+        BinOp::UDiv => Bin::Divide(Divide {
+            signed: false,
+            rem: false,
+        }),
+        BinOp::SRem => Bin::Divide(Divide {
+            signed: true,
+            rem: true,
+        }),
+        BinOp::URem => Bin::Divide(Divide {
+            signed: false,
+            rem: true,
+        }),
         BinOp::Shl => Bin::Shift(Shift::Shl),
         BinOp::LShr => Bin::Shift(Shift::Shr),
         BinOp::AShr => Bin::Shift(Shift::Sar),

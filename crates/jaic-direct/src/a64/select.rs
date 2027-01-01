@@ -3,6 +3,28 @@
 use jaic::ir::{BinOp, CmpOp, UnOp};
 use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, LogicOp, ShiftOp};
 
+use crate::select::Divide;
+
+/// A shift by an amount that may be the width or more.
+#[derive(Clone, Copy)]
+pub(super) enum Shift {
+    Left,
+    Right,
+    /// Keeps the sign.
+    Arithmetic,
+}
+
+impl Shift {
+    /// The register instruction, which takes the amount modulo the register's width.
+    pub(super) const fn instruction(self) -> ShiftOp {
+        match self {
+            Shift::Left => ShiftOp::Lsl,
+            Shift::Right => ShiftOp::Lsr,
+            Shift::Arithmetic => ShiftOp::Asr,
+        }
+    }
+}
+
 /// How a binary operation is done.
 #[derive(Clone, Copy)]
 pub(super) enum Bin {
@@ -13,23 +35,12 @@ pub(super) enum Bin {
     /// `madd` with nothing added.
     Mul,
     /// `sdiv` or `udiv`, and `msub` for the remainder.
-    Divide {
-        signed: bool,
-        rem: bool,
-    },
-    /// `lsl`, `lsr` or `asr`.
-    Shift(ShiftOp),
+    Divide(Divide),
+    Shift(Shift),
     Rotate {
         left: bool,
     },
     Float(FArith),
-}
-
-const fn divide(signed: bool, rem: bool) -> Bin {
-    Bin::Divide {
-        signed,
-        rem,
-    }
 }
 
 pub(super) const fn bin(op: BinOp) -> Bin {
@@ -40,13 +51,25 @@ pub(super) const fn bin(op: BinOp) -> Bin {
         BinOp::Or => Bin::Logic(LogicOp::Orr, BitmaskOp::Orr),
         BinOp::Xor => Bin::Logic(LogicOp::Eor, BitmaskOp::Eor),
         BinOp::Mul => Bin::Mul,
-        BinOp::SDiv => divide(true, false),
-        BinOp::UDiv => divide(false, false),
-        BinOp::SRem => divide(true, true),
-        BinOp::URem => divide(false, true),
-        BinOp::Shl => Bin::Shift(ShiftOp::Lsl),
-        BinOp::LShr => Bin::Shift(ShiftOp::Lsr),
-        BinOp::AShr => Bin::Shift(ShiftOp::Asr),
+        BinOp::SDiv => Bin::Divide(Divide {
+            signed: true,
+            rem: false,
+        }),
+        BinOp::UDiv => Bin::Divide(Divide {
+            signed: false,
+            rem: false,
+        }),
+        BinOp::SRem => Bin::Divide(Divide {
+            signed: true,
+            rem: true,
+        }),
+        BinOp::URem => Bin::Divide(Divide {
+            signed: false,
+            rem: true,
+        }),
+        BinOp::Shl => Bin::Shift(Shift::Left),
+        BinOp::LShr => Bin::Shift(Shift::Right),
+        BinOp::AShr => Bin::Shift(Shift::Arithmetic),
         BinOp::Rotl => Bin::Rotate {
             left: true,
         },

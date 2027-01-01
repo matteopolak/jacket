@@ -7,9 +7,10 @@ use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Shift, Size, UnaryOp, Xmm};
 use super::lower::{
     Opnd, X64Lower, arith_size, bits_of, gpr, imm_at, mask, prec, sext, size_of, xmm,
 };
-use super::select::{self, Bin, Compare};
+use super::select::{self, Bin, Compare, IntOp};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass, RegSet};
+use crate::select::Divide;
 
 impl<E: Emit> X64Lower<'_, E> {
     pub(super) fn bin(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
@@ -24,18 +25,18 @@ impl<E: Emit> X64Lower<'_, E> {
 
                 self.e.farith(f, p, d, rb);
             }
-            Bin::Alu(_) | Bin::Mul => {
+            Bin::Int(int) => {
                 let imm = self.konst(b).and_then(|c| imm_at(size, c));
 
                 if let Some(imm) = imm {
                     let d = gpr(cx.def_reuse(self, dst, a));
 
-                    match kind {
+                    match int {
+                        IntOp::Alu(alu) => self.e.alu_ri(alu, size, d, imm),
                         // Nothing is written over `d` when the factor is one: it holds `ty`
                         // already.
-                        Bin::Mul if imm == 1 => return,
-                        Bin::Alu(alu) => self.e.alu_ri(alu, size, d, imm),
-                        _ => self.e.imul_rri(size, d, d, imm),
+                        IntOp::Mul if imm == 1 => return,
+                        IntOp::Mul => self.e.imul_rri(size, d, d, imm),
                     }
 
                     self.ext_result(ty, d);
@@ -46,17 +47,14 @@ impl<E: Emit> X64Lower<'_, E> {
                 let rb = self.int_use(cx, b);
                 let d = gpr(cx.def_reuse(self, dst, a));
 
-                match kind {
-                    Bin::Alu(alu) => self.e.alu_rr(alu, size, d, rb),
-                    _ => self.e.imul_rr(size, d, rb),
+                match int {
+                    IntOp::Alu(alu) => self.e.alu_rr(alu, size, d, rb),
+                    IntOp::Mul => self.e.imul_rr(size, d, rb),
                 }
 
                 self.ext_result(ty, d);
             }
-            Bin::Divide {
-                signed,
-                rem,
-            } => self.divide(cx, dst, (signed, rem), ty, a, b),
+            Bin::Divide(divide) => self.divide(cx, dst, divide, ty, a, b),
             Bin::Shift(shift) => self.shift(cx, dst, shift, ty, a, b),
         }
     }
@@ -69,12 +67,15 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
-    /// The quotient or, with `rem`, the remainder of `a / b`.
+    /// The quotient or the remainder of `a / b`.
     fn divide(
         &mut self,
         cx: &mut FuncCx<'_>,
         dst: Val,
-        (signed, rem): (bool, bool),
+        Divide {
+            signed,
+            rem,
+        }: Divide,
         ty: Ty,
         a: Val,
         b: Val,
@@ -178,16 +179,16 @@ impl<E: Emit> X64Lower<'_, E> {
                     self.e.movsx_rr_to8(ty, d);
                     self.e.shift_ri(op, Size::B8, d, c.min(63) as u8);
                 }
-                _ if c >= u64::from(bits) => {
+                Shift::Shl | Shift::Shr if c >= u64::from(bits) => {
                     self.e.alu_rr(Alu::Xor, Size::B4, d, d);
                 }
                 // At 32 bits the shift itself leaves the upper half clear.
-                _ if ty == Ty::I32 => {
+                Shift::Shl | Shift::Shr if ty == Ty::I32 => {
                     self.e.shift_ri(op, Size::B4, d, c as u8);
 
                     return;
                 }
-                _ => {
+                Shift::Shl | Shift::Shr => {
                     if op == Shift::Shr {
                         self.ext(ty, d);
                     }

@@ -5,8 +5,9 @@ use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, ShiftOp, Size
 use super::lower::{
     A64Lower, AddImm, LogicImm, S0, S1, bits, fpr, gpr, masked, prec, signed_cmp, size,
 };
-use super::select::{self, Bin};
+use super::select::{self, Bin, Shift};
 use crate::func::cx::{FuncCx, Src};
+use crate::select::Divide;
 
 impl<E: Emit> A64Lower<'_, E> {
     pub(super) fn bin(&mut self, cx: &mut FuncCx<'_>, dst: Val, op: BinOp, ty: Ty, a: Val, b: Val) {
@@ -52,10 +53,10 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.madd(sz, d, ra, rb, Gpr::ZR);
             }
-            Bin::Divide {
+            Bin::Divide(Divide {
                 signed,
                 rem,
-            } => {
+            }) => {
                 let ra = gpr(cx.use_reg(self, a));
                 let rb = gpr(cx.use_reg(self, b));
 
@@ -87,15 +88,17 @@ impl<E: Emit> A64Lower<'_, E> {
                 // 0, or the sign for `AShr`.
                 self.extend(ty, false, S1, rb);
 
+                let op = shift.instruction();
+
                 match shift {
-                    ShiftOp::Lsl => {
-                        self.e.shift_rr(shift, Size::X, S0, ra, S1);
+                    Shift::Left => {
+                        self.e.shift_rr(op, Size::X, S0, ra, S1);
                     }
-                    ShiftOp::Lsr => {
+                    Shift::Right => {
                         self.extend(ty, false, S0, ra);
-                        self.e.shift_rr(shift, Size::X, S0, S0, S1);
+                        self.e.shift_rr(op, Size::X, S0, S0, S1);
                     }
-                    _ => {
+                    Shift::Arithmetic => {
                         self.extend(ty, true, S0, ra);
                         self.cmp_const(Size::X, S1, 63);
 
@@ -103,7 +106,7 @@ impl<E: Emit> A64Lower<'_, E> {
 
                         self.e.mov_imm(Size::X, d, 63);
                         self.e.csel(Size::X, Cond::Hi, S1, d, S1);
-                        self.e.shift_rr(shift, Size::X, d, S0, S1);
+                        self.e.shift_rr(op, Size::X, d, S0, S1);
 
                         return;
                     }
