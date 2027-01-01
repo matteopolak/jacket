@@ -9,7 +9,7 @@ outer :: () {
     total := count + 1;
 }
 
-check :: ($code: Code, wanted: []string) {
+check :: ($code: Code, wanted: [] string) {
     _, nodes := compiler_get_nodes(code);
     seen := 0;
 
@@ -44,6 +44,7 @@ main :: () {
 
     OF_LOCAL :: code_of(local);
     OF_OUTER :: code_of(outer);
+
     #run check(OF_LOCAL, .["value", "inner"]);
     #run check(OF_OUTER, .["count", "total"]);
 }
