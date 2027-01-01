@@ -372,15 +372,32 @@ impl Exporter<'_> {
         // A struct nothing used has no fields until it is laid out. One that cannot be has none to list.
         let _ = c.layout_struct(owner, span);
         let types = &c.ty.types;
+        let filters = c.ty.using_filters.get(&owner);
 
         types
             .struct_info(owner)
             .fields
             .iter()
-            .filter(|f| f.using)
-            .filter_map(|f| types.as_struct(types.repr_struct(types.pointee(f.ty).unwrap_or(f.ty))))
-            .flat_map(|used| types.struct_info(used).fields.iter())
-            .filter_map(|f| Some((f.name?, f.span)))
+            .enumerate()
+            .filter(|(_, field)| field.using)
+            .filter_map(|(index, field)| {
+                let used = types.pointee(field.ty).unwrap_or(field.ty);
+
+                Some((index, types.as_struct(types.repr_struct(used))?))
+            })
+            .flat_map(|(index, used)| {
+                let fields = types.struct_info(used).fields.iter();
+
+                fields.filter_map(move |field| {
+                    let name = field.name?;
+                    let name = match filters {
+                        Some(filters) => filters.promoted(index, name)?,
+                        None => name,
+                    };
+
+                    Some((name, field.span))
+                })
+            })
             .collect()
     }
 

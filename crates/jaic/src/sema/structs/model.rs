@@ -215,6 +215,18 @@ impl UsingFilters {
         Some(&self.0[at].1)
     }
 
+    /// What the member `name` of the `using` field `index` is called in the struct that uses it:
+    /// `None` when the filter leaves it out. The inverse of [`Self::target`].
+    pub(in crate::sema) fn promoted(&self, index: usize, name: Sym) -> Option<Sym> {
+        match self.get(index) {
+            Some(ast::UsingFilter::Map(pairs)) => pairs
+                .iter()
+                .find(|(_, old)| old.name == name)
+                .map(|(new, _)| new.name),
+            _ => self.target(index, name),
+        }
+    }
+
     /// The name to look up in the `using` field `index` for the promoted `name`: `name` itself
     /// when the field has no filter, the name after the filter's renames, or `None` when the
     /// filter hides it.
