@@ -68,3 +68,30 @@ fn clock_numbers_are_those_of_the_programs_system() {
         }
     }
 }
+
+#[test]
+fn nanosleep_refuses_a_time_that_is_none() {
+    let mut h = host();
+
+    for request in [[0, 1_000_000_000], [u64::MAX, 0]] {
+        assert_eq!(
+            call(&mut h, "nanosleep", &[request.as_ptr() as u64, 0]),
+            u64::MAX,
+            "{request:?}"
+        );
+        assert_eq!(super::errno(&h), 22);
+    }
+
+    assert_eq!(h.clock_ns, 0);
+}
+
+#[test]
+fn the_virtual_clock_stops_at_its_end() {
+    let mut h = host();
+
+    for _ in 0..8 {
+        call(&mut h, "sleep", &[u64::from(u32::MAX)]);
+    }
+
+    assert_eq!(h.clock_ns, u64::MAX);
+}

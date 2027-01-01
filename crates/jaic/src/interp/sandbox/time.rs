@@ -37,8 +37,14 @@ impl SandboxHost {
             return wall_clock().saturating_add(self.clock_ns);
         }
 
-        self.clock_ns += 1_000;
-        self.clock_ns + 1_700_000_000u64 * 1_000_000_000
+        self.pass(1_000);
+        self.clock_ns
+            .saturating_add(1_700_000_000u64 * 1_000_000_000)
+    }
+
+    /// A sleep of `nanos`: the virtual clock moves on, as far as it counts.
+    fn pass(&mut self, nanos: u64) {
+        self.clock_ns = self.clock_ns.saturating_add(nanos);
     }
 
     /// The virtual clock: sleeping, reading the time, and splitting it into a `struct tm`.
@@ -53,20 +59,21 @@ impl SandboxHost {
                     let secs = read_u64(req);
                     let nanos = read_uint(req + 8, layout().c.time_long);
 
-                    self.clock_ns = self
-                        .clock_ns
-                        .saturating_add(secs.saturating_mul(1_000_000_000))
-                        .saturating_add(nanos);
+                    if (secs as i64) < 0 || nanos >= 1_000_000_000 {
+                        return Some(self.set_errno(Errno::INVAL));
+                    }
+
+                    self.pass(secs.saturating_mul(1_000_000_000).saturating_add(nanos));
                 }
 
                 0
             }
             LibcFn::Usleep => {
-                self.clock_ns += (arg(0) as u32 as u64) * 1_000;
+                self.pass(u64::from(arg(0) as u32) * 1_000);
                 0
             }
             LibcFn::Sleep => {
-                self.clock_ns += (arg(0) as u32 as u64) * 1_000_000_000;
+                self.pass(u64::from(arg(0) as u32) * 1_000_000_000);
                 0
             }
             LibcFn::ClockGettime | LibcFn::ClockGettime64 => {
