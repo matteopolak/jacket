@@ -106,9 +106,15 @@ impl Compiler {
             )));
         }
 
-        let op = self.check_expr_no_emit(scope, &arg.value)?;
+        // Checked apart from the body, but what its names refer to belongs to the body's frame.
+        let mut apart = self.scratch_ctx(scope);
 
-        // The argument was checked apart from the body, so its type is noted here.
+        apart.typed = f.typed;
+        apart.expression_code = f.expression_code;
+
+        let op = self.check_expr(&mut apart, scope, &arg.value, None)?;
+
+        // A check apart notes no types, so the argument's is noted here.
         self.note_type(f, arg.value.id, op.ty());
 
         let ty = match op {
@@ -240,7 +246,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                self.note_constant_type(scope, arg.value.id, TypeId::TYPE);
+                self.note_type_name(scope, arg.value.id, *ty_name);
 
                 if b == BuiltinProc::SizeOf {
                     self.size_of(ty, span)?
@@ -259,7 +265,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                self.note_constant_type(scope, base.id, TypeId::TYPE);
+                self.note_type_name(scope, base.id, *ty_name);
 
                 let Some((offset, _)) = self.member_offset(ty, field.name.as_str(), span)? else {
                     return Ok(None);
@@ -276,7 +282,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                self.note_constant_type(scope, arg.value.id, TypeId::TYPE);
+                self.note_type_name(scope, arg.value.id, *ty_name);
 
                 let path = String::from_utf8_lossy(path);
                 let mut offset = 0;

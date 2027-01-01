@@ -293,6 +293,14 @@ impl TypedTrees {
         }
     }
 
+    /// Whether `node` was checked in the frame of `place` itself.
+    pub(in crate::sema) fn checked_here(&self, place: Place, node: AstId) -> bool {
+        self.trees
+            .get(&place.unit)
+            .and_then(|tree| tree.frames.get(place.frame.0 as usize))
+            .is_some_and(|frame| frame.types.contains_key(&node))
+    }
+
     /// The type of the expression `node` as seen from `place`; `Some(None)` when the written
     /// node was checked to several.
     pub(in crate::sema) fn ty(&self, place: Place, node: AstId) -> Option<Option<Recorded>> {
@@ -416,6 +424,24 @@ impl Compiler {
             self.meta
                 .typed
                 .record_type(Place::root(unit), node, ty.into());
+        }
+    }
+
+    /// Records the type name `node`, read as the type it names without checking an expression.
+    pub(in crate::sema) fn note_type_name(&mut self, scope: ScopeId, node: AstId, name: Sym) {
+        if !self.typed_wanted(None) {
+            return;
+        }
+
+        self.note_constant_type(scope, node, TypeId::TYPE);
+
+        if let Some(unit) = self.unit_of_scope(scope)
+            && let Ok(found) = self.lookup(scope, name)
+            && let Some(&entity) = found.first()
+        {
+            self.meta
+                .typed
+                .record_target(Place::root(unit), node, Target::Entity(entity));
         }
     }
 

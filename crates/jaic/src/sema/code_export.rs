@@ -347,6 +347,15 @@ impl Exporter<'_> {
             .collect()
     }
 
+    /// Whether checking typed `node` in the frame being exported, not only in expansions or
+    /// other frames of it.
+    fn checked_here(&self, node: ast::AstId) -> bool {
+        self.c
+            .as_deref()
+            .zip(self.place())
+            .is_some_and(|(c, place)| c.meta.typed.checked_here(place, node))
+    }
+
     /// The `Code_Ident` of a name of the scope. `node` is the identity of the name in the source,
     /// `None` for one the export makes up.
     fn ident(&mut self, name: Sym, node: Option<ast::AstId>, span: Span) -> i64 {
@@ -357,9 +366,16 @@ impl Exporter<'_> {
         rec.str("name", name.as_str().as_bytes());
 
         // What checking found; a name nothing checked is looked up where it stands.
-        let decl = match target {
-            Some(target) => self.target_declaration(name, target),
-            None => self.resolve_name(name),
+        let decl = if let Some(target) = target {
+            self.target_declaration(name, target)
+        } else {
+            let found = self.resolve_name(name);
+
+            debug_assert!(
+                found.is_none() || !node.is_some_and(|node| self.checked_here(node)),
+                "checking typed `{name}` and recorded nothing it refers to"
+            );
+            found
         };
 
         self.resolve_to(&mut rec, decl, ty);

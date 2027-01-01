@@ -976,7 +976,7 @@ impl Compiler {
         if let ast::ExprKind::Ident(name) = expr.kind
             && let Some(ty) = self.builtin_type_named(scope, name)?
         {
-            self.note_constant_type(scope, expr.id, TypeId::TYPE);
+            self.note_type_name(scope, expr.id, name);
 
             return Ok(ty);
         }
@@ -987,7 +987,7 @@ impl Compiler {
             && !self.ed.is_live()
             && let Some(ty) = self.plain_type_named(scope, name, expr.span)?
         {
-            self.note_constant_type(scope, expr.id, TypeId::TYPE);
+            self.note_type_name(scope, expr.id, name);
 
             return Ok(ty);
         }
