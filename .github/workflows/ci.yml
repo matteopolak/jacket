@@ -425,6 +425,15 @@ jobs:
           git status --short | head -50
           git diff --cached --binary > "$RUNNER_TEMP/macos-bindings.patch"
           git diff --cached --stat | tail -1
+      # Users' programs load the libclang of their own Xcode, not the pinned LLVM's, so the generator's tests run with it.
+      # target-triples-avr is left out: Apple's clang has no AVR target.
+      - name: Bindings_Generator tests with Xcode's libclang
+        if: ${{ !cancelled() }}
+        run: |
+          cargo build --locked -p jaic-cli -p jacket
+          python3 tools/binding_providers/build_dependencies.py --library graphics_macro_probe --output target/graphics-probe
+          env -u LLVM_SYS_231_PREFIX -u LLVM_PREFIX JAIC_NATIVE_LIBS="$PWD/target/graphics-probe" \
+            target/debug/jacket test --path stdlib/Bindings_Generator -E 'not test(target-triples-avr)'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ inputs.bindings_patch }}
         with:
@@ -520,6 +529,17 @@ jobs:
       - name: Fetch main's changelog
         if: ${{ !cancelled() && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
         run: git fetch --no-tags --depth=1 origin +main:refs/remotes/origin/main
+      # The oldest libclang the generator takes, as Ubuntu ships it. target-triples-avr is left out: clang 18 aligns AVR's
+      # `short` to 2, and newer ones to 1.
+      - name: Bindings_Generator tests with Ubuntu's libclang 18
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
+        run: |
+          bash tools/ci/apt_install.sh clang-18 libclang-18-dev
+          cargo build --locked -p jaic-cli -p jacket
+          python3 tools/binding_providers/build_dependencies.py --library graphics_macro_probe --output target/graphics-probe
+          env -u LLVM_SYS_231_PREFIX LLVM_PREFIX=/usr/lib/llvm-18 \
+            JAIC_NATIVE_LIBS="$PWD/target/graphics-probe${JAIC_NATIVE_LIBS:+:$JAIC_NATIVE_LIBS}" \
+            target/debug/jacket test --path stdlib/Bindings_Generator -E 'not test(target-triples-avr)'
       - name: Validate public checkout compilation inputs
         if: ${{ !cancelled() && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
         run: |

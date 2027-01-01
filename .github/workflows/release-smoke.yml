@@ -113,8 +113,8 @@ jobs:
       - name: Shipped libraries, with no generator or download
         shell: bash
         run: python tools/ci/release_smoke.py shipped --bin "${{ steps.fetch.outputs.bin }}"
-      # Releases ship no libclang and the runners' own are older than the generator takes. Installed after the steps
-      # that must work with none.
+      # Releases ship no libclang. Every runner gets the pinned LLVM's, so all of them read headers with the same one.
+      # Installed after the steps that must work with none.
       - name: Install a libclang for Bindings_Generator
         if: matrix.llvm != 'conda-forge'
         shell: bash
