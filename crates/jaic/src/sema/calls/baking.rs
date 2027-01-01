@@ -364,6 +364,8 @@ impl Compiler {
         repr == TypeId::BOOL
             || self.ty.types.is_integer(repr)
             || self.ty.types.is_float(repr)
+            // `float16`, `float128`, `s128` and `u128`.
+            || self.ty.wide(repr).is_some()
             || matches!(self.ty.types.kind(repr), crate::types::TypeKind::Enum(_))
     }
 }

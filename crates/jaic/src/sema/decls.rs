@@ -463,6 +463,7 @@ impl Compiler {
             return Err(Box::new(d));
         }
 
+        let from = ty;
         let ty = match expected {
             Some(t) => t,
             None if untyped => {
@@ -501,13 +502,17 @@ impl Compiler {
                 Value::Float(x) if has_type => Value::Float(x.typed()),
                 v => v,
             }
-        } else if expected.is_some()
-            && matches!(value, Value::Float(_))
-            && let Some(fmt) = self.ty.types.wide_float(ty)
-            && let Some(bytes) = self.wide_const(fmt, &value)
-        {
-            // A `float16` or `float128` constant holds the bits of its format.
-            bytes
+        } else if expected.is_some() && self.ty.types.wide_float(ty).is_some() {
+            // A `float16` or `float128` converts as it does for a parameter or a default.
+            let given = Operand::Const {
+                ty: from,
+                value,
+                untyped,
+                origin,
+            };
+            let scope = self.entity(id).home;
+
+            self.const_value_of_operand(scope, given, ty, value_span)?
         } else if let Value::Int(i) = value
             && untyped
             && expected.is_some()

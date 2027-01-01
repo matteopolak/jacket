@@ -54,6 +54,58 @@ fn a_constant_divisor_that_is_zero_in_every_format_is_an_error_for_every_float_t
 }
 
 #[test]
+fn a_float16_or_float128_constant_has_its_type_however_it_was_given() {
+    // `float32` is 100000.0 and `float16` cannot hold it, so a `float16` that is not converted
+    // to its declared type drags the sum to infinity.
+    let module = "#module_parameters(M16: float16 = 0.5, M128: float128 = 0.5);
+        #assert(type_of(M16 + S) == float32 && M16 + S == 100000.5);
+        #assert(type_of(M128 + S) == float128 && M128 + S == 100000.5);
+        S: float32 : 100000.0;";
+
+    for import in ["DONE", "DONE(M16 = 0.5, M128 = 0.5)"] {
+        compiles(&format!(
+            "S: float32 : 100000.0;
+             checks :: ($H: float16, $Q: float128) #expand {{
+                 #assert(type_of(H + S) == float32 && H + S == 100000.5);
+                 #assert(type_of(Q + S) == float128 && Q + S == 100000.5);
+             }}
+             D16: float16 : 0.5;
+             D128: float128 : 0.5;
+             I128: float128 : 2;
+             #assert(type_of(D16 + S) == float32 && D16 + S == 100000.5);
+             #assert(type_of(D128 + S) == float128 && D128 + S == 100000.5);
+             #assert(type_of(I128 + S) == float128 && I128 + S == 100002);
+             baked :: ($H: float16, $Q: float128) {{ checks(H, Q); }}
+             defaulted :: ($H: float16 = 0.5, $Q: float128 = 0.5) {{ checks(H, Q); }}
+             arguments :: (h: float16 = 0.5, q: float128 = 0.5) {{ assert_types(h, q); }}
+             assert_types :: (h: float16, q: float128) {{}}
+             P :: struct(H: float16, Q: float128) {{
+                 #assert(type_of(H + S) == float32 && H + S == 100000.5);
+                 #assert(type_of(Q + S) == float128 && Q + S == 100000.5);
+             }}
+             R :: struct(H: float16 = 0.5, Q: float128 = 0.5) {{
+                 #assert(type_of(H + S) == float32 && H + S == 100000.5);
+                 #assert(type_of(Q + S) == float128 && Q + S == 100000.5);
+             }}
+             main :: () {{
+                 baked(0.5, 0.5);
+                 baked(D16, D128);
+                 copy :: #bake_arguments baked(H = 0.5, Q = 0.5);
+                 copy();
+                 defaulted();
+                 arguments();
+                 p: P(0.5, 0.5);
+                 r: R;
+             }}
+             #import,string #string DONE
+{module}
+DONE{};",
+            import.trim_start_matches("DONE")
+        ));
+    }
+}
+
+#[test]
 fn a_constant_parameter_with_a_float64_type_widens_from_float64() {
     compiles(
         "TENTH: float64 : 0.1;
