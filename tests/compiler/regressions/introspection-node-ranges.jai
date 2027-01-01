@@ -55,6 +55,16 @@ check :: () {
     }
 
     assert(flagged == 1, "% parenthesized operators", flagged);
+
+    // An operand leaves out its own parentheses; the expression around it covers them.
+    operators := string.["x + 2", "(x + 2) * 3"];
+    found := 0;
+
+    for nodes_of_kind(body, .BINARY_OPERATOR) for wanted: operators {
+        if written(it) == wanted found += 1;
+    }
+
+    assert(found == 2, "% of the two operators are written as expected", found);
 }
 
 #run check();

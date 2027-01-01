@@ -80,6 +80,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `procedure_bodies` no longer lists the bodies of macros.
 - A metaprogram reading `TYPECHECKED` messages no longer fails a build that waits on a `#placeholder`.
 - Metaprograms see each polymorphic instance's own local types. (#127, @max3a3)
+- A metaprogram sees an expression's range cover the parentheses around its operands.
 - Metaprograms find the declaration of member names and `it`, and type `array.count`.
 - A struct's listed members honour `using,only`, `using,except` and `using,map`.
 - A `while name := value` loop's tree declares `name`, as its condition.

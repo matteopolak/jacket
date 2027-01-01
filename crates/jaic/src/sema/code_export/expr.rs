@@ -1,4 +1,6 @@
 //! Exporting expressions.
+use jaic_syntax::ast::walk::{Node, body_extent};
+
 use super::SHIFT_MARKED_AS_LOGICAL;
 use super::constants::node;
 use super::flags::{cast_flags as cast, code_flags, ident_flags, if_flags, value_flags};
@@ -10,7 +12,7 @@ use crate::sema::{Sym, ast};
 impl Exporter<'_> {
     pub(super) fn expr_inner(&mut self, e: &ast::Expr) -> i64 {
         use ast::ExprKind as E;
-        let span = e.span;
+        let span = body_extent(Node::Expr(e));
         let rec = match &e.kind {
             E::Int(..)
             | E::Char(..)
@@ -113,7 +115,7 @@ impl Exporter<'_> {
 
     fn expr_literal_record(&mut self, e: &ast::Expr) -> std::result::Result<Record, i64> {
         use ast::ExprKind as E;
-        let span = e.span;
+        let span = body_extent(Node::Expr(e));
 
         Ok(match &e.kind {
             E::Int(v, ..) => {
@@ -270,7 +272,7 @@ impl Exporter<'_> {
 
     fn expr_operator_record(&mut self, e: &ast::Expr) -> std::result::Result<Record, i64> {
         use ast::ExprKind as E;
-        let span = e.span;
+        let span = body_extent(Node::Expr(e));
 
         Ok(match &e.kind {
             E::Binary(op, left, right) => {
@@ -545,7 +547,7 @@ impl Exporter<'_> {
 
     fn expr_directive_record(&mut self, e: &ast::Expr) -> std::result::Result<Record, i64> {
         use ast::ExprKind as E;
-        let span = e.span;
+        let span = body_extent(Node::Expr(e));
 
         Ok(match &e.kind {
             E::Run {

@@ -1,12 +1,18 @@
 # Metaprogram extensions
 
-How `jaic` starts a build, runs plugins, orders its messages, treats unknown `#compiler` procedures and debugs compile-time code.
+How `jaic` starts a build, runs plugins, orders its messages, fills syntax nodes, treats unknown `#compiler` procedures and debugs compile-time code.
 
 Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](../compile-time/messages.md), [Compilation model and the default metaprogram](../compile-time/compilation-model.md), [Compile-time procedures](../compile-time/compile-time-procedures.md), [Code values](../macros/code-values.md) and [Plugins and test runners](../compile-time/plugins.md).
 
 ## No default metaprogram
 
 `jaic` reads the command-line options itself and compiles a source file with no metaprogram in between. A build file is compiled like any other source file, and `+Name` adds a plugin to the build. The `Default_Metaprogram` module holds a metaprogram, run by its `build` procedure, that compiles a program from command-line options and plugins.
+
+## Node ranges and types
+
+What the fields of a syntax node hold where no public source says. These are `jaic`'s choices and may change; [Node locations](../macros/syntax-trees.md#node-locations) has the parts public code relies on.
+
+- A node's range leaves out the parentheses written around it. The expression around it covers them, so `(a + 2) * (a - 3)` runs from the first `(` to the last `)`, and its operands are `a + 2` and `a - 3`.
 
 ## Empty code and blocks
 
