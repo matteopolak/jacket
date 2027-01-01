@@ -26,6 +26,15 @@ Turn :: enum {
     RIGHT;
 }
 
+#if true {
+    // Doubles `n` and returns it.
+
+    doubled :: (n: int) -> int {
+        return n * 2;
+    }
+}
+
 main :: () {
+    print("%\n", doubled(2));
     print("%\n", bump(weight(.{ 1, 2 })));
 }

@@ -36,3 +36,15 @@ help: remove the blank line to document it
 23 - 
    |
    = note: see https://jacket.matteopolak.com/lint-rules/detached_doc_comment
+
+warning[detached_doc_comment]: this comment is separated from `doubled` by a blank line, so it is not its doc comment
+  --> tests/lint/detached_doc_comment/bad.jai:30:5
+   |
+30 |     // Doubles `n` and returns it.
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the blank line to document it
+   |
+31 - 
+   |
+   = note: see https://jacket.matteopolak.com/lint-rules/detached_doc_comment

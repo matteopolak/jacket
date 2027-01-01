@@ -12,7 +12,7 @@
 //! ordinary comment, and hover, completion and the generated docs show nothing. Usually an
 //! edit left the gap behind.
 //!
-//! Looks at top-level procedures, structs and enums. Fires when the own-line `//` or `/* */`
+//! Looks at top-level procedures, structs and enums, those in an `#if` included. Fires when the own-line `//` or `/* */`
 //! comments just above a blank line directly above the declaration read as a sentence (at
 //! least three words, starting with a capital letter or a backtick and ending in `.`, `!` or
 //! `?`, which leaves out section headings and commented-out code, and not a `jailint:`
@@ -21,7 +21,7 @@
 //! The editor offers to close the gap; `--fix` does not, since a comment above a gap may be
 //! meant for the section below it. Off by default (`allow`): section comments written that way
 //! on purpose are the common case.
-use jaic::ast::{DeclKind, ExprKind as E, StmtKind as S};
+use jaic::ast::{DeclKind, ExprKind as E, Stmt, StmtKind as S};
 use jaic::lexer::{Comment, CommentKind};
 
 use crate::syntax::Cx;
@@ -35,76 +35,75 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for stmt in cx.stmts {
-        let S::Decl(decl) = &stmt.kind else {
-            continue;
-        };
-        let ([name], Some(value)) = (decl.names.as_slice(), decl.value.get()) else {
-            continue;
-        };
+    super::file_scope(cx.stmts, &|_| true, &mut |stmt| declaration(cx, stmt, out));
+}
 
-        if decl.kind != DeclKind::Const
-            || !matches!(value.kind, E::Proc(_) | E::Struct(_) | E::Enum(_))
-        {
-            continue;
-        }
+fn declaration(cx: &Cx, stmt: &Stmt, out: &mut Vec<Finding>) {
+    let S::Decl(decl) = &stmt.kind else {
+        return;
+    };
+    let ([name], Some(value)) = (decl.names.as_slice(), decl.value.get()) else {
+        return;
+    };
 
-        let at = stmt.span.start as usize;
-        let first = cx.tokens.partition_point(|t| (t.span.start as usize) < at);
-        // Before any code the comments are the file's header.
-        let Some(previous) = first.checked_sub(1).map(|i| &cx.tokens[i]) else {
-            continue;
-        };
-        let between: Vec<&Comment> = cx
-            .comments
-            .iter()
-            .filter(|c| {
-                c.span.start >= previous.span.end
-                    && (c.span.end as usize) <= at
-                    && own_line(cx.text, c)
-            })
-            .collect();
-        let Some(last) = between.last() else {
-            continue;
-        };
-        let end = last.span.end as usize;
-
-        if cx.text[end..at].matches('\n').count() < 2 || !cx.text[end..at].trim().is_empty() {
-            continue;
-        }
-
-        let run = run_ending_at(cx.text, &between);
-
-        if !reads_as_docs(cx.text, run) {
-            continue;
-        }
-
-        // The blank lines: from the end of the comment's line to the start of the declaration's.
-        let gap_from = end + cx.text[end..at].find('\n').map_or(0, |n| n + 1);
-        let gap_to = jaic::source::line_start(cx.text, at);
-
-        out.push(Finding {
-            secondary: Vec::new(),
-            start: last.span.start as usize,
-            end,
-            message: format!(
-                "this comment is separated from `{}` by a blank line, so it is not its doc comment",
-                name.name.as_str()
-            ),
-            label: None,
-            help: Some("remove the blank line to document it".into()),
-            fix: Some(Fix {
-                title: "remove the blank line".into(),
-                edits: vec![Edit {
-                    start: gap_from,
-                    end: gap_to,
-                    text: String::new(),
-                }],
-                machine_applicable: false,
-            }),
-            strict: false,
-        });
+    if decl.kind != DeclKind::Const || !matches!(value.kind, E::Proc(_) | E::Struct(_) | E::Enum(_))
+    {
+        return;
     }
+
+    let at = stmt.span.start as usize;
+    let first = cx.tokens.partition_point(|t| (t.span.start as usize) < at);
+    // Before any code the comments are the file's header.
+    let Some(previous) = first.checked_sub(1).map(|i| &cx.tokens[i]) else {
+        return;
+    };
+    let between: Vec<&Comment> = cx
+        .comments
+        .iter()
+        .filter(|c| {
+            c.span.start >= previous.span.end && (c.span.end as usize) <= at && own_line(cx.text, c)
+        })
+        .collect();
+    let Some(last) = between.last() else {
+        return;
+    };
+    let end = last.span.end as usize;
+
+    if cx.text[end..at].matches('\n').count() < 2 || !cx.text[end..at].trim().is_empty() {
+        return;
+    }
+
+    let run = run_ending_at(cx.text, &between);
+
+    if !reads_as_docs(cx.text, run) {
+        return;
+    }
+
+    // The blank lines: from the end of the comment's line to the start of the declaration's.
+    let gap_from = end + cx.text[end..at].find('\n').map_or(0, |n| n + 1);
+    let gap_to = jaic::source::line_start(cx.text, at);
+
+    out.push(Finding {
+        secondary: Vec::new(),
+        start: last.span.start as usize,
+        end,
+        message: format!(
+            "this comment is separated from `{}` by a blank line, so it is not its doc comment",
+            name.name.as_str()
+        ),
+        label: None,
+        help: Some("remove the blank line to document it".into()),
+        fix: Some(Fix {
+            title: "remove the blank line".into(),
+            edits: vec![Edit {
+                start: gap_from,
+                end: gap_to,
+                text: String::new(),
+            }],
+            machine_applicable: false,
+        }),
+        strict: false,
+    });
 }
 
 /// The comment starts its line.
