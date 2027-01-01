@@ -50,12 +50,16 @@
 //!
 //! `Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins trap on them as a use after free or heap buffer overflow. The stand-ins check every byte they touch before they run (`Interp::check_libc_access`): the null page, an address no memory has, a write to read-only data, the stack of a procedure that has returned, and the heap guards. The trap is the one an interpreted access gets, with ``(in the call to `strlen`)`` added. Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
 //!
+//! ### Kinds of value
+//!
+//! Numbers that mean different things have different types, so mixing them does not compile. A program address is a plain word, as the program computes it (`params::GuestAddr` where a table row takes one); a host address is `HostAddr`, which only `AddressMap` turns into one and back. `errno.rs` has the interpreter's error number (`Errno`, Linux's numbering), the program system's (`ProgramErrno`) and the host's (`HostErrno`). `windows_types.rs` has `Handle` and `WinError`, and `host_pages.rs` has `Reserved` and `Committed` stack sizes. The stack size a program asks a thread or fiber for does not size the interpreter's stacks.
+//!
 //! ### File calls
 //!
 //! `interp/files` describes every file, stream and folder call of a C library once, and performs it once for each kind of world:
 //!
 //! - `files.rs` is the typed interface, [`Files`](files::Files): descriptors are `Fd`, a failure is an `Errno` (Linux's numbers) or `Refused` (no answer), and paths are bytes.
-//! - `files/calls.rs` is the table: a call's names and what it returns on failure (`FileCall`), and how its raw arguments become the typed operation (`calls::answer`). Name lookup, `reach` and the sandbox all read this table.
+//! - `files/calls.rs` is the table: each row is a call with its typed parameters, its names and what it returns on failure. The `calls!` macro makes the call (`FileCall`) and its request (`FileRequest`) from the rows, reading each argument by its type (`params.rs`); `syscall` alone reads its own arguments, since its first one picks the row. `calls::answer` performs the request. Name lookup, `reach` and the sandbox all read this table.
 //! - `files/virtual_files.rs` is the sandbox's implementation, in memory. It cannot reach the machine: it has no access to `std::fs`.
 //! - `files/host_files.rs` is the machine's; what differs between kinds of machine is in one module per kind (`host_files/unix.rs`, `windows.rs`).
 //!
