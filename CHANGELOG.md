@@ -12,6 +12,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Bindings
 
+- `Bindings_Generator` runs with the libclang of LLVM 18 and newer, such as Ubuntu 24.04's.
 - Box2D builds for WebAssembly, on one thread ([notes](docs/tools/c-libraries.md)).
 - The BasisUniversal recipe can build version 3.0. The shipped version stays 2.50.
 
@@ -52,6 +53,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Bindings
 
+- Bindings for one header no longer repeat another module's declarations that macros name.
 - FreeType, HarfBuzz, stb_image and stb_vorbis build for WebAssembly again.
 - WebAssembly programs link a library that also calls the functions they call.
 
