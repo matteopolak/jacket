@@ -356,3 +356,31 @@ fn static_if_block_starts_at_its_brace() {
         source.text
     );
 }
+
+#[test]
+fn unused_procedure_of_a_module_keeps_its_body() {
+    let files = Files::from([
+        (
+            "modules/Lib/module.jai".to_string(),
+            "unused :: () -> int { return 1; }\n".to_string(),
+        ),
+        (
+            "main.jai".to_string(),
+            "#import \"Lib\";\nmain :: () {}\n".to_string(),
+        ),
+    ]);
+    let export = export::export(&files).unwrap();
+    let records = &export.records;
+    let declaration = export
+        .own("declarations")
+        .into_iter()
+        .find(|&id| text(records, id, "name") == "unused")
+        .expect("the declaration of `unused`");
+    let header = child(records, declaration, "expression");
+
+    assert_ne!(
+        child(records, header, "body_or_null"),
+        0,
+        "the header of a procedure written with a body: {files:?}"
+    );
+}
