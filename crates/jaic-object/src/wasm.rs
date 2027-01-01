@@ -48,6 +48,7 @@ use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::symbols::Symbols;
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
     SectionKind, SymId, SymKind, SymbolNames, WasmTy,
@@ -173,33 +174,10 @@ struct Rec {
 }
 
 #[derive(Clone, Copy)]
-struct Def {
-    sec: u32,
-    off: u64,
-    size: u64,
-}
-
-#[derive(Clone, Copy)]
 struct Sig {
     start: u32,
     params: u32,
     results: u32,
-}
-
-enum Names<'a> {
-    One {
-        start: u32,
-        len: u32,
-    },
-    Run(SymbolNames<'a>),
-}
-
-struct Run<'a> {
-    base: u32,
-    count: u32,
-    kind: SymKind,
-    binding: Binding,
-    names: Names<'a>,
 }
 
 fn uleb(out: &mut Vec<u8>, mut v: u64) {
@@ -369,10 +347,7 @@ pub(crate) struct WasmSink<'a> {
     dir: PathBuf,
     tag: String,
     secs: Vec<Sec>,
-    names: String,
-    runs: Vec<Run<'a>>,
-    next_sym: u32,
-    defs: Vec<Def>,
+    symbols: Symbols<'a>,
     sigs: Vec<Option<Sig>>,
     sig_pool: Vec<u8>,
     modules: BTreeMap<u32, String>,
@@ -381,7 +356,7 @@ pub(crate) struct WasmSink<'a> {
     error: Option<ObjectError>,
 }
 
-impl<'a> WasmSink<'a> {
+impl WasmSink<'_> {
     /// A writer for `spec`, spooling under `scratch`.
     ///
     /// # Errors
@@ -405,10 +380,7 @@ impl<'a> WasmSink<'a> {
             dir: scratch.to_path_buf(),
             tag,
             secs: Vec::new(),
-            names: String::new(),
-            runs: Vec::new(),
-            next_sym: 0,
-            defs: Vec::new(),
+            symbols: Symbols::default(),
             sigs: Vec::new(),
             sig_pool: Vec::new(),
             modules: BTreeMap::new(),
@@ -459,36 +431,6 @@ impl<'a> WasmSink<'a> {
         }
 
         at
-    }
-
-    fn run_of(&self, id: u32) -> &Run<'a> {
-        &self.runs[self.runs.partition_point(|r| r.base <= id) - 1]
-    }
-
-    fn name_into(&self, id: u32, out: &mut String) {
-        let run = self.run_of(id);
-
-        match &run.names {
-            Names::One {
-                start,
-                len,
-            } => out.push_str(&self.names[*start as usize..(*start + *len) as usize]),
-            Names::Run(f) => f(id - run.base, out),
-        }
-    }
-
-    fn name_of(&self, id: u32) -> String {
-        let mut s = String::new();
-
-        self.name_into(id, &mut s);
-        s
-    }
-
-    fn def(&self, sym: u32) -> Option<Def> {
-        self.defs
-            .get(sym as usize)
-            .copied()
-            .filter(|d| d.sec != NONE)
     }
 
     fn sig(&self, sym: u32) -> Option<(&[u8], &[u8])> {
@@ -587,57 +529,15 @@ impl<'a> ObjectSink<'a> for WasmSink<'a> {
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {
-        let id = self.next_sym;
-        let start = self.names.len() as u32;
-
-        self.names.push_str(name);
-        self.next_sym += 1;
-        self.runs.push(Run {
-            base: id,
-            count: 1,
-            kind,
-            binding,
-            names: Names::One {
-                start,
-                len: name.len() as u32,
-            },
-        });
-        SymId(id)
+        self.symbols.add(name, binding, kind)
     }
 
     fn local_symbols(&mut self, count: u32, kind: SymKind, name: SymbolNames<'a>) -> SymId {
-        let id = self.next_sym;
-
-        self.next_sym += count;
-        self.runs.push(Run {
-            base: id,
-            count,
-            kind,
-            binding: Binding::Local,
-            names: Names::Run(name),
-        });
-        SymId(id)
+        self.symbols.add_locals(count, kind, name)
     }
 
     fn define(&mut self, sym: SymId, section: SectionId, offset: u64, size: u64) {
-        let at = sym.0 as usize;
-
-        if self.defs.len() <= at {
-            self.defs.resize(
-                at + 1,
-                Def {
-                    sec: NONE,
-                    off: 0,
-                    size: 0,
-                },
-            );
-        }
-
-        self.defs[at] = Def {
-            sec: section.0,
-            off: offset,
-            size,
-        };
+        self.symbols.define(sym, section, offset, size);
     }
 
     fn reloc(

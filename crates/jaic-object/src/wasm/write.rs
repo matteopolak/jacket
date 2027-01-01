@@ -14,7 +14,7 @@ use super::{
 
 impl WasmSink<'_> {
     pub(super) fn sym_flags(&self, sym: u32, undefined: bool) -> u32 {
-        let base = match self.run_of(sym).binding {
+        let base = match self.symbols.run_of(sym).binding {
             Binding::Global => 0,
             Binding::Weak => SYM_WEAK,
             Binding::Local => SYM_LOCAL,
@@ -57,7 +57,7 @@ impl WasmSink<'_> {
 
         for &s in &plan.imports {
             name_bytes(&mut out, self.modules.get(&s).map_or("env", String::as_str));
-            name_bytes(&mut out, &self.name_of(s));
+            name_bytes(&mut out, &self.symbols.name_of(s));
             out.push(0);
             uleb(&mut out, u64::from(plan.sym_type[&s]));
         }
@@ -134,7 +134,7 @@ impl WasmSink<'_> {
         for e in &plan.entries {
             match *e {
                 Entry::Sym(sym) => {
-                    let defined = self.def(sym);
+                    let defined = self.symbols.def(sym);
                     let class = plan.class[sym as usize].expect("every symbol has a class");
                     let undefined = defined.is_none();
 
@@ -162,7 +162,7 @@ impl WasmSink<'_> {
 
                             if !undefined || explicit {
                                 name.clear();
-                                self.name_into(sym, &mut name);
+                                self.symbols.name_into(sym, &mut name);
                                 name_bytes(&mut table, &name);
                             }
                         }
@@ -187,7 +187,7 @@ impl WasmSink<'_> {
                             table.push(KIND_DATA);
                             uleb(&mut table, u64::from(self.sym_flags(sym, undefined)));
                             name.clear();
-                            self.name_into(sym, &mut name);
+                            self.symbols.name_into(sym, &mut name);
                             name_bytes(&mut table, &name);
 
                             if let Some(d) = defined {

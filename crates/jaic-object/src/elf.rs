@@ -26,6 +26,7 @@ use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::symbols::{SymSet, Symbols};
 use crate::{
     Binding, InPlace, Machine, ObjectError, ObjectSink, ObjectSpec, Piece, RelocKind, RelocTarget,
     SectionId, SectionKind, SymId, SymKind, SymbolNames,
@@ -53,7 +54,6 @@ const SHT_X86_64_UNWIND: u32 = 0x7000_0001;
 const SHN_LORESERVE: usize = 0xff00;
 const SHN_XINDEX: u16 = 0xffff;
 const SECTION_TARGET: u32 = 1 << 31;
-const NONE: u32 = u32::MAX;
 /// Relocation records read from a spool at a time.
 const REC_RUN: u64 = 512;
 /// The size of the window the in-place patcher keeps of a section.
@@ -140,29 +140,6 @@ struct Sec {
     data: Spool,
     rel: Spool,
     rels: u64,
-}
-
-#[derive(Clone, Copy)]
-struct Def {
-    sec: u32,
-    off: u64,
-    size: u64,
-}
-
-enum Names<'a> {
-    One {
-        start: u32,
-        len: u32,
-    },
-    Run(SymbolNames<'a>),
-}
-
-struct Run<'a> {
-    base: u32,
-    count: u32,
-    kind: SymKind,
-    binding: Binding,
-    names: Names<'a>,
 }
 
 /// One relocation as spooled: 24 bytes. `ty` is the ELF relocation type, with the top bit set
@@ -303,17 +280,14 @@ pub(crate) struct ElfSink<'a> {
     dir: PathBuf,
     tag: String,
     secs: Vec<Sec>,
-    names: String,
-    runs: Vec<Run<'a>>,
-    next_sym: u32,
-    defs: Vec<Def>,
+    symbols: Symbols<'a>,
     error: Option<ObjectError>,
-    /// A bit per symbol: bound `Local` or `Hidden`, so references to it may be resolved here.
-    /// Made at `finish`.
-    early: Vec<u64>,
+    /// The symbols bound `Local` or `Hidden`, so references to them may be resolved here. Made at
+    /// `finish`.
+    early: SymSet,
 }
 
-impl<'a> ElfSink<'a> {
+impl ElfSink<'_> {
     /// A writer for `spec`, spooling under `scratch`.
     ///
     /// # Errors
@@ -337,23 +311,20 @@ impl<'a> ElfSink<'a> {
             dir: scratch.to_path_buf(),
             tag,
             secs: Vec::new(),
-            names: String::new(),
-            runs: Vec::new(),
-            next_sym: 0,
-            defs: Vec::new(),
+            symbols: Symbols::default(),
             error: None,
-            early: Vec::new(),
+            early: SymSet::below(0),
         })
     }
 
-    /// A bit per symbol declared: whether it is bound `Local` or `Hidden`.
-    fn early_bits(&self) -> Vec<u64> {
-        let mut early = vec![0u64; (self.next_sym as usize).div_ceil(64)];
+    /// The symbols declared that are bound `Local` or `Hidden`.
+    fn early_set(&self) -> SymSet {
+        let mut early = SymSet::below(self.symbols.len());
 
-        for run in &self.runs {
+        for run in self.symbols.runs() {
             if matches!(run.binding, Binding::Local | Binding::Hidden) {
                 for id in run.base..run.base + run.count {
-                    early[id as usize / 64] |= 1 << (id % 64);
+                    early.insert(id);
                 }
             }
         }
@@ -396,36 +367,6 @@ impl<'a> ElfSink<'a> {
         at
     }
 
-    fn run_of(&self, id: u32) -> &Run<'a> {
-        &self.runs[self.runs.partition_point(|r| r.base <= id) - 1]
-    }
-
-    fn name_into(&self, id: u32, out: &mut String) {
-        let run = self.run_of(id);
-
-        match &run.names {
-            Names::One {
-                start,
-                len,
-            } => out.push_str(&self.names[*start as usize..(*start + *len) as usize]),
-            Names::Run(f) => f(id - run.base, out),
-        }
-    }
-
-    fn name_of(&self, id: u32) -> String {
-        let mut s = String::new();
-
-        self.name_into(id, &mut s);
-        s
-    }
-
-    fn def(&self, id: u32) -> Option<Def> {
-        self.defs
-            .get(id as usize)
-            .copied()
-            .filter(|d| d.sec != NONE)
-    }
-
     fn resolves(&self, sec: usize, rec: Rec) -> bool {
         if self.spec.function_sections || pcrel_field(self.spec.machine, rec.ty()).is_none() {
             return false;
@@ -435,8 +376,11 @@ impl<'a> ElfSink<'a> {
             return false;
         };
 
-        self.early[target as usize / 64] >> (target % 64) & 1 == 1
-            && self.def(target).is_some_and(|d| d.sec as usize == sec)
+        self.early.contains(target)
+            && self
+                .symbols
+                .def(target)
+                .is_some_and(|d| d.sec as usize == sec)
     }
 
     /// Calls `f` on every relocation record of section `sec`.
@@ -478,7 +422,7 @@ impl<'a> ElfSink<'a> {
     }
 
     /// Patches resolved references and marks the symbols the remaining records name.
-    fn resolve(&mut self, referenced: &mut [u64]) -> Result<(), ObjectError> {
+    fn resolve(&mut self, referenced: &mut SymSet) -> Result<(), ObjectError> {
         for sec in 0..self.secs.len() {
             if self.secs[sec].rels == 0 {
                 continue;
@@ -495,13 +439,13 @@ impl<'a> ElfSink<'a> {
             self.each_rec(sec, |rec| {
                 if !self.resolves(sec, rec) {
                     if let Some(t) = rec.sym_target() {
-                        referenced[t as usize / 64] |= 1 << (t % 64);
+                        referenced.insert(t);
                     }
 
                     return Ok(());
                 }
 
-                let def = self.def(rec.target).expect("resolves checked it");
+                let def = self.symbols.def(rec.target).expect("resolves checked it");
                 let value = (def.off as i64)
                     .wrapping_add(rec.addend)
                     .wrapping_sub(rec.off as i64);
@@ -533,15 +477,15 @@ impl<'a> ElfSink<'a> {
         let text = self.secs.iter().position(|s| s.text);
 
         if let (true, Some(text)) = (self.spec.function_sections, text) {
-            for (id, d) in self.defs.iter().enumerate() {
+            for (id, d) in self.symbols.defs() {
                 if d.sec as usize == text
                     && d.size > 0
-                    && self.run_of(id as u32).kind == SymKind::Func
+                    && self.symbols.run_of(id).kind == SymKind::Func
                 {
                     parts.push(Part {
                         start: d.off,
                         end: d.off + d.size,
-                        out: id,
+                        out: id as usize,
                     });
                 }
             }
@@ -580,7 +524,7 @@ impl<'a> ElfSink<'a> {
                 for p in &mut parts {
                     let mut name = String::from(".text.");
 
-                    self.name_into(p.out as u32, &mut name);
+                    self.symbols.name_into(p.out as u32, &mut name);
                     p.out = outs.len();
                     push(&mut outs, name, p.start, p.end - p.start);
                 }
@@ -595,31 +539,6 @@ impl<'a> ElfSink<'a> {
             parts,
             split,
         })
-    }
-
-    /// The symbols the table holds: defined locals, then every global that is defined or used.
-    fn symbol_order(&self, referenced: &[u64]) -> Result<[Vec<u32>; 2], ObjectError> {
-        let mut order: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
-        let mut run = 0;
-
-        for id in 0..self.next_sym {
-            while run + 1 < self.runs.len() && self.runs[run + 1].base <= id {
-                run += 1;
-            }
-
-            let defined = self.def(id).is_some();
-            let used = referenced[id as usize / 64] >> (id % 64) & 1 == 1;
-
-            match self.runs[run].binding {
-                Binding::Local if defined => order[0].push(id),
-                Binding::Local if used => return Err(ObjectError::Undefined(self.name_of(id))),
-                Binding::Local => {}
-                _ if defined || used => order[1].push(id),
-                _ => {}
-            }
-        }
-
-        Ok(order)
     }
 
     /// Copies the bytes of every section into the file.
@@ -765,19 +684,7 @@ impl<'a> ElfSink<'a> {
 
             wr.put(&b).map_err(&werr)
         };
-        // A symbol's run: the ids of each half of `order` ascend, so it is found by stepping on.
-        let mut run = 0;
-        let mut run_of = |id: u32| {
-            if self.runs[run].base > id {
-                run = 0;
-            }
-
-            while run + 1 < self.runs.len() && self.runs[run + 1].base <= id {
-                run += 1;
-            }
-
-            &self.runs[run]
-        };
+        let mut run_of = self.symbols.cursor();
         let section = |sec| Entry {
             sec,
             info: 3,
@@ -794,16 +701,7 @@ impl<'a> ElfSink<'a> {
             let run = run_of(id);
             let at = tab.names.len() as u32;
 
-            match &run.names {
-                Names::One {
-                    start,
-                    len,
-                } => tab
-                    .names
-                    .push_str(&self.names[*start as usize..(*start + *len) as usize]),
-                Names::Run(f) => f(id - run.base, &mut tab.names),
-            }
-
+            self.symbols.name_in(run, id, &mut tab.names);
             tab.names.push('\0');
             let bind = match run.binding {
                 Binding::Local => 0u8,
@@ -820,7 +718,7 @@ impl<'a> ElfSink<'a> {
                 ..Entry::default()
             };
 
-            if let Some(d) = self.def(id) {
+            if let Some(d) = self.symbols.def(id) {
                 let (out, off) = layout
                     .locate(d.sec as usize, d.off)
                     .ok_or_else(|| self.out_of_range(d.sec as usize, d.off))?;
@@ -863,14 +761,14 @@ impl<'a> ElfSink<'a> {
             s.rel.seal().map_err(io_err(&s.rel.path))?;
         }
 
-        let mut referenced = vec![0u64; (self.next_sym as usize).div_ceil(64)];
+        let mut referenced = SymSet::below(self.symbols.len());
 
-        self.early = self.early_bits();
+        self.early = self.early_set();
         self.resolve(&mut referenced)?;
         let mut layout = self.plan()?;
-        let order = self.symbol_order(&referenced)?;
+        let order = self.symbols.table(&referenced)?;
         // Symbol numbers: the null symbol, a section symbol per section, locals, globals.
-        let mut index = vec![0u32; self.next_sym as usize];
+        let mut index = vec![0u32; self.symbols.len() as usize];
 
         for (n, &id) in (1 + layout.outs.len() as u32..).zip(order.iter().flatten()) {
             index[id as usize] = n;
@@ -1202,58 +1100,15 @@ impl<'a> ObjectSink<'a> for ElfSink<'a> {
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {
-        let id = self.next_sym;
-        let start = self.names.len() as u32;
-
-        self.names.push_str(name);
-        self.next_sym += 1;
-        self.runs.push(Run {
-            base: id,
-            count: 1,
-            kind,
-            binding,
-            names: Names::One {
-                start,
-                len: name.len() as u32,
-            },
-        });
-        SymId(id)
+        self.symbols.add(name, binding, kind)
     }
 
     fn local_symbols(&mut self, count: u32, kind: SymKind, name: SymbolNames<'a>) -> SymId {
-        let id = self.next_sym;
-
-        self.next_sym += count;
-        self.runs.push(Run {
-            base: id,
-            count,
-            kind,
-            binding: Binding::Local,
-            names: Names::Run(name),
-        });
-        SymId(id)
+        self.symbols.add_locals(count, kind, name)
     }
 
     fn define(&mut self, sym: SymId, section: SectionId, offset: u64, size: u64) {
-        debug_assert!(self.run_of(sym.0).count > 0);
-        let at = sym.0 as usize;
-
-        if self.defs.len() <= at {
-            self.defs.resize(
-                at + 1,
-                Def {
-                    sec: NONE,
-                    off: 0,
-                    size: 0,
-                },
-            );
-        }
-
-        self.defs[at] = Def {
-            sec: section.0,
-            off: offset,
-            size,
-        };
+        self.symbols.define(sym, section, offset, size);
     }
 
     fn reloc(
@@ -1298,9 +1153,7 @@ impl<'a> ObjectSink<'a> for ElfSink<'a> {
     }
 
     fn defined_at(&self, sym: SymId) -> Option<(SectionId, u64)> {
-        let d = self.defs.get(sym.0 as usize)?;
-
-        (d.sec != NONE).then_some((SectionId(d.sec), d.off))
+        self.symbols.defined_at(sym)
     }
 
     fn append_piece(&mut self, section: SectionId, piece: Piece, align: u32) -> u64 {
@@ -1312,7 +1165,7 @@ impl<'a> ObjectSink<'a> for ElfSink<'a> {
             return None;
         }
 
-        Some(InPlace::new(self.spec.machine, self.early_bits()))
+        Some(InPlace::new(self.spec.machine, self.early_set()))
     }
 
     fn finish(mut self: Box<Self>, path: &Path) -> Result<(), ObjectError> {

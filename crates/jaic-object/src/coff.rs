@@ -34,6 +34,7 @@ use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::symbols::{Def, SymSet, Symbols};
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
     SectionKind, SymId, SymKind, SymbolNames,
@@ -58,7 +59,6 @@ const TYPE_FUNCTION: u16 = 0x20;
 const ABSOLUTE: i16 = -1;
 const MAX_SECTIONS: usize = 32767;
 const SECTION_TARGET: u8 = 1;
-const NONE: u32 = u32::MAX;
 /// The size of the window the in-place patcher keeps of a section.
 const WINDOW: u64 = 1 << 20;
 
@@ -151,28 +151,6 @@ impl Sec {
     fn bss(&self) -> bool {
         self.flags & UNINITIALIZED != 0
     }
-}
-
-#[derive(Clone, Copy)]
-struct Def {
-    sec: u32,
-    off: u64,
-}
-
-enum Names<'a> {
-    One {
-        start: u32,
-        len: u32,
-    },
-    Run(SymbolNames<'a>),
-}
-
-struct Run<'a> {
-    base: u32,
-    count: u32,
-    kind: SymKind,
-    binding: Binding,
-    names: Names<'a>,
 }
 
 /// How a relocation's field is filled.
@@ -454,14 +432,11 @@ pub(crate) struct CoffSink<'a> {
     dir: PathBuf,
     tag: String,
     secs: Vec<Sec>,
-    names: String,
-    runs: Vec<Run<'a>>,
-    next_sym: u32,
-    defs: Vec<Def>,
+    symbols: Symbols<'a>,
     error: Option<ObjectError>,
 }
 
-impl<'a> CoffSink<'a> {
+impl CoffSink<'_> {
     /// A writer for `spec`, spooling under `scratch`.
     ///
     /// # Errors
@@ -485,10 +460,7 @@ impl<'a> CoffSink<'a> {
             dir: scratch.to_path_buf(),
             tag,
             secs: Vec::new(),
-            names: String::new(),
-            runs: Vec::new(),
-            next_sym: 0,
-            defs: Vec::new(),
+            symbols: Symbols::default(),
             error: None,
         })
     }
@@ -527,36 +499,6 @@ impl<'a> CoffSink<'a> {
         at
     }
 
-    fn run_of(&self, id: u32) -> &Run<'a> {
-        &self.runs[self.runs.partition_point(|r| r.base <= id) - 1]
-    }
-
-    fn name_into(&self, id: u32, out: &mut String) {
-        let run = self.run_of(id);
-
-        match &run.names {
-            Names::One {
-                start,
-                len,
-            } => out.push_str(&self.names[*start as usize..(*start + *len) as usize]),
-            Names::Run(f) => f(id - run.base, out),
-        }
-    }
-
-    fn name_of(&self, id: u32) -> String {
-        let mut s = String::new();
-
-        self.name_into(id, &mut s);
-        s
-    }
-
-    fn def(&self, id: u32) -> Option<Def> {
-        self.defs
-            .get(id as usize)
-            .copied()
-            .filter(|d| d.sec != NONE)
-    }
-
     fn out_of_range(&self, sec: usize, off: u64) -> ObjectError {
         ObjectError::OutOfRange {
             section: self.secs[sec].name.clone(),
@@ -570,11 +512,11 @@ impl<'a> CoffSink<'a> {
             return None;
         }
 
-        let def = self.def(rec.sym_target()?)?;
+        let def = self.symbols.def(rec.sym_target()?)?;
 
         (def.sec as usize == sec
             && matches!(
-                self.run_of(rec.target).binding,
+                self.symbols.run_of(rec.target).binding,
                 Binding::Local | Binding::Hidden
             ))
         .then_some(def)
@@ -649,7 +591,7 @@ impl<'a> CoffSink<'a> {
     }
 
     /// Patches the fields, counts the records the file keeps and marks the symbols they name.
-    fn resolve(&mut self, referenced: &mut [u64]) -> Result<(), ObjectError> {
+    fn resolve(&mut self, referenced: &mut SymSet) -> Result<(), ObjectError> {
         for sec in 0..self.secs.len() {
             if self.secs[sec].rels == 0 {
                 continue;
@@ -675,7 +617,7 @@ impl<'a> CoffSink<'a> {
                     kept += 1;
 
                     if let Some(t) = rec.sym_target() {
-                        referenced[t as usize / 64] |= 1 << (t % 64);
+                        referenced.insert(t);
                     }
                 }
 
@@ -720,31 +662,6 @@ impl<'a> CoffSink<'a> {
         }
 
         Ok(())
-    }
-
-    /// The symbols the table holds: defined locals, then every global that is defined or used.
-    fn symbol_order(&self, referenced: &[u64]) -> Result<[Vec<u32>; 2], ObjectError> {
-        let mut order: [Vec<u32>; 2] = [Vec::new(), Vec::new()];
-        let mut run = 0;
-
-        for id in 0..self.next_sym {
-            while run + 1 < self.runs.len() && self.runs[run + 1].base <= id {
-                run += 1;
-            }
-
-            let defined = self.def(id).is_some();
-            let used = referenced[id as usize / 64] >> (id % 64) & 1 == 1;
-
-            match self.runs[run].binding {
-                Binding::Local if defined => order[0].push(id),
-                Binding::Local if used => return Err(ObjectError::Undefined(self.name_of(id))),
-                Binding::Local => {}
-                _ if defined || used => order[1].push(id),
-                _ => {}
-            }
-        }
-
-        Ok(order)
     }
 
     /// Where every section's bytes and relocations go, and where the symbol table starts.
@@ -917,7 +834,7 @@ impl<'a> CoffSink<'a> {
 
     /// The type field of a symbol.
     fn sym_type(&self, id: u32) -> u16 {
-        if self.run_of(id).kind == SymKind::Func {
+        if self.symbols.run_of(id).kind == SymKind::Func {
             TYPE_FUNCTION
         } else {
             0
@@ -926,7 +843,7 @@ impl<'a> CoffSink<'a> {
 
     /// A symbol defined in a section: (section number, value).
     fn place_of(&self, id: u32) -> Result<(i16, u32), ObjectError> {
-        match self.def(id) {
+        match self.symbols.def(id) {
             Some(d) => Ok((
                 (d.sec + 1) as i16,
                 u32::try_from(d.off).map_err(|_| self.out_of_range(d.sec as usize, d.off))?,
@@ -969,13 +886,17 @@ impl<'a> CoffSink<'a> {
         // defined global symbol.
         let unique = order[1]
             .iter()
-            .find(|&&id| self.def(id).is_some() && self.run_of(id).binding != Binding::Weak)
-            .map_or(String::new(), |&id| format!(".{}", self.name_of(id)));
+            .find(|&&id| {
+                self.symbols.def(id).is_some() && self.symbols.run_of(id).binding != Binding::Weak
+            })
+            .map_or(String::new(), |&id| {
+                format!(".{}", self.symbols.name_of(id))
+            });
         let mut name = String::new();
 
         for &id in &order[0] {
             name.clear();
-            self.name_into(id, &mut name);
+            self.symbols.name_into(id, &mut name);
             let (section, value) = self.place_of(id)?;
 
             Self::entry(
@@ -993,11 +914,11 @@ impl<'a> CoffSink<'a> {
 
         for &id in &order[1] {
             name.clear();
-            self.name_into(id, &mut name);
+            self.symbols.name_into(id, &mut name);
             let (section, value) = self.place_of(id)?;
             let ty = self.sym_type(id);
 
-            if self.run_of(id).binding != Binding::Weak {
+            if self.symbols.run_of(id).binding != Binding::Weak {
                 Self::entry(
                     wr,
                     &Entry {
@@ -1037,7 +958,7 @@ impl<'a> CoffSink<'a> {
                 &Entry {
                     name: strings.field(&default),
                     value,
-                    section: if self.def(id).is_some() {
+                    section: if self.symbols.def(id).is_some() {
                         section
                     } else {
                         ABSOLUTE
@@ -1072,13 +993,13 @@ impl<'a> CoffSink<'a> {
             s.rel.seal().map_err(io_err(&s.rel.path))?;
         }
 
-        let mut referenced = vec![0u64; (self.next_sym as usize).div_ceil(64)];
+        let mut referenced = SymSet::below(self.symbols.len());
 
         self.resolve(&mut referenced)?;
-        let order = self.symbol_order(&referenced)?;
+        let order = self.symbols.table(&referenced)?;
         // Symbol slots: two for every section symbol, one for a local, one for a global (three
         // for a weak one: the symbol, its auxiliary record and its default).
-        let mut index = vec![0u32; self.next_sym as usize];
+        let mut index = vec![0u32; self.symbols.len() as usize];
         let mut slot = 2 * self.secs.len() as u32;
 
         for &id in &order[0] {
@@ -1088,7 +1009,7 @@ impl<'a> CoffSink<'a> {
 
         for &id in &order[1] {
             index[id as usize] = slot;
-            slot += if self.run_of(id).binding == Binding::Weak {
+            slot += if self.symbols.run_of(id).binding == Binding::Weak {
                 3
             } else {
                 1
@@ -1227,56 +1148,15 @@ impl<'a> ObjectSink<'a> for CoffSink<'a> {
     }
 
     fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {
-        let id = self.next_sym;
-        let start = self.names.len() as u32;
-
-        self.names.push_str(name);
-        self.next_sym += 1;
-        self.runs.push(Run {
-            base: id,
-            count: 1,
-            kind,
-            binding,
-            names: Names::One {
-                start,
-                len: name.len() as u32,
-            },
-        });
-        SymId(id)
+        self.symbols.add(name, binding, kind)
     }
 
     fn local_symbols(&mut self, count: u32, kind: SymKind, name: SymbolNames<'a>) -> SymId {
-        let id = self.next_sym;
-
-        self.next_sym += count;
-        self.runs.push(Run {
-            base: id,
-            count,
-            kind,
-            binding: Binding::Local,
-            names: Names::Run(name),
-        });
-        SymId(id)
+        self.symbols.add_locals(count, kind, name)
     }
 
-    fn define(&mut self, sym: SymId, section: SectionId, offset: u64, _size: u64) {
-        debug_assert!(self.run_of(sym.0).count > 0);
-        let at = sym.0 as usize;
-
-        if self.defs.len() <= at {
-            self.defs.resize(
-                at + 1,
-                Def {
-                    sec: NONE,
-                    off: 0,
-                },
-            );
-        }
-
-        self.defs[at] = Def {
-            sec: section.0,
-            off: offset,
-        };
+    fn define(&mut self, sym: SymId, section: SectionId, offset: u64, size: u64) {
+        self.symbols.define(sym, section, offset, size);
     }
 
     fn reloc(

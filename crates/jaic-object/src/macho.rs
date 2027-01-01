@@ -40,6 +40,7 @@ mod spool;
 use fix::{By, Disp, Fix, Rec, SECTION_TARGET, fix_for};
 use spool::{Patcher, Spool, Wr, io_err};
 
+use crate::symbols::{SymSet, Symbols};
 use crate::{
     Binding, Machine, ObjectError, ObjectSink, ObjectSpec, RelocKind, RelocTarget, SectionId,
     SectionKind, SymId, SymKind, SymbolNames,
@@ -73,7 +74,6 @@ const N_WEAK_DEF: u16 = 0x80;
 const ARM64_RELOC_ADDEND: u32 = 10;
 /// The highest alignment a section can have: 2^15.
 const MAX_ALIGN: u64 = 1 << 15;
-const NONE: u32 = u32::MAX;
 
 static NEXT_TAG: AtomicU64 = AtomicU64::new(0);
 
@@ -98,27 +98,6 @@ impl Sec {
     fn addresses_in_place(&self) -> bool {
         self.flags & S_ATTR_DEBUG != 0
     }
-}
-
-#[derive(Clone, Copy)]
-struct Def {
-    sec: u32,
-    off: u64,
-}
-
-enum Names<'a> {
-    One {
-        start: u32,
-        len: u32,
-    },
-    Run(SymbolNames<'a>),
-}
-
-struct Run<'a> {
-    base: u32,
-    count: u32,
-    binding: Binding,
-    names: Names<'a>,
 }
 
 /// Where the sections are: written in `order` (zero-fill last), at `addr`, as section `ord`
@@ -157,14 +136,11 @@ pub(crate) struct MachoSink<'a> {
     dir: PathBuf,
     tag: String,
     secs: Vec<Sec>,
-    names: String,
-    runs: Vec<Run<'a>>,
-    next_sym: u32,
-    defs: Vec<Def>,
+    symbols: Symbols<'a>,
     error: Option<ObjectError>,
 }
 
-impl<'a> MachoSink<'a> {
+impl MachoSink<'_> {
     /// A writer for `spec`, spooling under `scratch`.
     ///
     /// # Errors
@@ -188,10 +164,7 @@ impl<'a> MachoSink<'a> {
             dir: scratch.to_path_buf(),
             tag,
             secs: Vec::new(),
-            names: String::new(),
-            runs: Vec::new(),
-            next_sym: 0,
-            defs: Vec::new(),
+            symbols: Symbols::default(),
             error: None,
         })
     }
@@ -237,36 +210,6 @@ impl<'a> MachoSink<'a> {
         }
 
         at
-    }
-
-    fn run_of(&self, id: u32) -> &Run<'a> {
-        &self.runs[self.runs.partition_point(|r| r.base <= id) - 1]
-    }
-
-    fn name_into(&self, id: u32, out: &mut String) {
-        let run = self.run_of(id);
-
-        match &run.names {
-            Names::One {
-                start,
-                len,
-            } => out.push_str(&self.names[*start as usize..(*start + *len) as usize]),
-            Names::Run(f) => f(id - run.base, out),
-        }
-    }
-
-    fn name_of(&self, id: u32) -> String {
-        let mut s = String::new();
-
-        self.name_into(id, &mut s);
-        s
-    }
-
-    fn def(&self, id: u32) -> Option<Def> {
-        self.defs
-            .get(id as usize)
-            .copied()
-            .filter(|d| d.sec != NONE)
     }
 
     fn out_of_range(&self, sec: usize, off: u64) -> ObjectError {
@@ -374,9 +317,9 @@ impl<'a> MachoSink<'a> {
             });
         }
 
-        let def = self.def(rec.target);
+        let def = self.symbols.def(rec.target);
         let same = def.is_some_and(|d| d.sec as usize == sec)
-            && self.run_of(rec.target).binding != Binding::Weak;
+            && self.symbols.run_of(rec.target).binding != Binding::Weak;
 
         if let (true, Some(d), true) = (
             same,
@@ -509,7 +452,7 @@ impl<'a> MachoSink<'a> {
     }
 
     /// Patches every field and marks the symbols the entries name.
-    fn fix_fields(&self, lay: &Layout, referenced: &mut [u64]) -> Result<(), ObjectError> {
+    fn fix_fields(&self, lay: &Layout, referenced: &mut SymSet) -> Result<(), ObjectError> {
         for sec in 0..self.secs.len() {
             if self.secs[sec].rels == 0 {
                 continue;
@@ -529,7 +472,7 @@ impl<'a> MachoSink<'a> {
                     by: By::Sym(t), ..
                 } = disp
                 {
-                    referenced[t as usize / 64] |= 1 << (t % 64);
+                    referenced.insert(t);
                 }
 
                 let p = patcher
@@ -547,35 +490,19 @@ impl<'a> MachoSink<'a> {
         Ok(())
     }
 
-    /// The symbols the table holds: defined locals, then external definitions, then every
-    /// undefined symbol that an entry names.
-    fn groups(&self, referenced: &[u64]) -> Result<Groups, ObjectError> {
-        let mut g = Groups {
-            locals: Vec::new(),
-            defined: Vec::new(),
-            undefined: Vec::new(),
-        };
-        let mut run = 0;
+    /// The symbols the table holds, in file order: locals, then external definitions, then the
+    /// undefined symbols.
+    fn groups(&self, referenced: &SymSet) -> Result<Groups, ObjectError> {
+        let [locals, globals] = self.symbols.table(referenced)?;
+        let (defined, undefined) = globals
+            .into_iter()
+            .partition(|&id| self.symbols.def(id).is_some());
 
-        for id in 0..self.next_sym {
-            while run + 1 < self.runs.len() && self.runs[run + 1].base <= id {
-                run += 1;
-            }
-
-            let defined = self.def(id).is_some();
-            let used = referenced[id as usize / 64] >> (id % 64) & 1 == 1;
-
-            match self.runs[run].binding {
-                Binding::Local if defined => g.locals.push(id),
-                Binding::Local if used => return Err(ObjectError::Undefined(self.name_of(id))),
-                Binding::Local => {}
-                _ if defined => g.defined.push(id),
-                _ if used => g.undefined.push(id),
-                _ => {}
-            }
-        }
-
-        Ok(g)
+        Ok(Groups {
+            locals,
+            defined,
+            undefined,
+        })
     }
 
     /// Copies the bytes of every section into the file at `base + address`.
@@ -700,15 +627,15 @@ impl<'a> MachoSink<'a> {
         {
             for &id in ids {
                 name.clear();
-                self.name_into(id, &mut name);
+                self.symbols.name_into(id, &mut name);
                 let strx = tab.strings.len() as u32;
 
                 tab.strings.push(b'_');
                 tab.strings.extend_from_slice(name.as_bytes());
                 tab.strings.push(0);
 
-                let binding = self.run_of(id).binding;
-                let (ty, sect, desc, value) = match (group, self.def(id)) {
+                let binding = self.symbols.run_of(id).binding;
+                let (ty, sect, desc, value) = match (group, self.symbols.def(id)) {
                     (_, Some(d)) => {
                         let ty = N_SECT
                             | match binding {
@@ -897,11 +824,11 @@ impl<'a> MachoSink<'a> {
         }
 
         let lay = self.layout()?;
-        let mut referenced = vec![0u64; (self.next_sym as usize).div_ceil(64)];
+        let mut referenced = SymSet::below(self.symbols.len());
 
         self.fix_fields(&lay, &mut referenced)?;
         let groups = self.groups(&referenced)?;
-        let mut index = vec![0u32; self.next_sym as usize];
+        let mut index = vec![0u32; self.symbols.len() as usize];
 
         for (n, &id) in (0u32..).zip(
             groups
@@ -1061,55 +988,16 @@ impl<'a> ObjectSink<'a> for MachoSink<'a> {
         at
     }
 
-    fn symbol(&mut self, name: &str, binding: Binding, _kind: SymKind) -> SymId {
-        let id = self.next_sym;
-        let start = self.names.len() as u32;
-
-        self.names.push_str(name);
-        self.next_sym += 1;
-        self.runs.push(Run {
-            base: id,
-            count: 1,
-            binding,
-            names: Names::One {
-                start,
-                len: name.len() as u32,
-            },
-        });
-        SymId(id)
+    fn symbol(&mut self, name: &str, binding: Binding, kind: SymKind) -> SymId {
+        self.symbols.add(name, binding, kind)
     }
 
-    fn local_symbols(&mut self, count: u32, _kind: SymKind, name: SymbolNames<'a>) -> SymId {
-        let id = self.next_sym;
-
-        self.next_sym += count;
-        self.runs.push(Run {
-            base: id,
-            count,
-            binding: Binding::Local,
-            names: Names::Run(name),
-        });
-        SymId(id)
+    fn local_symbols(&mut self, count: u32, kind: SymKind, name: SymbolNames<'a>) -> SymId {
+        self.symbols.add_locals(count, kind, name)
     }
 
-    fn define(&mut self, sym: SymId, section: SectionId, offset: u64, _size: u64) {
-        debug_assert!(self.run_of(sym.0).count > 0);
-        let at = sym.0 as usize;
-
-        if self.defs.len() <= at {
-            self.defs.resize(
-                at + 1,
-                Def {
-                    sec: NONE,
-                    off: 0,
-                },
-            );
-        }
-
-        self.defs[at] = Def {
-            sec: section.0,
-            off: offset,
-        };
+    fn define(&mut self, sym: SymId, section: SectionId, offset: u64, size: u64) {
+        self.symbols.define(sym, section, offset, size);
     }
 
     fn reloc(

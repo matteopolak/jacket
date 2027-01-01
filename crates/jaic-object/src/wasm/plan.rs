@@ -2,28 +2,22 @@
 //! resolution, symbol and type numbering and the order of the output sections.
 
 use super::{
-    Addend, Binding, Class, Entry, FUNCTION_TABLE, Func, Info, NONE, Names, ObjectError, Part,
-    Plan, Rec, RelocKind, RelocTarget, Role, STACK_POINTER, Sec, Seg, SymKind, Target, WasmSink,
-    padded, uleb, uleb_len,
+    Addend, Binding, Class, Entry, FUNCTION_TABLE, Func, Info, NONE, ObjectError, Part, Plan, Rec,
+    RelocKind, RelocTarget, Role, STACK_POINTER, Sec, Seg, SymKind, Target, WasmSink, padded, uleb,
+    uleb_len,
 };
 
 impl WasmSink<'_> {
     /// The class of every symbol, from its kind and, for the two imported names, its spelling.
     pub(super) fn classes(&self) -> Vec<Option<Class>> {
-        let mut out = vec![None; self.next_sym as usize];
+        let mut out = vec![None; self.symbols.len() as usize];
 
-        for run in &self.runs {
+        for run in self.symbols.runs() {
             for i in 0..run.count {
-                let special = match &run.names {
-                    Names::One {
-                        start,
-                        len,
-                    } => match &self.names[*start as usize..(*start + *len) as usize] {
-                        STACK_POINTER => Some(Class::Global),
-                        FUNCTION_TABLE => Some(Class::Table),
-                        _ => None,
-                    },
-                    Names::Run(_) => None,
+                let special = match self.symbols.single_name(run) {
+                    Some(STACK_POINTER) => Some(Class::Global),
+                    Some(FUNCTION_TABLE) => Some(Class::Table),
+                    _ => None,
                 };
 
                 out[(run.base + i) as usize] = Some(special.unwrap_or(match run.kind {
@@ -42,7 +36,7 @@ impl WasmSink<'_> {
         let mut text = None;
 
         for (sym, class) in class.iter().enumerate() {
-            let Some(d) = self.def(sym as u32) else {
+            let Some(d) = self.symbols.def(sym as u32) else {
                 continue;
             };
             let sec = &self.secs[d.sec as usize];
@@ -59,20 +53,20 @@ impl WasmSink<'_> {
                 (Some(Class::Func), _) => {
                     return Err(Self::missing(format!(
                         "the function `{}` is defined in `{}`, which is not the text section",
-                        self.name_of(sym as u32),
+                        self.symbols.name_of(sym as u32),
                         sec.name
                     )));
                 }
                 (Some(Class::Data), Role::Code) => {
                     return Err(Self::missing(format!(
                         "the data symbol `{}` is defined in the text section",
-                        self.name_of(sym as u32)
+                        self.symbols.name_of(sym as u32)
                     )));
                 }
                 (Some(Class::Global | Class::Table), _) => {
                     return Err(Self::missing(format!(
                         "`{}` is imported by every wasm module, so it cannot be defined",
-                        self.name_of(sym as u32)
+                        self.symbols.name_of(sym as u32)
                     )));
                 }
                 _ => {}
@@ -86,7 +80,7 @@ impl WasmSink<'_> {
             if f.start != at || f.len == 0 {
                 return Err(Self::missing(format!(
                     "the function `{}` does not start where the one before it ends (text offset {:#x}, expected {at:#x}), or is empty: a wasm function is one `append`",
-                    self.name_of(f.sym),
+                    self.symbols.name_of(f.sym),
                     f.start
                 )));
             }
@@ -120,7 +114,7 @@ impl WasmSink<'_> {
             let mut cuts = vec![0u64];
 
             for (sym, c) in class.iter().enumerate() {
-                if let (Some(Class::Data), Some(d)) = (c, self.def(sym as u32))
+                if let (Some(Class::Data), Some(d)) = (c, self.symbols.def(sym as u32))
                     && d.sec as usize == i
                     && d.off < s.len
                 {
@@ -157,7 +151,11 @@ impl WasmSink<'_> {
 
     pub(super) fn defines_in(&self, class: &[Option<Class>], sec: usize) -> bool {
         class.iter().enumerate().any(|(sym, c)| {
-            *c == Some(Class::Data) && self.def(sym as u32).is_some_and(|d| d.sec as usize == sec)
+            *c == Some(Class::Data)
+                && self
+                    .symbols
+                    .def(sym as u32)
+                    .is_some_and(|d| d.sec as usize == sec)
         })
     }
 
@@ -395,7 +393,7 @@ impl WasmSink<'_> {
         let (params, results) = self.sig(sym).ok_or_else(|| {
             Self::missing(format!(
                 "the function `{}` has no `wasm_signature`",
-                self.name_of(sym)
+                self.symbols.name_of(sym)
             ))
         })?;
         let mut ty = vec![0x60];
@@ -434,7 +432,7 @@ impl WasmSink<'_> {
         plan.class = self.classes();
         plan.funcs = self.functions(&plan.class)?;
         self.segments(&plan.class.clone(), &mut plan);
-        plan.used = vec![false; self.next_sym as usize];
+        plan.used = vec![false; self.symbols.len() as usize];
         plan.sec_sym = vec![NONE; self.secs.len()];
         plan.seg_sym = vec![NONE; plan.segs.len()];
 
@@ -463,12 +461,15 @@ impl WasmSink<'_> {
         }
 
         // Which symbols are in the symbol table, and which functions are imports.
-        for sym in 0..self.next_sym {
-            let (defined, binding) = (self.def(sym).is_some(), self.run_of(sym).binding);
+        for sym in 0..self.symbols.len() {
+            let (defined, binding) = (
+                self.symbols.def(sym).is_some(),
+                self.symbols.run_of(sym).binding,
+            );
             let used = plan.used[sym as usize];
 
             if !defined && used && binding == Binding::Local {
-                return Err(ObjectError::Undefined(self.name_of(sym)));
+                return Err(ObjectError::Undefined(self.symbols.name_of(sym)));
             }
 
             let keep = used || (defined && binding != Binding::Local);
@@ -490,13 +491,13 @@ impl WasmSink<'_> {
 
         for (i, e) in plan.entries.iter().enumerate() {
             if let Entry::Sym(s) = e {
-                plan.sym_index.resize(self.next_sym as usize, NONE);
+                plan.sym_index.resize(self.symbols.len() as usize, NONE);
                 plan.sym_index[*s as usize] = i as u32;
             }
         }
 
-        plan.sym_index.resize(self.next_sym as usize, NONE);
-        plan.func_index = vec![NONE; self.next_sym as usize];
+        plan.sym_index.resize(self.symbols.len() as usize, NONE);
+        plan.func_index = vec![NONE; self.symbols.len() as usize];
 
         for (i, &s) in plan.imports.iter().enumerate() {
             plan.func_index[s as usize] = i as u32;

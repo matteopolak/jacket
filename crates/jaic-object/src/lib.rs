@@ -30,9 +30,12 @@
 //! ```
 use std::path::{Path, PathBuf};
 
+use symbols::SymSet;
+
 mod coff;
 mod elf;
 mod macho;
+mod symbols;
 pub mod text;
 pub mod unwind;
 mod wasm;
@@ -408,12 +411,12 @@ pub struct Piece {
 #[derive(Clone, Debug)]
 pub struct InPlace {
     machine: Machine,
-    /// A bit per symbol id: whether a reference to it may be resolved here.
-    early: Vec<u64>,
+    /// The symbols a reference to which may be resolved here.
+    early: SymSet,
 }
 
 impl InPlace {
-    pub(crate) fn new(machine: Machine, early: Vec<u64>) -> Self {
+    pub(crate) fn new(machine: Machine, early: SymSet) -> Self {
         Self {
             machine,
             early,
@@ -439,7 +442,7 @@ impl InPlace {
                 return true;
             };
 
-            if !self.early(target) {
+            if !self.early.contains(target.0) {
                 return true;
             }
 
@@ -453,12 +456,6 @@ impl InPlace {
 
             !elf::patch_field(field, &mut bytes[at..at + 4], value)
         });
-    }
-
-    fn early(&self, sym: SymId) -> bool {
-        self.early
-            .get(sym.0 as usize / 64)
-            .is_some_and(|w| w >> (sym.0 % 64) & 1 == 1)
     }
 }
 

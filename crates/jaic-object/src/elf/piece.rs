@@ -97,12 +97,12 @@ impl ElfSink<'_> {
         else {
             return false;
         };
-        let Some(def) = self.def(target).filter(|d| d.sec == section.0) else {
+        let Some(def) = self.symbols.def(target).filter(|d| d.sec == section.0) else {
             return false;
         };
 
         if !matches!(
-            self.run_of(target).binding,
+            self.symbols.run_of(target).binding,
             Binding::Local | Binding::Hidden
         ) {
             return false;
