@@ -5,9 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use jai_fuzz_harness::introspection::check_generated;
 use jai_fuzz_harness::introspection::export::{self, Export, Files};
 use jai_fuzz_harness::introspection::tree::{child, int, refs, text, type_name};
+use jai_fuzz_harness::introspection::{acting, check_generated};
 use jaic::records::RecordTag;
 
 /// Bytes for the generator, the same for a given `seed`.
@@ -394,4 +394,13 @@ fn type_info_has_the_notes_of_a_struct() {
 
     assert!(ran.ok(), "{}", ran.errors);
     assert_eq!(ran.stdout, "s", "{program}");
+}
+
+#[test]
+fn metaprograms_that_act_get_what_they_asked_for() {
+    for seed in 0..4 {
+        let differences = acting::check(&seed_bytes(seed));
+
+        assert!(differences.found.is_empty(), "{:?}", differences.found);
+    }
 }
