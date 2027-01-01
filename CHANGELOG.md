@@ -103,6 +103,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - `freestanding` counts `push_context,defer_pop` as a pushed allocator.
 - `missing_doc` looks inside top-level `#if`.
 - `unpaired_lock` and `leaked_allocation` follow only the arm a constant `#if` compiled.
+- `needless_continue` reports a `continue` ending an `#if` arm at the end of a loop.
 - `identity_op` reports statements in `case` bodies and `#if` branches.
 - In the playground and editor, a path under a file or a missing folder now fails.
 - In the playground and editor, `open` now honours `O_NOFOLLOW`, `O_DIRECTORY` and `O_EXCL` on folders.

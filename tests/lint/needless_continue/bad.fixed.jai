@@ -30,5 +30,11 @@ main :: () {
         }
     }
 
+    for items {
+        #if true {
+            total += 5;
+        }
+    }
+
     print("%\n", total);
 }

@@ -62,3 +62,16 @@ help: remove it
    |
    = note: `needless_continue` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/needless_continue
+
+warning[needless_continue]: this `continue` is the last thing the loop does
+  --> tests/lint/needless_continue/bad.jai:40:13
+   |
+40 |             continue;
+   |             ^^^^^^^^^
+   |
+help: remove it
+   |
+40 -             continue;
+   |
+   = note: `needless_continue` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/needless_continue

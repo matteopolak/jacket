@@ -9,10 +9,10 @@
 //! ```
 //!
 //! When nothing follows a `continue` in the loop body, the loop would have continued without it.
-//! That includes the end of a branch of an `if` that is the body's last statement.
+//! That includes the end of a branch of an `if` or `#if` that is the body's last statement.
 //!
 //! Fires on an unlabelled `continue` at the end of a `for` or `while` body, directly or at the
-//! end of the `if`/`else` branches that close it. The fix removes the statement when other
+//! end of the `if`/`else` or `#if` branches that close it. The fix removes the statement when other
 //! statements share its block; a `continue` that is its block's only statement (`if c continue;`
 //! last in the loop) leaves an `if` with no effect, so it is reported without a fix.
 use jaic::ast::walk::Node;
@@ -79,20 +79,11 @@ impl Rule for NeedlessContinue {
 fn tails<'a>(s: &'a Stmt, out: &mut Vec<(&'a Stmt, bool)>) {
     match &s.kind {
         S::Continue(None) => out.push((s, false)),
-        S::Block(b) => {
-            let stmts: Vec<&Stmt> = b
-                .stmts
-                .iter()
-                .filter(|s| !matches!(s.kind, S::Empty))
-                .collect();
-
-            if let Some(last) = stmts.last() {
-                if matches!(last.kind, S::Continue(None)) {
-                    out.push((last, stmts.len() > 1));
-                } else {
-                    tails(last, out);
-                }
-            }
+        S::Block(b) => list_tails(&b.stmts, out),
+        // `#if` adds no scope, so the end of its arm ends the block it stands in.
+        S::StaticIf(branches) => {
+            list_tails(&branches.then_branch, out);
+            list_tails(&branches.else_branch, out);
         }
         S::If {
             then_branch,
@@ -106,5 +97,21 @@ fn tails<'a>(s: &'a Stmt, out: &mut Vec<(&'a Stmt, bool)>) {
             }
         }
         _ => {}
+    }
+}
+
+/// [`tails`] of a block's statements.
+fn list_tails<'a>(stmts: &'a [Stmt], out: &mut Vec<(&'a Stmt, bool)>) {
+    let stmts: Vec<&Stmt> = stmts
+        .iter()
+        .filter(|s| !matches!(s.kind, S::Empty))
+        .collect();
+
+    if let Some(last) = stmts.last() {
+        if matches!(last.kind, S::Continue(None)) {
+            out.push((last, stmts.len() > 1));
+        } else {
+            tails(last, out);
+        }
     }
 }
