@@ -12,6 +12,7 @@
   cmake,
   darwin,
   patchelf,
+  openssl,
   pkg-config,
   rustToolchain,
   llvmPackages_23,
@@ -125,7 +126,8 @@ stdenv.mkDerivation {
   ]
   # `codesign`, which making the generator move re-signs it with.
   ++ lib.optionals stdenv.hostPlatform.isDarwin [ darwin.sigtool ];
-  buildInputs = windowLibraries;
+  # GameNetworkingSockets is built against OpenSSL's libcrypto on Linux.
+  buildInputs = windowLibraries ++ lib.optional stdenv.hostPlatform.isLinux openssl;
   # CMake builds SDL3 from `jacket dep fill`; this package itself has nothing to configure.
   dontUseCmakeConfigure = true;
   dontBuild = true;
