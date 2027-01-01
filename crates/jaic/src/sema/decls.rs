@@ -126,6 +126,24 @@ impl Compiler {
             Ok(r) => {
                 self.entity_mut(id).state = EntityState::Done(r.clone());
 
+                if let (
+                    Resolved::Const {
+                        ty, ..
+                    }
+                    | Resolved::Global {
+                        ty, ..
+                    },
+                    EntityKind::Decl {
+                        decl,
+                        index,
+                    },
+                ) = (r, &self.entity(id).kind)
+                {
+                    let (scope, key) = (self.entity(id).home, (decl.id, *index));
+
+                    self.note_declaration_type(scope, key, *ty);
+                }
+
                 // The value is kept, so what a type probe was the first to ask for is made for the
                 // program, unless the probe made the declaration too.
                 if self.ed.type_probe

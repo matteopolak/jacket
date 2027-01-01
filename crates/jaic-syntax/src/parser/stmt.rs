@@ -977,6 +977,7 @@ impl Parser<'_> {
         let body = Box::new(self.parse_stmt()?);
         let span = start.to(self.prev_span());
         let node = For {
+            id: crate::ast::AstId::fresh(),
             it,
             index,
             by_pointer,

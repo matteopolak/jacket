@@ -140,6 +140,13 @@ impl Compiler {
                 continue;
             }
 
+            if let EntityKind::Local {
+                ty, ..
+            } = var.1
+            {
+                self.note_declared(f, loop_scope, (for_.id, i), ty, None);
+            }
+
             self.declare_loop_var(f, loop_scope, backticks[i], var, (span, written[i]));
         }
     }

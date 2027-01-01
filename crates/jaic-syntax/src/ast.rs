@@ -844,6 +844,8 @@ pub enum AssignOp {
 #[struct_eq(crate::parser::Compare)]
 /// A `for` loop over a range or a collection, with its iteration modifiers.
 pub struct For {
+    /// Which loop this is, kept by clones: what checking records for its variables is found again.
+    pub id: AstId,
     /// `for x, i: range` names (iterator and index).
     pub it: Option<Ident>,
     pub index: Option<Ident>,

@@ -400,6 +400,28 @@ impl Compiler {
         }
     }
 
+    /// Records the type of a declaration of a file, a module or a struct (`index`th name of
+    /// `decl`, declared in `scope`), if anything reads it.
+    pub(in crate::sema) fn note_declaration_type(
+        &mut self,
+        scope: ScopeId,
+        (decl, index): (AstId, usize),
+        ty: TypeId,
+    ) {
+        if self.typed_wanted(None)
+            && let Some(unit) = self.unit_of_scope(scope)
+        {
+            let declared = Declared {
+                ty,
+                entity: None,
+            };
+
+            self.meta
+                .typed
+                .record_declared(Place::root(unit), decl, index, declared);
+        }
+    }
+
     /// Records what the member access `node` of `base` refers to, if anything reads it.
     pub(in crate::sema) fn note_member(
         &mut self,

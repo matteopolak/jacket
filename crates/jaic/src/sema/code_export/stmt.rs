@@ -371,20 +371,25 @@ impl Exporter<'_> {
                     ast::ForOver::Collection(c) => (self.expr(c), 0),
                 };
                 // The declarations of the loop's variables, which the typechecked loop names.
-                let variable = |this: &mut Self, name: Sym, at: Span| {
+                let variable = |this: &mut Self, index: usize, name: Sym, at: Span| {
+                    let ty = this.declared(f.id, index).map(|declared| declared.ty);
+                    let ty = this.node_type(ty);
                     let mut decl = this.node(RecordTag::CodeDeclaration, node::DECLARATION, at);
 
                     decl.str("name", name.as_str().as_bytes())
+                        .ptr("type", ty)
                         .int("flags", decl_flags::IS_ITERATOR);
                     this.add(decl)
                 };
                 let it_decl = variable(
                     self,
+                    0,
                     f.it.map_or_else(|| Sym::intern("it"), |i| i.name),
                     f.it.map_or(span, |i| i.span),
                 );
                 let index_decl = variable(
                     self,
+                    1,
                     f.index.map_or_else(|| Sym::intern("it_index"), |i| i.name),
                     f.index.map_or(span, |i| i.span),
                 );

@@ -469,6 +469,7 @@ impl Convert<'_, '_> {
         };
 
         Ok(For {
+            id: crate::ast::AstId::fresh(),
             it,
             index,
             by_pointer,

@@ -357,7 +357,8 @@ impl Compiler {
         };
         let notes: Vec<ast::Note> = decl.notes.iter().cloned().collect();
 
-        for name in &decl.names {
+        for (index, name) in decl.names.iter().enumerate() {
+            self.note_declaration_type(scope, (decl.id, index), ty);
             out.push(FieldItem::Field(FieldDecl {
                 name: Some(name.name),
                 ty,

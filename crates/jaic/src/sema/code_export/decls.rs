@@ -5,6 +5,7 @@ use crate::builtin_keys::SyntaxKey;
 use crate::lexicon::directive;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::scope::Resolved;
+use crate::sema::typed::{Place, Unit};
 use crate::sema::{Span, Sym, TypeId, Value, ast};
 use crate::types::{LayoutState, TypeKind};
 
@@ -17,7 +18,13 @@ impl Exporter<'_> {
 
         let name = d.names.first().map_or(Sym::intern(""), |n| n.name);
         let declared = self.declared(d.id, 0);
-        let ty = declared.map(|declared| declared.ty);
+        // A constant nothing has used yet is checked now, to know its type.
+        let ty = declared.map(|declared| declared.ty).or_else(|| {
+            (d.kind == ast::DeclKind::Const)
+                .then(|| self.constant(name))?
+                .map(|(_, ty)| ty)
+                .filter(|&ty| ty != TypeId::COMPILE_TIME)
+        });
         let rec = self.decl(d, name, ty, None, true, 0);
 
         // `x := value`: the value has the declared type (its own typing may not see locals).
@@ -150,18 +157,26 @@ impl Exporter<'_> {
         self.add(rec)
     }
 
-    /// The type the constant `name` of the scope being exported stands for, if checking has
-    /// made it one a lookup finds.
+    /// The type the constant `name` of the scope being exported stands for.
     fn constant_type(&mut self, name: Sym) -> Option<TypeId> {
+        match self.constant(name)? {
+            (Value::Type(ty), _) => Some(ty),
+            _ => None,
+        }
+    }
+
+    /// The value and type of the constant `name` of the scope being exported, if a lookup
+    /// finds one.
+    fn constant(&mut self, name: Sym) -> Option<(Value, TypeId)> {
         let scope = self.scope;
         let c = self.c.as_deref_mut()?;
         let id = *c.lookup(scope, name).ok()?.first()?;
 
         match c.resolve_entity(id).ok()? {
             Resolved::Const {
-                value: Value::Type(ty),
-                ..
-            } => Some(ty),
+                value,
+                ty,
+            } => Some((value, ty)),
             _ => None,
         }
     }
@@ -593,11 +608,15 @@ impl Exporter<'_> {
 
         self.procedure = None;
 
+        let at = self.at;
+
         if let Some(scope) = defined.and_then(|ty| {
             let c = self.c.as_ref()?;
             Some(c.ty.struct_asts.get(&c.ty.types.as_struct(ty)?)?.scope)
         }) {
             self.scope = scope;
+            // The members were checked as the struct's, whatever body declares it.
+            self.at = Some(Place::root(Unit::Scope(scope)));
         }
 
         let start = self.sub.len();
@@ -703,6 +722,7 @@ impl Exporter<'_> {
 
         self.out.structs.push((id, sub));
         (self.scope, self.procedure) = previous;
+        self.at = at;
         id
     }
 }
