@@ -556,7 +556,6 @@ impl HostState {
                 }
 
                 std::thread::sleep(Duration::new(seconds, nanos as u32));
-                timespec(arg(1), Duration::ZERO);
                 0
             }
             HostCall::MicroSleep => {
