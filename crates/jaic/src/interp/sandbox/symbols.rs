@@ -32,6 +32,7 @@ raw_enum! {
         Strncmp = "strncmp",
         Exit = "exit",
         ImmediateExit = "_exit",
+        ExitProcess = "ExitProcess",
         Abort = "abort",
         PthreadMutexattrInit = "pthread_mutexattr_init",
         PthreadMutexattrDestroy = "pthread_mutexattr_destroy",

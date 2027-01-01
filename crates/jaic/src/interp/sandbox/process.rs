@@ -37,7 +37,7 @@ impl SandboxHost {
                 self.write(&bytes, to_stderr);
                 0
             }
-            LibcFn::Exit | LibcFn::ImmediateExit => {
+            LibcFn::Exit | LibcFn::ImmediateExit | LibcFn::ExitProcess => {
                 return Some(Err(format!("exit({})", arg(0) as i32)));
             }
             LibcFn::Abort => return Some(Err("abort()".into())),
