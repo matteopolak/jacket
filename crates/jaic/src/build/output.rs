@@ -363,8 +363,8 @@ pub(super) fn finish_custom_link(shared: &SharedWorkspaces, id: i64) -> Result<(
                 ReportSeverity::Error,
                 &format!(
                     "error: the metaprogram did not link {} after READY_FOR_CUSTOM_LINK_COMMAND\n\
-                 help: call `compiler_custom_link_command_is_complete(workspace, exit_code)` once \
-                 its link command has run",
+                 help: once its link command has run, set `linker_exit_code` on the phase message \
+                 and call `compiler_custom_link_command_is_complete(workspace)`",
                     link.output
                 ),
             );

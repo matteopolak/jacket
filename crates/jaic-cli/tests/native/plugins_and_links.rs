@@ -463,7 +463,7 @@ fn custom_link_command() {
     assert!(
         !output.status.success()
             && stderr.contains("error: the metaprogram did not link")
-            && stderr.contains("help: call `compiler_custom_link_command_is_complete"),
+            && stderr.contains("and call `compiler_custom_link_command_is_complete(workspace)`"),
         "{stderr}"
     );
 
