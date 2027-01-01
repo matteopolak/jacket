@@ -37,9 +37,7 @@ The Rust side takes the version from `crates/jacket-config/src/llvm/version.rs`.
 - **macOS arm64:** Homebrew, through `tools/ci/install_ci_llvm_macos.sh`.
 - **macOS Intel:** Homebrew has no bottles, so the same script installs conda-forge's LLVM with a pinned micromamba and puts only LLVM's tools on `PATH`.
 - **Linux (Ubuntu 24.04):** `tools/ci/install_ci_llvm_linux.sh` adds the signed apt.llvm.org archive after checking its key fingerprint. It is for fresh CI runners only and needs `sudo`.
-- **Windows MSVC:** llvm-sys can't link the official archives as shipped. `llvm-config --system-libs` prints absolute build-machine paths, and some `.lib` files are missing. `tools/ci/windows-llvm/prepare.sh <llvm dir>` adds the missing libraries, builds zlib and zstd, and compiles an `llvm-config-<major>.exe` shim that rewrites the paths.
-  - Locally, run the script from Git Bash, set the `llvm-sys` variable with forward slashes and build with `+crt-static` ([Windows](../../targets/windows.md#flags-environment-and-toolchains)).
-  - If the flag comes from `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`, also pass `--target x86_64-pc-windows-msvc`. Otherwise the CRT isn't linked statically.
+- **Windows MSVC:** the official archive, prepared for llvm-sys by `tools/toolkit/llvm_release.py`, which `just setup` runs.
 
 `jaic -os wasm` also needs LLD's `wasm-ld` (`lld`, `lld-<major>`; [wasm target](../../targets/wasm-target.md)). On Homebrew, `lld@<major>` is a keg of its own; the lookups search it without any variable.
 
@@ -61,4 +59,4 @@ The release workflow strips packaged binaries, so their backtraces have no funct
 ## Changing it
 
 - **New target architecture:** add an `Arch` variant in `crates/jaic/src/abi.rs`. Then choose by whether every LLVM release has the backend. If it does, add the `target-<name>` inkwell feature and `Target::initialize_<name>` in `target_machine`. If not, add an `OPTIONAL` entry in `crates/jaic-llvm/build.rs` and a `register_backend!` call in `initialize_optional_backends`. Expect the binary to grow.
-- **New LLVM version:** change `llvm` in `.github/pins.json`. For a patch release that's the only edit. A new major or minor also changes the inkwell feature (`llvm23-1`; then `cargo update -p inkwell` and `check_dependency_age.py`), `crates/jacket-config/src/llvm/version.rs`, the apt key fingerprint in `install_ci_llvm_linux.sh`, the Homebrew formula in `release.yml`, `llvmPackages_NN` in `flake.nix` and `nix/jaic.nix`, and the Windows shim in `prepare.sh`. Recheck the workarounds in LLVM backend. Search for `LLVM_SYS_`, `llvm@` and `llvm-[0-9]+` to find the rest.
+- **New LLVM version:** change `llvm` in `.github/pins.json`. For a patch release that's the only edit. A new major or minor also changes the inkwell feature (`llvm23-1`; then `cargo update -p inkwell` and `check_dependency_age.py`), `crates/jacket-config/src/llvm/version.rs`, the apt key fingerprint in `install_ci_llvm_linux.sh`, the Homebrew formula in `release.yml`, `llvmPackages_NN` in `flake.nix` and `nix/jaic.nix`, and the Windows shim in `tools/ci/windows-llvm`. Recheck the workarounds in LLVM backend. Search for `LLVM_SYS_`, `llvm@` and `llvm-[0-9]+` to find the rest.

@@ -52,22 +52,17 @@ runs:
       run: |
         tools/ci/install_ci_llvm_macos.sh --static
         echo "CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=-lc++abi" >> "$GITHUB_ENV"
-    # The Windows release's llvm-config names static libraries the archive lacks (libxml2,
-    # and zstd by an absolute build-machine path llvm-sys cannot parse); prepare.sh supplies
-    # them and an llvm-config front (docs/maintainers/tools/llvm-setup.md). The release is built against
-    # the static C runtime (/MT), so jaic must be too, or it crashes at run time.
+    # The release is built against the static C runtime (/MT), so jaic must be too, or it crashes at run time.
     # The release's clang (on PATH) is the smoke test's linker driver.
-    - name: Prepare LLVM and use the static CRT (Windows)
+    - name: Use the static CRT (Windows)
       if: runner.os == 'Windows'
       shell: bash
       run: |
-        llvm="$(cygpath -u "$RUNNER_TEMP")/llvm"
-        bash tools/ci/windows-llvm/prepare.sh "$llvm"
         # An explicit target keeps the flag off build scripts and proc macros.
         target="${{ inputs.rust_target }}"
         echo "CARGO_BUILD_TARGET=$target" >> "$GITHUB_ENV"
         echo "CARGO_TARGET_$(echo "$target" | tr 'a-z-' 'A-Z_')_RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
-        cygpath -w "$llvm/bin" >> "$GITHUB_PATH"
+        cygpath -w "$(cygpath -u "$RUNNER_TEMP")/llvm/bin" >> "$GITHUB_PATH"
     # The PGO training sweep runs native programs, which load the crash runtime's DLL.
     - uses: ./.github/actions/windows-provider
       if: runner.os == 'Windows'

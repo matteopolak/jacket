@@ -35,7 +35,8 @@ runs:
         echo "$flags=-C target-feature=+crt-static" >> "$GITHUB_ENV"
         echo "CARGO_BUILD_TARGET=$TRIPLE" >> "$GITHUB_ENV"
     - uses: ./.github/actions/setup-node
-    # Downloaded each run (install_pinned.py llvm-release): the archive is ~0.9 GB and a cached copy buys nothing over the download.
+    # Downloaded and prepared each run (install_pinned.py llvm-release, as `just setup` does): the archive is ~0.9 GB
+    # and a cached copy buys nothing over the download.
     - name: Install the official LLVM release
       shell: bash
       env:
@@ -44,12 +45,8 @@ runs:
         arch=x86_64; [ "$CPU" = arm64 ] && arch=aarch64
         python tools/ci/pins.py llvm-env >> "$GITHUB_ENV"
         python tools/ci/install_pinned.py llvm-release "clang+llvm-{version}-$arch-pc-windows-msvc.tar.xz"
-        llvm="$(cygpath -u "$RUNNER_TEMP")/llvm"
-        cygpath -w "$llvm/bin" >> "$GITHUB_PATH"
-        test -x "$llvm/bin/wasm-ld.exe"
-        # Supply the static libraries llvm-config names but the archive lacks (libxml2, zstd)
-        # and the llvm-config front that llvm-sys needs (docs/maintainers/tools/llvm-setup.md).
-        bash tools/ci/windows-llvm/prepare.sh "$llvm"
+        cygpath -w "$(cygpath -u "$RUNNER_TEMP")/llvm/bin" >> "$GITHUB_PATH"
+        test -x "$(cygpath -u "$RUNNER_TEMP")/llvm/bin/wasm-ld.exe"
     # The dependencies' build output, restored everywhere and saved from main.
     # The pinned downloads the generators and the stdlib test data read (./.github/actions/pinned-downloads-cache).
     - uses: ./.github/actions/pinned-downloads-cache

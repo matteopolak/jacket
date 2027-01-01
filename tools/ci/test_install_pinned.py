@@ -1,3 +1,4 @@
+import hashlib
 import io
 import os
 import sys
@@ -296,12 +297,14 @@ class LlvmRelease(unittest.TestCase):
             environment = {"RUNNER_TEMP": str(temp), "GITHUB_ENV": str(env_file)}
             with (
                 mock.patch.dict(os.environ, environment),
-                mock.patch.object(install_pinned, "fetch_to", fake_download),
+                mock.patch.object(install_pinned.llvm_release, "fetch_to", fake_download),
+                mock.patch.object(install_pinned.llvm_release, "content_length", return_value=None),
                 redirect_stdout(io.StringIO()),
             ):
                 for _ in range(2):
                     install_pinned.install_llvm_release(
-                        {"llvm": "9.8.7"}, "LLVM-{version}-Linux-X64.tar.xz"
+                        {"llvm": "9.8.7", "llvm_sha256_linux_x64": hashlib.sha256(buffer.getvalue()).hexdigest()},
+                        "LLVM-{version}-Linux-X64.tar.xz"
                     )
             self.assertEqual(
                 downloads,

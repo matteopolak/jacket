@@ -15,7 +15,8 @@ the jobs that need one (Miri, cargo-fuzz, the sanitizers and the nightly rustfmt
 RUSTUP_TOOLCHAIN to $GITHUB_ENV so the later steps' `cargo` is that nightly.
 
 `llvm-release` downloads the official LLVM release archive ARCHIVE (kept in $RUNNER_TEMP/llvm-download,
-retried; nothing caches it between runs), unpacks it into $RUNNER_TEMP/llvm and appends the llvm-sys prefix
+retried; nothing caches it between runs), checks it against its pinned SHA-256, unpacks it into
+$RUNNER_TEMP/llvm, prepares a Windows one for linking (tools/toolkit/llvm_release.py) and appends the llvm-sys prefix
 variable (LLVM_SYS_<major><minor>_PREFIX, see pins.llvm_env) and LLVM_PREFIX to $GITHUB_ENV. It serves ci.yml's Windows setup and release.yml's static builds.
 """
 
@@ -33,7 +34,9 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from ci import pins
-from toolkit.download import fetch, fetch_to
+from toolkit import llvm_release
+from toolkit.archive import extract
+from toolkit.download import fetch
 from toolkit.hashing import sha256_bytes
 from toolkit.host import exe_name, host_cpu, host_os
 from toolkit.repo import ROOT
@@ -161,32 +164,6 @@ def install_prebuilt(name: str, manifest: dict, dest: Path) -> None:
     subprocess.run([str(dest / exe_name(tool.binary, host.split("-")[0])), *tool.version_command], check=True)
 
 
-def extract(
-    tar: tarfile.TarFile,
-    dest: Path,
-    strip: int = 0,
-    members: tuple[str, ...] | None = None,
-) -> None:
-    """Unpack `tar` into `dest`, dropping `strip` leading path components of every member (symbolic links stay as they are).
-    With `members`, only the entries of those names are unpacked. A folder gets the system's own access, not the mode
-    the archive gives it: Python makes a folder with a mode as 0o700 first, which on Windows cuts it off from the
-    access granted on its parent, so a sandboxed program could not read it."""
-    for member in tar:
-        parts = Path(member.name).parts[strip:]
-        if not parts or (members is not None and Path(*parts).as_posix() not in members):
-            continue
-        member.name = Path(*parts).as_posix()
-        if member.islnk():  # a hard link names another member of the archive
-            member.linkname = Path(*Path(member.linkname).parts[strip:]).as_posix()
-        if member.isdir() and hasattr(tarfile, "tar_filter"):
-            member.mode = None
-        tar.extract(
-            member,
-            dest,
-            **({"filter": "tar"} if hasattr(tarfile, "tar_filter") else {}),
-        )
-
-
 def rust_channel(root: Path) -> str:
     match = re.search(
         r'^channel *= *"(.*)"', (root / "rust-toolchain.toml").read_text(encoding="utf-8"), re.M
@@ -211,37 +188,16 @@ def install_rust(
 
 
 def install_llvm_release(manifest: dict, archive: str) -> None:
-    version = manifest["llvm"]
-    archive = archive.replace("{version}", version)
     temp = Path(os.environ["RUNNER_TEMP"])
-    download_dir = temp / "llvm-download"
     llvm = temp / "llvm"
-    if not (download_dir / archive).is_file():
-        fetch_to(
-            f"https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{archive}",
-            download_dir / archive,
-        )
-    llvm.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(download_dir / archive, "r:xz") as tar:
-        extract(tar, llvm, strip=1)
+    llvm_release.install(archive, llvm, temp / "llvm-download", manifest)
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
         env.write(f"{pins.llvm_env(manifest)['LLVM_SYS_PREFIX_VAR']}={llvm.as_posix()}\n")
         env.write(f"LLVM_PREFIX={llvm.as_posix()}\n")
-    config = (
-        llvm / "bin" / ("llvm-config.exe" if host_os() == "windows" else "llvm-config")
-    )
-    print(
-        subprocess.run(
-            [str(config), "--version"], check=True, capture_output=True, text=True, encoding="utf-8"
-        ).stdout.strip()
-    )
-    libs = subprocess.run(
-        [str(config), "--link-static", "--system-libs"],
-        check=True,
-        capture_output=True,
-        text=True, encoding="utf-8",
-    )
-    print("system libraries:", libs.stdout.strip())
+    config = llvm / "bin" / exe_name("llvm-config")
+    for query in (["--version"], ["--link-static", "--system-libs"]):
+        done = subprocess.run([str(config), *query], check=True, capture_output=True, text=True, encoding="utf-8")
+        print(done.stdout.strip())
 
 
 def main(argv: list[str] | None = None) -> int:
