@@ -21,8 +21,16 @@ corner :: () -> int {
     return 0;
 }
 
+// The value is worked out before `x` is written.
+counts_from_garbage :: () -> int {
+    x: int = ---;
+    x = x + 1;
+    return x;
+}
+
 main :: () {
     print("%\n", sum(.[1, 2]));
     print("%\n", first());
     print("%\n", corner());
+    print("%\n", counts_from_garbage());
 }

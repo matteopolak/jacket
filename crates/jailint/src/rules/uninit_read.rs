@@ -4,7 +4,7 @@
 //! before writing it gives a different value from run to run.
 //!
 //! Fires on a local declared `name: T = ---;` whose first mention in the statements after it,
-//! in the same block, reads it: as a value (`print("%", x)`, `return x;`), through a field or
+//! in the same block, reads it: as a value (`print("%", x)`, `return x;`, `x = x + 1;`), through a field or
 //! element (`x.a`, `x[0]`), or as the target of an operator assignment (`x += 1;`). Anything
 //! else as the first mention ends the check: an assignment to it or a part of it, taking its
 //! address (`init(*x)`, `for *x`), a `.data` or `.count` of a fixed-size array, a compiler
@@ -131,21 +131,12 @@ fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> 
                 return false;
             }
 
-            let Node::Expr(e) = n else {
+            let Some((e, use_)) = mention(cx, var, n, chain) else {
                 return true;
             };
 
-            if !matches!(e.kind, E::Ident(_, _)) || local_of(cx, e) != Some(var) {
-                return true;
-            }
-
-            decided = Some(match place_use(e, chain) {
-                PlaceUse::Address => None,
-                PlaceUse::Write if operator_assigned(e, chain) => Some(e),
-                PlaceUse::Write => None,
-                PlaceUse::Read if not_a_read(cx, e, chain) => None,
-                PlaceUse::Read => Some(e),
-            });
+            // A plain assignment evaluates its values before it writes the target.
+            decided = Some(use_.or_else(|| read_by_assigned_value(cx, var, e, chain)));
             false
         });
 
@@ -157,6 +148,72 @@ fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> 
     }
 
     deferred
+}
+
+/// `n` names `var`: the mention, and it again when it reads the variable's contents.
+fn mention<'a>(
+    cx: &Cx,
+    var: EntityId,
+    n: Node<'a>,
+    chain: &[Node<'a>],
+) -> Option<(&'a Expr, Option<&'a Expr>)> {
+    let Node::Expr(e) = n else {
+        return None;
+    };
+
+    if !matches!(e.kind, E::Ident(..)) || local_of(cx, e) != Some(var) {
+        return None;
+    }
+
+    let read = match place_use(e, chain) {
+        PlaceUse::Write if operator_assigned(e, chain) => true,
+        PlaceUse::Read => !not_a_read(cx, e, chain),
+        PlaceUse::Write | PlaceUse::Address => false,
+    };
+
+    Some((e, read.then_some(e)))
+}
+
+/// The first read of `var` in the values of the plain assignment whose target holds `target`.
+fn read_by_assigned_value<'a>(
+    cx: &Cx,
+    var: EntityId,
+    target: &Expr,
+    chain: &[Node<'a>],
+) -> Option<&'a Expr> {
+    let values = chain.iter().rev().find_map(|n| match n {
+        Node::Stmt(Stmt {
+            kind:
+                S::Assign {
+                    op: AssignOp::Assign,
+                    lhs,
+                    rhs,
+                },
+            ..
+        }) if lhs
+            .iter()
+            .any(|l| l.span.start <= target.span.start && target.span.end <= l.span.end) =>
+        {
+            Some(rhs)
+        }
+        _ => None,
+    })?;
+    let mut first = None;
+    let mut stack = Vec::new();
+
+    for value in values {
+        walk_node(Node::Expr(value), &mut stack, &mut |n, chain| {
+            if first.is_none()
+                && let Some((_, use_)) = mention(cx, var, n, chain)
+            {
+                first = use_;
+            }
+
+            first.is_none()
+        });
+    }
+
+    first
 }
 
 /// `x += 1;` with `x` itself as the target: it reads `x` first.
