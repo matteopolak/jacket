@@ -37,7 +37,7 @@ struct NeedlessBool;
 impl Rule for NeedlessBool {
     type Code = Typed;
 
-    const ON: &'static [Kind] = &[Kind::Procedure, Kind::Ifx, Kind::Stmt];
+    const ON: &'static [Kind] = &[Kind::Procedure, Kind::List, Kind::Ifx, Kind::Stmt];
 
     fn procedure<'a>(&mut self, cx: &Cx<'a>, p: &ProcSite<'a>, out: &mut Vec<Finding>) {
         sequence(cx, &p.body.stmts, out);
@@ -46,14 +46,13 @@ impl Rule for NeedlessBool {
     fn node<'a>(&mut self, at: &At<'_, 'a>, node: Node<'a>, out: &mut Vec<Finding>) {
         match node {
             Node::Expr(e) => ifx(at.cx, e, at.up, out),
-            Node::Stmt(s) => {
-                if let S::Block(b) = &s.kind {
-                    sequence(at.cx, &b.stmts, out);
-                }
-
-                branches(at.cx, s, at.up, out);
-            }
+            Node::Stmt(s) => branches(at.cx, s, at.up, out),
         }
+    }
+
+    /// Blocks, `case` bodies and `#if` arms.
+    fn list<'a>(&mut self, at: &At<'_, 'a>, list: &'a [Stmt], out: &mut Vec<Finding>) {
+        sequence(at.cx, list, out);
     }
 }
 

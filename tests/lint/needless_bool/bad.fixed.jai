@@ -35,3 +35,18 @@ main :: () {
 
     print("% % % % %\n", positive(n), small(n), even, odd, flag);
 }
+
+in_a_case :: (n: int) -> bool {
+    if n == {
+        case 0;
+            return n > 0;
+    }
+
+    return true;
+}
+
+in_an_arm :: (n: int) -> bool {
+    #if true {
+        return n > 0;
+    }
+}

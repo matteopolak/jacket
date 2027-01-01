@@ -104,3 +104,33 @@ help: write `flag = n > 3;`
    |
    = note: `needless_bool` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/needless_bool
+
+warning[needless_bool]: this `if` returns its own condition as a `bool`
+  --> tests/lint/needless_bool/bad.jai:50:13
+   |
+50 |             if n > 0 return true;
+   |             ^^^^^^^^^^^^^^^^^^^^^
+   |
+help: write `return n > 0;`
+   |
+50 -             if n > 0 return true;
+51 -             return false;
+50 +             return n > 0;
+   |
+   = note: `needless_bool` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/needless_bool
+
+warning[needless_bool]: this `if` returns its own condition as a `bool`
+  --> tests/lint/needless_bool/bad.jai:59:9
+   |
+59 |         if n > 0 return true;
+   |         ^^^^^^^^^^^^^^^^^^^^^
+   |
+help: write `return n > 0;`
+   |
+59 -         if n > 0 return true;
+60 -         return false;
+59 +         return n > 0;
+   |
+   = note: `needless_bool` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/needless_bool
