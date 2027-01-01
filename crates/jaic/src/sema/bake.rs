@@ -24,9 +24,11 @@ impl Compiler {
         match self.eval_const(scope, callee, None)? {
             Operand::Procs(procs) if procs.len() == 1 => {
                 let proc = procs[0];
-                let (name, lit, def_scope) = {
+                let (name, lit, def_scope, instance) = {
                     let p = self.proc(proc);
-                    (p.name, p.lit.clone(), p.bindings.unwrap_or(p.scope))
+                    let def_scope = p.bindings.unwrap_or(p.scope);
+
+                    (p.name, p.lit.clone(), def_scope, p.bindings.is_some())
                 };
                 let params = lit.header.params.clone();
                 let (context_args, plain_args): (Vec<&ast::Arg>, Vec<&ast::Arg>) =
@@ -94,15 +96,25 @@ impl Compiler {
 
                         consts.push((arg.name.unwrap().name, Value::Type(ty), TypeId::TYPE));
                     }
+                }
 
-                    for t in header
-                        .params
-                        .iter_mut()
-                        .filter_map(|p| p.ty.as_mut())
-                        .chain(header.returns.iter_mut().filter_map(|r| r.ty.as_mut()))
-                    {
-                        unbind_poly(t, &bound);
-                    }
+                // The variables the copy's header names as constants: those baked here, or all
+                // of them when the procedure baked from is an instance, which bound each one.
+                let constants = if instance {
+                    &poly_vars[..]
+                } else if partial {
+                    &bound[..]
+                } else {
+                    &[]
+                };
+
+                for t in header
+                    .params
+                    .iter_mut()
+                    .filter_map(|p| p.ty.as_mut())
+                    .chain(header.returns.iter_mut().filter_map(|r| r.ty.as_mut()))
+                {
+                    unbind_poly(t, constants);
                 }
 
                 header.baked = true;
