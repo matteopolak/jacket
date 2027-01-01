@@ -95,7 +95,7 @@ When no `operator *=` exists, `a *= b` uses `operator *` and then assigns the re
 
 `#symmetric` after the parameter list of an operator declaration lets the two operands be given in either order. A binary `+` for a struct is defined with an operator declaration, and mismatched argument types for it are an error.[62][63][64][65]
 
-An early demo shows a named infix operator written between single quotes, as in `a 'dot' b`; the language does not have it. The assignment operator `=` and `operator .` cannot be overloaded.[66][67][68][69]
+The assignment operator `=` and `operator .` cannot be overloaded.[66][67][68][69]
 
 An overloaded operator may be polymorphic, and its result type may be computed with `#run`, as in the declaration below, which fixes the unit of a product at compile time.[70]
 

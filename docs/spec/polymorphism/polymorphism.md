@@ -6,7 +6,7 @@ Polymorphic procedures: `$` parameters, polymorphic types and values, return typ
 
 ### Polymorphic parameters
 
-A `$` placed before a parameter name declares a polymorphic type parameter. An array parameter may be written `[]$T`. The declaration below has such an array parameter together with an `$equal` parameter whose type refers to `T`.[1][2]
+A `$` before a type name in a parameter's type declares a type variable, and a `$` before a parameter name makes the parameter compile-time. An array parameter may be written `[]$T`. The declaration below has such an array parameter together with an `$equal` parameter whose type refers to `T`.[1][2]
 
 ```jai
 array_contains :: (array: [] $T, value: T, $equal: (T, T) -> bool) -> bool {

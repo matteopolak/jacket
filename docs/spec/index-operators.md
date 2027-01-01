@@ -70,7 +70,7 @@ Every operator and the section that defines it.
 | [`.`](expressions/operators.md#member-access-and-subscripts) | The `.` operator accesses struct members. | [Operators and expressions: Member access and subscripts](expressions/operators.md#member-access-and-subscripts) |
 | [`[]`](types/arrays.md#subscripting) | The subscript operator `[]` reads or writes an element, and the result has the element type of the array. | [Arrays and slices: Subscripting](types/arrays.md#subscripting) |
 | [`[..]`](types/arrays.md#dynamically-sized-and-unsized-arrays) | Writing `[..]` before an element type produces a resizable array, and writing `[]` produces a view, whose length is not part of its type. | [Arrays and slices: Dynamically sized and unsized arrays](types/arrays.md#dynamically-sized-and-unsized-arrays) |
-| [`..`](statements/for-loops.md#range-form) | A range is written as `start..end` with integer bounds, and the loop visits every integer from `start` to `end`, both included. | [for loops and for_expansion: Range form](statements/for-loops.md#range-form) |
+| [`..`](statements/for-loops.md#range-form) | A range is written as `start..end` with integer bounds, and the loop visits every integer from `start` to `end`, both included. | [for loops: Range form](statements/for-loops.md#range-form) |
 | [`=>`](procedures/lambdas.md#quick-lambdas) | A quick lambda is written with `=>`, with the parameters on its left and the body expression, or a block, on its right. | [Lambdas and nested procedures: Quick lambdas](procedures/lambdas.md#quick-lambdas) |
 
 ## Precedence

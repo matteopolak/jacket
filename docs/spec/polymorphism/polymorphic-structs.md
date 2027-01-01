@@ -20,7 +20,7 @@ At compile time, a polymorphic struct works like a function: it receives type ar
 
 Parameters of a polymorphic struct can be values, not only types. A pointer type can be passed as a type argument without the `type` keyword. Each parameter of a struct is a compile-time constant, fixed once its type is instantiated, and its arguments have to be known at compile time.[10][11][12][13][14] A parameter's type may be a type parameter declared after it, as in `struct($T: Type, $N: I, $I: Type = u32)`.[15]
 
-The body of a struct may refer to its arguments and use them to set the types and values of its members. Inside a polymorphic struct, `this` is a compile-time constant that stands for the enclosing struct type. Adding polymorphic arguments with default values to a struct that was not polymorphic can leave procedures that take that struct compiling unchanged.[16][17][18]
+The body of a struct may refer to its arguments and use them to set the types and values of its members. Inside a polymorphic struct, `#this` is a compile-time constant that stands for the enclosing struct type. Adding polymorphic arguments with default values to a struct that was not polymorphic can leave procedures that take that struct compiling unchanged.[16][17][18]
 
 ## Instantiation
 

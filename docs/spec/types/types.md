@@ -86,7 +86,7 @@ Handle :: #type, distinct u32;
 a: Handle = 5;
 ```
 
-Values that are not literals never convert implicitly to `Handle`, so `cast` must be used. Applying `cast` to a string literal yields a value of the named distinct type. Built-in arithmetic operators accept a distinct integer together with integer literals, without a cast.[51][52]
+Values that are not literals never convert implicitly to `Handle`, so `cast` must be used. Applying `cast` to a string literal with a distinct type over `string`, as in `cast(Filename) "*/cake"`, yields a value of that type. Built-in arithmetic operators accept a distinct integer together with integer literals, without a cast.[51][52]
 
 ## isa types
 

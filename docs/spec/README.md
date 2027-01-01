@@ -11,7 +11,7 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 
 ## Basic concepts
 
-- [Lexical structure](basics/lexical.md): Tokens, literals, comments, identifiers, keywords and statement terminators.
+- [Lexical structure](basics/lexical.md): Tokens, statement terminators, identifiers and literals.
 - [Variable declarations](basics/declarations.md): Variable declarations, compound declarations, order and globals.
 - [Constants](basics/constants.md): Constant declarations, compile-time constants and `is_constant`.
 - [Initialization](basics/initialization.md): Default initialization, initializers, `---` and zero values.
@@ -51,7 +51,7 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 ## Statements and control flow
 
 - [Control flow](statements/control-flow.md): `if`, `ifx`, `case`, `while`, `break`, `continue` and `assert`.
-- [for loops and for_expansion](statements/for-loops.md): The `for` statement over ranges, arrays and custom iterators, and the `for_expansion` macros that define how a type is iterated.
+- [for loops](statements/for-loops.md): The `for` statement over ranges, arrays and custom iterators.
 - [for_expansion and iterator macros](statements/for-expansion.md): `for_expansion` macros, iterator names and loop controls.
 - [defer](statements/defer.md): The `defer` statement and when deferred code runs.
 
@@ -127,7 +127,7 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 
 - [Intrinsics and assembly extensions](extensions/intrinsics-extensions.md): Inline `#asm` for arm64, and how `jaic` runs an assembly block.
 - [Struct layout extensions](extensions/struct-layout-extensions.md): `#align` on a whole struct or union.
-- [Target extensions](extensions/targets-extensions.md): 32-bit WebAssembly.
+- [Target extensions](extensions/targets-extensions.md): Targets named by LLVM triple, and 32-bit WebAssembly.
 - [Build system extensions](extensions/build-system-extensions.md): How `jaic` picks a code generator, and its command-line options.
 - [Metaprogram extensions](extensions/metaprogram-extensions.md): How `jaic` starts a build, runs plugins and debugs compile-time code.
 - [Error and warning extensions](extensions/errors-extensions.md): The warnings `jaic` adds to those of the language.

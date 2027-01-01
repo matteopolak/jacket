@@ -44,28 +44,29 @@ For each candidate, the compiler sorts the arguments and type checks them agains
 
 A literal argument is type checked against each candidate, since that check settles whether the candidate is valid. Selection uses the type of the argument expression before any autocast, and an autocast may succeed for one overload and fail for another.[46][47][48]
 
-An untyped numeric literal may select the overload that takes `u64`, even when the literal also fits the overload that takes `u16`, as in the example below.[49]
+An untyped numeric literal goes to the overload with the tightest fit: `10` fits `u16`, so it picks that one over `u64`, and `68000` does not fit it.[49][50]
 
 ```jai
-bar :: (x: u64) -> int { return 3; }
-bar :: (x: u16) -> int { return 2; }
+bar :: (x: u64) -> int { return 10; }
+bar :: (x: u16) -> int { return 3; }
 
 assert(bar(10) == 3);
+assert(bar(68000) == 10);
 ```
 
 ### Scoring
 
-A candidate's score depends on how many polymorphs and how many implicit casts it involves, and the compiler selects the candidate with the best score. Polymorph resolution is run at each call site to measure how well an overload fits. When two candidates are equally close, resolution cannot choose between them.[50][51][52][53]
+A candidate's score depends on how many polymorphs and how many implicit casts it involves, and the compiler selects the candidate with the best score. Polymorph resolution is run at each call site to measure how well an overload fits. When two candidates are equally close, resolution cannot choose between them.[51][52][53][54]
 
-Two polymorphic procedures with equal scores produce an ambiguous overload error. When a polymorphic procedure and a non-polymorphic overload both apply, the non-polymorphic one is chosen. A procedure whose parameter gives a polymorphic type a shape, such as `*Signal($T)`, ranks by conversion cost like a non-polymorphic one: an argument that matches it without a conversion beats a candidate that needs one, such as `*void`, and it loses only a tie to a non-polymorphic overload. A bare `$T` parameter loses to a non-polymorphic overload that needs only a mild conversion, such as widening.[54][55]
+Two polymorphic procedures with equal scores produce an ambiguous overload error. When a polymorphic procedure and a non-polymorphic overload both apply, the non-polymorphic one is chosen. A procedure whose parameter gives a polymorphic type a shape, such as `*Signal($T)`, ranks by conversion cost like a non-polymorphic one: an argument that matches it without a conversion beats a candidate that needs one, such as `*void`, and it loses only a tie to a non-polymorphic overload. A bare `$T` parameter loses to a non-polymorphic overload that needs only a mild conversion, such as widening.[55][56]
 
 ### Polymorphic overloads
 
-Overload resolution returns the polymorphed procedure so that the actual call can use it. Checks inside a polymorphic body run after polymorphing, so they cannot reject that overload during resolution, and they report an error afterward if the overload matches.[56][57][58][59]
+Overload resolution returns the polymorphed procedure so that the actual call can use it. Checks inside a polymorphic body run after polymorphing, so they cannot reject that overload during resolution, and they report an error afterward if the overload matches.[57][58][59][60]
 
 ### Failure
 
-If no overload matches a call, the compiler reports an error. If more than one matches equally well, it reports an ambiguity that identifies the matched overloads. When an overloaded operator cannot be resolved, the compiler lists the candidates with their source locations.[60][61][62][63][64][65]
+If no overload matches a call, the compiler reports an error. If more than one matches equally well, it reports an ambiguity that identifies the matched overloads. When an overloaded operator cannot be resolved, the compiler lists the candidates with their source locations.[61][62][63][64][65][66]
 
 ## Integer constants next to a float overload
 
@@ -123,20 +124,21 @@ A `#code` literal fits only a `Code` parameter. A candidate that takes a procedu
 [46]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 0:18:36
 [47]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 1:43:33
 [48]: @jblow-stream-2021-11-22-if-jackass-pqn48jobcum 0:54:01
-[49]: @jblow-stream-2019-01-29-compiler-debugging-simplification-programming 0:32:55
-[50]: @jblow-stream-2023-03-30-highlight-programming-language-q 0:54:18
-[51]: @jblow-stream-2020-01-07-metaprogramming-stuff-2 1:44:45
-[52]: @jblow-stream-2023-09-17-delivering-value-people 0:18:29
-[53]: @jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery 3:51:51
-[54]: @jblow-stream-2023-03-29-programming-language-q 0:59:59
-[55]: @jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i 4:14:55
-[56]: @jblow-2016-05-21-demo-iterators-overloading-x-polymorphism 0:46:34
-[57]: @jblow-stream-2023-06-28-programming-language-user-q 1:55:52
-[58]: @jblow-stream-2019-01-29-new-years-streamve-compiler-programming 3:11:33
-[59]: @jblow-stream-2021-12-12-delivering-value-people 0:33:23
-[60]: @jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup 1:55:53
-[61]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 3:11:44
-[62]: @jblow-stream-2020-12-03-programming 0:26:11
-[63]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 2:06:40
-[64]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 2:39:44
-[65]: @jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by 1:41:53
+[49]: @jblow-stream-2019-01-29-compiler-debugging-simplification-programming 0:31:26
+[50]: @jblow-stream-2020-07-23-compiler-working-stuff 2:04:03
+[51]: @jblow-stream-2023-03-30-highlight-programming-language-q 0:54:18
+[52]: @jblow-stream-2020-01-07-metaprogramming-stuff-2 1:44:45
+[53]: @jblow-stream-2023-09-17-delivering-value-people 0:18:29
+[54]: @jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery 3:51:51
+[55]: @jblow-stream-2023-03-29-programming-language-q 0:59:59
+[56]: @jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i 4:14:55
+[57]: @jblow-2016-05-21-demo-iterators-overloading-x-polymorphism 0:46:34
+[58]: @jblow-stream-2023-06-28-programming-language-user-q 1:55:52
+[59]: @jblow-stream-2019-01-29-new-years-streamve-compiler-programming 3:11:33
+[60]: @jblow-stream-2021-12-12-delivering-value-people 0:33:23
+[61]: @jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup 1:55:53
+[62]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 3:11:44
+[63]: @jblow-stream-2020-12-03-programming 0:26:11
+[64]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 2:06:40
+[65]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 2:39:44
+[66]: @jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by 1:41:53

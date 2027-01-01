@@ -24,7 +24,7 @@ The compiler resolves a call by looking up its name, and when several procedures
 
 ## Evaluation
 
-A procedure is used when another procedure calls it or stores it in a variable.[12][13]
+A procedure counts as used when another procedure calls it or stores it in a variable.[12][13]
 
 When a call is used in an expression, its value is the procedure's first return value. A declaration or assignment may take a procedure call as its right-hand side.[14][15]
 
@@ -34,7 +34,7 @@ A function call prefixed with `#run` is evaluated at compile time. The expressio
 
 ## Argument passing
 
-When a procedure accepts a struct value, passing a pointer to that struct can cause an implicit dereference, and a pointer to a `Format` struct is implicitly dereferenced when handed to a procedure taking that struct.[17][18]
+A pointer passed for a struct value parameter is dereferenced implicitly.[17][18]
 
 ## The `#procedure_of_call` directive
 

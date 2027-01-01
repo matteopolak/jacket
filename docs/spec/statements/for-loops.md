@@ -1,6 +1,6 @@
-# for loops and for_expansion
+# for loops
 
-The `for` statement over ranges, arrays and custom iterators, and the `for_expansion` macros that define how a type is iterated.
+The `for` statement over ranges, arrays and custom iterators. [`for_expansion`](for-expansion.md) macros define how a type is iterated.
 
 ## Loop form
 

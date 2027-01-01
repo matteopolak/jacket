@@ -89,7 +89,7 @@ options.shorten_filenames_in_error_messages = true;
 
 ## Module search paths
 
-`get_build_options().import_path` lists the folders `#import` searches, in order: the `modules` folder next to the main file, the project's `import-path` folders, the `-import_dir` folders, then the standard library. Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`.[62][63][64][65]
+`get_build_options().import_path` lists the folders `#import` searches, in order: the `modules` folder next to the main file, the `-import_dir` folders, then the standard library. Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`.[62][63][64][65]
 
 ```jai
 jai server/sokoban.jai -import_dir Local_Modules
@@ -97,7 +97,7 @@ jai server/sokoban.jai -import_dir Local_Modules
 
 ## Debug and release builds
 
-The kind of output (executable or library) and the build mode (debug or release) are both chosen through build options. An unoptimized build uses the `direct` code generator by default and can use LLVM instead. A debug build performs no optimizations.[66][67][68]
+The kind of output (executable or library) and the build mode (debug or release) are both chosen through build options. A debug build can use either the x64 backend or LLVM. A debug build performs no optimizations.[66][67][68]
 
 Debug and release builds may behave differently, because release mode leaves out checks such as the ones that test array bounds. Arguments written after a lone `-` on the command line go to the build file, which reads them from `compile_time_command_line` in the build options, so a build file can choose a release build from an argument such as `release`. The options `-o` and `-od` select optimized builds directly.[69][70][71]
 

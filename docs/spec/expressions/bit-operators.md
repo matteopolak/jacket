@@ -40,7 +40,7 @@ The `&` operator binds more tightly than `==`, so in `n & 1 == 0` the `&` is eva
 
 ## Swizzling
 
-Declaring `#place` members in a vector struct exposes combinations of its components, such as `XY`, `YZ` and `ZW`, each as a vector of two.[23]
+Overlaying members in a vector struct with `#overlay` (formerly `#place`) exposes combinations of its components, such as `XY`, `YZ` and `ZW`, each as a vector of two.[23]
 
 [1]: @jblow-2015-09-23-adding-sound-sample-game 2:23:00
 [2]: @jblow-stream-2022-09-11-compiler-ez-claps 0:08:32

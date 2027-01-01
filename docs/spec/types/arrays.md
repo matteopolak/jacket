@@ -45,7 +45,7 @@ Adding elements can reallocate the data and move the elements, so earlier elemen
 A variable of type `[] int` can be initialized from an array literal, giving a view of the literal's storage. The declaration below views a literal of five integers.[25][26]
 
 ```jai
-numbers: [] int = .[1, 3, 5, 7, 9];
+numbers: [] int = [1, 3, 5, 7, 9];
 ```
 
 A resizable or fixed-size array converts to a view automatically, so it can be passed to any procedure that accepts one.[27][28]

@@ -13,3 +13,7 @@ Extends [The build system](../modules/build-system.md).
 ## Command-line options
 
 `jaic -help` lists the options. The [command-line reference](../../reference/tools.md) describes each.
+
+## Project import paths
+
+The folders in a project's `import-path` are searched after the `modules` folder next to the main file and before the `-import_dir` folders.
