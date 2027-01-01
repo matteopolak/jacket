@@ -1,5 +1,4 @@
 //! Resolving global declarations: constants, globals, types, libraries.
-use super::code_export::Expression;
 use super::exported_variables::exported_variable;
 use super::lower::{Operand, Origin};
 use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved, ScopeKind};
@@ -977,12 +976,7 @@ impl Compiler {
         if let ast::ExprKind::Ident(name) = expr.kind
             && let Some(ty) = self.builtin_type_named(scope, name)?
         {
-            self.record_expression_type_in(
-                Expression::constant_in(scope),
-                expr.span,
-                TypeId::TYPE,
-                false,
-            );
+            self.note_constant_type(scope, expr.id, TypeId::TYPE);
 
             return Ok(ty);
         }
@@ -993,12 +987,7 @@ impl Compiler {
             && !self.ed.is_live()
             && let Some(ty) = self.plain_type_named(scope, name, expr.span)?
         {
-            self.record_expression_type_in(
-                Expression::constant_in(scope),
-                expr.span,
-                TypeId::TYPE,
-                false,
-            );
+            self.note_constant_type(scope, expr.id, TypeId::TYPE);
 
             return Ok(ty);
         }

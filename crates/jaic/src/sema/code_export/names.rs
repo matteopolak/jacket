@@ -4,9 +4,9 @@ use super::constants::node;
 use super::flags::{decl_flags, inst_flags};
 use super::procs::procedure_flags;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
-use crate::sema::code_export::Recorded;
 use crate::sema::scope::{EntityId, EntityKind, Resolved};
-use crate::sema::typed::{Declared, NameUse, Place, Target, TypedCall};
+use crate::sema::typed::Recorded;
+use crate::sema::typed::{Declared, Place, Target, TypedCall};
 use crate::sema::{ProcId, Span, Sym, TypeId, Value, ast, procs};
 
 impl Exporter<'_> {
@@ -36,13 +36,31 @@ impl Exporter<'_> {
         self.entity_declaration(name, id)
     }
 
-    /// What checking found for the name or member access `node`.
-    pub(super) fn typed_name(&self, node: ast::AstId) -> NameUse {
-        self.c
-            .as_deref()
-            .zip(self.place())
-            .and_then(|(c, place)| c.meta.typed.name(place, node))
-            .unwrap_or_default()
+    /// What checking found the name or member access `node` to refer to.
+    pub(super) fn typed_target(&self, node: ast::AstId) -> Option<Target> {
+        let c = self.c.as_deref()?;
+
+        c.meta.typed.target(self.place()?, node)
+    }
+
+    /// The type checking found for the expression `node`; `Some(None)` when it found several.
+    pub(super) fn typed_type(&self, node: ast::AstId) -> Option<Option<Recorded>> {
+        let c = self.c.as_deref()?;
+
+        c.meta.typed.ty(self.place()?, node)
+    }
+
+    /// The type a metaprogram reads for what checking recorded.
+    pub(super) fn recorded_type(&mut self, checked: Recorded) -> Option<TypeId> {
+        match checked {
+            Recorded::Type(ty) => (ty != TypeId::COMPILE_TIME).then_some(ty),
+            Recorded::Procedure(p) => {
+                let c = self.c.as_deref_mut()?;
+                let span = c.proc(p).span;
+
+                c.proc_type(p, span).ok()
+            }
+        }
     }
 
     /// The variable the `index`th name of `decl` was checked to declare.
@@ -79,15 +97,7 @@ impl Exporter<'_> {
         decl: Option<i64>,
         checked: Option<Recorded>,
     ) {
-        let ty = match checked {
-            Some(Recorded::Type(ty)) if ty != TypeId::COMPILE_TIME => Some(ty),
-            Some(Recorded::Procedure(p)) => self.c.as_deref_mut().and_then(|c| {
-                let span = c.proc(p).span;
-
-                c.signature(p, span).ok().map(|s| s.ty)
-            }),
-            _ => None,
-        };
+        let ty = checked.and_then(|checked| self.recorded_type(checked));
         let mut ty = self.node_type(ty);
 
         if let Some(decl) = decl {

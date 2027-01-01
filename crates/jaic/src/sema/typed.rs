@@ -1,5 +1,5 @@
 //! The typed tree: what checking decided about the syntax it checked, kept for whoever reads the
-//! program afterwards (code export, for calls, names and local declarations).
+//! program afterwards (code export, for types, calls, names and local declarations).
 //!
 //! **Units.** A tree belongs to something that is checked as itself: a procedure instance's body,
 //! the constants and defaults of a scope, or a quoted `Code` value ([`Unit`]). Two instances of
@@ -18,12 +18,12 @@
 //! ([`TypedTrees::call`]). Syntax is not always checked in the frame of the syntax around it: a
 //! `#code` argument or the body of a `for` is written here and checked where it is inserted. Such
 //! a node is found in the unit's other frames, and in the procedures written inside the unit; if
-//! they disagree, the one written node stands for several calls and has no single answer.
+//! they disagree, the one written node stands for several and has no single answer. A macro's
+//! own body is never checked by itself: what is known of it is what its expansions agree on.
 //!
 //! **Lifetime.** Nothing is built unless compile-time code can ask for typed code
 //! (`Compiler::typed_wanted`). A body's tree is dropped when the body fails and when it is
 //! checked again, so a modified body replaces its tree.
-use super::code_export::Recorded;
 use super::lower::{FnCtx, Operand};
 use super::scope::{EntityId, ScopeId, ScopeKind};
 use super::{Compiler, HashMap, ProcId, Sym, TypeId};
@@ -94,6 +94,30 @@ pub(in crate::sema) struct TypedCall {
     pub expansion: Option<Place>,
 }
 
+/// What checking an expression left for its type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::sema) enum Recorded {
+    Type(TypeId),
+    /// A name standing for one procedure. Its type is made when typed code reads it: making it
+    /// while checking would lay out the types the signature names before the program is ready
+    /// for them.
+    Procedure(ProcId),
+}
+
+impl From<TypeId> for Recorded {
+    fn from(ty: TypeId) -> Self {
+        Self::Type(ty)
+    }
+}
+
+/// The facts of one node as a unit's frames give them.
+enum Found<'a, T> {
+    Nothing,
+    One(Place, &'a T),
+    /// The written node stands for several that do not agree.
+    Several,
+}
+
 /// What a name, or the name after a `.`, refers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::sema) enum Target {
@@ -107,14 +131,6 @@ pub(in crate::sema) enum Target {
     },
 }
 
-/// A name or member access as checked. Either part can be missing: `a.count` has a type and no
-/// declaration, and a call's callee is described by its [`TypedCall`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::sema) struct NameUse {
-    pub target: Option<Target>,
-    pub ty: Option<Recorded>,
-}
-
 /// A variable declared by a statement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::sema) struct Declared {
@@ -126,7 +142,11 @@ pub(in crate::sema) struct Declared {
 #[derive(Default)]
 struct Frame {
     calls: HashMap<AstId, TypedCall>,
-    names: HashMap<AstId, NameUse>,
+    /// What names and member accesses refer to. A call's callee has none: it is described by
+    /// its [`TypedCall`].
+    names: HashMap<AstId, Target>,
+    /// The type of each expression.
+    types: HashMap<AstId, Recorded>,
     /// By the declaration and the position of the name in it.
     declared: HashMap<(AstId, u32), Declared>,
 }
@@ -150,6 +170,9 @@ impl Default for Tree {
 #[derive(Default)]
 pub(in crate::sema) struct TypedTrees {
     trees: HashMap<Unit, Tree>,
+    /// The frames each macro's body was checked in, which is all that is known of the body as
+    /// written in the macro.
+    expansions: HashMap<ProcId, Vec<Place>>,
 }
 
 impl TypedTrees {
@@ -163,6 +186,14 @@ impl TypedTrees {
             unit,
             frame,
         }
+    }
+
+    /// [`Self::new_frame`] for an expansion of the macro `proc`.
+    pub(in crate::sema) fn new_expansion(&mut self, unit: Unit, proc: ProcId) -> Place {
+        let place = self.new_frame(unit);
+
+        self.expansions.entry(proc).or_default().push(place);
+        place
     }
 
     fn frame_mut(&mut self, place: Place) -> &mut Frame {
@@ -189,12 +220,12 @@ impl TypedTrees {
 
     /// Records what the name `node` refers to.
     pub(in crate::sema) fn record_target(&mut self, place: Place, node: AstId, target: Target) {
-        self.frame_mut(place).names.entry(node).or_default().target = Some(target);
+        self.frame_mut(place).names.insert(node, target);
     }
 
-    /// Records the type of the name or member access `node`.
-    pub(in crate::sema) fn record_name_type(&mut self, place: Place, node: AstId, ty: Recorded) {
-        self.frame_mut(place).names.entry(node).or_default().ty = Some(ty);
+    /// Records the type of the expression `node`, the last check of it winning.
+    pub(in crate::sema) fn record_type(&mut self, place: Place, node: AstId, ty: Recorded) {
+        self.frame_mut(place).types.insert(node, ty);
     }
 
     pub(in crate::sema) fn record_declared(
@@ -220,29 +251,56 @@ impl TypedTrees {
         self.trees.get(&unit).map_or(&[], |tree| &tree.nested)
     }
 
-    /// Forgets `unit`'s tree.
+    /// The types recorded in `unit`.
+    #[cfg(test)]
+    pub(in crate::sema) fn types(&self, unit: Unit) -> impl Iterator<Item = Recorded> + '_ {
+        self.trees
+            .get(&unit)
+            .into_iter()
+            .flat_map(|tree| &tree.frames)
+            .flat_map(|frame| frame.types.values().copied())
+    }
+
     /// Whether checking left a tree for `unit`.
     pub(in crate::sema) fn has(&self, unit: Unit) -> bool {
         self.trees.contains_key(&unit)
     }
 
+    /// Forgets `unit`'s tree.
     pub(in crate::sema) fn remove(&mut self, unit: Unit) {
         self.trees.remove(&unit);
     }
 
     /// The call `node` as seen from `place`, and the place it was recorded at.
     pub(in crate::sema) fn call(&self, place: Place, node: AstId) -> Option<(Place, &TypedCall)> {
-        self.find(
+        let found = self.find(
             place,
             |frame| frame.calls.get(&node),
             |a, b| a.callee == b.callee && a.args == b.args,
-        )
+        );
+
+        match found {
+            Found::One(at, call) => Some((at, call)),
+            _ => None,
+        }
     }
 
-    /// The name or member access `node` as seen from `place`.
-    pub(in crate::sema) fn name(&self, place: Place, node: AstId) -> Option<NameUse> {
-        self.find(place, |frame| frame.names.get(&node), PartialEq::eq)
-            .map(|(_, &found)| found)
+    /// What the name or member access `node` refers to, as seen from `place`.
+    pub(in crate::sema) fn target(&self, place: Place, node: AstId) -> Option<Target> {
+        match self.find(place, |frame| frame.names.get(&node), PartialEq::eq) {
+            Found::One(_, &target) => Some(target),
+            _ => None,
+        }
+    }
+
+    /// The type of the expression `node` as seen from `place`; `Some(None)` when the written
+    /// node was checked to several.
+    pub(in crate::sema) fn ty(&self, place: Place, node: AstId) -> Option<Option<Recorded>> {
+        match self.find(place, |frame| frame.types.get(&node), PartialEq::eq) {
+            Found::One(_, &ty) => Some(Some(ty)),
+            Found::Several => Some(None),
+            Found::Nothing => None,
+        }
     }
 
     /// The `index`th name of the declaration `decl` as seen from `place`.
@@ -254,56 +312,43 @@ impl TypedTrees {
     ) -> Option<Declared> {
         let key = (decl, u32::try_from(index).ok()?);
 
-        self.find(place, |frame| frame.declared.get(&key), |a, b| a.ty == b.ty)
-            .map(|(_, &found)| found)
+        match self.find(place, |frame| frame.declared.get(&key), |a, b| a.ty == b.ty) {
+            Found::One(_, &found) => Some(found),
+            _ => None,
+        }
     }
 
     /// What `get` finds in the frame of `place`, and where. Syntax checked in another frame than
-    /// the syntax around it is found in the unit's other frames and in the procedures written
-    /// inside it, when they all agree (`same`).
+    /// the syntax around it is found in the unit's other frames, in the procedures written
+    /// inside it and, for a macro's own body, in its expansions, when they all agree (`same`).
     fn find<'a, T>(
         &'a self,
         place: Place,
         get: impl Fn(&'a Frame) -> Option<&'a T>,
         same: impl Fn(&T, &T) -> bool,
-    ) -> Option<(Place, &'a T)> {
-        let tree = self.trees.get(&place.unit)?;
+    ) -> Found<'a, T> {
+        let frame = |place: Place| {
+            self.trees
+                .get(&place.unit)?
+                .frames
+                .get(place.frame.0 as usize)
+        };
 
-        if let Some(found) = tree.frames.get(place.frame.0 as usize).and_then(&get) {
-            return Some((place, found));
+        if let Some(found) = frame(place).and_then(&get) {
+            return Found::One(place, found);
         }
 
+        let expansions = match place.unit {
+            Unit::Body(proc) => self.expansions.get(&proc).map_or(&[][..], Vec::as_slice),
+            _ => &[],
+        };
         let mut units = vec![place.unit];
-        let mut found: Option<(Place, &T)> = None;
         let mut next = 0;
 
         while let Some(&unit) = units.get(next) {
             next += 1;
 
-            let Some(tree) = self.trees.get(&unit) else {
-                continue;
-            };
-
-            for (at, frame) in tree.frames.iter().enumerate() {
-                let Some(here) = get(frame) else {
-                    continue;
-                };
-
-                match found {
-                    Some((_, first)) if !same(first, here) => return None,
-                    Some(_) => {}
-                    None => {
-                        let place = Place {
-                            unit,
-                            frame: FrameId(at as u32),
-                        };
-
-                        found = Some((place, here));
-                    }
-                }
-            }
-
-            for &proc in &tree.nested {
+            for &proc in self.nested(unit) {
                 let nested = Unit::Body(proc);
 
                 if !units.contains(&nested) {
@@ -312,11 +357,74 @@ impl TypedTrees {
             }
         }
 
+        let places = units.iter().flat_map(|&unit| {
+            let frames = self.trees.get(&unit).map_or(0, |tree| tree.frames.len());
+
+            (0..frames).map(move |at| Place {
+                unit,
+                frame: FrameId(at as u32),
+            })
+        });
+        let mut found: Found<'a, T> = Found::Nothing;
+
+        for place in places.chain(expansions.iter().copied()) {
+            let Some(here) = frame(place).and_then(&get) else {
+                continue;
+            };
+
+            match found {
+                Found::One(_, first) if !same(first, here) => return Found::Several,
+                Found::One(..) => {}
+                _ => found = Found::One(place, here),
+            }
+        }
+
         found
     }
 }
 
 impl Compiler {
+    /// Records the type of the expression `node` that `f` checked, if anything reads it.
+    pub(in crate::sema) fn note_type(&mut self, f: &FnCtx, node: AstId, ty: impl Into<Recorded>) {
+        let ty = ty.into();
+
+        if !self.types_wanted(f) || ty == Recorded::Type(TypeId::COMPILE_TIME) {
+            return;
+        }
+
+        let place = f
+            .typed
+            .or_else(|| f.expression_code.map(|code| Place::root(Unit::Code(code))))
+            .or_else(|| f.proc.map(|proc| Place::root(Unit::Body(proc))))
+            .or_else(|| {
+                let scope = f.expression_scope?;
+
+                self.unit_of_scope(scope).map(Place::root)
+            });
+
+        if let Some(place) = place {
+            self.meta.typed.record_type(place, node, ty);
+        }
+    }
+
+    /// [`Self::note_type`] for an expression of a constant evaluated in `scope`, outside any
+    /// body.
+    pub(in crate::sema) fn note_constant_type(&mut self, scope: ScopeId, node: AstId, ty: TypeId) {
+        if self.typed_wanted(None)
+            && let Some(unit) = self.unit_of_scope(scope)
+        {
+            self.meta
+                .typed
+                .record_type(Place::root(unit), node, ty.into());
+        }
+    }
+
+    /// Whether the types of what `f` checks are read. A check that only asks for a type leaves
+    /// none, unless it is of quoted code being exported.
+    pub(in crate::sema) fn types_wanted(&self, f: &FnCtx) -> bool {
+        (!f.type_only || f.expression_code.is_some()) && self.typed_wanted(f.expression_code)
+    }
+
     /// Whether the typed tree of what is checked now has a reader: a code tree being exported
     /// always has one, anything else only when compile-time code can ask for typed code.
     pub(in crate::sema) fn typed_wanted(&self, code: Option<usize>) -> bool {

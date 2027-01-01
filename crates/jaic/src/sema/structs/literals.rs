@@ -4,7 +4,6 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::few::Few;
 use crate::ide::Recorder;
-use crate::sema::code_export::Expression;
 use crate::sema::err_help;
 use crate::sema::expr::EXPR_POLL_INTERVAL;
 use crate::sema::lower::{FnCtx, Operand, Origin};
@@ -634,14 +633,8 @@ impl Compiler {
         else {
             return Ok(None);
         };
-        let at = Expression {
-            code: f.expression_code,
-            proc: f.proc,
-            scope: f.expression_scope,
-            type_only: f.type_only,
-        };
 
-        if self.ed.is_live() || self.expression_types_wanted(at) {
+        if self.ed.is_live() || self.types_wanted(f) {
             return Ok(None);
         }
 

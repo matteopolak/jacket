@@ -2,7 +2,7 @@
 //! One helper builds the edit, so every conversion error (an assignment, an argument, an
 //! operand, an explicit cast) rewrites the code the same way. See `crates/jaic-syntax/src/diagnostics.rs`.
 use super::super::TypeState;
-use crate::ast::Expr;
+use crate::ast::{AstId, Expr};
 use crate::sema::calls::Wanted;
 use crate::sema::{Compiler, Diagnostic, Span, TypeId};
 use crate::source::{Applicability, Edit, SourceMap, Suggestion};
@@ -37,7 +37,8 @@ impl Wrap {
 #[derive(Clone, Copy, Debug)]
 pub(in crate::sema) struct Site<'a> {
     pub span: Span,
-    pub expression: bool,
+    /// The expression whose own type a conversion here becomes.
+    pub converted: Option<AstId>,
     written: Written<'a>,
     /// An edit can stand for the value. False for one of several values from a single
     /// expression (`a, b = f();`): wrapping the call would not convert that value alone.
@@ -61,7 +62,7 @@ impl Site<'_> {
     pub(in crate::sema) fn opaque(span: Span) -> Self {
         Self {
             span,
-            expression: false,
+            converted: None,
             written: Written::Text {
                 atomic: false,
             },
@@ -73,7 +74,7 @@ impl Site<'_> {
     pub(in crate::sema) fn name(span: Span) -> Self {
         Self {
             span,
-            expression: false,
+            converted: None,
             written: Written::Text {
                 atomic: true,
             },
@@ -108,7 +109,7 @@ impl<'a> Site<'a> {
     pub(in crate::sema) fn one_of(e: &'a Expr) -> Self {
         Self {
             wrappable: false,
-            expression: false,
+            converted: None,
             ..Self::from(e)
         }
     }
@@ -118,7 +119,7 @@ impl<'a> From<&'a Expr> for Site<'a> {
     fn from(e: &'a Expr) -> Self {
         Self {
             span: e.span,
-            expression: true,
+            converted: Some(e.id),
             written: Written::Expr(e),
             wrappable: true,
         }

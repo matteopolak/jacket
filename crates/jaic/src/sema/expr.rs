@@ -11,8 +11,8 @@ pub(in crate::sema) use unary::float_literal_type;
 use self::constant_paths::names_variable_path;
 use super::binary::Binary;
 use super::cast_shift::starts_with_shift;
-use super::code_export::Recorded;
 use super::lower::{FnCtx, Operand, Origin};
+use super::typed::Recorded;
 use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, err_help, ir};
 use crate::ast::{BinOp, ExprKind as E};
 use crate::diagnostics::{Code, Data};
@@ -146,7 +146,7 @@ impl Compiler {
         f: &mut FnCtx,
         op: Operand,
         target: TypeId,
-        (span, cast): (crate::source::Span, crate::source::Span),
+        (value, cast): (&ast::Expr, crate::source::Span),
     ) -> Result<Operand> {
         if self.ty.types.is_integer(target)
             && (matches!(op, Operand::Procs(_))
@@ -158,9 +158,9 @@ impl Compiler {
         let Operand::Procs(_) = op else {
             return Ok(op);
         };
-        let (ty, val) = self.rvalue(f, op, span)?;
+        let (ty, val) = self.rvalue(f, op, value.span)?;
 
-        self.record_expression_type(f, span, ty, false);
+        self.note_type(f, value.id, ty);
 
         Ok(Operand::Value {
             ty,
@@ -195,10 +195,6 @@ impl Compiler {
             return Ok(first.clone());
         }
 
-        let named = match expr.kind {
-            E::Ident(_) | E::Member(..) => Some(expr.id),
-            _ => None,
-        };
         // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
         let member = match (&expr.kind, expected) {
             (E::Ident(..), Some(t)) => self.bare_member_expr(scope, expr, Some(t))?,
@@ -268,13 +264,7 @@ impl Compiler {
         if let Ok(op) = &result {
             let ty = self.expression_type(op);
 
-            self.record_expression_type(f, expr.span, ty, false);
-
-            if let Some(node) = named
-                && let Some(place) = self.typed_place(f, scope)
-            {
-                self.meta.typed.record_name_type(place, node, ty);
-            }
+            self.note_type(f, expr.id, ty);
         }
 
         f.lifetime_metadata_base = metadata_base;
@@ -768,7 +758,7 @@ impl Compiler {
                     self.warn_cast_shift_precedence(span, value, op.ty(), target);
                 }
 
-                let op = self.cast_procedure_operand(f, op, target, (value.span, span))?;
+                let op = self.cast_procedure_operand(f, op, target, (value, span))?;
                 let op = if flags.no_check || flags.truncate || flags.force {
                     op
                 } else {

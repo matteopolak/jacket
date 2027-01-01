@@ -33,9 +33,8 @@ pub use self::constants::message_kind;
 use self::constants::node;
 pub use self::procs::export_code;
 pub use self::state::{ExportState, FileEvent, Modification};
-pub(in crate::sema) use self::state::{Expression, ExpressionOwner, Recorded};
 pub use self::typechecked::Contents;
-use super::typed::{NameUse, Place, Unit};
+use super::typed::{Place, Unit};
 use super::{Compiler, ProcId, ScopeId, Span, Sym, TypeId, ast};
 use crate::builtin_keys::SyntaxKey;
 use crate::lang_items;
@@ -351,18 +350,19 @@ impl Exporter<'_> {
     /// The `Code_Ident` of a name of the scope. `node` is the identity of the name in the source,
     /// `None` for one the export makes up.
     fn ident(&mut self, name: Sym, node: Option<ast::AstId>, span: Span) -> i64 {
-        let checked = node.map_or_else(NameUse::default, |node| self.typed_name(node));
+        let target = node.and_then(|node| self.typed_target(node));
+        let ty = node.and_then(|node| self.typed_type(node)).flatten();
         let mut rec = self.node(RecordTag::CodeIdent, node::IDENT, span);
 
         rec.str("name", name.as_str().as_bytes());
 
         // What checking found; a name nothing checked is looked up where it stands.
-        let decl = match checked.target {
+        let decl = match target {
             Some(target) => self.target_declaration(name, target),
             None => self.resolve_name(name),
         };
 
-        self.resolve_to(&mut rec, decl, checked.ty);
+        self.resolve_to(&mut rec, decl, ty);
         self.add(rec)
     }
 

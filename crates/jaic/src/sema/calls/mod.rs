@@ -423,7 +423,7 @@ impl Compiler {
                     f.last_called = None;
                     let result = self.call_procs(f, scope, &procs, call_args, site);
 
-                    self.record_callee_type(f, callee.span);
+                    self.record_callee_type(f, callee);
 
                     return result;
                 }
@@ -445,7 +445,7 @@ impl Compiler {
                 let result = self.call_procs(f, scope, &procs, call_args, site);
 
                 self.pr.calls_in_flight.pop();
-                self.record_callee_type(f, callee.span);
+                self.record_callee_type(f, callee);
                 result
             }
             Operand::Type(t) => {
@@ -1098,12 +1098,12 @@ impl Compiler {
     }
 
     /// A callee naming procedures has the type of the one its call chose.
-    fn record_callee_type(&mut self, f: &mut FnCtx, callee: Span) {
+    fn record_callee_type(&mut self, f: &mut FnCtx, callee: &ast::Expr) {
         if let Some(p) = f.last_called.take()
             && !self.proc(p).is_poly
-            && let Ok(ty) = self.proc_type(p, callee)
+            && let Ok(ty) = self.proc_type(p, callee.span)
         {
-            self.record_expression_type(f, callee, ty, false);
+            self.note_type(f, callee.id, ty);
         }
     }
 

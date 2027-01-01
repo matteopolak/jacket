@@ -31,11 +31,11 @@ impl Compiler {
         let result = self.convert_inner(f, op, to, at);
 
         // Boxing into `Any` wraps the value; the expression keeps the type it checked to.
-        if at.expression
+        if let Some(expression) = at.converted
             && to != TypeId::ANY
             && let Ok(op) = &result
         {
-            self.record_expression_type(f, at.span, op.ty(), true);
+            self.note_type(f, expression, op.ty());
 
             if untyped {
                 self.ide_note_constant_typed(at.span, op.ty());

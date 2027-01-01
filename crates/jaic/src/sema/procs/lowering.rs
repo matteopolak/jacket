@@ -97,7 +97,6 @@ impl Compiler {
         );
 
         self.diag.dependencies.begin_body(id);
-        self.meta.export.expression_types.remove(&id);
         self.meta.typed.remove(Unit::Body(id));
 
         if self.proc(id).body_state == BodyState::Deferred {
@@ -161,7 +160,6 @@ impl Compiler {
         self.code_insert_depth = outer_nesting;
 
         if result.is_err() {
-            self.meta.export.expression_types.remove(&id);
             self.meta.typed.remove(Unit::Body(id));
             self.discard_attempt_procs(made);
         }

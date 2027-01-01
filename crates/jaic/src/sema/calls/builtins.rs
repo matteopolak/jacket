@@ -7,7 +7,6 @@ use super::{
 };
 use crate::diagnostics::Code;
 use crate::intern::Sym;
-use crate::sema::code_export::Expression;
 use crate::sema::err_help;
 use crate::sema::lower::Origin;
 use crate::sema::scope;
@@ -110,7 +109,7 @@ impl Compiler {
         let op = self.check_expr_no_emit(scope, &arg.value)?;
 
         // The argument was checked apart from the body, so its type is noted here.
-        self.record_expression_type(f, arg.value.span, op.ty(), false);
+        self.note_type(f, arg.value.id, op.ty());
 
         let ty = match op {
             Operand::Type(t) => t,
@@ -232,7 +231,6 @@ impl Compiler {
         };
         let span = lhs.span;
         // Typed code export reads what checking the condition records of each part of it.
-        let at = Expression::constant_in(scope);
         let found = match (b, &args[..]) {
             (BuiltinProc::SizeOf | BuiltinProc::AlignOf, [arg]) => {
                 let E::Ident(ty_name) = &arg.value.kind else {
@@ -242,7 +240,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                self.record_expression_type_in(at, arg.value.span, TypeId::TYPE, false);
+                self.note_constant_type(scope, arg.value.id, TypeId::TYPE);
 
                 if b == BuiltinProc::SizeOf {
                     self.size_of(ty, span)?
@@ -261,7 +259,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                self.record_expression_type_in(at, base.span, TypeId::TYPE, false);
+                self.note_constant_type(scope, base.id, TypeId::TYPE);
 
                 let Some((offset, _)) = self.member_offset(ty, field.name.as_str(), span)? else {
                     return Ok(None);
@@ -278,7 +276,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                self.record_expression_type_in(at, arg.value.span, TypeId::TYPE, false);
+                self.note_constant_type(scope, arg.value.id, TypeId::TYPE);
 
                 let path = String::from_utf8_lossy(path);
                 let mut offset = 0;
@@ -297,11 +295,9 @@ impl Compiler {
             _ => return Ok(None),
         };
 
-        self.record_expression_type_in(at, lhs.span, TypeId::S64, false);
-        self.record_expression_type_in(at, rhs.span, TypeId::S64, false);
-        self.record_expression_type_in(at, lhs.span, TypeId::S64, true);
-        self.record_expression_type_in(at, rhs.span, TypeId::S64, true);
-        self.record_expression_type_in(at, cond.span, TypeId::BOOL, false);
+        self.note_constant_type(scope, lhs.id, TypeId::S64);
+        self.note_constant_type(scope, rhs.id, TypeId::S64);
+        self.note_constant_type(scope, cond.id, TypeId::BOOL);
 
         Ok(Some(i128::from(found) == i128::from(wanted)))
     }

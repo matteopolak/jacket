@@ -1,7 +1,7 @@
 //! Exporting type instantiations, lists, filters and literals.
+use super::Exporter;
 use super::constants::node;
 use super::flags::{inst_flags, node_flags, value_flags};
-use super::{Exporter, ExpressionOwner};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::{Span, TypeId, ast, procs};
@@ -378,18 +378,8 @@ impl Exporter<'_> {
             return;
         };
 
-        if let Some(code) = code {
-            c.settle_expression_types(ExpressionOwner::Code(code));
-
-            if c.meta
-                .export
-                .code_expression_types
-                .get(&code)
-                .and_then(|t| t.get(e.span))
-                .is_some()
-            {
-                return;
-            }
+        if code.is_some() && place.is_some_and(|place| c.meta.typed.ty(place, e.id).is_some()) {
+            return;
         }
 
         // `#caller_location` is only valid where the call supplies it, not when checked here.
@@ -429,29 +419,14 @@ impl Exporter<'_> {
 
         // Use the result of actual checking in the correct instance/scope, not
         // another check in the global scope (which loses locals and overloads).
-        let owner = if let Some(procedure) = self.procedure {
-            ExpressionOwner::Procedure(procedure)
-        } else if let Some(code) = self.code {
-            ExpressionOwner::Code(code)
-        } else {
-            ExpressionOwner::Scope(self.scope)
+        let checked = match self.typed_type(e.id) {
+            // A default that is a number has its parameter's type, whatever the literal
+            // checked to by itself.
+            _ if let Some(ty) = self.default_number_type(e) => Some(Some(ty)),
+            Some(Some(recorded)) => self.recorded_type(recorded).map(Some),
+            Some(None) => Some(None),
+            None => None,
         };
-
-        if let Some(c) = self.c.as_deref_mut() {
-            c.settle_expression_types(owner);
-        }
-
-        let checked = self.c.as_ref().and_then(|c| {
-            let types = if let Some(procedure) = self.procedure {
-                c.meta.export.expression_types.get(&procedure)
-            } else if let Some(code) = self.code {
-                c.meta.export.code_expression_types.get(&code)
-            } else {
-                c.meta.export.scope_expression_types.get(&self.scope)
-            }?;
-            types.get(e.span)
-        });
-
         let checked = checked.or_else(|| self.checked_default_type(e));
 
         if let Some(checked) = checked {
@@ -467,6 +442,19 @@ impl Exporter<'_> {
         id
     }
 
+    /// The parameter's type, when `e` is the number it defaults to and takes that type.
+    fn default_number_type(&self, e: &ast::Expr) -> Option<TypeId> {
+        let (literal, ty) = self.default_number.filter(|_| self.in_default)?;
+        let c = self.c.as_deref()?;
+
+        (literal == e.span
+            && matches!(
+                c.ty.types.kind(ty),
+                TypeKind::Int { .. } | TypeKind::Float { .. }
+            ))
+        .then_some(ty)
+    }
+
     /// The type of a node of a parameter's default, found by checking it in the header's scope.
     fn checked_default_type(&mut self, e: &ast::Expr) -> Option<Option<TypeId>> {
         // `#caller_location` is only valid where the call supplies it, not when checked here.
@@ -475,19 +463,7 @@ impl Exporter<'_> {
         }
 
         let scope = self.scope;
-        let number = self.default_number;
         let c = self.c.as_deref_mut()?;
-
-        if let Some((literal, ty)) = number
-            && literal == e.span
-            && matches!(
-                c.ty.types.kind(ty),
-                TypeKind::Int { .. } | TypeKind::Float { .. }
-            )
-        {
-            return Some(Some(ty));
-        }
-
         let operand = c.probing_types(|c| c.check_expr_no_emit(scope, e)).ok()?;
 
         (operand.ty() != TypeId::COMPILE_TIME).then(|| Some(operand.ty()))

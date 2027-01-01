@@ -179,7 +179,7 @@ SKIP: dict[str, dict[str, str]] = {
         "sema::asm::catalog::tests::every_listed_mnemonic_is_accepted_and_described": SLOW,
         "sema::body_failure_tests::": DLOPEN,
         "sema::chunked::tests::at_most_one_chunk_of_room_is_unused": SLOW,
-        "sema::code_export::state::tests::expression_types_are_kept_only_when_compile_time_code_can_read_them": DLOPEN,
+        "sema::code_export::state::tests::a_body_has_a_tree_only_when_compile_time_code_can_read_it": DLOPEN,
         "sema::consteval::default_probe_tests::a_procedure_default_built_during_a_probe_is_lowered_with_the_program": DLOPEN,
         "sema::consteval::tests::contextual_type_probes_refuse_compile_time_execution": DLOPEN,
         "sema::consteval::tests::host_type_probes_refuse_isolated_and_twin_execution": DLOPEN,

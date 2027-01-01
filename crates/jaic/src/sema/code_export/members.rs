@@ -15,13 +15,14 @@ impl Exporter<'_> {
             .int("flags", ident_flags::IS_RHS_OF_DOT_DEREFERENCE);
 
         // Only a reader of `resolved_declaration` pays for the declaration.
-        let checked = self.typed_name(node);
-        let decl = checked
-            .target
+        let decl = self
+            .typed_target(node)
             .filter(|_| self.reads("Code_Ident", "resolved_declaration"))
             .and_then(|target| self.target_declaration(name.name, target));
 
-        self.resolve_to(&mut rec, decl, checked.ty);
+        let ty = self.typed_type(node).flatten();
+
+        self.resolve_to(&mut rec, decl, ty);
         self.add(rec)
     }
 

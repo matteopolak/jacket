@@ -88,7 +88,7 @@ impl Compiler {
         // Each expansion of a macro is checked in a frame of its own.
         let expansion = place
             .filter(|_| is_macro)
-            .map(|place| self.meta.typed.new_frame(place.unit));
+            .map(|place| self.meta.typed.new_expansion(place.unit, proc));
         let typed = match node.zip(place) {
             Some((node, place)) => Some((
                 node,

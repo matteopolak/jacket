@@ -33,8 +33,8 @@ impl Compiler {
                 rt
             };
 
-            self.record_expression_type(f, node.a.span, ty, true);
-            self.record_expression_type(f, node.b.span, ty, true);
+            self.note_type(f, node.a.id, ty);
+            self.note_type(f, node.b.id, ty);
         }
 
         Ok(folded)
@@ -533,16 +533,15 @@ impl Compiler {
             ty
         };
 
-        self.record_expression_type(f, node.a.span, operand_ty, true);
-        self.record_expression_type(
+        self.note_type(f, node.a.id, operand_ty);
+        self.note_type(
             f,
-            node.b.span,
+            node.b.id,
             if is_shift {
                 *rt
             } else {
                 operand_ty
             },
-            true,
         );
         Ok(Some(Operand::Const {
             ty: rty,
