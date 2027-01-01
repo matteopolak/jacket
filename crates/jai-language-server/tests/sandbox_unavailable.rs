@@ -1,7 +1,8 @@
 //! Compile-time code that calls a foreign procedure the editor's sandbox does not provide
 //! (a build runs it for real): its result is unknown, not wrong, so no error is shown and the
 //! code after it keeps its facts.
-use jai_language_server::DiagnosticCode;
+use jaic::target::TargetOs;
+use test_support::lsp::server::Setup;
 use test_support::lsp::{open_file, project};
 
 const SOURCE: &str = "#import \"Basic\";\n\
@@ -13,22 +14,49 @@ const SOURCE: &str = "#import \"Basic\";\n\
     main :: () {\n    copy := TEMP_DIR;\n    print(\"%\\n\", copy);\n}\n\
     broken :: () {\n    wrong: s64 = \"text\";\n}\n";
 
+/// The same with a call of `kernel32` that the sandbox does not provide.
+const WINDOWS_SOURCE: &str = "#import \"Basic\";\n\
+    #import \"Windows\";\n\
+    computer_name :: () -> string {\n    name: [64] u8;\n    size: u32 = name.count;\n    \
+    if GetComputerNameA(name.data, *size) == 0 return \"\";\n    \
+    return copy_string(to_string(name.data));\n}\n\
+    #run {\n    name := computer_name();\n    print(\"%\\n\", name);\n}\n\
+    NAME :: #run computer_name();\n\
+    main :: () {\n    copy := NAME;\n    print(\"%\\n\", copy);\n}\n\
+    broken :: () {\n    wrong: s64 = \"text\";\n}\n";
+
+/// The type errors of `source`, checked as a program for `os` on any machine.
+fn errors(os: TargetOs, name: &str, source: &str) -> Vec<String> {
+    let dir = project(name, &[("main.jai", source)]);
+    let mut server = Setup::modules(os).start();
+    let doc = server.open(dir.join("main.jai").to_str().unwrap(), source);
+
+    server
+        .diagnostics(&doc)
+        .into_iter()
+        .filter(|d| d.code == "check" && d.severity == 1)
+        .map(|d| d.message)
+        .collect()
+}
+
 #[test]
 fn sandbox_unavailable_calls_are_unknown_not_errors() {
-    let dir = project("sandbox-unavailable", &[("main.jai", SOURCE)]);
-    let (s, uri, _) = open_file(&dir, "main.jai");
-    let errors: Vec<String> = s
-        .diagnostics(&uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
-        .map(|d| d.message)
-        .collect();
-
+    // `mkfifo` is not declared for Windows.
     assert_eq!(
-        errors,
-        vec!["type mismatch: expected `s64`, found `string`".to_string()],
-        "{errors:?}"
+        errors(TargetOs::Linux, "sandbox-unavailable", SOURCE),
+        ["type mismatch: expected `s64`, found `string`"]
+    );
+}
+
+#[test]
+fn sandbox_unavailable_windows_calls_are_unknown_not_errors() {
+    assert_eq!(
+        errors(
+            TargetOs::Windows,
+            "sandbox-unavailable-windows",
+            WINDOWS_SOURCE
+        ),
+        ["type mismatch: expected `s64`, found `string`"]
     );
 }
 
