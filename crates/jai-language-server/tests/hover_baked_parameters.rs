@@ -28,7 +28,7 @@ fn check(program: &str) {
         server.hover(&main, "a * 10").check(&[Is("a: s64")]);
 
         let found = server.definition(&main, "a * 10");
-        let starts: Vec<_> = found.iter().map(|range| range.start).collect();
+        let starts: Vec<_> = found.iter().map(|location| location.range.start).collect();
 
         assert_eq!(starts, [main.position("a: int")], "{program}");
     }

@@ -28,6 +28,7 @@ pub struct Setup {
     environment: Environment,
     project: Option<TempDir>,
     options: Value,
+    capabilities: Value,
     defer_compiles: bool,
     check_library_bodies: bool,
 }
@@ -38,6 +39,7 @@ impl Setup {
             environment,
             project: None,
             options: json!({}),
+            capabilities: json!({}),
             defer_compiles: false,
             check_library_bodies: false,
         }
@@ -59,6 +61,12 @@ impl Setup {
     #[must_use]
     pub fn modules(os: TargetOs) -> Self {
         Self::new(super::modules_environment(Some(os)))
+    }
+
+    /// A compiler environment the other constructors don't build.
+    #[must_use]
+    pub fn environment(environment: Environment) -> Self {
+        Self::new(environment)
     }
 
     /// Writes `files` to a temporary folder and opens it as the workspace. The folder lives as
@@ -87,6 +95,21 @@ impl Setup {
     #[must_use]
     pub fn without_auto_import(mut self) -> Self {
         self.options["completion"]["autoImport"] = json!(false);
+        self
+    }
+
+    /// A client that takes snippets in completion items.
+    #[must_use]
+    pub fn snippets(mut self) -> Self {
+        self.capabilities["textDocument"]["completion"]["completionItem"]["snippetSupport"] =
+            json!(true);
+        self
+    }
+
+    /// `initializationOptions`, merged over what is already set.
+    #[must_use]
+    pub fn settings(mut self, settings: Value) -> Self {
+        merge(&mut self.options, settings);
         self
     }
 
@@ -123,7 +146,7 @@ impl Setup {
             "initialize",
             json!({
                 "workspaceFolders": folders,
-                "capabilities": {},
+                "capabilities": self.capabilities,
                 "initializationOptions": self.options,
             }),
         );
@@ -149,6 +172,11 @@ pub struct Doc {
 }
 
 impl Doc {
+    #[must_use]
+    pub fn uri(&self) -> &str {
+        &self.uri
+    }
+
     /// The text the server has.
     #[must_use]
     pub fn text(&self) -> &str {
@@ -290,11 +318,108 @@ impl Hover {
 }
 
 /// A diagnostic as published.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     /// The `code` on the wire: `check`, `parser`, a lint rule's name.
     pub code: String,
     pub message: String,
+    pub range: Range,
+    /// 1 error, 2 warning, 3 information, 4 hint.
+    pub severity: u8,
+    /// `relatedInformation`: the places the message refers to, and what is said of each.
+    pub related: Vec<(Location, String)>,
+}
+
+/// A range of a document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Location {
+    pub uri: String,
+    pub range: Range,
+}
+
+/// A replacement of `range` with `text`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub range: Range,
+    pub text: String,
+}
+
+/// One item of a completion list.
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub label: String,
+    /// `CompletionItemKind` on the wire.
+    pub kind: u8,
+    pub detail: String,
+    /// The documentation, when the item carries it.
+    pub documentation: Option<String>,
+    /// What accepting writes, when that isn't the label.
+    pub insert: Option<String>,
+    /// What accepting replaces.
+    pub replace: Option<Range>,
+    /// The module an auto-import comes from.
+    pub label_description: Option<String>,
+    pub sort_text: Option<String>,
+    pub filter_text: Option<String>,
+    /// `insert` is a snippet.
+    pub snippet: bool,
+    /// Accepting asks the client for signature help.
+    pub asks_signature_help: bool,
+    pub preselect: bool,
+    pub deprecated: bool,
+    /// Edits elsewhere, made when the item is accepted.
+    pub additional_edits: Vec<Edit>,
+    /// The item as sent, for `completionItem/resolve`.
+    sent: Value,
+}
+
+/// A completion list.
+#[derive(Debug)]
+pub struct Completion {
+    pub items: Vec<Item>,
+    pub is_incomplete: bool,
+    place: String,
+}
+
+impl Completion {
+    #[must_use]
+    pub fn labels(&self) -> Vec<&str> {
+        self.items.iter().map(|item| item.label.as_str()).collect()
+    }
+
+    /// The first item labelled `label`.
+    #[must_use]
+    pub fn find(&self, label: &str) -> Option<&Item> {
+        self.items.iter().find(|item| item.label == label)
+    }
+
+    /// The first item labelled `label`, which must be offered.
+    #[must_use]
+    #[track_caller]
+    pub fn item(&self, label: &str) -> &Item {
+        self.find(label).unwrap_or_else(|| {
+            panic!(
+                "completion at {}\n`{label}` is not offered: {:?}",
+                self.place,
+                self.labels()
+            )
+        })
+    }
+
+    /// Panics unless every one of `offered` is a label and none of `absent` is.
+    #[track_caller]
+    pub fn check(&self, offered: &[&str], absent: &[&str]) {
+        let labels = self.labels();
+        let missing: Vec<&&str> = offered.iter().filter(|l| !labels.contains(l)).collect();
+        let unwanted: Vec<&&str> = absent.iter().filter(|l| labels.contains(l)).collect();
+
+        assert!(
+            missing.is_empty() && unwanted.is_empty(),
+            "completion at {}\nnot offered: {missing:?}\noffered but shouldn't be: {unwanted:?}\n\
+             actual: {labels:?}",
+            self.place
+        );
+    }
 }
 
 /// A running language server.
@@ -399,16 +524,111 @@ impl Server {
             .unwrap_or_else(|| panic!("no hover at {}", doc.show(position)))
     }
 
-    /// The ranges go to definition names.
+    /// Where go to definition at `cursor` leads: each target's name.
     #[track_caller]
-    pub fn definition(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Range> {
+    pub fn definition(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
         let position = doc.position(cursor);
         let result = self.request("textDocument/definition", at(doc, position));
 
+        array(&result).iter().map(location).collect()
+    }
+
+    /// The completion list at `cursor`.
+    #[track_caller]
+    pub fn completion(&mut self, doc: &Doc, cursor: impl Cursor) -> Completion {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/completion", at(doc, position));
+
+        Completion {
+            items: array(&result["items"]).iter().map(item).collect(),
+            is_incomplete: result["isIncomplete"] == true,
+            place: doc.show(position),
+        }
+    }
+
+    /// `item` with the documentation `completionItem/resolve` reads for it.
+    #[track_caller]
+    pub fn resolve(&mut self, item_sent: &Item) -> Item {
+        item(&self.request("completionItem/resolve", item_sent.sent.clone()))
+    }
+
+    /// The links of `doc`: each span and the URI it leads to.
+    #[track_caller]
+    pub fn document_links(&mut self, doc: &Doc) -> Vec<(Range, String)> {
+        let result = self.request(
+            "textDocument/documentLink",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+
         array(&result)
             .iter()
-            .map(|location| from(&location["range"]))
+            .map(|link| (from(&link["range"]), string(&link["target"])))
             .collect()
+    }
+
+    /// The URI of `name`, relative to the workspace.
+    #[must_use]
+    pub fn uri(&self, name: &str) -> String {
+        super::uri_of(&self.root.join(name)).as_str().to_owned()
+    }
+
+    pub fn close(&mut self, doc: Doc) {
+        self.notify(
+            "textDocument/didClose",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+    }
+
+    /// Changes settings while the server runs (`workspace/didChangeConfiguration`).
+    pub fn configure(&mut self, settings: Value) {
+        self.notify(
+            "workspace/didChangeConfiguration",
+            json!({ "settings": { "jai": settings } }),
+        );
+    }
+
+    /// `name` was written, created or deleted on disk (`workspace/didChangeWatchedFiles`).
+    pub fn file_changed(&mut self, name: &str, change: FileChange) {
+        let uri = self.uri(name);
+
+        self.notify(
+            "workspace/didChangeWatchedFiles",
+            json!({ "changes": [{ "uri": uri, "type": change as u8 }] }),
+        );
+    }
+
+    /// Makes `folders`, relative to the workspace, the workspace folders in place of `removed`.
+    pub fn change_folders(&mut self, added: &[&str], removed: &[&str]) {
+        let folders = |names: &[&str]| -> Vec<Value> {
+            names
+                .iter()
+                .map(|name| json!({ "uri": self.uri(name), "name": name }))
+                .collect()
+        };
+        let event = json!({ "added": folders(added), "removed": folders(removed) });
+
+        self.notify(
+            "workspace/didChangeWorkspaceFolders",
+            json!({ "event": event }),
+        );
+    }
+
+    /// Does what the transport does while no input arrives, until no work is left.
+    #[track_caller]
+    pub fn settle(&mut self) {
+        loop {
+            let messages = if self.session.publications_pending() {
+                self.session.flush_publications()
+            } else if self.session.has_background_work() {
+                self.session.background_work()
+            } else if self.session.compile_pending() {
+                self.session.warm_pending()
+            } else {
+                break;
+            };
+
+            self.receive(messages.unwrap_or_else(|error| panic!("{error}")));
+        }
     }
 
     /// The inlay hints of the whole of `doc`: where each is and what it says.
@@ -440,13 +660,7 @@ impl Server {
             .get(&doc.uri)
             .unwrap_or_else(|| panic!("nothing was published for {}", doc.uri));
 
-        array(published)
-            .iter()
-            .map(|diagnostic| Diagnostic {
-                code: diagnostic["code"].as_str().unwrap_or_default().to_owned(),
-                message: string(&diagnostic["message"]),
-            })
-            .collect()
+        array(published).iter().map(diagnostic).collect()
     }
 
     fn notify(&mut self, method: &str, params: Value) {
@@ -502,6 +716,88 @@ impl Server {
                 message
             })
             .collect()
+    }
+}
+
+/// What happened to a file, as `FileChangeType` numbers it.
+#[derive(Clone, Copy, Debug)]
+pub enum FileChange {
+    Created = 1,
+    Changed = 2,
+    Deleted = 3,
+}
+
+fn merge(into: &mut Value, from: Value) {
+    match (into, from) {
+        (Value::Object(into), Value::Object(from)) => {
+            for (key, value) in from {
+                merge(into.entry(key).or_insert(Value::Null), value);
+            }
+        }
+        (into, from) => *into = from,
+    }
+}
+
+#[track_caller]
+fn location(value: &Value) -> Location {
+    Location {
+        uri: string(&value["uri"]),
+        range: from(&value["range"]),
+    }
+}
+
+#[track_caller]
+fn diagnostic(value: &Value) -> Diagnostic {
+    Diagnostic {
+        code: value["code"].as_str().unwrap_or_default().to_owned(),
+        message: string(&value["message"]),
+        range: from(&value["range"]),
+        severity: from(&value["severity"]),
+        related: value["relatedInformation"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|related| (location(&related["location"]), string(&related["message"])))
+            .collect(),
+    }
+}
+
+#[track_caller]
+fn item(value: &Value) -> Item {
+    let optional = |value: &Value| value.as_str().map(str::to_owned);
+    let edit = |value: &Value| Edit {
+        range: from(&value["range"]),
+        text: string(&value["newText"]),
+    };
+    let replacing = value.get("textEdit").map(edit);
+
+    Item {
+        label: string(&value["label"]),
+        kind: from(&value["kind"]),
+        detail: optional(&value["detail"]).unwrap_or_default(),
+        documentation: optional(&value["documentation"]["value"]),
+        insert: match &replacing {
+            Some(edit) => Some(edit.text.clone()),
+            None => optional(&value["insertText"]),
+        }
+        .filter(|text| *text != string(&value["label"])),
+        replace: replacing.map(|edit| edit.range),
+        label_description: optional(&value["labelDetails"]["description"]),
+        sort_text: optional(&value["sortText"]),
+        filter_text: optional(&value["filterText"]),
+        snippet: value["insertTextFormat"] == 2,
+        asks_signature_help: !value["command"].is_null(),
+        preselect: value["preselect"] == true,
+        deprecated: value["tags"]
+            .as_array()
+            .is_some_and(|t| t.contains(&json!(1))),
+        additional_edits: value["additionalTextEdits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(edit)
+            .collect(),
+        sent: value.clone(),
     }
 }
 
@@ -610,10 +906,28 @@ mod tests {
         }
 
         assert_eq!(
-            server.definition(&typed, "= |count;"),
-            fresh_server.definition(&fresh, "= |count;")
+            server.definition(&typed, "= |count;")[0].range,
+            fresh_server.definition(&fresh, "= |count;")[0].range
         );
         assert_eq!(server.diagnostics(&typed), fresh_server.diagnostics(&fresh));
+    }
+
+    #[test]
+    fn a_completion_item_carries_what_accepting_it_does() {
+        let (mut server, main) = Setup::lean()
+            .snippets()
+            .open("sum :: (a: int) {}\nmain :: () { su }\n");
+        let list = server.completion(&main, "su| }");
+
+        list.check(&["sum"], &["a"]);
+
+        let sum = list.item("sum");
+
+        assert!(sum.snippet, "{sum:?}");
+        assert_eq!(
+            sum.replace.map(|range| range.start),
+            Some(main.position("su }"))
+        );
     }
 
     #[test]

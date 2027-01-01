@@ -26,7 +26,7 @@ fn hover_and_definition_name_the_type_of_every_instance() {
     let use_site = main.position("value: |T;");
     let written = [main.position("struct { a"), main.position("struct { b")];
     let found = server.definition(&main, use_site);
-    let starts: Vec<_> = found.iter().map(|range| range.start).collect();
+    let starts: Vec<_> = found.iter().map(|location| location.range.start).collect();
 
     assert_eq!(starts, written, "{found:?}");
 
