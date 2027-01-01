@@ -25,6 +25,9 @@ pub(super) trait WindowsBackend {
     fn wall_ns(&mut self) -> u64;
     fn monotonic_ns(&mut self) -> u64;
 
+    /// How many seconds local time is ahead of UTC at `seconds` since 1970.
+    fn utc_offset(&mut self, seconds: i64) -> i64;
+
     /// The program's environment variable `name`.
     fn variable(&mut self, name: &str) -> Option<String>;
 
@@ -532,7 +535,6 @@ impl WindowsCalls {
                 write_u64(arg(0), ns / 100 + 116_444_736_000_000_000);
                 0
             }
-            // The sandbox's local time is UTC, so the conversions to and from it copy the record.
             WinFn::FileTimeToSystemTime => {
                 let ticks = super::sandbox::guest::read_u64(arg(0));
 
@@ -546,10 +548,21 @@ impl WindowsCalls {
                 }
                 None => self.fail(WinError::INVALID_PARAMETER),
             },
+            // The zone argument is not read: a program passes null, for the machine's own.
             WinFn::SystemTimeToTzSpecificLocalTimeEx | WinFn::TzSpecificLocalTimeToSystemTimeEx => {
                 match read_system_time(arg(1)) {
                     Some(ticks) => {
-                        write_system_time(arg(2), ticks);
+                        let seconds = (ticks / 10_000_000) as i64 - DAYS_TO_UNIX_EPOCH * 86_400;
+                        let offset = if fun == WinFn::SystemTimeToTzSpecificLocalTimeEx {
+                            backend.utc_offset(seconds)
+                        } else {
+                            // The offset at the instant this local time names.
+                            let near = backend.utc_offset(seconds);
+
+                            -backend.utc_offset(seconds - near)
+                        };
+
+                        write_system_time(arg(2), ticks.saturating_add_signed(offset * 10_000_000));
                         1
                     }
                     None => self.fail(WinError::INVALID_PARAMETER),

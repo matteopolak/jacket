@@ -55,6 +55,11 @@ impl WindowsBackend for SandboxHost {
         self.environment_value(name)
     }
 
+    // The sandbox's local time is UTC.
+    fn utc_offset(&mut self, _: i64) -> i64 {
+        0
+    }
+
     fn random(&mut self, len: usize) -> Option<Vec<u8>> {
         super::host_entropy(len)
     }

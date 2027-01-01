@@ -54,6 +54,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+- A Windows program's compile-time local time on Linux and macOS is no longer UTC.
 - `nanosleep` of an invalid time in a program with threads returns `EINVAL` instead of crashing `jaic`.
 - The sandbox's `nanosleep` refuses an invalid time, and very long sleeps no longer overflow.
 - The sandbox reads `clock_gettime`'s clock numbers as the program's system does, and refuses unknown ones.

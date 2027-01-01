@@ -55,7 +55,7 @@ fn processor_counts() {
 /// A Windows host answers only part of a POSIX target's calls, so these run on Linux and macOS.
 #[cfg(unix)]
 mod posix {
-    use super::run_for;
+    use super::*;
 
     const TARGETS: &[&str] = &["linux", "macos", "android"];
 
@@ -88,6 +88,18 @@ mod posix {
     #[test]
     fn signals_and_descriptors() {
         run_for("signals.jai", TARGETS);
+    }
+
+    /// A Windows program's local time is this machine's, here three hours east of UTC.
+    #[test]
+    fn a_windows_targets_local_time() {
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/target-runs/windows-local-time.jai");
+
+        run(test_support::jaic!()
+            .arg(fixture)
+            .args(["-check", "-os", "windows"])
+            .env("TZ", "EAT-3"));
     }
 
     #[test]
