@@ -5761,31 +5761,31 @@ Off by default; the example is shown with the rule enabled.
 
 ```jai example
 libc :: #library,system "libc";
-access :: (path: *u8, mode: s32) -> s32 #foreign libc;
+strtol :: (text: *u8, end: **u8, base: s32) -> s64 #foreign libc;
 
-exists :: (path: string) -> bool {
-    return access(path.data, 0) == 0;
+to_number :: (text: string) -> s64 {
+    return strtol(text.data, null, 10);
 }
 
-HAS_VERSION_FILE :: #run exists("version.txt");
+VERSION :: #run to_number("48");
 
 main :: () {
-    #assert HAS_VERSION_FILE == HAS_VERSION_FILE;
+    #assert VERSION == VERSION;
 }
 ```
 
 ```diagnostic
-warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
-  --> example.jai:8:21
+warning[unportable_run]: this `#run` calls `strtol`, which a build for linux cannot make on windows
+  --> example.jai:8:12
    |
- 5 |     return access(path.data, 0) == 0;
-   |            ------ calls `access`
+ 5 |     return strtol(text.data, null, 10);
+   |            ------ calls `strtol`
    ...
- 8 | HAS_VERSION_FILE :: #run exists("version.txt");
-   |                     ^^^^ describes the target
+ 8 | VERSION :: #run to_number("48");
+   |            ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine
-   = note: also calls `access`, which a build for windows cannot make on macos and linux
+   = note: also calls `strtol`, which a build for windows cannot make on macos and linux
 ```
 
 Reports a plain `#run` that makes a call which some machine building the program can't make, such as starting a process: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way there. Calls under an `#if` or branch that the target doesn't take aren't reported, and neither is `#run,host`. Where `#run,host` would change the result (the code reads `OS`, `CPU` and the like), the finding says so. A `#run` that fails doesn't hide the ones after it, and the workspaces a failed build made are checked too. It can't see past a failed `#run` that gives a constant (`X :: #run f();`): that ends the compile, so later constants aren't checked until it's fixed.

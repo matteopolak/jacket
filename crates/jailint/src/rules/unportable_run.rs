@@ -2,8 +2,8 @@
 //! cannot make.
 //!
 //! ```jai
-//! #import "File";
-//! VERSION :: #run read_entire_file("version.txt"); // Windows cannot open it for a Linux target
+//! #import "Process";
+//! BUILT :: #run run_command("git", "describe"); // Windows cannot start it for a Linux target
 //! ```
 //!
 //! In a cross build a plain `#run` describes the target, and the compiler answers only some of

@@ -1,48 +1,48 @@
 ---
 source: crates/jailint/tests/rules.rs
 ---
-warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
-  --> tests/lint/unportable_run/bad.jai:9:10
+warning[unportable_run]: this `#run` calls `strtol`, which a build for linux cannot make on windows
+  --> tests/lint/unportable_run/bad.jai:9:12
    |
- 5 |     return access(path.data, 0) == 0;
-   |            ------ calls `access`
+ 5 |     return strtol(text.data, null, 10);
+   |            ------ calls `strtol`
    ...
- 9 | FOUND :: #run exists("version.txt");
-   |          ^^^^ describes the target
+ 9 | VERSION :: #run to_number("48");
+   |            ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine
-   = note: also calls `access`, which a build for windows cannot make on macos and linux
+   = note: also calls `strtol`, which a build for windows cannot make on macos and linux
    = note: see https://jacket.matteopolak.com/lint-rules/unportable_run
 
-warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
-  --> tests/lint/unportable_run/bad.jai:17:11
+warning[unportable_run]: this `#run` calls `strtol`, which a build for linux cannot make on windows
+  --> tests/lint/unportable_run/bad.jai:17:10
    |
- 5 |     return access(path.data, 0) == 0;
-   |            ------ calls `access`
+ 5 |     return strtol(text.data, null, 10);
+   |            ------ calls `strtol`
    ...
-13 |     if OS == .LINUX return exists("marker.linux");
-   |                            ------ calls `exists`
-14 |     return exists("marker");
-   |            ------ calls `exists`
+13 |     if OS == .LINUX return to_number("64");
+   |                            --------- calls `to_number`
+14 |     return to_number("32");
+   |            --------- calls `to_number`
    ...
-17 | MARKED :: #run marked();
-   |           ^^^^ describes the target
+17 | LIMIT :: #run limit();
+   |          ^^^^ describes the target
    |
    = help: write `#run,host`, which runs on and describes the build machine; the code reads `OS` or `CPU`, so its result would then be the build machine's
-   = note: also calls `access`, which a build for windows cannot make on macos and linux
+   = note: also calls `strtol`, which a build for windows cannot make on macos and linux
    = note: see https://jacket.matteopolak.com/lint-rules/unportable_run
 
-warning[unportable_run]: this `#run` calls `access`, which a build for linux cannot make on windows
+warning[unportable_run]: this `#run` calls `strtol`, which a build for linux cannot make on windows
   --> tests/lint/unportable_run/bad.jai:31:10
    |
- 5 |     return access(path.data, 0) == 0;
-   |            ------ calls `access`
+ 5 |     return strtol(text.data, null, 10);
+   |            ------ calls `strtol`
    ...
 25 |         return CreateWaitableTimerW(null, 0, null) != null;
    |                -------------------- calls `CreateWaitableTimerW`
    ...
-27 |         return exists("timer");
-   |                ------ calls `exists`
+27 |         return to_number("1") == 1;
+   |                --------- calls `to_number`
    ...
 31 | TIMER :: #run reachable();
    |          ^^^^ describes the target

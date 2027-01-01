@@ -1,20 +1,20 @@
 libc :: #library,system "libc";
-access :: (path: *u8, mode: s32) -> s32 #foreign libc;
+strtol :: (text: *u8, end: **u8, base: s32) -> s64 #foreign libc;
 
-exists :: (path: string) -> bool {
-    return access(path.data, 0) == 0;
+to_number :: (text: string) -> s64 {
+    return strtol(text.data, null, 10);
 }
 
-// Windows cannot ask with the target's C library when it builds for Linux or macOS.
-FOUND :: #run exists("version.txt");
+// A `long` has 32 bits in Windows's C library, so it cannot answer for Linux or macOS.
+VERSION :: #run to_number("48");
 
 // The answer depends on the target, which `#run,host` would not see.
-marked :: () -> bool {
-    if OS == .LINUX return exists("marker.linux");
-    return exists("marker");
+limit :: () -> s64 {
+    if OS == .LINUX return to_number("64");
+    return to_number("32");
 }
 
-MARKED :: #run marked();
+LIMIT :: #run limit();
 
 // Both ways fail somewhere: each target's compile takes its own branch, and both are reported.
 kernel32 :: #library,system "kernel32";
@@ -24,12 +24,12 @@ reachable :: () -> bool {
     #if OS == .WINDOWS {
         return CreateWaitableTimerW(null, 0, null) != null;
     } else {
-        return exists("timer");
+        return to_number("1") == 1;
     }
 }
 
 TIMER :: #run reachable();
 
 main :: () {
-    #assert FOUND == FOUND && MARKED == MARKED && TIMER == TIMER;
+    #assert VERSION == VERSION && LIMIT == LIMIT && TIMER == TIMER;
 }

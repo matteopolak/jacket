@@ -1,12 +1,12 @@
 libc :: #library,system "libc";
-access :: (path: *u8, mode: s32) -> s32 #foreign libc;
+strtol :: (text: *u8, end: **u8, base: s32) -> s64 #foreign libc;
 
-exists :: (path: string) -> bool {
-    return access(path.data, 0) == 0;
+to_number :: (text: string) -> s64 {
+    return strtol(text.data, null, 10);
 }
 
-HAS_VERSION_FILE :: #run exists("version.txt");
+VERSION :: #run to_number("48");
 
 main :: () {
-    #assert HAS_VERSION_FILE == HAS_VERSION_FILE;
+    #assert VERSION == VERSION;
 }
