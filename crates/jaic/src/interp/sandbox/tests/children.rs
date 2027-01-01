@@ -18,8 +18,13 @@ fn run(
         .map(|t| cstring(t))
         .collect();
     let (arguments, environment) = texts.split_at(arguments.len());
-    let array = |texts: &[Vec<u8>]| -> Vec<u64> {
-        texts.iter().map(|t| t.as_ptr() as u64).chain([0]).collect()
+    // The program's pointers are the host's here, so an array of them is one of `usize`.
+    let array = |texts: &[Vec<u8>]| -> Vec<usize> {
+        texts
+            .iter()
+            .map(|t| t.as_ptr() as usize)
+            .chain([0])
+            .collect()
     };
     let (argv, envp) = (array(arguments), array(environment));
     let (mut pid, mut status, mut actions) = (0u32, 0u32, 0u64);
@@ -119,14 +124,14 @@ fn an_argument_that_is_not_utf8_reaches_the_child_unchanged() {
     let (shell, flag) = (cstring("sh"), cstring("-c"));
     let byte = [0xffu8, 0];
     let argv = [
-        shell.as_ptr() as u64,
-        flag.as_ptr() as u64,
-        script.as_ptr() as u64,
-        shell.as_ptr() as u64,
-        byte.as_ptr() as u64,
+        shell.as_ptr() as usize,
+        flag.as_ptr() as usize,
+        script.as_ptr() as usize,
+        shell.as_ptr() as usize,
+        byte.as_ptr() as usize,
         0,
     ];
-    let envp = [0u64];
+    let envp = [0usize];
     let (mut pid, mut status, mut actions) = (0u32, 0u32, 0u64);
 
     call(
@@ -169,12 +174,12 @@ fn a_signal_is_sent_by_its_name_in_the_programs_system() {
     let program = cstring("/bin/sh");
     let (shell, flag, script) = (cstring("sh"), cstring("-c"), cstring("sleep 0.3; exit 7"));
     let argv = [
-        shell.as_ptr() as u64,
-        flag.as_ptr() as u64,
-        script.as_ptr() as u64,
+        shell.as_ptr() as usize,
+        flag.as_ptr() as usize,
+        script.as_ptr() as usize,
         0,
     ];
-    let envp = [0u64];
+    let envp = [0usize];
     let (mut pid, mut status) = (0u32, 0u32);
 
     assert_eq!(
@@ -213,8 +218,8 @@ fn the_signal_that_ended_a_child_has_the_programs_number() {
     h.set_file_target(crate::target::TargetOs::MacOS);
     let program = cstring("/bin/sleep");
     let (name, seconds) = (cstring("sleep"), cstring("5"));
-    let argv = [name.as_ptr() as u64, seconds.as_ptr() as u64, 0];
-    let envp = [0u64];
+    let argv = [name.as_ptr() as usize, seconds.as_ptr() as usize, 0];
+    let envp = [0usize];
     let (mut pid, mut status) = (0u32, 0u32);
 
     assert_eq!(
