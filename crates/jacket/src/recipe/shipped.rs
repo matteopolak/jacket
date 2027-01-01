@@ -424,6 +424,20 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "steam-audio",
+        include_str!("../../../../tools/bindings/recipes/steam-audio.toml"),
+        &[
+            (
+                "prelude.cmake",
+                include_str!("../../../../tools/bindings/recipes/steam-audio/prelude.cmake"),
+            ),
+            (
+                "link.cmake",
+                include_str!("../../../../tools/bindings/recipes/steam-audio/link.cmake"),
+            ),
+        ],
+    ),
+    (
         "tracy",
         include_str!("../../../../tools/bindings/recipes/tracy.toml"),
         &[],

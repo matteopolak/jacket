@@ -1,0 +1,77 @@
+# Steam Audio's core, through its C API. docs/tools/recipes.md describes the format.
+#
+# Built with PFFFT for its transforms. Intel's IPP and Embree, and AMD's Radeon Rays and TrueAudio Next, are left out:
+# they come as binaries under their own terms.
+description = "Spatial audio: HRTF, occlusion, reflections and reverb"
+module = "SteamAudio"
+default = "4.8.1"
+
+[source]
+repository = "https://github.com/ValveSoftware/steam-audio"
+tag = "v{version}"
+url = "https://github.com/ValveSoftware/steam-audio/archive/refs/tags/{tag}.tar.gz"
+root = "steam-audio-{version}"
+configured = ["core/src/core/phonon_version.h"]
+license = ["LICENSE.md", "core/THIRDPARTY.md"]
+
+[sources.flatbuffers]
+version = "6df40a2471737b27271bdd9b900ab5f3aec746c7"
+url = "https://github.com/google/flatbuffers/archive/{version}.tar.gz"
+root = "flatbuffers-{version}"
+sha256 = "4aa372a30703e1801514c95281966bbd7c8fb4029ab73af0d911d43ef1d3ab11"
+license = ["LICENSE.txt"]
+
+[sources.pffft]
+version = "e0bf595c98ded55cc457a371c1b29c8cab552628"
+url = "https://github.com/marton78/pffft/archive/{version}.tar.gz"
+root = "pffft-{version}"
+sha256 = "d80286fbbe128fcad14140d7c77e27d063c2388a898c130f7c2d63c25b55cdcd"
+license = ["LICENSE.txt"]
+
+[sources.libmysofa]
+version = "dd315a8ec1fee7193d40e4a59b12c5590a4a918c"
+url = "https://github.com/hoene/libmysofa/archive/{version}.tar.gz"
+root = "libmysofa-{version}"
+sha256 = "39362f7caa3e2e3cf89d24d1c1396eff1b4edc01223e6e967f2232db8fb38fa6"
+license = ["LICENSE"]
+
+[sources.zlib]
+version = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+url = "https://github.com/madler/zlib/archive/{version}.tar.gz"
+root = "zlib-{version}"
+sha256 = "d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522"
+license = ["LICENSE"]
+
+[versions]
+"4.8.1" = "a685cc0eedc45a58aa2a994b6597387babdc67cb1e31d9a5d3ba298238ab08d5"
+
+[bindings]
+headers = ["core/src/core/phonon.h"]
+includes = ["core/src/core"]
+library = "libphonon"
+
+[build.cmake]
+static = "phonon"
+shared = "jacket_phonon_shared"
+folder = "core"
+prelude = "prelude.cmake"
+script = "link.cmake"
+options = [
+    "-DBUILD_SHARED_LIBS=OFF",
+    "-DSTEAMAUDIO_BUILD_TESTS=OFF",
+    "-DSTEAMAUDIO_BUILD_BENCHMARKS=OFF",
+    "-DSTEAMAUDIO_BUILD_SAMPLES=OFF",
+    "-DSTEAMAUDIO_BUILD_ITESTS=OFF",
+    "-DSTEAMAUDIO_BUILD_DOCS=OFF",
+    "-DSTEAMAUDIO_ENABLE_IPP=OFF",
+    "-DSTEAMAUDIO_ENABLE_EMBREE=OFF",
+    "-DSTEAMAUDIO_ENABLE_RADEONRAYS=OFF",
+    "-DSTEAMAUDIO_ENABLE_TRUEAUDIONEXT=OFF",
+    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+]
+
+[build.linux]
+libraries = ["stdc++", "m", "pthread"]
+
+[build.macos]
+libraries = ["c++"]

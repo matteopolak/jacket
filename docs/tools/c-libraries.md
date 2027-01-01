@@ -88,6 +88,7 @@ Two commands sound alike:
 | [`stb_image_resize`](https://github.com/nothings/stb) | `Stb_Image_Resize` | Image resizer | macOS, Linux, Windows, Web |
 | [`stb_image_write`](https://github.com/nothings/stb) | `Stb_Image_Write` | Image writer | macOS, Linux, Windows, Web |
 | [`stb_vorbis`](https://github.com/nothings/stb) | `Stb_Vorbis` | Ogg Vorbis decoder | macOS, Linux, Windows, Web |
+| [`steam-audio`](https://github.com/ValveSoftware/steam-audio) | `SteamAudio` | Spatial audio: HRTF, occlusion, reflections and reverb | macOS, Linux, Windows |
 | [`tracy`](https://github.com/wolfpld/tracy) | `Tracy` | The Tracy profiler's C API | macOS, Linux, Windows |
 | [`ufbx`](https://github.com/ufbx/ufbx) | `Ufbx` | FBX and OBJ model loading | macOS, Linux, Windows |
 | [`vma`](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | `VMA` | Vulkan Memory Allocator | macOS, Linux, Windows |
@@ -178,6 +179,8 @@ Assimp's module is its C API, and it is built with CMake. A material key that th
 Jolt's module is [joltc](https://github.com/amerkoleci/joltc), a C interface to it, not Jolt's C++ classes. A program calls `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes` first. It is built for SSE2 and NEON, without the GPU compute backends, and its module names no version.
 
 ozz-animation's module, `Ozz`, is a small C interface that comes with the recipe, since ozz's own is C++ templates and SIMD types. It loads the `.ozz` files that ozz's tools write, samples and blends them, and gives each joint's model-space matrix. Inverse kinematics, tracks, skinning and building assets are not covered.
+
+steam-audio is Steam Audio's core with its C interface, `phonon.h`. It is built with PFFFT for its transforms. Intel's IPP and Embree, and AMD's Radeon Rays and TrueAudio Next, are left out, since they come as binaries under their own terms. So ray tracing runs on Steam Audio's own tracer or on yours, on the CPU. The FMOD, Wwise, Unity and Unreal plugins are not included.
 
 ## A library that isn't here
 

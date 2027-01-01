@@ -77,6 +77,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `stb_image` | nothings/stb | MIT or public domain |
 | `stb_vorbis` | nothings/stb | MIT or public domain |
 | `stb` | nothings/stb | MIT or public domain |
+| `steam-audio` | ValveSoftware/steam-audio, with PFFFT, libmysofa, zlib and FlatBuffers | Apache-2.0, with BSD, zlib and MIT parts |
 | `tracy` | wolfpld/tracy | BSD 3-Clause, with BSD, MIT and public-domain parts |
 | `ufbx` | ufbx/ufbx | MIT or public domain |
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
