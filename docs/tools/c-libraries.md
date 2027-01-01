@@ -50,7 +50,7 @@ Two commands sound alike:
 | [`enet`](https://github.com/lsalzman/enet) | `ENet` | Reliable UDP networking | macOS, Linux, Windows |
 | [`evdev`](https://gitlab.freedesktop.org/libevdev/libevdev) | `Evdev` | Linux input devices, by the system's libevdev | Linux |
 | [`freetype`](https://github.com/freetype/freetype) | `FreeType` | Font rasterizer | macOS, Linux, Windows, Web |
-| [`gamenetworkingsockets`](https://github.com/ValveSoftware/GameNetworkingSockets) | `GameNetworkingSockets` | Reliable and unreliable messages over UDP, encrypted | Linux, Windows |
+| [`gamenetworkingsockets`](https://github.com/ValveSoftware/GameNetworkingSockets) | `GameNetworkingSockets` | Reliable and unreliable messages over UDP, encrypted, for games | Linux, Windows |
 | [`gl`](https://github.com/KhronosGroup/OpenGL-Registry) | `GL` | OpenGL, by the system's library, with a struct for the functions that a program looks up | macOS, Linux, Windows |
 | [`glfw`](https://github.com/glfw/glfw) | `GLFW` | Windows, OpenGL contexts and input | macOS, Linux, Windows |
 | [`harfbuzz`](https://github.com/harfbuzz/harfbuzz) | `HarfBuzz` | Text shaping | macOS, Linux, Windows, Web |

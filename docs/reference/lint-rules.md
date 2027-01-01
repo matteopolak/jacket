@@ -2495,7 +2495,7 @@ main :: () {
 }
 ```
 
-Reports a `while true` (not one in a macro) whose body starts with an `if`, without an `else`, that only does an unlabelled `break`, with or without braces. The condition belongs on the `while`.
+Reports a `while true` whose body starts with an `if`, without an `else`, that only does an unlabelled `break`, with or without braces. The condition belongs on the `while`.
 
 ### manual_array_find
 
@@ -3327,7 +3327,7 @@ main :: () {
 }
 ```
 
-Reports a hexadecimal literal that mixes upper and lower case. It reads tokens, so it needs no types, and literals in macros and generated files are skipped.
+Reports a hexadecimal literal that mixes upper and lower case. It reads tokens, so it needs no types, and literals in generated files are skipped.
 
 ### needless_continue
 
