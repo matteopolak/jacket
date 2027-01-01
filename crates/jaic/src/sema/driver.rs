@@ -391,6 +391,15 @@ impl Compiler {
         let _ = self.lower_reachable_inner(true);
     }
 
+    /// Check the structs nothing names before a metaprogram's last `TYPECHECKED_ALL_WE_CAN`, so
+    /// the bodies their member defaults need are reported before it, not by `finish_program`.
+    /// Lenient: `finish_program` reports what fails here.
+    pub fn check_unnamed_structs(&mut self) {
+        let _ = self
+            .check_declared_structs()
+            .and_then(|()| self.build_deferred_initializers());
+    }
+
     /// False when there is no program to lower.
     fn lower_reachable_inner(&mut self, lenient: bool) -> Result<bool> {
         self.refresh_entry_point();

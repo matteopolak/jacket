@@ -264,6 +264,11 @@ fn advance(
         // the metaprogram add more before the program is generated.
         Stage::Checked => compiler.relower_modified().map(|()| {
             compiler.lower_reachable();
+
+            if intercepted && typechecked_named(compiler) {
+                compiler.check_unnamed_structs();
+            }
+
             lowering = true;
             Stage::Checked
         }),
