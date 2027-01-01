@@ -291,7 +291,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_variadic.py` | Real C variadic generation, public type printing and independent ABI effects. | tools |
 | `check_developer_vtables.py` | Generate vtable fields and call them against a host C++ implementation. | tools |
 | `check_generator_platform.py` | Original host effects and official SDK object-format evidence for owned APIs. | tools |
-| `generate_developer_binding_model.py` | Generate the libclang bindings of Bindings_Generator from the clang-c headers of the LLVM SDK. | tools |
 
 ## `differential/`
 

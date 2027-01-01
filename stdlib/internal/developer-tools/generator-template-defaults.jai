@@ -117,12 +117,11 @@ gm_template_default_type :: (cur: CXCursor, file: CXFile, equal_offset: u32) -> 
     end_offset: u32;
 
     clang_getExpansionLocation(clang_getRangeEnd(clang_getCursorExtent(cur)), *end_file, null, null, *end_offset);
-    bytes: u64;
-    data := clang_getFileContents(generator.translation_unit, file, *bytes);
+    header_text := gm_file_contents(generator.translation_unit, file);
 
-    if file != end_file || !data || end_offset > bytes || equal_offset >= end_offset return null;
+    if file != end_file || !header_text.data || end_offset > header_text.count || equal_offset >= end_offset return null;
 
-    default_text: string = .{ cast(s64) end_offset - equal_offset - 1, data + equal_offset + 1 };
+    default_text: string = .{ cast(s64) end_offset - equal_offset - 1, header_text.data + equal_offset + 1 };
     if !default_text.count return null;
 
     input := session.parse_input;
@@ -168,9 +167,8 @@ gm_template_default_type :: (cur: CXCursor, file: CXFile, equal_offset: u32) -> 
     defer clang_disposeString(source_name_native);
     source_name := ifx input then to_string(clang_getCString(source_name_native)) else filename_text;
     if !source_name return null;
-    if bytes > 0x7fffffffffffffff return null;
 
-    source_count := ifx input then cast(s64) bytes else 0;
+    source_count := ifx input then header_text.count else 0;
 
     if !input insertion_offset = 0;
 
@@ -203,10 +201,10 @@ gm_template_default_type :: (cur: CXCursor, file: CXFile, equal_offset: u32) -> 
     source: String_Builder;
 
     defer free_buffers(*source);
-    if input append(*source, string.{ cast(s64) insertion_offset, data });
+    if input append(*source, string.{ cast(s64) insertion_offset, header_text.data });
 
     append(*source, scaffold);
-    if input append(*source, string.{ source_count - insertion_offset, data + insertion_offset });
+    if input append(*source, string.{ source_count - insertion_offset, header_text.data + insertion_offset });
     if source.failed return null;
 
     contents := builder_to_string(*source);

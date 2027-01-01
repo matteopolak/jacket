@@ -44,8 +44,6 @@ ALLOWED: dict[str, str] = {
     "internal/bindings/rpmalloc-heaps/module.jai": SHIM + " (the rpmalloc facade): tools/binding_providers/rpmalloc_profiles.py still writes it",
     "internal/bindings/rpmalloc-callbacks/module.jai": SHIM + " (the rpmalloc facade): tools/binding_providers/rpmalloc_profiles.py still writes it",
     # Libraries without a generator module yet
-    "Bindings_Generator/native-extended-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
-    "Bindings_Generator/native-parser-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
     "Extensions/Fuzz/runner.jai": "libFuzzer's `LLVMFuzzerRunDriver`: no header declares it, compiler-rt's `FuzzerInterface.h` included",
     "internal/libc/module.jai": "`__errno_location` on WebAssembly: wasi-libc declares no such function (its `errno` is a variable)",
     # WebAssembly

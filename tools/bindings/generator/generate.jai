@@ -991,6 +991,22 @@ MODULES :: Module.[
         library = "ws2_32",
         preamble = "#import \"internal/bindings/windows-api/types\";\nws2_32 :: #library,system \"ws2_32\"; @native(external)",
     },
+    // The C API of libclang, which `Bindings_Generator` reads headers with. The functions are forwarded by its helper
+    // library to the libclang the machine has.
+    .{
+        name = "libclang",
+        folder = "libclang/clang/include",
+        headers = .["clang-c/Index.h"],
+        includes = .["libclang/clang/include"],
+        // Programs that use the generator read where a declaration is from, so these are exported.
+        groups = .[.{ name = "public", names = .["CXFile", "clang_getCString", "clang_disposeString", "clang_getFileName"] }],
+        // These take an Apple block, which nothing here can make.
+        omit = .["clang_visitChildrenWithBlock", "clang_findReferencesInFileWithBlock", "clang_findIncludesInFileWithBlock",
+                 "CXCursorVisitorBlock", "CXCursorAndRangeVisitorBlock", "_CXChildVisitResult", "_CXCursorAndRangeVisitorBlock"],
+        library = "libclang",
+        // `time_t` is declared for the file alone, so that the module does not export it.
+        preamble = "libclang :: #library \"../../developer-tools/generator_platform\"; @native(packaged)\n\n#if OS == .WINDOWS {\n    time_t :: s64;\n} else {\n    POSIX :: #import \"POSIX\";\n    time_t :: POSIX.time_t;\n}",
+    },
     // Bindings_Generator's own helper library (stdlib/internal/developer-tools).
     .{
         name = "Generator_Platform",

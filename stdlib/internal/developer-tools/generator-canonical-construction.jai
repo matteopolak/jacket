@@ -139,12 +139,10 @@ gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset
 
     clang_getExpansionLocation(clang_getRangeStart(extent), *file, null, null, *start);
     clang_getExpansionLocation(clang_getRangeEnd(extent), *end_file, null, null, *end);
-    size: u64;
-    data := clang_getFileContents(generator.translation_unit, file, *size);
+    source := gm_file_contents(generator.translation_unit, file);
 
-    if !data || file != end_file || start > end || end > size return "", null, 0;
+    if !source.data || file != end_file || start > end || end > source.count return "", null, 0;
 
-    source: string = .{ cast(s64) size, data };
     line_start := cast(s64) start;
 
     while line_start > 0 && source[line_start - 1] != #char "\n" line_start -= 1;
@@ -273,12 +271,10 @@ gm_fill_parameter_comment :: (comment: *Notes.Note, cur: CXCursor) {
     clang_getSpellingLocation(clang_getRangeEnd(clang_getCursorExtent(cur)), *file, null, null, *offset);
     if !file || gm_comments_left_out(file) return;
 
-    size: u64;
-    data := clang_getFileContents(generator.translation_unit, file, *size);
+    source := gm_file_contents(generator.translation_unit, file);
 
-    if !data || offset >= size return;
+    if !source.data || offset >= source.count return;
 
-    source := string.{ cast(s64) size, data };
     at := cast(s64) offset;
 
     while gm_is_space_byte(source, at) at += 1;

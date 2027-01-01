@@ -8,10 +8,18 @@ Native_Compiler :: #import "Compiler";
 native :: #library "developer_tools_options";
 check_options :: (options: *B.CXIndexOptions) -> u32 #foreign native "developer_tools_check_options";
 
-#assert size_of(B.CXIndexOptions) == 24;
+// Windows gives the `unsigned` bit fields a whole `unsigned`, and the other systems the two bytes after the two `u8`.
+#if OS == .WINDOWS {
+    #assert size_of(B.CXIndexOptions) == 32;
+    #assert offset_of(B.CXIndexOptions, "PreambleStoragePath") == 16;
+    #assert offset_of(B.CXIndexOptions, "InvocationEmissionPath") == 24;
+} else {
+    #assert size_of(B.CXIndexOptions) == 24;
+    #assert offset_of(B.CXIndexOptions, "PreambleStoragePath") == 8;
+    #assert offset_of(B.CXIndexOptions, "InvocationEmissionPath") == 16;
+}
+
 #assert align_of(B.CXIndexOptions) == 8;
-#assert offset_of(B.CXIndexOptions, "PreambleStoragePath") == 8;
-#assert offset_of(B.CXIndexOptions, "InvocationEmissionPath") == 16;
 
 main :: () {
     options: B.CXIndexOptions;
@@ -24,7 +32,7 @@ main :: () {
         B.set_ExcludeDeclarationsFromPCH(*options, (mask & 1) != 0);
         B.set_DisplayDiagnostics(*options, (mask & 2) != 0);
         B.set_StorePreamblesInMemory(*options, (mask & 4) != 0);
-        assert(options.__bitfield == (0xa5a0 | cast(u16) mask));
+        assert(options.__bitfield == (0xa5a0 | cast(type_of(options.__bitfield)) mask));
         assert(B.get_ExcludeDeclarationsFromPCH(options) == ((mask & 1) != 0));
         assert(B.get_DisplayDiagnostics(options) == ((mask & 2) != 0));
         assert(B.get_StorePreamblesInMemory(options) == ((mask & 4) != 0));

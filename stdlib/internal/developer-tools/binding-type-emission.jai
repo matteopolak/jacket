@@ -375,10 +375,9 @@ binding_blank_line_between :: (file: *void, first: u32, last: u32) -> bool {
     generator := gp_current_generator();
     if !generator || !generator.translation_unit || !file || last <= first + 1 return false;
 
-    size: u64;
-    data := clang_getFileContents(generator.translation_unit, file, *size);
+    contents := gm_file_contents(generator.translation_unit, file);
 
-    if !data return false;
+    if !contents.data return false;
 
     line, offset: u32;
 
@@ -387,8 +386,8 @@ binding_blank_line_between :: (file: *void, first: u32, last: u32) -> bool {
 
     blank := true;
 
-    for index: offset..cast(s64) size - 1 {
-        byte := data[index];
+    for index: offset..contents.count - 1 {
+        byte := contents[index];
 
         if byte == #char "\n" {
             if blank return true;

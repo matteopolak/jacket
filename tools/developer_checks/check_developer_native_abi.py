@@ -12,22 +12,26 @@ from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 import re
-from developer_checks import generate_developer_binding_model as model
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, output_dir
 
 
 run = labeled_runner('Native ABI probe', expected=None, env=None, timeout=60, stdout=True)
 
 
+# The generator's libclang bindings (tools/bindings/generator/generate.py).
+DECLARATIONS = [ROOT / "stdlib/internal/bindings/clang-c" / name for name in ("declarations.jai", "declarations-public.jai")]
+
+
 def main():
     prefix = build_developer_bindings.llvm_prefix()
+    declarations = "\n".join(path.read_text(encoding="utf-8") for path in DECLARATIONS)
     shapes = {}
-    for output in model.OUTPUTS:
-        if output.endswith("-model.jai"):
-            text = (ROOT / output).read_text(encoding="utf-8")
-            pattern = r"^(\w+) :: (struct|enum_flags|enum)\b[^{\n]*\{(\}|.*?^\})"
-            for name, kind, body in re.findall(pattern, text, re.MULTILINE | re.DOTALL):
-                shapes[name] = (kind, body[:-1])
+    # A declaration that differs between targets is written once per `#if` branch, indented; each reading lists the
+    # same members.
+    pattern = r"^( *)(?:using )?(\w+) :: (struct|enum_flags|enum)\b[^{\n]*\{(\}|.*?^\1\})"
+    for _, name, kind, body in re.findall(pattern, declarations, re.MULTILINE | re.DOTALL):
+        # A record shows the C bit fields behind its `__bitfield` members in a block comment.
+        shapes[name] = (kind, re.sub(r"(?ms)^ */\*$.*?^ *\*/$", "", body[:-1]))
     header_paths = sorted((prefix / "include/clang-c").glob("*.h"))
     headers = "\n".join(path.read_text(encoding="utf-8") for path in header_paths)
     public_c = re.sub(r"/\*.*?\*/|//[^\n]*", "", headers, flags=re.DOTALL)
@@ -47,21 +51,21 @@ def main():
         expressions.append((f"_Alignof({native_name})", f"align_of(B.{name})"))
         if kind == "struct":
             for field in re.findall(r"^\s+(\w+)\s*:", shape, re.MULTILINE):
-                if field == "__bitfield":
+                if field.startswith("__bitfield"):
                     continue  # Named Jai storage for C bit fields; bindings-clang-options covers it.
-                # The generator appends `_` to C names that are Jai keywords.
-                native_field = field[:-1] if field.endswith("_") else field
+                # The generator writes `_` before C names that are Jai keywords.
+                native_field = "context" if field == "_context" else field
                 expressions.append((f"offsetof({native_name}, {native_field})", f'offset_of(B.{name}, "{field}")'))
         else:
             if name not in native_enums:
                 raise RuntimeError(f"Native public enum definition unavailable: {name}")
             # Obtain declarations independently of their initializer expressions.
-            constants = re.findall(r"(?:^|,)\s*([A-Za-z_]\w*)\s*(?==|,|$)", native_enums[name])
-            for member in re.findall(r"^\s+(\w+)\s*::", shape, re.MULTILINE):
-                candidates = [value for value in constants if value == member or value.endswith("_" + member)]
-                if len(candidates) != 1:
-                    raise RuntimeError(f"Cannot uniquely match generated/native enum member: {name}.{member}: {candidates}")
-                expressions.append((candidates[0], f"cast(s64) B.{name}.{member}"))
+            constants = set(re.findall(r"(?:^|,)\s*([A-Za-z_]\w*)\s*(?==|,|$)", native_enums[name]))
+            # Each member is followed by its C name as a second name for it: `Success :: 0; CXError_Success :: Success;`.
+            for native_name, member in re.findall(r"^\s+(\w+) :: ([A-Za-z_]\w*);", shape, re.MULTILINE):
+                if native_name not in constants:
+                    raise RuntimeError(f"Native enum constant unknown: {name}.{member}: {native_name}")
+                expressions.append((native_name, f"cast(s64) B.{name}.{member}"))
     source = ['#include <clang-c/Index.h>', '#include <clang-c/BuildSystem.h>', '#include <stddef.h>', '#include <stdio.h>', 'int main(void) {']
     for expression, _ in expressions:
         source.append(f'    printf("%lld\\n", (long long) ({expression}));')
@@ -85,8 +89,7 @@ def main():
                              "lib/libclang.dylib" if sys.platform == "darwin" else "lib/libclang.so")
     library = ctypes.CDLL(str(library_path))
     exports = set()
-    for path in [ROOT / "stdlib/Bindings_Generator/native-parser-api.jai", ROOT / "stdlib/Bindings_Generator/native-extended-api.jai"]:
-        exports.update(re.findall(r"^\s*(clang_\w+)\s*::", path.read_text(encoding="utf-8"), re.MULTILINE))
+    exports.update(re.findall(r"^ *(clang_\w+) ::.*#foreign libclang;", declarations, re.MULTILINE))
     missing = []
     for name in sorted(exports):
         try:

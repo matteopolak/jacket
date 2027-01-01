@@ -14,7 +14,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from toolkit.repo import ROOT
 
 SOURCE = ROOT / "stdlib/internal/developer-tools/generator-platform-native.c"
-MODULE = ROOT / "stdlib/Bindings_Generator"
+DECLARATIONS = ROOT / "stdlib/internal/bindings/clang-c"
 SUFFIX = {"Darwin": "dylib", "Windows": "dll"}.get(platform.system(), "so")
 CREATE = "import ctypes, sys; ctypes.CDLL(sys.argv[1]).clang_createIndex(0, 0); print('created')"
 # The first calls of the program: one that takes no libclang object, then others from several threads at once.
@@ -82,9 +82,9 @@ class Loader(unittest.TestCase):
 
     def test_every_function_the_module_declares_is_forwarded(self):
         declared = set()
-        for name in ("native-parser-api.jai", "native-extended-api.jai"):
-            text = (MODULE / name).read_text(encoding="utf-8")
-            declared |= set(re.findall(r"^(clang_\w+) ::.*#foreign libclang;", text, re.M))
+        for name in ("declarations.jai", "declarations-public.jai"):
+            text = (DECLARATIONS / name).read_text(encoding="utf-8")
+            declared |= set(re.findall(r"^ *(clang_\w+) ::.*#foreign libclang;", text, re.M))
             self.assertNotIn("clang-bindings/clang", text)
         # In a process of its own: Windows does not delete a library that is still loaded.
         done = self.create_index(MISSING.format(declared=sorted(declared)))

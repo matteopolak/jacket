@@ -205,6 +205,25 @@
       "latest": null,
       "why": "held: release 2.0.1; tools/bindings/recipes/rpmalloc2/first-class-heaps.patch is written against it"
     },
+    "libclang": {
+      "repository": "llvm/llvm-project",
+      "revision": "llvmorg-23.1.5",
+      "files": {
+        "clang/include/clang-c/Index.h": "c3568d06272605871718f54f367ed061109e3082d5b8087a6dd99bfb96c24259",
+        "clang/include/clang-c/BuildSystem.h": "d2881516aa13442a5e139eac3f83d7413b5044514b91ba85d7f0e3a3ed881fba",
+        "clang/include/clang-c/CXDiagnostic.h": "38ebaab016fd4faf9df6d2fc0c7e8dfffd8ae1740ae9126c077063a453b90afe",
+        "clang/include/clang-c/CXErrorCode.h": "fbcc4225b3dd36e6cb1a90d26472522ccd9fe3d78e65b99d820181c9a624539b",
+        "clang/include/clang-c/CXFile.h": "5c23551b7a08863501c992bda30d4fcc1b928a6881eca693a82f17b11a739e3c",
+        "clang/include/clang-c/CXSourceLocation.h": "a1918b043df970ada2540d34cdbe7399f50d2c81bdc3c2cfd2296efc1c67622f",
+        "clang/include/clang-c/CXString.h": "c82e38b8283c1f9d39ac0637d74f2ef4ead933fc344b880688e5ea2a7f321316",
+        "clang/include/clang-c/ExternC.h": "d64d9d58750dc7d240a8c35b3192d8801672200f3df3d6417695ae5e59c12cbc",
+        "clang/include/clang-c/Platform.h": "b2e246692d6cecea2c57aaef424fa9e35cd30a5dfcd4b0521e562fde059aaaa2",
+        "clang/LICENSE.TXT": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47"
+      },
+      "license": ["clang/LICENSE.TXT"],
+      "latest": null,
+      "why": "held: the LLVM that `.github/pins.json` pins; `Bindings_Generator` declares the libclang of that release"
+    },
     "vulkan_headers": {
       "repository": "KhronosGroup/Vulkan-Headers",
       "revision": "v1.4.372",

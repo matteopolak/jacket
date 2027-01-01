@@ -519,12 +519,11 @@ gm_enum_typedef :: (cur: CXCursor) -> CXCursor {
     // One macro wrote both.
     if alias_start == enum_start return alias;
 
-    size: u64;
-    data := clang_getFileContents(gm_active_generator().translation_unit, file, *size);
+    source := gm_file_contents(gm_active_generator().translation_unit, file);
 
-    if !data || enum_start < alias_end || enum_start > size return none;
+    if !source.data || enum_start < alias_end || enum_start > source.count return none;
 
-    for cast(s64) alias_end..cast(s64) enum_start - 1 if data[it] != #char ";" && !gm_comment_space(data[it]) return none;
+    for cast(s64) alias_end..cast(s64) enum_start - 1 if source[it] != #char ";" && !gm_comment_space(source[it]) return none;
 
     return alias;
 }

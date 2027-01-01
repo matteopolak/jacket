@@ -362,15 +362,14 @@ binding_parse_probe_source :: (input: *Generator_Session.Parse_Input, generator:
 
     if !found_primary {
         file := clang_getFile(generator.translation_unit, filename);
-        count: u64;
-        data := clang_getFileContents(generator.translation_unit, file, *count);
+        contents := gm_file_contents(generator.translation_unit, file);
 
-        if !file || (!data && count > 0) || count > 0x7fffffffffffffff {
+        if !file || (!contents.data && contents.count) || contents.count < 0 {
             log_error("Bindings_Generator: actual primary parse bytes unavailable for macro evaluation\n");
             return null, 0;
         }
 
-        primary = .{ cast(s64) count, data };
+        primary = contents;
     }
 
     if primary.count < 0 || (primary.count && !primary.data) {
@@ -513,6 +512,17 @@ native_children :: (cursor: CXCursor) -> [..] CXCursor {
     capture.saved_context = context;
     clang_visitChildren(cursor, capture_native_cursor, *capture);
     return capture.cursors;
+}
+
+#scope_module
+
+// The text libclang holds of `file`, whose `data` is null when it holds none.
+gm_file_contents :: (translation_unit: CXTranslationUnit, file: CXFile) -> string {
+    // The C function gives the length as a `size_t`.
+    size: #ifx size_of(*void) == 4 then u32 else u64;
+    data := clang_getFileContents(translation_unit, file, *size);
+
+    return .{ cast(s64) size, data };
 }
 
 #scope_file

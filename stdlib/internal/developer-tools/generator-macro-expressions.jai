@@ -523,12 +523,11 @@ gme_macro_form :: (value: Macro_Value, name: string) -> bool, string {
         if index > 0 {
             prior := tokens[index - 1];
             if prior.file && prior.file == token.file && token.start > prior.end {
-                size: u64;
-                bytes := clang_getFileContents(unit, token.file, *size);
+                source := gm_file_contents(unit, token.file);
 
-                if !bytes || token.start > size return false, "unavailable token source extent";
+                if !source.data || token.start > source.count return false, "unavailable token source extent";
 
-                gap := string.{ cast(s64) (token.start - prior.end), bytes + prior.end };
+                gap := string.{ cast(s64) (token.start - prior.end), source.data + prior.end };
                 if gme_continuation(gap) return false, "continuation syntax";
             }
         }

@@ -6,11 +6,8 @@ BW :: #import "Bindings_Generator"(TARGET_OS = .WINDOWS);
 #run {
     storage := cast(*Type_Info_Enum) type_info(B.CX_StorageClass);
 
-    #if OS == .WINDOWS {
-        assert(storage.internal_type.signed);
-    } else {
-        assert(!storage.internal_type.signed);
-    }
+    // Generated modules read Windows headers with MinGW's rules, so the enum is unsigned everywhere.
+    assert(!storage.internal_type.signed);
 }
 
 main :: () {

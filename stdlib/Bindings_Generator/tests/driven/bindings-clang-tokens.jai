@@ -8,8 +8,8 @@ B :: #import "Bindings_Generator";
 
 #run {
     token_kind := cast(*Type_Info_Enum) type_info(B.CXTokenKind);
-    #if OS == .WINDOWS assert(token_kind.internal_type.signed);
-    else assert(!token_kind.internal_type.signed);
+    // Generated modules read Windows headers with MinGW's rules, so the enum is unsigned everywhere.
+    assert(!token_kind.internal_type.signed);
 }
 
 main :: () {

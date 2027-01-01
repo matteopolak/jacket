@@ -1,5 +1,4 @@
-// Library symbol records. The libclang types are generated into native-parser-model.jai and
-// native-extended-model.jai.
+// Library symbol records. The libclang types are generated into internal/bindings/clang-c.
 
 #scope_module
 
