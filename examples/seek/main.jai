@@ -15,15 +15,15 @@ Args :: #import "Extensions/Args";
 #import,dir "search";
 
 Cli :: struct {
-    pattern: string; @positional @required
-    paths: [..] string; @positional
-    ignore_case: bool; @short=i
-    fixed: bool; @short=F
-    files_only: bool; @short=l
-    count: bool; @short=c
-    no_line_number: bool; @short=n
-    glob: [..] string; @short=g @value=PATTERN
-    jobs: s64; @short=j @value=N @range(0,256)
+    pattern: string; @Arg(positional, required)
+    paths: [..] string; @Arg(positional)
+    ignore_case: bool; @Arg(short="i")
+    fixed: bool; @Arg(short="F")
+    files_only: bool; @Arg(short="l")
+    count: bool; @Arg(short="c")
+    no_line_number: bool; @Arg(short="n")
+    glob: [..] string; @Arg(short="g", value="PATTERN")
+    jobs: s64; @Arg(short="j", value="N", range(0, 256))
 }
 
 HELP :: Args.Help(Cli).{

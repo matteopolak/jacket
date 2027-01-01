@@ -267,7 +267,7 @@ test_positionals :: () {
 
     // More positionals than declared, with no list to take them.
     Few :: struct {
-        one: string; @positional
+        one: string; @Arg(positional)
     }
 
     _, few_error := Args.try_parse(Few, Args.Help(Few).{ one = "x" }, string.["few", "a", "b"]);
@@ -292,9 +292,9 @@ test_subcommands :: () {
     expect(error.kind == .NONE && t.command == .REMOTE_ADD && t.remote_add.name == "origin" && t.remote_add.url == "url", "a field named remote_add is the subcommand remote-add");
 
     t, error, set = parse("-vv", "build", "-v", "--config=c.toml", "x");
-    expect(error.kind == .NONE && t.verbose == 3 && t.config == "c.toml" && set.verbose && set.config, "@global options before and after the subcommand");
+    expect(error.kind == .NONE && t.verbose == 3 && t.config == "c.toml" && set.verbose && set.config, "@Arg(global) options before and after the subcommand");
     t, error, set = parse("build", "-q");
-    expect(error.kind == .UNKNOWN_OPTION && error.message == "unknown option `-q`", "an option that is not @global is not accepted after a subcommand");
+    expect(error.kind == .UNKNOWN_OPTION && error.message == "unknown option `-q`", "an option that is not @Arg(global) is not accepted after a subcommand");
 
     t, error, set = parse();
     expect(error.kind == .MISSING_COMMAND && error.message == "a subcommand is required" && error.usage == "tool [OPTIONS] <COMMAND>", tprint("%", error.message));
@@ -318,7 +318,7 @@ test_subcommands :: () {
 
     o, o_error, o_set := Args.try_parse(Optional_Tool, OPTIONAL_HELP, string.["opt"]);
 
-    expect(o_error.kind == .NONE && !o_set.command, "an @optional selector may be left out");
+    expect(o_error.kind == .NONE && !o_set.command, "an @Arg(optional) selector may be left out");
     o, o_error, o_set = Args.try_parse(Optional_Tool, OPTIONAL_HELP, string.["opt", "-n", "init", "here"]);
     expect(o_error.kind == .NONE && o.dry_run && o.command == .INIT && o.init.path == "here" && o_set.command && o_set.init.path, "optional selector with a subcommand");
     o, o_error, o_set = Args.try_parse(Optional_Tool, OPTIONAL_HELP, string.["opt", "clean", "--all"]);

@@ -6,7 +6,7 @@
 Args :: #import "Extensions/Args";
 
 Cli :: struct {
-    target: string = "."; @positional
+    target: string = "."; @Arg(positional)
     smoke: bool;
 }
 

@@ -5,7 +5,7 @@ Args :: #import "Extensions/Args";
 Inner :: struct { z: int; }
 
 Cli :: struct {
-    a: int; @requires=nothing
+    a: int; @Arg(requires("nothing"))
 }
 
 main :: () {

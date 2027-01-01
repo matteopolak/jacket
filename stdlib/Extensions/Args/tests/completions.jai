@@ -77,7 +77,7 @@ first_difference :: (a: string, b: string) -> s64 {
 }
 
 Clock :: struct {
-    start: string; @value=HH:MM
+    start: string; @Arg(value="HH:MM")
     größe: string;
     name: string;
 }

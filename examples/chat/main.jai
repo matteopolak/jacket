@@ -16,13 +16,13 @@ Command :: enum {
 Serve_Args :: struct {
     listen: string = "127.0.0.1:7979";
     file: string = "chat.log";
-    history: s64 = 20; @range(1,100)
-    rate: s64 = 5; @range(1,100000)
+    history: s64 = 20; @Arg(range(1, 100))
+    rate: s64 = 5; @Arg(range(1, 100000))
     channel: string = "jacket-chat";
     tls_cert: string;
     tls_key: string;
     smtp_host: string;
-    smtp_port: s64 = 2525; @range(1,65535)
+    smtp_port: s64 = 2525; @Arg(range(1, 65535))
 }
 
 Client_Args :: struct {
@@ -38,14 +38,14 @@ Bot_Args :: struct {
     roots: string;
     nick: string = "bot";
     room: string = "lobby";
-    duration: s64 = -1; @value=MS
+    duration: s64 = -1; @Arg(value="MS")
 }
 
 Load_Args :: struct {
     address: string = "127.0.0.1:7979";
     roots: string;
-    clients: s64 = 4; @range(1,64)
-    rounds: s64 = 10; @range(1,10000)
+    clients: s64 = 4; @Arg(range(1, 64))
+    rounds: s64 = 10; @Arg(range(1, 10000))
 }
 
 Stats_Args :: struct {
@@ -53,18 +53,18 @@ Stats_Args :: struct {
 }
 
 Sink_Args :: struct {
-    port: s64 = 2525; @range(1,65535)
+    port: s64 = 2525; @Arg(range(1, 65535))
     file: string = "digest.eml";
 }
 
 Cli :: struct {
-    command: Command; @subcommand
-    serve: Serve_Args; @subcommand
-    client: Client_Args; @subcommand
-    bot: Bot_Args; @subcommand
-    load: Load_Args; @subcommand
-    stats: Stats_Args; @subcommand
-    smtp_sink: Sink_Args; @subcommand
+    command: Command; @Arg(subcommand)
+    serve: Serve_Args; @Arg(subcommand)
+    client: Client_Args; @Arg(subcommand)
+    bot: Bot_Args; @Arg(subcommand)
+    load: Load_Args; @Arg(subcommand)
+    stats: Stats_Args; @Arg(subcommand)
+    smtp_sink: Sink_Args; @Arg(subcommand)
 }
 
 HELP :: Args.Help(Cli).{

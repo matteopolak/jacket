@@ -22,15 +22,15 @@ Command :: enum {
 }
 
 Cli :: struct {
-    command: Command; @positional @required
-    sku: string; @positional
-    quantity: s32; @positional
-    price: float64 = 1; @positional
-    deltas: [..] s32; @long=delta @short=d
-    address: string = "127.0.0.1:7880"; @short=a
+    command: Command; @Arg(positional, required)
+    sku: string; @Arg(positional)
+    quantity: s32; @Arg(positional)
+    price: float64 = 1; @Arg(positional)
+    deltas: [..] s32; @Arg(long="delta", short="d")
+    address: string = "127.0.0.1:7880"; @Arg(short="a")
     cert: string = "certs/cert.pem";
     key: string = "certs/key.pem";
-    count: s32 = 100; @short=n
+    count: s32 = 100; @Arg(short="n")
 }
 
 CLI_HELP :: Args.Help(Cli).{

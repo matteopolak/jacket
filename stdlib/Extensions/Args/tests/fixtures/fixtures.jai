@@ -11,12 +11,12 @@ Color :: enum {
 // The shape from the design: positionals, flags, a bounded option read from the environment,
 // an enum, a metavar and a counter.
 Cli :: struct {
-    paths: [..] string; @positional
-    check: bool; @short=c
-    jobs: int = 4; @short=j @env=JAIFMT_JOBS @range(1,64)
+    paths: [..] string; @Arg(positional)
+    check: bool; @Arg(short="c")
+    jobs: int = 4; @Arg(short="j", env="JAIFMT_JOBS", range(1, 64))
     color: Color = .AUTO;
-    config: string; @value=FILE
-    verbose: u8; @short=v @count
+    config: string; @Arg(value="FILE")
+    verbose: u8; @Arg(short="v", count)
 }
 
 HELP :: Args.Help(Cli).{
@@ -42,13 +42,13 @@ Kinds :: struct {
     name: string;
     color: Color;
     fallback: Color = .NEVER;
-    ids: [..] int; @short=i
+    ids: [..] int; @Arg(short="i")
     tags: [..] string;
     shades: [..] Color;
-    tolerance: float; @range(0.0,1.5)
-    level: int; @range(-3,3) @long=lvl
-    output_dir: string; @short=o
-    secret: string; @hidden
+    tolerance: float; @Arg(range(0.0, 1.5))
+    level: int; @Arg(range(-3, 3), long="lvl")
+    output_dir: string; @Arg(short="o")
+    secret: string; @Arg(hidden)
 }
 
 KINDS_HELP :: Args.Help(Kinds).{
@@ -72,21 +72,21 @@ KINDS_HELP :: Args.Help(Kinds).{
 
 // Relations between options.
 Relations :: struct {
-    input: string; @short=i @conflicts=stdin
-    stdin: bool; @conflicts=input @requires=format
+    input: string; @Arg(short="i", conflicts("stdin"))
+    stdin: bool; @Arg(conflicts("input"), requires("format"))
     format: string;
-    mode: string; @required
-    paths: [..] string; @positional
+    mode: string; @Arg(required)
+    paths: [..] string; @Arg(positional)
 }
 
 RELATIONS_HELP :: Args.Help(Relations).{ input = "Input file", stdin = "Read standard input", format = "Format", mode = "Mode", paths = "More files" };
 
 // Two required positionals and a trailing list.
 Copy :: struct {
-    source: string; @positional @required
-    target: string; @positional @required @value=DEST
-    extra: [..] string; @positional
-    force: bool; @short=f
+    source: string; @Arg(positional, required)
+    target: string; @Arg(positional, required, value="DEST")
+    extra: [..] string; @Arg(positional)
+    force: bool; @Arg(short="f")
 }
 
 COPY_HELP :: Args.Help(Copy).{ source = "What to copy", target = "Where to put it", extra = "Also copy these", force = "Overwrite" };
@@ -99,29 +99,29 @@ Command :: enum {
 }
 
 Build_Args :: struct {
-    release: bool; @short=r
-    target: string; @env=BUILD_TARGET
-    files: [..] string; @positional
+    release: bool; @Arg(short="r")
+    target: string; @Arg(env="BUILD_TARGET")
+    files: [..] string; @Arg(positional)
 }
 
 Run_Args :: struct {
-    program: string; @positional @required
-    arguments: [..] string; @positional
+    program: string; @Arg(positional, required)
+    arguments: [..] string; @Arg(positional)
 }
 
 Remote_Add_Args :: struct {
-    name: string; @positional @required
-    url: string; @positional @required
+    name: string; @Arg(positional, required)
+    url: string; @Arg(positional, required)
 }
 
 Tool :: struct {
-    verbose: u8; @short=v @count @global
-    config: string; @value=FILE @global
-    quiet: bool; @short=q @conflicts=verbose
-    command: Command; @subcommand
-    build: Build_Args; @subcommand
-    run: Run_Args; @subcommand
-    remote_add: Remote_Add_Args; @subcommand
+    verbose: u8; @Arg(short="v", count, global)
+    config: string; @Arg(value="FILE", global)
+    quiet: bool; @Arg(short="q", conflicts("verbose"))
+    command: Command; @Arg(subcommand)
+    build: Build_Args; @Arg(subcommand)
+    run: Run_Args; @Arg(subcommand)
+    remote_add: Remote_Add_Args; @Arg(subcommand)
 }
 
 TOOL_HELP :: Args.Help(Tool).{
@@ -142,7 +142,7 @@ Maybe_Command :: enum {
 }
 
 Init_Args :: struct {
-    path: string; @positional
+    path: string; @Arg(positional)
 }
 
 Clean_Args :: struct {
@@ -150,10 +150,10 @@ Clean_Args :: struct {
 }
 
 Optional_Tool :: struct {
-    dry_run: bool; @short=n
-    command: Maybe_Command; @subcommand @optional
-    init: Init_Args; @subcommand
-    clean: Clean_Args; @subcommand
+    dry_run: bool; @Arg(short="n")
+    command: Maybe_Command; @Arg(subcommand, optional)
+    init: Init_Args; @Arg(subcommand)
+    clean: Clean_Args; @Arg(subcommand)
 }
 
 OPTIONAL_HELP :: Args.Help(Optional_Tool).{

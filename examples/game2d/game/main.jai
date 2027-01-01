@@ -50,21 +50,21 @@ SP :: #import "Sound_Player";
 #load "smoke.jai";
 
 Cli :: struct {
-    server: string; @short=s @value=URL
-    roots: string; @value=FILE
-    name: string = "pilot"; @value=NAME
-    assets: string; @value=DIR
-    pack: string; @value=FILE
-    save: string; @value=FILE
-    seed: int; @value=N
-    scale: int = 4; @range(1,8)
+    server: string; @Arg(short="s", value="URL")
+    roots: string; @Arg(value="FILE")
+    name: string = "pilot"; @Arg(value="NAME")
+    assets: string; @Arg(value="DIR")
+    pack: string; @Arg(value="FILE")
+    save: string; @Arg(value="FILE")
+    seed: int; @Arg(value="N")
+    scale: int = 4; @Arg(range(1, 8))
     no_audio: bool;
     no_hot_reload: bool;
-    autoplay: int; @value=FRAMES
+    autoplay: int; @Arg(value="FRAMES")
     smoke: bool;
-    smoke_frame: string; @value=PNG
+    smoke_frame: string; @Arg(value="PNG")
     smoke_ticks: int = 1800;
-    expect_pixel_scale: float; @value=SCALE
+    expect_pixel_scale: float; @Arg(value="SCALE")
 }
 
 HELP :: Args.Help(Cli).{

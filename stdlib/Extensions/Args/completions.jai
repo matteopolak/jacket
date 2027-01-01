@@ -57,7 +57,7 @@ walk_commands :: (spec: *Command_Spec, path: [] string, visits: *[..] Command_Vi
     }
 }
 
-// Options a command accepts: its own, plus the `@global` ones of the commands above it.
+// Options a command accepts: its own, plus the `@Arg(global)` ones of the commands above it.
 accepted_options :: (visit: Command_Visit) -> [..] Option_Spec {
     result: [..] Option_Spec;
     for visit.spec.options if !it.hidden array_add(*result, it);

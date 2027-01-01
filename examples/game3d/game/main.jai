@@ -49,16 +49,16 @@ GPU_Backend :: enum {
 }
 
 Cli :: struct {
-    entities: int = 768; @value=N @range(4,1024)
-    threads: int = 3; @value=N @range(0,32)
-    seed: int = 7; @value=N
-    frames: int; @value=N
+    entities: int = 768; @Arg(value="N", range(4, 1024))
+    threads: int = 3; @Arg(value="N", range(0, 32))
+    seed: int = 7; @Arg(value="N")
+    frames: int; @Arg(value="N")
     smoke: bool;
-    smoke_ticks: int = 240; @value=N
-    smoke_frame: string; @value=PNG
+    smoke_ticks: int = 240; @Arg(value="N")
+    smoke_frame: string; @Arg(value="PNG")
     fallback_adapter: bool;
-    gpu_backend: GPU_Backend; @value=BACKEND
-    profile_seconds: int = 5; @value=N @range(1,3600)
+    gpu_backend: GPU_Backend; @Arg(value="BACKEND")
+    profile_seconds: int = 5; @Arg(value="N", range(1, 3600))
 }
 
 HELP :: Args.Help(Cli).{

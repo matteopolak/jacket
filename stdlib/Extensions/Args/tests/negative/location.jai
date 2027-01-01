@@ -3,7 +3,7 @@
 Args :: #import "Extensions/Args";
 
 Cli :: struct {
-    value := 4; @bogus
+    value := 4; @Arg(bogus)
 }
 
 HELP :: Args.Help(Cli).{ about = "Checks where a bad note is reported." };

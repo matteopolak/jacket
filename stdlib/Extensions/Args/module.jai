@@ -1,4 +1,4 @@
-// Command-line parsing from a struct: each field is an option, notes like `@short=c` refine it.
+// Command-line parsing from a struct: each field is an option, notes like `@Arg(short="c")` refine it.
 // [parse] handles `--help`, `--version` and bad input for you; [try_parse] returns the error
 // instead, which suits tests. [help_text] and [completions] render the same description.
 //
@@ -6,9 +6,9 @@
 // Args :: #import "Extensions/Args";
 //
 // Cli :: struct {
-//     paths: [..] string; @positional
-//     check: bool; @short=c
-//     jobs: int = 4; @short=j @env=TOOL_JOBS @range(1,64)
+//     paths: [..] string; @Arg(positional)
+//     check: bool; @Arg(short="c")
+//     jobs: int = 4; @Arg(short="j", env="TOOL_JOBS", range(1, 64))
 // }
 //
 // HELP :: Args.Help(Cli).{ about = "Does things.", paths = "Files to read", check = "Only check", jobs = "Parallel jobs" };
@@ -89,7 +89,7 @@ Shell :: enum u8 {
 // The help strings for `T`: `about` and `version`, then one string per option, named after the
 // field.
 // A subcommand's field holds that subcommand's own Help. A field not named in the literal has
-// no help; that is a compile-time warning unless the field is `@hidden`.
+// no help; that is a compile-time warning unless the field is `@Arg(hidden)`.
 Help :: struct(T: Type) {
     about: string;
     version: string;
@@ -116,9 +116,9 @@ Is_Set :: struct(T: Type) {
 // Args :: #import "Extensions/Args";
 //
 // Cli :: struct {
-//     paths: [..] string; @positional
-//     check: bool; @short=c
-//     jobs: int = 4; @short=j @env=TOOL_JOBS @range(1,64)
+//     paths: [..] string; @Arg(positional)
+//     check: bool; @Arg(short="c")
+//     jobs: int = 4; @Arg(short="j", env="TOOL_JOBS", range(1, 64))
 // }
 //
 // HELP :: Args.Help(Cli).{ about = "Does things.", paths = "Files to read", check = "Only check", jobs = "Parallel jobs" };
@@ -172,7 +172,7 @@ try_parse :: ($T: Type, $help: Help(T), argv: [] string, environment: [] string 
 // Args :: #import "Extensions/Args";
 //
 // Cli :: struct {
-//     name: string = "world"; @short=n
+//     name: string = "world"; @Arg(short="n")
 // }
 // HELP :: Args.Help(Cli).{ about = "Greets.", name = "Who to greet" };
 //
@@ -224,7 +224,7 @@ write_output :: (text: string) {
 // Args :: #import "Extensions/Args";
 //
 // Cli :: struct {
-//     verbose: bool; @short=v
+//     verbose: bool; @Arg(short="v")
 // }
 // HELP :: Args.Help(Cli).{ verbose = "Talk more" };
 //
@@ -247,7 +247,7 @@ completions :: ($T: Type, $help: Help(T), shell: Shell, program := "") -> string
 // Args :: #import "Extensions/Args";
 //
 // Cli :: struct {
-//     verbose: bool; @short=v
+//     verbose: bool; @Arg(short="v")
 // }
 // HELP :: Args.Help(Cli).{ about = "Does things.", verbose = "Talk more" };
 //
@@ -269,6 +269,7 @@ help_text :: ($T: Type, $help: Help(T), program := "", color := false) -> string
 #import "Basic";
 #import "String";
 #import "Compiler";
+Reflect :: #import "Extensions/Reflect";
 
 #load "runtime.jai";
 #load "render.jai";

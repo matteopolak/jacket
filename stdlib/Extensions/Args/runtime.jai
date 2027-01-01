@@ -27,7 +27,7 @@ Command_Handlers :: struct {
     has_version: bool;
 }
 
-// The `@global` options of the commands above the one being parsed.
+// The `@Arg(global)` options of the commands above the one being parsed.
 Global_Link :: struct {
     out: *void;
     set: *void;

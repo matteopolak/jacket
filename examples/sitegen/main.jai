@@ -11,11 +11,11 @@ Args :: #import "Extensions/Args";
 #import,dir "site";
 
 Cli :: struct {
-    src: string; @positional @required
-    out: string; @positional @required
-    template: string; @short=t @value=FILE
-    inline_limit: s64 = 2048; @short=i @value=BYTES
-    verbose: bool; @short=v
+    src: string; @Arg(positional, required)
+    out: string; @Arg(positional, required)
+    template: string; @Arg(short="t", value="FILE")
+    inline_limit: s64 = 2048; @Arg(short="i", value="BYTES")
+    verbose: bool; @Arg(short="v")
 }
 
 HELP :: Args.Help(Cli).{

@@ -5,7 +5,7 @@ Args :: #import "Extensions/Args";
 Inner :: struct { z: int; }
 
 Cli :: struct {
-    a: Inner; @subcommand
+    a: Inner; @Arg(subcommand)
 }
 
 main :: () {

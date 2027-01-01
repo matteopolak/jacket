@@ -4,8 +4,8 @@ Args :: #import "Extensions/Args";
 #import,dir ".";
 
 Cli :: struct {
-    source: string; @positional @required
-    output: string; @positional @required
+    source: string; @Arg(positional, required)
+    output: string; @Arg(positional, required)
 }
 
 HELP :: Args.Help(Cli).{ about = "Assemble CHIP-8 source into a ROM.", source = "Assembly input", output = "ROM output" };

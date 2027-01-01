@@ -19,8 +19,8 @@ Target :: enum {
 }
 
 Options :: struct {
-    target: Target; @positional
-    output: string; @short=o @value=FILE
+    target: Target; @Arg(positional)
+    output: string; @Arg(short="o", value="FILE")
 }
 
 HELP :: Args.Help(Options).{

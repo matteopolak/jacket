@@ -5,7 +5,7 @@ Args :: #import "Extensions/Args";
 Inner :: struct { z: int; }
 
 Cli :: struct {
-    paths: [..] string; @posistional
+    paths: [..] string; @Arg(posistional)
 }
 
 main :: () {

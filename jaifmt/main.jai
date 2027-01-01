@@ -22,16 +22,16 @@ Args :: #import "Extensions/Args";
 #load "batch.jai";
 
 Options :: struct {
-    paths: [..] string; @positional @conflicts=stdin
+    paths: [..] string; @Arg(positional, conflicts("stdin"))
     check: bool;
     stdin: bool;
-    range: string; @value=START:END @conflicts=paths @conflicts=check @conflicts=is_ignored
-    config: string; @value=FILE
-    is_ignored: string; @value=FILE @conflicts=paths @conflicts=stdin @conflicts=check
-    set: [..] string; @value=KEY=VALUE
+    range: string; @Arg(value="START:END", conflicts("paths", "check", "is_ignored"))
+    config: string; @Arg(value="FILE")
+    is_ignored: string; @Arg(value="FILE", conflicts("paths", "stdin", "check"))
+    set: [..] string; @Arg(value="KEY=VALUE")
     no_config: bool;
-    verbose: bool; @short=v
-    jobs: int; @short=j @value=N
+    verbose: bool; @Arg(short="v")
+    jobs: int; @Arg(short="j", value="N")
     color: Args.Color_Mode = .AUTO;
 }
 

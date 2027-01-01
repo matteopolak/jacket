@@ -6,17 +6,17 @@ Args :: #import "Extensions/Args";
 #load "window.jai";
 
 Cli :: struct {
-    rom: string; @positional @required
+    rom: string; @Arg(positional, required)
     preset: string = "modern";
     seed: u32 = 1;
-    cycles_per_frame: int = 12; @range(1,10000)
-    cycles: int = 1200; @range(1,100000000)
-    scale: int = 6; @range(1,16)
+    cycles_per_frame: int = 12; @Arg(range(1, 10000))
+    cycles: int = 1200; @Arg(range(1, 100000000))
+    scale: int = 6; @Arg(range(1, 16))
     foreground: string = "A8FF60";
     background: string = "101820";
     no_audio: bool;
     smoke: bool;
-    window_frames: int; @range(0,100000)
+    window_frames: int; @Arg(range(0, 100000))
 }
 
 HELP :: Args.Help(Cli).{

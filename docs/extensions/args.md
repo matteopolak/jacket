@@ -9,12 +9,12 @@ The usual call is `cli, set := Args.parse(Cli, HELP)`, which reads the process's
 Args :: #import "Extensions/Args";
 
 Cli :: struct {
-    paths:   [..] string; @positional @required
-    check:   bool;        @short=c @conflicts=write
+    paths:   [..] string; @Arg(positional, required)
+    check:   bool;        @Arg(short="c", conflicts("write"))
     write:   bool;
-    jobs:    int = 4;     @short=j @env=TOOL_JOBS @range(1,64)
-    verbose: u8;          @short=v @count
-    color:   Color;       @value=WHEN
+    jobs:    int = 4;     @Arg(short="j", env="TOOL_JOBS", range(1, 64))
+    verbose: u8;          @Arg(short="v", count)
+    color:   Color;       @Arg(value="WHEN")
 }
 Color :: enum { AUTO; ALWAYS; NEVER; }
 
@@ -77,45 +77,47 @@ The second result says which fields the user supplied, on the command line or th
 
 ## Fields and notes
 
+A field takes one `@Arg(...)` note, read by [`Reflect`](reflect.md): `@Arg(short="c", env="JOBS", range(1, 64))`. The table shows each argument on its own.
+
 The type of a field decides what it accepts: `bool` is a flag (with a `--no-` form), integers and floats are checked against the range of their type, so a `u8` rejects 256, strings are taken as they are, an enum offers its values in lowercase, and `[..] T` collects a repeated option. The option's name is the field's, with `-` for `_`.
 
 | Note | Effect |
 | --- | --- |
-| `@positional` | taken by position instead of by name; only the last one may be an array |
-| `@short=c`, `@long=name` | a one-letter name, and another long name |
-| `@env=NAME` | read from the environment when not given |
-| `@range(1,64)` | limits on a number |
-| `@value=FILE` | the name shown in help |
-| `@count` | counts repetitions, as in `-vvv` |
-| `@required` | must be given |
-| `@conflicts=other`, `@requires=other` | relations between options |
-| `@hidden` | left out of help |
-| `@global` | also accepted after a subcommand |
+| `@Arg(positional)` | taken by position instead of by name; only the last one may be an array |
+| `@Arg(short="c", long="name")` | a one-letter name, and another long name |
+| `@Arg(env="NAME")` | read from the environment when not given |
+| `@Arg(range(1, 64))` | limits on a number |
+| `@Arg(value="FILE")` | the name shown in help |
+| `@Arg(count)` | counts repetitions, as in `-vvv` |
+| `@Arg(required)` | must be given |
+| `@Arg(conflicts("other"), requires("other"))` | relations between options |
+| `@Arg(hidden)` | left out of help |
+| `@Arg(global)` | also accepted after a subcommand |
 
 `HELP` holds `about`, `version` and one string per field. Leaving a field without help is a warning, and an unknown note, a duplicate name or an unsupported type is an error that names the field.
 
 ## Subcommands
 
-An enum field marked `@subcommand` says which command was chosen, and each of its values selects the struct field of the same name, also marked `@subcommand`, so `REMOTE_ADD` picks `remote_add` and is typed `remote-add`. Each of those structs has a help block of its own inside the parent's. A command that has subcommands can't take positionals, and one is required unless the enum field is also marked `@optional`.
+An enum field marked `@Arg(subcommand)` says which command was chosen, and each of its values selects the struct field of the same name, also marked `@Arg(subcommand)`, so `REMOTE_ADD` picks `remote_add` and is typed `remote-add`. Each of those structs has a help block of its own inside the parent's. A command that has subcommands can't take positionals, and one is required unless the enum field is also marked `@Arg(optional)`.
 
 ```jai no_run
 #import "Basic";
 Args :: #import "Extensions/Args";
 
 Add :: struct {
-    name: string; @positional @required
-    url:  string; @positional @required
+    name: string; @Arg(positional, required)
+    url:  string; @Arg(positional, required)
 }
 Remove :: struct {
-    name: string; @positional @required
+    name: string; @Arg(positional, required)
 }
 Command :: enum { REMOTE_ADD; REMOTE_REMOVE; }
 
 Cli :: struct {
-    verbose: bool; @short=v @global
-    command: Command; @subcommand
-    remote_add: Add; @subcommand
-    remote_remove: Remove; @subcommand
+    verbose: bool; @Arg(short="v", global)
+    command: Command; @Arg(subcommand)
+    remote_add: Add; @Arg(subcommand)
+    remote_remove: Remove; @Arg(subcommand)
 }
 
 HELP :: Args.Help(Cli).{
@@ -150,10 +152,10 @@ The standard library's `Command_Line` also fills a struct from the arguments, an
 | Feature | Command_Line | Extensions/Args |
 | --- | --- | --- |
 | Failure | `success = false`; nothing says why | an `Error` with a kind, a message, the usage and the nearest known name |
-| Option names | the field name | the field name, plus `@short` and `@env` |
-| Value checks | the field type | the field type, `@range` and `@required` |
-| Relations between options | none | `@conflicts` and `@requires` |
-| Subcommands | no | `@subcommand` |
+| Option names | the field name | the field name, plus `short` and `env` |
+| Value checks | the field type | the field type, `range` and `required` |
+| Relations between options | none | `conflicts` and `requires` |
+| Subcommands | no | `subcommand` |
 | Help, version and shell completions | a list of the options | `--help`, `--version` and completions for several shells |
 
 ## Generated code

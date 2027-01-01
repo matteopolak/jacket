@@ -21,12 +21,12 @@ Args :: #import "Extensions/Args";
 #load "routes.jai";
 
 Cli :: struct {
-    listen: string = "127.0.0.1:8080"; @short=l @value=ADDRESS
-    database: string; @short=d @env=DATABASE_URL @value=URL
-    threads: int = 4; @short=t @range(1,64)
-    pool_size: int = 8; @range(1,100)
-    tls_cert: string; @value=FILE
-    tls_key: string; @value=FILE
+    listen: string = "127.0.0.1:8080"; @Arg(short="l", value="ADDRESS")
+    database: string; @Arg(short="d", env="DATABASE_URL", value="URL")
+    threads: int = 4; @Arg(short="t", range(1, 64))
+    pool_size: int = 8; @Arg(range(1, 100))
+    tls_cert: string; @Arg(value="FILE")
+    tls_key: string; @Arg(value="FILE")
     log_requests: bool;
 }
 

@@ -7,8 +7,8 @@ F :: #import "Extensions/File";
 #import,dir "chess";
 
 Options :: struct {
-    depth := 4; @short=d @range(1,8)
-    threads := 4; @short=t @range(0,64)
+    depth := 4; @Arg(short="d", range(1, 8))
+    threads := 4; @Arg(short="t", range(0, 64))
     fen := START_FEN;
     self_play: int;
     colour := "white";

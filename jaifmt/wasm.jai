@@ -38,8 +38,8 @@ main :: () {
 Args :: #import "Extensions/Args";
 
 Options :: struct {
-    config_text: string; @value=TEXT @env=JAIFMT_CONFIG_TEXT
-    name: string = "main.jai"; @value=FILE
+    config_text: string; @Arg(value="TEXT", env="JAIFMT_CONFIG_TEXT")
+    name: string = "main.jai"; @Arg(value="FILE")
 }
 
 HELP :: Args.Help(Options).{

@@ -5,7 +5,7 @@ Args :: #import "Extensions/Args";
 Inner :: struct { z: int; }
 
 Cli :: struct {
-    a: int; @conflicts=nothing
+    a: int; @Arg(conflicts("nothing"))
 }
 
 main :: () {

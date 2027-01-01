@@ -61,26 +61,60 @@ complain :: (analysis: *Analysis, field: string, message: string) {
     compiler_report(tprint("Args: %: %", where, message), analysis.declared);
 }
 
-has_note :: (member: *Type_Info_Struct_Member, note: string) -> bool {
-    for member.notes if it == note return true;
-    return false;
+// What the `@Arg(...)` note of a field takes.
+Arg :: struct {
+    positional: bool;
+    required: bool;
+    count: bool;
+    hidden: bool;
+    global: bool;
+    optional: bool;
+    subcommand: bool;
+    short: string; @Example("c")
+    long: string; @Example("output-file")
+    env: string; @Example("MY_TOOL_JOBS")
+    value: string; @Example("FILE")
+    range: Arg_Range;
+    conflicts: [] string; @Example("other_field")
+    requires: [] string; @Example("other_field")
 }
 
-is_number :: (text: string) -> bool {
-    start := 0;
-    if text.count && text[0] == #char "-" start = 1;
+Arg_Range :: struct {
+    low: Reflect.Number; @Required @Positional
+    high: Reflect.Number; @Required @Positional
+}
 
-    digits := 0;
-    dots := 0;
+// The note of `member`, in temporary storage. Its problems are reported by `read_field`.
+arg_note :: (member: *Type_Info_Struct_Member) -> Reflect.Reading(Arg) {
+    return Reflect.read_note(member.notes, Arg,, temp);
+}
 
-    for start..text.count - 1 {
-        c := text[it];
-        if c == #char "." dots += 1;
-        else if c >= #char "0" && c <= #char "9" digits += 1;
-        else return false;
+// Complains about a note written as one of `Arg`'s fields, such as `@short=c`, and shows how the
+// `@Arg` note says it.
+check_bare_note :: (analysis: *Analysis, field: string, note: string) {
+    end := 0;
+    while end < note.count && note[end] != #char "=" && note[end] != #char "(" end += 1;
+
+    head := slice(note, 0, end);
+    info := cast(*Type_Info_Struct) type_info(Arg);
+
+    for info.members {
+        if !Reflect.same_name(head, it.name) continue;
+
+        written := it.name;
+
+        if end < note.count {
+            rest := slice(note, end + 1, note.count - end - 1);
+
+            if note[end] == #char "(" written = tprint("%(%", it.name, rest);
+            else if it.type == type_info([] string) written = tprint("%(\"%\")", it.name, rest);
+            else written = tprint("%=\"%\"", it.name, rest);
+        }
+
+        complain(analysis, field, tprint("`@%` is written `@Arg(%)`", note, written));
+
+        return;
     }
-
-    return digits > 0 && dots <= 1;
 }
 
 classify_scalar :: (info: *Type_Info) -> Field_Kind {
@@ -106,7 +140,7 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
     field.long = kebab(member.name);
     name := member.name;
 
-    is_subcommand := has_note(member, "subcommand");
+    is_subcommand := arg_note(member).value.subcommand;
     info := member.type;
 
     if info.type == .ARRAY {
@@ -128,7 +162,7 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
         if is_subcommand {
             field.kind = .SUBCOMMAND;
         } else {
-            complain(analysis, name, tprint("%: a struct field is only supported as a subcommand; add `@subcommand` (and an enum field marked `@subcommand` to select it)", type_label(info)));
+            complain(analysis, name, tprint("%: a struct field is only supported as a subcommand; add `@Arg(subcommand)` (and an enum field marked `@Arg(subcommand)` to select it)", type_label(info)));
             field.kind = .INVALID;
         }
     } else if info.type == .ENUM && is_subcommand {
@@ -141,69 +175,67 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
     } else {
         field.kind = classify_scalar(info);
         if field.kind == .INVALID {
-            complain(analysis, name, tprint("unsupported field type: %. Use bool, an integer, a float, a string, an enum, a `[..] T` of those, or a struct marked `@subcommand`", type_label(info)));
+            complain(analysis, name, tprint("unsupported field type: %. Use bool, an integer, a float, a string, an enum, a `[..] T` of those, or a struct marked `@Arg(subcommand)`", type_label(info)));
         }
     }
 
-    for member.notes {
-        note := it;
-        if note == "---" continue;
+    reading := arg_note(member);
 
-        if note == "positional" field.positional = true;
-        else if note == "required" field.required = true;
-        else if note == "count" {
-            if field.kind != .INT && field.kind != .INVALID complain(analysis, name, "`@count` needs an integer field");
-            else if field.kind == .INT field.kind = .COUNT;
-        } else if note == "hidden" field.hidden = true;
-        else if note == "global" field.global = true;
-        else if note == "optional" field.optional = true;
-        else if note == "subcommand" {
-            if field.kind != .SUBCOMMAND && field.kind != .SELECTOR && field.kind != .INVALID {
-                complain(analysis, name, "`@subcommand` goes on a struct field (one per subcommand) and on the enum field that selects it");
-            }
-        } else if begins_with(note, "short=") {
-            prefix :: "short=";
-            value := slice(note, prefix.count, note.count - prefix.count);
+    for reading.problems complain(analysis, name, tprint("`@Arg`: %", it.message));
+    for member.notes check_bare_note(analysis, name, it);
 
-            if value.count != 1 || !is_alnum_byte(value[0]) {
-                complain(analysis, name, tprint("`@%` needs a single letter or digit, as in `@short=c`", note));
-            } else {
-                field.short = value[0];
-            }
-        } else if begins_with(note, "long=") {
-            prefix :: "long=";
-            value := slice(note, prefix.count, note.count - prefix.count);
-            if !value.count || !is_name_text(value) complain(analysis, name, tprint("`@%` needs a name of letters, digits, `-` and `_`, as in `@long=output-file`", note));
-            else field.long = copy_string(value,, temp);
-        } else if begins_with(note, "env=") {
-            value := slice(note, 4, note.count - 4);
-            if !value.count || !is_name_text(value) complain(analysis, name, tprint("`@%` needs an environment variable name, as in `@env=MY_TOOL_JOBS`", note));
-            else field.env = copy_string(value,, temp);
-        } else if begins_with(note, "value=") {
-            prefix :: "value=";
-            value := slice(note, prefix.count, note.count - prefix.count);
-            if !value.count complain(analysis, name, "`@value=` needs a name to show in help, as in `@value=FILE`");
-            else field.value_name = copy_string(value,, temp);
-        } else if begins_with(note, "conflicts=") {
-            array_add(*field.conflicts, copy_string(slice(note, 10, note.count - 10),, temp));
-        } else if begins_with(note, "requires=") {
-            array_add(*field.requires, copy_string(slice(note, "requires=".count, note.count - "requires=".count),, temp));
-        } else if begins_with(note, "range(") && ends_with(note, ")") {
-            body := slice(note, 6, note.count - 7);
-            found, low, high := split_from_left(body, #char ",");
-            low = trim(low);
-            high = trim(high);
+    arg := reading.value;
 
-            if !found || !is_number(low) || !is_number(high) {
-                complain(analysis, name, tprint("`@%` needs two numbers, as in `@range(1,64)`", note));
-            } else {
-                field.has_range = true;
-                field.range_lo = copy_string(low,, temp);
-                field.range_hi = copy_string(high,, temp);
-            }
+    field.positional = arg.positional;
+    field.required = arg.required;
+    field.hidden = arg.hidden;
+    field.global = arg.global;
+    field.optional = arg.optional;
+
+    if arg.count {
+        if field.kind != .INT && field.kind != .INVALID complain(analysis, name, "`@Arg(count)` needs an integer field");
+        else if field.kind == .INT field.kind = .COUNT;
+    }
+
+    if arg.subcommand && field.kind != .SUBCOMMAND && field.kind != .SELECTOR && field.kind != .INVALID {
+        complain(analysis, name, "`@Arg(subcommand)` goes on a struct field (one per subcommand) and on the enum field that selects it");
+    }
+
+    given :: (reading: Reflect.Reading(Arg), argument: string) -> bool {
+        for reading.given if it == argument return true;
+        return false;
+    }
+
+    if given(reading, "short") {
+        if arg.short.count != 1 || !is_alnum_byte(arg.short[0]) {
+            complain(analysis, name, tprint("`@Arg(short=\"%\")` needs a single letter or digit, as in `@Arg(short=\"c\")`", arg.short));
         } else {
-            complain(analysis, name, tprint("unknown note `@%`. The notes are positional, short=, long=, env=, range(a,b), value=, count, required, conflicts=, requires=, hidden, subcommand, global and optional", note));
+            field.short = arg.short[0];
         }
+    }
+
+    if given(reading, "long") {
+        if !arg.long.count || !is_name_text(arg.long) complain(analysis, name, tprint("`@Arg(long=\"%\")` needs a name of letters, digits, `-` and `_`, as in `@Arg(long=\"output-file\")`", arg.long));
+        else field.long = arg.long;
+    }
+
+    if given(reading, "env") {
+        if !arg.env.count || !is_name_text(arg.env) complain(analysis, name, tprint("`@Arg(env=\"%\")` needs an environment variable name, as in `@Arg(env=\"MY_TOOL_JOBS\")`", arg.env));
+        else field.env = arg.env;
+    }
+
+    if given(reading, "value") {
+        if !arg.value.count complain(analysis, name, "`@Arg(value=\"\")` needs a name to show in help, as in `@Arg(value=\"FILE\")`");
+        else field.value_name = arg.value;
+    }
+
+    for arg.conflicts array_add(*field.conflicts, it);
+    for arg.requires array_add(*field.requires, it);
+
+    if given(reading, "range") && arg.range.low.text && arg.range.high.text {
+        field.has_range = true;
+        field.range_lo = arg.range.low.text;
+        field.range_hi = arg.range.high.text;
     }
 
     return field;
@@ -260,43 +292,43 @@ analyze :: (T: Type, has_version: bool, quiet: bool) -> Analysis { // jailint: a
         if field.kind == .SUBCOMMAND subcommands += 1;
 
         if field.has_range && !numeric_kind(field.kind) && !(field.kind == .LIST && numeric_kind(field.element_kind)) {
-            complain(*analysis, name, tprint("`@range` needs a numeric field (an integer or a float), not %", type_label(field.info)));
+            complain(*analysis, name, tprint("`@Arg(range(…))` needs a numeric field (an integer or a float), not %", type_label(field.info)));
         }
 
-        if field.has_range && field.kind == .COUNT complain(*analysis, name, "`@range` cannot be combined with `@count`");
+        if field.has_range && field.kind == .COUNT complain(*analysis, name, "`@Arg(range(…))` cannot be combined with `@Arg(count)`");
 
         if field.has_range && (field.kind == .INT || (field.kind == .LIST && field.element_kind == .INT)) {
             if contains(field.range_lo, #char ".") || contains(field.range_hi, #char ".") {
-                complain(*analysis, name, "an integer field needs an integer `@range`");
+                complain(*analysis, name, "an integer field needs an integer `@Arg(range(…))`");
             }
         }
 
         if field.env.count {
-            if field.kind == .LIST || field.kind == .SUBCOMMAND || field.kind == .SELECTOR complain(*analysis, name, "`@env` is for options with a single value");
-            if field.positional complain(*analysis, name, "`@env` cannot be combined with `@positional`");
+            if field.kind == .LIST || field.kind == .SUBCOMMAND || field.kind == .SELECTOR complain(*analysis, name, "`@Arg(env=…)` is for options with a single value");
+            if field.positional complain(*analysis, name, "`@Arg(env=…)` cannot be combined with `@Arg(positional)`");
         }
 
         if field.kind == .FLAG || field.kind == .COUNT || field.kind == .SUBCOMMAND || field.kind == .SELECTOR {
-            if field.value_name.count complain(*analysis, name, "`@value` names the value of an option; this field has none");
+            if field.value_name.count complain(*analysis, name, "`@Arg(value=…)` names the value of an option; this field has none");
         }
         if field.required && (field.kind == .FLAG || field.kind == .COUNT || field.kind == .SUBCOMMAND || field.kind == .SELECTOR) {
-            complain(*analysis, name, "`@required` does not apply to flags and counters (and subcommands are required unless the selector is `@optional`)");
+            complain(*analysis, name, "`@Arg(required)` does not apply to flags and counters (and subcommands are required unless the selector is `@Arg(optional)`)");
         }
 
-        if field.optional && field.kind != .SELECTOR complain(*analysis, name, "`@optional` goes on the enum field that selects the subcommand");
-        if field.global && (field.positional || field.kind == .SUBCOMMAND || field.kind == .SELECTOR) complain(*analysis, name, "`@global` applies to options");
+        if field.optional && field.kind != .SELECTOR complain(*analysis, name, "`@Arg(optional)` goes on the enum field that selects the subcommand");
+        if field.global && (field.positional || field.kind == .SUBCOMMAND || field.kind == .SELECTOR) complain(*analysis, name, "`@Arg(global)` applies to options");
 
         if field.positional {
             if field.kind == .FLAG || field.kind == .COUNT || field.kind == .SUBCOMMAND || field.kind == .SELECTOR {
                 complain(*analysis, name, "a positional must be a value, not a flag, counter or subcommand");
             }
 
-            if field.short complain(*analysis, name, "`@short` cannot be combined with `@positional`");
-            if field.long != kebab(name) complain(*analysis, name, "`@long` cannot be combined with `@positional`");
+            if field.short complain(*analysis, name, "`@Arg(short=…)` cannot be combined with `@Arg(positional)`");
+            if field.long != kebab(name) complain(*analysis, name, "`@Arg(long=…)` cannot be combined with `@Arg(positional)`");
         }
 
         if field.kind == .SUBCOMMAND || field.kind == .SELECTOR {
-            if field.short complain(*analysis, name, "`@short` does not apply to subcommands");
+            if field.short complain(*analysis, name, "`@Arg(short=…)` does not apply to subcommands");
         }
     }
 
@@ -312,16 +344,16 @@ analyze :: (T: Type, has_version: bool, quiet: bool) -> Analysis { // jailint: a
             complain(*analysis, last_positional.name, "only the last positional may be an array; this one is followed by another positional");
         }
         if last_positional && !last_positional.required && field.required {
-            complain(*analysis, field.name, tprint("a required positional cannot follow the optional `%`; mark that one `@required` too or reorder them", last_positional.name));
+            complain(*analysis, field.name, tprint("a required positional cannot follow the optional `%`; mark that one `@Arg(required)` too or reorder them", last_positional.name));
         }
 
         last_positional = field;
         count += 1;
     }
 
-    if selectors > 1 complain(*analysis, "", "only one enum field can select the subcommand (`@subcommand`)");
-    if subcommands && !selectors complain(*analysis, "", "subcommand structs need an enum field marked `@subcommand` that says which one was chosen");
-    if selectors && !subcommands complain(*analysis, "", "the `@subcommand` enum field has no subcommand struct fields to select");
+    if selectors > 1 complain(*analysis, "", "only one enum field can select the subcommand (`@Arg(subcommand)`)");
+    if subcommands && !selectors complain(*analysis, "", "subcommand structs need an enum field marked `@Arg(subcommand)` that says which one was chosen");
+    if selectors && !subcommands complain(*analysis, "", "the `@Arg(subcommand)` enum field has no subcommand struct fields to select");
     if subcommands && count complain(*analysis, "", "a command with subcommands cannot also take positionals");
 
     // The selector's values and the subcommand fields name each other.
@@ -367,7 +399,7 @@ analyze :: (T: Type, has_version: bool, quiet: bool) -> Analysis { // jailint: a
             if field.kind == .SUBCOMMAND break;
 
             for taken_long if it == spelling {
-                complain(*analysis, field.name, tprint("the long name `--%` is already used (by another option or built in); pick another with `@long=`", spelling));
+                complain(*analysis, field.name, tprint("the long name `--%` is already used (by another option or built in); pick another with `@Arg(long=…)`", spelling));
             }
 
             array_add(*taken_long, spelling);
@@ -396,16 +428,16 @@ analyze :: (T: Type, has_version: bool, quiet: bool) -> Analysis { // jailint: a
     for *field: fields {
         for other: field.conflicts {
             target := find_field(fields, other);
-            if !target complain(*analysis, field.name, tprint("`@conflicts=%` names a field that does not exist", other));
-            else if target == field complain(*analysis, field.name, "`@conflicts` names the field itself");
-            else if target.kind == .SUBCOMMAND || target.kind == .SELECTOR complain(*analysis, field.name, tprint("`@conflicts=%` names a subcommand; conflicts are between options and positionals", other));
+            if !target complain(*analysis, field.name, tprint("`@Arg(conflicts(\"%\"))` names a field that does not exist", other));
+            else if target == field complain(*analysis, field.name, "`@Arg(conflicts(…))` names the field itself");
+            else if target.kind == .SUBCOMMAND || target.kind == .SELECTOR complain(*analysis, field.name, tprint("`@Arg(conflicts(\"%\"))` names a subcommand; conflicts are between options and positionals", other));
         }
 
         for other: field.requires {
             target := find_field(fields, other);
-            if !target complain(*analysis, field.name, tprint("`@requires=%` names a field that does not exist", other));
-            else if target == field complain(*analysis, field.name, "`@requires` names the field itself");
-            else if target.kind == .SUBCOMMAND || target.kind == .SELECTOR complain(*analysis, field.name, tprint("`@requires=%` names a subcommand; requirements are between options and positionals", other));
+            if !target complain(*analysis, field.name, tprint("`@Arg(requires(\"%\"))` names a field that does not exist", other));
+            else if target == field complain(*analysis, field.name, "`@Arg(requires(…))` names the field itself");
+            else if target.kind == .SUBCOMMAND || target.kind == .SELECTOR complain(*analysis, field.name, tprint("`@Arg(requires(\"%\"))` names a subcommand; requirements are between options and positionals", other));
         }
     }
 
@@ -717,7 +749,7 @@ generate_description :: (analysis: *Analysis) -> string {
 // Warns about options with no help text. Runs in the compiler.
 warn_missing_help :: (type_name: string, field: string, text: string, file: string, line: s64, character: s64) {
     if text.count return;
-    message := tprint("Args: %.%: no help text; add `%` to the Args.Help literal, or mark the field `@hidden`", type_name, field, field);
+    message := tprint("Args: %.%: no help text; add `%` to the Args.Help literal, or mark the field `@Arg(hidden)`", type_name, field, field);
     compiler_report(file, line, character, message, mode = .WARNING);
 }
 
@@ -736,7 +768,7 @@ generate_help_checks :: (analysis: *Analysis) -> string {
 // ---- the Help and Is_Set structs ----
 
 is_subcommand_member :: (member: *Type_Info_Struct_Member) -> bool {
-    return member.type.type == .STRUCT && has_note(member, "subcommand");
+    return member.type.type == .STRUCT && arg_note(member).value.subcommand;
 }
 
 help_members :: (T: Type) -> string {
@@ -746,8 +778,8 @@ help_members :: (T: Type) -> string {
     for *member: struct_info.members {
         if member.flags & .CONSTANT continue;
         if help_meta_field(member.name) continue;
-        if member.type.type == .ENUM && has_note(member, "subcommand") continue;
-        if has_note(member, "hidden") continue;
+        if member.type.type == .ENUM && arg_note(member).value.subcommand continue;
+        if arg_note(member).value.hidden continue;
         if is_subcommand_member(member) print(*out, "%: Help(type_of(T.{}.%));\n", member.name, member.name);
         else print(*out, "%: string;\n", member.name);
     }

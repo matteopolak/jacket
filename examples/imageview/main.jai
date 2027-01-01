@@ -3,9 +3,9 @@ Args :: #import "Extensions/Args";
 #load "smoke.jai";
 
 Cli :: struct {
-    path: string = "."; @positional
+    path: string = "."; @Arg(positional)
     smoke: bool;
-    cache_mb: s64 = 32; @range(1,512)
+    cache_mb: s64 = 32; @Arg(range(1, 512))
 }
 
 HELP :: Args.Help(Cli).{

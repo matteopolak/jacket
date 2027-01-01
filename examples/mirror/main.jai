@@ -20,12 +20,12 @@ Command :: enum {
 }
 
 Cli :: struct {
-    command: Command; @positional @required
-    first: string; @positional @required
-    second: string; @positional
-    address: string = "127.0.0.1:7879"; @short=a
-    dry_run: bool; @short=n
-    rounds: int; @short=r
+    command: Command; @Arg(positional, required)
+    first: string; @Arg(positional, required)
+    second: string; @Arg(positional)
+    address: string = "127.0.0.1:7879"; @Arg(short="a")
+    dry_run: bool; @Arg(short="n")
+    rounds: int; @Arg(short="r")
 }
 
 CLI_HELP :: Args.Help(Cli).{

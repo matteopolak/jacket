@@ -5,8 +5,8 @@ Args :: #import "Extensions/Args";
 Inner :: struct { z: int; }
 
 Cli :: struct {
-    a: [..] string; @positional
-    b: string; @positional
+    a: [..] string; @Arg(positional)
+    b: string; @Arg(positional)
 }
 
 main :: () {

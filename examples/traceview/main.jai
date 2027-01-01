@@ -10,11 +10,11 @@ Trace :: #import "Extensions/Iprof_Trace";
 Model :: #import,dir "model";
 
 Cli :: struct {
-    path: string; @positional @required
+    path: string; @Arg(positional, required)
     smoke: bool;
     output: string = "traceview.png";
-    selected: s64; @range(0,1000000)
-    compare: s64; @range(0,1000000)
+    selected: s64; @Arg(range(0, 1000000))
+    compare: s64; @Arg(range(0, 1000000))
     search: string;
 }
 

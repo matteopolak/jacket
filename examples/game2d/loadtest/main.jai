@@ -14,11 +14,11 @@ Args :: #import "Extensions/Args";
 #import "File";
 
 Cli :: struct {
-    url: string = "http://127.0.0.1:8080"; @short=u
-    roots: string; @value=FILE
-    threads: int = 2; @short=t @range(1,64)
-    workers: int = 8; @short=w @range(1,10000)
-    rounds: int = 25; @short=n @range(1,1000000)
+    url: string = "http://127.0.0.1:8080"; @Arg(short="u")
+    roots: string; @Arg(value="FILE")
+    threads: int = 2; @Arg(short="t", range(1, 64))
+    workers: int = 8; @Arg(short="w", range(1, 10000))
+    rounds: int = 25; @Arg(short="n", range(1, 1000000))
 }
 
 HELP :: Args.Help(Cli).{

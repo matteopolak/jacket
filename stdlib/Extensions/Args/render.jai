@@ -250,7 +250,7 @@ render_help :: (root: *Command_Spec, path: [] string, color: bool) -> string {
     shown: [..] Option_Spec;
     for spec.options array_add(*shown, it);
 
-    // The `@global` options of the commands above are accepted here too.
+    // The `@Arg(global)` options of the commands above are accepted here too.
     ancestor := root;
 
     for step: path {

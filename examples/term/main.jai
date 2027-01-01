@@ -10,7 +10,7 @@ Args :: #import "Extensions/Args";
 #load "smoke.jai";
 
 Cli :: struct {
-    command: string; @short=c
+    command: string; @Arg(short="c")
     smoke: bool;
     frame: string;
 }

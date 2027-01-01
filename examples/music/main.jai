@@ -9,13 +9,13 @@ Args :: #import "Extensions/Args";
 #load "smoke.jai";
 
 Cli :: struct {
-    folder: string = "."; @positional
+    folder: string = "."; @Arg(positional)
     smoke: bool;
     device_smoke: bool;
     generate: bool;
     list: bool;
     screenshot: string;
-    frames: s64; @range(0,100000)
+    frames: s64; @Arg(range(0, 100000))
 }
 
 HELP :: Args.Help(Cli).{

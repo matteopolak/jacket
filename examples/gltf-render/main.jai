@@ -8,12 +8,12 @@ F :: #import "Extensions/File";
 #import,dir "render";
 
 Options :: struct {
-    model: string; @positional
-    out := "render.png"; @short=o
-    width := 800; @range(1,8192)
-    height := 600; @range(1,8192)
+    model: string; @Arg(positional)
+    out := "render.png"; @Arg(short="o")
+    width := 800; @Arg(range(1, 8192))
+    height := 600; @Arg(range(1, 8192))
     angle := 30.0;
-    threads := 4; @short=t @range(0,64)
+    threads := 4; @Arg(short="t", range(0, 64))
     save_model: string;
 }
 

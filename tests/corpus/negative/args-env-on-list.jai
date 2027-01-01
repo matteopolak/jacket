@@ -5,7 +5,7 @@ Args :: #import "Extensions/Args";
 Inner :: struct { z: int; }
 
 Cli :: struct {
-    a: [..] string; @env=X
+    a: [..] string; @Arg(env="X")
 }
 
 main :: () {

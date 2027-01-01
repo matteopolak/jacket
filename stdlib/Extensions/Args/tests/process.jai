@@ -3,7 +3,7 @@
 Args :: #import "Extensions/Args";
 
 Options :: struct {
-    count: int = 7; @env=EXTENSIONS_ARGS_COUNT @range(1,20)
+    count: int = 7; @Arg(env="EXTENSIONS_ARGS_COUNT", range(1, 20))
 }
 
 HELP :: Args.Help(Options).{

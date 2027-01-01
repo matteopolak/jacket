@@ -32,41 +32,41 @@ Command :: enum {
 }
 
 Key_Args :: struct {
-    key: string; @positional @required
+    key: string; @Arg(positional, required)
 }
 
 Set_Args :: struct {
-    key: string; @positional @required
-    value: string; @positional @required
+    key: string; @Arg(positional, required)
+    value: string; @Arg(positional, required)
 }
 
 Scan_Args :: struct {
-    prefix: string; @positional
+    prefix: string; @Arg(positional)
 }
 
 Serve_Args :: struct {
-    listen: string = "127.0.0.1:7878"; @short=l @value=ADDRESS
+    listen: string = "127.0.0.1:7878"; @Arg(short="l", value="ADDRESS")
 }
 
 Remote_Args :: struct {
-    address: string = "127.0.0.1:7878"; @short=a @value=ADDRESS
-    request: [..] string; @positional @required
+    address: string = "127.0.0.1:7878"; @Arg(short="a", value="ADDRESS")
+    request: [..] string; @Arg(positional, required)
 }
 
 No_Args :: struct {}
 
 Cli :: struct {
-    file: string = "kvdb.log"; @short=f @env=KVDB_FILE @value=PATH @global
-    command: Command; @subcommand
-    get: Key_Args; @subcommand
-    set: Set_Args; @subcommand
-    del: Key_Args; @subcommand
-    scan: Scan_Args; @subcommand
-    compact: No_Args; @subcommand
-    stats: No_Args; @subcommand
-    export: No_Args; @subcommand
-    serve: Serve_Args; @subcommand
-    remote: Remote_Args; @subcommand
+    file: string = "kvdb.log"; @Arg(short="f", env="KVDB_FILE", value="PATH", global)
+    command: Command; @Arg(subcommand)
+    get: Key_Args; @Arg(subcommand)
+    set: Set_Args; @Arg(subcommand)
+    del: Key_Args; @Arg(subcommand)
+    scan: Scan_Args; @Arg(subcommand)
+    compact: No_Args; @Arg(subcommand)
+    stats: No_Args; @Arg(subcommand)
+    export: No_Args; @Arg(subcommand)
+    serve: Serve_Args; @Arg(subcommand)
+    remote: Remote_Args; @Arg(subcommand)
 }
 
 HELP :: Args.Help(Cli).{

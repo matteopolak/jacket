@@ -2850,35 +2850,35 @@
     {
       "id": "args-unknown-note",
       "source": "negative/args-unknown-note.jai",
-      "sha256": "85d4eca78f237fc39b10beec9ed56614d8864471c152c3b5675c7e3bea6eea0e",
+      "sha256": "6fb27f7fb224e0f385bba568a7afac7468c20a9d8515933312c386753126896b",
       "suite": "negative",
       "feature": "args-unknown-note",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.paths: unknown note `@posistional`",
+        "check": "Cli.paths: `@Arg`: unknown field `posistional`, did you mean `positional`?",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-bad-short",
       "source": "negative/args-bad-short.jai",
-      "sha256": "9a1b4e58e9ad679896a5940b6c53c0e190726d6b2af8c204a971bcf3ba379a1c",
+      "sha256": "c5de2756a96884f9ef32e9171ca30b5cb03e9844b145e600c42beb4b127b707a",
       "suite": "negative",
       "feature": "args-bad-short",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@short=ab` needs a single letter or digit",
+        "check": "Cli.a: `@Arg(short=\"ab\")` needs a single letter or digit, as in `@Arg(short=\"c\")`",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-duplicate-short",
       "source": "negative/args-duplicate-short.jai",
-      "sha256": "7a5faf9bf9e6768c2325e0a6777b6504e80fc587a927021f10e53e0e549f3be0",
+      "sha256": "06ce0dd1acc24426b232079a1799011af555ac03420d18fb693b077799253e97",
       "suite": "negative",
       "feature": "args-duplicate-short",
       "kind": "negative",
@@ -2892,7 +2892,7 @@
     {
       "id": "args-duplicate-long",
       "source": "negative/args-duplicate-long.jai",
-      "sha256": "bf69253c513fffab2749332868b6af0dbf5c65c2a6d000cb836f922e6698d904",
+      "sha256": "a04224d61b89f5b5f61e9b3b92a66c6536b7b37d758852efce6271ddb7541818",
       "suite": "negative",
       "feature": "args-duplicate-long",
       "kind": "negative",
@@ -2906,7 +2906,7 @@
     {
       "id": "args-reserved-short",
       "source": "negative/args-reserved-short.jai",
-      "sha256": "e23653d28bb25f0b716553549456d6522f3a24864fe2a09a0b4bd358c4bfbbb6",
+      "sha256": "5b92900de477a123549792624f5ad20ea59d764788a78a1e2e6f427d3b9f74cb",
       "suite": "negative",
       "feature": "args-reserved-short",
       "kind": "negative",
@@ -2920,28 +2920,28 @@
     {
       "id": "args-range-on-string",
       "source": "negative/args-range-on-string.jai",
-      "sha256": "d53602e76c27ad9eed5735707b2fc7fb4e2eab4df145161674d83406216fee75",
+      "sha256": "f2711af02824a139200a3cd5dc678befd0e25d74efd95e7b4e8672e4174b1c22",
       "suite": "negative",
       "feature": "args-range-on-string",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@range` needs a numeric field",
+        "check": "Cli.a: `@Arg(range(…))` needs a numeric field (an integer or a float), not a string",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-range-malformed",
       "source": "negative/args-range-malformed.jai",
-      "sha256": "04d6c488a256031483fb058a06994c414b589c16fac2e91e958f6bc22320035c",
+      "sha256": "7ca58104987ce5137cc25ebcae440bd1ad97dd0972ee6aa6606f4f7caa7893ea",
       "suite": "negative",
       "feature": "args-range-malformed",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@range(1)` needs two numbers",
+        "check": "Cli.a: `@Arg`: in `range(...)`: `high` is missing",
         "code": "metaprogram-report"
       }
     },
@@ -2976,7 +2976,7 @@
     {
       "id": "args-positional-array-not-last",
       "source": "negative/args-positional-array-not-last.jai",
-      "sha256": "649d4f55491f4419c6395b38281bc8a1e5eaeb1b9904931b19fefd4c962e5d7b",
+      "sha256": "aaa9ec913a40c199e29acbb5043bf51f38447223885daf00c476349d1a976d6f",
       "suite": "negative",
       "feature": "args-positional-array-not-last",
       "kind": "negative",
@@ -2990,56 +2990,56 @@
     {
       "id": "args-conflicts-unknown-field",
       "source": "negative/args-conflicts-unknown-field.jai",
-      "sha256": "3225e998515cc5e5139b39fa0edd6f56757845244aaf2e9b1f3fc8b356686abb",
+      "sha256": "af76e4c6fbe1f69d0ef4c46ef7ed7a9c70e01b2a6b23577bc7e70516ba742f32",
       "suite": "negative",
       "feature": "args-conflicts-unknown-field",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@conflicts=nothing` names a field that does not exist",
+        "check": "Cli.a: `@Arg(conflicts(\"nothing\"))` names a field that does not exist",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-requires-unknown-field",
       "source": "negative/args-requires-unknown-field.jai",
-      "sha256": "4e5a6c507a8b3e845068d292774f09e08ccaeb652d2eaff02279d158b6aee8b1",
+      "sha256": "34176cc52d08cc64e95b4ae9c2fe1ce01645b5babb4d3798e51990f5786e08b2",
       "suite": "negative",
       "feature": "args-requires-unknown-field",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@requires=nothing` names a field that does not exist",
+        "check": "Cli.a: `@Arg(requires(\"nothing\"))` names a field that does not exist",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-count-on-string",
       "source": "negative/args-count-on-string.jai",
-      "sha256": "e8236f428efcd01466d2db4a0e96ac4fb5027717a3e22f669ca8c60bc2eb7a4b",
+      "sha256": "531ae62849af172f994c91686066d61a72922a8c49670daefcbe5e6b4f4713fe",
       "suite": "negative",
       "feature": "args-count-on-string",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@count` needs an integer field",
+        "check": "Cli.a: `@Arg(count)` needs an integer field",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-env-on-list",
       "source": "negative/args-env-on-list.jai",
-      "sha256": "8f9867646996f242f98b08241cce8d54e2bc5ed067d46210351b5d811eae0f56",
+      "sha256": "80c685e6294f25fa7f8ab87488fbbc8431f71e9c763d3df381c79163f9683415",
       "suite": "negative",
       "feature": "args-env-on-list",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@env` is for options with a single value",
+        "check": "Cli.a: `@Arg(env=…)` is for options with a single value",
         "code": "metaprogram-report"
       }
     },
@@ -3060,35 +3060,35 @@
     {
       "id": "args-required-flag",
       "source": "negative/args-required-flag.jai",
-      "sha256": "24f0f2a9763009342965fa666c4f6f546f5f037263030d5d7a80256ce676cd1f",
+      "sha256": "c88e463c50182775c426aa9084174504a25dd0d0fa36633b248ae0cf00121f99",
       "suite": "negative",
       "feature": "args-required-flag",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "Cli.a: `@required` does not apply to flags and counters",
+        "check": "Cli.a: `@Arg(required)` does not apply to flags and counters (and subcommands are required unless the selector is `@Arg(optional)`)",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-subcommand-without-selector",
       "source": "negative/args-subcommand-without-selector.jai",
-      "sha256": "06c255fa4121b05892b647df72c688a10cb823498c0d1f1c743a9aa144586b11",
+      "sha256": "6bf3e7bc8849fe0133177e235fb79a8575d57265e377eff65b107441695b943b",
       "suite": "negative",
       "feature": "args-subcommand-without-selector",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "subcommand structs need an enum field marked `@subcommand`",
+        "check": "Cli: subcommand structs need an enum field marked `@Arg(subcommand)` that says which one was chosen",
         "code": "metaprogram-report"
       }
     },
     {
       "id": "args-required-positional-after-optional",
       "source": "negative/args-required-positional-after-optional.jai",
-      "sha256": "3c964a9e99fc97718523a30bbfc72ff8bef3ec4fdfcc920aaef91fa95fb3797f",
+      "sha256": "652cc8825a3d20b3b0405cc1ccc6e2a345d886739fa8dddc130d6476c71ed697",
       "suite": "negative",
       "feature": "args-required-positional-after-optional",
       "kind": "negative",

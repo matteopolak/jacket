@@ -5,7 +5,7 @@ Trace :: #import "Extensions/Iprof_Trace";
 I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);
 
 Cli :: struct {
-    output: string; @positional @required
+    output: string; @Arg(positional, required)
 }
 
 HELP :: Args.Help(Cli).{ about = "Record a small nested Iprof workload", output = "Output .jipt file" };

@@ -3,9 +3,9 @@
 Args :: #import "Extensions/Args";
 
 Cli :: struct {
-    paths: [..] string; @positional
-    check: bool; @short=c
-    jobs: int = 4; @short=j @env=TOOL_JOBS @range(1,64)
+    paths: [..] string; @Arg(positional)
+    check: bool; @Arg(short="c")
+    jobs: int = 4; @Arg(short="j", env="TOOL_JOBS", range(1, 64))
     name: string;
 }
 
