@@ -252,6 +252,8 @@ pub struct FnCtx {
     pub(crate) lifetime_comparing: bool,
     pub(crate) lifetime_metadata_base: Option<Span>,
     pub proc: Option<ProcId>,
+    /// While a macro used in a struct body is expanded: the members it adds.
+    pub(in crate::sema) struct_members: Option<Box<super::structs::ExpandedMembers>>,
     /// Lexical owner of checked compile-time expressions outside a procedure body.
     pub expression_scope: Option<ScopeId>,
     pub(in crate::sema) expression_code: Option<usize>,
@@ -569,6 +571,7 @@ impl FnCtx {
             lifetime_comparing: false,
             lifetime_metadata_base: None,
             proc: None,
+            struct_members: None,
             expression_scope: None,
             expression_code: None,
             typed: None,

@@ -653,6 +653,10 @@ impl Compiler {
 
         self.ed.macro_expanded(proc);
 
+        if let Some(members) = &mut f.struct_members {
+            members.expanded = true;
+        }
+
         if f.macros.len() > 64 || (f.macro_overflow && !f.macros.is_empty()) {
             f.macro_overflow = true;
             return Err(Box::new(

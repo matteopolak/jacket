@@ -133,6 +133,9 @@ impl Compiler {
                             filter: None,
                         }));
                     }
+                    E::Call {
+                        ..
+                    } => self.collect_macro_fields(scope, stmt, e.span, out)?,
                     // Its members are constants of the struct already.
                     E::Enum(_) => {
                         body_constants(stmt)?;
@@ -626,6 +629,56 @@ impl Compiler {
 
 impl Compiler {
     /// Makes the names of `decl` constants of the struct whose body is `scope`.
+    /// A call that stands in a struct body: a macro, whose backticked variables are members of
+    /// the struct.
+    fn collect_macro_fields(
+        &mut self,
+        scope: ScopeId,
+        stmt: &ast::Stmt,
+        span: Span,
+        out: &mut Vec<FieldItem>,
+    ) -> Result<()> {
+        let file = self.scope_file(scope);
+        let mut f = self.thunk_ctx(crate::ir::FuncOrigin::default(), file);
+
+        f.expression_scope = Some(scope);
+        f.struct_members = Some(Box::default());
+        self.check_stmt(&mut f, scope, stmt)?;
+
+        let members = f.struct_members.take().unwrap_or_default();
+
+        if !members.expanded {
+            return err_help(
+                Code::StructUnexpectedExpressionBody,
+                span,
+                "an expression cannot stand alone in a struct body",
+                "declare a member as `name: Type;`, or write `using` before a member to bring in its fields",
+            );
+        }
+
+        // The expansion is never run: a call in it would be dropped without a word.
+        if f.b
+            .func
+            .blocks
+            .iter()
+            .flat_map(|block| &block.insts)
+            .any(|inst| matches!(inst, crate::ir::Inst::Call(_)))
+        {
+            return err_help(
+                Code::StructUnexpectedExpressionBody,
+                span,
+                "a macro in a struct body cannot call procedures when the program runs",
+                "keep the macro to declarations, or call what it needs with `#run`",
+            );
+        }
+
+        for (inner, decl) in members.fields {
+            self.ty.collect_decl_fields(inner, &decl, out)?;
+        }
+
+        Ok(())
+    }
+
     pub(super) fn add_struct_constant(&mut self, scope: ScopeId, decl: &Arc<ast::Decl>) {
         for (index, name) in decl.names.iter().enumerate() {
             self.add_entity(
