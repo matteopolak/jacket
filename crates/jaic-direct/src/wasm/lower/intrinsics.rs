@@ -1,9 +1,44 @@
 //! The intrinsics wasm has an answer for.
-use jaic::ir::{AtomicOp, CheckReason, Inst, Intrinsic, IntrinsicInst, Ty, Val};
+use jaic::ir::{AtomicOp, CheckReason, Inst, Intrinsic, IntrinsicInst, MathOp, Ty, Val};
 use jaic_object::WasmTy;
 
 use super::{Lower, int_ops, narrow, width_mask};
 use crate::wasm::emit::{Emit, Mem, Op};
+
+/// The `math.h` functions a module imports for itself, in the order of
+/// [`libm`](super::Extra::libm).
+#[derive(Clone, Copy)]
+pub(super) enum Libm {
+    Sin,
+    Cos,
+    Fma,
+}
+
+/// How a float math function is done.
+#[derive(Clone, Copy)]
+pub(super) enum Math {
+    /// One instruction: of `f32`, and of `f64`.
+    Instruction(Op, Op),
+    /// A sequence: `nearest` rounds halfway cases to even.
+    RoundAway,
+    /// A library call.
+    Call(Libm),
+}
+
+pub(super) const fn math(op: MathOp) -> Math {
+    match op {
+        MathOp::Sqrt => Math::Instruction(Op::F32Sqrt, Op::F64Sqrt),
+        MathOp::Abs => Math::Instruction(Op::F32Abs, Op::F64Abs),
+        MathOp::Floor => Math::Instruction(Op::F32Floor, Op::F64Floor),
+        MathOp::Ceil => Math::Instruction(Op::F32Ceil, Op::F64Ceil),
+        MathOp::Trunc => Math::Instruction(Op::F32Trunc, Op::F64Trunc),
+        MathOp::RoundEven => Math::Instruction(Op::F32Nearest, Op::F64Nearest),
+        MathOp::RoundAway => Math::RoundAway,
+        MathOp::Sin => Math::Call(Libm::Sin),
+        MathOp::Cos => Math::Call(Libm::Cos),
+        MathOp::Fma => Math::Call(Libm::Fma),
+    }
+}
 
 impl<E: Emit> Lower<'_, '_, E> {
     pub(super) fn result(&mut self, call: &IntrinsicInst, i: usize) {
@@ -164,46 +199,8 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.push_zext(args[2]);
                 self.e.call(self.sh.extra.write_string);
             }
-            Intrinsic::Sqrt
-            | Intrinsic::Floor
-            | Intrinsic::Ceil
-            | Intrinsic::Trunc
-            | Intrinsic::Fabs => {
-                let f32 = rty == Some(Ty::F32);
-
-                self.push(args[0]);
-                self.e.op(match (call.op, f32) {
-                    (Intrinsic::Sqrt, true) => Op::F32Sqrt,
-                    (Intrinsic::Floor, true) => Op::F32Floor,
-                    (Intrinsic::Ceil, true) => Op::F32Ceil,
-                    (Intrinsic::Trunc, true) => Op::F32Trunc,
-                    (Intrinsic::Fabs, true) => Op::F32Abs,
-                    (Intrinsic::Sqrt, false) => Op::F64Sqrt,
-                    (Intrinsic::Floor, false) => Op::F64Floor,
-                    (Intrinsic::Ceil, false) => Op::F64Ceil,
-                    (Intrinsic::Trunc, false) => Op::F64Trunc,
-                    _ => Op::F64Abs,
-                });
-                self.result(call, 0);
-            }
-            Intrinsic::Round => self.round(call, rty == Some(Ty::F32)),
-            Intrinsic::Sin | Intrinsic::Cos | Intrinsic::Fma => {
-                let f32 = rty == Some(Ty::F32);
-                let which = match call.op {
-                    Intrinsic::Sin => 0,
-                    Intrinsic::Cos => 1,
-                    _ => 2,
-                } + if f32 {
-                    3
-                } else {
-                    0
-                };
-
-                for &a in args {
-                    self.push(a);
-                }
-
-                self.e.call(self.sh.extra.libm[which]);
+            Intrinsic::Math(op) => {
+                self.math(math(op), args, rty == Some(Ty::F32));
                 self.result(call, 0);
             }
             Intrinsic::ReturnAddress => {
@@ -326,7 +323,37 @@ impl<E: Emit> Lower<'_, '_, E> {
         t
     }
 
-    pub(super) fn round(&mut self, call: &IntrinsicInst, f32: bool) {
+    /// A float math function of `args`, left on the stack.
+    pub(super) fn math(&mut self, how: Math, args: &[Val], f32: bool) {
+        match how {
+            Math::Instruction(single, double) => {
+                self.push(args[0]);
+                self.e.op(if f32 {
+                    single
+                } else {
+                    double
+                });
+            }
+            Math::RoundAway => self.round_away(args[0], f32),
+            Math::Call(which) => {
+                for &a in args {
+                    self.push(a);
+                }
+
+                // The `f32` functions follow the `f64` ones.
+                let which = which as usize
+                    + if f32 {
+                        3
+                    } else {
+                        0
+                    };
+
+                self.e.call(self.sh.extra.libm[which]);
+            }
+        }
+    }
+
+    fn round_away(&mut self, x_value: Val, f32: bool) {
         // Half away from zero: t = trunc(x); |x - t| >= 0.5 ? t + copysign(1, x) : t.
         let (ty, trunc, sub, abs, ge, add, copysign) = if f32 {
             (
@@ -359,7 +386,7 @@ impl<E: Emit> Lower<'_, '_, E> {
         let x = self.temp(ty);
         let t = self.temp(ty);
 
-        self.push(call.args[0]);
+        self.push(x_value);
         self.e.local_tee(x);
         self.e.op(trunc);
         self.e.local_tee(t);
@@ -375,7 +402,6 @@ impl<E: Emit> Lower<'_, '_, E> {
         half(self, 0.5);
         self.e.op(ge);
         self.e.select(ty);
-        self.result(call, 0);
     }
 
     /// `Popcount`, `Ctlz` and `Cttz` of `(x, bits)`.

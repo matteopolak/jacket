@@ -6,7 +6,7 @@ use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
 use inkwell::values::{BasicValue, BasicValueEnum, FunctionValue, IntValue, PointerValue};
 use jaic::abi::Arch;
-use jaic::ir::{self, AtomicOp, Intrinsic, Ty};
+use jaic::ir::{self, AtomicOp, Intrinsic, MathOp, Ty};
 
 use super::error::Error;
 use super::inst::basic;
@@ -65,15 +65,7 @@ impl<'ctx> Backend<'ctx, '_> {
             | Intrinsic::BoundsCheck
             | Intrinsic::CompilerWrite
             | Intrinsic::DynamicSpecialize(_) => self.intrinsic_traps(st, op, args, want),
-            Intrinsic::Sqrt
-            | Intrinsic::Sin
-            | Intrinsic::Cos
-            | Intrinsic::Floor
-            | Intrinsic::Ceil
-            | Intrinsic::Round
-            | Intrinsic::Trunc
-            | Intrinsic::Fabs
-            | Intrinsic::Fma
+            Intrinsic::Math(_)
             | Intrinsic::Popcount
             | Intrinsic::Bswap
             | Intrinsic::Ctlz
@@ -490,15 +482,16 @@ impl<'ctx> Backend<'ctx, '_> {
         };
 
         match op {
-            Intrinsic::Sqrt => float_unary("llvm.sqrt"),
-            Intrinsic::Sin => float_unary("llvm.sin"),
-            Intrinsic::Cos => float_unary("llvm.cos"),
-            Intrinsic::Floor => float_unary("llvm.floor"),
-            Intrinsic::Ceil => float_unary("llvm.ceil"),
-            Intrinsic::Round => float_unary("llvm.round"),
-            Intrinsic::Trunc => float_unary("llvm.trunc"),
-            Intrinsic::Fabs => float_unary("llvm.fabs"),
-            Intrinsic::Fma => {
+            Intrinsic::Math(MathOp::Sqrt) => float_unary("llvm.sqrt"),
+            Intrinsic::Math(MathOp::Sin) => float_unary("llvm.sin"),
+            Intrinsic::Math(MathOp::Cos) => float_unary("llvm.cos"),
+            Intrinsic::Math(MathOp::Floor) => float_unary("llvm.floor"),
+            Intrinsic::Math(MathOp::Ceil) => float_unary("llvm.ceil"),
+            Intrinsic::Math(MathOp::RoundAway) => float_unary("llvm.round"),
+            Intrinsic::Math(MathOp::RoundEven) => float_unary("llvm.roundeven"),
+            Intrinsic::Math(MathOp::Trunc) => float_unary("llvm.trunc"),
+            Intrinsic::Math(MathOp::Abs) => float_unary("llvm.fabs"),
+            Intrinsic::Math(MathOp::Fma) => {
                 let ty = args[0].get_type();
                 let v = self
                     .call_intrinsic(

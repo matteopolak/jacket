@@ -248,19 +248,7 @@ impl<E: Emit> X64Lower<'_, E> {
                 }
             }
             Intrinsic::CompilerWrite => self.compiler_write(cx, args),
-            Intrinsic::Sqrt
-            | Intrinsic::Fabs
-            | Intrinsic::Sin
-            | Intrinsic::Cos
-            | Intrinsic::Floor
-            | Intrinsic::Ceil
-            | Intrinsic::Round
-            | Intrinsic::Trunc
-            | Intrinsic::Fma => {
-                let how = select::math(inst.op).expect("a math intrinsic");
-
-                self.math(cx, how, args, results);
-            }
+            Intrinsic::Math(op) => self.math(cx, select::math(op), args, results),
             Intrinsic::ReturnAddress => {
                 let d = gpr(cx.def_reg(self, result.expect("a result")));
 
@@ -568,7 +556,7 @@ impl<E: Emit> X64Lower<'_, E> {
         self.e.alu_rr(Alu::Or, Size::B8, Gpr::RAX, Gpr::RDX);
     }
 
-    /// A float math intrinsic, as [`select::math`] says.
+    /// A float math function, as [`select::math`] says.
     fn math(&mut self, cx: &mut FuncCx<'_>, how: Math, args: &[Val], results: &[Val]) {
         match how {
             Math::Sqrt => {
@@ -579,12 +567,12 @@ impl<E: Emit> X64Lower<'_, E> {
 
                 self.e.farith(FArith::Sqrt, p, d, s);
             }
-            Math::Abs => {
+            Math::ClearSign => {
                 let d = cx.def_reuse(self, results[0], args[0]);
 
                 self.fabs(cx.ty(results[0]), xmm(d));
             }
-            Math::Libm(double, single) => self.libm(cx, double, single, args, results),
+            Math::Call(double, single) => self.libm(cx, double, single, args, results),
         }
     }
 
@@ -901,16 +889,7 @@ impl<E: Emit> X64Lower<'_, E> {
         match op {
             LlvmIntrinsic::Trap => self.e.ud2(),
             LlvmIntrinsic::DebugTrap => self.e.int3(),
-            LlvmIntrinsic::Sqrt
-            | LlvmIntrinsic::FAbs
-            | LlvmIntrinsic::Floor
-            | LlvmIntrinsic::Ceil
-            | LlvmIntrinsic::Trunc
-            | LlvmIntrinsic::Nearest => {
-                let how = select::llvm_math(op).expect("a math intrinsic");
-
-                self.math(cx, how, args, results);
-            }
+            LlvmIntrinsic::Math(op) => self.math(cx, select::math(op), args, results),
             LlvmIntrinsic::CtPop | LlvmIntrinsic::BitReverse | LlvmIntrinsic::ByteSwap => {
                 let ty = cx.ty(args[0]);
                 let d = gpr(cx.def_reuse(self, results[0], args[0]));

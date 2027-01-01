@@ -23,14 +23,6 @@ impl Interp {
         result_type: Option<Ty>,
     ) -> Res<Rets> {
         use ir::Intrinsic as I;
-        let unary_float = |value: u64, narrow: fn(f32) -> f32, wide: fn(f64) -> f64| {
-            if result_type == Some(Ty::F32) {
-                narrow(f32::from_bits(value as u32)).to_bits() as u64
-            } else {
-                wide(f64::from_bits(value)).to_bits()
-            }
-        };
-
         Ok(match op {
             I::Memcpy | I::Memset | I::Memcmp | I::VolatileLoad | I::VolatileStore => {
                 self.memory_intrinsic(op, a)?
@@ -76,23 +68,7 @@ impl Interp {
                 self.host.write(&bytes, a.get(2).is_some_and(|&v| v != 0));
                 Rets::default()
             }
-            I::Sqrt => Rets::one(unary_float(a[0], f32::sqrt, f64::sqrt)),
-            I::Sin => Rets::one(unary_float(a[0], f32::sin, f64::sin)),
-            I::Cos => Rets::one(unary_float(a[0], f32::cos, f64::cos)),
-            I::Floor => Rets::one(unary_float(a[0], f32::floor, f64::floor)),
-            I::Ceil => Rets::one(unary_float(a[0], f32::ceil, f64::ceil)),
-            I::Round => Rets::one(unary_float(a[0], f32::round, f64::round)),
-            I::Trunc => Rets::one(unary_float(a[0], f32::trunc, f64::trunc)),
-            I::Fabs => Rets::one(unary_float(a[0], f32::abs, f64::abs)),
-            I::Fma => Rets::one(if result_type == Some(Ty::F32) {
-                f32::from_bits(a[0] as u32)
-                    .mul_add(f32::from_bits(a[1] as u32), f32::from_bits(a[2] as u32))
-                    .to_bits() as u64
-            } else {
-                f64::from_bits(a[0])
-                    .mul_add(f64::from_bits(a[1]), f64::from_bits(a[2]))
-                    .to_bits()
-            }),
+            I::Math(op) => Rets::one(math(op, a, result_type)),
             // The instruction is native-code only: the caller computes it with ordinary operations.
             I::ReturnAddress => Rets::one(0),
             I::CycleCounter => {
@@ -700,5 +676,41 @@ mod tests {
         check_i16(&mut interp);
         check_i32(&mut interp);
         check_i64(&mut interp);
+    }
+}
+
+/// A math function of the operands `a`, in the precision of `ty`.
+fn math(op: ir::MathOp, a: &[u64], ty: Option<Ty>) -> u64 {
+    use ir::MathOp as M;
+
+    let unary = |narrow: fn(f32) -> f32, wide: fn(f64) -> f64| {
+        if ty == Some(Ty::F32) {
+            narrow(f32::from_bits(a[0] as u32)).to_bits() as u64
+        } else {
+            wide(f64::from_bits(a[0])).to_bits()
+        }
+    };
+
+    match op {
+        M::Sqrt => unary(f32::sqrt, f64::sqrt),
+        M::Sin => unary(f32::sin, f64::sin),
+        M::Cos => unary(f32::cos, f64::cos),
+        M::Floor => unary(f32::floor, f64::floor),
+        M::Ceil => unary(f32::ceil, f64::ceil),
+        M::Trunc => unary(f32::trunc, f64::trunc),
+        M::RoundAway => unary(f32::round, f64::round),
+        M::RoundEven => unary(f32::round_ties_even, f64::round_ties_even),
+        M::Abs => unary(f32::abs, f64::abs),
+        M::Fma => {
+            if ty == Some(Ty::F32) {
+                f32::from_bits(a[0] as u32)
+                    .mul_add(f32::from_bits(a[1] as u32), f32::from_bits(a[2] as u32))
+                    .to_bits() as u64
+            } else {
+                f64::from_bits(a[0])
+                    .mul_add(f64::from_bits(a[1]), f64::from_bits(a[2]))
+                    .to_bits()
+            }
+        }
     }
 }

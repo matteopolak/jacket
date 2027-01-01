@@ -72,7 +72,7 @@ pub use self::func::{
 pub(crate) use self::inline::inline_calls;
 pub use self::insts::{
     AggLayout, AtomicOp, CAbi, CallInst, Callee, Extend, FloatBits, Inst, Intrinsic, IntrinsicInst,
-    ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
+    MathOp, ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
     WideIntOp, WideOp,
 };
 pub(crate) use self::lanes::use_vector_op;

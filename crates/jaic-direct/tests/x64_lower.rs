@@ -4,7 +4,8 @@
 //! and fills of every small size, and the intrinsics. Each program folds its results into one
 //! checksum, which `same_as_interp` compares.
 use jaic::ir::{
-    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Intrinsic, Program, Sig, Ty, UnOp, Val,
+    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Intrinsic, MathOp, Program, Sig, Ty,
+    UnOp, Val,
 };
 use jaic::target::{Target, TargetCpu, TargetOs};
 use test_support::direct::{Input, Via, run, same_as_interp};
@@ -876,12 +877,12 @@ fn memory_intrinsics_and_atomics() {
             let a = opaque(b, Ty::F64, xc);
 
             for op in [
-                Intrinsic::Sqrt,
-                Intrinsic::Fabs,
-                Intrinsic::Floor,
-                Intrinsic::Ceil,
-                Intrinsic::Trunc,
-                Intrinsic::Round,
+                Intrinsic::Math(MathOp::Sqrt),
+                Intrinsic::Math(MathOp::Abs),
+                Intrinsic::Math(MathOp::Floor),
+                Intrinsic::Math(MathOp::Ceil),
+                Intrinsic::Math(MathOp::Trunc),
+                Intrinsic::Math(MathOp::RoundAway),
             ] {
                 let r = b.intrinsic(op, vec![a], &[Ty::F64]).get(0);
 

@@ -13,7 +13,7 @@ use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, Emit, Gpr, LogicOp, Mem, ShiftOp,
 
 use super::checks::Opnd;
 use super::lower::{A64Lower, F0, S0, S1, call_clobbers, fpr, gpr, prec, width};
-use super::select;
+use super::select::{self, Math};
 use crate::check::{Refusal, Rule};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass};
@@ -92,6 +92,40 @@ impl<E: Emit> A64Lower<'_, E> {
         self.e.cbnz(Size::W, status, again);
     }
 
+    /// A float math function, as [`select::math`] says.
+    fn math(&mut self, cx: &mut FuncCx<'_>, how: Math, args: &[Val], results: &[Val]) {
+        let ty = cx.ty(results[0]);
+        let p = prec(ty);
+
+        match how {
+            Math::Unary(op) => {
+                let r = fpr(cx.use_reg(self, args[0]));
+                let d = fpr(cx.def_reg(self, results[0]));
+
+                self.e.funary(op, p, d, r);
+            }
+            Math::FusedMultiplyAdd => {
+                let (x, y, z) = (
+                    fpr(cx.use_reg(self, args[0])),
+                    fpr(cx.use_reg(self, args[1])),
+                    fpr(cx.use_reg(self, args[2])),
+                );
+                let d = fpr(cx.def_reg(self, results[0]));
+
+                self.e.fmadd(p, d, x, y, z);
+            }
+            Math::Call(double, single) => {
+                let helper = if ty == Ty::F32 {
+                    single
+                } else {
+                    double
+                };
+
+                self.call_helper(cx, helper, args, Some(results[0]));
+            }
+        }
+    }
+
     pub(super) fn lower_intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {
         let a = &inst.args;
         let res = &inst.results;
@@ -145,43 +179,7 @@ impl<E: Emit> A64Lower<'_, E> {
                 self.bcond(Cond::Lt, label);
             }
             Intrinsic::CheckFailed => self.check_failed(cx, a),
-            Intrinsic::Sqrt
-            | Intrinsic::Fabs
-            | Intrinsic::Floor
-            | Intrinsic::Ceil
-            | Intrinsic::Round
-            | Intrinsic::Trunc => {
-                let ty = cx.ty(res[0]);
-                let p = prec(ty);
-                let r = fpr(cx.use_reg(self, a[0]));
-                let d = fpr(cx.def_reg(self, res[0]));
-
-                let how = select::math(inst.op).expect("one instruction");
-
-                self.e.funary(how, p, d, r);
-            }
-            Intrinsic::Fma => {
-                let ty = cx.ty(res[0]);
-                let (x, y, z) = (
-                    fpr(cx.use_reg(self, a[0])),
-                    fpr(cx.use_reg(self, a[1])),
-                    fpr(cx.use_reg(self, a[2])),
-                );
-                let d = fpr(cx.def_reg(self, res[0]));
-
-                self.e.fmadd(prec(ty), d, x, y, z);
-            }
-            Intrinsic::Sin | Intrinsic::Cos => {
-                let f32 = cx.ty(res[0]) == Ty::F32;
-                let helper = match (inst.op, f32) {
-                    (Intrinsic::Sin, false) => Helper::Sin,
-                    (Intrinsic::Sin, true) => Helper::SinF,
-                    (_, false) => Helper::Cos,
-                    (_, true) => Helper::CosF,
-                };
-
-                self.call_helper(cx, helper, &a[..1], Some(res[0]));
-            }
+            Intrinsic::Math(op) => self.math(cx, select::math(op), a, res),
             Intrinsic::ReturnAddress => {
                 let d = gpr(cx.def_reg(self, res[0]));
 
@@ -354,16 +352,7 @@ impl<E: Emit> A64Lower<'_, E> {
         match op {
             L::Trap => self.e.brk(1),
             L::DebugTrap => self.e.brk(0xf000),
-            L::Sqrt | L::Floor | L::Ceil | L::Trunc | L::FAbs | L::Nearest => {
-                let ty = cx.ty(results[0]);
-                let p = prec(ty);
-                let r = fpr(cx.use_reg(self, args[0]));
-                let d = fpr(cx.def_reg(self, results[0]));
-
-                let how = select::llvm_math(op).expect("one instruction");
-
-                self.e.funary(how, p, d, r);
-            }
+            L::Math(op) => self.math(cx, select::math(op), args, results),
             L::CtPop | L::BitReverse | L::ByteSwap => {
                 let ty = cx.ty(args[0]);
                 let r = gpr(cx.use_reg(self, args[0]));

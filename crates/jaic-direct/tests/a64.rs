@@ -4,8 +4,8 @@
 //! refuses; and the Apple and Windows flavours as text snapshots assembled by `clang --target`.
 use jaic::ir::{
     AtomicOp, BinOp, BlockId, Builder, Callee, CmpOp, Conv, ConvOp, Foreign, ForeignId, FuncId,
-    Global, GlobalId, Intrinsic, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST,
-    Program, Sig, Term, Ty, UnOp,
+    Global, GlobalId, Intrinsic, MathOp, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE,
+    ORDER_SEQ_CST, Program, Sig, Term, Ty, UnOp,
 };
 use jaic::target::{Target, TargetCpu, TargetOs};
 use test_support::direct::{Input, Via};
@@ -1041,17 +1041,17 @@ fn float_intrinsics_inline_and_through_libm() {
         for ty in [Ty::F32, Ty::F64] {
             for v in [0.0f64, -0.0, 0.5, 1.5, 2.5, -2.5, -0.49, 7.75, 1e10, -3.3] {
                 for op in [
-                    Intrinsic::Sqrt,
-                    Intrinsic::Floor,
-                    Intrinsic::Ceil,
-                    Intrinsic::Round,
-                    Intrinsic::Trunc,
-                    Intrinsic::Fabs,
-                    Intrinsic::Sin,
-                    Intrinsic::Cos,
+                    Intrinsic::Math(MathOp::Sqrt),
+                    Intrinsic::Math(MathOp::Floor),
+                    Intrinsic::Math(MathOp::Ceil),
+                    Intrinsic::Math(MathOp::RoundAway),
+                    Intrinsic::Math(MathOp::Trunc),
+                    Intrinsic::Math(MathOp::Abs),
+                    Intrinsic::Math(MathOp::Sin),
+                    Intrinsic::Math(MathOp::Cos),
                 ] {
                     // Far from zero, the two C libraries' `sin` and `cos` may round differently.
-                    if matches!(op, Intrinsic::Sin | Intrinsic::Cos) && v.abs() > 10.0 {
+                    if matches!(op, Intrinsic::Math(MathOp::Sin | MathOp::Cos)) && v.abs() > 10.0 {
                         continue;
                     }
 
@@ -1064,7 +1064,11 @@ fn float_intrinsics_inline_and_through_libm() {
                 let y = b.fconst(ty, 1.0 / 3.0);
                 let z = b.fconst(ty, -0.1);
 
-                out.push((ty, b.intrinsic(Intrinsic::Fma, vec![x, y, z], &[ty]).get(0)));
+                out.push((
+                    ty,
+                    b.intrinsic(Intrinsic::Math(MathOp::Fma), vec![x, y, z], &[ty])
+                        .get(0),
+                ));
             }
         }
 

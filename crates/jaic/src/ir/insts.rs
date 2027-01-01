@@ -40,6 +40,25 @@ pub enum AtomicOp {
     Xor,
 }
 
+/// A float function of the processor or of the math library, whether the program names a
+/// builtin or an `llvm.*` procedure.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
+pub enum MathOp {
+    Sqrt,
+    Sin,
+    Cos,
+    Floor,
+    Ceil,
+    Trunc,
+    /// To the nearest integer, halfway cases away from zero.
+    RoundAway,
+    /// To the nearest integer, halfway cases to the even one.
+    RoundEven,
+    Abs,
+    /// `(a, b, c) -> a * b + c` with a single rounding (`F64`; `#asm` FMA instructions).
+    Fma,
+}
+
 /// Built-in operations with backend-specific implementations.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum Intrinsic {
@@ -79,16 +98,8 @@ pub enum Intrinsic {
     CheckFailed,
     /// (ptr: *u8, count: s64, `to_stderr`: bool): compile-time `write_string`.
     CompilerWrite,
-    Sqrt,
-    Sin,
-    Cos,
-    Floor,
-    Ceil,
-    Round,
-    Trunc,
-    Fabs,
-    /// `(a, b, c) -> a * b + c` with a single rounding (`F64`; `#asm` FMA instructions).
-    Fma,
+    /// A float function; the operands are `F32` or `F64`, as the result is.
+    Math(MathOp),
     /// Return address / frame queries used by stack traces.
     ReturnAddress,
     /// Read the cycle counter (`rdtsc`).

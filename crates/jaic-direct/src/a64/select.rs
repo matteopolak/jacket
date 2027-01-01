@@ -1,9 +1,10 @@
 //! Which arm64 instruction each IR operation is. Only what is not a one-to-one choice is written
 //! out as code: division, shifts and rotates at narrow widths, conversions.
-use jaic::ir::{BinOp, CmpOp, Intrinsic, LlvmIntrinsic, UnOp};
+use jaic::ir::{BinOp, CmpOp, MathOp, UnOp};
 use jaic_asm::a64::{AddSubOp, BitmaskOp, Cond, FArith, FloatUnary, LogicOp, Rint, ShiftOp};
 
 use crate::select::Divide;
+use crate::symbols::Helper;
 
 /// A shift by an amount that may be the width or more.
 #[derive(Clone, Copy)]
@@ -121,31 +122,33 @@ pub(super) const fn cond(op: CmpOp) -> Cond {
     }
 }
 
-/// The instruction of a one-operand float intrinsic; `None` for one that is not a single
-/// instruction.
-pub(super) const fn math(op: Intrinsic) -> Option<FloatUnary> {
-    match op {
-        Intrinsic::Sqrt => Some(FloatUnary::Sqrt),
-        Intrinsic::Fabs => Some(FloatUnary::Abs),
-        Intrinsic::Floor => Some(FloatUnary::Round(Rint::M)),
-        Intrinsic::Ceil => Some(FloatUnary::Round(Rint::P)),
-        // Halfway cases away from zero, as `f64::round`.
-        Intrinsic::Round => Some(FloatUnary::Round(Rint::A)),
-        Intrinsic::Trunc => Some(FloatUnary::Round(Rint::Z)),
-        _ => None,
-    }
+/// How a float math function is done.
+#[derive(Clone, Copy)]
+pub(super) enum Math {
+    /// One instruction of the operand.
+    Unary(FloatUnary),
+    /// One instruction of three operands, `fmadd`.
+    FusedMultiplyAdd,
+    /// A library call: the function for `f64`, and for `f32`.
+    Call(Helper, Helper),
 }
 
-/// [`math`] of the `llvm.*` spellings.
-pub(super) const fn llvm_math(op: LlvmIntrinsic) -> Option<FloatUnary> {
+const fn round(mode: Rint) -> Math {
+    Math::Unary(FloatUnary::Round(mode))
+}
+
+pub(super) const fn math(op: MathOp) -> Math {
     match op {
-        LlvmIntrinsic::Sqrt => Some(FloatUnary::Sqrt),
-        LlvmIntrinsic::FAbs => Some(FloatUnary::Abs),
-        LlvmIntrinsic::Floor => Some(FloatUnary::Round(Rint::M)),
-        LlvmIntrinsic::Ceil => Some(FloatUnary::Round(Rint::P)),
-        LlvmIntrinsic::Trunc => Some(FloatUnary::Round(Rint::Z)),
+        MathOp::Sqrt => Math::Unary(FloatUnary::Sqrt),
+        MathOp::Abs => Math::Unary(FloatUnary::Abs),
+        MathOp::Floor => round(Rint::M),
+        MathOp::Ceil => round(Rint::P),
+        MathOp::Trunc => round(Rint::Z),
+        MathOp::RoundAway => round(Rint::A),
         // Ties to even in the default rounding mode.
-        LlvmIntrinsic::Nearest => Some(FloatUnary::Round(Rint::N)),
-        _ => None,
+        MathOp::RoundEven => round(Rint::N),
+        MathOp::Fma => Math::FusedMultiplyAdd,
+        MathOp::Sin => Math::Call(Helper::Sin, Helper::SinF),
+        MathOp::Cos => Math::Call(Helper::Cos, Helper::CosF),
     }
 }

@@ -4,6 +4,8 @@
 //! with [`LlvmIntrinsic::parse`], and `match` the result: a name that does not resolve is not
 //! supported, and a new variant is a compile error in every backend that does not handle it.
 
+use super::MathOp;
+
 /// An `llvm.<op>.<type>` intrinsic with a lowering of its own.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LlvmIntrinsic {
@@ -11,15 +13,9 @@ pub enum LlvmIntrinsic {
     Trap,
     /// `llvm.debugtrap`.
     DebugTrap,
-    /// `llvm.sqrt.f32` and `.f64`.
-    Sqrt,
-    Floor,
-    Ceil,
-    Trunc,
-    FAbs,
-    /// `llvm.nearbyint`, `llvm.rint` and `llvm.roundeven`: round to nearest, ties to even, in
-    /// the default rounding mode.
-    Nearest,
+    /// `llvm.sqrt`, `floor`, `ceil`, `trunc` and `fabs` of `.f32` and `.f64`. `llvm.nearbyint`,
+    /// `llvm.rint` and `llvm.roundeven` round to even: they agree in the default rounding mode.
+    Math(MathOp),
     /// `llvm.ctpop.i<N>`.
     CtPop,
     /// `llvm.bitreverse.i<N>`.
@@ -42,12 +38,12 @@ impl LlvmIntrinsic {
             "ctpop" if ty.starts_with('i') => LlvmIntrinsic::CtPop,
             "bitreverse" if ty.starts_with('i') => LlvmIntrinsic::BitReverse,
             "bswap" if ty.starts_with('i') => LlvmIntrinsic::ByteSwap,
-            "sqrt" if float => LlvmIntrinsic::Sqrt,
-            "floor" if float => LlvmIntrinsic::Floor,
-            "ceil" if float => LlvmIntrinsic::Ceil,
-            "trunc" if float => LlvmIntrinsic::Trunc,
-            "fabs" if float => LlvmIntrinsic::FAbs,
-            "nearbyint" | "rint" | "roundeven" if float => LlvmIntrinsic::Nearest,
+            "sqrt" if float => LlvmIntrinsic::Math(MathOp::Sqrt),
+            "floor" if float => LlvmIntrinsic::Math(MathOp::Floor),
+            "ceil" if float => LlvmIntrinsic::Math(MathOp::Ceil),
+            "trunc" if float => LlvmIntrinsic::Math(MathOp::Trunc),
+            "fabs" if float => LlvmIntrinsic::Math(MathOp::Abs),
+            "nearbyint" | "rint" | "roundeven" if float => LlvmIntrinsic::Math(MathOp::RoundEven),
             _ => return None,
         })
     }
@@ -56,21 +52,22 @@ impl LlvmIntrinsic {
 #[cfg(test)]
 mod tests {
     use super::LlvmIntrinsic::{self, *};
+    use crate::ir::MathOp;
 
     #[test]
     fn names_resolve_to_their_operation() {
         let cases = [
             ("llvm.trap", Trap),
             ("llvm.debugtrap", DebugTrap),
-            ("llvm.sqrt.f64", Sqrt),
-            ("llvm.sqrt.f32", Sqrt),
-            ("llvm.floor.f64", Floor),
-            ("llvm.ceil.f32", Ceil),
-            ("llvm.trunc.f64", Trunc),
-            ("llvm.fabs.f64", FAbs),
-            ("llvm.nearbyint.f64", Nearest),
-            ("llvm.rint.f32", Nearest),
-            ("llvm.roundeven.f64", Nearest),
+            ("llvm.sqrt.f64", Math(MathOp::Sqrt)),
+            ("llvm.sqrt.f32", Math(MathOp::Sqrt)),
+            ("llvm.floor.f64", Math(MathOp::Floor)),
+            ("llvm.ceil.f32", Math(MathOp::Ceil)),
+            ("llvm.trunc.f64", Math(MathOp::Trunc)),
+            ("llvm.fabs.f64", Math(MathOp::Abs)),
+            ("llvm.nearbyint.f64", Math(MathOp::RoundEven)),
+            ("llvm.rint.f32", Math(MathOp::RoundEven)),
+            ("llvm.roundeven.f64", Math(MathOp::RoundEven)),
             ("llvm.ctpop.i32", CtPop),
             ("llvm.ctpop.i64", CtPop),
             ("llvm.bitreverse.i64", BitReverse),

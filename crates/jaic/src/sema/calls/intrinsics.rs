@@ -64,14 +64,14 @@ impl Compiler {
                 self.atomic_intrinsic(kind, mode, span)?
             }
             "debug_break" => ir::Intrinsic::DebugBreak,
-            "sqrt" => ir::Intrinsic::Sqrt,
-            "sin" => ir::Intrinsic::Sin,
-            "cos" => ir::Intrinsic::Cos,
-            "floor" => ir::Intrinsic::Floor,
-            "ceil" => ir::Intrinsic::Ceil,
-            "round" => ir::Intrinsic::Round,
-            "trunc" => ir::Intrinsic::Trunc,
-            "abs" | "fabs" => ir::Intrinsic::Fabs,
+            "sqrt" => ir::Intrinsic::Math(ir::MathOp::Sqrt),
+            "sin" => ir::Intrinsic::Math(ir::MathOp::Sin),
+            "cos" => ir::Intrinsic::Math(ir::MathOp::Cos),
+            "floor" => ir::Intrinsic::Math(ir::MathOp::Floor),
+            "ceil" => ir::Intrinsic::Math(ir::MathOp::Ceil),
+            "round" => ir::Intrinsic::Math(ir::MathOp::RoundAway),
+            "trunc" => ir::Intrinsic::Math(ir::MathOp::Trunc),
+            "abs" | "fabs" => ir::Intrinsic::Math(ir::MathOp::Abs),
             "multiply_64bits_with_overflow" => ir::Intrinsic::MulWide,
             "rdtsc" => {
                 self.require_x64_rdtsc(span)?;
@@ -133,14 +133,7 @@ impl Compiler {
 
         if matches!(
             op,
-            ir::Intrinsic::Sqrt
-                | ir::Intrinsic::Sin
-                | ir::Intrinsic::Cos
-                | ir::Intrinsic::Floor
-                | ir::Intrinsic::Ceil
-                | ir::Intrinsic::Round
-                | ir::Intrinsic::Trunc
-                | ir::Intrinsic::Fabs
+            ir::Intrinsic::Math(op) if op != ir::MathOp::Fma
         ) && (values.len() != 1
             || sig.params.len() != 1
             || sig.returns.len() != 1

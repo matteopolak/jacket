@@ -4,7 +4,7 @@
 //! assembler makes of the text, but for the relocated fields. Then what the wasm lowering
 //! refuses.
 use jaic::ir::{
-    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Func, FuncId, Global, Intrinsic,
+    AtomicOp, BinOp, Builder, Callee, CmpOp, Conv, ConvOp, Func, FuncId, Global, Intrinsic, MathOp,
     Program, Reloc, RelocTarget, Sig, Term, Ty, UnOp,
 };
 use jaic::target::Target;
@@ -395,12 +395,12 @@ fn floats_and_conversions() {
                 }
 
                 for op in [
-                    Intrinsic::Sqrt,
-                    Intrinsic::Floor,
-                    Intrinsic::Ceil,
-                    Intrinsic::Round,
-                    Intrinsic::Trunc,
-                    Intrinsic::Fabs,
+                    Intrinsic::Math(MathOp::Sqrt),
+                    Intrinsic::Math(MathOp::Floor),
+                    Intrinsic::Math(MathOp::Ceil),
+                    Intrinsic::Math(MathOp::RoundAway),
+                    Intrinsic::Math(MathOp::Trunc),
+                    Intrinsic::Math(MathOp::Abs),
                 ] {
                     for v in [x, y] {
                         let r = b.intrinsic(op, vec![v], &[ty]);
@@ -411,7 +411,7 @@ fn floats_and_conversions() {
             }
 
             let half = b.fconst(Ty::F64, -2.5);
-            let r = b.intrinsic(Intrinsic::Round, vec![half], &[Ty::F64]);
+            let r = b.intrinsic(Intrinsic::Math(MathOp::RoundAway), vec![half], &[Ty::F64]);
             let d = b.fconst(Ty::F64, 1.0 / 3.0);
             let f = b.conv(ConvOp::FTrunc, Ty::F64, Ty::F32, d);
             let bits = b.conv(ConvOp::Bitcast, Ty::F32, Ty::I32, f);

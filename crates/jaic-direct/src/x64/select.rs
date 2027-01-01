@@ -1,6 +1,6 @@
 //! Which x86-64 instruction each IR operation is. Only what is not a one-to-one choice is
 //! written out as code ([`super::ops`]): division, shifts by a register, conversions.
-use jaic::ir::{BinOp, CmpOp, Intrinsic, LlvmIntrinsic, UnOp};
+use jaic::ir::{BinOp, CmpOp, MathOp, UnOp};
 use jaic_asm::x64::{Alu, Cond, FArith, Shift, UnaryOp};
 
 use crate::select::Divide;
@@ -129,46 +129,29 @@ pub(super) const fn compare(op: CmpOp) -> Compare {
     }
 }
 
-/// How a float math intrinsic is done. SSE2 has no rounding instruction, so rounding calls the
-/// C library, its function for `f64` and for `f32`.
+/// How a float math function is done. SSE2 has no rounding instruction (`roundsd` is SSE4.1),
+/// so rounding calls the C library.
 #[derive(Clone, Copy)]
 pub(super) enum Math {
-    /// `sqrtss` or `sqrtsd`.
+    /// One instruction, `sqrtss` or `sqrtsd`.
     Sqrt,
-    /// Clears the sign bit.
-    Abs,
-    Libm(Helper, Helper),
+    /// A sequence: the value goes through a general register, which loses its sign bit.
+    ClearSign,
+    /// A library call: the function for `f64`, and for `f32`.
+    Call(Helper, Helper),
 }
 
-const FLOOR: Math = Math::Libm(Helper::Floor, Helper::FloorF);
-const CEIL: Math = Math::Libm(Helper::Ceil, Helper::CeilF);
-const TRUNC: Math = Math::Libm(Helper::Trunc, Helper::TruncF);
-
-/// `None` for an intrinsic that is not a float math function.
-pub(super) const fn math(op: Intrinsic) -> Option<Math> {
+pub(super) const fn math(op: MathOp) -> Math {
     match op {
-        Intrinsic::Sqrt => Some(Math::Sqrt),
-        Intrinsic::Fabs => Some(Math::Abs),
-        Intrinsic::Sin => Some(Math::Libm(Helper::Sin, Helper::SinF)),
-        Intrinsic::Cos => Some(Math::Libm(Helper::Cos, Helper::CosF)),
-        Intrinsic::Floor => Some(FLOOR),
-        Intrinsic::Ceil => Some(CEIL),
-        Intrinsic::Round => Some(Math::Libm(Helper::Round, Helper::RoundF)),
-        Intrinsic::Trunc => Some(TRUNC),
-        Intrinsic::Fma => Some(Math::Libm(Helper::Fma, Helper::FmaF)),
-        _ => None,
-    }
-}
-
-/// [`math`] of the `llvm.*` spellings.
-pub(super) const fn llvm_math(op: LlvmIntrinsic) -> Option<Math> {
-    match op {
-        LlvmIntrinsic::Sqrt => Some(Math::Sqrt),
-        LlvmIntrinsic::FAbs => Some(Math::Abs),
-        LlvmIntrinsic::Floor => Some(FLOOR),
-        LlvmIntrinsic::Ceil => Some(CEIL),
-        LlvmIntrinsic::Trunc => Some(TRUNC),
-        LlvmIntrinsic::Nearest => Some(Math::Libm(Helper::Nearbyint, Helper::NearbyintF)),
-        _ => None,
+        MathOp::Sqrt => Math::Sqrt,
+        MathOp::Abs => Math::ClearSign,
+        MathOp::Sin => Math::Call(Helper::Sin, Helper::SinF),
+        MathOp::Cos => Math::Call(Helper::Cos, Helper::CosF),
+        MathOp::Floor => Math::Call(Helper::Floor, Helper::FloorF),
+        MathOp::Ceil => Math::Call(Helper::Ceil, Helper::CeilF),
+        MathOp::Trunc => Math::Call(Helper::Trunc, Helper::TruncF),
+        MathOp::RoundAway => Math::Call(Helper::Round, Helper::RoundF),
+        MathOp::RoundEven => Math::Call(Helper::Nearbyint, Helper::NearbyintF),
+        MathOp::Fma => Math::Call(Helper::Fma, Helper::FmaF),
     }
 }

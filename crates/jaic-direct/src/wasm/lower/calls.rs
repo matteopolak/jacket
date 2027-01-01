@@ -4,6 +4,7 @@ use jaic::ir::{CallInst, Callee, Func, Sig, Term, Ty};
 use jaic::layout::DataLayout;
 use jaic_object::{SymId, WasmTy};
 
+use super::intrinsics;
 use super::{LlvmCall, Lower, int_ops};
 use crate::func::calls::c_result_extension;
 use crate::wasm::emit::{Emit, Mem, Op};
@@ -205,25 +206,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.op(Op::Unreachable);
                 return;
             }
-            LlvmCall::Common(
-                f @ (L::Sqrt | L::Floor | L::Ceil | L::Trunc | L::FAbs | L::Nearest),
-            ) => {
-                self.push(call.args[0]);
-                self.e.op(match (f, f32) {
-                    (L::Sqrt, true) => Op::F32Sqrt,
-                    (L::Floor, true) => Op::F32Floor,
-                    (L::Ceil, true) => Op::F32Ceil,
-                    (L::Trunc, true) => Op::F32Trunc,
-                    (L::FAbs, true) => Op::F32Abs,
-                    (_, true) => Op::F32Nearest,
-                    (L::Sqrt, false) => Op::F64Sqrt,
-                    (L::Floor, false) => Op::F64Floor,
-                    (L::Ceil, false) => Op::F64Ceil,
-                    (L::Trunc, false) => Op::F64Trunc,
-                    (L::FAbs, false) => Op::F64Abs,
-                    _ => Op::F64Nearest,
-                });
-            }
+            LlvmCall::Common(L::Math(op)) => self.math(intrinsics::math(op), &call.args, f32),
             LlvmCall::Common(L::CtPop) => {
                 let ops = int_ops(self.wty(call.args[0]));
 
