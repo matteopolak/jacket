@@ -1,6 +1,6 @@
 //! Hover, signature help and the outline show the scope directive in front of a top-level
 //! signature; completion details are the plain signature.
-use test_support::lsp::{at, end_of, open, uri};
+use test_support::lsp::server::{Expect::*, Setup, Symbol};
 
 const PROGRAM: &str = "shown :: (a: int) -> int { return a; }
 
@@ -19,93 +19,90 @@ main :: () {
 }
 ";
 
-fn hover(s: &jai_language_server::Session, marker: &str) -> String {
-    s.hover(&uri(), at(PROGRAM, marker))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value
-}
-
 #[test]
 fn hover_shows_the_scope_directive() {
-    let s = open(PROGRAM);
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    assert!(hover(&s, "shown(1)").starts_with("#scope_export shown :: "));
-    assert!(hover(&s, "shared(2)").starts_with("#scope_module shared :: "));
-    assert!(hover(&s, "hidden(3)").starts_with("#scope_file hidden :: "));
+    for (cursor, start) in [
+        ("shown(1)", "#scope_export shown :: "),
+        ("shared(2)", "#scope_module shared :: "),
+        ("hidden(3)", "#scope_file hidden :: "),
+    ] {
+        server.hover(&main, cursor).check(&[StartsWith(start)]);
+    }
 }
 
 #[test]
 fn hover_on_a_local_procedure_shows_no_directive() {
-    let s = open(PROGRAM);
-    let text = hover(&s, "local(4)");
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    assert!(text.starts_with("local :: "), "{text}");
+    server
+        .hover(&main, "local(4)")
+        .check(&[StartsWith("local :: ")]);
 }
 
 #[test]
 fn signature_help_shows_the_scope_directive() {
-    let s = open(PROGRAM);
-    let label = |marker: &str| {
-        let help = s
-            .signature_help(&uri(), end_of(PROGRAM, marker))
-            .unwrap()
-            .expect("signature help");
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-        help.signatures[help.active_signature].label.clone()
-    };
+    for (cursor, start) in [
+        ("shown(|1", "#scope_export shown :: "),
+        ("shared(|2", "#scope_module shared :: "),
+        ("hidden(|3", "#scope_file hidden :: "),
+        ("local(|4", "local :: "),
+    ] {
+        let help = server
+            .signature_help(&main, cursor)
+            .unwrap_or_else(|| panic!("no signature help at {cursor:?}"));
+        let label = &help.signatures[help.active_signature].label;
 
-    assert!(label("shown(").starts_with("#scope_export shown :: "));
-    assert!(label("shared(").starts_with("#scope_module shared :: "));
-    assert!(label("hidden(").starts_with("#scope_file hidden :: "));
-    assert!(label("local(").starts_with("local :: "));
+        assert!(
+            label.starts_with(start),
+            "{cursor}: {start:?}, got {label:?}"
+        );
+    }
 }
 
 #[test]
 fn completion_details_are_the_plain_signature() {
     let text = format!("{PROGRAM}\nlater :: () {{ sh }}\n");
-    let s = open(&text);
-    let list = s.completion(&uri(), end_of(&text, "{ sh")).unwrap();
-    let detail = |label: &str| {
-        list.items
-            .iter()
-            .find(|i| i.label == label)
-            .unwrap_or_else(|| panic!("no {label}"))
-            .detail
-            .clone()
-    };
+    let (mut server, main) = Setup::stdlib().open(&text);
+    let list = server.completion(&main, "{ sh|");
 
-    assert_eq!(detail("shown"), "(a: int) -> int");
-    assert_eq!(detail("shared"), "(a: int) -> int");
+    for label in ["shown", "shared"] {
+        assert_eq!(list.item(label).detail, "(a: int) -> int", "{label}");
+    }
 }
 
 #[test]
 fn outline_details_show_the_scope_directive() {
-    let s = open(PROGRAM);
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
     // The scope directives are sections of the outline that hold the declarations after them.
-    fn flat(
-        list: &[jai_language_server::DocumentSymbol],
-    ) -> Vec<&jai_language_server::DocumentSymbol> {
+    fn flat(list: &[Symbol]) -> Vec<&Symbol> {
         list.iter()
             .flat_map(|s| std::iter::once(s).chain(flat(&s.children)))
             .collect()
     }
 
-    let symbols = s.document_symbols(&uri()).unwrap();
-    let detail = |name: &str| {
-        flat(&symbols)
+    let symbols = server.document_symbols(&main);
+
+    for (name, start) in [
+        ("shown", "#scope_export shown :: "),
+        ("shared", "#scope_module shared :: "),
+        ("hidden", "#scope_file hidden :: "),
+        ("main", "#scope_file main :: "),
+        ("local", "local :: "),
+    ] {
+        let detail = &flat(&symbols)
             .into_iter()
             .find(|s| s.name == name)
             .unwrap_or_else(|| panic!("no {name}"))
-            .detail
-            .clone()
-    };
+            .detail;
 
-    assert!(detail("shown").starts_with("#scope_export shown :: "));
-    assert!(detail("shared").starts_with("#scope_module shared :: "));
-    assert!(detail("hidden").starts_with("#scope_file hidden :: "));
-    assert!(detail("main").starts_with("#scope_file main :: "));
-    assert!(detail("local").starts_with("local :: "));
+        assert!(
+            detail.starts_with(start),
+            "{name}: {start:?}, got {detail:?}"
+        );
+    }
 }

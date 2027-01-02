@@ -1,7 +1,14 @@
 //! The outline nests declarations under scope sections and `#if` blocks, and shows the
 //! directives of a file.
-use jai_language_server::{DocumentSymbol, Range, SymbolKind};
-use test_support::lsp::{file_uri, lean_session};
+use jai_language_server::Range;
+use test_support::lsp::server::{Setup, Symbol};
+
+// `SymbolKind` on the wire.
+const FILE: u8 = 1;
+const NAMESPACE: u8 = 2;
+const BOOLEAN: u8 = 17;
+const STRUCT: u8 = 23;
+const EVENT: u8 = 24;
 
 const SOURCE: &str = "\
 #load \"other.jai\";
@@ -25,19 +32,17 @@ shared :: 1;
 main :: () {}
 ";
 
-fn symbols() -> Vec<DocumentSymbol> {
-    let mut session = lean_session();
-    let uri = file_uri("/outline/main.jai");
+fn symbols() -> Vec<Symbol> {
+    let (mut server, main) = Setup::lean().open(SOURCE);
 
-    session.open(uri.clone(), 1, SOURCE.into()).unwrap();
-    session.document_symbols(&uri).unwrap()
+    server.document_symbols(&main)
 }
 
-fn names(list: &[DocumentSymbol]) -> Vec<&str> {
+fn names(list: &[Symbol]) -> Vec<&str> {
     list.iter().map(|s| s.name.as_str()).collect()
 }
 
-fn find<'a>(list: &'a [DocumentSymbol], prefix: &str) -> &'a DocumentSymbol {
+fn find<'a>(list: &'a [Symbol], prefix: &str) -> &'a Symbol {
     list.iter()
         .find(|s| s.name.starts_with(prefix))
         .unwrap_or_else(|| panic!("no {prefix} in {:?}", names(list)))
@@ -47,7 +52,7 @@ fn within(inner: Range, outer: Range) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
 }
 
-fn check_ranges(list: &[DocumentSymbol], parent: Option<Range>) {
+fn check_ranges(list: &[Symbol], parent: Option<Range>) {
     for symbol in list {
         assert!(
             within(symbol.selection_range, symbol.range),
@@ -101,7 +106,7 @@ fn types_hold_their_fields_and_members() {
     let top = symbols();
     let point = find(&top, "Point");
 
-    assert_eq!(point.kind, SymbolKind::Struct);
+    assert_eq!(point.kind, STRUCT);
     assert_eq!(names(&point.children), ["x", "y"]);
     assert_eq!(find(&top, "Mode").children.len(), 2);
 }
@@ -111,7 +116,7 @@ fn an_if_holds_its_branches_and_their_declarations() {
     let top = symbols();
     let branch = find(&top, "#if OS == .MACOS");
 
-    assert_eq!(branch.kind, SymbolKind::Boolean);
+    assert_eq!(branch.kind, BOOLEAN);
     assert_eq!(names(&branch.children), ["on_mac", "#else"]);
     let other = find(&branch.children, "#else");
 
@@ -131,9 +136,9 @@ fn scope_sections_hold_what_they_cover() {
 fn kinds_suit_the_directives() {
     let top = symbols();
 
-    assert_eq!(find(&top, "#load").kind, SymbolKind::File);
-    assert_eq!(find(&top, "#run").kind, SymbolKind::Event);
-    assert_eq!(find(&top, "#scope_file").kind, SymbolKind::Namespace);
+    assert_eq!(find(&top, "#load").kind, FILE);
+    assert_eq!(find(&top, "#run").kind, EVENT);
+    assert_eq!(find(&top, "#scope_file").kind, NAMESPACE);
     assert_eq!(find(&top, "Hook").detail, "#placeholder");
 }
 

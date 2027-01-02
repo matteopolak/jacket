@@ -1,7 +1,8 @@
 //! Code actions, fix-all, import fixes and lint configuration.
-use jai_language_server::{DiagnosticCode, DiagnosticSeverity, JsonSession, Position, Range};
+use jai_language_server::{JsonSession, Position, Range};
+use test_support::lsp::server::{Action, Doc, Setup};
 
-use super::{TWO_LINTS, at_nth, everything, file_uri, notify, opened, request, session, uri};
+use super::{TWO_LINTS, at_nth, everything, notify, opened, request, uri};
 
 pub(super) fn code_actions(
     json: &mut JsonSession,
@@ -161,59 +162,57 @@ fn an_open_jailint_toml_configures_the_lints() {
     assert_eq!(lint_count(&published), 2);
 }
 
-/// The `quickfix` actions at `marker` in `text` (open as `uri()`).
-fn quick_fixes_at(text: &str, marker: &str) -> Vec<jai_language_server::CodeAction> {
-    let mut s = session();
+/// The `quickfix` actions at `cursor` in `text`, and its document.
+fn quick_fixes_at(text: &str, cursor: &str) -> (Doc, Vec<Action>) {
+    let (mut server, main) = Setup::stdlib().open(text);
+    let actions = server
+        .code_actions(&main, cursor)
+        .into_iter()
+        .filter(|a| a.kind.as_deref() == Some("quickfix"))
+        .collect();
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let cursor = at_nth(text, marker, 0, 0);
-
-    s.code_actions(
-        &uri(),
-        Range {
-            start: cursor,
-            end: cursor,
-        },
-    )
-    .unwrap()
-    .into_iter()
-    .filter(|a| a.kind == Some("quickfix"))
-    .collect()
+    (main, actions)
 }
 
-/// The single edit of `action` as (start, new text).
-fn single_edit(action: &jai_language_server::CodeAction) -> (Position, &str) {
-    let (target, edits) = action.edit.as_ref().unwrap();
+/// The single edit of `action`, which must be to `doc`, as (start, new text).
+fn single_edit<'a>(doc: &Doc, action: &'a Action) -> (Position, &'a str) {
+    assert_eq!(
+        action.edits.keys().collect::<Vec<_>>(),
+        [doc.uri()],
+        "{action:?}"
+    );
+    let edits = &action.edits[doc.uri()];
 
-    assert_eq!(target, uri().as_str());
     assert_eq!(edits.len(), 1, "{edits:?}");
     assert_eq!(edits[0].range.start, edits[0].range.end);
-    (edits[0].range.start, edits[0].new_text.as_str())
+    (edits[0].range.start, edits[0].text.as_str())
 }
 
 #[test]
 fn an_unknown_name_offers_the_import_that_declares_it() {
     let text = "// A program.\n\nmain :: () {\n    print(\"hi\\n\");\n}\n";
-    let actions = quick_fixes_at(text, "print");
+    let (main, actions) = quick_fixes_at(text, "print");
 
     assert_eq!(actions.len(), 1, "{actions:?}");
     assert_eq!(actions[0].title, "Add `#import \"Basic\";`");
-    assert!(actions[0].is_preferred);
+    assert!(actions[0].preferred);
     assert_eq!(actions[0].diagnostics.len(), 1);
-    assert_eq!(actions[0].diagnostics[0].code, DiagnosticCode::Check);
+    assert_eq!(actions[0].diagnostics[0].code, "check");
     // Below the leading comment, with a blank line before the code.
     assert_eq!(
-        single_edit(&actions[0]),
-        (at_nth(text, "main", 0, 0), "#import \"Basic\";\n\n")
+        single_edit(&main, &actions[0]),
+        (main.position("main"), "#import \"Basic\";\n\n")
     );
     // Away from the error, nothing.
-    assert!(quick_fixes_at(text, "main").is_empty());
+    let (_, away) = quick_fixes_at(text, "main");
+
+    assert!(away.is_empty(), "{away:?}");
 }
 
 #[test]
 fn an_unknown_extension_name_offers_its_extensions_import() {
     let text = "main :: () {\n    x: Uuid_Error;\n}\n";
-    let actions = quick_fixes_at(text, "Uuid_Error");
+    let (_, actions) = quick_fixes_at(text, "Uuid_Error");
 
     assert_eq!(actions.len(), 1, "{actions:?}");
     assert_eq!(actions[0].title, "Add `#import \"Extensions/Uuid\";`");
@@ -222,33 +221,23 @@ fn an_unknown_extension_name_offers_its_extensions_import() {
 #[test]
 fn an_import_goes_after_the_existing_imports() {
     let text = "#import \"Math\";\n#load \"other.jai\";\n\nmain :: () {\n    print(\"%\\n\", sqrt(2.0));\n}\n";
-    let mut s = session();
-    let other = file_uri("/lsp-test/other.jai");
+    let mut server = Setup::stdlib().start();
 
-    s.open(other, 1, "helper :: () {}\n".into()).unwrap();
-    s.open(uri(), 1, text.into()).unwrap();
-    let cursor = at_nth(text, "print", 0, 0);
-    let actions = s
-        .code_actions(
-            &uri(),
-            Range {
-                start: cursor,
-                end: cursor,
-            },
-        )
-        .unwrap();
+    server.open("other.jai", "helper :: () {}\n");
+    let main = server.open("main.jai", text);
+    let actions = server.code_actions(&main, "print");
 
     assert_eq!(actions.len(), 1, "{actions:?}");
     assert_eq!(
-        single_edit(&actions[0]),
-        (at_nth(text, "#load", 0, 0), "#import \"Basic\";\n")
+        single_edit(&main, &actions[0]),
+        (main.position("#load"), "#import \"Basic\";\n")
     );
 }
 
 #[test]
 fn a_name_several_modules_declare_offers_each_without_preferring_one() {
     let text = "main :: () {\n    x := log(2.0);\n}\n";
-    let actions = quick_fixes_at(text, "log");
+    let (_, actions) = quick_fixes_at(text, "log");
     let titles: Vec<&str> = actions.iter().map(|a| a.title.as_str()).collect();
 
     assert_eq!(
@@ -261,23 +250,26 @@ fn a_name_several_modules_declare_offers_each_without_preferring_one() {
         ],
         "{actions:?}"
     );
-    assert!(actions.iter().all(|a| !a.is_preferred));
+    assert!(actions.iter().all(|a| !a.preferred), "{actions:?}");
 }
 
 #[test]
 fn a_module_used_as_a_namespace_is_imported_under_its_name() {
     let text = "main :: () {\n    x := Math.sqrt(2.0);\n}\n";
-    let actions = quick_fixes_at(text, "Math");
+    let (main, actions) = quick_fixes_at(text, "Math");
 
     // Codex also publicly reexports Math in the reviewed replacement library.
     assert_eq!(actions.len(), 2, "{actions:?}");
     assert_eq!(actions[0].title, "Add `Math :: #import \"Math\";`");
-    assert_eq!(single_edit(&actions[0]).1, "Math :: #import \"Math\";\n\n");
+    assert_eq!(
+        single_edit(&main, &actions[0]).1,
+        "Math :: #import \"Math\";\n\n"
+    );
     assert_eq!(actions[1].title, "Add `#import \"Codex\";`");
-    assert_eq!(single_edit(&actions[1]).1, "#import \"Codex\";\n\n");
+    assert_eq!(single_edit(&main, &actions[1]).1, "#import \"Codex\";\n\n");
 
     for action in &actions {
-        let (start, insertion) = single_edit(action);
+        let (start, insertion) = single_edit(&main, action);
 
         assert_eq!(
             start,
@@ -286,17 +278,11 @@ fn a_module_used_as_a_namespace_is_imported_under_its_name() {
                 character: 0
             }
         );
-        let mut session = session();
-
-        session
-            .open(uri(), 1, format!("{insertion}{text}"))
-            .unwrap();
-        let diagnostics = session.diagnostics(&uri()).unwrap();
+        let (mut server, fixed) = Setup::stdlib().open(&format!("{insertion}{text}"));
+        let diagnostics = server.diagnostics(&fixed);
 
         assert!(
-            !diagnostics
-                .iter()
-                .any(|d| d.severity == DiagnosticSeverity::Error),
+            !diagnostics.iter().any(|d| d.severity == 1),
             "{action:?}: {diagnostics:?}"
         );
     }
@@ -304,32 +290,22 @@ fn a_module_used_as_a_namespace_is_imported_under_its_name() {
 
 #[test]
 fn a_loaded_file_gets_the_import_itself() {
-    let main = "#load \"helper.jai\";\nmain :: () { helper(); }\n";
+    let main_text = "#load \"helper.jai\";\nmain :: () { helper(); }\n";
     let helper_text = "// Helpers.\nhelper :: () {\n    print(\"x\\n\");\n}\n";
-    let helper = file_uri("/lsp-test/helper.jai");
-    let mut s = session();
-
-    s.open(uri(), 1, main.into()).unwrap();
-    s.open(helper.clone(), 1, helper_text.into()).unwrap();
-    let cursor = at_nth(helper_text, "print", 0, 0);
-    let actions = s
-        .code_actions(
-            &helper,
-            Range {
-                start: cursor,
-                end: cursor,
-            },
-        )
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(main_text);
+    let helper = server.open("helper.jai", helper_text);
+    let actions = server.code_actions(&helper, "print");
 
     assert_eq!(actions.len(), 1, "{actions:?}");
-    let (target, edits) = actions[0].edit.as_ref().unwrap();
+    let edits = &actions[0].edits;
 
-    assert_eq!(target, helper.as_str());
-    assert_eq!(edits[0].range.start, at_nth(helper_text, "helper ::", 0, 0));
-    assert_eq!(edits[0].new_text, "#import \"Basic\";\n\n");
+    assert_eq!(edits.keys().collect::<Vec<_>>(), [helper.uri()]);
+    let edit = &edits[helper.uri()][0];
+
+    assert_eq!(edit.range.start, helper.position("helper ::"));
+    assert_eq!(edit.text, "#import \"Basic\";\n\n");
     // The file that loads it has no error of its own to fix.
-    let top_actions = s.code_actions(&uri(), everything(main)).unwrap();
+    let top_actions = server.code_actions_in(&main, everything(main_text), None);
 
     assert!(top_actions.is_empty(), "{top_actions:?}");
 }
@@ -497,20 +473,9 @@ fn strict_lifetime_configuration_is_applied_to_open_documents() {
 #[test]
 fn an_insert_with_a_comment_inside_is_not_offered_to_inline() {
     let text = "main :: () {\n    #insert /* where it came from */ \"a := 1;\";\n    a += 1;\n}\n";
-    let mut s = session();
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let cursor = at_nth(text, "#insert", 0, 1);
-    let actions = s
-        .code_actions(
-            &uri(),
-            Range {
-                start: cursor,
-                end: cursor,
-            },
-        )
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(text);
+    let actions = server.code_actions(&main, "#|insert");
     let titles: Vec<&str> = actions.iter().map(|a| a.title.as_str()).collect();
 
-    assert_eq!(titles, ["Show #insert expansion"]);
+    assert_eq!(titles, ["Show #insert expansion"], "{text}");
 }

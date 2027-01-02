@@ -22,10 +22,12 @@ use crate::tmp::TempDir;
 
 mod answers;
 mod document;
+mod more;
 mod setup;
 
 pub use answers::*;
 pub use document::{Change, Cursor, Doc};
+pub use more::Hint;
 pub use setup::Setup;
 use setup::merge;
 
@@ -61,6 +63,10 @@ pub struct Server {
     pub(super) next_id: i64,
     pub(super) published: BTreeMap<String, Value>,
     pub(super) logs: Vec<String>,
+    /// The answer to `initialize`.
+    pub(super) initialized_with: Value,
+    /// What the server sent unasked.
+    pub(super) messages: Vec<Value>,
     /// Removed with the server.
     pub(super) _project: Option<TempDir>,
 }
@@ -140,6 +146,7 @@ impl Server {
 
         (!result.is_null()).then(|| Hover {
             text: string(&result["contents"]["value"]),
+            kind: string(&result["contents"]["kind"]),
             range: from(&result["range"]),
             place: doc.show(position),
         })
@@ -302,6 +309,77 @@ impl Server {
         array(&result).iter().map(symbol).collect()
     }
 
+    /// The references to what is at `cursor`, without its declaration.
+    #[track_caller]
+    pub fn uses(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
+        let mut params = at(doc, doc.position(cursor));
+
+        params["context"] = json!({ "includeDeclaration": false });
+
+        let result = self.request("textDocument/references", params);
+
+        array(&result).iter().map(location).collect()
+    }
+
+    /// The ranges highlighted in `doc` for what is at `cursor`.
+    #[track_caller]
+    pub fn document_highlights(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Range> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/documentHighlight", at(doc, position));
+
+        array(&result)
+            .iter()
+            .map(|highlight| from(&highlight["range"]))
+            .collect()
+    }
+
+    /// The names of the call hierarchy items at `cursor`.
+    #[track_caller]
+    pub fn call_hierarchy_names(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<String> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/prepareCallHierarchy", at(doc, position));
+
+        array(&result)
+            .iter()
+            .map(|item| string(&item["name"]))
+            .collect()
+    }
+
+    /// The code lenses of `doc`.
+    #[track_caller]
+    pub fn code_lenses(&mut self, doc: &Doc) -> Vec<Lens> {
+        let result = self.request(
+            "textDocument/codeLens",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+
+        array(&result)
+            .iter()
+            .map(|lens| Lens {
+                range: from(&lens["range"]),
+                title: string(&lens["command"]["title"]),
+                command: string(&lens["command"]["command"]),
+                arguments: lens["command"]["arguments"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default(),
+            })
+            .collect()
+    }
+
+    /// The generated text at `cursor`, if a metaprogram made any there.
+    #[track_caller]
+    pub fn expansion(&mut self, doc: &Doc, cursor: impl Cursor) -> Option<Expansion> {
+        let position = doc.position(cursor);
+        let result = self.request("jai/expansion", at(doc, position));
+
+        (!result.is_null()).then(|| Expansion {
+            kind: string(&result["kind"]),
+            uri: string(&result["uri"]),
+            text: string(&result["text"]),
+        })
+    }
+
     /// The references to what is at `cursor`, with its declaration.
     #[track_caller]
     pub fn references(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
@@ -408,6 +486,32 @@ impl Server {
             "textDocument/didClose",
             json!({ "textDocument": { "uri": doc.uri } }),
         );
+    }
+
+    /// Grants or takes away the workspace's trust (`jai/setTrusted`).
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.notify("jai/setTrusted", json!({ "trusted": trusted }));
+    }
+
+    /// The type hierarchy items at `cursor`.
+    #[track_caller]
+    pub fn type_hierarchy(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<TypeItem> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/prepareTypeHierarchy", at(doc, position));
+
+        type_items(&result)
+    }
+
+    /// The types directly above `item`.
+    #[track_caller]
+    pub fn supertypes(&mut self, item: &TypeItem) -> Vec<TypeItem> {
+        type_items(&self.request("typeHierarchy/supertypes", json!({ "item": item.sent })))
+    }
+
+    /// The types directly below `item`.
+    #[track_caller]
+    pub fn subtypes(&mut self, item: &TypeItem) -> Vec<TypeItem> {
+        type_items(&self.request("typeHierarchy/subtypes", json!({ "item": item.sent })))
     }
 
     /// Changes settings while the server runs (`workspace/didChangeConfiguration`).
@@ -605,6 +709,10 @@ impl Server {
                     message.get("error").is_none() && !logged_error,
                     "the server failed: {message}"
                 );
+
+                if message.get("method").is_some() {
+                    self.messages.push(message.clone());
+                }
 
                 if message["method"] == "window/logMessage" {
                     self.logs.push(string(&message["params"]["message"]));

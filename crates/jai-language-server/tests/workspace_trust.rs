@@ -1,8 +1,11 @@
 //! Workspace trust: an untrusted workspace's compile-time code (`#run`, build metaprograms,
 //! computed `#insert`) is never run, everything else keeps working, and granting trust runs
 //! it and brings its results.
+use std::path::Path;
+
 use jai_language_server::{DiagnosticCode, DocumentUri, JsonSession, Limits, Position, Session};
 use serde_json::{Value, json};
+use test_support::lsp::server::{Doc, Expect::*, Server, Setup};
 use test_support::lsp::{at, environment, open_file, project, uri_of};
 
 fn hover_at(s: &Session, uri: &DocumentUri, text: &str, marker: &str) -> String {
@@ -18,6 +21,33 @@ fn check_errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
         .unwrap()
         .into_iter()
         .filter(|d| d.code == DiagnosticCode::Check)
+        .map(|d| d.message)
+        .collect()
+}
+
+/// `setup` over the folder `dir`, by a client that asks for diagnostics.
+fn start(setup: Setup, dir: &Path) -> Server {
+    setup
+        .capabilities(json!({ "textDocument": { "diagnostic": {} } }))
+        .workspace_at(dir)
+        .start()
+}
+
+/// A server over `dir` with `file` of it open.
+fn open_in(dir: &Path, file: &str) -> (Server, Doc) {
+    let mut server = start(Setup::stdlib(), dir);
+    let doc = server.open_disk(file);
+
+    (server, doc)
+}
+
+/// The messages of the type checker's diagnostics of `doc`, without the hint the server adds
+/// where each of their notes points.
+fn checks(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .pull_diagnostics(doc)
+        .into_iter()
+        .filter(|d| d.code == "check" && (d.severity != 4 || d.related.is_empty()))
         .map(|d| d.message)
         .collect()
 }
@@ -80,11 +110,11 @@ fn untrusted_computed_insert_reports_no_unknown_names() {
         #insert CODE;\n\
         main :: () {\n    g := GENERATED;\n    print(\"%\\n\", g);\n}\n";
     let dir = project("insert", &[("main.jai", src)]);
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let (mut server, main) = open_in(&dir, "main.jai");
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
-    s.set_trusted(false);
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    assert_eq!(checks(&mut server, &main), Vec::<String>::new(), "{src}");
+    server.set_trusted(false);
+    assert_eq!(checks(&mut server, &main), Vec::<String>::new(), "{src}");
 }
 
 /// A struct whose alignment is computed by a `#run` has no known layout while compile-time
@@ -111,14 +141,12 @@ fn untrusted_call_on_a_value_of_unknown_type_is_not_ambiguous() {
             ("third/module.jai", third),
         ],
     );
-    let (mut s, uri, text) = open_file(&dir, "main.jai");
+    let (mut server, doc) = open_in(&dir, "main.jai");
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
-    s.set_trusted(false);
-    let made = hover_at(&s, &uri, &text, "made :=");
-
-    assert!(made.contains("made: ?"), "{made}");
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    assert_eq!(checks(&mut server, &doc), Vec::<String>::new());
+    server.set_trusted(false);
+    server.hover(&doc, "made :=").check(&[Has("made: ?")]);
+    assert_eq!(checks(&mut server, &doc), Vec::<String>::new());
 }
 
 const SETUP: &str = "    w := compiler_create_workspace(\"app\");\n    \
@@ -135,32 +163,29 @@ fn untrusted_build_metaprogram_does_not_run_and_the_files_it_names_still_check()
     let uses_built = "#import \"Basic\";\nmain :: () {\n    answer := extra_value + 1;\n    print(\"%\\n\", answer);\n}\n";
     let build = BUILD.replace("{SETUP}", SETUP);
     let dir = project("meta", &[("first.jai", &build), ("main.jai", main)]);
-    let (mut s, uri, text) = open_file(&dir, "main.jai");
+    let (mut server, doc) = open_in(&dir, "main.jai");
 
-    s.set_trusted(false);
+    server.set_trusted(false);
     // The program the metaprogram would build is not built, yet the file has its parse and
     // type errors, hover and definitions.
-    let errors = check_errors(&s, &uri);
+    let errors = checks(&mut server, &doc);
 
-    assert_eq!(errors.len(), 1, "{errors:?}");
-    let count = hover_at(&s, &uri, &text, "count :=");
+    assert_eq!(errors.len(), 1, "{errors:?}\n{main}");
+    server.hover(&doc, "count :=").check(&[Has("count: s64")]);
+    let build_doc = server.open("first.jai", &build);
 
-    assert!(count.contains("count: s64"), "{count}");
-    let build_uri = uri_of(&dir.join("first.jai"));
-
-    s.open(build_uri.clone(), 1, build.clone()).unwrap();
-    assert_eq!(check_errors(&s, &build_uri), Vec::<String>::new());
+    assert_eq!(checks(&mut server, &build_doc), Vec::<String>::new());
 
     // A name only the metaprogram defines is unknown without it, and defined with it.
     let dir = project(
         "meta-built",
         &[("first.jai", &build), ("main.jai", uses_built)],
     );
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let (mut server, doc) = open_in(&dir, "main.jai");
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
-    s.set_trusted(false);
-    let errors = check_errors(&s, &uri);
+    assert_eq!(checks(&mut server, &doc), Vec::<String>::new());
+    server.set_trusted(false);
+    let errors = checks(&mut server, &doc);
 
     assert!(
         errors.iter().any(|e| e.contains("extra_value")),
@@ -170,8 +195,8 @@ fn untrusted_build_metaprogram_does_not_run_and_the_files_it_names_still_check()
         errors.iter().all(|e| e.starts_with("unknown identifier")),
         "{errors:?}"
     );
-    s.set_trusted(true);
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    server.set_trusted(true);
+    assert_eq!(checks(&mut server, &doc), Vec::<String>::new());
 }
 
 fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
@@ -280,13 +305,13 @@ fn import_errors(dir_name: &str, trusted: bool) -> Vec<String> {
             ("computed/Computed.jai", "computed_value :: 2;\n"),
         ],
     );
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let (mut server, doc) = open_in(&dir, "main.jai");
 
-    s.set_trusted(trusted);
-    s.diagnostics(&uri)
-        .unwrap()
+    server.set_trusted(trusted);
+    server
+        .pull_diagnostics(&doc)
         .into_iter()
-        .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .map(|d| d.message)
         .collect()
 }
@@ -315,15 +340,14 @@ const LINEAR_FIELD: &str = "#import \"Extensions/Linear\";\n\
 #[test]
 fn untrusted_workspace_lays_out_the_shipped_stdlib_types() {
     let dir = project("linear-layout", &[("main.jai", LINEAR_FIELD)]);
-    let (mut s, uri, text) = open_file(&dir, "main.jai");
+    let (mut server, doc) = open_in(&dir, "main.jai");
 
-    s.set_trusted(false);
+    server.set_trusted(false);
     // The alignment of a `Vec2` comes from a `#run` in the shipped module, which is not the
     // workspace's code: it runs, so the local keeps its type.
-    let held = hover_at(&s, &uri, &text, "held;");
-
-    assert!(held.contains("Holder"), "{held}");
-    assert!(!held.contains('?'), "{held}");
+    server
+        .hover(&doc, "held;")
+        .check(&[Has("Holder"), Lacks("?")]);
 }
 
 #[test]
@@ -334,13 +358,11 @@ fn untrusted_workspace_does_not_run_its_own_code_through_the_stdlib() {
         ANSWER :: #run apply(mark);\n\
         main :: () {\n    local := ANSWER;\n    local;\n}\n";
     let dir = project("trust-callback", &[("main.jai", src)]);
-    let (mut s, uri, text) = open_file(&dir, "main.jai");
+    let (mut server, doc) = open_in(&dir, "main.jai");
 
-    s.set_trusted(false);
-    assert!(
-        !hover_at(&s, &uri, &text, "local;").contains(": 8"),
-        "workspace code ran"
-    );
+    server.set_trusted(false);
+    // Workspace code did not run.
+    server.hover(&doc, "local;").check(&[Lacks(": 8")]);
 }
 
 /// A `#run` in a library file that calls a procedure of the workspace, passed to it as a
@@ -376,13 +398,11 @@ fn library_run_reaches(trusted: bool) -> Vec<String> {
         options.preload_stdlib = Some(root.clone());
         options
     });
-    let mut s = jai_language_server::Session::new(Limits::default(), environment);
+    let mut server = start(Setup::environment(environment), work.path());
+    let doc = server.open_disk("main.jai");
 
-    s.set_workspace_folders(vec![work.path().to_path_buf()]);
-    let (uri, _) = test_support::lsp::open_from_disk(&mut s, work.path(), "main.jai");
-
-    s.set_trusted(trusted);
-    check_errors(&s, &uri)
+    server.set_trusted(trusted);
+    checks(&mut server, &doc)
 }
 
 #[test]

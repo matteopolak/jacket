@@ -3,27 +3,33 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use jai_language_server::{CompletionItem, CompletionList, JsonSession, Limits, Position, Session};
+use jai_language_server::{Limits, Position, Session};
 use jaic::shared::Lock;
-use serde_json::{Value, json};
+use jaic::target::TargetOs;
+use serde_json::json;
+use test_support::lsp::server::{Completion, Doc, FileChange, Item, Server, Setup};
 use test_support::lsp::{end_of, environment_at, modules_environment, project, uri_of};
 
-fn session() -> Session {
-    Session::new(
-        Limits::default(),
-        modules_environment(Some(jaic::target::TargetOs::Linux)),
-    )
+/// A server with a `modules` directory beside the main file.
+fn setup() -> Setup {
+    Setup::modules(TargetOs::Linux)
 }
 
-/// Completion at the end of `marker` in `text`, opened as `path`.
-fn complete_at(s: &mut Session, path: &Path, text: &str, marker: &str) -> CompletionList {
-    let uri = uri_of(path);
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    s.completion(&uri, end_of(text, marker)).unwrap()
+/// `path`, which need not exist on disk, opened with `text`.
+fn open(server: &mut Server, path: &Path, text: &str) -> Doc {
+    server.open(path.to_str().expect("a UTF-8 path"), text)
 }
 
-fn auto<'a>(list: &'a CompletionList, label: &str) -> Vec<&'a CompletionItem> {
+/// Completion at `cursor` in `text`, opened as `path`.
+#[track_caller]
+fn complete_at(server: &mut Server, path: &Path, text: &str, cursor: &str) -> (Doc, Completion) {
+    let doc = open(server, path, text);
+    let list = server.completion(&doc, cursor);
+
+    (doc, list)
+}
+
+fn auto<'a>(list: &'a Completion, label: &str) -> Vec<&'a Item> {
     list.items
         .iter()
         .filter(|i| i.label == label && !i.additional_edits.is_empty())
@@ -48,8 +54,13 @@ fn public_alias_documentation_resolves_loaded_overloads_and_private_qualifiers()
             ),
         ],
     );
-    let mut s = session();
-    let list = complete_at(&mut s, &dir.join("main.jai"), "main :: () { meas }", "meas");
+    let mut server = setup().start();
+    let (_, list) = complete_at(
+        &mut server,
+        &dir.join("main.jai"),
+        "main :: () { meas }",
+        "meas|",
+    );
     let candidates = auto(&list, "measure");
     let facade = candidates
         .iter()
@@ -61,7 +72,7 @@ fn public_alias_documentation_resolves_loaded_overloads_and_private_qualifiers()
     assert!(doc.contains("measure :: (text:string) -> int"), "{doc}");
     assert!(
         facade.additional_edits[0]
-            .new_text
+            .text
             .contains("#import \"Facade\";")
     );
 }
@@ -88,9 +99,14 @@ fn alias_documentation_renames_headers_without_leaking_private_names_or_looping(
         ("broken", "broken :: Impl.hidden", "value:u8"),
         ("cycle", "cycle :: again", "value:u8"),
     ] {
-        let mut s = session();
+        let mut server = setup().start();
         let text = format!("main :: () {{ {prefix} }}");
-        let list = complete_at(&mut s, &dir.join("main.jai"), &text, prefix);
+        let (_, list) = complete_at(
+            &mut server,
+            &dir.join("main.jai"),
+            &text,
+            &format!("{prefix}|"),
+        );
         let candidates = auto(&list, prefix);
         let item = candidates
             .iter()
@@ -115,12 +131,12 @@ fn unloaded_project_file_alias_keeps_its_own_declaration_environment() {
             ),
         ],
     );
-    let mut s = session();
-    let list = complete_at(
-        &mut s,
+    let mut server = setup().start();
+    let (_, list) = complete_at(
+        &mut server,
         &dir.join("main.jai"),
         "main :: () { public_c }",
-        "public_c",
+        "public_c|",
     );
     let item = auto(&list, "public_call")[0];
     let doc = item.documentation.as_deref().unwrap();
@@ -131,16 +147,21 @@ fn unloaded_project_file_alias_keeps_its_own_declaration_environment() {
     );
     assert!(
         item.additional_edits[0]
-            .new_text
+            .text
             .contains("#load \"utility.jai\";")
     );
 }
 
 #[test]
 fn offers_stdlib_names_with_the_import() {
-    let mut s = session();
+    let mut server = setup().start();
     let text = "main :: () {\n    prin\n}\n";
-    let list = complete_at(&mut s, Path::new("/auto-import/a/main.jai"), text, "prin");
+    let (_, list) = complete_at(
+        &mut server,
+        Path::new("/auto-import/a/main.jai"),
+        text,
+        "prin|",
+    );
     let print = auto(&list, "print");
 
     assert_eq!(print.len(), 1, "{:#?}", list.items);
@@ -158,7 +179,7 @@ fn offers_stdlib_names_with_the_import() {
     );
     let edit = &print.additional_edits[0];
 
-    assert_eq!(edit.new_text, "#import \"Basic\";\n\n");
+    assert_eq!(edit.text, "#import \"Basic\";\n\n");
     assert_eq!(
         edit.range.start,
         Position {
@@ -190,14 +211,20 @@ fn facade_aliases_show_underlying_overloads_without_exporting_helpers() {
             ),
         ],
     );
-    let mut s = session();
-    let list = complete_at(&mut s, &dir.join("main.jai"), "main :: () { emi }", "emi");
+    let mut server = setup().start();
+    let (_, list) = complete_at(
+        &mut server,
+        &dir.join("main.jai"),
+        "main :: () { emi }",
+        "emi|",
+    );
     let items = auto(&list, "emit");
 
     assert_eq!(items.len(), 1);
     let item = items[0];
 
-    assert_eq!(item.kind, jai_language_server::CompletionKind::Function);
+    // `CompletionItemKind.Function`.
+    assert_eq!(item.kind, 3);
     let doc = item.documentation.as_deref().unwrap();
 
     assert!(doc.contains("emit :: (number: s64)"), "{doc}");
@@ -227,8 +254,13 @@ fn facade_metadata_alias_cycles_terminate_and_chains_keep_the_public_name() {
             ),
         ],
     );
-    let mut s = session();
-    let list = complete_at(&mut s, &dir.join("main.jai"), "main :: () { emi }", "emi");
+    let mut server = setup().start();
+    let (_, list) = complete_at(
+        &mut server,
+        &dir.join("main.jai"),
+        "main :: () { emi }",
+        "emi|",
+    );
     let items = auto(&list, "emit");
 
     assert_eq!(items.len(), 1);
@@ -240,10 +272,7 @@ fn facade_metadata_alias_cycles_terminate_and_chains_keep_the_public_name() {
             .contains("emit :: (value: s64)")
     );
     assert_eq!(auto(&list, "emit_cycle").len(), 1);
-    assert_eq!(
-        auto(&list, "relay"),
-        [] as [&jai_language_server::CompletionItem; 0]
-    );
+    assert!(auto(&list, "relay").is_empty(), "{list:?}");
 }
 
 #[test]
@@ -266,12 +295,12 @@ fn alias_cycles_repeated_across_many_files_resolve_in_linear_time() {
         .map(|(path, text)| (path.as_str(), text.as_str()))
         .collect();
     let dir = project("many-cycles", &files);
-    let mut s = session();
-    let list = complete_at(
-        &mut s,
+    let mut server = setup().start();
+    let (_, list) = complete_at(
+        &mut server,
         &dir.join("main.jai"),
         "main :: () { many_ }",
-        "many_",
+        "many_|",
     );
 
     assert_eq!(auto(&list, "many_first").len(), 1);
@@ -279,13 +308,13 @@ fn alias_cycles_repeated_across_many_files_resolve_in_linear_time() {
 
 #[test]
 fn import_goes_after_the_existing_imports() {
-    let mut s = session();
+    let mut server = setup().start();
     let text = "// A program.\n#import \"Math\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n\nmain :: () {\n    x := sqrt(2.0);\n    prin\n}\n";
-    let list = complete_at(
-        &mut s,
+    let (_, list) = complete_at(
+        &mut server,
         Path::new("/auto-import/b/main.jai"),
         text,
-        "    prin",
+        "    prin|",
     );
     let edit = &auto(&list, "print")[0].additional_edits[0];
 
@@ -297,18 +326,18 @@ fn import_goes_after_the_existing_imports() {
             character: 0
         }
     );
-    assert_eq!(edit.new_text, "#import \"Basic\";\n");
+    assert_eq!(edit.text, "#import \"Basic\";\n");
 }
 
 #[test]
 fn leaves_out_imported_modules_and_visible_names() {
-    let mut s = session();
+    let mut server = setup().start();
     let text = "#import \"Basic\";\nM :: #import \"Math\";\n\nmain :: () {\n    prin\n    M.sqrt(2.0);\n    sqr\n}\n";
-    let list = complete_at(
-        &mut s,
+    let (doc, list) = complete_at(
+        &mut server,
         Path::new("/auto-import/c/main.jai"),
         text,
-        "    prin",
+        "    prin|",
     );
 
     assert!(auto(&list, "print").is_empty(), "print is visible");
@@ -318,8 +347,7 @@ fn leaves_out_imported_modules_and_visible_names() {
             .iter()
             .all(|i| i.label_description.as_deref() != Some("Basic"))
     );
-    let uri = uri_of(Path::new("/auto-import/c/main.jai"));
-    let list = s.completion(&uri, end_of(text, "    sqr")).unwrap();
+    let list = server.completion(&doc, "    sqr|");
 
     // Math is imported under a name: not offered again.
     assert!(
@@ -333,13 +361,13 @@ fn leaves_out_imported_modules_and_visible_names() {
 
 #[test]
 fn ranks_after_names_in_scope_and_common_modules_first() {
-    let mut s = session();
+    let mut server = setup().start();
     let text = "logarithm_table :: 1;\nmain :: () {\n    log\n}\n";
-    let list = complete_at(
-        &mut s,
+    let (_, list) = complete_at(
+        &mut server,
         Path::new("/auto-import/d/main.jai"),
         text,
-        "    log",
+        "    log|",
     );
     let local = list
         .items
@@ -370,17 +398,21 @@ fn ranks_after_names_in_scope_and_common_modules_first() {
 
 #[test]
 fn needs_two_characters_and_caps_the_list() {
-    let mut s = session();
+    let mut server = setup().start();
     let text = "main :: () {\n    p\n    ge\n}\n";
-    let list = complete_at(&mut s, Path::new("/auto-import/e/main.jai"), text, "    p");
+    let (doc, list) = complete_at(
+        &mut server,
+        Path::new("/auto-import/e/main.jai"),
+        text,
+        "    p|\n",
+    );
 
     assert!(list.items.iter().all(|i| i.additional_edits.is_empty()));
     assert!(
         list.is_incomplete,
         "the client must ask again as the word grows"
     );
-    let uri = uri_of(Path::new("/auto-import/e/main.jai"));
-    let list = s.completion(&uri, end_of(text, "    ge")).unwrap();
+    let list = server.completion(&doc, "    ge|");
     let count = list
         .items
         .iter()
@@ -395,18 +427,12 @@ fn needs_two_characters_and_caps_the_list() {
 fn only_modules_for_the_target_os() {
     let text = "main :: () {\n    GetModuleHandl\n}\n";
     let path = Path::new("/auto-import/f/main.jai");
-    let mut linux = session();
-    let list = complete_at(&mut linux, path, text, "GetModuleHandl");
+    let mut linux = setup().start();
+    let (_, list) = complete_at(&mut linux, path, text, "GetModuleHandl|");
 
-    assert_eq!(
-        auto(&list, "GetModuleHandleW"),
-        [] as [&jai_language_server::CompletionItem; 0]
-    );
-    let mut windows = Session::new(
-        Limits::default(),
-        modules_environment(Some(jaic::target::TargetOs::Windows)),
-    );
-    let list = complete_at(&mut windows, path, text, "GetModuleHandl");
+    assert!(auto(&list, "GetModuleHandleW").is_empty(), "{list:?}");
+    let mut windows = Setup::modules(TargetOs::Windows).start();
+    let (_, list) = complete_at(&mut windows, path, text, "GetModuleHandl|");
 
     assert_eq!(
         auto(&list, "GetModuleHandleW")[0]
@@ -418,11 +444,14 @@ fn only_modules_for_the_target_os() {
 
 #[test]
 fn the_setting_turns_it_off() {
-    let mut s = session();
-
-    s.set_auto_import(false);
+    let mut server = setup().without_auto_import().start();
     let text = "main :: () {\n    prin\n}\n";
-    let list = complete_at(&mut s, Path::new("/auto-import/g/main.jai"), text, "prin");
+    let (_, list) = complete_at(
+        &mut server,
+        Path::new("/auto-import/g/main.jai"),
+        text,
+        "prin|",
+    );
 
     assert!(list.items.iter().all(|i| i.additional_edits.is_empty()));
 }
@@ -441,12 +470,11 @@ fn a_module_another_file_names_for_itself_is_offered() {
             ),
         ],
     );
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
     let main = dir.join("main.jai");
     let text = "#load \"loaded.jai\";\n\nmain :: () {\n    greet\n    part_w\n    wave_w\n}\n";
-    let list = complete_at(&mut s, &main, text, "    greet");
+    let (doc, list) = complete_at(&mut server, &main, text, "    greet|");
 
     assert_eq!(
         sources_of(&list, "greet_world"),
@@ -454,8 +482,8 @@ fn a_module_another_file_names_for_itself_is_offered() {
     );
 
     // A bare import is the whole program's, wherever it is.
-    for (typed, name) in [("    part_w", "part_world"), ("    wave_w", "wave_world")] {
-        let list = s.completion(&uri_of(&main), end_of(text, typed)).unwrap();
+    for (typed, name) in [("    part_w|", "part_world"), ("    wave_w|", "wave_world")] {
+        let list = server.completion(&doc, typed);
 
         assert!(auto(&list, name).is_empty());
         assert!(list.items.iter().any(|i| i.label == name));
@@ -480,19 +508,15 @@ fn user_module_and_project_files() {
             ("tool.jai", "main :: () {}\ntool_only :: () {}\n"),
         ],
     );
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
     let main = dir.join("main.jai");
     let text = "#import \"Basic\";\n#load \"loaded.jai\";\n\nmain :: () {\n    greet\n    shout\n    tool_o\n}\n";
-    let list = complete_at(&mut s, &main, text, "    greet");
+    let (doc, list) = complete_at(&mut server, &main, text, "    greet|");
     let greet = &auto(&list, "greet_world")[0];
 
     assert_eq!(greet.label_description.as_deref(), Some("Greeting"));
-    assert_eq!(
-        greet.additional_edits[0].new_text,
-        "#import \"Greeting\";\n"
-    );
+    assert_eq!(greet.additional_edits[0].text, "#import \"Greeting\";\n");
     assert!(
         greet
             .documentation
@@ -501,8 +525,7 @@ fn user_module_and_project_files() {
             .contains("Says hello.")
     );
     assert!(list.items.iter().all(|i| i.label != "greet_secret"));
-    let uri = uri_of(&main);
-    let list = s.completion(&uri, end_of(text, "    shout")).unwrap();
+    let list = server.completion(&doc, "    shout|");
     let shout = &auto(&list, "shout_text")[0];
 
     assert_eq!(shout.label_description.as_deref(), Some("util/strings.jai"));
@@ -516,23 +539,20 @@ fn user_module_and_project_files() {
             character: 0
         }
     );
-    assert_eq!(edit.new_text, "#load \"util/strings.jai\";\n");
+    assert_eq!(edit.text, "#load \"util/strings.jai\";\n");
     // A file with its own `main` is another program.
-    let list = s.completion(&uri, end_of(text, "    tool_o")).unwrap();
+    let list = server.completion(&doc, "    tool_o|");
 
     assert!(list.items.iter().all(|i| i.label != "tool_only"));
 }
 
-/// A session whose stdlib is `stdlib`.
-fn session_with_stdlib(stdlib: PathBuf) -> Session {
-    Session::new(
-        Limits::default(),
-        environment_at(stdlib, Some(jaic::target::TargetOs::Linux)),
-    )
+/// A server whose stdlib is `stdlib`.
+fn setup_with_stdlib(stdlib: PathBuf) -> Setup {
+    Setup::environment(environment_at(stdlib, Some(TargetOs::Linux)))
 }
 
 /// Auto-import items for `name`: (where from, the edit).
-fn sources_of(list: &CompletionList, name: &str) -> Vec<(String, String)> {
+fn sources_of(list: &Completion, name: &str) -> Vec<(String, String)> {
     let mut found: Vec<_> = list
         .items
         .iter()
@@ -542,7 +562,7 @@ fn sources_of(list: &CompletionList, name: &str) -> Vec<(String, String)> {
                 i.label_description.clone().unwrap_or_default(),
                 i.additional_edits
                     .first()
-                    .map_or_default(|e| e.new_text.clone()),
+                    .map_or_default(|e| e.text.clone()),
             )
         })
         .collect();
@@ -567,12 +587,12 @@ fn a_workspace_holding_the_stdlib_offers_it_by_module() {
             ("tools/helpers.jai", "print_helper :: () {}\n"),
         ],
     );
-    let mut s = session_with_stdlib(dir.join("stdlib"));
-
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
+    let mut server = setup_with_stdlib(dir.join("stdlib"))
+        .workspace_at(&dir)
+        .start();
     let text = "main :: () {\n    prin\n}\n";
     // A loose file of the stdlib imports the module, and loads no stdlib file.
-    let list = complete_at(&mut s, &dir.join("stdlib/zz.jai"), text, "prin");
+    let (_, list) = complete_at(&mut server, &dir.join("stdlib/zz.jai"), text, "prin|");
 
     assert_eq!(
         sources_of(&list, "print"),
@@ -588,7 +608,12 @@ fn a_workspace_holding_the_stdlib_offers_it_by_module() {
     );
     // A file of the module sees what the module loads without an edit, and its unloaded sibling
     // by `#load`.
-    let list = complete_at(&mut s, &dir.join("stdlib/Basic/part.jai"), text, "prin");
+    let (_, list) = complete_at(
+        &mut server,
+        &dir.join("stdlib/Basic/part.jai"),
+        text,
+        "prin|",
+    );
 
     assert_eq!(
         sources_of(&list, "print_scalar"),
@@ -603,7 +628,7 @@ fn a_workspace_holding_the_stdlib_offers_it_by_module() {
         [] as [(std::string::String, std::string::String); 0]
     );
     // Outside the stdlib, the workspace's files by `#load` and the stdlib by module.
-    let list = complete_at(&mut s, &dir.join("tools/main.jai"), text, "prin");
+    let (_, list) = complete_at(&mut server, &dir.join("tools/main.jai"), text, "prin|");
 
     assert_eq!(
         sources_of(&list, "print"),
@@ -614,11 +639,11 @@ fn a_workspace_holding_the_stdlib_offers_it_by_module() {
         [("helpers.jai".into(), "#load \"helpers.jai\";\n\n".into())]
     );
     // Outside the workspace, only the module.
-    let list = complete_at(
-        &mut s,
+    let (_, list) = complete_at(
+        &mut server,
         Path::new("/auto-import/outside/main.jai"),
         text,
-        "prin",
+        "prin|",
     );
 
     assert_eq!(
@@ -645,27 +670,26 @@ fn sessions_share_the_stdlib_index_until_a_buffer_or_the_disk_changes_it() {
     let main = dir.join("work/main.jai");
     let basic = || [("Basic".to_string(), "#import \"Basic\";\n\n".to_string())];
     let none: [(String, String); 0] = [];
-    let mut first = session_with_stdlib(dir.join("stdlib"));
-    let list = complete_at(&mut first, &main, text, "prin");
+    let start = || setup_with_stdlib(dir.join("stdlib")).start();
+    let mut first = start();
+    let (_, list) = complete_at(&mut first, &main, text, "prin|");
 
     assert_eq!(sources_of(&list, "print_scalar"), basic());
     // Another session with the stdlib file open reads the buffer, not what the first one read.
-    let mut editing = session_with_stdlib(dir.join("stdlib"));
+    let mut editing = start();
 
-    editing
-        .open(
-            uri_of(&dir.join("stdlib/Basic/scalar.jai")),
-            1,
-            "print_edited :: () {}\n".into(),
-        )
-        .unwrap();
-    let list = complete_at(&mut editing, &main, text, "prin");
+    open(
+        &mut editing,
+        &dir.join("stdlib/Basic/scalar.jai"),
+        "print_edited :: () {}\n",
+    );
+    let (_, list) = complete_at(&mut editing, &main, text, "prin|");
 
     assert_eq!(sources_of(&list, "print_edited"), basic());
     assert_eq!(sources_of(&list, "print_scalar"), none);
     // The buffer is that session's own: a new one still sees the disk.
-    let mut fresh = session_with_stdlib(dir.join("stdlib"));
-    let list = complete_at(&mut fresh, &main, text, "prin");
+    let mut fresh = start();
+    let (_, list) = complete_at(&mut fresh, &main, text, "prin|");
 
     assert_eq!(sources_of(&list, "print_scalar"), basic());
     assert_eq!(sources_of(&list, "print_edited"), none);
@@ -675,8 +699,8 @@ fn sessions_share_the_stdlib_index_until_a_buffer_or_the_disk_changes_it() {
         "print_changed_on_disk :: () {}\n",
     )
     .unwrap();
-    let mut after = session_with_stdlib(dir.join("stdlib"));
-    let list = complete_at(&mut after, &main, text, "prin");
+    let mut after = start();
+    let (_, list) = complete_at(&mut after, &main, text, "prin|");
 
     assert_eq!(sources_of(&list, "print_changed_on_disk"), basic());
     assert_eq!(sources_of(&list, "print_scalar"), none);
@@ -699,20 +723,16 @@ fn names_of_files_the_program_already_loads_need_no_edit() {
             ("extra/c.jai", "from_c :: () {}\n"),
         ],
     );
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
     let text = "use_them :: () {\n    from_\n}\n";
-    let list = complete_at(&mut s, &dir.join("src/b.jai"), text, "from_");
+    let (_, list) = complete_at(&mut server, &dir.join("src/b.jai"), text, "from_|");
     let a = list.items.iter().find(|i| i.label == "from_a").unwrap();
 
-    assert_eq!(a.additional_edits, [] as [jai_language_server::TextEdit; 0]);
+    assert_eq!(a.additional_edits, []);
     let c = &auto(&list, "from_c")[0];
 
-    assert_eq!(
-        c.additional_edits[0].new_text,
-        "#load \"../extra/c.jai\";\n\n"
-    );
+    assert_eq!(c.additional_edits[0].text, "#load \"../extra/c.jai\";\n\n");
 }
 
 #[test]
@@ -732,27 +752,23 @@ fn jacket_toml_names_the_entry_and_import_path() {
             ("main.jai", "root_thing :: 2;\n"),
         ],
     );
-    let mut s = session();
+    let mut server = setup().start();
     let text = "f :: () {\n    widget_c\n    other_t\n    root_t\n}\n";
     let path = dir.join("app/part.jai");
-    let list = complete_at(&mut s, &path, text, "widget_c");
+    let (doc, list) = complete_at(&mut server, &path, text, "widget_c|");
     let widget = &auto(&list, "widget_count")[0];
 
-    assert_eq!(
-        widget.additional_edits[0].new_text,
-        "#import \"Widgets\";\n\n"
-    );
-    let uri = uri_of(&path);
-    let list = s.completion(&uri, end_of(text, "other_t")).unwrap();
+    assert_eq!(widget.additional_edits[0].text, "#import \"Widgets\";\n\n");
+    let list = server.completion(&doc, "other_t|");
 
     assert_eq!(
-        auto(&list, "other_thing")[0].additional_edits[0].new_text,
+        auto(&list, "other_thing")[0].additional_edits[0].text,
         "#load \"other.jai\";\n\n"
     );
-    let list = s.completion(&uri, end_of(text, "root_t")).unwrap();
+    let list = server.completion(&doc, "root_t|");
 
     assert_eq!(
-        auto(&list, "root_thing")[0].additional_edits[0].new_text,
+        auto(&list, "root_thing")[0].additional_edits[0].text,
         "#load \"../main.jai\";\n\n"
     );
 }
@@ -760,101 +776,56 @@ fn jacket_toml_names_the_entry_and_import_path() {
 #[test]
 fn files_changed_on_disk_are_read_again() {
     let dir = project("watch", &[("main.jai", "main :: () {}\n")]);
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
     let text = "#load \"helpers.jai\";\nmain :: () {\n    fresh_\n}\n";
     let main = dir.join("main.jai");
-    let list = complete_at(&mut s, &main, text, "fresh_");
+    let (doc, list) = complete_at(&mut server, &main, text, "fresh_|");
 
     assert!(list.items.iter().all(|i| i.label != "fresh_name"));
     std::fs::write(dir.join("helpers.jai"), "fresh_name :: 1;\n").unwrap();
-    s.file_changed(&dir.join("helpers.jai"), true);
-    let list = s
-        .completion(&uri_of(&main), end_of(text, "fresh_"))
-        .unwrap();
+    server.file_changed("helpers.jai", FileChange::Created);
+    let list = server.completion(&doc, "fresh_|");
     let fresh = list.items.iter().find(|i| i.label == "fresh_name").unwrap();
 
     assert!(fresh.additional_edits.is_empty(), "main.jai loads it");
 }
 
-fn request(session: &mut JsonSession, id: i64, method: &str, params: Value) -> Value {
-    let message = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-    let out = session.handle_json(&message.to_string()).unwrap();
-
-    out.iter()
-        .map(|m| serde_json::from_str::<Value>(m).unwrap())
-        .find(|m| m["id"] == json!(id))
-        .unwrap()
-}
-
-fn notify(session: &mut JsonSession, method: &str, params: Value) {
-    let message = json!({ "jsonrpc": "2.0", "method": method, "params": params });
-
-    session.handle_json(&message.to_string()).unwrap();
-}
-
 #[test]
 fn json_protocol_and_settings() {
-    let mut s = JsonSession::new(
-        Limits::default(),
-        modules_environment(Some(jaic::target::TargetOs::Linux)),
+    let mut server = setup()
+        .settings(json!({ "completion": { "autoImport": true } }))
+        .start();
+    let (doc, list) = complete_at(
+        &mut server,
+        Path::new("/auto-import/json/main.jai"),
+        "main :: () {\n    prin\n}\n",
+        "    prin|",
     );
-
-    request(
-        &mut s,
-        1,
-        "initialize",
-        json!({ "initializationOptions": { "completion": { "autoImport": true } } }),
-    );
-    notify(&mut s, "initialized", json!({}));
-    let uri = "file:///auto-import/json/main.jai";
-
-    notify(
-        &mut s,
-        "textDocument/didOpen",
-        json!({ "textDocument": { "uri": uri, "languageId": "jai", "version": 1, "text": "main :: () {\n    prin\n}\n" } }),
-    );
-    let complete = |s: &mut JsonSession, id| {
-        request(
-            s,
-            id,
-            "textDocument/completion",
-            json!({ "textDocument": { "uri": uri }, "position": { "line": 1, "character": 8 } }),
-        )
-    };
-    let result = complete(&mut s, 2);
-    let print = result["result"]["items"]
-        .as_array()
-        .unwrap()
+    let print = list
+        .items
         .iter()
-        .find(|i| i["label"] == "print" && i["additionalTextEdits"].is_array())
-        .unwrap()
-        .clone();
+        .find(|i| i.label == "print" && i.sent()["additionalTextEdits"].is_array())
+        .unwrap();
 
-    assert_eq!(print["labelDetails"]["description"], "Basic");
+    assert_eq!(print.label_description.as_deref(), Some("Basic"));
+    assert_eq!(print.additional_edits[0].text, "#import \"Basic\";\n\n");
     assert_eq!(
-        print["additionalTextEdits"][0]["newText"],
-        "#import \"Basic\";\n\n"
+        print.additional_edits[0].range.start,
+        Position {
+            line: 0,
+            character: 0
+        }
     );
-    assert_eq!(
-        print["additionalTextEdits"][0]["range"]["start"],
-        json!({ "line": 0, "character": 0 })
-    );
-    assert!(print["sortText"].as_str().unwrap().starts_with('~'));
-    notify(
-        &mut s,
-        "workspace/didChangeConfiguration",
-        json!({ "settings": { "jai": { "completion": { "autoImport": false } } } }),
-    );
-    let result = complete(&mut s, 3);
+    assert!(print.sort_text.as_deref().unwrap().starts_with('~'));
+    server.configure(json!({ "completion": { "autoImport": false } }));
+    let list = server.completion(&doc, "    prin|");
 
     assert!(
-        result["result"]["items"]
-            .as_array()
-            .unwrap()
+        list.items
             .iter()
-            .all(|i| i.get("additionalTextEdits").is_none())
+            .all(|i| i.sent().get("additionalTextEdits").is_none()),
+        "{list:?}"
     );
 }
 
@@ -870,20 +841,18 @@ fn workspace_symbols_include_project_files_that_are_not_open() {
             ("util/notes.jai", "Circle_Note :: 1;\n"),
         ],
     );
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    s.open(uri_of(&dir.join("main.jai")), 1, main.into())
-        .unwrap();
-    let names = |s: &Session, query: &str| -> Vec<(String, String, u32)> {
-        let mut found: Vec<_> = s
+    server.open("main.jai", main);
+    let names = |server: &mut Server, query: &str| -> Vec<(String, String, u32)> {
+        let mut found: Vec<_> = server
             .workspace_symbols(query)
             .into_iter()
-            .map(|x| {
+            .map(|(name, location)| {
                 (
-                    x.name,
-                    x.location.uri.rsplit('/').next().unwrap().to_string(),
-                    x.location.range.start.line,
+                    name,
+                    location.uri.rsplit('/').next().unwrap().to_string(),
+                    location.range.start.line,
                 )
             })
             .collect();
@@ -893,7 +862,7 @@ fn workspace_symbols_include_project_files_that_are_not_open() {
     };
 
     assert_eq!(
-        names(&s, "CIRCLE"),
+        names(&mut server, "CIRCLE"),
         [
             ("Circle".into(), "shapes.jai".into(), 0),
             ("Circle_Note".into(), "notes.jai".into(), 0),
@@ -902,21 +871,17 @@ fn workspace_symbols_include_project_files_that_are_not_open() {
         ]
     );
     // Open documents are not listed twice, and the limit holds.
-    s.open(uri_of(&dir.join("util/shapes.jai")), 1, shapes.into())
-        .unwrap();
-    assert_eq!(names(&s, "circle").len(), 4);
-    let mut small = Session::new(
-        Limits {
+    server.open("util/shapes.jai", shapes);
+    assert_eq!(names(&mut server, "circle").len(), 4);
+    let mut small = setup()
+        .limits(Limits {
             symbols: 2,
             ..Limits::default()
-        },
-        modules_environment(Some(jaic::target::TargetOs::Linux)),
-    );
+        })
+        .workspace_at(&dir)
+        .start();
 
-    small.set_workspace_folders(vec![dir.to_path_buf()]);
-    small
-        .open(uri_of(&dir.join("main.jai")), 1, main.into())
-        .unwrap();
+    small.open("main.jai", main);
     assert_eq!(small.workspace_symbols("circle").len(), 2);
 }
 
@@ -935,48 +900,34 @@ fn filesystem_aliases_keep_relative_loads_and_refresh_missing_files() {
     let _ = std::fs::remove_file(&alias);
 
     std::os::unix::fs::symlink(&dir, &alias).unwrap();
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
     let text =
         "#load \"loaded.jai\"; #load \"new.jai\"; main :: () { loaded_n; extra_n; fresh_n; }";
     let main = alias.join("main.jai");
-    let list = complete_at(&mut s, &main, text, "loaded_n");
+    let (doc, list) = complete_at(&mut server, &main, text, "loaded_n|");
 
-    assert_eq!(
-        list.items
-            .iter()
-            .find(|i| i.label == "loaded_name")
-            .unwrap()
-            .additional_edits,
-        [] as [jai_language_server::TextEdit; 0]
-    );
-    let uri = jai_language_server::DocumentUri::from_path(&main).unwrap();
-    let list = s.completion(&uri, end_of(text, "extra_n")).unwrap();
+    assert_eq!(list.item("loaded_name").additional_edits, []);
+    let list = server.completion(&doc, "extra_n|");
 
     assert!(
         auto(&list, "extra_name")[0].additional_edits[0]
-            .new_text
+            .text
             .contains("#load \"extra.jai\";")
     );
-    let list = s.completion(&uri, end_of(text, "fresh_n")).unwrap();
+    let list = server.completion(&doc, "fresh_n|");
 
     assert!(!list.items.iter().any(|i| i.label == "fresh_name"));
     std::fs::write(dir.join("new.jai"), "fresh_name :: 3;").unwrap();
-    s.file_changed(&dir.join("new.jai"), true);
-    let list = s.completion(&uri, end_of(text, "fresh_n")).unwrap();
+    server.file_changed("new.jai", FileChange::Created);
+    let list = server.completion(&doc, "fresh_n|");
 
-    assert_eq!(
-        list.items
-            .iter()
-            .find(|i| i.label == "fresh_name")
-            .unwrap()
-            .additional_edits,
-        [] as [jai_language_server::TextEdit; 0]
-    );
+    assert_eq!(list.item("fresh_name").additional_edits, []);
     std::fs::write(dir.join("extra.jai"), "extra_changed :: 4;").unwrap();
-    s.file_changed(&alias.join("extra.jai"), false);
-    let list = s.completion(&uri, end_of(text, "extra_n")).unwrap();
+    let changed = alias.join("extra.jai");
+
+    server.file_changed(changed.to_str().unwrap(), FileChange::Changed);
+    let list = server.completion(&doc, "extra_n|");
 
     assert!(!list.items.iter().any(|i| i.label == "extra_name"));
     std::fs::remove_file(alias).unwrap();
@@ -990,51 +941,58 @@ fn locals_of_every_block_are_offered_without_an_import() {
         (
             "run-block",
             "#import \"Compiler\";\n#run {\n    w := get_current_workspace();\n    options := get_build_options(w);\n    set_optimization(*opt);\n}\n",
-            "*opt",
+            "*opt|",
             "options",
         ),
         (
             "while-binding",
             "next_one :: () -> int { return 0; }\nmain :: () {\n    while optional_value := next_one() {\n        opt\n    }\n}\n",
-            "        opt",
+            "        opt|\n",
             "optional_value",
         ),
         (
             "for-index",
             "main :: () {\n    a: [3] int;\n    for optional_value, optional_index: a {\n        opt\n    }\n}\n",
-            "        opt",
+            "        opt|\n",
             "optional_index",
         ),
         (
             "for-expansion",
             "Bag :: struct { items: [2] int; }\nfor_expansion :: (b: *Bag, body: Code, flags: For_Flags) #expand {\n    for i: 0..1 {\n        `it := b.items[i];\n        `it_index := i;\n        #insert body;\n    }\n}\nmain :: () {\n    bag: Bag;\n    for optional_value: bag {\n        opt\n    }\n}\n",
-            "        opt",
+            "        opt|\n",
             "optional_value",
         ),
         (
             "polymorph",
             "f :: (x: $T) {\n    optional_value: T;\n    opt\n}\nmain :: () { f(1); f(2.0); }\n",
-            "    opt",
+            "    opt|ional_value",
             "optional_value",
         ),
     ];
     let mut missing = Vec::new();
 
-    for (name, text, marker, local) in cases {
-        let mut s = session();
+    for (name, text, cursor, local) in cases {
+        let mut server = setup().start();
         let path = PathBuf::from(format!("/auto-import/locals-{name}/main.jai"));
-        let list = complete_at(&mut s, &path, text, marker);
+        let (_, list) = complete_at(&mut server, &path, text, cursor);
         let offered = list
             .items
             .iter()
             .any(|i| i.label == local && i.additional_edits.is_empty());
 
         if !offered {
-            missing.push(name);
+            missing.push(format!(
+                "{name}: `{local}` not in {:?}\n{text}",
+                list.labels()
+            ));
         }
     }
 
-    assert!(missing.is_empty(), "local not offered in {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "local not offered:\n{}",
+        missing.join("\n")
+    );
 }
 
 #[test]
@@ -1063,8 +1021,8 @@ fn a_module_that_reexports_another_offers_its_names() {
     );
     let main = dir.join("work/main.jai");
     let text = "main :: () {\n    reexported\n}\n";
-    let mut s = session_with_stdlib(dir.join("stdlib"));
-    let list = complete_at(&mut s, &main, text, "reexported");
+    let mut server = setup_with_stdlib(dir.join("stdlib")).start();
+    let (_, list) = complete_at(&mut server, &main, text, "reexported|");
     let facade = || [("Facade".to_string(), "#import \"Facade\";\n\n".to_string())];
     let none: [(String, String); 0] = [];
 
@@ -1075,16 +1033,14 @@ fn a_module_that_reexports_another_offers_its_names() {
     assert_eq!(sources_of(&list, "reexported_hidden"), none);
     assert_eq!(sources_of(&list, "reexported_private"), none);
     // Editing the re-exported module's file updates the facade's names.
-    let mut editing = session_with_stdlib(dir.join("stdlib"));
+    let mut editing = setup_with_stdlib(dir.join("stdlib")).start();
 
-    editing
-        .open(
-            uri_of(&dir.join("stdlib/internal/bindings/real/parts.jai")),
-            1,
-            "reexported_renamed :: () {}\n".into(),
-        )
-        .unwrap();
-    let list = complete_at(&mut editing, &main, text, "reexported");
+    open(
+        &mut editing,
+        &dir.join("stdlib/internal/bindings/real/parts.jai"),
+        "reexported_renamed :: () {}\n",
+    );
+    let (_, list) = complete_at(&mut editing, &main, text, "reexported|");
 
     assert_eq!(sources_of(&list, "reexported_renamed"), facade());
     assert_eq!(sources_of(&list, "reexported_proc"), none);
@@ -1106,9 +1062,9 @@ fn prefixed_alias_completion_keeps_forwarded_docs_and_case_insensitive_matching(
             ),
         ],
     );
-    let mut s = session();
+    let mut server = setup().start();
     let text = "#import \"Facade\";\nmain :: () { MeAs }";
-    let list = complete_at(&mut s, &dir.join("main.jai"), text, "MeAs");
+    let (_, list) = complete_at(&mut server, &dir.join("main.jai"), text, "MeAs|");
     let item = list.items.iter().find(|i| i.label == "measure").unwrap();
 
     assert!(
@@ -1178,9 +1134,16 @@ fn first_completion_scans_each_stdlib_file_once() {
     environment.fs = fs.clone();
     let mut s = Session::new(Limits::default(), environment);
     let text = "#import \"Used\";\nmain :: () { alp }";
-    let list = complete_at(&mut s, &dir.join("main.jai"), text, "alp");
+    let uri = uri_of(&dir.join("main.jai"));
 
-    assert!(!auto(&list, "alpha_symbol").is_empty());
+    s.open(uri.clone(), 1, text.into()).unwrap();
+    let list = s.completion(&uri, end_of(text, "alp")).unwrap();
+
+    assert!(
+        list.items
+            .iter()
+            .any(|i| i.label == "alpha_symbol" && !i.additional_edits.is_empty())
+    );
     let reads = fs.0.borrow();
 
     for (path, count) in reads.iter() {
@@ -1221,9 +1184,9 @@ fn a_module_offers_the_names_of_the_files_its_target_loads() {
         options.cpu = jaic::target::TargetCpu::X64;
         options
     });
-    let mut s = Session::new(Limits::default(), environment);
+    let mut server = Setup::environment(environment).start();
     let text = "main :: () { platform_ }";
-    let list = complete_at(&mut s, &dir.join("main.jai"), text, "platform_");
+    let (_, list) = complete_at(&mut server, &dir.join("main.jai"), text, "platform_|");
 
     assert!(!auto(&list, "platform_linux").is_empty(), "{list:?}");
     assert!(!auto(&list, "platform_common").is_empty(), "{list:?}");
@@ -1248,21 +1211,14 @@ fn workspace_symbols_include_the_files_of_the_project_modules_that_are_not_open(
             ),
         ],
     );
-    let mut s = session();
+    let mut server = setup().workspace_at(&dir).start();
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    s.open(uri_of(&dir.join("main.jai")), 1, main.into())
-        .unwrap();
+    server.open("main.jai", main);
 
-    let found: Vec<(String, String)> = s
+    let found: Vec<(String, String)> = server
         .workspace_symbols("circle_area")
         .into_iter()
-        .map(|x| {
-            (
-                x.name,
-                x.location.uri.rsplit('/').next().unwrap().to_string(),
-            )
-        })
+        .map(|(name, location)| (name, location.uri.rsplit('/').next().unwrap().to_string()))
         .collect();
 
     assert_eq!(found, [("circle_area".into(), "areas.jai".into())]);

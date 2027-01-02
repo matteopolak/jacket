@@ -5,10 +5,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use jai_language_server::{JsonSession, Limits, Session};
+use jai_language_server::{JsonSession, Limits};
 use jaic::sema::{FileSystem, NativeFs};
 use jaic::shared::Lock;
 use serde_json::json;
+use test_support::lsp::server::Setup;
 use test_support::lsp::{environment, project, settle, uri_of};
 
 /// Counts the reads of the files below `tests/plain`.
@@ -109,16 +110,9 @@ fn workspace_symbols_find_every_file_of_a_large_project() {
     let mut names = Vec::new();
 
     for _ in 0..2 {
-        let mut session = Session::new(Limits::default(), environment());
+        let mut server = Setup::stdlib().workspace_at(dir.path()).start();
 
-        session.set_workspace_folders(vec![dir.path().to_path_buf()]);
-        names.push(
-            session
-                .workspace_symbols("part_symbol_")
-                .into_iter()
-                .map(|symbol| format!("{} {:?}", symbol.name, symbol.location.range))
-                .collect::<Vec<_>>(),
-        );
+        names.push(server.workspace_symbols("part_symbol_"));
     }
 
     assert_eq!(names[0].len(), FILES);

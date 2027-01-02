@@ -1,8 +1,7 @@
 //! Parameter names are hinted before every kind of literal argument, but only where the
 //! parameter shares its type with another one: `clamp(x, lo, hi)` needs them, `print(format,
 //! args)` does not.
-use jai_language_server::{Position, Range};
-use test_support::lsp::{file_uri, lean_session};
+use test_support::lsp::server::Setup;
 
 const SOURCE: &str = "\
 flags :: (enabled: bool, visible: bool) {}
@@ -20,26 +19,14 @@ main :: () {
 ";
 
 fn parameter_hints() -> Vec<(u32, String)> {
-    let mut session = lean_session();
-    let uri = file_uri("/hints/parameters.jai");
-    let whole = Range {
-        start: Position {
-            line: 0,
-            character: 0,
-        },
-        end: Position {
-            line: SOURCE.lines().count() as u32,
-            character: 0,
-        },
-    };
+    let mut server = Setup::lean().start();
+    let doc = server.open("/hints/parameters.jai", SOURCE);
 
-    session.open(uri.clone(), 1, SOURCE.into()).unwrap();
-    session
-        .inlay_hints(&uri, whole)
-        .unwrap()
+    server
+        .inlay_hints(&doc)
         .into_iter()
-        .filter(|h| h.label.ends_with(':') && h.position.line >= 6)
-        .map(|h| (h.position.line, h.label))
+        .filter(|(position, label)| label.ends_with(':') && position.line >= 6)
+        .map(|(position, label)| (position.line, label))
         .collect()
 }
 

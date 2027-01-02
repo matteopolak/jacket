@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use jai_language_server::{DocumentUri, JsonSession, Limits, Position};
-use test_support::lsp::{environment, file_uri, session};
+use jai_language_server::Limits;
+use test_support::lsp::server::Setup;
 
 /// Focus's unresolved parameterized import is exercised only through the bench sandbox.
 /// Missing optional corpus keeps the existing skip; enforced runs require the full fixture.
@@ -162,10 +162,6 @@ fn generated(count: usize) -> String {
     text
 }
 
-fn big_uri() -> DocumentUri {
-    file_uri("/lsp-scale-test/big.jai")
-}
-
 /// A document of 700 KiB, 18,000 tokens past the old caps (256 KiB, 8192 tokens, 1024
 /// declarations) opens, is analysed in full and answers.
 #[test]
@@ -173,39 +169,23 @@ fn large_document_opens_and_answers() {
     let text = generated(13_000);
 
     assert!(text.len() > 600 * 1024);
-    let mut s = session();
-
-    s.open(big_uri(), 1, text.clone()).unwrap();
-    let diagnostics = s.diagnostics(&big_uri()).unwrap();
+    let (mut server, big) = Setup::stdlib().open(&text);
+    let diagnostics = server.diagnostics(&big);
 
     assert!(
-        !diagnostics
-            .iter()
-            .any(|d| d.code == jai_language_server::DiagnosticCode::Limit),
+        !diagnostics.iter().any(|d| d.code == "limit"),
         "{:?}",
         diagnostics.iter().find(|d| d.message.contains("budget"))
     );
-    let symbols = s.document_symbols(&big_uri()).unwrap();
+    let symbols = server.document_symbols(&big);
 
     assert_eq!(symbols.len(), 13_001);
-    assert_ne!(
-        s.semantic_tokens(&big_uri()).unwrap(),
-        [] as [jai_language_server::SemanticToken; 0]
-    );
+    assert_ne!(server.semantic_tokens(&big), []);
     // Hover on the call in `main` has a type-checked answer.
-    let line = text.lines().count() as u32 - 1;
-    let column = text.lines().last().unwrap().find("proc_12999").unwrap() as u32 + 2;
-    let hover = s
-        .hover(
-            &big_uri(),
-            Position {
-                line,
-                character: column,
-            },
-        )
-        .unwrap();
-
-    assert!(hover.is_some(), "hover on a call in a large document");
+    assert!(
+        server.try_hover(&big, "x := pr|oc_12999").is_some(),
+        "hover on a call in a large document"
+    );
 }
 
 /// Names followed by `(` that the check recorded nothing for (the `trunc` of `cast,trunc(u8)`)
@@ -224,12 +204,9 @@ fn semantic_tokens_of_many_unchecked_calls_parse_the_file_once() {
             ));
         }
 
-        let uri = file_uri(&format!("/lsp-scale-test/unchecked-calls-{count}.jai"));
-        let mut s = session();
-
-        s.open(uri.clone(), 1, text).unwrap();
+        let (mut server, main) = Setup::stdlib().open(&text);
         let start = Instant::now();
-        let tokens = s.semantic_tokens(&uri).unwrap();
+        let tokens = server.semantic_tokens(&main);
         let elapsed = start.elapsed();
 
         assert!(tokens.len() > count, "{} tokens", tokens.len());
@@ -255,12 +232,9 @@ fn semantic_tokens_take_time_in_proportion_to_the_lines() {
         let text: String = (0..count)
             .map(|i| format!("constant_{i} :: {i};\n"))
             .collect();
-        let uri = file_uri(&format!("/lsp-scale-test/constants-{count}.jai"));
-        let mut s = session();
-
-        s.open(uri.clone(), 1, text).unwrap();
+        let (mut server, main) = Setup::stdlib().open(&text);
         let start = Instant::now();
-        let tokens = s.semantic_tokens(&uri).unwrap();
+        let tokens = server.semantic_tokens(&main);
         let elapsed = start.elapsed();
 
         assert!(tokens.len() >= count, "{} tokens", tokens.len());
@@ -278,81 +252,30 @@ fn semantic_tokens_take_time_in_proportion_to_the_lines() {
 /// A `didOpen` message past the old 1 MiB cap is accepted, and later requests find the document.
 #[test]
 fn large_message_is_accepted_through_the_json_session() {
-    let mut json = JsonSession::new(Limits::default(), environment());
     let text = generated(30_000);
 
     assert!(text.len() > 1024 * 1024);
-    let send = |json: &mut JsonSession, value: serde_json::Value| -> Vec<serde_json::Value> {
-        json.handle_json(&value.to_string())
-            .unwrap()
-            .iter()
-            .map(|m| serde_json::from_str(m).unwrap())
-            .collect()
-    };
+    let (mut server, big) = Setup::stdlib().open(&text);
 
-    send(
-        &mut json,
-        serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
-    );
-    send(
-        &mut json,
-        serde_json::json!({
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": { "textDocument": {
-                "uri": big_uri().as_str(), "languageId": "jai", "version": 1, "text": text,
-            } },
-        }),
-    );
-    let out = send(
-        &mut json,
-        serde_json::json!({
-            "jsonrpc": "2.0", "id": 2, "method": "textDocument/documentSymbol",
-            "params": { "textDocument": { "uri": big_uri().as_str() } },
-        }),
-    );
-
-    assert_eq!(out[0]["result"].as_array().unwrap().len(), 30_001);
+    assert_eq!(server.document_symbols(&big).len(), 30_001);
 }
 
 /// A document over the byte cap is refused out loud: a `window/showMessage` names it, instead of
 /// the later requests alone failing with "document is not open".
 #[test]
 fn refused_document_is_reported_to_the_client() {
-    let mut json = JsonSession::new(
-        Limits {
+    let mut server = Setup::lean()
+        .limits(Limits {
             document_bytes: 1024,
             ..Limits::default()
-        },
-        test_support::lsp::lean_environment(),
-    );
+        })
+        .start();
 
-    json.handle_json(
-        &serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} })
-            .to_string(),
-    )
-    .unwrap();
-    let out = json
-        .handle_json(
-            &serde_json::json!({
-                "jsonrpc": "2.0",
-                "method": "textDocument/didOpen",
-                "params": { "textDocument": {
-                    "uri": big_uri().as_str(), "languageId": "jai", "version": 1,
-                    "text": generated(100),
-                } },
-            })
-            .to_string(),
-        )
-        .unwrap();
-    let messages: Vec<serde_json::Value> = out
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect();
+    let messages = server.try_open("big.jai", &generated(100));
     let shown = messages
         .iter()
         .find(|m| m["method"] == "window/showMessage")
-        .expect("a showMessage");
+        .unwrap_or_else(|| panic!("no showMessage in {messages:?}"));
     let text = shown["params"]["message"].as_str().unwrap();
 
     assert!(

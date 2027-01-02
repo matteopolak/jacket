@@ -32,6 +32,8 @@ impl Expect<'_> {
 #[derive(Debug)]
 pub struct Hover {
     pub text: String,
+    /// `plaintext` or `markdown`.
+    pub kind: String,
     pub range: Range,
     pub(super) place: String,
 }
@@ -239,6 +241,8 @@ pub struct SignatureHelp {
 pub struct Signature {
     pub label: String,
     pub documentation: Option<String>,
+    /// The label of each parameter, in order.
+    pub parameters: Vec<String>,
     /// The documentation of each parameter, in order.
     pub parameter_docs: Vec<Option<String>>,
 }
@@ -275,7 +279,58 @@ impl Token {
 #[derive(Debug)]
 pub struct Symbol {
     pub name: String,
+    pub detail: String,
+    /// `SymbolKind` on the wire.
+    pub kind: u8,
+    /// The whole declaration.
+    pub range: Range,
+    /// The name.
+    pub selection_range: Range,
     pub children: Vec<Symbol>,
+}
+
+/// One code lens: the command it offers over a range.
+#[derive(Debug)]
+pub struct Lens {
+    pub range: Range,
+    pub title: String,
+    pub command: String,
+    pub arguments: Vec<Value>,
+}
+
+/// The text a metaprogram generated (`jai/expansion`).
+#[derive(Debug)]
+pub struct Expansion {
+    /// What made the text: `insert`, ...
+    pub kind: String,
+    pub uri: String,
+    pub text: String,
+}
+
+/// One type of a type hierarchy.
+#[derive(Debug, PartialEq)]
+pub struct TypeItem {
+    pub name: String,
+    pub selection_range: Range,
+    /// The item as sent, which asking for the types around it takes.
+    pub(super) sent: Value,
+}
+
+/// The items of a type hierarchy answer, which is `null` when there are none.
+#[track_caller]
+pub(super) fn type_items(value: &Value) -> Vec<TypeItem> {
+    if value.is_null() {
+        return Vec::new();
+    }
+
+    array(value)
+        .iter()
+        .map(|item| TypeItem {
+            name: string(&item["name"]),
+            selection_range: from(&item["selectionRange"]),
+            sent: item.clone(),
+        })
+        .collect()
 }
 
 /// One code action.
@@ -290,6 +345,8 @@ pub struct Action {
     pub diagnostics: Vec<Diagnostic>,
     /// Its edits, by document URI.
     pub edits: BTreeMap<String, Vec<Edit>>,
+    /// The action as sent, for its command and snippet edits.
+    pub sent: Value,
 }
 
 #[track_caller]
@@ -302,6 +359,10 @@ pub(super) fn signature_help(value: &Value) -> SignatureHelp {
             .map(|signature| Signature {
                 label: string(&signature["label"]),
                 documentation: documentation(signature),
+                parameters: array(&signature["parameters"])
+                    .iter()
+                    .map(|parameter| string(&parameter["label"]))
+                    .collect(),
                 parameter_docs: array(&signature["parameters"])
                     .iter()
                     .map(documentation)
@@ -344,6 +405,10 @@ pub(super) fn tokens(data: &[u32]) -> Vec<Token> {
 pub(super) fn symbol(value: &Value) -> Symbol {
     Symbol {
         name: string(&value["name"]),
+        detail: value["detail"].as_str().unwrap_or_default().to_owned(),
+        kind: from(&value["kind"]),
+        range: from(&value["range"]),
+        selection_range: from(&value["selectionRange"]),
         children: value["children"]
             .as_array()
             .into_iter()
@@ -385,6 +450,7 @@ pub(super) fn action(value: &Value) -> Action {
             .map(diagnostic)
             .collect(),
         edits: changes(&value["edit"]),
+        sent: value.clone(),
     }
 }
 

@@ -10,11 +10,14 @@ mod hover_and_completion;
 #[path = "features/quick_fixes.rs"]
 mod quick_fixes;
 
-use jai_language_server::{
-    DiagnosticCode, DiagnosticSeverity, DocumentUri, InlayHintKind, JsonSession, Limits,
-    MarkupKind, Position, Range, SemanticTokenKind, Session,
-};
+use jai_language_server::{JsonSession, Limits, Position, Range, SemanticTokenKind, Session};
+use serde_json::{Value, json};
+use test_support::lsp::server::{Change, Cursor, Doc, Expect::*, Server, Setup};
 use test_support::lsp::{at_nth, environment, file_uri, session, uri};
+
+/// `InlayHintKind` on the wire.
+const TYPE_HINT: u8 = 1;
+const PARAMETER_HINT: u8 = 2;
 
 fn everything(text: &str) -> Range {
     Range {
@@ -37,14 +40,19 @@ fn hover(s: &Session, position: Position) -> String {
         .value
 }
 
-fn markdown(s: &Session, position: Position) -> String {
-    let hover = s
-        .hover_as(&uri(), position, MarkupKind::Markdown)
-        .unwrap()
-        .expect("hover");
+/// A server for a client that reads markdown, with `text` open.
+fn markdown_open(text: &str) -> (Server, Doc) {
+    Setup::stdlib()
+        .capabilities(json!({"textDocument": {"hover": {"contentFormat": ["markdown"]}}}))
+        .open(text)
+}
 
-    assert_eq!(hover.contents.kind, MarkupKind::Markdown);
-    hover.contents.value
+#[track_caller]
+fn markdown(server: &mut Server, doc: &Doc, cursor: &str) -> String {
+    let hover = server.hover(doc, cursor);
+
+    assert_eq!(hover.kind, "markdown", "{cursor}");
+    hover.text
 }
 
 const PROGRAM: &str = r#"#import "Basic";
@@ -74,57 +82,38 @@ main :: () {
 
 #[test]
 fn hovers_show_what_metaprograms_produced() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let macro_hover = hover(&s, at_nth(PROGRAM, "square(total", 0, 2));
-
-    assert!(
-        macro_hover.starts_with("#scope_export square :: (x: int) -> int #expand"),
-        "{macro_hover}"
-    );
-    assert!(
-        macro_hover.contains(
-            "\n─── expands to ───\ntotal += (total + 2);\nreturn (total + 2) * (total + 2);"
-        ),
-        "{macro_hover}"
-    );
-    let insert = hover(&s, at_nth(PROGRAM, "#insert", 0, 2));
-
-    assert_eq!(insert, "#insert\n─── expands to ───\ninserted := 40 + 2;");
-    let run = hover(&s, at_nth(PROGRAM, "#run compute", 0, 2));
-
-    assert_eq!(run, "#run = 30: s64\n─── prints ───\ncomputing");
-    let condition = hover(&s, at_nth(PROGRAM, "#if SIZE", 0, 1));
-
-    assert_eq!(
-        condition,
-        "#if: the condition is true, the first branch is compiled"
-    );
+    server.hover(&main, "sq|uare(total").check(&[
+        StartsWith("#scope_export square :: (x: int) -> int #expand"),
+        Has("\n─── expands to ───\ntotal += (total + 2);\nreturn (total + 2) * (total + 2);"),
+    ]);
+    server
+        .hover(&main, "#i|nsert")
+        .check(&[Is("#insert\n─── expands to ───\ninserted := 40 + 2;")]);
+    server
+        .hover(&main, "#r|un compute")
+        .check(&[Is("#run = 30: s64\n─── prints ───\ncomputing")]);
+    server.hover(&main, "#|if SIZE").check(&[Is(
+        "#if: the condition is true, the first branch is compiled",
+    )]);
 }
 
 #[test]
 fn format_string_hover_lists_each_directive() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let summary = hover(&s, at_nth(PROGRAM, "\"% and", 0, 4));
-
-    assert_eq!(
-        summary,
-        "\"% and %2 of %1\\n\"\n  %  → total: s64\n  %2 → s: s64\n  %1 → total: s64"
-    );
-    let marked = hover(&s, at_nth(PROGRAM, "%2 of", 0, 0));
-
-    assert!(marked.contains("▸ %2 → s: s64"), "{marked}");
+    server.hover(&main, "\"% a|nd").check(&[Is(
+        "\"% and %2 of %1\\n\"\n  %  → total: s64\n  %2 → s: s64\n  %1 → total: s64",
+    )]);
+    server.hover(&main, "|%2 of").check(&[Has("▸ %2 → s: s64")]);
 }
 
 #[test]
 fn markdown_hovers_fence_code_and_break_sections() {
-    let mut s = session();
-
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let macro_hover = markdown(&s, at_nth(PROGRAM, "square(total", 0, 2));
+    let (mut server, main) = markdown_open(PROGRAM);
+    let mut shown = |cursor| markdown(&mut server, &main, cursor);
+    let macro_hover = shown("sq|uare(total");
 
     assert!(
         macro_hover.starts_with("```jai\n#scope_export square :: (x: int) -> int #expand"),
@@ -138,28 +127,25 @@ fn markdown_hovers_fence_code_and_break_sections() {
         "{macro_hover}"
     );
     assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "#insert", 0, 2)),
+        shown("#i|nsert"),
         "```jai\n#insert\n```\n\n---\n\n*expands to*\n\n```jai\ninserted := 40 + 2;\n```"
     );
     assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "#run compute", 0, 2)),
+        shown("#r|un compute"),
         "```jai\n#run = 30: s64\n```\n\n---\n\n*prints*\n\n```text\ncomputing\n```"
     );
     assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "#if SIZE", 0, 1)),
+        shown("#|if SIZE"),
         "`#if`: the condition is true, the first branch is compiled"
     );
+    assert_eq!(shown("r|eturn x * x"), "keyword `return`");
     assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "return x * x", 0, 1)),
-        "keyword `return`"
-    );
-    assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "scale(5", 0, 1)),
+        shown("s|cale(5"),
         "```jai\n#scope_export scale :: (value: int, factor: int) -> int\n```"
     );
     // An overload set: one declaration per overload, the documented ones followed by
     // their docs.
-    let overloads = markdown(&s, at_nth(PROGRAM, "print(\"% and", 0, 1));
+    let overloads = shown("p|rint(\"% and");
 
     assert!(
         overloads.starts_with("```jai\n#scope_export print :: ("),
@@ -178,18 +164,18 @@ fn markdown_hovers_fence_code_and_break_sections() {
 
 #[test]
 fn markdown_format_hover_is_a_list_with_the_hovered_row_bold() {
-    let mut s = session();
+    let (mut server, main) = markdown_open(PROGRAM);
+    let mut shown = |cursor| markdown(&mut server, &main, cursor);
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
     assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "%2 of", 0, 0)),
+        shown("|%2 of"),
         "```jai\n\"% and %2 of %1\\n\"\n```\n\n\
          - `%` → `total: s64`\n\
          - **`%2`** → `s: s64`\n\
          - `%1` → `total: s64`"
     );
     assert_eq!(
-        markdown(&s, at_nth(PROGRAM, "% %\\n", 0, 0)),
+        shown("|% %\\n"),
         "```jai\n\"% %\\n\"\n```\n\n\
          - **`%`** → `inserted: s64`\n\
          - `%` → `s: s64`"
@@ -198,10 +184,8 @@ fn markdown_format_hover_is_a_list_with_the_hovered_row_bold() {
 
 #[test]
 fn inlay_hints_show_types_parameters_and_run_values() {
-    let mut s = session();
-
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let hints = s.inlay_hints(&uri(), everything(PROGRAM)).unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let hints = server.hints(&main);
     let find = |label: &str| {
         hints
             .iter()
@@ -210,16 +194,13 @@ fn inlay_hints_show_types_parameters_and_run_values() {
     };
     let total = find(": s64");
 
-    assert_eq!(total.position, at_nth(PROGRAM, "total := 1", 0, 5));
-    assert_eq!(total.kind, Some(InlayHintKind::Type));
-    assert_eq!(
-        find(": string").position,
-        at_nth(PROGRAM, "b := identity", 0, 1)
-    );
+    assert_eq!(total.position, main.position("total| := 1"));
+    assert_eq!(total.kind, Some(TYPE_HINT));
+    assert_eq!(find(": string").position, main.position("b| := identity"));
     let value = find("value:");
 
-    assert_eq!(value.position, at_nth(PROGRAM, "5, factor", 0, 0));
-    assert_eq!(value.kind, Some(InlayHintKind::Parameter));
+    assert_eq!(value.position, main.position("5, factor"));
+    assert_eq!(value.kind, Some(PARAMETER_HINT));
     // A named argument needs no hint, and `kind := Kind.TWO` says its type.
     assert!(!hints.iter().any(|h| h.label == "factor:"), "{hints:?}");
     assert!(!hints.iter().any(|h| h.label == ": Kind"), "{hints:?}");
@@ -228,12 +209,12 @@ fn inlay_hints_show_types_parameters_and_run_values() {
     assert!(
         !hints
             .iter()
-            .any(|h| h.kind == Some(InlayHintKind::Parameter) && h.label != "value:"),
+            .any(|h| h.kind == Some(PARAMETER_HINT) && h.label != "value:"),
         "{hints:?}"
     );
     assert_eq!(
         find("= 30").position,
-        at_nth(PROGRAM, "SIZE :: #run compute(3)", 0, 23)
+        main.position("SIZE :: #run compute(3)|")
     );
 }
 
@@ -249,59 +230,48 @@ fn inlay_hints_read_loops_as_fully_written() {
         \x20   for r, k: 1..4 { }\n\
         }\n";
 
-    let mut s = session();
+    assert_loop_hints(
+        LOOPS,
+        &[
+            // Neither name: both, ahead of the iterated expression.
+            ("for |xs { print", "it: string, it_index: s64:", true),
+            ("for |1..4 { print", "it: s64, it_index: s64:", true),
+            // A named value leaves only the index implicit, after the name.
+            ("value|: xs", ": string, it_index: s64", false),
+            // Both named: a type after each.
+            ("v|, n", ": string", false),
+            ("n|: xs", ": s64", false),
+            // By pointer: the type the loop declares.
+            ("p|: xs", ": *string, it_index: s64", false),
+            ("r|, k", ": s64", false),
+            ("k|: 1..4", ": s64", false),
+        ],
+    );
+}
 
-    s.open(uri(), 1, LOOPS.into()).unwrap();
-    let hints = s.inlay_hints(&uri(), everything(LOOPS)).unwrap();
-    let loops: Vec<_> = hints
-        .iter()
-        .filter(|h| h.kind == Some(InlayHintKind::Type))
-        .map(|h| (h.position, h.label.as_str(), h.padding_right))
-        .collect();
-    let want = [
-        // Neither name: both, ahead of the iterated expression.
-        (
-            at_nth(LOOPS, "xs {", 0, 0),
-            "it: string, it_index: s64:",
-            true,
-        ),
-        (
-            at_nth(LOOPS, "1..4 {", 0, 0),
-            "it: s64, it_index: s64:",
-            true,
-        ),
-        // A named value leaves only the index implicit, after the name.
-        (
-            at_nth(LOOPS, "value", 0, 5),
-            ": string, it_index: s64",
-            false,
-        ),
-        // Both named: a type after each.
-        (at_nth(LOOPS, "v,", 0, 1), ": string", false),
-        (at_nth(LOOPS, "n:", 0, 1), ": s64", false),
-        // By pointer: the type the loop declares.
-        (at_nth(LOOPS, "p:", 0, 1), ": *string, it_index: s64", false),
-        (at_nth(LOOPS, "r,", 0, 1), ": s64", false),
-        (at_nth(LOOPS, "k:", 0, 1), ": s64", false),
-    ];
+/// Each type hint of `text`: where it is, what it says and whether it is padded on the right.
+fn type_hints(text: &str) -> Vec<(Position, String, bool)> {
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    for w in want {
-        assert!(loops.contains(&w), "missing {w:?} in {loops:?}");
-    }
-
-    assert_eq!(loops.len(), want.len(), "{loops:?}");
+    server
+        .hints(&main)
+        .into_iter()
+        .filter(|h| h.kind == Some(TYPE_HINT))
+        .map(|h| (h.position, h.label, h.padding_right))
+        .collect()
 }
 
 fn type_labels(text: &str) -> Vec<(Position, String)> {
-    let mut s = session();
-
-    s.open(uri(), 1, text.into()).unwrap();
-    s.inlay_hints(&uri(), everything(text))
-        .unwrap()
-        .iter()
-        .filter(|h| h.kind == Some(InlayHintKind::Type))
-        .map(|h| (h.position, h.label.clone()))
+    type_hints(text)
+        .into_iter()
+        .map(|(position, label, _)| (position, label))
         .collect()
+}
+
+/// The position `marked` names in `text`.
+#[track_caller]
+fn spot(text: &str, marked: &str) -> Position {
+    marked.position(text)
 }
 
 const POLY_BODY: &str = "names :: () -> [] string { return .[]; }\n\
@@ -322,11 +292,11 @@ fn inlay_hints_inside_a_polymorphic_body_come_from_its_instances() {
     let hints = type_labels(&text);
 
     assert!(
-        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": s64".into())),
+        hints.contains(&(spot(&text, "copy| :="), ": s64".into())),
         "{hints:?}"
     );
     assert!(
-        hints.contains(&(at_nth(&text, "words :=", 0, 5), ": [] string".into())),
+        hints.contains(&(spot(&text, "words| :="), ": [] string".into())),
         "{hints:?}"
     );
 
@@ -335,11 +305,11 @@ fn inlay_hints_inside_a_polymorphic_body_come_from_its_instances() {
     let hints = type_labels(&text);
 
     assert!(
-        hints.contains(&(at_nth(&text, "words :=", 0, 5), ": [] string".into())),
+        hints.contains(&(spot(&text, "words| :="), ": [] string".into())),
         "{hints:?}"
     );
     assert!(
-        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": T".into())),
+        hints.contains(&(spot(&text, "copy| :="), ": T".into())),
         "{hints:?}"
     );
 
@@ -357,7 +327,7 @@ fn inlay_hints_inside_a_polymorphic_body_come_from_its_instances() {
     let hints = type_labels(text);
 
     assert!(
-        hints.contains(&(at_nth(text, "words :=", 0, 5), ": [] string".into())),
+        hints.contains(&(spot(text, "words| :="), ": [] string".into())),
         "{hints:?}"
     );
 
@@ -368,35 +338,24 @@ fn inlay_hints_inside_a_polymorphic_body_come_from_its_instances() {
     let hints = type_labels(&text);
 
     assert!(
-        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": T".into())),
+        hints.contains(&(spot(&text, "copy| :="), ": T".into())),
         "{hints:?}"
     );
 }
 
-fn loop_type_hints(text: &str) -> Vec<(Position, String, bool)> {
-    let mut s = session();
+fn assert_loop_hints(text: &str, want: &[(&str, &str, bool)]) {
+    let hints = type_hints(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hints = s.inlay_hints(&uri(), everything(text)).unwrap();
+    for (marked, label, padded) in want {
+        let position = spot(text, marked);
 
-    hints
-        .iter()
-        .filter(|h| h.kind == Some(InlayHintKind::Type))
-        .map(|h| (h.position, h.label.clone(), h.padding_right))
-        .collect()
-}
-
-fn assert_loop_hints(text: &str, want: &[(Position, &str, bool)]) {
-    let hints = loop_type_hints(text);
-
-    for (position, label, padded) in want {
         assert!(
-            hints.contains(&(*position, label.to_string(), *padded)),
-            "missing {label} in {hints:?}"
+            hints.contains(&(position, label.to_string(), *padded)),
+            "missing {label} at {marked:?} in {hints:?}\n{text}"
         );
     }
 
-    assert_eq!(hints.len(), want.len(), "{hints:?}");
+    assert_eq!(hints.len(), want.len(), "{hints:?}\n{text}");
 }
 
 #[test]
@@ -417,13 +376,9 @@ fn inlay_hints_read_named_iterator_loops_as_fully_written() {
     assert_loop_hints(
         LOOPS,
         &[
-            (
-                at_nth(LOOPS, "\"hello\" { }", 0, 0),
-                "it: u32, it_index: s64:",
-                true,
-            ),
-            (at_nth(LOOPS, "c,", 0, 1), ": u32", false),
-            (at_nth(LOOPS, "i:", 0, 1), ": s64", false),
+            ("for :utf8 |\"hello\"", "it: u32, it_index: s64:", true),
+            ("c|, i", ": u32", false),
+            ("i|: \"hello", ": s64", false),
         ],
     );
 }
@@ -449,13 +404,9 @@ fn inlay_hints_read_a_structs_own_for_expansion_as_fully_written() {
     assert_loop_hints(
         LOOPS,
         &[
-            (at_nth(LOOPS, "value", 0, 5), ": string", false),
-            (at_nth(LOOPS, "key", 0, 3), ": s64", false),
-            (
-                at_nth(LOOPS, "bag { }\n}", 0, 0),
-                "it: string, it_index: s64:",
-                true,
-            ),
+            ("value|, key", ": string", false),
+            ("key|: bag", ": s64", false),
+            ("|bag { }\n}", "it: string, it_index: s64:", true),
         ],
     );
 }
@@ -478,8 +429,8 @@ fn inlay_hints_name_only_what_an_iterator_macro_declares() {
     assert_loop_hints(
         LOOPS,
         &[
-            (at_nth(LOOPS, "3 { }\n    for", 0, 0), "it: u8:", true),
-            (at_nth(LOOPS, "v:", 0, 1), ": u8", false),
+            ("for :only_it |3 { }\n    for", "it: u8:", true),
+            ("v|: 3", ": u8", false),
         ],
     );
 }
@@ -513,10 +464,8 @@ fn inlay_hints_skip_loop_types_that_instances_disagree_on() {
         \x20   each(b);\n\
         }\n";
 
-    let mut s = session();
-
-    s.open(uri(), 1, LOOPS.into()).unwrap();
-    let hints = s.inlay_hints(&uri(), everything(LOOPS)).unwrap();
+    let (mut server, main) = Setup::stdlib().open(LOOPS);
+    let hints = server.hints(&main);
 
     assert!(
         !hints.iter().any(|h| h.label.starts_with(": ")),
@@ -526,38 +475,24 @@ fn inlay_hints_skip_loop_types_that_instances_disagree_on() {
 
 #[test]
 fn code_actions_show_and_inline_expansions() {
-    let mut s = session();
-
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let cursor = at_nth(PROGRAM, "#insert", 0, 1);
-    let actions = s
-        .code_actions(
-            &uri(),
-            Range {
-                start: cursor,
-                end: cursor,
-            },
-        )
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let actions = server.code_actions(&main, "#|insert");
     let titles: Vec<&str> = actions.iter().map(|a| a.title.as_str()).collect();
 
     assert_eq!(titles, ["Show #insert expansion", "Inline #insert"]);
-    let (_, edits) = actions[1].edit.as_ref().unwrap();
+    let edits = &actions[1].edits[main.uri()];
 
     // The `;` after the call stays.
-    assert_eq!(edits[0].new_text, "inserted := 40 + 2");
-    assert_eq!(edits[0].range.start, at_nth(PROGRAM, "#insert", 0, 0));
-    assert_eq!(edits[0].range.end, at_nth(PROGRAM, "();\n    #if", 0, 2));
-    let command = actions[0].command.as_ref().unwrap();
+    assert_eq!(edits[0].text, "inserted := 40 + 2");
+    assert_eq!(edits[0].range.start, main.position("#insert"));
+    assert_eq!(edits[0].range.end, main.position("()|;\n    #if"));
+    let command = &actions[0].sent["command"];
 
-    assert_eq!(command.command, "jai.showExpansion");
-    let target = command.arguments[0]["uri"].as_str().unwrap().to_owned();
+    assert_eq!(command["command"], "jai.showExpansion");
+    assert_eq!(command["arguments"][0]["uri"], main.uri());
     let position: Position =
-        serde_json::from_value(command.arguments[0]["position"].clone()).unwrap();
-    let expansion = s
-        .expansion(&DocumentUri::parse(&target).unwrap(), position)
-        .unwrap()
-        .unwrap();
+        serde_json::from_value(command["arguments"][0]["position"].clone()).unwrap();
+    let expansion = server.expansion(&main, position).unwrap();
 
     assert_eq!(expansion.kind, "insert");
     assert!(
@@ -572,22 +507,13 @@ fn code_actions_show_and_inline_expansions() {
         expansion.uri,
         jaic::generated::uri("/lsp-test/main.jai", 14, 4, "inserted := 40 + 2;")
     );
-    assert_eq!(s.expansion_source(&expansion.uri), Some(expansion.text));
+    assert_eq!(server.generated_source(&expansion.uri), expansion.text);
     // An address for other text names nothing this compile made.
     assert_eq!(
-        s.expansion_source(&jaic::generated::uri("/lsp-test/main.jai", 14, 4, "other;")),
-        None
+        server.generated_source(&jaic::generated::uri("/lsp-test/main.jai", 14, 4, "other;")),
+        Value::Null
     );
-    let cursor = at_nth(PROGRAM, "#run compute", 0, 1);
-    let actions = s
-        .code_actions(
-            &uri(),
-            Range {
-                start: cursor,
-                end: cursor,
-            },
-        )
-        .unwrap();
+    let actions = server.code_actions(&main, "#|run compute");
 
     // It printed something: replacing it would drop the output.
     assert_eq!(actions.len(), 1, "{actions:?}");
@@ -595,92 +521,71 @@ fn code_actions_show_and_inline_expansions() {
 
 #[test]
 fn semantic_tokens_distinguish_jai_constructs() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let tokens = server.semantic_tokens(&main);
+    let kind_at = |marked: &str| {
+        let position = main.position(marked);
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let tokens = s.semantic_tokens(&uri()).unwrap();
-    let kind_at = |position: Position| {
         tokens
             .iter()
             .find(|t| t.position == position)
-            .unwrap_or_else(|| panic!("no token at {position:?}"))
+            .unwrap_or_else(|| panic!("no token at {marked:?}"))
     };
-    let square = kind_at(at_nth(PROGRAM, "square(total", 0, 0));
+    let square = kind_at("|square(total");
 
     assert_eq!(square.kind, SemanticTokenKind::Function);
-    assert!(square.expand);
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "$T", 0, 1)).kind,
-        SemanticTokenKind::TypeParameter
-    );
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "-> T", 0, 3)).kind,
-        SemanticTokenKind::TypeParameter
-    );
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "Kind.TWO", 0, 0)).kind,
-        SemanticTokenKind::Type
-    );
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "Kind.TWO", 0, 5)).kind,
-        SemanticTokenKind::EnumMember
-    );
-    // Where the enum declares it, too.
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "TWO; }", 0, 0)).kind,
-        SemanticTokenKind::EnumMember
-    );
-    let size = kind_at(at_nth(PROGRAM, "SIZE > 10", 0, 0));
+    assert!(square.has("macro"));
+
+    for (marked, kind) in [
+        ("$|T", SemanticTokenKind::TypeParameter),
+        ("-> |T", SemanticTokenKind::TypeParameter),
+        ("|Kind.TWO", SemanticTokenKind::Type),
+        ("Kind.|TWO", SemanticTokenKind::EnumMember),
+        // Where the enum declares it, too.
+        ("|TWO; }", SemanticTokenKind::EnumMember),
+    ] {
+        assert_eq!(kind_at(marked).kind, kind, "{marked}");
+    }
+
+    let size = kind_at("|SIZE > 10");
 
     assert_eq!(size.kind, SemanticTokenKind::Variable);
-    assert!(size.readonly);
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "%2 of", 0, 0)).kind,
-        SemanticTokenKind::FormatSpecifier
-    );
-    assert_eq!(kind_at(at_nth(PROGRAM, "%2 of", 0, 0)).length, 2);
-    assert_eq!(
-        kind_at(at_nth(PROGRAM, "#insert", 0, 0)).kind,
-        SemanticTokenKind::Macro
-    );
+    assert!(size.readonly());
+    assert_eq!(kind_at("|%2 of").kind, SemanticTokenKind::FormatSpecifier);
+    assert_eq!(kind_at("|%2 of").length, 2);
+    assert_eq!(kind_at("|#insert").kind, SemanticTokenKind::Macro);
 }
 
 #[test]
 fn semantic_tokens_tell_local_variables_from_parameters() {
     let text = "pair :: (n: int) -> int, int { return n, n + 1; }\n\nmain :: () {\n    x := 1;\n    a, _, b := pair(x);\n    c, d := pair(a);\n    e: int;\n    a, e = pair(b);\n    for item: int.[c, d, e] x += item;\n}\n";
-    let mut s = session();
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let tokens = s.semantic_tokens(&uri()).unwrap();
-    let kind_at = |needle: &str, nth: usize| {
-        let position = at_nth(text, needle, nth, 0);
+    let (mut server, main) = Setup::stdlib().open(text);
+    let tokens = server.semantic_tokens(&main);
+    let kind_at = |marked: &str| {
+        let position = main.position(marked);
 
         tokens
             .iter()
             .find(|t| t.position == position)
-            .unwrap_or_else(|| panic!("no token at {needle}"))
+            .unwrap_or_else(|| panic!("no token at {marked:?}"))
             .kind
     };
 
-    assert_eq!(kind_at("n: int", 0), SemanticTokenKind::Parameter);
+    assert_eq!(kind_at("n: int"), SemanticTokenKind::Parameter);
 
-    for (needle, nth) in [
-        ("x := 1", 0),
-        ("a, _", 0),
-        ("b := pair", 0),
-        ("c, d", 0),
-        ("d := pair", 0),
-        ("e: int", 0),
-        ("a, e =", 0),
-        ("e = pair", 0),
-        ("item:", 0),
-        ("x += item", 0),
+    for marked in [
+        "x := 1",
+        "a, _",
+        "b := pair",
+        "c, d := pair",
+        "d := pair",
+        "e: int",
+        "a, e =",
+        "e = pair",
+        "item:",
+        "x += item",
     ] {
-        assert_eq!(
-            kind_at(needle, nth),
-            SemanticTokenKind::Variable,
-            "{needle}"
-        );
+        assert_eq!(kind_at(marked), SemanticTokenKind::Variable, "{marked}");
     }
 }
 
@@ -689,10 +594,8 @@ fn semantic_tokens_leave_language_tagged_here_strings_to_the_editor() {
     const TEXT: &str =
         "SHADER :: #string,cr wgsl\n@vertex fn vs() {}\nwgsl;\nTEXT :: #string END\nplain\nEND;\n";
 
-    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
-
-    s.open(uri(), 1, TEXT.into()).unwrap();
-    let tokens = s.semantic_tokens(&uri()).unwrap();
+    let (mut server, main) = Setup::lean().open(TEXT);
+    let tokens = server.semantic_tokens(&main);
     let strings: Vec<u32> = tokens
         .iter()
         .filter(|t| t.kind == SemanticTokenKind::String)
@@ -701,51 +604,28 @@ fn semantic_tokens_leave_language_tagged_here_strings_to_the_editor() {
 
     // Only the untagged here-string, one token per line.
     assert_eq!(strings, [3, 4, 5], "{tokens:?}");
-    assert!(
-        tokens
-            .iter()
-            .any(|t| t.position == at_nth(TEXT, "SHADER", 0, 0))
-    );
+    assert!(tokens.iter().any(|t| t.position == main.position("SHADER")));
 }
 
 #[test]
 fn references_type_definitions_and_signature_help() {
-    let mut s = session();
-
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let refs = s
-        .references(&uri(), at_nth(PROGRAM, "total := 1", 0, 1), true)
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let refs = server.references(&main, "t|otal := 1");
     let starts: Vec<Position> = refs.iter().map(|r| r.range.start).collect();
 
-    assert!(
-        starts.contains(&at_nth(PROGRAM, "total := 1", 0, 0)),
-        "{starts:?}"
-    );
-    assert!(
-        starts.contains(&at_nth(PROGRAM, "total + 2", 0, 0)),
-        "{starts:?}"
-    );
-    assert!(
-        starts.contains(&at_nth(PROGRAM, "total, s)", 0, 0)),
-        "{starts:?}"
-    );
-    let calls = s
-        .references(&uri(), at_nth(PROGRAM, "scale ::", 0, 1), false)
-        .unwrap();
+    for used in ["total := 1", "total + 2", "total, s)"] {
+        assert!(starts.contains(&main.position(used)), "{used}: {starts:?}");
+    }
+
+    let calls = server.uses(&main, "s|cale ::");
 
     assert_eq!(calls.len(), 1, "{calls:?}");
-    assert_eq!(calls[0].range.start, at_nth(PROGRAM, "scale(5", 0, 0));
-    let types = s
-        .type_definition(&uri(), at_nth(PROGRAM, "kind :=", 0, 1))
-        .unwrap();
+    assert_eq!(calls[0].range.start, main.position("scale(5"));
+    let types = server.type_definition(&main, "k|ind :=");
 
     assert_eq!(types.len(), 1, "{types:?}");
-    assert_eq!(types[0].range.start, at_nth(PROGRAM, "Kind :: enum", 0, 0));
-    let help = s
-        .signature_help(&uri(), at_nth(PROGRAM, "factor = 2", 0, 0))
-        .unwrap()
-        .unwrap();
+    assert_eq!(types[0].range.start, main.position("Kind :: enum"));
+    let help = server.signature_help(&main, "|factor = 2").unwrap();
 
     assert_eq!(
         help.signatures[help.active_signature].label,
@@ -754,13 +634,8 @@ fn references_type_definitions_and_signature_help() {
     assert_eq!(help.active_parameter, 1);
     // While typing: the call does not parse yet.
     let typing = PROGRAM.replace("    kind := Kind.TWO;\n", "    x := scale(1, \n");
-    let mut s = session();
-
-    s.open(uri(), 1, typing.clone()).unwrap();
-    let help = s
-        .signature_help(&uri(), at_nth(&typing, "scale(1, ", 0, 9))
-        .unwrap()
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(&typing);
+    let help = server.signature_help(&main, "scale(1, |").unwrap();
 
     assert_eq!(help.signatures[0].parameters, ["value: int", "factor: int"]);
     assert_eq!(help.active_parameter, 1);
@@ -768,30 +643,27 @@ fn references_type_definitions_and_signature_help() {
 
 #[test]
 fn outline_folding_lenses_and_workspace_symbols() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let symbols = server.workspace_symbols("SCA");
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let symbols = s.workspace_symbols("SCA");
+    assert_eq!(symbols.len(), 1, "{symbols:?}");
+    assert_eq!(symbols[0].0, "scale");
+    let folds = server.folding_start_lines(&main);
+    let main_line = main.position("main ::").line;
 
-    assert_eq!(symbols.len(), 1);
-    assert_eq!(symbols[0].name, "scale");
-    let folds = s.folding_ranges(&uri()).unwrap();
-    let main = at_nth(PROGRAM, "main ::", 0, 0).line;
-
-    assert!(folds.iter().any(|f| f.start_line == main), "{folds:?}");
-    let lenses: Vec<_> = s
-        .code_lenses(&uri())
-        .unwrap()
+    assert!(folds.contains(&main_line), "{folds:?}");
+    let lenses: Vec<_> = server
+        .code_lenses(&main)
         .into_iter()
-        .filter(|lens| lens.command.command == "jai.showPolymorphs")
+        .filter(|lens| lens.command == "jai.showPolymorphs")
         .collect();
 
     assert_eq!(lenses.len(), 1, "{lenses:?}");
-    assert_eq!(lenses[0].range.start, at_nth(PROGRAM, "identity ::", 0, 0));
-    assert_eq!(lenses[0].command.title, "2 polymorphs: T = s64; T = string");
+    assert_eq!(lenses[0].range.start, main.position("identity ::"));
+    assert_eq!(lenses[0].title, "2 polymorphs: T = s64; T = string");
     assert_eq!(
-        s.polymorphs(&uri(), lenses[0].range.start),
-        ["T = s64", "T = string"]
+        server.execute("jai.showPolymorphs", &json!(lenses[0].arguments)),
+        json!(["T = s64", "T = string"])
     );
 }
 
@@ -931,62 +803,43 @@ fn protocol_exposes_the_new_requests() {
 
 #[test]
 fn rename_edits_every_reference() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let position = "sc|ale(5";
+    let range = server.prepare_rename(&main, position).unwrap();
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    let position = at_nth(PROGRAM, "scale(5", 0, 2);
-    let range = s.prepare_rename(&uri(), position).unwrap().unwrap();
+    assert_eq!(range.start, main.position("scale(5"));
+    let edits = server.rename(&main, position, "resize");
 
-    assert_eq!(range.start, at_nth(PROGRAM, "scale(5", 0, 0));
-    let edits = s.rename(&uri(), position, "resize").unwrap().unwrap();
-
-    assert_eq!(edits.len(), 1);
-    let starts: Vec<Position> = edits[0].1.iter().map(|e| e.range.start).collect();
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    let edited = &edits[main.uri()];
+    let starts: Vec<Position> = edited.iter().map(|e| e.range.start).collect();
 
     assert_eq!(
         starts,
-        [
-            at_nth(PROGRAM, "scale ::", 0, 0),
-            at_nth(PROGRAM, "scale(5", 0, 0)
-        ]
+        [main.position("scale ::"), main.position("scale(5")]
     );
-    assert!(edits[0].1.iter().all(|e| e.new_text == "resize"));
+    assert!(edited.iter().all(|e| e.text == "resize"), "{edited:?}");
     // Locals and enum members rename too.
-    let local = s
-        .rename(&uri(), at_nth(PROGRAM, "total := 1", 0, 1), "sum")
-        .unwrap()
-        .unwrap();
+    let local = server.rename(&main, "t|otal := 1", "sum");
+    let local = &local[main.uri()];
 
     // The declaration, two uses, and `` `total `` in the macro body (the caller's local).
-    assert_eq!(local[0].1.len(), 4, "{local:?}");
-    assert_eq!(
-        local[0].1[0].range.start,
-        at_nth(PROGRAM, "total += x", 0, 0)
-    );
-    assert!(s.rename(&uri(), position, "two words").is_err());
-    assert!(
-        s.prepare_rename(&uri(), at_nth(PROGRAM, "Kind.TWO", 0, 6))
-            .unwrap()
-            .is_some()
-    );
+    assert_eq!(local.len(), 4, "{local:?}");
+    assert_eq!(local[0].range.start, main.position("total += x"));
+    assert!(server.try_rename(&main, position, "two words").is_err());
+    assert!(server.prepare_rename(&main, "Kind.T|WO").is_some());
 }
 
 #[test]
 fn keywords_are_described_without_the_language_name() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    s.open(uri(), 1, PROGRAM.into()).unwrap();
-    assert_eq!(
-        hover(&s, at_nth(PROGRAM, "return x * x", 0, 1)),
-        "keyword return"
-    );
-    let items = s
-        .completion(&uri(), at_nth(PROGRAM, "total := 1", 0, 0))
-        .unwrap()
-        .items;
-    let keyword = items.iter().find(|i| i.label == "return").unwrap();
+    server
+        .hover(&main, "r|eturn x * x")
+        .check(&[Is("keyword return")]);
+    let list = server.completion(&main, "total := 1");
 
-    assert_eq!(keyword.detail, "keyword");
+    assert_eq!(list.item("return").detail, "keyword");
 }
 
 const CODE_MACRO: &str = r#"#import "Basic";
@@ -1018,33 +871,28 @@ main :: () {
 
 #[test]
 fn a_typed_code_argument_is_read_like_any_expression() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(TYPED_CODE);
 
-    s.open(uri(), 1, TYPED_CODE.into()).unwrap();
-    let hovered = hover(&s, at_nth(TYPED_CODE, "total + 1", 0, 1));
-
-    assert!(hovered.contains("total: s64"), "{hovered}");
+    server
+        .hover(&main, "t|otal + 1")
+        .check(&[Has("total: s64")]);
 }
 
 #[test]
 fn code_arguments_instances_and_untaken_branches() {
-    let mut s = session();
-
-    s.open(uri(), 1, CODE_MACRO.into()).unwrap();
-    let twice = hover(&s, at_nth(CODE_MACRO, "twice(#code", 0, 1));
+    let (mut server, main) = Setup::stdlib().open(CODE_MACRO);
+    let twice = server.hover(&main, "t|wice(#code").text;
 
     assert!(
         twice.ends_with("\n─── expands to ───\nprint(\"hi\\n\");\nprint(\"hi\\n\");"),
         "{twice}"
     );
-    assert_eq!(
-        hover(&s, at_nth(CODE_MACRO, "#if T", 0, 1)),
-        "#if: the condition is true for some instances and false for others"
-    );
-    assert_eq!(
-        hover(&s, at_nth(CODE_MACRO, "#if OS", 0, 1)),
-        "#if: the condition is false, the else branch is compiled"
-    );
+    server.hover(&main, "#|if T").check(&[Is(
+        "#if: the condition is true for some instances and false for others",
+    )]);
+    server.hover(&main, "#|if OS").check(&[Is(
+        "#if: the condition is false, the else branch is compiled",
+    )]);
 }
 
 const LINTED: &str = r#"#import "Basic";
@@ -1057,58 +905,44 @@ main :: () {
 
 #[test]
 fn lints_are_diagnostics_with_quick_fixes() {
-    let mut s = session();
+    /// The codes that are not a lint rule's name.
+    const NOT_RULES: [&str; 8] = [
+        "lexer",
+        "parser",
+        "source",
+        "limit",
+        "check",
+        "not-in-program",
+        "config",
+        "",
+    ];
 
-    s.open(uri(), 1, LINTED.into()).unwrap();
-    let lints: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
+    let (mut server, main) = Setup::stdlib().open(LINTED);
+    let lints: Vec<_> = server
+        .diagnostics(&main)
         .into_iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Rule(_)))
+        .filter(|d| !NOT_RULES.contains(&d.code.as_str()))
         .collect();
 
     assert_eq!(lints.len(), 1, "{lints:?}");
-    assert_eq!(lints[0].code, DiagnosticCode::rule("bool_comparison"));
-    assert_eq!(lints[0].severity, DiagnosticSeverity::Warning);
-    assert_eq!(lints[0].range.start, at_nth(LINTED, "ready == true", 0, 0));
-    let cursor = at_nth(LINTED, "== true", 0, 0);
-    let actions = s
-        .code_actions(
-            &uri(),
-            Range {
-                start: cursor,
-                end: cursor,
-            },
-        )
-        .unwrap();
+    assert_eq!(lints[0].code, "bool_comparison");
+    assert_eq!(lints[0].severity, 2);
+    assert_eq!(lints[0].range.start, main.position("ready == true"));
+    let actions = server.code_actions(&main, "== true");
 
     // The quick fix, then the action that applies every safe fix.
     assert_eq!(actions.len(), 2, "{actions:?}");
-    assert_eq!(actions[0].kind, Some("quickfix"));
+    assert_eq!(actions[0].kind.as_deref(), Some("quickfix"));
     assert_eq!(actions[0].title, "Write `ready`");
-    assert_eq!(actions[0].rule, Some("bool_comparison"));
-    assert!(actions[0].is_preferred);
+    assert_eq!(actions[0].rule.as_deref(), Some("bool_comparison"));
+    assert!(actions[0].preferred);
     assert_eq!(actions[0].diagnostics, lints);
-    let (_, edits) = actions[0].edit.as_ref().unwrap();
 
     // Only ` == true` is removed.
-    assert_eq!(edits[0].new_text, "");
-    assert_eq!(actions[1].kind, Some("source.fixAll.jailint"));
+    assert_eq!(actions[0].edits[main.uri()][0].text, "");
+    assert_eq!(actions[1].kind.as_deref(), Some("source.fixAll.jailint"));
     // Over the wire: the rule is the code and jailint the source.
-    let mut json = JsonSession::new(Limits::default(), environment());
-    let init = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}});
-
-    json.handle_json(&init.to_string()).unwrap();
-    let open = serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-        "textDocument": {"uri": uri().as_str(), "languageId": "jai", "version": 1, "text": LINTED}}});
-    let published: serde_json::Value = json
-        .handle_json(&open.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str::<serde_json::Value>(m).unwrap())
-        .find(|m| m["method"] == "textDocument/publishDiagnostics")
-        .unwrap();
-    let diagnostic = &published["params"]["diagnostics"][0];
+    let diagnostic = &server.published_wire(&main)[0];
 
     assert_eq!(diagnostic["code"], "bool_comparison");
     assert_eq!(diagnostic["source"], "jailint");
@@ -1183,81 +1017,53 @@ fn opened(text: &str) -> JsonSession {
 fn basic_temp_and_exit_resolve_after_incremental_member_edits() {
     // Semantic requests only: this document has no #run and is never executed.
     let text = "#import \"Basic\";\nBasic :: #import \"Basic\";\nmain :: () {\n    allocator := Basic.temp;\n    assert(allocator.proc != null);\n    exit(1);\n    Basic.exit(1);\n}\n";
-    let mut json = opened(text);
-    let params = |position| serde_json::json!({"textDocument": {"uri": uri().as_str()}, "position": position});
-    let check = |json: &mut JsonSession| {
-        for (needle, offset, expected) in [("Basic.temp", 6, "Allocator"), ("exit(1)", 0, "s32")] {
-            let position = at_nth(text, needle, 0, offset);
-            let found = request(json, "textDocument/hover", params(position));
-
-            assert!(
-                found["contents"]["value"]
-                    .as_str()
-                    .is_some_and(|value| value.contains(expected)),
-                "{needle}: {found}"
-            );
-            let found = request(json, "textDocument/definition", params(position));
-
-            assert!(
-                found
-                    .as_array()
-                    .is_some_and(|locations| !locations.is_empty()),
-                "{needle}: {found}"
-            );
-        }
-
-        let position = at_nth(text, "Basic.exit", 0, 6);
-
-        assert!(!request(json, "textDocument/hover", params(position)).is_null());
-    };
-
-    check(&mut json);
-    let start = at_nth(text, "Basic.temp", 0, 6);
-    let end = at_nth(text, "Basic.temp", 0, 10);
-
-    notify(
-        &mut json,
-        "textDocument/didChange",
-        serde_json::json!({
-            "textDocument": {"uri": uri().as_str(), "version": 2},
-            "contentChanges": [{"range": Range {start, end}, "text": "te"}]
-        }),
-    );
-    let completion = request(
-        &mut json,
-        "textDocument/completion",
-        params(Position {
-            line: start.line,
-            character: start.character + 2,
-        }),
-    );
+    let (mut server, mut main) = Setup::stdlib().open(text);
+    let kinds = &server.server_capabilities()["codeActionProvider"]["codeActionKinds"];
 
     assert!(
-        completion["items"]
+        kinds
             .as_array()
-            .is_some_and(|items| items.iter().any(|item| item["label"] == "temp")),
-        "{completion}"
-    );
-    let messages = notify(
-        &mut json,
-        "textDocument/didChange",
-        serde_json::json!({
-            "textDocument": {"uri": uri().as_str(), "version": 3},
-            "contentChanges": [{"range": Range {start, end: Position {
-                line: start.line, character: start.character + 2,
-            }}, "text": "temp"}]
-        }),
+            .unwrap()
+            .contains(&json!("source.fixAll.jailint")),
+        "{kinds}"
     );
 
-    for message in messages {
-        if message["method"] == "textDocument/publishDiagnostics" {
-            for diagnostic in message["params"]["diagnostics"].as_array().unwrap() {
-                assert_ne!(diagnostic["severity"], 1, "{diagnostic}");
-            }
+    let check = |server: &mut Server, main: &Doc| {
+        for (cursor, expected) in [("Basic.|temp", "Allocator"), ("    |exit(1)", "s32")] {
+            server.hover(main, cursor).check(&[Has(expected)]);
+            assert!(!server.definition(main, cursor).is_empty(), "{cursor}");
         }
+
+        assert!(server.try_hover(main, "Basic.|exit").is_some());
+    };
+
+    // An editor's client is sent the diagnostics of each version.
+    server.diagnostics(&main);
+    check(&mut server, &main);
+    server.change(
+        &mut main,
+        &[Change {
+            marked: "Basic.|temp|",
+            new: "te",
+        }],
+    );
+    server.diagnostics(&main);
+    let completion = server.completion(&main, "Basic.te|");
+
+    completion.check(&["temp"], &[]);
+    server.change(
+        &mut main,
+        &[Change {
+            marked: "Basic.|te|;",
+            new: "temp",
+        }],
+    );
+
+    for diagnostic in server.diagnostics(&main) {
+        assert_ne!(diagnostic.severity, 1, "{diagnostic:?}");
     }
 
-    check(&mut json);
+    check(&mut server, &main);
 }
 
 const CONSTANTS: &str = r#"Point :: struct { x: int; y: int; }
@@ -1279,35 +1085,39 @@ main :: () {
 
 #[test]
 fn inlay_hints_type_value_constants_between_the_colons() {
-    let mut s = session();
-
-    s.open(uri(), 1, CONSTANTS.into()).unwrap();
-    let hints = s.inlay_hints(&uri(), everything(CONSTANTS)).unwrap();
+    let (mut server, main) = Setup::stdlib().open(CONSTANTS);
+    let hints = server.hints(&main);
     let between = |name: &str| {
+        let position = spot(CONSTANTS, &format!("{name} :|:"));
         let hint = hints
             .iter()
-            .find(|h| h.position == at_nth(CONSTANTS, &format!("{name} ::"), 0, name.len() + 2))
+            .find(|h| h.position == position)
             .unwrap_or_else(|| panic!("no hint for {name}: {hints:?}"));
 
-        assert_eq!(hint.kind, Some(InlayHintKind::Type));
+        assert_eq!(hint.kind, Some(TYPE_HINT));
         assert!(hint.padding_left && hint.padding_right, "{hint:?}");
         hint
     };
     let seconds = between("CUBE_SECONDS");
 
     assert_eq!(seconds.label, "float64");
-    let edit = seconds.text_edit.as_ref().expect("an edit");
+    let edit = seconds.edit.as_ref().expect("an edit");
 
-    assert_eq!(edit.new_text, " float64 ");
+    assert_eq!(edit.text, " float64 ");
     assert_eq!(
         (edit.range.start, edit.range.end),
         (seconds.position, seconds.position)
     );
-    assert_eq!(between("COUNT").label, "s64");
-    assert_eq!(between("NAME").label, "string");
-    assert_eq!(between("ORIGIN").label, "Point");
-    assert_eq!(between("LATER").label, "s64");
-    assert_eq!(between("LOCAL").label, "s64");
+
+    for (name, label) in [
+        ("COUNT", "s64"),
+        ("NAME", "string"),
+        ("ORIGIN", "Point"),
+        ("LATER", "s64"),
+        ("LOCAL", "s64"),
+    ] {
+        assert_eq!(between(name).label, label, "{name}");
+    }
 
     // Types, procedures, `#code` and constants that already name their type have none.
     for name in ["Point", "Kind", "Alias", "TYPED", "HOOK", "twice", "main"] {
@@ -1316,7 +1126,7 @@ fn inlay_hints_type_value_constants_between_the_colons() {
         assert!(
             !hints
                 .iter()
-                .any(|h| h.position.line == line && h.kind == Some(InlayHintKind::Type)),
+                .any(|h| h.position.line == line && h.kind == Some(TYPE_HINT)),
             "{name}: {hints:?}"
         );
     }
@@ -1344,14 +1154,9 @@ main :: () {}
 /// (`jaic-cli`'s `debug_compile_time` tests) expects this very text.
 #[test]
 fn a_run_result_that_is_a_struct_reads_like_a_debugger_variable() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(AGGREGATES);
 
-    s.open(uri(), 1, AGGREGATES.into()).unwrap();
-
-    let run = hover(&s, at_nth(AGGREGATES, "#run make", 0, 2));
-
-    assert_eq!(
-        run,
-        "#run = {name = \"box\", origin = {x = 1, y = 2}, color = GREEN, perms = READ | EXEC, ratio = 2.5}: Shape"
-    );
+    server.hover(&main, "#r|un make").check(&[Is(
+        "#run = {name = \"box\", origin = {x = 1, y = 2}, color = GREEN, perms = READ | EXEC, ratio = 2.5}: Shape",
+    )]);
 }

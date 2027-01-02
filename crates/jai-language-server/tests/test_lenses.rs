@@ -1,9 +1,10 @@
 //! "Run test" and "Debug test" lenses over `@test` procedures.
-use std::path::Path;
+use std::sync::Arc;
 
-use jai_language_server::{CodeLens, JsonSession, Limits};
+use jai_language_server::{Environment, JsonSession, Limits};
+use jaic::sema::{Options, VirtualFs};
 use serde_json::{Value, json};
-use test_support::lsp::{at_nth, uri_of, virtual_session};
+use test_support::lsp::server::{Cursor, Lens, Setup};
 
 const TESTS: &str = r#"#import "Extensions/Testing";
 
@@ -30,13 +31,32 @@ waits :: () {
 } @test @slow
 "#;
 
-fn lenses(files: &[(&str, &str)], file: &str) -> Vec<CodeLens> {
-    let mut s = virtual_session(files, &[], None);
-    let uri = uri_of(Path::new(file));
-    let text = files.iter().find(|(path, _)| *path == file).unwrap().1;
+/// The lenses of `file`, in a file system holding only `files` (absolute path, text), without
+/// the runtime support or stack traces.
+fn lenses(files: &[(&str, &str)], file: &str) -> Vec<Lens> {
+    let mut fs = VirtualFs::default();
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    s.code_lenses(&uri).unwrap()
+    for (path, text) in files {
+        fs.insert(path, text.as_bytes());
+    }
+
+    let environment = Environment {
+        services: None,
+        fs: Arc::new(fs),
+        options: Arc::new(|_| {
+            let mut options = Options::host();
+
+            options.runtime_support = false;
+            options.stack_trace = false;
+            options.preload = None;
+            options
+        }),
+    };
+    let text = files.iter().find(|(path, _)| *path == file).unwrap().1;
+    let mut server = Setup::environment(environment).start();
+    let doc = server.open(file, text);
+
+    server.code_lenses(&doc)
 }
 
 const PROJECT: [(&str, &str); 2] = [
@@ -51,9 +71,9 @@ fn each_test_gets_a_run_and_a_debug_lens() {
         .iter()
         .map(|l| {
             (
-                l.command.title.as_str(),
-                l.command.arguments[0]["name"].as_str().unwrap(),
-                l.command.arguments[0]["kind"].as_str().unwrap(),
+                l.title.as_str(),
+                l.arguments[0]["name"].as_str().unwrap(),
+                l.arguments[0]["kind"].as_str().unwrap(),
             )
         })
         .collect();
@@ -74,15 +94,15 @@ fn each_test_gets_a_run_and_a_debug_lens() {
         ],
         "helpers and @bench get none"
     );
-    assert_eq!(found[0].command.command, "jai.runTest");
-    assert_eq!(found[1].command.command, "jai.debugTest");
-    assert_eq!(found[0].range.start, at_nth(TESTS, "adds ::", 0, 0));
+    assert_eq!(found[0].command, "jai.runTest");
+    assert_eq!(found[1].command, "jai.debugTest");
+    assert_eq!(found[0].range.start, "adds ::".position(TESTS));
 }
 
 #[test]
 fn the_argument_names_the_file_roots_and_the_selecting_filter() {
     let found = lenses(&PROJECT, "/proj/tests/strings.jai");
-    let argument = &found[0].command.arguments[0];
+    let argument = &found[0].arguments[0];
 
     assert_eq!(argument["file"], "/proj/tests/strings.jai");
     assert_eq!(argument["projectRoot"], "/proj");
@@ -101,10 +121,7 @@ fn a_path_a_filter_expression_cannot_hold_selects_by_name() {
     ];
     let found = lenses(&files, "/proj/tests/a(b).jai");
 
-    assert_eq!(
-        found[0].command.arguments[0]["filter"],
-        json!(["--exact", "f"])
-    );
+    assert_eq!(found[0].arguments[0]["filter"], json!(["--exact", "f"]));
 }
 
 #[test]
@@ -114,7 +131,7 @@ fn a_module_inside_the_project_runs_from_the_project_with_its_own_test_root() {
         ("/proj/lib/Sort/tests/order.jai", "sorted :: () {} @test"),
     ];
     let found = lenses(&files, "/proj/lib/Sort/tests/order.jai");
-    let argument = &found[0].command.arguments[0];
+    let argument = &found[0].arguments[0];
 
     assert_eq!(argument["projectRoot"], "/proj");
     assert_eq!(argument["testRoot"], "/proj/lib/Sort");
@@ -146,8 +163,8 @@ fn a_test_beside_the_code_gets_both_lenses_and_a_project_relative_filter() {
         ),
     ] {
         let found = lenses(&files, file);
-        let titles: Vec<&str> = found.iter().map(|l| l.command.title.as_str()).collect();
-        let argument = &found[0].command.arguments[0];
+        let titles: Vec<&str> = found.iter().map(|l| l.title.as_str()).collect();
+        let argument = &found[0].arguments[0];
 
         assert_eq!(titles, ["Run test", "Debug test"], "{file}");
         assert_eq!(argument["name"], name);
@@ -217,38 +234,27 @@ const NOTES: &str = "adds :: () {} @test\nspeed :: (b: *Bench) {} @bench\nother 
 
 #[test]
 fn a_test_note_has_the_test_modifier_and_other_notes_do_not() {
-    let mut s = test_support::lsp::lean_session();
-    let uri = test_support::lsp::uri();
-
-    s.open(uri.clone(), 1, NOTES.into()).unwrap();
-    let marked: Vec<(u32, u32, u32)> = s
-        .semantic_tokens(&uri)
-        .unwrap()
+    let (mut server, main) = Setup::lean().open(NOTES);
+    let marked: Vec<(u32, u32, u32)> = server
+        .semantic_tokens(&main)
         .iter()
-        .filter(|t| t.test)
+        .filter(|t| t.has("test"))
         .map(|t| (t.position.line, t.position.character, t.length))
         .collect();
 
-    assert_eq!(marked, [(0, 14, 5), (1, 24, 6)]);
+    assert_eq!(marked, [(0, 14, 5), (1, 24, 6)], "{NOTES}");
     assert!(jai_language_server::TOKEN_MODIFIERS.contains(&"test"));
 }
 
 #[test]
 fn hovering_a_test_note_says_what_runs_it() {
-    let mut s = test_support::lsp::lean_session();
-    let uri = test_support::lsp::uri();
-
-    s.open(uri.clone(), 1, NOTES.into()).unwrap();
-    let hover = |needle: &str| {
-        s.hover(&uri, at_nth(NOTES, needle, 0, 1))
-            .unwrap()
-            .map(|h| h.contents.value)
-    };
-    let test = hover("@test").expect("a hover over @test");
-    let bench = hover("@bench").expect("a hover over @bench");
+    let (mut server, main) = Setup::lean().open(NOTES);
+    let mut hover = |cursor: &str| server.try_hover(&main, cursor).map(|h| h.text);
+    let test = hover("@|test").expect("a hover over @test");
+    let bench = hover("@|bench").expect("a hover over @bench");
 
     assert!(test.contains("jacket test"), "{test}");
     assert!(test.contains("<name>"), "{test}");
     assert!(bench.contains("jacket bench"), "{bench}");
-    assert!(hover("@slow").is_none_or(|h| !h.contains("jacket test")));
+    assert!(hover("@|slow").is_none_or(|h| !h.contains("jacket test")));
 }

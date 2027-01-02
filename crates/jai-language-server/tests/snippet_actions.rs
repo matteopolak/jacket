@@ -1,8 +1,8 @@
 //! "Add missing cases" and "Add missing fields" with tab stops: a snippet edit for a client that
 //! advertises `workspace.workspaceEdit.snippetEditSupport`, and plain text otherwise.
-use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, position, uri};
+use test_support::lsp::server::{Action, Doc, Server, Setup};
+use test_support::lsp::text_in_range;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Client {
@@ -10,49 +10,24 @@ enum Client {
     Plain,
 }
 
-fn start(client: Client, text: &str) -> JsonSession {
-    let mut json = JsonSession::new(Limits::default(), environment());
-    let params = match client {
-        Client::Snippets => {
-            json!({"capabilities": {"workspace": {"workspaceEdit": {"snippetEditSupport": true}}}})
-        }
-        Client::Plain => json!({"capabilities": {}}),
-    };
+fn start(client: Client, text: &str) -> (Server, Doc) {
+    let setup = Setup::stdlib();
 
-    json.handle_json(
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params}).to_string(),
-    )
-    .unwrap();
-    json.handle_json(
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-            "textDocument": {"uri": uri().as_str(), "languageId": "jai", "version": 1, "text": text}}})
-        .to_string(),
-    )
-    .unwrap();
-    json
+    match client {
+        Client::Snippets => setup
+            .capabilities(json!({"workspace": {"workspaceEdit": {"snippetEditSupport": true}}})),
+        Client::Plain => setup,
+    }
+    .open(text)
 }
 
-/// The action titled `title` for a cursor one byte into `marker`.
-fn action(json: &mut JsonSession, text: &str, marker: &str, title: &str) -> Value {
-    let at = position(text, text.find(marker).unwrap() + 1);
-    let message = json!({"jsonrpc": "2.0", "id": 7, "method": "textDocument/codeAction", "params": {
-        "textDocument": {"uri": uri().as_str()},
-        "range": {"start": at, "end": at},
-        "context": {"diagnostics": []}}});
-    let replies = json.handle_json(&message.to_string()).unwrap();
-    let reply: Value = replies
-        .iter()
-        .map(|m| serde_json::from_str::<Value>(m).unwrap())
-        .find(|m| m["id"] == 7)
-        .unwrap();
+/// The action titled `title` for the cursor.
+fn action(server: &mut Server, doc: &Doc, cursor: &str, title: &str) -> Action {
+    let mut actions = server.code_actions(doc, cursor);
+    let found = actions.iter().position(|a| a.title.starts_with(title));
+    let found = found.unwrap_or_else(|| panic!("no {title:?} at {cursor:?} in {actions:#?}"));
 
-    reply["result"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["title"].as_str().unwrap().starts_with(title))
-        .unwrap_or_else(|| panic!("no {title:?} in {reply}"))
-        .clone()
+    actions.swap_remove(found)
 }
 
 fn byte(text: &str, p: &Value) -> usize {
@@ -128,29 +103,53 @@ fn expand(snippet: &str) -> (String, Vec<usize>) {
 }
 
 /// The text after the action, and where the tab stops are in it.
-fn applied(client: Client, text: &str, action: &Value) -> (String, Vec<usize>) {
-    let (range, new_text, stops) = match client {
+fn applied(client: Client, doc: &Doc, action: &Action) -> (String, Vec<usize>) {
+    let text = doc.text();
+    let sent = &action.sent;
+
+    assert!(sent["command"].is_null(), "{sent}");
+
+    let (a, b, new_text, stops) = match client {
         Client::Snippets => {
-            assert!(action["command"].is_null(), "{action}");
-            let edit = &action["edit"]["documentChanges"][0]["edits"][0];
+            let edit = &sent["edit"]["documentChanges"][0]["edits"][0];
 
-            assert_eq!(edit["snippet"]["kind"], "snippet");
+            assert_eq!(edit["snippet"]["kind"], "snippet", "{sent}");
             let (t, stops) = expand(edit["snippet"]["value"].as_str().unwrap());
-
-            (edit["range"].clone(), t, stops)
-        }
-        Client::Plain => {
-            assert!(action["command"].is_null(), "{action}");
-            let edit = &action["edit"]["changes"][uri().as_str()][0];
+            let range = &edit["range"];
 
             (
-                edit["range"].clone(),
-                edit["newText"].as_str().unwrap().into(),
+                byte(text, &range["start"]),
+                byte(text, &range["end"]),
+                t,
+                stops,
+            )
+        }
+        Client::Plain => {
+            let edit = &action.edits[doc.uri()][0];
+            let end_of = |end| {
+                let start = jai_language_server::Position {
+                    line: 0,
+                    character: 0,
+                };
+
+                text_in_range(
+                    text,
+                    jai_language_server::Range {
+                        start,
+                        end,
+                    },
+                )
+                .len()
+            };
+
+            (
+                end_of(edit.range.start),
+                end_of(edit.range.end),
+                edit.text.clone(),
                 Vec::new(),
             )
         }
     };
-    let (a, b) = (byte(text, &range["start"]), byte(text, &range["end"]));
     let mut out = text.to_string();
 
     out.replace_range(a..b, &new_text);
@@ -170,9 +169,9 @@ fn missing_cases_get_body_lines_and_tab_stops_after_existing_cases() {
     let text = switch("if k == {\n        case .TWO;\n            return 2;\n    }");
 
     for client in ALL {
-        let mut json = start(client, &text);
-        let a = action(&mut json, &text, "if k", "Add missing cases");
-        let (out, stops) = applied(client, &text, &a);
+        let (mut server, main) = start(client, &text);
+        let a = action(&mut server, &main, "i|f k", "Add missing cases");
+        let (out, stops) = applied(client, &main, &a);
 
         if client == Client::Plain {
             assert!(
@@ -203,9 +202,9 @@ fn missing_cases_fill_an_empty_switch_complete_or_not() {
         let text = switch(shape);
 
         let client = Client::Snippets;
-        let mut json = start(client, &text);
-        let a = action(&mut json, &text, "if ", "Add missing cases");
-        let (out, stops) = applied(client, &text, &a);
+        let (mut server, main) = start(client, &text);
+        let a = action(&mut server, &main, "i|f ", "Add missing cases");
+        let (out, stops) = applied(client, &main, &a);
 
         assert!(
             out.contains(
@@ -222,9 +221,9 @@ fn missing_cases_fill_an_empty_switch_complete_or_not() {
 #[test]
 fn missing_cases_go_before_a_default_case_with_stops() {
     let text = switch("if k == {\n        case .TWO; return 2;\n        case; return 0;\n    }");
-    let mut json = start(Client::Snippets, &text);
-    let a = action(&mut json, &text, "if k", "Add missing cases");
-    let (out, stops) = applied(Client::Snippets, &text, &a);
+    let (mut server, main) = start(Client::Snippets, &text);
+    let a = action(&mut server, &main, "i|f k", "Add missing cases");
+    let (out, stops) = applied(Client::Snippets, &main, &a);
 
     assert!(
         out.contains(
@@ -240,9 +239,9 @@ fn missing_fields_become_placeholders() {
     let text = "Point :: struct { x: int; y: int; name: string; }\nmain :: () {\n    a := Point.{x = 1};\n}\n";
 
     for client in ALL {
-        let mut json = start(client, text);
-        let a = action(&mut json, text, "Point.{x", "Add missing fields");
-        let (out, stops) = applied(client, text, &a);
+        let (mut server, main) = start(client, text);
+        let a = action(&mut server, &main, "P|oint.{x", "Add missing fields");
+        let (out, stops) = applied(client, &main, &a);
 
         assert!(
             out.contains("a := Point.{x = 1, y = 0, name = \"\"};"),
@@ -262,9 +261,9 @@ fn missing_fields_become_placeholders() {
 #[test]
 fn the_snippet_text_is_escaped() {
     let text = "Point :: struct { s: string; }\nmain :: () {\n    a := Point.{};\n}\n";
-    let mut json = start(Client::Snippets, text);
-    let a = action(&mut json, text, "Point.{}", "Add missing fields");
-    let value = a["edit"]["documentChanges"][0]["edits"][0]["snippet"]["value"]
+    let (mut server, main) = start(Client::Snippets, text);
+    let a = action(&mut server, &main, "P|oint.{}", "Add missing fields");
+    let value = a.sent["edit"]["documentChanges"][0]["edits"][0]["snippet"]["value"]
         .as_str()
         .unwrap();
 

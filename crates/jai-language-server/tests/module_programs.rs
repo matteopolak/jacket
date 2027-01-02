@@ -17,6 +17,7 @@ fn opened(files: &[(&str, &str)], name: &str) -> (Server, Doc) {
 
 const SHAPE_HOVER: &str = "#scope_export Shape :: struct { width: float32; solid: bool; }\n\
     size 8, align 4 (3 bytes of padding)";
+
 const FLOAT_HOVER: &str = "float :: float32\nsize 4, align 4";
 const BOOL_HOVER: &str = "bool :: Type\nsize 1, align 1";
 

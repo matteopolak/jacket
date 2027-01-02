@@ -2,7 +2,7 @@
 //! definition, references, rename, highlights and call hierarchy land on the `half ::` line,
 //! and signature help, hover and inlay hints still read the procedure behind it.
 use jai_language_server::Range;
-use test_support::lsp::{at, at_nth, at_offset, open, uri};
+use test_support::lsp::server::Setup;
 
 const PROGRAM: &str = "half_fast :: (value: float) -> float {
     return value * 0.5;
@@ -24,25 +24,19 @@ main :: () {
 }
 ";
 
-fn line_of(text: &str, needle: &str) -> u32 {
-    let at = text.find(needle).unwrap_or_else(|| panic!("no {needle:?}"));
-
-    text[..at].matches('\n').count() as u32
-}
-
 #[test]
 fn definition_of_a_call_through_an_alias_is_the_alias() {
-    let s = open(PROGRAM);
-    let found = s.definition(&uri(), at(PROGRAM, "half(1.0)")).unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let found = server.definition(&main, "half(1.0)");
 
     assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].range.start.line, line_of(PROGRAM, "half ::"));
+    assert_eq!(found[0].range.start.line, main.position("half ::").line);
 }
 
 #[test]
 fn definition_of_the_target_named_on_the_alias_line_is_the_target() {
-    let s = open(PROGRAM);
-    let found = s.definition(&uri(), at(PROGRAM, "half_fast;")).unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let found = server.definition(&main, "half_fast;");
 
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].range.start.line, 0);
@@ -50,55 +44,42 @@ fn definition_of_the_target_named_on_the_alias_line_is_the_target() {
 
 #[test]
 fn definition_of_a_type_alias_is_the_alias() {
-    let s = open(PROGRAM);
-    let found = s.definition(&uri(), at(PROGRAM, "Point;")).unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let found = server.definition(&main, "Point;");
 
     assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].range.start.line, line_of(PROGRAM, "Point ::"));
-    let found = s.definition(&uri(), at(PROGRAM, "Vec;")).unwrap();
+    assert_eq!(found[0].range.start.line, main.position("Point ::").line);
+    let found = server.definition(&main, ":: |Vec;");
 
-    assert_eq!(found[0].range.start.line, line_of(PROGRAM, "Vec ::"));
+    assert_eq!(found[0].range.start.line, main.position("Vec ::").line);
 }
 
 #[test]
 fn references_and_highlights_of_an_alias_leave_out_its_target() {
-    let s = open(PROGRAM);
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
     let lines = |ranges: Vec<Range>| -> Vec<u32> { ranges.iter().map(|r| r.start.line).collect() };
-    let highlights = s
-        .document_highlights(&uri(), at_nth(PROGRAM, "half(1.0)", 0, 0))
-        .unwrap();
+    let line = |marker: &str| main.position(marker).line;
+    let highlights = server.document_highlights(&main, "half(1.0)");
 
-    assert_eq!(
-        lines(highlights),
-        [line_of(PROGRAM, "half ::"), line_of(PROGRAM, "half(1.0)")]
-    );
-    let uses = s.references(&uri(), at(PROGRAM, "half ::"), false).unwrap();
+    assert_eq!(lines(highlights), [line("half ::"), line("half(1.0)")]);
+    let uses = server.uses(&main, "half ::");
 
     assert_eq!(uses.len(), 1, "{uses:?}");
-    let target = s
-        .document_highlights(&uri(), at(PROGRAM, "half_fast ::"))
-        .unwrap();
+    let target = server.document_highlights(&main, "half_fast ::");
 
     assert_eq!(
         lines(target),
-        [
-            0,
-            line_of(PROGRAM, "half_fast;"),
-            line_of(PROGRAM, "half_fast(2.0)")
-        ]
+        [0, line("half_fast;"), line("half_fast(2.0)")]
     );
 }
 
 #[test]
 fn renaming_an_alias_leaves_its_target() {
-    let s = open(PROGRAM);
-    let edits = s
-        .rename(&uri(), at(PROGRAM, "half(1.0)"), "halve")
-        .unwrap()
-        .expect("rename")
-        .remove(0)
-        .1;
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let mut changes = server.rename(&main, "half(1.0)", "halve");
+    let edits = changes.remove(main.uri()).expect("rename");
 
+    assert!(changes.is_empty(), "{changes:?}");
     assert_eq!(edits.len(), 2, "{edits:?}");
     assert!(edits.iter().all(|e| e.range.start.line != 0), "{edits:?}");
 }
@@ -106,10 +87,9 @@ fn renaming_an_alias_leaves_its_target() {
 #[test]
 fn signature_help_reads_the_procedure_behind_an_alias() {
     let text = PROGRAM.replace("half(1.0)", "half()");
-    let s = open(&text);
-    let help = s
-        .signature_help(&uri(), at_offset(&text, "half()", 5))
-        .unwrap()
+    let (mut server, main) = Setup::stdlib().open(&text);
+    let help = server
+        .signature_help(&main, "half(|)")
         .expect("signature help");
 
     assert!(
@@ -120,13 +100,10 @@ fn signature_help_reads_the_procedure_behind_an_alias() {
 
 #[test]
 fn call_hierarchy_of_an_alias_is_the_procedure() {
-    let s = open(PROGRAM);
-    let items = s
-        .prepare_call_hierarchy(&uri(), at(PROGRAM, "half(1.0)"))
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let items = server.call_hierarchy_names(&main, "half(1.0)");
 
-    assert_eq!(items.len(), 1, "{items:?}");
-    assert_eq!(items[0].name, "half_fast");
+    assert_eq!(items, ["half_fast"]);
 }
 
 /// A constant naming a polymorphic struct's instance (`Tree :: Box(Leaf, Branch)`) declares no
@@ -148,27 +125,24 @@ main :: () {
     n := first_of(Pair.{ 1 }, int);
 }
 ";
-    let s = open(text);
+    let (mut server, main) = Setup::stdlib().open(text);
 
     for (marker, declared) in [
         ("Tree;\n}", "Tree ::"),
         ("Tree;\n    n", "Tree ::"),
         ("Pair, $F", "Pair ::"),
     ] {
-        let found = s.definition(&uri(), at(text, marker)).unwrap();
+        let found = server.definition(&main, marker);
 
         assert_eq!(found.len(), 1, "{marker}: {found:?}");
-        assert_eq!(found[0].range.start, at(text, declared), "{marker}");
+        assert_eq!(found[0].range.start, main.position(declared), "{marker}");
     }
 }
 
 #[test]
 fn highlights_are_the_references_in_the_document_and_leave_out_other_files() {
-    use test_support::lsp::{open_from_disk, project, workspace_session};
-
-    let dir = project(
-        "highlights-own-file",
-        &[
+    let mut server = Setup::stdlib()
+        .project(&[
             (
                 "lib.jai",
                 "helper :: () -> int { return 1; }\nother :: () { x := helper(); y := helper(); }\n",
@@ -177,27 +151,25 @@ fn highlights_are_the_references_in_the_document_and_leave_out_other_files() {
                 "main.jai",
                 "#load \"lib.jai\";\nmain :: () { a := helper(); b := helper(); }\n",
             ),
-        ],
-    );
-    let mut s = workspace_session(dir.path());
-    let (uri, text) = open_from_disk(&mut s, dir.path(), "main.jai");
-    let position = at(&text, "helper();");
-    let highlights = s.document_highlights(&uri, position).unwrap();
-    let own: Vec<_> = s
-        .references(&uri, position, true)
-        .unwrap()
+        ])
+        .start();
+    let main = server.open_disk("main.jai");
+    let cursor = "a := |helper();";
+    let highlights = server.document_highlights(&main, cursor);
+    let own: Vec<Range> = server
+        .references(&main, cursor)
         .into_iter()
-        .filter(|l| l.uri == uri.as_str())
+        .filter(|l| l.uri == main.uri())
         .map(|l| l.range)
         .collect();
 
     assert_eq!(highlights.len(), 2, "{highlights:?}");
     assert_eq!(highlights, own);
     assert!(
-        s.references(&uri, position, true)
-            .unwrap()
+        server
+            .references(&main, cursor)
             .iter()
-            .any(|l| l.uri != uri.as_str()),
+            .any(|l| l.uri != main.uri()),
         "the references reach the other file"
     );
 }

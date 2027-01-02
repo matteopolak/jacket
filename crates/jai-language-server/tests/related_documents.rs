@@ -1,17 +1,8 @@
 //! A pull of one open file carries the reports of the other open files for a client that takes
 //! them (`relatedDocumentSupport`), so an edit in a file shows in the files that load it for a
 //! client that pulls only the file it edited.
-use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, settle, uri_of};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
+use test_support::lsp::server::{Doc, Server, Setup};
 
 const LIB: &str = "value :: () -> int {\n    return 1;\n}\n";
 const CHANGED: &str = "value :: () -> string {\n    return \"a\";\n}\n";
@@ -20,72 +11,31 @@ const MAIN: &str = "#load \"lib.jai\";\n\nmain :: () {\n    n: int = value();\n}
 /// A server with `lib.jai` and `main.jai` open, for a client whose diagnostic capability is
 /// `capability`.
 struct Client {
-    json: JsonSession,
-    lib: String,
+    server: Server,
+    lib: Doc,
+    /// The URI of `main.jai`.
     main: String,
-    requests: u64,
-    _dir: test_support::TempDir,
 }
 
 impl Client {
     fn new(capability: Value) -> Self {
-        let dir = project("related-documents", &[("lib.jai", LIB), ("main.jai", MAIN)]);
-        let lib = uri_of(&dir.path().join("lib.jai")).as_str().to_string();
-        let main = uri_of(&dir.path().join("main.jai")).as_str().to_string();
-        let mut json = JsonSession::new(Limits::default(), environment());
-
-        send(
-            &mut json,
-            &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-                "capabilities": {"textDocument": {"diagnostic": capability}},
-                "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
-        );
-        send(
-            &mut json,
-            &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
-        );
-
-        for (uri, text) in [(&lib, LIB), (&main, MAIN)] {
-            send(
-                &mut json,
-                &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-                    "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
-            );
-        }
+        let mut server = Setup::stdlib()
+            .project(&[("lib.jai", LIB), ("main.jai", MAIN)])
+            .capabilities(json!({"textDocument": {"diagnostic": capability}}))
+            .start();
+        let lib = server.open("lib.jai", LIB);
+        let main = server.open("main.jai", MAIN).uri().to_owned();
 
         Self {
-            json,
+            server,
             lib,
             main,
-            requests: 1,
-            _dir: dir,
         }
-    }
-
-    fn edit_lib(&mut self, version: i64, text: &str) {
-        send(
-            &mut self.json,
-            &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
-                "textDocument": {"uri": self.lib, "version": version},
-                "contentChanges": [{"text": text}]}}),
-        );
     }
 
     /// The report of a pull of `lib.jai`.
     fn pull_lib(&mut self) -> Value {
-        self.requests += 1;
-        let id = self.requests;
-        let answers = send(
-            &mut self.json,
-            &json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/diagnostic", "params": {
-                "textDocument": {"uri": self.lib}}}),
-        );
-
-        answers
-            .iter()
-            .find(|m| m["id"] == id)
-            .unwrap_or_else(|| panic!("the pull was not answered: {answers:?}"))["result"]
-            .clone()
+        self.server.diagnostic_report(&self.lib)
     }
 }
 
@@ -93,7 +43,7 @@ impl Client {
 fn pull_after_edit(capability: Value) -> (Value, String) {
     let mut client = Client::new(capability);
 
-    client.edit_lib(2, CHANGED);
+    client.server.replace(&mut client.lib, CHANGED);
 
     (client.pull_lib(), client.main.clone())
 }
@@ -137,7 +87,7 @@ fn the_related_files_are_reported_again_only_after_a_change() {
     assert!(first["relatedDocuments"][&main].is_object(), "{first}");
     assert!(unchanged.get("relatedDocuments").is_none(), "{unchanged}");
 
-    client.edit_lib(2, CHANGED);
+    client.server.replace(&mut client.lib, CHANGED);
     let edited = client.pull_lib();
 
     assert!(edited["relatedDocuments"][&main].is_object(), "{edited}");
@@ -156,53 +106,17 @@ fn a_related_report_says_what_a_pull_of_that_file_says() {
     let mut all = vec![("jacket.toml", manifest)];
 
     all.extend(files);
-    let dir = project("related-shared", &all);
-    let uri = |name: &str| uri_of(&dir.path().join(name)).as_str().to_string();
-    let mut json = JsonSession::new(Limits::default(), environment());
+    let mut server = Setup::stdlib()
+        .project(&all)
+        .capabilities(json!({"textDocument": {"diagnostic": {"relatedDocumentSupport": true}}}))
+        .start();
+    let [one, _, shared] = files.map(|(name, text)| server.open(name, text));
 
-    send(
-        &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "capabilities": {"textDocument": {"diagnostic": {"relatedDocumentSupport": true}}},
-            "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
-    );
-    send(
-        &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
-    );
+    server.workspace_diagnostics();
+    server.background();
 
-    for (name, text) in files {
-        send(
-            &mut json,
-            &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-                "textDocument": {"uri": uri(name), "languageId": "jai", "version": 1, "text": text}}}),
-        );
-    }
-
-    send(
-        &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "workspace/diagnostic",
-            "params": {"previousResultIds": []}}),
-    );
-
-    settle::background(&mut json);
-
-    let pull = |json: &mut JsonSession, id: u64, name: &str| {
-        let answers = send(
-            json,
-            &json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/diagnostic", "params": {
-                "textDocument": {"uri": uri(name)}}}),
-        );
-
-        answers
-            .iter()
-            .find(|m| m["id"] == id)
-            .unwrap_or_else(|| panic!("the pull was not answered: {answers:?}"))["result"]
-            .clone()
-    };
-    let related =
-        pull(&mut json, 3, "one.jai")["relatedDocuments"][uri("shared.jai")]["items"].clone();
-    let direct = pull(&mut json, 4, "shared.jai")["items"].clone();
+    let related = server.diagnostic_report(&one)["relatedDocuments"][shared.uri()]["items"].clone();
+    let direct = server.diagnostic_report(&shared)["items"].clone();
 
     assert_eq!(related, direct);
 }

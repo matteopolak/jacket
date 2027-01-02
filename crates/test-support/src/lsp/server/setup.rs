@@ -22,6 +22,7 @@ pub struct Setup {
     capabilities: Value,
     defer_compiles: bool,
     check_library_bodies: bool,
+    limits: Limits,
 }
 
 impl Setup {
@@ -34,6 +35,7 @@ impl Setup {
             capabilities: json!({}),
             defer_compiles: false,
             check_library_bodies: false,
+            limits: Limits::default(),
         }
     }
 
@@ -145,6 +147,13 @@ impl Setup {
         self
     }
 
+    /// The server's budgets, in place of the usual ones.
+    #[must_use]
+    pub fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
     /// Starts the server and does the `initialize` handshake.
     #[must_use]
     pub fn start(self) -> Server {
@@ -152,7 +161,7 @@ impl Setup {
             .folder
             .or_else(|| self.project.as_ref().map(|dir| dir.path().to_path_buf()));
         let root = folder.clone().unwrap_or_else(|| PathBuf::from(EDITOR_ROOT));
-        let mut session = JsonSession::new(Limits::default(), self.environment);
+        let mut session = JsonSession::new(self.limits, self.environment);
 
         // Publications wait for `Server::diagnostics`, so a request compiles what it needs.
         session.defer_publications(true);
@@ -168,12 +177,14 @@ impl Setup {
             next_id: 0,
             published: BTreeMap::new(),
             logs: Vec::new(),
+            initialized_with: Value::Null,
+            messages: Vec::new(),
             _project: self.project,
         };
         let folders = folder
             .map(|path| json!([{ "uri": crate::lsp::uri_of(&path).as_str(), "name": "project" }]));
 
-        server.request(
+        server.initialized_with = server.request(
             "initialize",
             json!({
                 "workspaceFolders": folders,
@@ -181,6 +192,7 @@ impl Setup {
                 "initializationOptions": self.options,
             }),
         );
+        server.messages.clear();
         server.notify("initialized", json!({}));
         server
     }

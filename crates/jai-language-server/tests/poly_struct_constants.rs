@@ -1,6 +1,6 @@
 //! A constant declared in a polymorphic struct (`count :: N;`) is reached through an instance
 //! like any field: definition, hover and references land on the declaration in the struct.
-use test_support::lsp::{at_nth, open, uri};
+use test_support::lsp::server::{Expect, Location, Setup};
 
 const PROGRAM: &str = "\
 Buf :: struct($N: int) {
@@ -15,7 +15,7 @@ main :: () {
 }
 ";
 
-fn lines(found: &[jai_language_server::Location]) -> Vec<u32> {
+fn lines(found: &[Location]) -> Vec<u32> {
     let mut lines: Vec<u32> = found.iter().map(|l| l.range.start.line).collect();
 
     lines.sort_unstable();
@@ -25,35 +25,27 @@ fn lines(found: &[jai_language_server::Location]) -> Vec<u32> {
 
 #[test]
 fn go_to_definition_of_a_constant_reaches_the_declaration() {
-    let s = open(PROGRAM);
-    let found = s
-        .definition(&uri(), at_nth(PROGRAM, "b.count", 0, 2))
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let found = server.definition(&main, "b.|count");
 
     assert_eq!(lines(&found), [1], "{found:?}");
 }
 
 #[test]
 fn go_to_definition_of_a_field_still_works() {
-    let s = open(PROGRAM);
-    let found = s
-        .definition(&uri(), at_nth(PROGRAM, "b.data", 0, 2))
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let found = server.definition(&main, "b.|data");
 
     assert_eq!(lines(&found), [2], "{found:?}");
 }
 
 #[test]
 fn hover_on_a_constant_shows_it() {
-    let s = open(PROGRAM);
-    let hover = s
-        .hover(&uri(), at_nth(PROGRAM, "b.count", 0, 2))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value;
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-    assert!(hover.contains("count"), "{hover}");
+    server
+        .hover(&main, "b.|count")
+        .check(&[Expect::Has("count")]);
 }
 
 #[test]
@@ -71,24 +63,17 @@ get :: (a: *Grid, v: a.data_type) {}
 main :: () {}
 ";
 
-    let s = open(SOURCE);
-    let list = s
-        .completion(&uri(), at_nth(SOURCE, "a.data_type", 0, 2))
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(SOURCE);
 
-    assert!(
-        list.items.iter().any(|i| i.label == "data_type"),
-        "{:?}",
-        list.items.iter().map(|i| &i.label).collect::<Vec<_>>()
-    );
+    server
+        .completion(&main, "a.|data_type")
+        .check(&["data_type"], &[]);
 }
 
 #[test]
 fn references_of_a_constant_include_the_declaration_and_the_use() {
-    let s = open(PROGRAM);
-    let refs = s
-        .references(&uri(), at_nth(PROGRAM, "b.count", 0, 2), true)
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let refs = server.references(&main, "b.|count");
 
     assert_eq!(lines(&refs), [1, 7], "{refs:?}");
 }

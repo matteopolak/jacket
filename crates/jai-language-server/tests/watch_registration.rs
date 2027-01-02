@@ -1,22 +1,14 @@
 //! A client that lets the server register file watchers gets the server's own, so every client
 //! (not only one that configures its own watcher) tells it about disk changes.
-use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::server::Setup;
 
+/// What the server sends once a client with `capabilities` says it is initialized.
 fn initialized(capabilities: &Value) -> Vec<Value> {
-    let mut json = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
-
-    json.handle_json(
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"capabilities": capabilities}})
-        .to_string(),
-    )
-    .unwrap();
-    json.handle_json(&json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}).to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
+    Setup::lean()
+        .capabilities(capabilities.clone())
+        .start()
+        .take_messages()
 }
 
 #[test]
