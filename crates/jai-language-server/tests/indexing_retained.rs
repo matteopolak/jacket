@@ -4,7 +4,7 @@ use std::sync::mpsc::channel;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 /// More than the size under which a compile counts as small, so each program's is kept like a
 /// large program's.
@@ -54,23 +54,8 @@ fn kept_after_indexing(programs: usize, workers: bool) -> (usize, usize) {
     );
 
     // Indexing is over when the scan is done, every program is checked and linted, and no
-    // worker has a compile or lints in hand. Until then, do the work there is, or wait for a
-    // worker to say something landed.
-    loop {
-        if json.indexing_finished() {
-            break;
-        }
-
-        if json.has_background_work() && !json.background_waits_for_workers() {
-            json.background_work().unwrap();
-
-            // A thread (the scan, a parse) may be the one the work waits for: let it run.
-            std::thread::yield_now();
-        } else {
-            landed.recv().expect("a worker wakes the loop");
-            json.compiles_landed().unwrap();
-        }
-    }
+    // worker has a compile or lints in hand.
+    settle::indexed_on_workers(&mut json, &landed);
 
     json.compile_counts()
 }

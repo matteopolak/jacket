@@ -3,9 +3,8 @@
 //! worker makes the lints of one program, instead of trying the next again and again, and the
 //! next program is compiled at the same time.
 use serde_json::json;
+use test_support::lsp::stdio::Server;
 use test_support::lsp::uri_of;
-
-use super::stdio_undo_clears_error::Server;
 
 const PROGRAMS: usize = 16;
 
@@ -25,24 +24,16 @@ fn indexed() -> serde_json::Value {
     }
 
     let root = uri_of(dir.path());
-    let server = Server::start();
+    let server = Server::start(env!("CARGO_BIN_EXE_jailsp"));
 
-    server.send(
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+    server.initialize(json!({
         "workspaceFolders": [{"uri": root.as_str(), "name": "w"}],
         "initializationOptions": {"indexing": "all"},
-        "capabilities": {"window": {"workDoneProgress": true}}}}),
-    );
-    server.send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
-
-    server
-        .wait_for(|m| m["method"] == "$/progress" && m["params"]["value"]["kind"] == "end")
-        .expect("indexing ended");
-    server.send(json!({"jsonrpc": "2.0", "id": 2, "method": "jai/stats"}));
-    let stats = server
-        .wait_for(|m| m["id"] == 2)
-        .expect("the statistics were answered");
-    stats["result"].clone()
+        "capabilities": {"window": {"workDoneProgress": true}}}));
+    server.wait_for("the end of indexing", |m| {
+        m["method"] == "$/progress" && m["params"]["value"]["kind"] == "end"
+    });
+    server.request("jai/stats", serde_json::Value::Null)
 }
 
 #[test]

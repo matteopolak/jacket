@@ -3,7 +3,7 @@
 //! folders: what was checked before it arrived is checked again, never kept.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
 const MAIN: &str =
@@ -21,6 +21,16 @@ struct Client {
     json: JsonSession,
     dir: TempDir,
     notes: Vec<String>,
+}
+
+impl settle::Client for Client {
+    fn json(&mut self) -> &mut JsonSession {
+        &mut self.json
+    }
+
+    fn receive(&mut self, messages: Vec<String>) {
+        self.answer(&parse(messages));
+    }
 }
 
 impl Client {
@@ -51,31 +61,6 @@ impl Client {
                 self.answer(&more);
             }
         }
-    }
-
-    /// The transport's idle loop to its end.
-    fn settle(&mut self) {
-        for _ in 0..200 {
-            let working = !self.json.indexing_finished();
-            let (_, out) = self.json.indexing_progress().unwrap();
-            let mut out = parse(out);
-
-            out.extend(parse(
-                self.json.flush_publications_unless_interrupted().unwrap(),
-            ));
-            out.extend(parse(self.json.flush_lints_unless_interrupted().unwrap()));
-            self.answer(&out);
-
-            if self.json.has_background_work() {
-                let out = parse(self.json.background_work().unwrap());
-
-                self.answer(&out);
-            } else if !working && !self.json.publications_pending() && !self.json.lints_pending() {
-                return;
-            }
-        }
-
-        panic!("the idle loop never ended");
     }
 
     fn open(&mut self, uri: &str, language: &str, text: &str) {
@@ -121,7 +106,7 @@ fn errors_with(settle_before_manifest: bool, inside: bool) -> Vec<String> {
     client.send(&json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
 
     if settle_before_manifest {
-        client.settle();
+        settle::editor_loop(&mut client);
     }
 
     client.open(toml.as_str(), "toml", &text);
@@ -130,7 +115,7 @@ fn errors_with(settle_before_manifest: bool, inside: bool) -> Vec<String> {
         "textDocument": {"uri": toml.as_str()}, "text": text}}),
     );
     client.open(main.as_str(), "jai", MAIN);
-    client.settle();
+    settle::editor_loop(&mut client);
     let mut messages = Vec::new();
 
     for round in 0..5 {
@@ -149,7 +134,7 @@ fn errors_with(settle_before_manifest: bool, inside: bool) -> Vec<String> {
                 .map(|d| d["message"].as_str().unwrap_or_default().to_string())
                 .collect()
         });
-        client.settle();
+        settle::editor_loop(&mut client);
     }
 
     messages.extend(client.notes.clone());

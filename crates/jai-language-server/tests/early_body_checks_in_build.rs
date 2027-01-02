@@ -3,113 +3,11 @@
 //! bodies of the program's sources checked before it adds the rest of the program. A body that
 //! needs a constant or module argument it adds later fails that early check; the editor must not
 //! show that failure once the name is there.
-use std::io::{Read, Write};
-use std::process::{Command, Stdio};
-use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use jai_language_server::framing::{FrameDecoder, encode};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::stdio::Server;
 use test_support::lsp::{project, uri_of};
-
-struct Server {
-    child: std::process::Child,
-    input: Arc<Mutex<std::process::ChildStdin>>,
-    messages: Receiver<Value>,
-}
-
-impl Server {
-    fn start() -> Server {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_jailsp"))
-            .env("JACKET_NO_UPDATE_CHECK", "1")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-        let input = Arc::new(Mutex::new(child.stdin.take().unwrap()));
-        let mut stdout = child.stdout.take().unwrap();
-        let (sender, messages) = channel();
-        let answers = Arc::clone(&input);
-
-        // Reads what the server sends, answering its requests with `null` as a client does.
-        std::thread::spawn(move || {
-            let mut decoder = FrameDecoder::new(16 * 1024 * 1024);
-            let mut chunk = [0u8; 8192];
-
-            loop {
-                let count = stdout.read(&mut chunk).unwrap_or(0);
-
-                if count == 0 {
-                    return;
-                }
-
-                for text in decoder.push(&chunk[..count]).unwrap() {
-                    let message: Value = serde_json::from_str(&text).unwrap();
-
-                    if message["method"].is_string() && !message["id"].is_null() {
-                        write(
-                            &answers,
-                            &json!({"jsonrpc": "2.0", "id": message["id"], "result": null}),
-                        );
-                    }
-
-                    if sender.send(message).is_err() {
-                        return;
-                    }
-                }
-            }
-        });
-
-        Server {
-            child,
-            input,
-            messages,
-        }
-    }
-
-    fn send(&self, message: Value) {
-        write(&self.input, &message);
-    }
-
-    /// Reads until `done` accepts a message, for at most `seconds`.
-    fn until(&self, seconds: u64, mut done: impl FnMut(&Value) -> bool) -> Option<Value> {
-        let deadline = Instant::now() + Duration::from_secs(seconds);
-
-        loop {
-            let left = deadline.saturating_duration_since(Instant::now());
-            let message = self.messages.recv_timeout(left).ok()?;
-
-            if done(&message) {
-                return Some(message);
-            }
-        }
-    }
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn write(input: &Mutex<std::process::ChildStdin>, message: &Value) {
-    let mut input = input.lock().unwrap();
-
-    input.write_all(&encode(&message.to_string())).unwrap();
-    input.flush().unwrap();
-}
-
-impl Server {
-    fn ask(&self, id: u64, method: &str, params: Value) -> Value {
-        self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
-        self.until(120, |m| m["id"] == id && m.get("method").is_none())
-            .unwrap_or_else(|| panic!("{method} was never answered"))["result"]
-            .clone()
-    }
-}
 
 const FIRST: &str = r#"#import "Basic";
 #import "Compiler";
@@ -182,23 +80,18 @@ fn a_body_that_needs_a_name_added_later_shows_no_error_once_it_is_there() {
         ],
     );
     let root = dir.to_path_buf();
-    let server = Server::start();
-    let mut id = 1u64;
+    let server = Server::start(env!("CARGO_BIN_EXE_jailsp"));
     let ru = uri_of(&root).as_str().to_string();
+    let limit = Duration::from_secs(120);
 
-    server.ask(id, "initialize", json!({"processId": null, "rootUri": ru, "workspaceFolders": [{"uri": ru, "name": "app"}],
+    server.initialize_within(limit, json!({"processId": null, "rootUri": ru, "workspaceFolders": [{"uri": ru, "name": "app"}],
         "capabilities": {"textDocument": {"diagnostic": {"dynamicRegistration": false}}, "workspace": {"diagnostics": {"refreshSupport": true}}}}));
-    server.send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
     let mut uris = Vec::new();
 
     for file in ["first.jai", "main.jai"] {
         let uri = uri_of(&root.join(file)).as_str().to_string();
-        let text = std::fs::read_to_string(root.join(file)).unwrap();
 
-        server.send(
-            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-            "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
-        );
+        server.open(&uri, &std::fs::read_to_string(root.join(file)).unwrap());
         uris.push(uri);
     }
 
@@ -207,11 +100,11 @@ fn a_body_that_needs_a_name_added_later_shows_no_error_once_it_is_there() {
 
     for _ in 0..8 {
         errors.clear();
+        server.discard_received();
 
         for uri in &uris {
-            id += 1;
-            let report = server.ask(
-                id,
+            let report = server.request_within(
+                limit,
                 "textDocument/diagnostic",
                 json!({"textDocument": {"uri": uri}}),
             );
@@ -223,10 +116,11 @@ fn a_body_that_needs_a_name_added_later_shows_no_error_once_it_is_there() {
             }
         }
 
-        if server
-            .until(20, |m| m["method"] == "workspace/diagnostic/refresh")
-            .is_none()
-        {
+        let refresh = server.try_wait_within(Duration::from_secs(20), "a refresh", |m| {
+            m["method"] == "workspace/diagnostic/refresh"
+        });
+
+        if refresh.is_none() {
             break;
         }
     }

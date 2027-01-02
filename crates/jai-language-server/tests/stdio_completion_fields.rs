@@ -4,10 +4,9 @@
 //! struct literal that are not set yet, and the parameters of a call that are not given yet.
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{Value, json};
+use test_support::lsp::stdio::Server;
 use test_support::lsp::uri_of;
-
-use super::stdio_undo_clears_error::Server;
 
 const BUILD: &str = r#"#import "Basic";
 #import "Compiler";
@@ -40,7 +39,6 @@ const NAVIGATION: &str = "Animal :: struct {\n    name: string;\n    legs: int;\
 struct Editor {
     server: Server,
     _dir: test_support::TempDir,
-    next: i64,
 }
 
 impl Editor {
@@ -61,25 +59,20 @@ impl Editor {
         std::fs::write(root.join("tour/navigation.jai"), NAVIGATION).unwrap();
 
         let uri = uri_of(&root.join(file));
-        let server = Server::start();
+        let server = Server::start(env!("CARGO_BIN_EXE_jailsp"));
 
-        server.send(
-            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "workspaceFolders": [{"uri": uri_of(root).as_str(), "name": "w"}],
-            "initializationOptions": {"programStatus": true},
-            "capabilities": {}}}),
+        server.initialize_within(
+            Duration::from_secs(30),
+            json!({
+                "workspaceFolders": [{"uri": uri_of(root).as_str(), "name": "w"}],
+                "initializationOptions": {"programStatus": true},
+                "capabilities": {}}),
         );
-        server.until(30, |m| m["id"] == 1).expect("initialized");
-        server.send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
-        server.send(
-            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-            "textDocument": {"uri": uri.as_str(), "languageId": "jai", "version": 1, "text": text}}}),
-        );
+        server.open(uri.as_str(), text);
 
         let editor = Editor {
             server,
             _dir: dir,
-            next: 10,
         };
 
         editor.until_checked();
@@ -91,27 +84,34 @@ impl Editor {
     /// speed: it sends `jai/programs` with `checking` false when no program is left to check.
     fn until_checked(&self) {
         self.server
-            .until(1800, |m| {
-                m["method"] == "jai/programs" && m["params"]["checking"] == false
-            })
-            .expect("the project was checked");
+            .wait_within(Duration::from_mins(30), "the project checked", checked);
     }
 
     /// Types `text` at the position, as one edit.
     fn type_at(&mut self, uri: &str, version: i32, line: u32, character: u32, text: &str) {
-        self.server.send(
-            json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
-            "textDocument": {"uri": uri, "version": version}, "contentChanges": [{
+        self.server.notify(
+            "textDocument/didChange",
+            json!({"textDocument": {"uri": uri, "version": version}, "contentChanges": [{
                 "range": {"start": {"line": line, "character": character},
                           "end": {"line": line, "character": character}},
-                "text": text}]}}),
+                "text": text}]}),
         );
     }
 
-    /// The labels of an explicit completion at the position, asked again until `done` accepts
-    /// them or the time is up.
+    /// Asks for an explicit completion at the position and returns the request's id.
+    fn ask_completion(&self, uri: &str, line: u32, character: u32) -> i64 {
+        self.server.send_request(
+            "textDocument/completion",
+            json!({"textDocument": {"uri": uri},
+                "position": {"line": line, "character": character},
+                "context": {"triggerKind": 1}}),
+        )
+    }
+
+    /// The labels of an explicit completion at the position, asked again each time the server
+    /// has finished a check, until `done` accepts them or the time is up.
     fn labels_until(
-        &mut self,
+        &self,
         uri: &str,
         line: u32,
         character: u32,
@@ -122,37 +122,36 @@ impl Editor {
         let deadline = Instant::now() + Duration::from_secs(180);
 
         while Instant::now() < deadline {
-            self.next += 1;
-            let id = self.next;
+            self.server.discard_received();
+            let id = self.ask_completion(uri, line, character);
+            let Some(result) = self.server.try_answer_within(Duration::from_secs(30), id) else {
+                continue;
+            };
+            let items = result.get("items").unwrap_or(&result);
 
-            self.server.send(
-                json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/completion",
-                "params": {"textDocument": {"uri": uri},
-                "position": {"line": line, "character": character},
-                "context": {"triggerKind": 1}}}),
-            );
+            labels = items
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|i| i["label"].as_str().map(str::to_owned))
+                .collect();
 
-            if let Some(answer) = self.server.until(30, |m| m["id"].as_i64() == Some(id)) {
-                let result = &answer["result"];
-                let items = result.get("items").unwrap_or(result);
-
-                labels = items
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|i| i["label"].as_str().map(str::to_owned))
-                    .collect();
-
-                if done(&labels) {
-                    break;
-                }
+            if done(&labels) {
+                break;
             }
 
-            std::thread::sleep(Duration::from_millis(500));
+            // Asked again every so often, checked or not.
+            self.server
+                .try_wait_within(Duration::from_millis(500), "the edit checked", checked);
         }
 
         labels
     }
+}
+
+/// Whether `message` says that no program is left to check.
+fn checked(message: &Value) -> bool {
+    message["method"] == "jai/programs" && message["params"]["checking"] == false
 }
 
 fn line_of(text: &str, needle: &str) -> u32 {
@@ -235,21 +234,20 @@ fn diagnostics_arrive_while_requests_keep_coming() {
     let mut published = false;
 
     while !published && Instant::now() < deadline {
-        editor.next += 1;
-        let id = editor.next;
+        let id = editor.ask_completion(&uri, line, 4);
 
-        editor.server.send(
-            json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/completion",
-            "params": {"textDocument": {"uri": uri}, "position": {"line": line, "character": 4},
-            "context": {"triggerKind": 1}}}),
-        );
-        editor.server.until(30, |m| {
-            published |= m["method"] == "textDocument/publishDiagnostics"
-                && m["params"]["diagnostics"]
-                    .to_string()
-                    .contains("no_such_name");
-            m["id"].as_i64() == Some(id)
-        });
+        editor
+            .server
+            .try_wait_within(Duration::from_secs(30), "the completion's answer", |m| {
+                published |= m["method"] == "textDocument/publishDiagnostics"
+                    && m["params"]["diagnostics"]
+                        .to_string()
+                        .contains("no_such_name");
+                let answered = m["id"] == id && m.get("method").is_none();
+
+                assert!(!answered || m.get("error").is_none(), "{m}");
+                answered
+            });
     }
 
     assert!(published, "the edit's error was never published");

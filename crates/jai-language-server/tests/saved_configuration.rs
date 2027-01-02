@@ -4,6 +4,7 @@ use jai_language_server::{
     TextChange,
 };
 use serde_json::{Value, json};
+use test_support::lsp::settle;
 
 fn unused(s: &Session, uri: &DocumentUri) -> Option<DiagnosticSeverity> {
     s.diagnostics(uri)
@@ -167,13 +168,7 @@ fn saving_settings_replaces_the_lints_the_workspace_pass_made_under_the_old_ones
     assert_eq!(unused(&s, &main), Some(DiagnosticSeverity::Warning));
 
     // The workspace pass takes the program's snapshot, lints included.
-    for _ in 0..100 {
-        if !s.indexing_pending() {
-            break;
-        }
-
-        s.index_workspace();
-    }
+    settle::index(&s);
 
     let allowed = "[lint.rules]\nunused_variable=\"allow\"\n";
 

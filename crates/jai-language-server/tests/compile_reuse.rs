@@ -4,7 +4,7 @@ use std::sync::Arc;
 use jai_language_server::{DiagnosticSeverity, DocumentUri, Session, TextChange};
 use jaic::sema::SharedFs;
 use jaic::shared::Lock;
-use test_support::lsp::{project, session, uri_of, workspace_session};
+use test_support::lsp::{project, session, settle, uri_of, workspace_session};
 
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
     s.change(
@@ -106,13 +106,6 @@ fn a_buffer_compile_time_code_read_recompiles_the_program() {
     );
 }
 
-/// Index every entry until nothing is pending: the workspace diagnostics' programs checked.
-fn settle(s: &Session) {
-    while s.indexing_pending() {
-        s.index_workspace();
-    }
-}
-
 #[test]
 fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
     // The missing module makes the compile list the folders it looked in.
@@ -131,7 +124,7 @@ fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
     s.enable_workspace_diagnostics();
     s.open(util.clone(), 1, "util :: () {}\nY :: 1;\n".into())
         .unwrap();
-    settle(&s);
+    settle::index(&s);
     let (compiled, _) = s.compile_counts();
 
     // A polymorphic struct is never replaced in place, and an edit inside a body compiles
@@ -143,7 +136,7 @@ fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
             version,
             &format!("util :: () {{}}\nY :: struct (n := {version}) {{}}\n"),
         );
-        settle(&s);
+        settle::index(&s);
     }
 
     // tests/a.jai looked for `helper` in util.jai's folder but never read util.jai.

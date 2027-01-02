@@ -3,7 +3,7 @@
 //! after the editor checked the text with the dot, and again with letters typed.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{file_uri, lean_environment};
+use test_support::lsp::{file_uri, lean_environment, settle};
 
 const GOOD: &str = "\
 Color :: enum { RED; GREEN; BLUE; }
@@ -28,7 +28,7 @@ impl Editor {
     fn open() -> Self {
         let mut editor = Self::open_cold();
 
-        editor.settle();
+        settle::open_documents(&mut editor.json);
         editor
     }
 
@@ -64,13 +64,6 @@ impl Editor {
             .iter()
             .map(|m| serde_json::from_str(m).unwrap())
             .collect()
-    }
-
-    /// What the editor's loop does when the input pauses: the checks of the open files, then
-    /// the compile a request left to make.
-    fn settle(&mut self) {
-        let _ = self.json.flush_publications();
-        let _ = self.json.warm_pending();
     }
 
     fn edit(&mut self, from: u32, to: u32, text: &str) {
@@ -122,7 +115,7 @@ fn ctrl_space_after_the_dot_was_typed_and_checked_lists_the_members() {
     assert_eq!(editor.complete(DOT + 1, trigger), ["BLUE", "GREEN", "RED"]);
 
     // The editor checks the text with the dot; the cursor is clicked away and back.
-    editor.settle();
+    settle::open_documents(&mut editor.json);
     assert_eq!(
         editor.complete(DOT + 1, invoked.clone()),
         ["BLUE", "GREEN", "RED"]
@@ -130,7 +123,7 @@ fn ctrl_space_after_the_dot_was_typed_and_checked_lists_the_members() {
 
     // Letters typed after it, checked again.
     editor.edit(DOT + 1, DOT + 1, "GRE");
-    editor.settle();
+    settle::open_documents(&mut editor.json);
     assert_eq!(editor.complete(DOT + 4, invoked), ["GREEN"]);
 }
 

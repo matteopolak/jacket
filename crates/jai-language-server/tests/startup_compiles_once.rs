@@ -5,7 +5,7 @@
 //! Its own test binary: compiles are counted per server.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
 const BUILDS: usize = 3;
@@ -73,17 +73,7 @@ fn compiled_by_indexing(dir: &std::path::Path, store: &TempDir, open: &str) -> V
             "text": std::fs::read_to_string(&path).unwrap()}}}),
     );
 
-    for _ in 0..2000 {
-        if json.indexing_finished() && !json.has_background_work() {
-            break;
-        }
-
-        if json.has_background_work() {
-            json.background_work().unwrap();
-        }
-    }
-
-    assert!(json.indexing_finished(), "indexing never ended");
+    settle::indexed(&mut json);
 
     json.session()
         .compile_log()

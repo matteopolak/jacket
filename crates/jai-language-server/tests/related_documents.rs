@@ -3,7 +3,7 @@
 //! client that pulls only the file it edited.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
     json.handle_json(&message.to_string())
@@ -185,9 +185,7 @@ fn a_related_report_says_what_a_pull_of_that_file_says() {
             "params": {"previousResultIds": []}}),
     );
 
-    while json.has_background_work() {
-        json.background_work().unwrap();
-    }
+    settle::background(&mut json);
 
     let pull = |json: &mut JsonSession, id: u64, name: &str| {
         let answers = send(

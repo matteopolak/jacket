@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 // Randomness
 
@@ -62,6 +62,16 @@ struct Client {
     /// Whether to hold refresh answers back until `answer_refreshes` (to exercise coalescing).
     hold_refreshes: bool,
     violations: Vec<String>,
+}
+
+impl settle::Client for Client {
+    fn json(&mut self) -> &mut JsonSession {
+        &mut self.json
+    }
+
+    fn receive(&mut self, messages: Vec<String>) {
+        self.absorb(messages);
+    }
 }
 
 impl Client {
@@ -169,34 +179,6 @@ impl Client {
 
     fn notify(&mut self, method: &str, params: Value) {
         self.deliver(&json!({"jsonrpc": "2.0", "method": method, "params": params}));
-    }
-
-    /// What a native transport does while input is quiet, until the server has nothing left.
-    fn settle(&mut self) {
-        for _ in 0..500 {
-            let working = !self.json.indexing_finished();
-            let (awaiting, out) = self.json.indexing_progress().unwrap();
-
-            self.absorb(out);
-
-            if awaiting {
-                continue;
-            }
-
-            if self.json.has_background_work() {
-                let out = self.json.background_work().unwrap();
-
-                self.absorb(out);
-            } else if self.json.compile_pending() {
-                let out = self.json.warm_pending().unwrap();
-
-                self.absorb(out);
-            } else if !working {
-                return;
-            }
-        }
-
-        panic!("the server did not settle");
     }
 
     /// The protocol's rules over everything sent so far; call once the server is settled and
@@ -664,7 +646,7 @@ fn run(seed: u64, steps: u64) {
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut client = Client::start(&world.dir, true);
 
-    client.settle();
+    settle::ranking_loop(&mut client);
 
     for counter in 0..steps {
         // Refreshes held from the last step are answered now, between events and checks.
@@ -674,9 +656,9 @@ fn run(seed: u64, steps: u64) {
             step(&mut rng, &mut world, &mut client, counter + 1000);
         }
 
-        client.settle();
+        settle::ranking_loop(&mut client);
         client.answer_refreshes();
-        client.settle();
+        settle::ranking_loop(&mut client);
         let incremental = snapshot(&world, &mut client);
         let mut cold_client = Client::start(&world.dir, false);
 
@@ -688,7 +670,7 @@ fn run(seed: u64, steps: u64) {
             );
         }
 
-        cold_client.settle();
+        settle::ranking_loop(&mut cold_client);
         let cold = snapshot(&world, &mut cold_client);
 
         if let Some(difference) = first_difference("", &incremental, &cold) {
@@ -701,7 +683,7 @@ fn run(seed: u64, steps: u64) {
     }
 
     client.answer_refreshes();
-    client.settle();
+    settle::ranking_loop(&mut client);
     let problems = client.check_protocol();
 
     assert!(

@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use jai_language_server::{JsonSession, Position, Range};
 use serde_json::{Value, json};
 
+use super::settle;
 use crate::tmp::TempDir;
 
 mod answers;
@@ -446,19 +447,7 @@ impl Server {
     /// Does what the transport does while no input arrives, until no work is left.
     #[track_caller]
     pub fn settle(&mut self) {
-        loop {
-            let messages = if self.session.publications_pending() {
-                self.session.flush_publications()
-            } else if self.session.has_background_work() {
-                self.session.background_work()
-            } else if self.session.compile_pending() {
-                self.session.warm_pending()
-            } else {
-                break;
-            };
-
-            self.receive(messages.unwrap_or_else(|error| panic!("{error}")));
-        }
+        settle::open_documents(self);
     }
 
     /// The inlay hints of the whole of `doc`: where each is and what it says.
@@ -631,6 +620,16 @@ impl Server {
                 message
             })
             .collect()
+    }
+}
+
+impl settle::Client for Server {
+    fn json(&mut self) -> &mut JsonSession {
+        &mut self.session
+    }
+
+    fn receive(&mut self, messages: Vec<String>) {
+        Server::receive(self, messages);
     }
 }
 

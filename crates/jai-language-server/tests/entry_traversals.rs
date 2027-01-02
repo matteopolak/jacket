@@ -3,22 +3,10 @@
 //! per request. These are call counts, not timings.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 fn send(json: &mut JsonSession, message: &Value) {
     json.handle_json(&message.to_string()).unwrap();
-}
-
-fn settle(json: &mut JsonSession) {
-    for _ in 0..200 {
-        if !json.has_background_work() {
-            return;
-        }
-
-        json.background_work().unwrap();
-    }
-
-    panic!("indexing did not finish");
 }
 
 const MAIN: &str = "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n";
@@ -47,7 +35,7 @@ fn idle_checks_do_not_walk_the_entries_again() {
         ("b.jai", MAIN),
     ]);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let settled = json.session().entry_scans();
 
     // Whole indexing, four entries worth of steps: a handful of walks, not one per check.

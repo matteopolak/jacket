@@ -4,7 +4,7 @@
 //! diagnostics.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
 /// `initialize` capabilities of Helix, as its language client serializes them: the
@@ -64,6 +64,16 @@ struct Client {
     _store: TempDir,
 }
 
+impl settle::Client for Client {
+    fn json(&mut self) -> &mut JsonSession {
+        &mut self.json
+    }
+
+    fn receive(&mut self, messages: Vec<String>) {
+        self.take(parse(messages));
+    }
+}
+
 impl Client {
     fn start(caps: Value, options: Value) -> Client {
         let dir = project("replay", &[("main.jai", TEXT)]);
@@ -92,7 +102,7 @@ impl Client {
             &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": client.uri, "languageId": "jai", "version": 1, "text": TEXT}}}),
         );
-        client.settle();
+        settle::editor_loop(&mut client);
         client
     }
 
@@ -117,32 +127,6 @@ impl Client {
         }
 
         out
-    }
-
-    /// The transport's idle loop to its end.
-    fn settle(&mut self) {
-        for _ in 0..200 {
-            let working = !self.json.indexing_finished();
-            let (_, out) = self.json.indexing_progress().unwrap();
-            let mut out = parse(out);
-
-            out.extend(parse(
-                self.json.flush_publications_unless_interrupted().unwrap(),
-            ));
-            out.extend(parse(self.json.flush_lints_unless_interrupted().unwrap()));
-            out.extend(parse(self.json.program_status().unwrap()));
-            self.take(out);
-
-            if self.json.has_background_work() {
-                let out = parse(self.json.background_work().unwrap());
-
-                self.take(out);
-            } else if !working && !self.json.publications_pending() && !self.json.lints_pending() {
-                return;
-            }
-        }
-
-        panic!("the idle loop never ended");
     }
 
     fn request(&mut self, method: &str, params: Value) -> Value {
@@ -228,7 +212,7 @@ fn edit(client: &mut Client, text: &str, version: u32) {
         "textDocument": {"uri": client.uri, "version": version},
         "contentChanges": [{"text": text}]}}),
     );
-    client.settle();
+    settle::editor_loop(client);
 }
 
 /// The project's settings file changed on disk.
@@ -239,7 +223,7 @@ fn settings_changed(client: &mut Client) {
         &json!({"jsonrpc": "2.0", "method": "workspace/didChangeWatchedFiles", "params": {
         "changes": [{"uri": uri.as_str(), "type": 2}]}}),
     );
-    client.settle();
+    settle::editor_loop(client);
 }
 
 /// The diagnostics of the open file as the client gets them: pulled, or the last push.
@@ -367,7 +351,7 @@ fn jai_notifications_go_only_to_a_client_that_opted_in() {
         let caps: Value = serde_json::from_str(caps).unwrap();
         let mut plain = Client::start(caps.clone(), json!({}));
 
-        plain.settle();
+        settle::editor_loop(&mut plain);
         assert!(
             plain
                 .methods("notification")

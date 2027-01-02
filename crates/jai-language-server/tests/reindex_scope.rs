@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use jai_language_server::{DocumentUri, Session, TextChange};
-use test_support::lsp::{session_over, uri_of};
+use test_support::lsp::{session_over, settle, uri_of};
 use test_support::tmp::TempDir;
 
 const MODULE: &str = "shared :: () -> int { return 1; }\n";
@@ -34,19 +34,6 @@ fn workspace(name: &str) -> (TempDir, TempDir, Session) {
     (project, stdlib, s)
 }
 
-/// Runs the idle indexing to the end.
-fn index(s: &Session) {
-    for _ in 0..200 {
-        if !s.indexing_pending() {
-            return;
-        }
-
-        s.index_workspace();
-    }
-
-    panic!("indexing does not finish");
-}
-
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
     s.change(
         uri,
@@ -73,15 +60,15 @@ fn saving_an_open_stdlib_file_compiles_nothing_again() {
 
     s.open(a.clone(), 1, program("a.jai")).unwrap();
     s.open(shared.clone(), 1, MODULE.into()).unwrap();
-    index(&s);
+    settle::index(&s);
     let edited = "shared :: () -> int { return 2; }\n";
 
     replace(&mut s, &shared, 2, edited);
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
 
     saved(&mut s, &module, edited);
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.compile_counts().0, compiles, "the buffer was compiled");
     assert!(s.diagnostics(&a).is_ok());
 }
@@ -97,11 +84,11 @@ fn rewriting_a_closed_stdlib_file_with_its_text_compiles_nothing_again() {
         program("a.jai"),
     )
     .unwrap();
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
 
     saved(&mut s, &module, MODULE);
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.compile_counts().0, compiles);
 }
 
@@ -111,7 +98,7 @@ fn an_edit_in_one_program_compiles_only_that_program_again() {
     let a = uri_of(&project.path().join("a/main.jai"));
 
     s.open(a.clone(), 1, program("a.jai")).unwrap();
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
 
     replace(
@@ -120,7 +107,7 @@ fn an_edit_in_one_program_compiles_only_that_program_again() {
         2,
         "#import \"Shared\";\nmain :: () { x : int = \"\"; }\nK :: #run 1;\n",
     );
-    index(&s);
+    settle::index(&s);
     assert!(s.diagnostics(&a).is_ok());
     assert_eq!(s.compile_counts().0, compiles + 1, "only a.jai's program");
 }
@@ -136,11 +123,11 @@ fn rewriting_a_closed_stdlib_file_with_new_text_compiles_its_programs_again() {
         program("a.jai"),
     )
     .unwrap();
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
 
     saved(&mut s, &module, "shared :: () -> int { return 3; }\n");
-    index(&s);
+    settle::index(&s);
     assert!(s.compile_counts().0 > compiles);
 }
 
@@ -150,7 +137,7 @@ fn indexing_after_an_edit_skips_the_programs_it_did_not_touch() {
     let last = uri_of(&project.path().join("d/main.jai"));
 
     s.open(last.clone(), 1, program("d.jai")).unwrap();
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.indexing_counts().1, 4, "four programs");
     // A change outside any body, so that the program's graph is stale.
     replace(
@@ -159,17 +146,7 @@ fn indexing_after_an_edit_skips_the_programs_it_did_not_touch() {
         2,
         "#import \"Shared\";\nT :: struct { n: int; }\nmain :: () {}\n",
     );
-    let mut steps = 0;
-
-    for _ in 0..50 {
-        if !s.indexing_pending() {
-            break;
-        }
-
-        s.index_workspace();
-
-        steps += 1;
-    }
+    let steps = settle::index(&s);
 
     assert!(steps <= 2, "{steps} steps for one stale program of four");
 }
@@ -184,12 +161,12 @@ fn a_changed_stdlib_module_compiles_only_the_programs_that_import_it() {
     }
 
     s.set_workspace_folders(vec![project.path().to_path_buf()]);
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.indexing_counts().1, 6, "six programs");
     let (compiles, _) = s.compile_counts();
 
     saved(&mut s, &module, "shared :: () -> int { return 5; }\n");
-    index(&s);
+    settle::index(&s);
     assert_eq!(
         s.compile_counts().0,
         compiles + 4,
@@ -225,7 +202,7 @@ fn a_program_with_errors_is_not_checked_again_by_an_edit_elsewhere() {
     let d = uri_of(&project.path().join("d/main.jai"));
 
     s.open(d.clone(), 1, program("d/main.jai")).unwrap();
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.indexing_counts().1, 5, "five programs");
     let (compiles, _) = s.compile_counts();
 
@@ -235,16 +212,7 @@ fn a_program_with_errors_is_not_checked_again_by_an_edit_elsewhere() {
         2,
         "#import \"Shared\";\nT :: struct { n: int; }\nmain :: () {}\n",
     );
-    let mut steps = 0;
-
-    for _ in 0..50 {
-        if !s.indexing_pending() {
-            break;
-        }
-
-        s.index_workspace();
-        steps += 1;
-    }
+    let steps = settle::index(&s);
 
     assert!(steps <= 2, "{steps} steps for one stale program of five");
     assert!(s.compile_counts().0 <= compiles + 1, "only d's program");
@@ -263,13 +231,7 @@ fn say(
 
 /// The errors `workspace/diagnostic` reports for `uri`, after the background work is done.
 fn reported_errors(json: &mut jai_language_server::JsonSession, id: u64, uri: &str) -> usize {
-    for _ in 0..200 {
-        if !json.has_background_work() {
-            break;
-        }
-
-        json.background_work().unwrap();
-    }
+    settle::background(json);
 
     let answers = say(
         json,
@@ -365,7 +327,7 @@ fn deleting_or_creating_a_file_no_program_asked_about_compiles_nothing_again() {
 
     project.write_all(&[("notes/readme.txt", "x")]);
     s.open(a, 1, program("a/main.jai")).unwrap();
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
     let extra = project.path().join("notes/other.txt");
 
@@ -373,7 +335,7 @@ fn deleting_or_creating_a_file_no_program_asked_about_compiles_nothing_again() {
     s.file_changed(&extra, true);
     std::fs::remove_file(&extra).unwrap();
     s.file_changed(&extra, true);
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.compile_counts().0, compiles);
 }
 
@@ -400,7 +362,7 @@ fn a_comment_in_jacket_toml_compiles_nothing_again() {
         program("main.jai"),
     )
     .unwrap();
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
     let toml = project.path().join("jacket.toml");
 
@@ -409,7 +371,7 @@ fn a_comment_in_jacket_toml_compiles_nothing_again() {
         &toml,
         "# the entry\n[project]\nentry = [\"main.jai\"]\n",
     );
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.compile_counts().0, compiles);
 }
 
@@ -441,15 +403,8 @@ fn starting_up_compiles_each_program_once_for_its_check_and_its_lints() {
         &serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
-    for _ in 0..2000 {
-        if !json.has_background_work() {
-            break;
-        }
+    settle::background(&mut json);
 
-        json.background_work().unwrap();
-    }
-
-    assert!(!json.has_background_work(), "background work never ended");
     assert_eq!(json.compile_counts().0, COUNT);
 }
 
@@ -459,13 +414,13 @@ fn a_program_that_stopped_compiling_is_not_checked_again_by_an_edit_elsewhere() 
     let d = uri_of(&project.path().join("d/main.jai"));
 
     s.open(d.clone(), 1, program("d/main.jai")).unwrap();
-    index(&s);
+    settle::index(&s);
     saved(
         &mut s,
         &stdlib.path().join("Shared/module.jai"),
         "shared :: () -> int { return \"a\"; }\n",
     );
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
 
     replace(
@@ -474,16 +429,7 @@ fn a_program_that_stopped_compiling_is_not_checked_again_by_an_edit_elsewhere() 
         2,
         "#import \"Shared\";\nT :: struct { n: int; }\nmain :: () {}\n",
     );
-    let mut steps = 0;
-
-    for _ in 0..50 {
-        if !s.indexing_pending() {
-            break;
-        }
-
-        s.index_workspace();
-        steps += 1;
-    }
+    let steps = settle::index(&s);
 
     assert!(steps <= 2, "{steps} steps for one edited program of four");
     assert!(s.compile_counts().0 <= compiles + 1, "only d's program");
@@ -499,7 +445,7 @@ fn saving_a_stdlib_file_a_program_does_not_import_compiles_nothing_again_even_wi
         "#import \"Shared\";\nmain :: () { shared_typo(); }\n",
     )]);
     s.set_workspace_folders(vec![project.path().to_path_buf()]);
-    index(&s);
+    settle::index(&s);
     let (compiles, _) = s.compile_counts();
 
     saved(
@@ -507,7 +453,7 @@ fn saving_a_stdlib_file_a_program_does_not_import_compiles_nothing_again_even_wi
         &stdlib.path().join("Other/module.jai"),
         "other :: () -> int { return 2; }\n",
     );
-    index(&s);
+    settle::index(&s);
     assert_eq!(s.compile_counts().0, compiles);
 }
 
@@ -543,25 +489,7 @@ fn starting_up_on_workers_compiles_each_program_once() {
         &serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
-    let mut quiet = 0;
+    settle::on_workers(&mut json, &landed, |_| {});
 
-    for _ in 0..4000 {
-        let _ = landed.recv_timeout(std::time::Duration::from_millis(20));
-
-        json.compiles_landed().unwrap();
-        json.background_work().unwrap();
-
-        quiet = if json.has_background_work() || json.compile_counts().0 == 0 {
-            0
-        } else {
-            quiet + 1
-        };
-
-        if quiet > 25 {
-            break;
-        }
-    }
-
-    assert!(!json.has_background_work(), "background work never ended");
     assert_eq!(json.compile_counts().0, COUNT);
 }

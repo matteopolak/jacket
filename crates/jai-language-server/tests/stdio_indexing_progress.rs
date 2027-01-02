@@ -3,10 +3,11 @@
 //! while: the work-done progress moves forward only, ends, says what runs while the compile is
 //! busy, and carries no percentage then.
 //! Ours: the work-done progress and `jai/programs` progress while a compile is under way on a worker.
-use serde_json::{Value, json};
-use test_support::lsp::uri_of;
+use std::time::Duration;
 
-use super::stdio_undo_clears_error::Server;
+use serde_json::{Value, json};
+use test_support::lsp::stdio::Server;
+use test_support::lsp::uri_of;
 
 /// A program with three `#run`s that each keep the interpreter busy for a second and a half by
 /// the clock: compile-time code, which nothing says the length of, for long enough for the
@@ -30,32 +31,27 @@ fn indexed(initialization: Value) -> (Vec<Value>, Vec<Value>) {
     source.push_str("main :: () {\n    print(\"hi\\n\");\n}\n");
     std::fs::write(dir.path().join("main.jai"), source).unwrap();
 
-    let server = Server::start();
+    let server = Server::start(env!("CARGO_BIN_EXE_jailsp"));
     let root = uri_of(dir.path());
 
-    server.send(
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+    server.initialize(json!({
         "workspaceFolders": [{"uri": root.as_str(), "name": "w"}],
         "initializationOptions": initialization,
-        "capabilities": {"window": {"workDoneProgress": true}}}}),
-    );
-    server.send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
+        "capabilities": {"window": {"workDoneProgress": true}}}));
 
     let (mut reports, mut statuses) = (Vec::new(), Vec::new());
     let mut ended = false;
 
-    server
-        .until(120, |m| {
-            if m["method"] == "$/progress" {
-                reports.push(m["params"]["value"].clone());
-                ended = m["params"]["value"]["kind"] == "end";
-            } else if m["method"] == "jai/programs" && !m["params"]["progress"].is_null() {
-                statuses.push(m["params"]["progress"].clone());
-            }
+    server.wait_within(Duration::from_secs(120), "the end of indexing", |m| {
+        if m["method"] == "$/progress" {
+            reports.push(m["params"]["value"].clone());
+            ended = m["params"]["value"]["kind"] == "end";
+        } else if m["method"] == "jai/programs" && !m["params"]["progress"].is_null() {
+            statuses.push(m["params"]["progress"].clone());
+        }
 
-            ended
-        })
-        .expect("indexing ended");
+        ended
+    });
 
     (reports, statuses)
 }

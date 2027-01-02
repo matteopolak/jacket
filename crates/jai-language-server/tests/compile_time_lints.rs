@@ -2,7 +2,7 @@
 //! does, although the editor's compile releases the lowered code once it is checked.
 use jai_language_server::{DiagnosticCode, Range, Stage, TextChange};
 use test_support::lsp::server::{Change, Diagnostic, Doc, Server, Setup};
-use test_support::lsp::{open_file, position, project};
+use test_support::lsp::{open_file, position, project, settle};
 
 /// `make` returns a boxed value that points at its own frame; only `#run` calls it, and a
 /// compile-time result is copied out before the frame is reused.
@@ -144,9 +144,7 @@ fn the_workspace_pass_reuses_the_summaries_the_editor_lint_built() {
     assert!(s.diagnostics(&uri).is_ok());
     assert!(s.indexing_pending(), "the workspace pass is waiting");
 
-    while s.indexing_pending() {
-        s.index_workspace();
-    }
+    settle::index(&s);
 
     assert_eq!(jailint::summaries_built() - before, 1);
 }

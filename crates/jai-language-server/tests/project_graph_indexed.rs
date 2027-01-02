@@ -4,7 +4,7 @@ use std::path::Path;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 const MAIN: &str = "#import \"Basic\";\n#load \"a.jai\";\nmain :: () { use_it(); }\n";
 
@@ -36,18 +36,6 @@ fn start(folder: &Path) -> JsonSession {
         &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     json
-}
-
-fn settle(json: &mut JsonSession) {
-    for _ in 0..100 {
-        if !json.has_background_work() {
-            return;
-        }
-
-        json.background_work().unwrap();
-    }
-
-    panic!("indexing did not finish");
 }
 
 /// The error messages the workspace pull reports for `file`; `None` when it reports no entry.
@@ -91,7 +79,7 @@ fn a_load_added_on_disk_reaches_closed_file_diagnostics() {
     let a = dir.join("a.jai");
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let before = closed_errors(&mut json, &a).expect("a.jai is part of the program");
 
     assert!(!before.is_empty(), "helper is unknown: {before:?}");
@@ -99,7 +87,7 @@ fn a_load_added_on_disk_reaches_closed_file_diagnostics() {
 
     std::fs::write(&main, BOTH).unwrap();
     watched(&mut json, &main, 2);
-    settle(&mut json);
+    settle::background(&mut json);
     assert_eq!(closed_errors(&mut json, &a), Some(Vec::new()));
 }
 
@@ -109,17 +97,17 @@ fn a_file_created_then_deleted_reaches_closed_file_diagnostics() {
     let a = dir.join("a.jai");
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     assert_ne!(closed_errors(&mut json, &a), Some(Vec::new()));
     let b = dir.join("b.jai");
 
     std::fs::write(&b, B).unwrap();
     watched(&mut json, &b, 1);
-    settle(&mut json);
+    settle::background(&mut json);
     assert_eq!(closed_errors(&mut json, &a), Some(Vec::new()));
     std::fs::remove_file(&b).unwrap();
     watched(&mut json, &b, 3);
-    settle(&mut json);
+    settle::background(&mut json);
     assert_ne!(closed_errors(&mut json, &a), Some(Vec::new()));
 }
 
@@ -138,13 +126,13 @@ fn a_changed_toml_entry_reaches_closed_file_diagnostics() {
     let a = dir.join("a.jai");
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     assert_ne!(closed_errors(&mut json, &a), Some(Vec::new()));
     let toml = dir.join("jacket.toml");
 
     std::fs::write(&toml, "[project]\nentry = [\"second.jai\"]\n").unwrap();
     watched(&mut json, &toml, 2);
-    settle(&mut json);
+    settle::background(&mut json);
     assert_eq!(closed_errors(&mut json, &a), Some(Vec::new()));
 }
 
@@ -172,7 +160,7 @@ fn a_file_loaded_by_two_entries_reports_errors_from_either_program() {
     let x = dir.join("x.jai");
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let errors = closed_errors(&mut json, &x).expect("x.jai is part of both programs");
 
     assert!(!errors.is_empty(), "two.jai has no helper: {errors:?}");
@@ -205,17 +193,17 @@ fn opening_an_indexed_file_keeps_its_unreadable_load_warning() {
     let path = dir.join("main.jai");
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let gone = dir.join("gone.jai");
 
     std::fs::remove_file(&gone).unwrap();
     watched(&mut json, &gone, 3);
-    settle(&mut json);
+    settle::background(&mut json);
     let opened = open_and_pull(&mut json, &path, main);
     let mut cold = start(&dir);
     let fresh = open_and_pull(&mut cold, &path, main);
 
-    settle(&mut cold);
+    settle::background(&mut cold);
     assert_eq!(opened["items"], fresh["items"]);
 }
 
@@ -267,7 +255,7 @@ fn an_open_file_loaded_by_two_entries_reports_errors_from_either_program() {
     // The first pull has the compile of the program the file is checked in; what the other
     // program finds comes with the pull the finished lints ask for.
     open_and_pull(&mut json, &x, A);
-    settle(&mut json);
+    settle::background(&mut json);
     let opened = pull(&mut json, &x);
 
     assert_eq!(error_messages(&opened).len(), 1, "{opened:?}");
@@ -278,7 +266,7 @@ fn an_open_file_loaded_by_two_entries_reports_errors_from_either_program() {
             "contentChanges": [{"text": format!("{A}\n")}]}}),
     );
     pull(&mut json, &x);
-    settle(&mut json);
+    settle::background(&mut json);
     let edited = pull(&mut json, &x);
 
     assert_eq!(error_messages(&edited).len(), 1, "{edited:?}");
@@ -346,7 +334,7 @@ fn a_closed_file_no_entry_reaches_is_noted_without_false_errors() {
     );
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let codes = closed_codes(&mut json, &dir.join("loose.jai")).expect("loose.jai is reported");
 
     assert_eq!(codes, vec![(3, "not-in-program".to_string())]);
@@ -368,7 +356,7 @@ fn a_closed_file_no_entry_reaches_still_reports_its_syntax_errors() {
     );
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let codes = closed_codes(&mut json, &dir.join("loose.jai")).unwrap();
 
     assert!(is_noted(&codes), "{codes:?}");
@@ -386,7 +374,7 @@ fn a_load_added_to_an_entry_takes_the_note_away() {
     );
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let before = closed_codes(&mut json, &dir.join("b.jai")).unwrap();
 
     assert!(is_noted(&before), "{before:?}");
@@ -394,7 +382,7 @@ fn a_load_added_to_an_entry_takes_the_note_away() {
 
     std::fs::write(&main, BOTH).unwrap();
     watched(&mut json, &main, 2);
-    settle(&mut json);
+    settle::background(&mut json);
     let after = closed_codes(&mut json, &dir.join("b.jai")).unwrap();
 
     assert!(!is_noted(&after), "{after:?}");
@@ -413,7 +401,7 @@ fn an_open_file_no_entry_reaches_is_noted() {
     );
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let loose = open_codes(&mut json, &dir.join("loose.jai"), B);
 
     assert_eq!(loose, vec![(3, "not-in-program".to_string())]);
@@ -448,7 +436,7 @@ fn imported_files_are_part_of_the_program() {
     );
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
 
     for reached in [
         "modules/Util/module.jai",
@@ -485,7 +473,7 @@ fn subfolder_projects_without_a_config_are_programs() {
     );
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
 
     for file in [
         "gen/main.jai",
@@ -510,7 +498,7 @@ fn a_workspace_without_entries_notes_nothing() {
     let dir = project("unreached-none", &[("a.jai", A), ("b.jai", B)]);
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let opened = open_codes(&mut json, &dir.join("b.jai"), B);
 
     assert!(!is_noted(&opened), "{opened:?}");
@@ -548,7 +536,7 @@ fn a_test_file_is_an_entry_whether_open_or_closed() {
     std::fs::write(dir.join("tests/slugify.jai"), &test).unwrap();
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let closed = closed_codes(&mut json, &dir.join("tests/slugify.jai")).unwrap_or_default();
 
     assert!(!is_noted(&closed), "{closed:?}");
@@ -575,7 +563,7 @@ fn test_files_follow_the_configured_test_paths() {
     std::fs::write(dir.join("tests/b.jai"), &test).unwrap();
     let mut json = start(&dir);
 
-    settle(&mut json);
+    settle::background(&mut json);
     let listed = open_codes(&mut json, &dir.join("sub/tests/a.jai"), &test);
 
     assert!(!is_noted(&listed), "{listed:?}");
@@ -621,7 +609,7 @@ fn closed_file_lints_come_with_the_check() {
         indexed.iter().any(|(_, code)| code == "bool_comparison"),
         "{indexed:?}"
     );
-    settle(&mut json);
+    settle::background(&mut json);
     let settled = closed_codes(&mut json, &file).unwrap();
 
     assert_eq!(indexed, settled);

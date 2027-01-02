@@ -9,7 +9,7 @@ use jai_language_server::{JsonSession, Limits, Session};
 use jaic::sema::{FileSystem, NativeFs};
 use jaic::shared::Lock;
 use serde_json::json;
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 /// Counts the reads of the files below `tests/plain`.
 #[derive(Default)]
@@ -79,13 +79,7 @@ fn test_programs_are_found_by_reading_each_file_once() {
     json.handle_json(&json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}).to_string())
         .unwrap();
 
-    for _ in 0..200 {
-        if !json.has_background_work() {
-            break;
-        }
-
-        json.background_work().unwrap();
-    }
+    settle::background(&mut json);
 
     let reads = *fs.0.borrow();
 

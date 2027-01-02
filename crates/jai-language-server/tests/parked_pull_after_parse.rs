@@ -1,11 +1,10 @@
 //! A diagnostics pull that arrives while the document is still being parsed is answered once
 //! the parse is in, also when another message of the client took the parse in first.
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{file_uri, lean_environment};
+use test_support::lsp::{file_uri, lean_environment, settle};
 
 fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
     json.handle_json(&message.to_string())
@@ -13,28 +12,6 @@ fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
         .iter()
         .map(|m| serde_json::from_str(m).unwrap())
         .collect()
-}
-
-/// What the idle loop of a transport sends until nothing is left on a worker.
-fn settle(json: &mut JsonSession, landed: &Receiver<()>) -> Vec<Value> {
-    let mut out = Vec::new();
-
-    for _ in 0..20 {
-        out.extend(
-            json.compiles_landed()
-                .unwrap()
-                .iter()
-                .map(|m| serde_json::from_str::<Value>(m).unwrap()),
-        );
-
-        if !json.parsing() && !json.compiles_waiting() {
-            break;
-        }
-
-        let _ = landed.recv_timeout(Duration::from_millis(500));
-    }
-
-    out
 }
 
 #[test]
@@ -76,7 +53,7 @@ fn a_pull_parked_for_the_parse_is_answered_when_a_later_message_takes_the_parse_
         &json!({"jsonrpc": "2.0", "method": "workspace/didChangeConfiguration", "params": {
             "settings": {}}}),
     );
-    let answers = settle(&mut json, &landed);
+    let answers = settle::landed(&mut json, &landed);
     let report = answers
         .iter()
         .find(|m| m["id"] == 2)
@@ -121,7 +98,7 @@ fn a_change_to_the_same_text_keeps_the_parse_that_is_waited_for() {
         &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": text}]}}),
     );
-    settle(&mut json, &landed);
+    settle::landed(&mut json, &landed);
 
     assert!(!json.parsing(), "no parse of the text ever came");
 }

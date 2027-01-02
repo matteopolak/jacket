@@ -4,7 +4,7 @@
 //! `indexing` setting, which is then not asked.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
 const FILES: &[(&str, &str)] = &[
@@ -45,24 +45,6 @@ fn start(dir: &std::path::Path, store: &TempDir, options: Value) -> (JsonSession
     );
 
     (json, out)
-}
-
-/// The transport's idle loop to its end: every message sent meanwhile.
-fn settle(json: &mut JsonSession) -> Vec<Value> {
-    let mut out = Vec::new();
-
-    for _ in 0..500 {
-        out.extend(parse(json.program_status().unwrap()));
-
-        if !json.has_background_work() {
-            out.extend(parse(json.program_status().unwrap()));
-            return out;
-        }
-
-        out.extend(parse(json.background_work().unwrap()));
-    }
-
-    panic!("background work never ended");
 }
 
 fn question(messages: &[Value]) -> Option<&Value> {
@@ -125,7 +107,7 @@ fn the_first_open_asks_and_checks_only_open_files_until_the_answer() {
         titles,
         ["Programs only", "All programs and tests", "Open files only"]
     );
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, |_| {});
 
     assert_eq!(errors_of(&out, "b.jai"), None, "{out:?}");
     assert_eq!(errors_of(&out, "t.jai"), None);
@@ -148,7 +130,7 @@ fn the_first_open_asks_and_checks_only_open_files_until_the_answer() {
         &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
     );
 
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, |_| {}));
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1), "{out:?}");
     assert_eq!(errors_of(&out, "t.jai"), None);
@@ -160,10 +142,10 @@ fn the_answer_is_applied_and_kept_for_the_next_session() {
     let store = TempDir::new("jailsp-indexing-store");
     let (mut json, _) = start(dir.path(), &store, json!({}));
 
-    settle(&mut json);
+    settle::with_status(&mut json, |_| {});
     let mut out = answer(&mut json, "Programs only");
 
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, |_| {}));
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1), "{out:?}");
     assert_eq!(errors_of(&out, "t.jai"), None, "tests are left out");
@@ -172,7 +154,7 @@ fn the_answer_is_applied_and_kept_for_the_next_session() {
     let (mut again, out) = start(dir.path(), &store, json!({}));
 
     assert!(question(&out).is_none(), "not asked again: {out:?}");
-    let out = settle(&mut again);
+    let out = settle::with_status(&mut again, |_| {});
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1));
     assert_eq!(errors_of(&out, "t.jai"), None);
@@ -185,20 +167,23 @@ fn set_indexing_changes_the_choice_and_keeps_it() {
     let (mut json, _) = start(dir.path(), &store, json!({}));
 
     answer(&mut json, "Programs only");
-    settle(&mut json);
+    settle::with_status(&mut json, |_| {});
     let mut out = send(
         &mut json,
         &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
     );
 
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, |_| {}));
 
     assert_eq!(errors_of(&out, "t.jai"), Some(1), "{out:?}");
 
     let (mut again, out) = start(dir.path(), &store, json!({}));
 
     assert!(question(&out).is_none());
-    assert_eq!(last_status(&settle(&mut again))["indexing"], "all");
+    assert_eq!(
+        last_status(&settle::with_status(&mut again, |_| {}))["indexing"],
+        "all"
+    );
 }
 
 #[test]
@@ -208,7 +193,7 @@ fn the_indexing_setting_decides_without_asking() {
     let (mut json, out) = start(dir.path(), &store, json!({"indexing": "all"}));
 
     assert!(question(&out).is_none(), "{out:?}");
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, |_| {});
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1), "{out:?}");
     assert_eq!(errors_of(&out, "t.jai"), Some(1));
@@ -228,18 +213,18 @@ fn an_unchanged_setting_leaves_a_later_choice_and_a_removed_one_returns_to_it() 
                 "params": {"settings": {"jai": {"indexing": indexing}}}}),
         );
 
-        out.extend(settle(json));
+        out.extend(settle::with_status(json, |_| {}));
         out
     };
 
     // A status is sent only when something in it changed, so they accumulate.
-    let mut out = settle(&mut json);
+    let mut out = settle::with_status(&mut json, |_| {});
 
     out.extend(send(
         &mut json,
         &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
     ));
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, |_| {}));
     out.extend(configure(&mut json, "open"));
     assert_eq!(last_status(&out)["indexing"], "all");
     out.extend(configure(&mut json, "programs"));

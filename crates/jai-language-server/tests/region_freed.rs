@@ -11,7 +11,7 @@ use std::alloc::System;
 use jai_language_server::region::{RegionAlloc, stats};
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, session, uri_of};
+use test_support::lsp::{environment, project, session, settle, uri_of};
 
 #[global_allocator]
 static ALLOCATOR: RegionAlloc<System> = RegionAlloc(System);
@@ -82,17 +82,7 @@ fn indexing_compiles_leave_no_block_behind_and_an_open_document_makes_none() {
         &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
-    for _ in 0..2000 {
-        if json.indexing_finished() && !json.has_background_work() {
-            break;
-        }
-
-        if json.has_background_work() {
-            json.background_work().unwrap();
-        }
-    }
-
-    assert!(json.indexing_finished(), "indexing never ended");
+    settle::indexed(&mut json);
     let indexed = stats();
 
     assert!(

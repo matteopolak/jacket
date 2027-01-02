@@ -2,7 +2,7 @@
 //! does.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::{environment, project, settle, uri_of};
 
 fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
     parse(json.handle_json(&message.to_string()).unwrap())
@@ -30,25 +30,6 @@ fn start(dir: &std::path::Path) -> JsonSession {
         &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     json
-}
-
-/// The transport's idle loop to its end: every message sent meanwhile.
-fn settle(json: &mut JsonSession) -> Vec<Value> {
-    let mut out = Vec::new();
-
-    for _ in 0..500 {
-        out.extend(parse(json.program_status().unwrap()));
-
-        if !json.has_background_work() {
-            out.extend(parse(json.program_status().unwrap()));
-            return out;
-        }
-
-        assert_busy_while_work_waits(&out);
-        out.extend(parse(json.background_work().unwrap()));
-    }
-
-    panic!("background work never ended");
 }
 
 /// Work is queued, so the editor was last told the server is busy: it is never shown idle between
@@ -101,7 +82,7 @@ const FILES: &[(&str, &str)] = &[
 fn reports_the_programs_and_when_checking_ends() {
     let dir = project("programs", FILES);
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let shown = statuses(&out);
     let last = shown.last().expect("a status was sent");
 
@@ -131,7 +112,7 @@ fn reports_the_programs_and_when_checking_ends() {
 fn reports_the_stdlib_folder_so_the_editor_can_protect_it() {
     let dir = project("stdlib-root", FILES);
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let shown = statuses(&out);
     let last = shown.last().expect("a status was sent");
     let uri = last["stdlib"].as_str().expect("the stdlib is reported");
@@ -147,7 +128,7 @@ fn reports_the_stdlib_folder_so_the_editor_can_protect_it() {
 fn reports_the_footprint_and_resident_memory_without_resending_for_them_alone() {
     let dir = project("memory", FILES);
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let shown = statuses(&out);
 
     assert!(
@@ -171,7 +152,7 @@ fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
     let dir = project("unload", FILES);
     let b = uri_of(&dir.path().join("b.jai"));
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1), "checked before");
 
@@ -181,7 +162,7 @@ fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
         &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
     );
 
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, assert_busy_while_work_waits));
 
     assert_eq!(errors_of(&out, "b.jai"), Some(0), "its diagnostics go");
     assert_eq!(
@@ -199,7 +180,7 @@ fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
         &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
     );
 
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, assert_busy_while_work_waits));
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1), "checked again");
     assert_eq!(
@@ -212,7 +193,7 @@ fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
 fn reloading_all_reads_files_changed_without_a_notification() {
     let dir = project("reload", FILES);
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
 
     assert_eq!(errors_of(&out, "b.jai"), Some(1));
     std::fs::write(dir.path().join("b.jai"), "main :: () { x: int = 1; }\n").unwrap();
@@ -222,7 +203,7 @@ fn reloading_all_reads_files_changed_without_a_notification() {
         &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {}}),
     );
 
-    out.extend(settle(&mut json));
+    out.extend(settle::with_status(&mut json, assert_busy_while_work_waits));
 
     assert_eq!(errors_of(&out, "b.jai"), Some(0));
 }
@@ -263,7 +244,7 @@ fn an_unloaded_program_no_longer_checks_an_open_file_it_shares() {
     let b = uri_of(&dir.path().join("b.jai"));
     let mut json = start(dir.path());
 
-    settle(&mut json);
+    settle::with_status(&mut json, assert_busy_while_work_waits);
     let mut out = send(
         &mut json,
         &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
@@ -320,7 +301,7 @@ fn subfolder_entries_are_programs_unless_loaded_or_configured() {
         ],
     );
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let last = statuses(&out).last().copied().expect("a status was sent");
     let mut names: Vec<String> = last["programs"]
         .as_array()
@@ -395,7 +376,7 @@ fn configured_projects_below_the_workspace_are_programs_before_their_files_open(
         ],
     );
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let last = statuses(&out).last().copied().expect("a status was sent");
     let names: Vec<String> = last["programs"]
         .as_array()
@@ -414,7 +395,7 @@ fn configured_projects_below_the_workspace_are_programs_before_their_files_open(
 fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
     let dir = project("programs_progress", FILES);
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let shown = statuses(&out);
     let progress: Vec<&Value> = shown
         .iter()
@@ -441,56 +422,6 @@ fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
         "{percentages:?}"
     );
     assert!(shown.last().unwrap()["progress"].is_null());
-}
-
-/// The transport's idle loop with compiles on workers: a step that left a compile on one
-/// waits for it to land.
-fn settle_on_workers(json: &mut JsonSession, landed: &std::sync::mpsc::Receiver<()>) -> Vec<Value> {
-    let mut out = Vec::new();
-
-    for _ in 0..2000 {
-        out.extend(parse(json.program_status().unwrap()));
-
-        while landed.try_recv().is_ok() {
-            out.extend(parse(json.compiles_landed().unwrap()));
-        }
-
-        if json.background_waits_for_workers() || json.scanning() || json.parsing() {
-            if landed
-                .recv_timeout(std::time::Duration::from_secs(60))
-                .is_ok()
-            {
-                out.extend(parse(json.compiles_landed().unwrap()));
-            }
-
-            continue;
-        }
-
-        if !json.has_background_work() {
-            out.extend(parse(json.program_status().unwrap()));
-
-            // Busy with nothing to do here: the transport waits for a worker to be done.
-            let busy = statuses(&out)
-                .last()
-                .is_some_and(|status| status["checking"] == true);
-
-            if busy
-                && landed
-                    .recv_timeout(std::time::Duration::from_secs(20))
-                    .is_ok()
-            {
-                out.extend(parse(json.compiles_landed().unwrap()));
-                continue;
-            }
-
-            return out;
-        }
-
-        assert_busy_while_work_waits(&out);
-        out.extend(parse(json.background_work().unwrap()));
-    }
-
-    panic!("background work never ended");
 }
 
 /// Many programs checked back to back, on the thread and on workers: the editor sees one busy
@@ -540,9 +471,9 @@ fn several_programs_check_as_one_busy_state() {
         );
         let settled = |json: &mut JsonSession| {
             if workers {
-                settle_on_workers(json, &landed)
+                settle::on_workers(json, &landed, assert_busy_while_work_waits)
             } else {
-                settle(json)
+                settle::with_status(json, assert_busy_while_work_waits)
             }
         };
         let set = |json: &mut JsonSession, choice: &str| {
@@ -594,7 +525,7 @@ fn a_module_files_build_jai_is_not_a_program() {
         ],
     );
     let mut json = start(dir.path());
-    let out = settle(&mut json);
+    let out = settle::with_status(&mut json, assert_busy_while_work_waits);
     let last = statuses(&out).last().copied().expect("a status was sent");
     let programs: Vec<&str> = last["programs"]
         .as_array()
