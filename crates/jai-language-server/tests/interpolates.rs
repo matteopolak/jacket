@@ -1,11 +1,11 @@
 //! `@Interpolates` holes are code: hover, definition, references, rename, completion, semantic
 //! tokens and diagnostics reach the expressions inside the string.
 use jai_language_server::{Position, SemanticTokenKind};
+use test_support::lsp::position;
 use test_support::lsp::server::{Doc, Server, Setup};
-use test_support::lsp::{open, position, uri};
 
 /// Line 6 holds the call; `%user_id` (twice: once in code, once inside quotes) and `%user.name`.
-const SOURCE: &str = "#import \"Basic\";\n\
+pub(crate) const SOURCE: &str = "#import \"Basic\";\n\
     run_query :: (db: int, sql: string, args: ..Any) -> int { return args.count; } @Interpolates(\"sql\")\n\
     User :: struct { id: int; name: string; }\n\
     main :: () {\n\
@@ -15,7 +15,7 @@ const SOURCE: &str = "#import \"Basic\";\n\
     \x20   print(\"%\\n\", n);\n\
     }\n";
 
-fn hole(nth: usize, offset: usize) -> Position {
+pub(crate) fn hole(nth: usize, offset: usize) -> Position {
     // `nth` counts `%user` spellings on the call line.
     let line = SOURCE.lines().nth(6).unwrap();
     let base = SOURCE.find(line).unwrap();
@@ -135,22 +135,6 @@ fn completion_of_a_typed_prefix_and_members() {
         .check(&["user_id", "user"], &["main"]);
 }
 
-#[test]
-fn quoted_sql_is_not_code() {
-    let s = open(SOURCE);
-
-    assert!(s.in_interpolation_hole(&uri(), hole(0, 3)));
-    let line = SOURCE.lines().nth(6).unwrap();
-    let base = SOURCE.find(line).unwrap();
-    let quoted = line.find("'%user_id'").unwrap() + 4;
-
-    assert!(!s.in_interpolation_hole(&uri(), position(SOURCE, base + quoted)));
-    assert!(
-        s.hover(&uri(), position(SOURCE, base + quoted))
-            .unwrap()
-            .is_none()
-    );
-}
 
 #[test]
 fn holes_are_highlighted_as_code() {

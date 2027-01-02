@@ -1,15 +1,17 @@
 //! Independent qualified/reexport/context cases with exact UTF16 definition locations.
-use jai_language_server::{Environment, Limits, Position, Session};
+use jai_language_server::{Environment, Position};
 use test_support::lsp::server::{Change, Diagnostic, Doc, Expect, Expect::*, Server, Setup};
-use test_support::lsp::{at, file_uri, position, repo_path, virtual_environment};
+use test_support::lsp::{at, position, repo_path, virtual_environment};
 
-const VALUES: &str = "amount :: 23;\nstate: int;\nNumber :: int;\n#scope_file\nsecret :: 99;\n";
-const FACADE: &str = "using,only(amount,state,Number) Values :: #import \"Values\";\n";
+pub(crate) const VALUES: &str =
+    "amount :: 23;\nstate: int;\nNumber :: int;\n#scope_file\nsecret :: 99;\n";
+
+pub(crate) const FACADE: &str = "using,only(amount,state,Number) Values :: #import \"Values\";\n";
 const MAIN: &str = "Facade :: #import \"Facade\";\nAlias :: Facade;\n#add_context marker: int;\nmain :: () {\n    note := \"🦊\"; first := Alias.amount;\n    Alias.state = first;\n    number: Alias.Number;\n    context.marker = number;\n    number = context.marker;\n}\n";
 
 const MAIN_PATH: &str = "/ide-audit/main.jai";
 
-fn audit_environment() -> Environment {
+pub(crate) fn audit_environment() -> Environment {
     virtual_environment(
         &[
             ("/ide-audit/modules/Values/module.jai", VALUES),
@@ -257,29 +259,6 @@ fn named_module_arguments_navigate_to_real_parameter_declarations_on_cached_inst
     }
 }
 
-#[test]
-fn invalid_module_argument_labels_keep_failed_context_without_fabricated_targets() {
-    let uri = file_uri("/ide-audit/main.jai");
-    let text = "Bad :: #import \"Configured\"(ABSENT=12);\nmain :: () {value:=Bad.value;}\n";
-    let mut s = Session::new(Limits::default(), audit_environment());
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    // The binding diagnostic may be attached to the module parameter header,
-    // rather than this caller file. Empty local diagnostics cannot imply success.
-    let coverage = s
-        .semantic_coverage(&uri)
-        .unwrap()
-        .expect("analysis context");
-
-    assert!(
-        coverage.program_errors > 0 && !coverage.program_complete,
-        "{coverage:?}"
-    );
-    assert_eq!(
-        s.definition(&uri, at(text, "ABSENT=")).unwrap(),
-        [] as [jai_language_server::Location; 0]
-    );
-}
 
 #[test]
 fn malformed_c_variadic_call_diagnoses_and_valid_edit_restores_navigation() {

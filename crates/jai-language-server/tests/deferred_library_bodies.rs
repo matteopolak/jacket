@@ -1,11 +1,11 @@
 //! The editor check leaves the bodies of non-generic stdlib procedures it cannot observe
 //! unchecked (`Session::defer_library_bodies`). Nothing the user sees may differ.
-use jai_language_server::{DocumentUri, Position, Session, Stage};
+use jai_language_server::Position;
 use test_support::lsp::server::{Doc, Server, Setup};
-use test_support::lsp::{session, uri, utf16_len};
+use test_support::lsp::utf16_len;
 
 /// Programs that reach the stdlib in different ways.
-const PROGRAMS: &[&str] = &[
+pub(crate) const PROGRAMS: &[&str] = &[
     // Calls, a stdlib type, formatting.
     "#import \"Basic\";\nmain :: () {\n    xs: [..] int;\n    array_add(*xs, 1);\n    for xs print(\"%\\n\", it);\n    s := tprint(\"%\", xs.count);\n    print(s);\n}\n",
     // A user error next to stdlib calls.
@@ -26,22 +26,9 @@ const PROGRAMS: &[&str] = &[
     include_str!("../../../tests/compiler/metaprograms/intercepted-stdlib-body-from-string.jai"),
 ];
 
-const LINTS: &str =
+pub(crate) const LINTS: &str =
     "[lint.rules]\npointer_lifetime = \"warn\"\npointer_into_resizable = \"warn\"\n";
 
-fn open(defer: bool, text: &str) -> Session {
-    let mut s = session();
-
-    s.defer_library_bodies(defer);
-    s.open(
-        DocumentUri::parse("file:///lsp-test/jacket.toml").unwrap(),
-        1,
-        LINTS.into(),
-    )
-    .unwrap();
-    s.open(uri(), 1, text.into()).unwrap();
-    s
-}
 
 fn server(defer: bool, text: &str) -> (Server, Doc) {
     let setup = if defer {
@@ -99,23 +86,6 @@ fn deferring_changes_no_answer() {
     }
 }
 
-#[test]
-fn compile_time_code_still_runs_stdlib_procedures() {
-    let text = PROGRAMS[3];
-    let s = open(true, text);
-
-    s.staged_unless_interrupted(Stage::Compile).unwrap();
-    // The run asked for the bodies it calls, before any lint did.
-    assert!(s.deferred_library_bodies().1 > 0);
-    let diagnostics = s.diagnostics(&uri()).unwrap();
-
-    assert!(
-        diagnostics
-            .iter()
-            .all(|d| d.severity != jai_language_server::DiagnosticSeverity::Error),
-        "{diagnostics:?}"
-    );
-}
 
 #[test]
 fn lints_follow_stdlib_callees() {
@@ -128,38 +98,4 @@ fn lints_follow_stdlib_callees() {
             .any(|d| jaic::lints::resolve(&d.code).is_some()),
         "{diagnostics:?}"
     );
-}
-
-#[test]
-fn the_compile_leaves_stdlib_bodies_unchecked_until_something_asks() {
-    let on = open(true, PROGRAMS[0]);
-    let off = open(false, PROGRAMS[0]);
-
-    on.staged_unless_interrupted(Stage::Compile).unwrap();
-    off.staged_unless_interrupted(Stage::Compile).unwrap();
-    let (deferred, promoted) = on.deferred_library_bodies();
-
-    assert!(deferred > 0, "{deferred} bodies deferred");
-    assert_eq!(promoted, 0, "nothing needed one yet");
-    assert_eq!(off.deferred_library_bodies(), (0, 0));
-    // The lints read what the code calls: they ask for every body.
-    on.staged_unless_interrupted(Stage::Full).unwrap();
-    let (left, promoted) = on.deferred_library_bodies();
-
-    assert_eq!(left, 0);
-    assert!(promoted >= deferred, "{promoted} of {deferred}");
-}
-
-#[test]
-fn a_library_file_open_in_the_editor_is_checked_whole() {
-    let mut s = session();
-
-    s.defer_library_bodies(true);
-    let path = test_support::lsp::stdlib().join("Basic/module.jai");
-    let text = std::fs::read_to_string(&path).unwrap();
-    let library = test_support::lsp::uri_of(&path);
-
-    s.open(library.clone(), 1, text).unwrap();
-    s.staged_unless_interrupted(Stage::Compile).unwrap();
-    assert_eq!(s.deferred_library_bodies().0, 0);
 }

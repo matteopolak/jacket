@@ -1,9 +1,7 @@
 //! A local name and its uses are edited together; nothing else is linked.
-use jai_language_server::{DocumentUri, Position, Session};
 use test_support::lsp::server::{Doc, Server, Setup};
-use test_support::lsp::{file_uri, lean_session};
 
-const SOURCE: &str = "\
+pub(crate) const SOURCE: &str = "\
 Thing :: struct { count: int; }
 total := 10;
 main :: (limit: int) {
@@ -15,13 +13,6 @@ main :: (limit: int) {
 }
 ";
 
-fn open() -> (Session, DocumentUri) {
-    let mut session = lean_session();
-    let uri = file_uri("/linked/main.jai");
-
-    session.open(uri.clone(), 1, SOURCE.into()).unwrap();
-    (session, uri)
-}
 
 /// Where the ranges linked with what is at `cursor` start.
 fn lines(server: &mut Server, doc: &Doc, cursor: &str) -> Vec<(u32, u32)> {
@@ -61,26 +52,4 @@ fn globals_members_and_types_are_not_linked() {
     ] {
         assert!(lines(&mut server, &main, cursor).is_empty(), "{what}");
     }
-}
-
-#[test]
-fn without_a_compile_of_the_text_nothing_is_linked() {
-    let (session, uri) = open();
-
-    session.defer_compiles(true);
-    let compiles = session.compile_counts().0;
-
-    assert!(
-        session
-            .linked_editing_ranges(
-                &uri,
-                Position {
-                    line: 3,
-                    character: 5
-                }
-            )
-            .unwrap()
-            .is_empty()
-    );
-    assert_eq!(session.compile_counts().0, compiles, "no compile");
 }

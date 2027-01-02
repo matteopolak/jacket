@@ -289,7 +289,7 @@ fn a_declaration_pasted_after_compile_time_code_failed_checks_the_program_again(
 #[test]
 fn procedures_pasted_into_a_program_with_every_kind_of_declaration_are_added_in_place() {
     // Written with `\n`, as the repository holds it: the edits below are spelled that way.
-    let text = include_str!("../../../tests/lsp/declarations/main.jai").replace("\r\n", "\n");
+    let text = include_str!("../../../../tests/lsp/declarations/main.jai").replace("\r\n", "\n");
     let text = text.as_str();
     let dir = project("declaration-kinds", &[("main.jai", text)]);
     let (mut s, uri, _) = open_file(&dir, "main.jai");
@@ -429,7 +429,7 @@ fn a_pasted_declaration_taken_out_again_is_dropped_and_pasted_again_in_place() {
 
 #[test]
 fn a_declaration_deleted_and_typed_back_is_replaced_in_place() {
-    let text = include_str!("../../../tests/lsp/declarations/main.jai")
+    let text = include_str!("../../../../tests/lsp/declarations/main.jai")
         .replace("n * 2", "n * 3")
         .replace(
             "describe_color :: ",

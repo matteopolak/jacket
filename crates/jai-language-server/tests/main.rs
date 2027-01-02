@@ -4,10 +4,6 @@
 
 #[path = "alias_navigation.rs"]
 mod alias_navigation;
-#[path = "alternate_targets_memory.rs"]
-mod alternate_targets_memory;
-#[path = "aside_after_change.rs"]
-mod aside_after_change;
 #[path = "auto_import.rs"]
 mod auto_import;
 #[path = "auto_import_cold_index.rs"]
@@ -72,21 +68,8 @@ mod completion_receivers;
 mod completion_struct_literal;
 #[path = "compound_assignment.rs"]
 mod compound_assignment;
-#[path = "declaration_edit_beside_failures.rs"]
-mod declaration_edit_beside_failures;
-#[path = "declaration_edit_drops_use.rs"]
-mod declaration_edit_drops_use;
-#[path = "declaration_edit_duplicates.rs"]
-mod declaration_edit_duplicates;
 #[path = "declaration_edit_hovers.rs"]
 mod declaration_edit_hovers;
-#[path = "declaration_edit_in_built_program.rs"]
-mod declaration_edit_in_built_program;
-#[path = "declaration_edit_in_place.rs"]
-mod declaration_edit_in_place;
-mod declaration_edit_struct_instances;
-#[path = "declaration_edit_syntax.rs"]
-mod declaration_edit_syntax;
 #[path = "declaration_implementation.rs"]
 mod declaration_implementation;
 #[path = "decorations_on_workers.rs"]
@@ -106,18 +89,10 @@ mod differential;
 #[path = "doc_comments.rs"]
 mod doc_comments;
 mod early_body_checks_in_build;
-#[path = "edit_corpus.rs"]
-mod edit_corpus;
-#[path = "edit_never_returns.rs"]
-mod edit_never_returns;
-#[path = "edit_use_of_polymorph.rs"]
-mod edit_use_of_polymorph;
 #[path = "edited_errors.rs"]
 mod edited_errors;
 #[path = "edited_matches_fresh.rs"]
 mod edited_matches_fresh;
-#[path = "editor_audit.rs"]
-mod editor_audit;
 #[path = "editor_mode_waits.rs"]
 mod editor_mode_waits;
 #[path = "entry_probes.rs"]
@@ -142,8 +117,6 @@ mod fix_all_after_publication;
 mod for_expansion_names;
 #[path = "formatting.rs"]
 mod formatting;
-#[path = "framing.rs"]
-mod framing;
 #[path = "fuzz_regressions.rs"]
 mod fuzz_regressions;
 #[path = "generated_code.rs"]
@@ -176,8 +149,6 @@ mod hover_wrapped_signature;
 mod ide_audit_regressions;
 #[path = "import_discovery.rs"]
 mod import_discovery;
-#[path = "import_path_agreement.rs"]
-mod import_path_agreement;
 #[path = "import_paths.rs"]
 mod import_paths;
 #[path = "support/in_place.rs"]
@@ -194,14 +165,13 @@ mod indexing_progress;
 mod indexing_retained;
 #[path = "inserted_backtick_declarations.rs"]
 mod inserted_backtick_declarations;
+mod internals;
 #[path = "interpolates.rs"]
 mod interpolates;
-#[path = "item_reads.rs"]
-mod item_reads;
+// `incremental_fresh` drives the same checker.
+use internals::typing_session;
 #[path = "jacket_toml.rs"]
 mod jacket_toml;
-#[path = "kept_decorations.rs"]
-mod kept_decorations;
 #[path = "late_manifest.rs"]
 mod late_manifest;
 #[path = "late_type_table.rs"]
@@ -240,8 +210,6 @@ mod multi_entry_hover;
 mod named_arguments;
 #[path = "navigation_associations.rs"]
 mod navigation_associations;
-#[path = "no_compile_in_requests.rs"]
-mod no_compile_in_requests;
 #[path = "note_readers.rs"]
 mod note_readers;
 #[path = "note_readers_deferred.rs"]
@@ -292,16 +260,12 @@ mod protocol_robustness;
 mod pull_load_walks;
 #[path = "qualified_values.rs"]
 mod qualified_values;
-#[path = "quick_fix_after_undo.rs"]
-mod quick_fix_after_undo;
 #[path = "quick_fix_edit_ranges.rs"]
 mod quick_fix_edit_ranges;
 #[path = "quick_fixes.rs"]
 mod quick_fixes;
 #[path = "quoted_code_probes.rs"]
 mod quoted_code_probes;
-#[path = "range_length.rs"]
-mod range_length;
 #[path = "reach_scans.rs"]
 mod reach_scans;
 #[path = "reexport_navigation.rs"]
@@ -326,8 +290,6 @@ mod rename_capture;
 mod reopened_buffer;
 #[path = "replaced_declaration_segment.rs"]
 mod replaced_declaration_segment;
-#[path = "replay.rs"]
-mod replay;
 #[path = "resilience.rs"]
 mod resilience;
 #[path = "retired_instance.rs"]
@@ -352,8 +314,6 @@ mod scope_directive;
 mod scope_values;
 #[path = "semantic.rs"]
 mod semantic;
-#[path = "semantic_context.rs"]
-mod semantic_context;
 #[path = "semantic_tokens_ranges.rs"]
 mod semantic_tokens_ranges;
 #[path = "session_logs.rs"]
@@ -390,10 +350,6 @@ mod suggestion_actions;
 mod test_lenses;
 #[path = "tests_count_as_used.rs"]
 mod tests_count_as_used;
-#[path = "text_work.rs"]
-mod text_work;
-#[path = "token_splice.rs"]
-mod token_splice;
 #[path = "trait_this_hang.rs"]
 mod trait_this_hang;
 #[path = "type_hierarchy.rs"]
@@ -402,8 +358,6 @@ mod type_hierarchy;
 mod typing_files;
 #[path = "typing_regressions.rs"]
 mod typing_regressions;
-#[path = "typing_session.rs"]
-mod typing_session;
 #[path = "unanswered_progress_token.rs"]
 mod unanswered_progress_token;
 #[path = "unreachable.rs"]
@@ -423,8 +377,6 @@ mod worker_panic;
 mod workspace_checker;
 #[path = "workspace_scan_on_thread.rs"]
 mod workspace_scan_on_thread;
-#[path = "workspace_session.rs"]
-mod workspace_session;
 #[path = "workspace_trust.rs"]
 mod workspace_trust;
 
@@ -433,16 +385,22 @@ mod workspace_trust;
 #[test]
 fn no_test_here_touches_the_process_wide_interrupt_state() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let main = std::fs::read_to_string(dir.join("main.rs")).unwrap();
-    let offenders: Vec<_> = main
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap();
+    let main = read("main.rs");
+    let listed = main
         .lines()
         .filter_map(|line| line.trim().strip_prefix("#[path = \""))
         .filter_map(|rest| rest.strip_suffix("\"]"))
-        .filter(|file| {
-            std::fs::read_to_string(dir.join(file))
-                .unwrap()
-                .contains("interrupt::")
-        })
+        .map(str::to_string);
+    let internals = read("internals/mod.rs");
+    let internals = internals
+        .lines()
+        .filter_map(|line| line.strip_prefix("pub(crate) mod "))
+        .filter_map(|rest| rest.strip_suffix(';'))
+        .map(|name| format!("internals/{name}.rs"));
+    let offenders: Vec<_> = listed
+        .chain(internals)
+        .filter(|file| read(file).contains("interrupt::"))
         .collect();
 
     assert!(

@@ -1,7 +1,7 @@
 //! A fixed-seed slice of the typing-session checker (see `tools/lsp/compare.py`). The example
 //! `typing_fuzz` runs the same checker over many more files and seeds.
 use crate::typing_files;
-#[path = "../examples/support/typing_session.rs"]
+#[path = "../../examples/support/typing_session.rs"]
 #[allow(
     dead_code,
     unused_imports,

@@ -1,20 +1,9 @@
 //! Files a build metaprogram (`first.jai`) compiles with `compiler_create_workspace` are
 //! checked and answered like any others, with or without a message loop.
-use jai_language_server::{DocumentUri, Session};
 use test_support::TempDir;
+use test_support::lsp::project;
 use test_support::lsp::server::{Doc, Expect::Has, Server, Setup};
-use test_support::lsp::{open_file, position, project, uri_of};
 
-/// Only for the test that counts compiles.
-fn hover_at(s: &Session, uri: &DocumentUri, text: &str, marker: &str) -> String {
-    let byte = text.find(marker).unwrap();
-
-    s.hover(uri, position(text, byte))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value
-}
 
 /// A server on `folder` with `file` of it open.
 fn opened(folder: &TempDir, file: &str) -> (Server, Doc) {
@@ -128,45 +117,6 @@ fn file_of_a_project_module_is_checked_through_the_program_importing_it() {
     assert_eq!(check_errors(&mut server, &cells), Vec::<String>::new());
 }
 
-#[test]
-fn stray_files_do_not_push_out_the_projects_compile() {
-    let folder = project(
-        "stray",
-        &[
-            (
-                "main.jai",
-                "#import \"Basic\";\nmain :: () { total := 1; print(\"%\\n\", total); }\n",
-            ),
-            ("scratch/one.jai", "one :: 1;\n"),
-            ("scratch/two.jai", "two :: 2;\n"),
-        ],
-    );
-    let (mut s, main, main_text) = open_file(&folder, "main.jai");
-    let mut strays = Vec::new();
-
-    for name in ["scratch/one.jai", "scratch/two.jai"] {
-        let path = folder.join(name);
-        let text = std::fs::read_to_string(&path).unwrap();
-
-        s.open(uri_of(&path), 1, text.clone()).unwrap();
-        strays.push((uri_of(&path), text));
-    }
-
-    hover_at(&s, &main, &main_text, "total :=");
-
-    for (uri, text) in &strays {
-        hover_at(&s, uri, text, &text[..3]);
-    }
-
-    let (compiled, _) = s.compile_counts();
-
-    hover_at(&s, &main, &main_text, "total :=");
-    assert_eq!(
-        s.compile_counts().0,
-        compiled,
-        "the project's compile was kept"
-    );
-}
 
 #[test]
 fn polymorphs_nothing_calls_keep_their_compile_time_constants_after_the_release() {

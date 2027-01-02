@@ -113,11 +113,11 @@ The nightly workflow runs the `repo` set, three times each under four busy proce
 A test runner that applies real edit sequences to one long-lived `Session` and, after every step, compares what it answers with a `Session` opened fresh on the same texts. It guards anything that reuses or patches an earlier compile: kept compiles, last-good answers moved through a `DocMap`, and per-body re-checks.
 
 ```sh
-cargo nextest run -p jai-language-server --test integration replay::
+cargo nextest run -p jai-language-server --test integration internals::replay::
 ```
 ### How a replay compares
 
-`crates/jai-language-server/tests/replay.rs` holds a `Replay`: a project folder, a session over it and the open documents. `set` sends one edit (the changed middle between the common prefix and suffix), `write_disk` changes a file that is not open and reports it, `check` compares digests.
+`crates/jai-language-server/tests/internals/replay.rs` holds a `Replay`: a project folder, a session over it and the open documents. `set` sends one edit (the changed middle between the common prefix and suffix), `write_disk` changes a file that is not open and reports it, `check` compares digests.
 
 A digest (`jaic::ide::verify::Digest`) is a list of sorted sections:
 

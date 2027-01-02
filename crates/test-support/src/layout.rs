@@ -10,7 +10,8 @@ use std::path::Path;
 
 /// Panics unless every `tests/*.rs` file and `tests/*/main.rs` folder is built: as a module of
 /// `tests/main.rs`, as its own `[[test]]` target in `Cargo.toml`, or as a support module that a
-/// test file declares with `mod name;`.
+/// test file declares with `mod name;`. A folder with a `mod.rs` is a module of tests: it must
+/// be declared like a file, and its `mod.rs` must declare every file beside it.
 ///
 /// ```no_run
 /// #[test]
@@ -23,7 +24,7 @@ pub fn assert_every_test_file_is_built(manifest_dir: &str) {
 
     assert!(
         missing.is_empty(),
-        "these test files are never compiled; add each to tests/main.rs:\n{}",
+        "these test files are never compiled; add each to tests/main.rs, or to the mod.rs of its folder:\n{}",
         missing
             .iter()
             .map(|name| format!("    #[path = \"{name}\"]\n    mod {};", module_name(name)))
@@ -33,7 +34,7 @@ pub fn assert_every_test_file_is_built(manifest_dir: &str) {
 }
 
 /// The test files under `crate_dir/tests` that nothing builds, as paths relative to `tests/`
-/// (`foo.rs` or `foo/main.rs`).
+/// (`foo.rs`, `foo/main.rs`, `foo/mod.rs` or a file beside a `mod.rs`).
 pub fn unbuilt_test_files(crate_dir: &Path) -> Vec<String> {
     let tests = crate_dir.join("tests");
     let read = |path: &Path| std::fs::read_to_string(path).unwrap_or_default();
@@ -60,6 +61,19 @@ pub fn unbuilt_test_files(crate_dir: &Path) -> Vec<String> {
         if path.is_dir() {
             if path.join("main.rs").is_file() {
                 candidates.push((format!("{name}/main.rs"), name));
+            } else if path.join("mod.rs").is_file() {
+                let module = read(&path.join("mod.rs"));
+                let declared = declared_modules(&module);
+
+                candidates.push((format!("{name}/mod.rs"), name.clone()));
+
+                for file in rust_files(&path) {
+                    let stem = file.trim_end_matches(".rs");
+
+                    if file != "mod.rs" && !declared.contains(stem) {
+                        candidates.push((format!("{name}/{file}"), format!("{name}/{stem}")));
+                    }
+                }
             }
         } else if let Some(stem) = name.strip_suffix(".rs") {
             // A top-level file's `mod x;` resolves to `tests/x.rs`, so `x` is support.
@@ -76,6 +90,20 @@ pub fn unbuilt_test_files(crate_dir: &Path) -> Vec<String> {
         })
         .map(|(file, _)| file)
         .collect()
+}
+
+/// The names of the `.rs` files directly in `dir`, sorted.
+fn rust_files(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir).map_or_default(|entries| {
+        entries
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".rs"))
+            .collect()
+    });
+
+    names.sort();
+    names
 }
 
 /// The module `#[path = "foo/main.rs"]` loads: `foo`.
@@ -149,9 +177,19 @@ mod tests {
         std::fs::write(tests.join("own.rs"), "").unwrap();
         std::fs::write(tests.join("forgotten.rs"), "").unwrap();
         std::fs::write(tests.join("folder/main.rs"), "").unwrap();
+        std::fs::create_dir_all(tests.join("grouped")).unwrap();
+        std::fs::write(tests.join("grouped/mod.rs"), "pub(crate) mod named;\n").unwrap();
+        std::fs::write(tests.join("grouped/named.rs"), "").unwrap();
+        std::fs::write(tests.join("grouped/left_out.rs"), "").unwrap();
         assert_eq!(
             unbuilt_test_files(dir.path()),
-            ["folder/main.rs", "forgotten.rs", "inner.rs"]
+            [
+                "folder/main.rs",
+                "forgotten.rs",
+                "grouped/mod.rs",
+                "grouped/left_out.rs",
+                "inner.rs"
+            ]
         );
     }
 }

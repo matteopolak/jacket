@@ -1,4 +1,4 @@
-#[path = "../examples/support/edit_coverage.rs"]
+#[path = "../../examples/support/edit_coverage.rs"]
 mod edit_coverage;
 
 #[test]

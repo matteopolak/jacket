@@ -1,9 +1,8 @@
 //! Go to declaration and go to definition both stop at the name's own declaration (an alias), go
 //! to implementation lists the procedures with a body that share the name.
 use test_support::lsp::server::{Doc, Location, Server, Setup};
-use test_support::lsp::{file_uri, lean_session, position};
 
-const SOURCE: &str = "\
+pub(crate) const SOURCE: &str = "\
 Alias :: helper;
 helper :: (a: int) -> int { return a; }
 helper :: (a: float) -> float { return a; }
@@ -58,20 +57,4 @@ fn a_foreign_procedure_and_a_type_have_no_implementation() {
 
     assert!(server.implementation(&main, "e|xt(3)").is_empty());
     assert!(server.implementation(&main, "C|ount ::").is_empty());
-}
-
-#[test]
-fn neither_compiles_in_a_request() {
-    let mut session = lean_session();
-    let uri = file_uri("/nav/main.jai");
-    let at =
-        |marker: &str, offset: usize| position(SOURCE, SOURCE.find(marker).expect(marker) + offset);
-
-    session.open(uri.clone(), 1, SOURCE.into()).unwrap();
-    session.defer_compiles(true);
-    let compiles = session.compile_counts().0;
-
-    session.declaration(&uri, at("Alias(1)", 2)).unwrap();
-    session.implementation(&uri, at("helper(2)", 2)).unwrap();
-    assert_eq!(session.compile_counts().0, compiles);
 }
