@@ -48,6 +48,9 @@ fn allocated(program: &str, store: bool) -> u64 {
 
 /// The bytes the store adds to compiling a program with a run of `run` statements and
 /// `unrun` statements in a procedure nothing calls.
+///
+/// The least of three: what a process or a thread sets up once is counted in whichever compile
+/// comes first, and can only add to it.
 fn added_by_store(run: usize, unrun: usize) -> u64 {
     let body = |statements| format!("{{\n    x := 0;\n{}}}", "    x += 1;\n".repeat(statements));
     let program = format!(
@@ -56,22 +59,22 @@ fn added_by_store(run: usize, unrun: usize) -> u64 {
         body(unrun),
     );
 
-    allocated(&program, true).saturating_sub(allocated(&program, false))
+    let least = |store| (0..3).map(|_| allocated(&program, store)).min().unwrap();
+
+    least(true) - least(false)
 }
 
 /// One test: the count is process-wide.
 #[test]
 fn the_key_of_a_run_of_generated_code_is_not_made_of_its_text() {
-    let listing = 30_000 * 60;
-
-    // The store also reads the source and the library, at a cost that differs by system: the
-    // same statements where no run holds them cost all of that and no key of a run.
+    // The store also reads the source and the library, at a cost that differs by system, and
+    // keeps the body of a procedure nothing calls. A run keeps no body, so it costs less.
     let held = added_by_store(30_000, 1);
     let apart = added_by_store(1, 30_000);
 
-    // A key made of the listing would hold all of it (and each copy made on the way).
+    // A key made of the run's listing would hold at least as much as a stored body.
     assert!(
-        held < apart + listing,
+        held < apart,
         "the store adds {held} bytes with the statements in the run, {apart} with them apart"
     );
 }
