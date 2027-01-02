@@ -221,6 +221,7 @@ main :: () {\n\
         .find(|a| a.kind == Some("source.fixAll.jailint"))
         .expect("a fix-all action");
 
+    assert!(!edits_of(all).is_empty(), "there is a line to fix");
     assert_minimal(text, all, "ready == true".len());
     assert!(edits_of(all).iter().all(|e| e.range.start.line >= 4));
 }

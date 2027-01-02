@@ -108,7 +108,7 @@ fn hovering_a_directive_names_its_argument() {
         .contents
         .value;
 
-    assert!(hover.contains('2'), "{hover}");
+    assert_eq!(hover, "\"x % y %\"\n  % → 1: s64\n▸ % → 2: s64");
     // And a directive of an unmarked callee has no format hover.
     let base = SOURCE.find("plain(\"p % q %\"").unwrap();
     let hover = s.hover(&uri(), position(SOURCE, base + 9)).unwrap();

@@ -99,6 +99,7 @@ fn the_workspace_pass_reuses_the_summaries_the_editor_lint_built() {
 
     s.enable_workspace_diagnostics();
     assert!(s.diagnostics(&uri).is_ok());
+    assert!(s.indexing_pending(), "the workspace pass is waiting");
 
     while s.indexing_pending() {
         s.index_workspace();

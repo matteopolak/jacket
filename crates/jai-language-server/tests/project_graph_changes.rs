@@ -188,6 +188,7 @@ fn a_loaded_file_created_or_deleted_gives_what_a_fresh_session_gives() {
 
     assert_eq!(s.diagnostics(&uri).unwrap(), fresh(&dir));
     remove(&mut s, &dir.join("gone.jai"));
+    assert!(!fresh(&dir).is_empty(), "the `#load` is reported");
     assert_eq!(s.diagnostics(&uri).unwrap(), fresh(&dir));
     rewrite(&mut s, &dir.join("gone.jai"), "gone :: () {}\n");
     assert_eq!(s.diagnostics(&uri).unwrap(), fresh(&dir));
@@ -214,6 +215,10 @@ fn opening_a_loader_after_its_target_was_deleted_gives_what_a_fresh_session_give
     s.open(uri.clone(), 1, main.into()).unwrap();
     let (fresh, fresh_uri, _) = open_file(&dir, "main.jai");
 
+    assert!(
+        !fresh.diagnostics(&fresh_uri).unwrap().is_empty(),
+        "the `#load` is reported"
+    );
     assert_eq!(
         s.diagnostics(&uri).unwrap(),
         fresh.diagnostics(&fresh_uri).unwrap()

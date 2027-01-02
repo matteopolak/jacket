@@ -84,10 +84,12 @@ fn an_error_in_an_instance_names_its_call_after_the_calls_moved() {
 
 #[test]
 fn a_main_returning_a_value_is_reported_after_a_declaration_is_begun() {
-    assert_edits(
+    let shown = assert_edits(
         "main :: (x: int) -> string { return \"a\"; }\n",
         &[("\"a\"; }\n", "\"a\"; }\n\n    p :")],
     );
+
+    assert!(has(&shown, "`main` returns a value"), "{shown:#?}");
 }
 
 /// The body is made again, not the header the warning is in.
@@ -125,9 +127,14 @@ fn a_missing_module_is_reported_beside_a_syntax_error_in_the_same_body() {
 /// A macro nothing expands is checked with stand-ins, which its parameters' colors come from.
 #[test]
 fn a_macro_whose_last_use_went_keeps_the_colors_of_its_parameters() {
-    assert_edits(
+    let shown = assert_edits(
         "look :: (where := #scope_caller) -> int #expand {\n    return where.absent;\n}\n\nmain :: () {\n    x := look();\n}\n",
         &[("x := look();", "")],
+    );
+
+    assert!(
+        shown.iter().any(|line| line.ends_with(" Parameter")),
+        "{shown:#?}"
     );
 }
 

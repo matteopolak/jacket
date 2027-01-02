@@ -397,7 +397,7 @@ fn offers_no_cases_when_nothing_is_missing_or_the_cursor_is_in_a_case() {
     );
 
     declined(&full, cursor(&full, "if k ==", 1), "Add missing cases");
-    declined(&full, cursor(&full, "result = 1", 1), "Add missing cases");
+    declined(KINDS, cursor(KINDS, "result = 1", 1), "Add missing cases");
 }
 
 const POINTS: &str = "Point :: struct { x: int; y: int; name: string; ok: bool; label: *u8; }

@@ -162,13 +162,18 @@ fn an_unavailable_service_reports_nothing_in_the_editor() {
     );
     let mut s = session_with_services(jaic, &dir);
     let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
+
+    // The first check asks the service and does not wait for it.
+    assert_eq!(messages(&s, &uri), Vec::<String>::new());
+    assert!(s.services_waiting());
     let deadline = Instant::now() + Duration::from_secs(60);
 
-    while s.services_waiting() || s.take_service_arrivals() {
+    while !s.take_service_arrivals() {
         assert!(Instant::now() < deadline, "the answer never arrived");
         std::thread::sleep(Duration::from_millis(20));
     }
 
+    // The check made after the answer reports nothing either.
     assert_eq!(messages(&s, &uri), Vec::<String>::new());
 }
 

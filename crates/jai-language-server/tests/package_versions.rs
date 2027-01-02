@@ -57,5 +57,8 @@ fn a_package_imports_the_copy_its_range_admits() {
 fn the_program_itself_still_gets_the_shared_copy() {
     let found = errors("#import \"foo\";\nmain :: () { only_in_two(); }\n");
 
-    assert!(!found.is_empty(), "the shared copy is version 1");
+    assert!(
+        found.iter().any(|m| m.contains("only_in_two")),
+        "the shared copy is version 1: {found:?}"
+    );
 }

@@ -111,6 +111,7 @@ fn an_unfinished_cast_at_the_end_is_reported_once() {
 
         unique.sort();
         unique.dedup();
+        assert!(!all.is_empty(), "the cast is unfinished");
         assert_eq!(all.len(), unique.len(), "{all:#?}");
     });
 }
@@ -1081,6 +1082,13 @@ fn an_unknown_name_in_an_unfinished_constant_is_reported_at_every_keystroke() {
             .unwrap();
             assert_eq!(messages(&s), messages(&open(&text)), "{text}");
         }
+
+        let shown = messages(&s);
+
+        assert!(
+            shown.iter().any(|m| m.contains("unknown identifier `st`")),
+            "{before}: {shown:#?}"
+        );
     }
 }
 
