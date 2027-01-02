@@ -36,7 +36,7 @@ nix develop     # then cargo build -p jaic-cli --locked
 
 `release.yml` calls `release-leg.yml` once per platform. A leg is two jobs, so that neither reaches its time limit: `bindings` fills the libraries jacket builds (`build_pgo.py --fill-bindings`, a plain build of `jacket` and `jaic`, the generator, then every recipe) and uploads them as `bindings.tar.gz`; `build` takes that folder for its training and its archive (`--bindings`). Both set up the same toolchain (`.github/actions/release-setup`). The `build` job:
 
-1. Downloads the pinned official LLVM (static libraries). Intel macOS uses conda-forge's `llvmdev` ([LLVM setup](../../maintainers/tools/llvm-setup.md)).
+1. Downloads the pinned official LLVM (static libraries). Intel macOS uses conda-forge's `llvmdev` (`.github/actions/release-setup`).
 2. Builds `jaic-cli` (`lazy-llvm`), the backend library `jaic-backend` (static LLVM inside), `jailsp` and `jailint` through `tools/dev/build_pgo.py --llvm lazy` and strips symbols.
 3. Builds `jaifmt` and `jaibindgen` (the [bindings generator](../../tools/recipes.md#the-generator)) with the packaged `jaic` and packages the tools, the backend library beside `jaic` (`libjaic_backend.dylib`, `.so` or `jaic_backend.dll`; lazy backend), `stdlib/`, `native-libs/<platform>/` (native libraries), `native-libs/wasm-wasm32/` and `wasm-wasm64/` (FreeType and HarfBuzz for WebAssembly), `bindings/<platform>/` (the libraries jacket builds, at their default versions, from `jacket dep fill`, run by `tools/ci/recipe_licences.py --fill` in the leg's `bindings` job, which fails when a compiled file asks for a notice nothing ships, and Metal's declarations for every macOS and iOS target; identical files there are hard links, which `tools/ci/link_identical.py` makes and a tar archive stores once; [library recipes](../../tools/recipes.md#libraries-a-release-ships-built)), `bindings/any/` (the declarations the standard library's wrappers import on every other target, from the repository), `README.md`, `CHANGELOG.md`, `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` ([third-party material](../../third-party.md), with its links pointing at the repository on the web) and `THIRD_PARTY_RUST.txt` (the license texts of the Rust crates linked into the tools, from `tools/ci/rust_notices.py`), `licenses/` (LLVM, its regular expression code and Zstandard, from `tools/ci/toolchain_notices.py`) and `playground/THIRD_PARTY_RUST.txt` (the browser compiler's crates).
 4. Windows only: builds the crash runtime into the packaged `stdlib/`.
@@ -113,8 +113,8 @@ After a manual release run `release-smoke.yml` with `version=vX.Y.Z`; its automa
 
 Gotchas:
 
-- PGO roughly doubles the build. The job timeout is 90 minutes; shorten the work rather than raise it.
-- Static LLVM needs its system libraries (`llvm-config --link-static --system-libs`, in the job log); the per-OS workarounds are in `release.yml` and [LLVM setup](../../maintainers/tools/llvm-setup.md).
+- The job timeout is 90 minutes. Shorten the work rather than raise it.
+- Static LLVM needs its system libraries (`llvm-config --link-static --system-libs`, in the job log); the per-OS workarounds are in `release.yml`.
 - Windows builds with `+crt-static` for an explicit `rust_target`, because mixing C runtimes crashes `jaic`.
 - A new platform needs a matrix row with its LLVM tarball and updates to every archive-name consumer above.
 
@@ -146,11 +146,3 @@ The release includes `toolchain-manifest.json` next to `SHA256SUMS` (`tools/ci/t
 ## Installer test vectors
 
 `tests/installers/vectors.json` holds the cases every installer must agree on: which archive each platform gets and which `SHA256SUMS` line formats are accepted or refused. It is read by `tools/ci/test_install_sh.py`, `tools/ci/test_install_ps1.ps1`, `editors/vscode/test/unit/toolchain.test.ts` and `editors/nvim/tests/install_spec.lua`. A new platform or checksum format goes in the file first, then into whichever installer fails.
-
-## Build features and secrets
-
-The `llvm` pin in `.github/pins.json`; `jaic-cli` features `dynamic-llvm` (default), `static-llvm`, `lazy-llvm`; `jaic-llvm` and `jaic-backend` features `dynamic`, `static`; secrets `HOMEBREW_TAP_TOKEN`, `SCOOP_BUCKET_TOKEN`, `VSCE_PAT`, `OVSX_PAT`, `NVIM_MIRROR_DEPLOY_KEY`.
-
-## Requirements
-
-GitHub-hosted runners, official LLVM release assets, conda-forge (Intel macOS), rustup's `llvm-tools`; `curl`/`wget`, `tar` and `sha256sum`/`shasum` on users' machines.

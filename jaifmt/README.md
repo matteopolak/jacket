@@ -66,7 +66,7 @@ A few more options add blank lines in specific places (between `case`s, before a
 
 ## Building from source
 
-Building jaifmt needs `jaic` with LLVM; see the [LLVM setup](../docs/maintainers/tools/llvm-setup.md):
+Building jaifmt needs `jaic` with LLVM; `just build` does that ([building from source](../docs/building.md)). By hand:
 
 ```sh
 jaic jaifmt/build.jai           # writes target/jaifmt

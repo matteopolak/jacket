@@ -1,15 +1,21 @@
 # Contributing
 
-This project does not accept pull requests. Reviewing outside code takes longer than writing the change, so pull requests are closed without review.
+## Issues
 
-Issues are welcome: [open one](https://github.com/matteopolak/jacket/issues/new/choose).
+This project does not accept pull requests: reviewing outside code takes longer than writing the change, so pull requests are closed without review.
 
-- **Bug reports.** A program jaic, jailsp, jaifmt, jailint or the playground gets wrong. The smallest program that shows it is the most useful part; say what you expect, with a public source if you have one.
-- **Feature requests.** Missing language behaviour, stdlib modules, tool features or lints, with the project that needs them.
-- **Anything else.** Questions, docs that are wrong or unclear, projects that fail to build. Use a blank issue.
+[Open an issue](https://github.com/matteopolak/jacket/issues/new/choose) for:
 
-Work only from public sources. Do not paste code from a non-public source in issues. Describing what you see with your own program is fine.
+- **A bug** in jaic, jailsp, jaifmt, jailint, jacket or the playground. Give the smallest program that shows it and what you expected, with a public source for the expectation if you have one.
+- **A missing feature**: language behaviour, a standard library module, a tool feature or a lint, with the project that needs it.
+- **Anything else**: a question, documentation that is wrong or unclear, a project that fails to build.
 
-We work only from public sources: public Jai code, public videos and talks, and public posts. Behaviour is implemented from those, [our own docs](docs/) and tests. External native libraries' public headers and documentation may be used for bindings.
+## Public sources only
 
-Maintainers: the dev commands are [`just` recipes](docs/maintainers/tools/development.md): `just fmt`, `just lint`, `just test`, and `just check` (what CI's format and lint steps run, plus the VS Code generated-file checks). `just hooks` enables a [pre-commit hook](docs/maintainers/tools/development.md) that checks the staged Jai and Rust files.
+Jacket is written from public sources only: public Jai code, public videos, talks and posts, [our own docs](docs/) and tests, and the public headers and documentation of the C libraries it binds. Do not paste code from a non-public source into an issue. Describing what you see with your own program is fine.
+
+## Working on your own copy
+
+- [Build from source](docs/building.md) on Windows, macOS or Linux.
+- [Development](docs/maintainers/tools/development.md): the commands, the git hooks and CI.
+- [Testing](docs/maintainers/tools/testing.md): which tests to run and how to add one.

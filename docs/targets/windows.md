@@ -31,4 +31,4 @@ Elsewhere you need MinGW-w64. For x86-64 that is `brew install mingw-w64`, or on
 
 `JAIC_LINKER` names a linker to use instead. A program called `link` or `lld-link` is given `link.exe`'s arguments, `clang-cl` gets them after `/link`, and anything else is driven like a C compiler. `JAIC_AR` names the archiver for static libraries.
 
-Building jacket itself on Windows against the official LLVM archive has two more steps, the static C runtime and a script that prepares the archive; see [LLVM setup](../maintainers/tools/llvm-setup.md#ci-installs).
+To build jacket itself on Windows, see [building from source](../building.md).

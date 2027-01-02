@@ -7,6 +7,10 @@ Abseil), PCRE2 and Hyperscan are fetched by git at the commits pinned in tools/t
 private prefix under `--out`, and linked statically into the shim; a library installed on the machine is never used.
 The versions are printed. A missing tool stops the build with the command that installs it.
 The shims are not sandboxed: they are our code, built from our sources and the pinned ones.
+
+Each engine finds the same counts as Jacket or the run stops, though they match differently: `\\w` and `\\b` of RE2, CTRE
+and Hyperscan are ASCII, the Rust DFA has no captures or Unicode `\\b`, and Hyperscan has no captures, so its
+`log_parse` is a match test. CTRE compiles its patterns with the C++ build, so it has no `compile_email`.
 """
 from __future__ import annotations
 

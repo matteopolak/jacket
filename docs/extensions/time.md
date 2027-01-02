@@ -205,7 +205,7 @@ The module imports `Basic`, `String`, `File`, `Hash_Table`, `Atomics`, `Extensio
 | Allocation | calculations allocate nothing | parsing builds a compiled regex once; `string_from_date` allocates |
 | First and last day of a month or year | `first_of_month`, `last_of_month`, `first_of_year`, `last_of_year` | `end_of` |
 
-The tests read generated fixtures and no system zone files, so they behave the same everywhere ([running them](../maintainers/tools/testing.md#time-tests-and-benchmarks)).
+The tests read generated fixtures and no system zone files, so they behave the same everywhere. `jacket test` builds the fixtures when they are missing.
 
 ## Credits
 

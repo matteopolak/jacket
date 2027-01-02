@@ -4,6 +4,8 @@ Jacket is a toolchain for the Jai language: the compiler `jaic`, the build tool 
 
 New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read [the book](book/README.md), which teaches the language and the tools with programs you can run on the page. [Features](features.md) lists everything Jacket supports, with a link to each feature's page.
 
+To change jacket itself, [build it from source](building.md).
+
 ## Learn
 
 - [The book](book/README.md): from a first program to metaprogramming, testing, benchmarking, dependencies and other targets.

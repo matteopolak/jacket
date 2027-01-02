@@ -4,7 +4,7 @@
     python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out DIR
     python3 tools/bindings/build_generator.py --jaic DIR/jaic --out DIR --release
 
-It needs a C compiler (and, on Windows, LLVM: docs/maintainers/tools/llvm-setup.md). The program links no
+It needs a C compiler (and, on Windows, the LLVM `just setup` downloads). The program links no
 libclang: its helper library finds and loads the machine's when it first reads a header. `--release` makes it one
 that can move, finding that helper beside itself; on Linux that needs `patchelf`. Docs: docs/tools/recipes.md.
 """

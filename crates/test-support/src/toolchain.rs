@@ -126,7 +126,7 @@ const NO_BACKEND: &str = "has no backend for";
 
 /// Whether the LLVM the `jaic` at `jaic` links has a backend for `triple`, asked of that `jaic`
 /// itself by building an empty program for it. Official Windows LLVM releases lack the AVR,
-/// `PowerPC` and `SystemZ` backends (docs/maintainers/tools/llvm-setup.md#backends), so on
+/// `PowerPC` and `SystemZ` backends, so on
 /// such a host the test skips, strict or not: no installed tool would help. Call it through
 /// [`llvm_has_backend!`](crate::llvm_has_backend), which names the `jaic` of the test crate.
 ///

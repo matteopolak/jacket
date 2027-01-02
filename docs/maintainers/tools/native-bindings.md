@@ -17,19 +17,13 @@ A library whose records change size with the pointer width has a Linux file read
 ## Regenerating
 
 ```sh
-just build --release
+just build --release true
 python3 tools/bindings/generator/generate.py                    # every module
 python3 tools/bindings/generator/generate.py --module lz4        # one
 python3 tools/bindings/generator/generate.py --check             # exit 1 when a file is stale
 ```
 
-The first run downloads the pinned sources into `.work/bindings/`. The generator is built with the release `jaic` (`--jaic` picks another) for each system it generates for. It needs the pinned LLVM's libclang (the `llvm` version in `.github/pins.json`, [LLVM setup](llvm-setup.md)) and the generator's helper library, staged once with:
-
-```sh
-export DEVELOPER_TOOLS_LLVM_PREFIX=/opt/homebrew/opt/llvm@23   # or /usr/lib/llvm-23
-cd tools && python3 developer_checks/build_developer_bindings.py
-python3 developer_checks/build_generator_platform.py
-```
+The first run downloads the pinned sources into `.work/bindings/`. The generator is built with the release `jaic` (`--jaic` picks another) for each system it generates for. It loads the libclang of the pinned LLVM; `just build` builds its helper library. `DEVELOPER_TOOLS_LLVM_PREFIX` names another install of the same version.
 
 ### macOS bindings
 

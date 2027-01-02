@@ -1,12 +1,13 @@
 //! Corpus sweep: `JAIC_CORPUS_ROOT=<repo> JAIC_CORPUS_STAGE=lex|parse cargo test -p jaic --test integration corpus:: -- --ignored --nocapture`.
-//! Walks public upstream projects and standard-library sources and reports failures.
+//! Walks public upstream projects and standard-library sources and reports failures. Upstream sources are
+//! untrusted: sweep them only inside the `tools/bench` sandbox.
 //!
 //! Ours: Jacket's own tooling and the compiler/library contract
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 #[test]
-#[ignore = "sweeps whole corpora; run explicitly (see docs/maintainers/tools/testing.md)"]
+#[ignore = "sweeps whole corpora; run explicitly"]
 fn corpus_sweep() {
     // `JAIC_CORPUS_ROOT` points the sweep at another checkout (the corpora are gitignored).
     let root = jacket_config::env::CORPUS_ROOT.os().map_or_else(

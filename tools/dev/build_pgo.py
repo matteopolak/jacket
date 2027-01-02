@@ -131,7 +131,7 @@ def bolt_tool(name, llvm_bin):
     found = llvm.tool(name)
     if not found:
         sys.exit(
-            f"build_pgo: {name} not found; install the LLVM release (docs/maintainers/tools/llvm-setup.md) "
+            f"build_pgo: {name} not found; install the LLVM release (docs/building.md) "
             "or pass --llvm-bin (its bin directory)"
         )
     return found

@@ -184,7 +184,10 @@ pub(super) fn target_machine_with(
     static TARGETS: std::sync::Once = std::sync::Once::new();
     TARGETS.call_once(|| {
         // Only the backends `BuildTarget::arch` accepts: initialising all of them would make
-        // the static link keep every LLVM backend (see docs/maintainers/tools/llvm-setup.md). No
+        // the static link keep every LLVM backend. A new architecture that every LLVM release has
+        // gets an inkwell `target-*` feature and a call here; one that some releases lack gets an
+        // `OPTIONAL` entry in build.rs and `initialize_optional_backends` (SystemZ, PowerPC and AVR,
+        // which the official Windows releases don't have). No
         // disassembler: nothing reads machine code back. The asm parser is needed for inline asm.
         let config = InitializationConfig {
             disassembler: false,
@@ -210,7 +213,7 @@ pub(super) fn target_machine_with(
     let target = Target::from_triple(&triple).map_err(|e| {
         format!(
             "{e}: the LLVM this jaic was built with has no backend for '{build_target}'; \
-             build jaic against an LLVM that has it (docs/maintainers/tools/llvm-setup.md#backends)"
+             build jaic against an LLVM that has it (the official Windows releases have no SystemZ, PowerPC or AVR backend)"
         )
     })?;
     let (cpu, features) = cpu_and_features(

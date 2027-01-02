@@ -164,7 +164,7 @@ The parser takes Rust's syntax, with nested classes, `\p{..}`, flags and `(?<n>.
 Time as a ratio to jacket, lower is faster: the median of 10 runs, then the lowest and highest. x86_64, Linux 6.18.44-fc-v5705; 2026-12-23; jacket 98997aae0; `library_compare.py regex --libraries jacket,jacket_static,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --runs 10`.
 <!-- /bench-results:regex -->
 
-The benchmark folder also has shims that run the same workloads through engines written in C, C++ and Rust ([how they are built and where they differ](../maintainers/tools/benchmarks.md#regex-engine-shims)).
+The benchmark folder also has shims that run the same workloads through engines written in C, C++ and Rust ([how they are built and where they differ](../../benchmarks/compare/regex/native/build.py)).
 
 ## Credits
 

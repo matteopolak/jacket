@@ -760,7 +760,7 @@ def require_pinned_libclang():
     try:
         prefix = build_developer_bindings.llvm_prefix()
     except RuntimeError as error:
-        sys.exit(f'{error} (docs/maintainers/tools/llvm-setup.md)')
+        sys.exit(f'{error} (docs/building.md)')
     os.environ[llvm.sys_prefix_var()] = str(prefix)
 
 

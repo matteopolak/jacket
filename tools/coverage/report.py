@@ -82,7 +82,7 @@ from toolkit.repo import ROOT
 
 
 def llvm_tool(name):
-    """`name` from the LLVM jaic links against (docs/maintainers/tools/llvm-setup.md), else Homebrew's, else PATH."""
+    """`name` from the LLVM jaic links against (docs/building.md), else Homebrew's, else PATH."""
     found = llvm.tool(name)
     if found:
         return found

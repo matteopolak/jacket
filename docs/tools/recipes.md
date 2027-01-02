@@ -387,7 +387,7 @@ To add a version, [test it](#test-a-version) and add it to `versions` with the s
 
 `tools/bindings/generator/jaibindgen.jai` is the generator as a program. It reads one request file, which holds the resolved `bindings` table as data, so no Jai is compiled per library, and needs no stdlib when it runs. jacket tells it the target and the include folders, so one generator serves every target.
 
-A release holds it beside `jacket`, with `libgenerator_platform`; it loads this machine's [libclang](#libclang). A checkout builds it with its own `jaic` and a C compiler (on Windows, [LLVM](../maintainers/tools/llvm-setup.md)):
+A release holds it beside `jacket`, with `libgenerator_platform`; it loads this machine's [libclang](#libclang). A checkout builds it with its own `jaic` and a C compiler (on Windows, the LLVM [`just setup`](../building.md) downloads):
 
 ```sh
 python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/debug

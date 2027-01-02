@@ -80,7 +80,7 @@ scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
 scoop install jacket/jacket
 ```
 
-`jacket upgrade` updates it later, or `scoop update jacket` if Scoop installed it, and [install channels](docs/tools/install.md) covers Nix, prebuilt archives and CI.
+`jacket upgrade` updates it later, or `scoop update jacket` if Scoop installed it, and [install channels](docs/tools/install.md) covers Nix, prebuilt archives and CI. To change jacket itself, [build it from source](docs/building.md).
 
 `jacket new` creates a project:
 

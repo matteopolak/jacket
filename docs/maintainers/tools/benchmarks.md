@@ -14,6 +14,8 @@ python3 tools/bench/main.py compare --baseline OLD/jaic --candidate NEW/jaic
 
 Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`. To show a platform's compile times on the wiki, run `tools/bench/wiki.py` (see its docstring).
 
+The harness needs Python 3.11 or newer, release builds of the tools it measures, and for the real-project workloads the corpus (`tools/fetch_upstreams.py`) and `just build`. Timing the WebAssembly formatter needs Node, and native profiles need samply.
+
 ## Measurements and subcommands
 
 Every result has three numbers, each as median, min, max, MAD and p95: `wall` seconds, `cpu` seconds (POSIX process plus waited-for children, or the Windows Job), and `rss_mib` (peak of the largest measured process). On Linux each command is started by a small launcher (`tools/bench/rusage_launcher.c`, built with `cc` on first use), because a process forked from the harness would count the harness's own memory as its peak. The harness warms the file cache (`--warmup`, default 1) and then takes `--repeat` timed runs (default 5).
@@ -65,10 +67,6 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 - Windows cannot purge its file cache, so use `--cold-rounds 0`.
 - Windows numbers are not comparable with macOS or Linux numbers. Code: `winapi.py`, `winjob.py`, `winsandbox.py`.
 
-## Regex engine shims
-
-`tools/bench/library_compare.py` runs the library comparisons (its docstring has the commands). The HTTP server comparison is `python3 tools/bench/http_compare.py --servers jacket,hyperserve,simplehttp --rounds 10 --update-docs`; its servers take turns inside each round and its table holds ratios. Its community servers are fetched at the pinned commits by `python3 tools/fetch_upstreams.py --only rluba/hyperserve smari/jai-simplehttp _modules`. The native engines run the same workloads through C-ABI shims in `benchmarks/compare/regex/native` (Rust regex and its dense DFA, RE2, PCRE2, CTRE and Hyperscan), bound from `benches/native-<library>.jai`. `native/build.py` builds them: the Rust crates from `Cargo.lock`, and CTRE, RE2 (with Abseil), PCRE2 and Hyperscan (x86_64 only) from the releases pinned in `tools/test-data.toml`, built with cmake and linked into the shim, so a copy installed on the machine is never used. It stops and says what to install when a tool (git, cmake, pkg-config, ragel for Hyperscan) is missing. Each shim finds the same counts as Jacket or the run stops. They differ in what they match: RE2, CTRE and Hyperscan's `\w` and `\b` are ASCII, the Rust DFA has no captures or Unicode `\b`, and Hyperscan has no captures, so its `log_parse` is a match test. CTRE compiles its patterns with the C++ build, so it has no `compile_email`. The shims are our code and run outside the sandbox that holds the community sources; the Jacket-only workloads (`search_dates`, `search_greek`, `search_words`, `search_nocase`, `search_literal`, `capture_dates`) show `n/a` for every other column.
-
 ## Extending the harness
 
 - **New compile workload:** add it to `all_workloads()` in `workloads.py` (source, category, a `Plan` per mode). Set `compare_output` when output is deterministic and `runtime` to time the executable.
@@ -81,7 +79,6 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 - **A new jaic flag for a mode:** add it to `JaicDialect.MODE_FLAGS` in `dialects.py`.
 - **`compare` internals:** workloads in `cmd_compare.py`, noise thresholds in `quiet.py`, statistics in `pairing.py`.
 - **Process ownership:** `measure.py` handles POSIX cleanup and file destinations; `winjob.py` owns Windows job lifetime. Preserve exception cleanup and caller-owned streams when extending either path; regressions are in `test_compile_cmd.py` and `test_windows.py`.
-- `jaic -timings_raw` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
 
 ## Profiling
 
@@ -90,11 +87,3 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 - **A native backend's cost:** `python3 tools/bench/backend_cost.py --jaic target/release/jaic` builds the examples and the fetched upstream projects that make a program, sandboxed and single-threaded, with each backend with and without debug information, and prints callgrind's instruction counts for the whole build and for the backend alone, also per IR instruction, and each linked program's `.text` bytes. `--run examples/raymarch,aoc2022-mimhufford` also runs those programs under callgrind and counts the program's own instructions. Counts, not times: they repeat exactly.
 - **Compile-time code's cost:** `python3 tools/bench/comptime_cost.py --jaic target/release/jaic` checks a few small programs, examples and fetched upstream projects, sandboxed and single-threaded, and splits callgrind's instruction counts into the front end, making the interpreter's ops, running them, handing typed code to metaprograms and native calls. `--json before.json`, then `--compare before.json` shows a change; `--stdlib DIR` measures another standard library; `--functions 20` lists the costliest functions.
 - **Comparing two builds:** keep the old binary, alternate both on the same workload at least five times, and compare medians and minimums (`bench compile --compiler before=... --compiler after=...`).
-
-## Options and environment
-
-`CARGO_TARGET_DIR` locates the default binaries; `--compiler`, `--server`, `--jailint`, `--jaifmt` override. `JACKET_OUTPUT_DIR` moves `target/bench/`. `compare` also takes `--max-load`, `--force`, `--no-purge`, `--program-runs`, `--baseline-env`/`--candidate-env`, `--linker`, `--out-dir`. The `compile-bench.yml` workflow is a manual dispatch on `macos-15` and never fails a PR.
-
-## Requirements
-
-Python 3.11+ (standard library only), release builds of the tools being measured, the corpus (`tools/fetch_upstreams.py`) and native libraries for the real-project workloads, node for the wasm formatter, samply for native profiles.
