@@ -150,31 +150,6 @@ fn normalize(text: &str) -> String {
     out
 }
 
-/// `text` with the members of the hidden `context` left out: they are the program's `Context`,
-/// which these formatters do not describe (crates/jaic-cli/tests/debug_info/context.rs reads them).
-fn fold_context(text: &str) -> String {
-    let mut out = String::new();
-    let mut folding = false;
-
-    for line in text.lines() {
-        if folding {
-            folding = line != "}";
-
-            continue;
-        }
-
-        folding = line == "(Context) context = {";
-        out.push_str(if folding {
-            "(Context) context = {...}"
-        } else {
-            line
-        });
-        out.push('\n');
-    }
-
-    out
-}
-
 /// Compare `actual` with the golden file `name` beside the fixture.
 fn check_golden(name: &str, backend: &str, actual: &str) {
     let path = fixture_dir().join(name);
@@ -237,104 +212,6 @@ fn run(command: &mut Command, debugger: &str) -> Option<String> {
 
     text.push_str(&String::from_utf8_lossy(&out.stderr));
     Some(text)
-}
-
-/// `text` without the note lldb adds on macOS when its own look at the system's Objective-C classes
-/// runs out of time, which says nothing about the program or the formatters.
-#[cfg(not(windows))]
-fn without_objective_c_note(text: &str) -> String {
-    const NOTE: &str = "\nwarning: could not execute support code to read Objective-C class data \
-                        in the process. This may reduce the quality of type information \
-                        available.\n";
-
-    match text.split_once(NOTE) {
-        Some((before, after)) => format!("{before}\n{}", after.trim_start_matches('\n')),
-        None => text.to_string(),
-    }
-}
-
-#[test]
-#[cfg(not(windows))]
-fn the_objective_c_note_is_left_out_and_other_warnings_stay() {
-    let note = "warning: could not execute support code to read Objective-C class data in the \
-                process. This may reduce the quality of type information available.";
-
-    assert_eq!(
-        without_objective_c_note(&format!("shown\n{note}\n\n")),
-        "shown\n"
-    );
-    assert_eq!(
-        without_objective_c_note(&format!("shown\n{note}\n\nerror: x\n")),
-        "shown\nerror: x\n"
-    );
-    assert_eq!(
-        without_objective_c_note("shown\nwarning: no debug information\n"),
-        "shown\nwarning: no debug information\n"
-    );
-}
-
-#[test]
-#[cfg(not(windows))]
-fn lldb_formatters() {
-    let Some(lldb) = toolchain::debugger("lldb") else {
-        return;
-    };
-    let fixture = fixture();
-    let dir = TempDir::new("visualizers-lldb");
-
-    for backend in backends() {
-        let exe = build(&dir, backend);
-        let mut command = Command::new(&lldb);
-
-        // User startup files are not test inputs.
-        command
-            .args(["--no-lldbinit", "--batch"])
-            .arg("-o")
-            .arg(format!(
-                "command script import {}",
-                script("jai_lldb.py").display()
-            ))
-            .args(["-o", &format!("b main.jai:{}", fixture.line), "-o", "run"])
-            .args(["-o", "frame variable"])
-            .args([
-                "-o",
-                "frame variable view[1] names[1] points[0].x *info_point",
-            ])
-            .args([
-                "-o",
-                "type category disable jai",
-                "-o",
-                "frame variable text",
-            ])
-            .args(["-o", "type category enable jai", "-o", "jai-check-layouts"])
-            .arg(&exe);
-
-        let Some(text) = run(&mut command, "lldb") else {
-            return;
-        };
-
-        if text.contains("error: process launch failed") || !text.contains("stop reason") {
-            unusable(
-                "lldb",
-                &format!("it did not stop at the breakpoint:\n{text}"),
-            );
-            return;
-        }
-
-        let shown = fold_context(&normalize(&without_objective_c_note(from_line(
-            &text,
-            "(lldb) frame variable",
-        ))));
-
-        for local in &fixture.locals {
-            assert!(
-                shown.contains(&format!(") {local} = ")),
-                "`frame variable` does not show `{local}`:\n{shown}"
-            );
-        }
-
-        check_golden("lldb.txt", backend, &shown);
-    }
 }
 
 #[test]
@@ -411,67 +288,6 @@ fn gdb_pretty_printers() {
 
         check_golden("gdb.txt", backend, &normalize(&shown));
     }
-}
-
-/// lldb takes a one-byte integer for a character, so without a format a pixel reads `'\x87'`.
-#[test]
-#[cfg(not(windows))]
-fn lldb_shows_one_byte_integers_as_numbers() {
-    let Some(lldb) = toolchain::debugger("lldb") else {
-        return;
-    };
-    let dir = TempDir::new("visualizers-lldb-bytes");
-    let source = "#import \"Basic\";\n\
-                  main :: () {\n\
-                  u: u8 = 135;\n\
-                  s: s8 = -5;\n\
-                  print(\"% %\\n\", u, s); // stop\n\
-                  }\n";
-
-    std::fs::write(dir.join("bytes.jai"), source).unwrap();
-    let out = test_support::jaic!()
-        .args(["bytes.jai", "-exe", "prog", "-O0"])
-        .env("JAIC_STDLIB", repo().join("stdlib"))
-        .current_dir(dir.path())
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let mut command = Command::new(&lldb);
-
-    command
-        .current_dir(dir.path())
-        .args(["--batch", "--no-lldbinit", "-o"])
-        .arg(format!(
-            "command script import {}",
-            script("jai_lldb.py").display()
-        ))
-        .args([
-            "-o",
-            "breakpoint set --file bytes.jai --line 5",
-            "-o",
-            "run",
-        ])
-        .args(["-o", "frame variable u s", "prog"]);
-
-    let Some(text) = run(&mut command, "lldb") else {
-        return;
-    };
-
-    if !text.contains("stop reason") {
-        unusable(
-            "lldb",
-            &format!("it did not stop at the breakpoint:\n{text}"),
-        );
-        return;
-    }
-
-    assert!(text.contains("u = 135\n"), "{text}");
-    assert!(text.contains("s = -5\n"), "{text}");
 }
 
 #[test]
@@ -554,5 +370,191 @@ fn cdb_natvis() {
 
             check_golden("cdb.txt", label, &normalize(&shown));
         }
+    }
+}
+
+/// The checks that run LLDB.
+#[cfg(not(windows))]
+mod lldb {
+    use super::*;
+
+    /// `text` with the members of the hidden `context` left out: they are the program's `Context`,
+    /// which these formatters do not describe (crates/jaic-cli/tests/debug_info/context.rs reads them).
+    fn fold_context(text: &str) -> String {
+        let mut out = String::new();
+        let mut folding = false;
+
+        for line in text.lines() {
+            if folding {
+                folding = line != "}";
+
+                continue;
+            }
+
+            folding = line == "(Context) context = {";
+            out.push_str(if folding {
+                "(Context) context = {...}"
+            } else {
+                line
+            });
+            out.push('\n');
+        }
+
+        out
+    }
+
+    /// `text` without the note lldb adds on macOS when its own look at the system's Objective-C classes
+    /// runs out of time, which says nothing about the program or the formatters.
+    fn without_objective_c_note(text: &str) -> String {
+        const NOTE: &str = "\nwarning: could not execute support code to read Objective-C class data \
+                            in the process. This may reduce the quality of type information \
+                            available.\n";
+
+        match text.split_once(NOTE) {
+            Some((before, after)) => format!("{before}\n{}", after.trim_start_matches('\n')),
+            None => text.to_string(),
+        }
+    }
+
+    #[test]
+    fn the_objective_c_note_is_left_out_and_other_warnings_stay() {
+        let note = "warning: could not execute support code to read Objective-C class data in the \
+                    process. This may reduce the quality of type information available.";
+
+        assert_eq!(
+            without_objective_c_note(&format!("shown\n{note}\n\n")),
+            "shown\n"
+        );
+        assert_eq!(
+            without_objective_c_note(&format!("shown\n{note}\n\nerror: x\n")),
+            "shown\nerror: x\n"
+        );
+        assert_eq!(
+            without_objective_c_note("shown\nwarning: no debug information\n"),
+            "shown\nwarning: no debug information\n"
+        );
+    }
+
+    #[test]
+    fn lldb_formatters() {
+        let Some(lldb) = toolchain::debugger("lldb") else {
+            return;
+        };
+        let fixture = fixture();
+        let dir = TempDir::new("visualizers-lldb");
+
+        for backend in backends() {
+            let exe = build(&dir, backend);
+            let mut command = Command::new(&lldb);
+
+            // User startup files are not test inputs.
+            command
+                .args(["--no-lldbinit", "--batch"])
+                .arg("-o")
+                .arg(format!(
+                    "command script import {}",
+                    script("jai_lldb.py").display()
+                ))
+                .args(["-o", &format!("b main.jai:{}", fixture.line), "-o", "run"])
+                .args(["-o", "frame variable"])
+                .args([
+                    "-o",
+                    "frame variable view[1] names[1] points[0].x *info_point",
+                ])
+                .args([
+                    "-o",
+                    "type category disable jai",
+                    "-o",
+                    "frame variable text",
+                ])
+                .args(["-o", "type category enable jai", "-o", "jai-check-layouts"])
+                .arg(&exe);
+
+            let Some(text) = run(&mut command, "lldb") else {
+                return;
+            };
+
+            if text.contains("error: process launch failed") || !text.contains("stop reason") {
+                unusable(
+                    "lldb",
+                    &format!("it did not stop at the breakpoint:\n{text}"),
+                );
+                return;
+            }
+
+            let shown = fold_context(&normalize(&without_objective_c_note(from_line(
+                &text,
+                "(lldb) frame variable",
+            ))));
+
+            for local in &fixture.locals {
+                assert!(
+                    shown.contains(&format!(") {local} = ")),
+                    "`frame variable` does not show `{local}`:\n{shown}"
+                );
+            }
+
+            check_golden("lldb.txt", backend, &shown);
+        }
+    }
+
+    /// lldb takes a one-byte integer for a character, so without a format a pixel reads `'\x87'`.
+    #[test]
+    fn lldb_shows_one_byte_integers_as_numbers() {
+        let Some(lldb) = toolchain::debugger("lldb") else {
+            return;
+        };
+        let dir = TempDir::new("visualizers-lldb-bytes");
+        let source = "#import \"Basic\";\n\
+                      main :: () {\n\
+                      u: u8 = 135;\n\
+                      s: s8 = -5;\n\
+                      print(\"% %\\n\", u, s); // stop\n\
+                      }\n";
+
+        std::fs::write(dir.join("bytes.jai"), source).unwrap();
+        let out = test_support::jaic!()
+            .args(["bytes.jai", "-exe", "prog", "-O0"])
+            .env("JAIC_STDLIB", repo().join("stdlib"))
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let mut command = Command::new(&lldb);
+
+        command
+            .current_dir(dir.path())
+            .args(["--batch", "--no-lldbinit", "-o"])
+            .arg(format!(
+                "command script import {}",
+                script("jai_lldb.py").display()
+            ))
+            .args([
+                "-o",
+                "breakpoint set --file bytes.jai --line 5",
+                "-o",
+                "run",
+            ])
+            .args(["-o", "frame variable u s", "prog"]);
+
+        let Some(text) = run(&mut command, "lldb") else {
+            return;
+        };
+
+        if !text.contains("stop reason") {
+            unusable(
+                "lldb",
+                &format!("it did not stop at the breakpoint:\n{text}"),
+            );
+            return;
+        }
+
+        assert!(text.contains("u = 135\n"), "{text}");
+        assert!(text.contains("s = -5\n"), "{text}");
     }
 }
