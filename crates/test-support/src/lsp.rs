@@ -115,25 +115,44 @@ pub fn virtual_session(
 
 /// [`virtual_session`] over any file system.
 pub fn session_over(fs: SharedFs, import_paths: &[&str], preload: Option<&str>) -> Session {
+    Session::new(
+        Limits::default(),
+        environment_over(fs, import_paths, preload),
+    )
+}
+
+/// The environment of a [`virtual_session`].
+pub fn virtual_environment(
+    files: &[(&str, &str)],
+    import_paths: &[&str],
+    preload: Option<&str>,
+) -> Environment {
+    let mut fs = VirtualFs::default();
+
+    for (path, text) in files {
+        fs.insert(path, text.as_bytes());
+    }
+
+    environment_over(Arc::new(fs), import_paths, preload)
+}
+
+fn environment_over(fs: SharedFs, import_paths: &[&str], preload: Option<&str>) -> Environment {
     let import_paths: Vec<PathBuf> = import_paths.iter().map(PathBuf::from).collect();
     let preload = preload.map(PathBuf::from);
 
-    Session::new(
-        Limits::default(),
-        Environment {
-            services: None,
-            fs,
-            options: Arc::new(move |_| {
-                let mut options = Options::host();
+    Environment {
+        services: None,
+        fs,
+        options: Arc::new(move |_| {
+            let mut options = Options::host();
 
-                options.runtime_support = false;
-                options.stack_trace = false;
-                options.import_paths.clone_from(&import_paths);
-                options.preload.clone_from(&preload);
-                options
-            }),
-        },
-    )
+            options.runtime_support = false;
+            options.stack_trace = false;
+            options.import_paths.clone_from(&import_paths);
+            options.preload.clone_from(&preload);
+            options
+        }),
+    }
 }
 
 /// A session over [`environment`].

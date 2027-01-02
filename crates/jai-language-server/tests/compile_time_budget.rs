@@ -1,8 +1,9 @@
 //! What bounds compile-time code in the editor: a budget of steps for each evaluation, and a
 //! wall-clock limit for the whole check. Both are the client's settings
 //! (`compileTime.evaluationBudget`, `compileTime.checkTimeLimit`); a project cannot set them.
-use jai_language_server::{Diagnostic, DiagnosticSeverity, JsonSession, Limits, Session};
+use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::server::{Diagnostic, Doc, Expect::Is, Server, Setup};
 
 const SOURCE: &str = r"spin :: () { while true {} }
 #run spin();
@@ -23,18 +24,20 @@ main :: () {
 fn errors(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
     diagnostics
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .collect()
+}
+
+/// A setup with these `compileTime` settings.
+fn with_compile_time(compile_time: Value) -> Setup {
+    Setup::stdlib().settings(json!({ "compileTime": compile_time }))
 }
 
 #[test]
 fn only_the_runaway_run_is_reported_where_it_was_started() {
-    let mut s = test_support::lsp::session();
-
     // The budget must run out first; on a slow machine 200M steps outlast the default time limit.
-    s.set_check_time_limit(0.0);
-    s.open(test_support::lsp::uri(), 1, SOURCE.into()).unwrap();
-    let errors = errors(s.diagnostics(&test_support::lsp::uri()).unwrap());
+    let (mut server, main) = with_compile_time(json!({ "checkTimeLimit": 0.0 })).open(SOURCE);
+    let errors = errors(server.diagnostics(&main));
     let lines: Vec<u32> = errors.iter().map(|d| d.range.start.line).collect();
 
     assert_eq!(lines, [1], "{errors:#?}");
@@ -59,20 +62,19 @@ heavy :: #run count(100000);
 main :: () { total := light + heavy; total += 1; }
 ";
 
-fn heavy_session() -> (Session, jai_language_server::DocumentUri) {
-    let dir = test_support::lsp::project("budget-config", &[("main.jai", HEAVY)]);
-    let (s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
-
-    (s, uri)
+fn heavy_server() -> (Server, Doc) {
+    Setup::stdlib()
+        .project(&[("main.jai", HEAVY)])
+        .open_disk("main.jai")
 }
 
 #[test]
 fn the_evaluation_budget_bounds_each_evaluation() {
-    let (mut s, uri) = heavy_session();
+    let (mut server, main) = heavy_server();
 
-    assert_eq!(errors(s.diagnostics(&uri).unwrap()), []);
-    s.set_evaluation_budget(20_000);
-    let found = errors(s.diagnostics(&uri).unwrap());
+    assert_eq!(errors(server.diagnostics(&main)), []);
+    server.configure(json!({ "compileTime": { "evaluationBudget": 20_000 } }));
+    let found = errors(server.diagnostics(&main));
     let lines: Vec<u32> = found.iter().map(|d| d.range.start.line).collect();
 
     assert_eq!(lines, [6], "{found:#?}");
@@ -89,50 +91,47 @@ fn the_evaluation_budget_bounds_each_evaluation() {
         found[0].message
     );
     // Zero is no limit.
-    s.set_evaluation_budget(0);
-    assert_eq!(errors(s.diagnostics(&uri).unwrap()), []);
+    server.configure(json!({ "compileTime": { "evaluationBudget": 0 } }));
+    assert_eq!(errors(server.diagnostics(&main)), []);
 }
 
 #[test]
 fn a_project_cannot_raise_the_budget() {
     // `[check]` is not a setting of the project: it is a problem in the file, and the budget
     // stays what the client set.
-    let dir = test_support::lsp::project(
-        "budget-toml",
-        &[
+    let (mut server, main) = Setup::stdlib()
+        .project(&[
             ("main.jai", HEAVY),
             ("jacket.toml", "[check]\nmax_blocks = 0\nmax_seconds = 0\n"),
-        ],
-    );
-    let (mut s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
+        ])
+        .open_disk("main.jai");
 
-    s.set_evaluation_budget(20_000);
-    let config = test_support::lsp::uri_of(&dir.join("jacket.toml"));
-    let text = std::fs::read_to_string(dir.join("jacket.toml")).unwrap();
-
-    s.open(config.clone(), 1, text).unwrap();
-    let problems = s.diagnostics(&config).unwrap();
+    server.configure(json!({ "compileTime": { "evaluationBudget": 20_000 } }));
+    let config = server.open_disk("jacket.toml");
+    let problems = server.diagnostics(&config);
 
     assert_eq!(problems.len(), 1, "{problems:#?}");
-    assert!(problems[0].message.contains("unknown setting `check`"));
-    assert_eq!(errors(s.diagnostics(&uri).unwrap()), []);
+    assert!(
+        problems[0].message.contains("unknown setting `check`"),
+        "{problems:#?}"
+    );
+    assert_eq!(errors(server.diagnostics(&main)), []);
 }
 
 #[test]
 fn the_wall_clock_limit_stops_the_check_with_one_notice() {
-    let dir = test_support::lsp::project("wall-clock", &[("main.jai", SOURCE)]);
-    let (mut s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
-
-    s.set_evaluation_budget(0);
-    s.set_check_time_limit(0.3);
-    let found = s.diagnostics(&uri).unwrap();
+    let (mut server, main) =
+        with_compile_time(json!({ "evaluationBudget": 0, "checkTimeLimit": 0.3 }))
+            .project(&[("main.jai", SOURCE)])
+            .open_disk("main.jai");
+    let found = server.diagnostics(&main);
     let notices: Vec<_> = found
         .iter()
         .filter(|d| d.message.contains("checking stopped"))
         .collect();
 
     assert_eq!(notices.len(), 1, "{found:#?}");
-    assert_eq!(notices[0].severity, DiagnosticSeverity::Warning);
+    assert_eq!(notices[0].severity, 2);
     assert!(
         notices[0]
             .message
@@ -150,17 +149,13 @@ fn a_hover_after_the_time_limit_passed_still_describes_a_module_alias() {
     use std::time::{Duration, Instant};
     let text = "#import \"Basic\";\nB :: #import \"Basic\";\nmain :: () { B.print(\"x\"); }\n";
     let started = Instant::now();
-    let mut unlimited = test_support::lsp::open(text);
+    let (mut unlimited, doc) = with_compile_time(json!({ "checkTimeLimit": 0.0 })).open(text);
 
-    unlimited.set_check_time_limit(0.0);
-    let _ = unlimited.diagnostics(&test_support::lsp::uri());
+    let _ = unlimited.diagnostics(&doc);
     // A limit the check meets however slow the machine is.
     let limit = (started.elapsed().as_secs_f64() * 5.0).max(1.0);
-
-    let mut s = test_support::lsp::open(text);
-
-    s.set_check_time_limit(limit);
-    let found = s.diagnostics(&test_support::lsp::uri()).unwrap();
+    let (mut server, main) = with_compile_time(json!({ "checkTimeLimit": limit })).open(text);
+    let found = server.diagnostics(&main);
 
     assert!(
         found
@@ -169,99 +164,106 @@ fn a_hover_after_the_time_limit_passed_still_describes_a_module_alias() {
         "{found:#?}"
     );
     std::thread::sleep(Duration::from_secs_f64(limit + 0.2));
-    let at = test_support::lsp::at(text, "B ::");
-    let hover = s.hover(&test_support::lsp::uri(), at).unwrap().unwrap();
+    server
+        .hover(&main, "B ::")
+        .check(&[Is("B :: #import \"Basic\"")]);
+}
 
-    assert_eq!(hover.contents.value, "B :: #import \"Basic\"");
+/// The evaluations `jai.showCompileTimeCosts` lists for the program `doc` is in: each one's
+/// line and steps.
+fn compile_time_costs(server: &mut Server, doc: &Doc) -> Vec<(u64, u64)> {
+    let position = json!({ "line": 0, "character": 0 });
+    let rows = server.execute(
+        "jai.showCompileTimeCosts",
+        &json!([{ "uri": doc.uri(), "position": position }]),
+    );
+
+    rows.as_array()
+        .unwrap_or_else(|| panic!("not a list: {rows}"))
+        .iter()
+        .map(|row| {
+            (
+                row["range"]["start"]["line"].as_u64().unwrap(),
+                row["steps"].as_u64().unwrap(),
+            )
+        })
+        .collect()
 }
 
 #[test]
 fn costly_evaluations_get_a_lens_and_a_ranked_list() {
-    let dir = test_support::lsp::project("cost-lens", &[("main.jai", HEAVY)]);
-    let (mut s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
-
-    s.set_cost_lens_steps(5000);
-    let lenses: Vec<_> = s
-        .code_lenses(&uri)
-        .unwrap()
+    let (mut server, main) = with_compile_time(json!({ "costLensSteps": 5000 }))
+        .project(&[("main.jai", HEAVY)])
+        .open_disk("main.jai");
+    let lenses: Vec<_> = server
+        .code_lenses(&main)
         .into_iter()
-        .filter(|l| l.command.command == "jai.showCompileTimeCosts")
+        .filter(|l| l.command == "jai.showCompileTimeCosts")
         .collect();
 
     // Only `heavy` is above the threshold; `light` stays clean.
     assert_eq!(lenses.len(), 1, "{lenses:#?}");
     assert_eq!(lenses[0].range.start.line, 6);
-    let title = &lenses[0].command.title;
+    let title = &lenses[0].title;
 
     assert!(title.contains(" steps · "), "{title}");
-    let costs = s.compile_time_costs(&uri);
+    let costs = compile_time_costs(&mut server, &main);
 
     assert!(costs.len() >= 2, "{} evaluations", costs.len());
-    assert_eq!(costs[0].location.range.start.line, 6);
-    assert!(costs.windows(2).all(|w| w[0].steps >= w[1].steps));
-    assert!(costs[0].steps >= 100_000, "{}", costs[0].steps);
+    assert_eq!(costs[0].0, 6);
+    assert!(costs.windows(2).all(|w| w[0].1 >= w[1].1), "{costs:?}");
+    assert!(costs[0].1 >= 100_000, "{}", costs[0].1);
 }
 
 #[test]
 fn an_isolated_host_run_is_in_the_cost_list_at_its_own_directive() {
     let source = "#import \"Basic\";\n\n\n\n\nvalue :: #run,host (() -> int { total := 0; for 1..20000 total += it; return total; })();\nmain :: () { print(\"%\", value); }\n";
-    let dir = test_support::lsp::project("cost-host-run", &[("main.jai", source)]);
     // A program for another OS: `#run,host` runs in a compiler of its own.
     let other = if cfg!(windows) {
         jaic::target::TargetOs::Linux
     } else {
         jaic::target::TargetOs::Windows
     };
-    let mut s = Session::new(
-        Limits::default(),
-        test_support::lsp::environment_at(test_support::lsp::stdlib(), Some(other)),
-    );
-
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
-
-    s.set_cost_lens_steps(5000);
-    let costs = s.compile_time_costs(&uri);
+    let environment = test_support::lsp::environment_at(test_support::lsp::stdlib(), Some(other));
+    let (mut server, main) = Setup::environment(environment)
+        .settings(json!({ "compileTime": { "costLensSteps": 5000 } }))
+        .project(&[("main.jai", source)])
+        .open_disk("main.jai");
+    let costs = compile_time_costs(&mut server, &main);
 
     assert!(
         costs
             .iter()
-            .any(|c| c.location.range.start.line == 5 && c.steps >= 20_000),
+            .any(|&(line, steps)| line == 5 && steps >= 20_000),
         "{:#?}",
-        costs
-            .iter()
-            .take(5)
-            .map(|c| (
-                c.location.uri.as_str().to_string(),
-                c.location.range.start.line,
-                c.steps
-            ))
-            .collect::<Vec<_>>()
+        costs.iter().take(5).collect::<Vec<_>>()
     );
-    let lenses = s.code_lenses(&uri).unwrap();
+    let lenses = server.code_lenses(&main);
 
     assert!(
         lenses
             .iter()
-            .any(|l| l.command.command == "jai.showCompileTimeCosts" && l.range.start.line == 5),
+            .any(|l| l.command == "jai.showCompileTimeCosts" && l.range.start.line == 5),
         "{lenses:#?}"
     );
 }
 
 #[test]
 fn cheap_evaluations_show_no_lens_by_default() {
-    let dir = test_support::lsp::project("cost-lens-default", &[("main.jai", HEAVY)]);
-    let (s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
-    let lenses = s.code_lenses(&uri).unwrap();
+    let (mut server, main) = heavy_server();
+    let lenses = server.code_lenses(&main);
 
     assert!(
         lenses
             .iter()
-            .all(|l| l.command.command != "jai.showCompileTimeCosts"),
+            .all(|l| l.command != "jai.showCompileTimeCosts"),
         "{lenses:#?}"
     );
 }
 
+// These two stay on `JsonSession`: they are about which message the server sends a notice with,
+// unasked. A server that defers publications, as `Server` does, says it only with the next
+// message it handles.
 fn send(session: &mut JsonSession, id: Option<u64>, method: &str, params: Value) -> Vec<Value> {
     let mut message = json!({ "jsonrpc": "2.0", "method": method, "params": params });
 
@@ -383,18 +385,14 @@ fn a_build_that_runs_out_of_steps_leaves_the_built_file_without_missing_names() 
                  for 0..100000 {}\n    add_build_string(\"extra_value :: 41;\", w);\n}\n"
         .replace("LOOP", "while true");
     let main = "main :: () {\n    answer := extra_value + 1;\n    other := answer.missing;\n}\n";
-    let dir = test_support::lsp::project(
-        "failed-build",
-        &[
+    let (mut server, main) = with_compile_time(json!({ "evaluationBudget": 5_000 }))
+        .project(&[
             ("first.jai", &build),
             ("main.jai", main),
             ("jacket.toml", "[project]\nentry = [\"first.jai\"]\n"),
-        ],
-    );
-    let (mut s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
-
-    s.set_evaluation_budget(5_000);
-    let found = s.diagnostics(&uri).unwrap();
+        ])
+        .open_disk("main.jai");
+    let found = server.diagnostics(&main);
 
     assert_eq!(errors(found.clone()), [], "{found:#?}");
 }

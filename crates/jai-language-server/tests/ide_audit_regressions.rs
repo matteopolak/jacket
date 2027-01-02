@@ -1,15 +1,16 @@
 //! Independent qualified/reexport/context cases with exact UTF16 definition locations.
-use jai_language_server::{DiagnosticSeverity, DocumentUri, Position, Range, Session, TextChange};
-use test_support::lsp::{
-    at, file_uri, position, repo_path, session as stdlib_session, uri_of, virtual_session,
-};
+use jai_language_server::{Environment, Limits, Position, Session};
+use test_support::lsp::server::{Change, Diagnostic, Doc, Expect, Expect::*, Server, Setup};
+use test_support::lsp::{at, file_uri, position, repo_path, virtual_environment};
 
 const VALUES: &str = "amount :: 23;\nstate: int;\nNumber :: int;\n#scope_file\nsecret :: 99;\n";
 const FACADE: &str = "using,only(amount,state,Number) Values :: #import \"Values\";\n";
 const MAIN: &str = "Facade :: #import \"Facade\";\nAlias :: Facade;\n#add_context marker: int;\nmain :: () {\n    note := \"🦊\"; first := Alias.amount;\n    Alias.state = first;\n    number: Alias.Number;\n    context.marker = number;\n    number = context.marker;\n}\n";
 
-fn session() -> Session {
-    virtual_session(
+const MAIN_PATH: &str = "/ide-audit/main.jai";
+
+fn audit_environment() -> Environment {
+    virtual_environment(
         &[
             ("/ide-audit/modules/Values/module.jai", VALUES),
             ("/ide-audit/modules/Facade/module.jai", FACADE),
@@ -28,21 +29,42 @@ fn session() -> Session {
     )
 }
 
-fn check(s: &Session, uri: &DocumentUri, text: &str) {
+/// A server over the audit's modules with `text` open as its main file.
+fn audit(text: &str) -> (Server, Doc) {
+    let mut server = Setup::environment(audit_environment()).start();
+    let main = server.open(MAIN_PATH, text);
+
+    (server, main)
+}
+
+/// A server against the stdlib with `text` open as its main file.
+fn stdlib(text: &str) -> (Server, Doc) {
+    let mut server = Setup::stdlib().start();
+    let main = server.open(MAIN_PATH, text);
+
+    (server, main)
+}
+
+fn errors(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
+    diagnostics
+        .into_iter()
+        .filter(|d| d.severity == 1)
+        .collect()
+}
+
+/// A hover that describes what the compiler knows, not what the source says.
+fn semantic() -> [Expect<'static>; 1] {
+    [Lacks("Source syntax declaration")]
+}
+
+fn check(server: &mut Server, doc: &Doc) {
     for (usage, definition) in [
         ("amount;", "amount ::"),
         ("state =", "state:"),
         ("Number;", "Number ::"),
     ] {
-        let position = at(text, usage);
-        let hover = s.hover(uri, position).unwrap().expect(usage);
-
-        assert!(
-            !hover.contents.value.contains("Source syntax declaration"),
-            "{usage}: {}",
-            hover.contents.value
-        );
-        let targets = s.definition(uri, position).unwrap();
+        server.hover(doc, usage).check(&semantic());
+        let targets = server.definition(doc, usage);
 
         assert_eq!(targets.len(), 1, "{usage}: {targets:?}");
         assert_eq!(
@@ -53,100 +75,57 @@ fn check(s: &Session, uri: &DocumentUri, text: &str) {
     }
 
     for usage in ["marker =", "marker;"] {
-        let targets = s.definition(uri, at(text, usage)).unwrap();
+        let targets = server.definition(doc, usage);
 
         assert_eq!(targets.len(), 1, "{usage}: {targets:?}");
-        assert_eq!(targets[0].uri, uri.as_str());
-        assert_eq!(targets[0].range.start, at(text, "marker: int"));
-        let hover = s.hover(uri, at(text, usage)).unwrap().expect(usage);
-
-        assert!(!hover.contents.value.contains("Source syntax declaration"));
+        assert_eq!(targets[0].uri, doc.uri());
+        assert_eq!(targets[0].range.start, doc.position("marker: int"));
+        server.hover(doc, usage).check(&semantic());
     }
 }
 
 #[test]
 fn qualified_reexports_and_context_keep_exact_locations_after_utf16_edits() {
-    let uri = file_uri("/ide-audit/main.jai");
-    let mut session = session();
+    let (mut server, mut main) = audit(MAIN);
 
-    session.open(uri.clone(), 1, MAIN.into()).unwrap();
-    let errors = session.diagnostics(&uri).unwrap();
-
-    assert!(
-        errors
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error),
-        "{errors:?}"
+    assert_eq!(errors(server.diagnostics(&main)), []);
+    check(&mut server, &main);
+    server.change(
+        &mut main,
+        &[Change {
+            marked: "|first :=",
+            new: "extra := \"🎯\"; ",
+        }],
     );
-    check(&session, &uri, MAIN);
-    let insertion = at(MAIN, "first :=");
-
-    session
-        .change(
-            &uri,
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: insertion,
-                    end: insertion,
-                }),
-                range_length: Some(0),
-                text: "extra := \"🎯\"; ".into(),
-            }],
-        )
-        .unwrap();
-    let changed = MAIN.replace("first :=", "extra := \"🎯\"; first :=");
-
-    check(&session, &uri, &changed);
-    session
-        .change(
-            &uri,
-            3,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: MAIN.into(),
-            }],
-        )
-        .unwrap();
-    check(&session, &uri, MAIN);
+    assert_eq!(
+        main.text(),
+        MAIN.replace("first :=", "extra := \"🎯\"; first :=")
+    );
+    check(&mut server, &main);
+    server.replace(&mut main, MAIN);
+    check(&mut server, &main);
 }
 
 #[test]
 fn nested_initializer_targets_and_contextual_enums_keep_exact_field_definitions() {
     const SOURCE: &str = "Record :: struct { kind: enum { FIRST; SECOND; } detail: struct { count:int; } }\nmain :: () { value:=Record.{kind=.SECOND, detail.count=13}; observed:=value.detail.count; }\n";
-    let uri = file_uri("/ide-audit/main.jai");
-    let mut s = session();
+    let (mut server, main) = audit(SOURCE);
 
-    s.open(uri.clone(), 1, SOURCE.into()).unwrap();
-    let diagnostics = s.diagnostics(&uri).unwrap();
-
-    assert!(
-        diagnostics
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error),
-        "{diagnostics:?}"
-    );
+    assert_eq!(errors(server.diagnostics(&main)), []);
 
     for (usage, declaration) in [
         ("SECOND,", "SECOND;"),
         ("detail.count=", "detail: struct"),
         ("count=13", "count:int"),
     ] {
-        let position = at(SOURCE, usage);
-        let hover = s.hover(&uri, position).unwrap().expect(usage);
-
-        assert!(
-            !hover.contents.value.contains("Source syntax declaration"),
-            "{usage}: {hover:?}"
-        );
-        let definitions = s.definition(&uri, position).unwrap();
+        server.hover(&main, usage).check(&semantic());
+        let definitions = server.definition(&main, usage);
 
         assert_eq!(definitions.len(), 1, "{usage}: {definitions:?}");
-        assert_eq!(definitions[0].uri, uri.as_str());
+        assert_eq!(definitions[0].uri, main.uri());
         assert_eq!(
             definitions[0].range.start,
-            at(SOURCE, declaration),
+            main.position(declaration),
             "{usage}"
         );
     }
@@ -154,42 +133,26 @@ fn nested_initializer_targets_and_contextual_enums_keep_exact_field_definitions(
 
 #[test]
 fn builtin_type_uses_hover_without_fabricated_source_definitions() {
-    let uri = file_uri("/ide-audit/main.jai");
-    let text = "value: int;\nmain :: () { other: s32; }\n";
-    let mut session = session();
-
-    session.open(uri.clone(), 1, text.into()).unwrap();
+    let (mut server, main) = audit("value: int;\nmain :: () { other: s32; }\n");
 
     for name in ["int;", "s32;"] {
-        let hover = session.hover(&uri, at(text, name)).unwrap().expect(name);
-
-        assert!(!hover.contents.value.contains("Source syntax declaration"));
-        assert_eq!(
-            session.definition(&uri, at(text, name)).unwrap(),
-            [] as [jai_language_server::Location; 0]
-        );
+        server.hover(&main, name).check(&semantic());
+        assert_eq!(server.definition(&main, name), [], "{name}");
     }
 }
 
 #[test]
 fn static_reexport_filter_names_navigate_to_visible_original_declarations() {
-    let uri = file_uri("/ide-audit/main.jai");
-    let facade = file_uri("/ide-audit/modules/Facade/module.jai");
-    let mut s = session();
-
-    s.open(uri, 1, MAIN.into()).unwrap();
-    s.open(facade.clone(), 1, FACADE.into()).unwrap();
+    let (mut server, _) = audit(MAIN);
+    let facade = server.open("/ide-audit/modules/Facade/module.jai", FACADE);
 
     for (usage, declaration) in [
         ("amount,state", "amount ::"),
         ("state,Number", "state:"),
         ("Number)", "Number ::"),
     ] {
-        let p = at(FACADE, usage);
-        let hover = s.hover(&facade, p).unwrap().expect(usage);
-
-        assert!(!hover.contents.value.contains("Source syntax declaration"));
-        let targets = s.definition(&facade, p).unwrap();
+        server.hover(&facade, usage).check(&semantic());
+        let targets = server.definition(&facade, usage);
 
         assert_eq!(targets.len(), 1, "{usage}: {targets:?}");
         assert_eq!(
@@ -202,15 +165,11 @@ fn static_reexport_filter_names_navigate_to_visible_original_declarations() {
 
 #[test]
 fn selector_metadata_retains_overloads_and_does_not_expose_private_or_absent_names() {
-    let uri = file_uri("/ide-audit/main.jai");
     let text = "using,only(choose) M :: #import \"Overloads\";\nmain :: () {value:=choose(1);}\n";
-    let mut s = session();
+    let (mut server, mut main) = audit(text);
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    let p = at(text, "choose)");
-
-    assert!(s.hover(&uri, p).unwrap().is_some());
-    let targets = s.definition(&uri, p).unwrap();
+    server.hover(&main, "choose)");
+    let targets = server.definition(&main, "choose)");
 
     assert_eq!(targets.len(), 2, "{targets:?}");
     assert!(targets.iter().all(
@@ -224,95 +183,57 @@ fn selector_metadata_retains_overloads_and_does_not_expose_private_or_absent_nam
             .collect::<Vec<_>>(),
         vec![0, 1]
     );
-    let text = "using,only(secret,absent) M :: #import \"Values\";\nmain :: () {}\n";
-
-    s.change(
-        &uri,
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: text.into(),
-        }],
-    )
-    .unwrap();
+    server.replace(
+        &mut main,
+        "using,only(secret,absent) M :: #import \"Values\";\nmain :: () {}\n",
+    );
 
     // A name the module does not export is an error, and leads nowhere.
-    let errors: Vec<_> = s
-        .diagnostics(&uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
-        .collect();
+    let errors = errors(server.diagnostics(&main));
 
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].message.contains("`secret`"), "{errors:?}");
 
     for name in ["secret,", "absent)"] {
-        assert_eq!(
-            s.definition(&uri, at(text, name)).unwrap(),
-            [] as [jai_language_server::Location; 0]
-        );
+        assert_eq!(server.definition(&main, name), [], "{name}");
     }
 }
 
 #[test]
 fn static_aggregate_filters_use_actual_field_identity() {
-    let uri = file_uri("/ide-audit/main.jai");
     let text = "R :: struct {field:int;}\nmain :: () {r:R; using,only(field) r; field=3;}\n";
-    let mut s = session();
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    let targets = s.definition(&uri, at(text, "field)")).unwrap();
+    let (mut server, main) = audit(text);
+    let targets = server.definition(&main, "field)");
 
     assert_eq!(targets.len(), 1, "{targets:?}");
-    assert_eq!(targets[0].uri, uri.as_str());
-    assert_eq!(targets[0].range.start, at(text, "field:int"));
-    assert!(s.hover(&uri, at(text, "field)")).unwrap().is_some());
+    assert_eq!(targets[0].uri, main.uri());
+    assert_eq!(targets[0].range.start, main.position("field:int"));
+    server.hover(&main, "field)");
 }
 
 #[test]
 fn aggregate_using_targets_keep_the_original_local_and_global_type_and_identity() {
-    let uri = file_uri("/ide-audit/main.jai");
     let text = "R :: struct {field:int;}\nglobal:R;\nmain :: () {local:R; using,only(field) local; using,except(absent) global;}\n";
-    let mut s = session();
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
+    let (mut server, main) = audit(text);
 
     for (usage, decl) in [("local;", "local:R"), ("global;", "global:R")] {
-        let hover = s.hover(&uri, at(text, usage)).unwrap().expect(usage);
-
-        assert!(
-            !hover.contents.value.contains("Source syntax declaration"),
-            "{usage}: {}",
-            hover.contents.value
-        );
-        assert!(
-            hover.contents.value.contains('R'),
-            "{}",
-            hover.contents.value
-        );
-        let targets = s.definition(&uri, at(text, usage)).unwrap();
+        server
+            .hover(&main, usage)
+            .check(&[Lacks("Source syntax declaration"), Has("R")]);
+        let targets = server.definition(&main, usage);
 
         assert_eq!(targets.len(), 1, "{usage}: {targets:?}");
-        assert_eq!(targets[0].uri, uri.as_str());
-        assert_eq!(targets[0].range.start, at(text, decl));
+        assert_eq!(targets[0].uri, main.uri());
+        assert_eq!(targets[0].range.start, main.position(decl));
     }
 }
 
 #[test]
 fn named_module_arguments_navigate_to_real_parameter_declarations_on_cached_instances() {
-    let uri = file_uri("/ide-audit/main.jai");
     let text = "First :: #import \"Configured\"(LIMIT=12);\nAgain :: #import \"Configured\"(LIMIT=12);\nOther :: #import \"Configured\"(LIMIT=9);\nmain :: () {}\n";
-    let mut s = session();
+    let (mut server, main) = audit(text);
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    assert!(
-        s.diagnostics(&uri)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error)
-    );
+    assert_eq!(errors(server.diagnostics(&main)), []);
 
     for line in 0..3 {
         let source_line = text.lines().nth(line as usize).unwrap();
@@ -320,14 +241,9 @@ fn named_module_arguments_navigate_to_real_parameter_declarations_on_cached_inst
             line,
             character: source_line.find("LIMIT=").unwrap() as u32,
         };
-        let hover = s.hover(&uri, p).unwrap().expect("named module argument");
 
-        assert!(
-            hover.contents.value.contains("s64"),
-            "{}",
-            hover.contents.value
-        );
-        let targets = s.definition(&uri, p).unwrap();
+        server.hover(&main, p).check(&[Has("s64")]);
+        let targets = server.definition(&main, p);
 
         assert_eq!(targets.len(), 1, "{targets:?}");
         assert_eq!(
@@ -345,7 +261,7 @@ fn named_module_arguments_navigate_to_real_parameter_declarations_on_cached_inst
 fn invalid_module_argument_labels_keep_failed_context_without_fabricated_targets() {
     let uri = file_uri("/ide-audit/main.jai");
     let text = "Bad :: #import \"Configured\"(ABSENT=12);\nmain :: () {value:=Bad.value;}\n";
-    let mut s = session();
+    let mut s = Session::new(Limits::default(), audit_environment());
 
     s.open(uri.clone(), 1, text.into()).unwrap();
     // The binding diagnostic may be attached to the module parameter header,
@@ -367,100 +283,58 @@ fn invalid_module_argument_labels_keep_failed_context_without_fabricated_targets
 
 #[test]
 fn malformed_c_variadic_call_diagnoses_and_valid_edit_restores_navigation() {
-    let uri = file_uri("/ide-audit/main.jai");
     let bad = "broken :: (items: ..int, tail:int) #c_call {}\nmain :: () {broken(1,tail=2);}\n";
-    let mut s = session();
-
-    s.open(uri.clone(), 1, bad.into()).unwrap();
-    let diagnostics = s.diagnostics(&uri).unwrap();
+    let (mut server, mut main) = audit(bad);
+    let diagnostics = server.diagnostics(&main);
 
     assert!(
-        diagnostics
-            .iter()
-            .any(|d| d.severity == DiagnosticSeverity::Error
-                && d.message.contains("variadic")
-                && d.message.contains("last")),
+        diagnostics.iter().any(|d| d.severity == 1
+            && d.message.contains("variadic")
+            && d.message.contains("last")),
         "{diagnostics:?}"
     );
     // Querying either a valid binding or the failed call must never panic.
-    let _ = s.hover(&uri, at(bad, "broken(1")).unwrap();
-    let _ = s.definition(&uri, at(bad, "broken(1")).unwrap();
+    let _ = server.try_hover(&main, "broken(1");
+    let _ = server.definition(&main, "broken(1");
     let good = "sum :: (items: ..int, tail:int=4) -> int {value:=tail; for items value+=it; return value;}\nmain :: () {value:=sum(1,tail=2);}\n";
 
-    s.change(
-        &uri,
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: good.into(),
-        }],
-    )
-    .unwrap();
-    assert!(
-        s.diagnostics(&uri)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error)
-    );
-    let targets = s.definition(&uri, at(good, "sum(1")).unwrap();
+    server.replace(&mut main, good);
+    assert_eq!(errors(server.diagnostics(&main)), []);
+    let targets = server.definition(&main, "sum(1");
 
     assert_eq!(targets.len(), 1, "{targets:?}");
-    assert_eq!(targets[0].range.start, at(good, "sum ::"));
-    assert!(s.hover(&uri, at(good, "sum(1")).unwrap().is_some());
+    assert_eq!(targets[0].range.start, main.position("sum ::"));
+    server.hover(&main, "sum(1");
 }
 
 #[test]
 fn configured_bootstrap_type_uses_keep_semantic_hovers() {
-    let uri = file_uri("/ide-audit/main.jai");
-    let text = "value: int;\nmain :: () { other: s32; }\n";
-    let mut session = stdlib_session();
+    let (mut server, main) = stdlib("value: int;\nmain :: () { other: s32; }\n");
 
-    session.open(uri.clone(), 1, text.into()).unwrap();
-    assert!(
-        session
-            .diagnostics(&uri)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error)
-    );
+    assert_eq!(errors(server.diagnostics(&main)), []);
 
     for name in ["int;", "s32;"] {
-        let hover = session.hover(&uri, at(text, name)).unwrap().expect(name);
-
-        assert!(!hover.contents.value.contains("Source syntax declaration"));
+        server.hover(&main, name).check(&semantic());
     }
 }
 
 #[test]
 fn production_basic_temp_and_exit_remain_typed_and_navigate() {
-    let uri = file_uri("/ide-audit/main.jai");
     let text = "using #import \"Basic\";\nBasic :: #import \"Basic\";\nmain :: () { allocator := Basic.temp; exit(1); }\n";
-    let mut s = stdlib_session();
+    let (mut server, main) = stdlib(text);
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    assert!(
-        s.diagnostics(&uri)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error)
-    );
+    assert_eq!(errors(server.diagnostics(&main)), []);
 
     for (name, expected) in [("temp;", "Allocator"), ("exit(1)", "s32")] {
-        let hover = s.hover(&uri, at(text, name)).unwrap().expect(name);
-
-        assert!(
-            hover.contents.value.contains(expected),
-            "{}",
-            hover.contents.value
-        );
-        let targets = s.definition(&uri, at(text, name)).unwrap();
+        server.hover(&main, name).check(&[Has(expected)]);
+        let targets = server.definition(&main, name);
 
         assert!(!targets.is_empty(), "{name}");
         assert!(
             targets
                 .iter()
-                .all(|t| t.uri.starts_with("file://") && t.uri.contains("/stdlib/"))
+                .all(|t| t.uri.starts_with("file://") && t.uri.contains("/stdlib/")),
+            "{name}: {targets:?}"
         );
     }
 }
@@ -468,30 +342,11 @@ fn production_basic_temp_and_exit_remain_typed_and_navigate() {
 #[test]
 fn open_project_modules_do_not_erase_root_type_facts() {
     let root = repo_path("tests/lsp/audit/values");
-    let mut session = stdlib_session();
+    let (mut server, main) = Setup::stdlib().workspace_at(&root).open_disk("main.jai");
+    let text = main.text().to_owned();
 
-    session.set_workspace_folders(vec![root.clone()]);
-    let uri = uri_of(&root.join("main.jai"));
-    let text = std::fs::read_to_string(root.join("main.jai")).unwrap();
-
-    session.open(uri.clone(), 1, text.clone()).unwrap();
-    let module = root.join("modules/Probe/module.jai");
-
-    session
-        .open(
-            uri_of(&module),
-            1,
-            std::fs::read_to_string(&module).unwrap(),
-        )
-        .unwrap();
-    let errors = session.diagnostics(&uri).unwrap();
-
-    assert!(
-        errors
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error),
-        "{errors:?}"
-    );
+    server.open_disk("modules/Probe/module.jai");
+    assert_eq!(errors(server.diagnostics(&main)), []);
 
     for token in jaic::lexer::lex(jaic::source::FileId(0), &text).unwrap() {
         if matches!(
@@ -499,67 +354,44 @@ fn open_project_modules_do_not_erase_root_type_facts() {
             jaic::lexer::Tok::Ident(_) | jaic::lexer::Tok::Directive(_)
         ) {
             let p = position(&text, token.span.start as usize);
-            let hover = session.hover(&uri, p).unwrap();
+            let hover = server.try_hover(&main, p);
 
             if matches!(token.tok,jaic::lexer::Tok::Ident(name) if name.as_str()=="int") {
                 assert!(
-                    hover.is_some_and(|h| !h.contents.value.contains("Source syntax declaration")),
+                    hover.is_some_and(|h| !h.text.contains("Source syntax declaration")),
                     "first request at {p:?}"
                 );
             }
 
-            let _ = session.definition(&uri, p).unwrap();
+            let _ = server.definition(&main, p);
         }
     }
 
     for name in ["int;", "context.audit_marker ="] {
-        let hover = session.hover(&uri, at(&text, name)).unwrap().expect(name);
-
-        assert!(!hover.contents.value.contains("Source syntax declaration"));
+        server.hover(&main, name).check(&semantic());
     }
 }
 
 #[test]
 fn an_open_unloaded_source_file_has_semantic_facts_in_its_own_file_context() {
     let root = repo_path("tests/lsp/audit/orphans");
-    let mut s = stdlib_session();
+    let mut server = Setup::stdlib().workspace_at(&root).start();
 
-    s.set_workspace_folders(vec![root.clone()]);
+    server.open_disk("main.jai");
+    let extras = server.open_disk("extras.jai");
 
-    for file in ["main.jai", "extras.jai"] {
-        s.open(
-            uri_of(&root.join(file)),
-            1,
-            std::fs::read_to_string(root.join(file)).unwrap(),
-        )
-        .unwrap();
-    }
-
-    let uri = uri_of(&root.join("extras.jai"));
-    let text = std::fs::read_to_string(root.join("extras.jai")).unwrap();
-
-    assert!(
-        s.diagnostics(&uri)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error)
-    );
+    assert_eq!(errors(server.diagnostics(&extras)), []);
 
     for (name, decl) in [
         ("Value.{", "Value ::"),
         ("number +", "number:"),
         ("hidden;", "hidden ::"),
     ] {
-        let hover = s.hover(&uri, at(&text, name)).unwrap().expect(name);
-
-        assert!(
-            !hover.contents.value.contains("Source syntax declaration"),
-            "{name}"
-        );
-        let targets = s.definition(&uri, at(&text, name)).unwrap();
+        server.hover(&extras, name).check(&semantic());
+        let targets = server.definition(&extras, name);
 
         assert_eq!(targets.len(), 1, "{name}: {targets:?}");
-        assert_eq!(targets[0].range.start, at(&text, decl));
-        assert_eq!(targets[0].uri, uri.as_str());
+        assert_eq!(targets[0].range.start, extras.position(decl));
+        assert_eq!(targets[0].uri, extras.uri());
     }
 }

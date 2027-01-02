@@ -1,20 +1,22 @@
 //! Completion ranks values whose type fits the expected type before the others.
 use jai_language_server::CompletionItem;
+use test_support::lsp::server::{Item, Setup};
 use test_support::lsp::{cursor, file_uri, lean_session};
 
-fn sorted(source: &str) -> Vec<String> {
-    let (text, at) = cursor(source);
-    let mut session = lean_session();
-    let uri = file_uri("/expected-type/main.jai");
-
-    session.open(uri.clone(), 1, text).unwrap();
-    let mut items: Vec<CompletionItem> = session.completion(&uri, at).unwrap().items;
-
+/// The labels of `items` in the order a client lists them.
+fn order(mut items: Vec<Item>) -> Vec<String> {
     items.sort_by(|a, b| {
-        let key = |i: &CompletionItem| i.sort_text.clone().unwrap_or_else(|| i.label.clone());
+        let key = |i: &Item| i.sort_text.clone().unwrap_or_else(|| i.label.clone());
         key(a).cmp(&key(b))
     });
     items.into_iter().map(|i| i.label).collect()
+}
+
+/// The order of the completion at the `|` of `source`.
+fn sorted(source: &str) -> Vec<String> {
+    let (mut server, main) = Setup::lean().open(&source.replacen('|', "", 1));
+
+    order(server.completion(&main, source).items)
 }
 
 fn before(order: &[String], first: &str, second: &str) -> bool {
@@ -112,7 +114,8 @@ mod deferred {
 
     const SOURCE: &str = "main :: () { a_name: string = \"\"; z_flag := true; x: bool = |; }";
 
-    fn order(mut items: Vec<CompletionItem>) -> Vec<String> {
+    /// [`super::order`] for the items of a `Session`.
+    fn session_order(mut items: Vec<CompletionItem>) -> Vec<String> {
         items.sort_by(|a, b| {
             let key = |i: &CompletionItem| i.sort_text.clone().unwrap_or_else(|| i.label.clone());
             key(a).cmp(&key(b))
@@ -141,7 +144,7 @@ mod deferred {
         );
         assert!(first.is_incomplete);
         assert!(session.compile_pending());
-        let unranked = order(first.items);
+        let unranked = session_order(first.items);
 
         assert!(before(&unranked, "a_name", "z_flag"), "{unranked:?}");
         session.warm_pending();
@@ -154,7 +157,7 @@ mod deferred {
             compiles,
             "ranked from the cache"
         );
-        let order = order(second.items);
+        let order = session_order(second.items);
 
         assert!(before(&order, "z_flag", "a_name"), "{order:?}");
     }
@@ -179,13 +182,7 @@ mod deferred {
 
     #[test]
     fn without_deferring_the_first_request_is_ranked() {
-        let (text, at) = cursor(SOURCE);
-        let mut session = lean_session();
-        let uri = file_uri("/expected-type/immediate.jai");
-
-        session.open(uri.clone(), 1, text).unwrap();
-        let answer = session.completion(&uri, at).unwrap();
-        let order = order(answer.items);
+        let order = sorted(SOURCE);
 
         assert!(before(&order, "z_flag", "a_name"), "{order:?}");
     }

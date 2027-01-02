@@ -1,16 +1,13 @@
 //! Saved settings stay active through unfinished and discarded edits.
-use jai_language_server::{
-    DiagnosticCode, DiagnosticSeverity, DocumentUri, JsonSession, Limits, Session, Stage,
-    TextChange,
-};
+use jai_language_server::{DiagnosticCode, JsonSession, Limits, Session, Stage};
 use serde_json::{Value, json};
-use test_support::lsp::settle;
+use test_support::lsp::server::{Diagnostic, Setup};
 
-fn unused(s: &Session, uri: &DocumentUri) -> Option<DiagnosticSeverity> {
-    s.diagnostics(uri)
-        .unwrap()
-        .into_iter()
-        .find(|d| d.code == DiagnosticCode::rule("unused_variable"))
+/// The severity of the `unused_variable` diagnostic (1 an error, 2 a warning).
+fn unused(diagnostics: &[Diagnostic]) -> Option<u8> {
+    diagnostics
+        .iter()
+        .find(|d| d.code == "unused_variable")
         .map(|d| d.severity)
 }
 
@@ -23,46 +20,27 @@ fn valid_changes_wait_for_save_and_unsaved_edits_are_discarded() {
             ("jacket.toml", "[lint.rules]\nunused_variable=\"deny\"\n"),
         ],
     );
-    let mut s = test_support::lsp::session();
+    let mut server = Setup::stdlib().workspace_at(dir.path()).start();
+    let mut config = server.open("jacket.toml", "[lint.rules]\nunused_variable=\"allow\"\n");
+    let main = server.open_disk("main.jai");
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    let config = test_support::lsp::uri_of(&dir.join("jacket.toml"));
-    let main = test_support::lsp::uri_of(&dir.join("main.jai"));
-
-    s.open(
-        config.clone(),
-        1,
-        "[lint.rules]\nunused_variable=\"allow\"\n".into(),
-    )
-    .unwrap();
-    s.open(main.clone(), 1, "main :: () {x:=1;}".into())
-        .unwrap();
     assert_eq!(
-        unused(&s, &main),
-        Some(DiagnosticSeverity::Error),
+        unused(&server.diagnostics(&main)),
+        Some(1),
         "opening an unsaved buffer must retain disk settings"
     );
-    s.save(&config).unwrap();
-    assert_eq!(unused(&s, &main), None);
+    server.save(&config);
+    assert_eq!(unused(&server.diagnostics(&main)), None);
     // Model the disk write done by the editor when saving, then begin another edit.
     std::fs::write(
         dir.join("jacket.toml"),
         "[lint.rules]\nunused_variable=\"allow\"\n",
     )
     .unwrap();
-    s.change(
-        &config,
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: "[lint.rules]\nunused_variable=\"deny\"\n".into(),
-        }],
-    )
-    .unwrap();
-    assert_eq!(unused(&s, &main), None);
-    s.close(&config).unwrap();
-    assert_eq!(unused(&s, &main), None);
+    server.replace(&mut config, "[lint.rules]\nunused_variable=\"deny\"\n");
+    assert_eq!(unused(&server.diagnostics(&main)), None);
+    server.close(config);
+    assert_eq!(unused(&server.diagnostics(&main)), None);
 }
 
 fn send(s: &mut JsonSession, value: Value) -> Vec<Value> {
@@ -155,37 +133,25 @@ fn saving_settings_replaces_the_lints_the_workspace_pass_made_under_the_old_ones
             ("jacket.toml", "[lint.rules]\n"),
         ],
     );
-    let mut s = test_support::lsp::session();
+    let mut server = Setup::stdlib()
+        .capabilities(json!({ "textDocument": { "diagnostic": {} } }))
+        .workspace_at(dir.path())
+        .start();
+    let main = server.open_disk("main.jai");
+    let mut config = server.open_disk("jacket.toml");
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    s.enable_workspace_diagnostics();
-    let config = test_support::lsp::uri_of(&dir.join("jacket.toml"));
-    let main = test_support::lsp::uri_of(&dir.join("main.jai"));
-
-    s.open(main.clone(), 1, "main :: () {x:=1;}".into())
-        .unwrap();
-    s.open(config.clone(), 1, "[lint.rules]\n".into()).unwrap();
-    assert_eq!(unused(&s, &main), Some(DiagnosticSeverity::Warning));
+    assert_eq!(unused(&server.pull_diagnostics(&main)), Some(2));
 
     // The workspace pass takes the program's snapshot, lints included.
-    settle::index(&s);
+    server.background();
 
     let allowed = "[lint.rules]\nunused_variable=\"allow\"\n";
 
-    s.change(
-        &config,
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: allowed.into(),
-        }],
-    )
-    .unwrap();
-    assert_eq!(unused(&s, &main), Some(DiagnosticSeverity::Warning));
+    server.replace(&mut config, allowed);
+    assert_eq!(unused(&server.pull_diagnostics(&main)), Some(2));
     std::fs::write(dir.join("jacket.toml"), allowed).unwrap();
-    s.save(&config).unwrap();
-    assert_eq!(unused(&s, &main), None);
+    server.save(&config);
+    assert_eq!(unused(&server.pull_diagnostics(&main)), None);
 }
 
 #[test]
@@ -195,31 +161,24 @@ fn opening_the_settings_file_they_were_read_from_keeps_the_lints_in_hand() {
         "open-settings-keeps-lints",
         &[("main.jai", text), ("jacket.toml", "[lint.rules]\n")],
     );
-    let mut s = test_support::lsp::session();
+    let mut server = Setup::stdlib().workspace_at(dir.path()).start();
+    let main = server.open_disk("main.jai");
+    let compares =
+        |diagnostics: Vec<Diagnostic>| diagnostics.iter().any(|d| d.code == "bool_comparison");
 
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    let config = test_support::lsp::uri_of(&dir.join("jacket.toml"));
-    let main = test_support::lsp::uri_of(&dir.join("main.jai"));
-    // What a pulling client sees before the lints of an edit are in: the lints of the text
-    // before it, carried.
-    let at_compile = |s: &Session| {
-        s.diagnostics_at(&main, Stage::Compile)
-            .unwrap()
-            .iter()
-            .any(|d| d.code == DiagnosticCode::rule("bool_comparison"))
-    };
+    assert!(compares(server.diagnostics(&main)));
+    // What is published first after a change: the lints of the text before it, carried.
+    let config = server.open("jacket.toml", "[lint.rules]\n");
 
-    s.open(main.clone(), 1, text.into()).unwrap();
     assert!(
-        s.diagnostics(&main)
-            .unwrap()
-            .iter()
-            .any(|d| d.code == DiagnosticCode::rule("bool_comparison"))
+        compares(server.compiled_diagnostics(&main)),
+        "opening the file the settings came from"
     );
-    s.open(config.clone(), 1, "[lint.rules]\n".into()).unwrap();
-    assert!(at_compile(&s), "opening the file the settings came from");
-    s.close(&config).unwrap();
-    assert!(at_compile(&s), "closing it unchanged");
+    server.close(config);
+    assert!(
+        compares(server.compiled_diagnostics(&main)),
+        "closing it unchanged"
+    );
 }
 
 /// A watcher notification for a settings file whose text on disk is the text the lints were made

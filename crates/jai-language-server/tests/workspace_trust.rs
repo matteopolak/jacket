@@ -3,27 +3,9 @@
 //! it and brings its results.
 use std::path::Path;
 
-use jai_language_server::{DiagnosticCode, DocumentUri, JsonSession, Limits, Position, Session};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::project;
 use test_support::lsp::server::{Doc, Expect::*, Server, Setup};
-use test_support::lsp::{at, environment, open_file, project, uri_of};
-
-fn hover_at(s: &Session, uri: &DocumentUri, text: &str, marker: &str) -> String {
-    s.hover(uri, at(text, marker))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value
-}
-
-fn check_errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
-        .map(|d| d.message)
-        .collect()
-}
 
 /// `setup` over the folder `dir`, by a client that asks for diagnostics.
 fn start(setup: Setup, dir: &Path) -> Server {
@@ -64,43 +46,38 @@ const RUNS: &str = "#import \"Basic\";\n\
 #[test]
 fn untrusted_runs_are_unknown_not_wrong_and_trust_brings_their_results() {
     let dir = project("runs", &[("main.jai", RUNS)]);
-    let (mut s, uri, text) = open_file(&dir, "main.jai");
+    let (mut server, main) = open_in(&dir, "main.jai");
 
     // Trusted (the default): the `#run` ran.
     assert_eq!(
-        check_errors(&s, &uri),
+        checks(&mut server, &main),
         vec!["type mismatch: expected `s64`, found `string`".to_string()]
     );
-    let answer = hover_at(&s, &uri, &text, "ANSWER + 1");
+    server
+        .hover(&main, "ANSWER + 1")
+        .check(&[Has("ANSWER : s64 : 42")]);
 
-    assert!(answer.contains("ANSWER : s64 : 42"), "{answer}");
-
-    s.set_trusted(false);
-    assert!(!s.trusted());
+    server.set_trusted(false);
     // Nothing ran, and only the real error is reported: no error for `ANSWER`, `local`.
-    let errors = check_errors(&s, &uri);
+    let found = checks(&mut server, &main);
 
-    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(found.len(), 1, "{found:?}");
     assert!(
-        errors[0].contains("mismatch") || errors[0].contains("text"),
-        "{errors:?}"
+        found[0].contains("mismatch") || found[0].contains("text"),
+        "{found:?}"
     );
-    let answer = hover_at(&s, &uri, &text, "ANSWER + 1");
-
-    assert!(!answer.contains(": 42"), "{answer}");
+    server.hover(&main, "ANSWER + 1").check(&[Lacks(": 42")]);
     // Hover and go to definition on the code around the `#run` still work.
-    let compute = hover_at(&s, &uri, &text, "compute();");
-
-    assert!(compute.contains("compute"), "{compute}");
-    let definition = s.definition(&uri, at(&text, "compute();")).unwrap();
+    server.hover(&main, "compute();").check(&[Has("compute")]);
+    let definition = server.definition(&main, "compute();");
 
     assert_eq!(definition.len(), 1);
     assert_eq!(definition[0].range.start.line, 1);
 
-    s.set_trusted(true);
-    let answer = hover_at(&s, &uri, &text, "ANSWER + 1");
-
-    assert!(answer.contains("ANSWER : s64 : 42"), "{answer}");
+    server.set_trusted(true);
+    server
+        .hover(&main, "ANSWER + 1")
+        .check(&[Has("ANSWER : s64 : 42")]);
 }
 
 #[test]
@@ -199,79 +176,38 @@ fn untrusted_build_metaprogram_does_not_run_and_the_files_it_names_still_check()
     assert_eq!(checks(&mut server, &doc), Vec::<String>::new());
 }
 
-fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
-    session
-        .handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|s| serde_json::from_str(s).unwrap())
-        .collect()
-}
-
-fn hover_json(session: &mut JsonSession, uri: &str, at: Position, id: u64) -> String {
-    let out = send(
-        session,
-        json!({
-            "jsonrpc": "2.0", "id": id, "method": "textDocument/hover",
-            "params": {
-                "textDocument": { "uri": uri },
-                "position": { "line": at.line, "character": at.character },
-            },
-        }),
-    );
-
-    out[0]["result"]["contents"]["value"]
-        .as_str()
-        .unwrap()
-        .to_string()
-}
-
 #[test]
 fn protocol_starts_untrusted_and_switches_at_runtime() {
     let dir = project("protocol", &[("main.jai", RUNS)]);
-    let uri = uri_of(&dir.join("main.jai")).as_str().to_string();
-    let at = at(RUNS, "ANSWER + 1");
 
     for switch in ["jai/setTrusted", "workspace/didChangeConfiguration"] {
-        let mut s = JsonSession::new(Limits::default(), environment());
+        let mut server = Setup::stdlib()
+            .settings(json!({ "trusted": false }))
+            .workspace_at(dir.path())
+            .start();
+        let main = server.open_disk("main.jai");
+        let _ = server.diagnostics(&main);
 
-        send(
-            &mut s,
-            json!({
-                "jsonrpc": "2.0", "id": 1, "method": "initialize",
-                "params": {
-                    "rootUri": uri_of(&dir).as_str(),
-                    "initializationOptions": { "trusted": false },
-                },
-            }),
-        );
-        send(
-            &mut s,
-            json!({
-                "jsonrpc": "2.0", "method": "textDocument/didOpen",
-                "params": { "textDocument": {
-                    "uri": uri, "languageId": "jai", "version": 1, "text": RUNS,
-                } },
-            }),
-        );
-        assert!(!hover_json(&mut s, &uri, at, 2).contains(": 42"));
-        let params = if switch == "jai/setTrusted" {
-            json!({ "trusted": true })
+        server.hover(&main, "ANSWER + 1").check(&[Lacks(": 42")]);
+        server.take_messages();
+
+        if switch == "jai/setTrusted" {
+            server.set_trusted(true);
         } else {
-            json!({ "settings": { "jai": { "trusted": true } } })
-        };
-        let out = send(
-            &mut s,
-            json!({ "jsonrpc": "2.0", "method": switch, "params": params }),
-        );
+            server.configure(json!({ "trusted": true }));
+        }
 
         // Diagnostics are published again for the open document.
+        let _ = server.diagnostics(&main);
+        let out = server.take_messages();
+
         assert!(
-            out.iter()
-                .any(|m| m["method"] == "textDocument/publishDiagnostics"),
+            out.iter().any(|m| {
+                m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == main.uri()
+            }),
             "{switch}: {out:?}"
         );
-        assert!(hover_json(&mut s, &uri, at, 3).contains(": 42"), "{switch}");
+        server.hover(&main, "ANSWER + 1").check(&[Has(": 42")]);
     }
 }
 

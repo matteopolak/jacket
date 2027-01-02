@@ -1,8 +1,7 @@
 use jai_language_server::{
-    DiagnosticCode, DiagnosticSeverity, DocumentUri, Error, Limits, Position, Range,
-    SemanticTokenKind, Session, SymbolKind, TextChange,
+    DocumentUri, Error, Limits, Position, Range, SemanticTokenKind, Session, SymbolKind, TextChange,
 };
-use test_support::lsp::at_last;
+use test_support::lsp::server::{Expect::Has, Setup};
 
 fn uri(name: &str) -> DocumentUri {
     DocumentUri::parse(&format!("file:///workspace/{name}")).unwrap()
@@ -156,173 +155,86 @@ fn edits_clamp_positions_like_requests() {
 
 #[test]
 fn requests_clamp_positions_instead_of_failing() {
-    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
-    let name = uri("main.jai");
     let text = "value :: 1;\nmain :: () -> int {return value;}";
+    let (mut server, main) = Setup::lean().open(text);
 
-    session.open(name.clone(), 1, text.into()).unwrap();
-
+    // An error answer fails the test.
     for at in [position(0, 4000), position(99, 0), position(99, 99)] {
-        assert!(session.definition(&name, at).is_ok(), "{at:?}");
+        server.definition(&main, at);
     }
 
     // The same position, named by line and by a column past the end, finds the same thing.
     assert_eq!(
-        session.definition(&name, position(1, 4000)).unwrap(),
-        session
-            .definition(&name, position(1, text.len() as u32))
-            .unwrap()
+        server.definition(&main, position(1, 4000)),
+        server.definition(&main, position(1, text.len() as u32))
     );
 }
 
 #[test]
 fn authentic_load_declarations_drive_multifile_navigation() {
-    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
-    let main = uri("main.jai");
-    let helper = uri("lib/answer.jai");
     let text = "#load \"lib/answer.jai\";\nmain :: () {answer();}";
+    let (mut server, main) = Setup::lean().open(text);
+    let found = server.diagnostics(&main);
 
-    session.open(main.clone(), 1, text.into()).unwrap();
     assert!(
-        session
-            .diagnostics(&main)
-            .unwrap()
-            .iter()
-            .any(|d| d.code == DiagnosticCode::Source && d.severity == DiagnosticSeverity::Warning)
+        found.iter().any(|d| d.code == "source" && d.severity == 2),
+        "{found:?}"
     );
-    session
-        .open(helper.clone(), 1, "answer :: () -> int {return 42;}".into())
-        .unwrap();
-    assert_eq!(
-        session.diagnostics(&main).unwrap(),
-        [] as [jai_language_server::Diagnostic; 0]
-    );
-    let defs = session.definition(&main, at_last(text, "answer")).unwrap();
+
+    let helper = server.open("lib/answer.jai", "answer :: () -> int {return 42;}");
+
+    assert_eq!(server.diagnostics(&main), []);
+
+    let defs = server.definition(&main, "{|answer();");
 
     assert_eq!(defs.len(), 1);
-    assert_eq!(defs[0].uri, helper.as_str());
-    assert_eq!(
-        defs[0].range.start,
-        Position {
-            line: 0,
-            character: 0
-        }
-    );
-    assert!(
-        session
-            .hover(&main, at_last(text, "answer"))
-            .unwrap()
-            .unwrap()
-            .contents
-            .value
-            .contains("answer :: () -> int")
-    );
-    assert!(
-        session
-            .completion(&main, at_last(text, "answer"))
-            .unwrap()
-            .items
-            .iter()
-            .any(|item| item.label == "answer")
-    );
-    session.close(&helper).unwrap();
-    assert_eq!(
-        session.definition(&main, at_last(text, "answer")).unwrap(),
-        [] as [jai_language_server::Location; 0]
-    );
+    assert_eq!(defs[0].uri, helper.uri());
+    assert_eq!(defs[0].range.start, position(0, 0));
+    server
+        .hover(&main, "{|answer();")
+        .check(&[Has("answer :: () -> int")]);
+    server
+        .completion(&main, "{|answer();")
+        .check(&["answer"], &[]);
+    server.close(helper);
+    assert_eq!(server.definition(&main, "{|answer();"), []);
 }
 
 #[test]
 fn local_shadowing_and_closed_lookup_do_not_guess_global_or_member_types() {
-    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
-    let main = uri("main.jai");
     let text = "value :: 1; main :: () -> int {value := 2; return value;}";
-
-    session.open(main.clone(), 1, text.into()).unwrap();
-    let defs = session.definition(&main, at_last(text, "value")).unwrap();
+    let (mut server, mut main) = Setup::lean().open(text);
+    let defs = server.definition(&main, "return |value");
 
     assert_eq!(defs.len(), 1);
-    assert!(defs[0].range.start.character > 10);
-    session
-        .open(uri("unrelated.jai"), 1, "other :: 7;".into())
-        .unwrap();
-    let updated = "value :: 1; main :: () -> int {return other;}";
-
-    session
-        .change(
-            &main,
-            2,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: updated.into(),
-            }],
-        )
-        .unwrap();
-    assert_eq!(
-        session
-            .definition(&main, at_last(updated, "other"))
-            .unwrap(),
-        [] as [jai_language_server::Location; 0]
+    assert!(defs[0].range.start.character > 10, "{defs:?}");
+    server.open("unrelated.jai", "other :: 7;");
+    server.replace(&mut main, "value :: 1; main :: () -> int {return other;}");
+    assert_eq!(server.definition(&main, "return |other"), []);
+    server.replace(
+        &mut main,
+        "value :: 1; main :: () -> int {return object.value;}",
     );
-    let member = "value :: 1; main :: () -> int {return object.value;}";
-
-    session
-        .change(
-            &main,
-            3,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: member.into(),
-            }],
-        )
-        .unwrap();
-    assert_eq!(
-        session.definition(&main, at_last(member, "value")).unwrap(),
-        [] as [jai_language_server::Location; 0]
-    );
+    assert_eq!(server.definition(&main, "object.|value"), []);
 }
 
 #[test]
 fn incomplete_source_keeps_real_diagnostics_and_tokens_without_running_code() {
-    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
-    let name = uri("main.jai");
+    let (mut server, mut main) = Setup::lean().open("main :: (");
 
-    session.open(name.clone(), 1, "main :: (".into()).unwrap();
-    assert_ne!(
-        session.diagnostics(&name).unwrap(),
-        [] as [jai_language_server::Diagnostic; 0]
-    );
-    assert_ne!(
-        session.semantic_tokens(&name).unwrap(),
-        [] as [jai_language_server::SemanticToken; 0]
-    );
-    assert_eq!(
-        session.document_symbols(&name).unwrap(),
-        [] as [jai_language_server::DocumentSymbol; 0]
-    );
-    let never_execute = "#run {while true {}} main :: () {}";
+    assert_ne!(server.diagnostics(&main), []);
+    assert_ne!(server.semantic_tokens(&main), []);
+
+    let symbols = server.document_symbols(&main);
+
+    assert!(symbols.is_empty(), "{symbols:?}");
 
     // Nothing runs in a workspace that is not trusted.
-    session.set_trusted(false);
+    server.set_trusted(false);
+    server.replace(&mut main, "#run {while true {}} main :: () {}");
+    assert_eq!(server.diagnostics(&main), []);
 
-    session
-        .change(
-            &name,
-            2,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: never_execute.into(),
-            }],
-        )
-        .unwrap();
-    assert_eq!(
-        session.diagnostics(&name).unwrap(),
-        [] as [jai_language_server::Diagnostic; 0]
-    );
-    let symbols = session.document_symbols(&name).unwrap();
+    let symbols = server.document_symbols(&main);
 
     assert!(symbols.iter().any(|s| s.name == "main"), "{symbols:?}");
 }
@@ -377,109 +289,53 @@ fn resource_admission_and_source_symbol_ranges_are_bounded() {
 
 #[test]
 fn jaic_declaration_kinds_scopes_and_file_privacy_are_published() {
-    let mut session = Session::new(Limits::default(), test_support::lsp::environment());
-    let main = uri("main.jai");
-    let helper = uri("helper.jai");
+    // `SymbolKind` on the wire.
+    const NAMESPACE: u8 = 2;
+    const ENUM: u8 = 10;
+    const FUNCTION: u8 = 12;
+    const ENUM_MEMBER: u8 = 22;
+
     let text = concat!(
         "#load \"helper.jai\";\n",
         "Color :: enum { RED; GREEN; }\n",
         "Lib :: #import \"Basic\";\n",
         "main :: () { for i: 0..3 { } shared(); }",
     );
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    session.open(main.clone(), 1, text.into()).unwrap();
-    session
-        .open(
-            helper.clone(),
-            1,
-            "shared :: () -> int { return 1; }\n#scope_file\nhidden :: () -> int { return 2; }"
-                .into(),
-        )
-        .unwrap();
-    assert!(
-        session
-            .diagnostics(&main)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != jai_language_server::DiagnosticSeverity::Error)
+    server.open(
+        "helper.jai",
+        "shared :: () -> int { return 1; }\n#scope_file\nhidden :: () -> int { return 2; }",
     );
-    let symbols = session.document_symbols(&main).unwrap();
-    let color = symbols.iter().find(|s| s.name == "Color").unwrap();
 
-    assert_eq!(color.kind, SymbolKind::Enum);
+    let found = server.diagnostics(&main);
+
+    assert!(found.iter().all(|d| d.severity != 1), "{found:?}");
+
+    let symbols = server.document_symbols(&main);
+    let named = |name: &str| symbols.iter().find(|s| s.name == name).unwrap();
+    let color = named("Color");
+
+    assert_eq!(color.kind, ENUM);
     assert_eq!(color.children.len(), 2);
-    assert_eq!(color.children[0].kind, SymbolKind::EnumMember);
-    assert_eq!(
-        symbols.iter().find(|s| s.name == "Lib").unwrap().kind,
-        SymbolKind::Namespace
-    );
-    assert_eq!(
-        symbols.iter().find(|s| s.name == "main").unwrap().kind,
-        SymbolKind::Function
-    );
-    let items = session
-        .completion(&main, at_last(text, "shared"))
-        .unwrap()
-        .items;
-
-    assert!(items.iter().any(|item| item.label == "shared"));
-    let all = session
-        .completion(
-            &main,
-            Position {
-                line: 3,
-                character: 0,
-            },
-        )
-        .unwrap()
-        .items;
-
-    assert!(
-        !all.iter().any(|item| item.label == "hidden"),
-        "#scope_file names stay private"
-    );
-    assert!(all.iter().any(|item| item.label == "Color"));
+    assert_eq!(color.children[0].kind, ENUM_MEMBER);
+    assert_eq!(named("Lib").kind, NAMESPACE);
+    assert_eq!(named("main").kind, FUNCTION);
+    server
+        .completion(&main, "|shared();")
+        .check(&["shared"], &[]);
+    // `#scope_file` names stay private.
+    server
+        .completion(&main, position(3, 0))
+        .check(&["Color"], &["hidden"]);
 }
 
 #[test]
 fn asm_completion_and_hover_work_without_a_type_checker() {
-    let mut session = Session::new(Limits::default(), test_support::lsp::lean_environment());
-    let main = uri("main.jai");
     let text = "main :: () {\n    count: s64 = 0;\n    #asm {\n        r: gpr;\n        popcnt r, co\n    }\n}\n";
+    let (mut server, main) = Setup::lean().open(text);
 
-    session.open(main.clone(), 1, text.into()).unwrap();
-    let mut typed = at_last(text, ", co");
-
-    typed.character += 4;
-    let labels: Vec<String> = session
-        .completion(&main, typed)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
-
-    assert_eq!(labels, ["count"]);
-    let mut operand = at_last(text, ", co");
-
-    operand.character += 2;
-    let labels: Vec<String> = session
-        .completion(&main, operand)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
-
-    assert!(labels.contains(&"r".to_string()), "{labels:?}");
-    let mut mnemonic = at_last(text, "popcnt");
-
-    mnemonic.character += 3;
-    let hover = session.hover(&main, mnemonic).unwrap().expect("hover");
-
-    assert!(
-        hover.contents.value.contains("POPCNT"),
-        "{}",
-        hover.contents.value
-    );
+    assert_eq!(server.completion(&main, ", co|").labels(), ["count"]);
+    server.completion(&main, ", |co").check(&["r"], &[]);
+    server.hover(&main, "pop|cnt").check(&[Has("POPCNT")]);
 }

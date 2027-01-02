@@ -1,6 +1,8 @@
 //! Requests whose answers have no type of their own, and what the server said unasked.
 
-use jai_language_server::{Position, Range};
+use std::rc::Rc;
+
+use jai_language_server::{DependencySource, Position, Range};
 use serde_json::{Value, json};
 
 use super::answers::{location, text_edit};
@@ -53,6 +55,19 @@ impl Server {
             .collect()
     }
 
+    /// The ranges of `doc` that are edited together with what is at `cursor`.
+    #[track_caller]
+    pub fn linked_editing_ranges(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Range> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/linkedEditingRange", at(doc, position));
+
+        if result.is_null() {
+            return Vec::new();
+        }
+
+        array(&result["ranges"]).iter().map(from).collect()
+    }
+
     /// Does the queued background work, and nothing else.
     pub fn background(&mut self) {
         let messages = settle::background(&mut self.session);
@@ -67,6 +82,54 @@ impl Server {
             "workspace/executeCommand",
             json!({ "command": command, "arguments": arguments }),
         )
+    }
+
+    /// Each document the workspace's diagnostics report on, with its diagnostics. The server
+    /// takes this from a client whose [`super::Setup::capabilities`] name
+    /// `textDocument.diagnostic`.
+    #[track_caller]
+    pub fn workspace_reports(&mut self) -> Vec<(String, Vec<super::Diagnostic>)> {
+        let result = self.request("workspace/diagnostic", json!({ "previousResultIds": [] }));
+
+        array(&result["items"])
+            .iter()
+            .map(|report| {
+                let found = array(&report["items"]);
+
+                (
+                    string(&report["uri"]),
+                    found.iter().map(super::answers::diagnostic).collect(),
+                )
+            })
+            .collect()
+    }
+
+    /// Which programs the server indexes (`jai/setIndexing`): `all`, `programs` or `open`.
+    pub fn set_indexing(&mut self, indexing: &str) {
+        self.notify("jai/setIndexing", json!({ "indexing": indexing }));
+    }
+
+    /// Does one step of background work if indexing is still pending, and says whether it was.
+    /// Unlike [`Server::background`], nothing that waits behind indexing is done.
+    pub fn index_step(&mut self) -> bool {
+        let pending = self.session.indexing_pending();
+
+        if pending {
+            let messages = self.session.background_work().expect("background work");
+
+            self.receive(messages);
+        }
+
+        pending
+    }
+
+    /// Does the transport's idle warm-up: reads what auto import offers.
+    #[track_caller]
+    pub fn warm_up(&mut self) {
+        assert!(
+            self.session.warm_up_unless_interrupted(),
+            "the warm-up was interrupted"
+        );
     }
 
     /// The generated text `uri` names (`jai/source`), `null` for one that names none.
@@ -124,6 +187,101 @@ impl Server {
         let result = self.request("textDocument/typeDefinition", at(doc, position));
 
         array(&result).iter().map(location).collect()
+    }
+
+    /// Where go to declaration at `cursor` leads.
+    #[track_caller]
+    pub fn declaration(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/declaration", at(doc, position));
+
+        array(&result).iter().map(location).collect()
+    }
+
+    /// Where go to implementation at `cursor` leads.
+    #[track_caller]
+    pub fn implementation(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/implementation", at(doc, position));
+
+        array(&result).iter().map(location).collect()
+    }
+
+    /// Opens the document `uri` names, for one that is no file of the workspace.
+    pub fn open_uri(&mut self, uri: &str, text: &str) -> Doc {
+        self.notify(
+            "textDocument/didOpen",
+            json!({ "textDocument": { "uri": uri, "languageId": "jai", "version": 1, "text": text } }),
+        );
+
+        Doc {
+            uri: uri.to_owned(),
+            text: text.to_owned(),
+            version: 1,
+        }
+    }
+
+    /// `doc` was saved (`textDocument/didSave`).
+    pub fn save(&mut self, doc: &Doc) {
+        self.notify(
+            "textDocument/didSave",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+    }
+
+    /// Where the server looks dependencies up, in place of git.
+    pub fn set_dependency_source(&mut self, source: Rc<dyn DependencySource>) {
+        self.session.set_dependency_source(source);
+    }
+
+    /// The edits formatting `doc` makes, or only `range` of it.
+    #[track_caller]
+    pub fn formatting(&mut self, doc: &Doc, range: Option<Range>) -> Vec<Edit> {
+        let mut params = json!({
+            "textDocument": { "uri": doc.uri },
+            "options": { "tabSize": 2, "insertSpaces": false },
+        });
+        let method = match range {
+            Some(range) => {
+                params["range"] = json!(range);
+                "textDocument/rangeFormatting"
+            }
+            None => "textDocument/formatting",
+        };
+        let result = self.request(method, params);
+
+        array(&result).iter().map(text_edit).collect()
+    }
+
+    /// The edits made on typing `typed`, which left the cursor at `position`.
+    #[track_caller]
+    pub fn on_type_formatting(&mut self, doc: &Doc, position: Position, typed: &str) -> Vec<Edit> {
+        let mut params = at(doc, position);
+
+        params["ch"] = json!(typed);
+        params["options"] = json!({ "tabSize": 4, "insertSpaces": true });
+
+        let result = self.request("textDocument/onTypeFormatting", params);
+
+        array(&result).iter().map(text_edit).collect()
+    }
+
+    /// What is published first for the edits waiting, which there must be: the compile's
+    /// diagnostics of `doc`, with the lints of the text before where no edit touched them.
+    #[track_caller]
+    pub fn compiled_diagnostics(&mut self, doc: &Doc) -> Vec<super::Diagnostic> {
+        assert!(
+            self.session.publications_pending(),
+            "no publication is waiting"
+        );
+
+        let messages = self
+            .session
+            .flush_publications_unless_interrupted()
+            .expect("publications");
+
+        self.receive(messages);
+        self.diagnostics(doc)
     }
 
     /// The first line of each folding range of `doc`.

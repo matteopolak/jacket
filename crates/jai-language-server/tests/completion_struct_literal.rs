@@ -1,18 +1,32 @@
 //! Completion offers the fields of the struct a literal builds where a field name goes.
-use jai_language_server::{CompletionItem, TextChange};
-use test_support::lsp::{cursor, file_uri, lean_session};
+use test_support::lsp::cursor;
+use test_support::lsp::server::{Item, Setup};
 
-fn items(source: &str) -> Vec<CompletionItem> {
+/// `CompletionItemKind.Field` on the wire.
+const FIELD: u8 = 5;
+
+/// The completion items at the `|` of `source`.
+fn completed(setup: Setup, source: &str) -> Vec<Item> {
     let (text, at) = cursor(source);
-    let mut session = lean_session();
-    let uri = file_uri("/struct-literal/main.jai");
+    let (mut server, main) = setup.open(&text);
 
-    session.open(uri.clone(), 1, text).unwrap();
-    session.completion(&uri, at).unwrap().items
+    server.completion(&main, at).items
+}
+
+fn items(source: &str) -> Vec<Item> {
+    completed(Setup::lean(), source)
 }
 
 fn labels(source: &str) -> Vec<String> {
     items(source).into_iter().map(|i| i.label).collect()
+}
+
+/// [`labels`] against the stdlib.
+fn full_labels(source: &str) -> Vec<String> {
+    completed(Setup::stdlib(), source)
+        .into_iter()
+        .map(|i| i.label)
+        .collect()
 }
 
 fn has(labels: &[String], name: &str) -> bool {
@@ -29,7 +43,7 @@ fn a_typed_literal_offers_the_fields_with_their_types() {
 
     assert_eq!(field("a1").detail, "s32");
     assert_eq!(field("b2").detail, "string");
-    assert_eq!(field("c3").insert_text.as_deref(), Some("c3 = "));
+    assert_eq!(field("c3").insert.as_deref(), Some("c3 = "));
 }
 
 #[test]
@@ -192,17 +206,12 @@ fn generic_literal_can_precede_the_binding_argument() {
 
 #[test]
 fn array_add_offers_element_fields() {
-    let (text, at) = cursor(&format!(
-        "#import \"Basic\";\n{FOO}main :: () {{ array: [..] Foo; array_add(*array, .{{ | }}); }}"
-    ));
-    let mut session = jai_language_server::Session::new(
-        jai_language_server::Limits::default(),
-        test_support::lsp::environment(),
+    let items = completed(
+        Setup::stdlib(),
+        &format!(
+            "#import \"Basic\";\n{FOO}main :: () {{ array: [..] Foo; array_add(*array, .{{ | }}); }}"
+        ),
     );
-    let uri = file_uri("/struct-literal/array-add.jai");
-
-    session.open(uri.clone(), 1, text).unwrap();
-    let items = session.completion(&uri, at).unwrap().items;
 
     assert!(
         items
@@ -236,50 +245,25 @@ fn unresolved_generic_bindings_do_not_invent_literal_fields() {
 
 #[test]
 fn inline_and_multiline_wire_sort_keys_survive_edits() {
-    use serde_json::json;
-    let mut session = jai_language_server::JsonSession::new(
-        jai_language_server::Limits::default(),
-        test_support::lsp::lean_environment(),
-    );
+    let mut server = Setup::lean().start();
+    let mut doc = None;
 
-    session
-        .handle_json(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}).to_string())
-        .unwrap();
-    session
-        .handle_json(&json!({"jsonrpc":"2.0","method":"initialized","params":{}}).to_string())
-        .unwrap();
-    let uri = file_uri("/struct-literal/edits.jai");
-
-    for (version, literal) in ["Foo.{|}", "Foo.{\n |\n}", "Foo.{ | }"].iter().enumerate() {
+    for literal in ["Foo.{|}", "Foo.{\n |\n}", "Foo.{ | }"] {
         let (text, at) = cursor(&format!("{FOO}main :: () {{ value := {literal}; }}"));
-        let method = if version == 0 {
-            "textDocument/didOpen"
-        } else {
-            "textDocument/didChange"
+        let doc = match &mut doc {
+            Some(doc) => {
+                server.replace(doc, &text);
+                doc
+            }
+            None => doc.insert(server.open("main.jai", &text)),
         };
-        let params = if version == 0 {
-            json!({"textDocument":{"uri":uri.as_str(),"languageId":"jai","version":1,"text":text}})
-        } else {
-            json!({"textDocument":{"uri":uri.as_str(),"version":version+1},"contentChanges":[{"text":text}]})
-        };
+        let list = server.completion(doc, at);
+        let item = list.item("a1");
 
-        session
-            .handle_json(&json!({"jsonrpc":"2.0","method":method,"params":params}).to_string())
-            .unwrap();
-        let responses = session.handle_json(&json!({"jsonrpc":"2.0","id":version+10,"method":"textDocument/completion","params":{"textDocument":{"uri":uri.as_str()},"position":at,"context":{"triggerKind":1}}}).to_string()).unwrap();
-        let responses: Vec<serde_json::Value> = responses
-            .iter()
-            .map(|text| serde_json::from_str(text).unwrap())
-            .collect();
-        let items = responses
-            .iter()
-            .find_map(|response| response.get("result")?.get("items")?.as_array())
-            .unwrap();
-        let item = items.iter().find(|item| item["label"] == "a1").unwrap();
-
-        assert_eq!(item["sortText"], "!00000");
-        assert_eq!(item["preselect"], true);
-        assert_eq!(item["textEdit"]["newText"], "a1 = ");
+        assert_eq!(item.sort_text.as_deref(), Some("!00000"), "{literal}");
+        assert!(item.preselect, "{literal}");
+        assert!(item.replace.is_some(), "{literal}: {item:?}");
+        assert_eq!(item.insert.as_deref(), Some("a1 = "), "{literal}");
     }
 }
 
@@ -287,11 +271,11 @@ fn inline_and_multiline_wire_sort_keys_survive_edits() {
 fn sorted_fields(source: &str) -> Vec<(String, bool)> {
     let mut items: Vec<_> = items(source)
         .into_iter()
-        .filter(|i| i.kind == jai_language_server::CompletionKind::Field)
+        .filter(|i| i.kind == FIELD)
         .collect();
 
     items.sort_by(|a, b| {
-        let key = |i: &CompletionItem| i.sort_text.clone().unwrap_or_else(|| i.label.clone());
+        let key = |i: &Item| i.sort_text.clone().unwrap_or_else(|| i.label.clone());
         key(a).cmp(&key(b)).then(a.label.cmp(&b.label))
     });
     items.into_iter().map(|i| (i.label, i.preselect)).collect()
@@ -347,46 +331,19 @@ fn the_return_types_of_a_procedure_value_do_not_count_as_positional_values() {
 
 #[test]
 fn a_literal_of_a_module_vector_offers_its_fields() {
-    let (text, at) =
-        cursor("#import \"Extensions/Linear\";\nmain :: () { v := Vec3.{ x = 1, |y = 2 }; }\n");
-    let mut session = jai_language_server::Session::new(
-        jai_language_server::Limits::default(),
-        test_support::lsp::environment(),
+    let l = full_labels(
+        "#import \"Extensions/Linear\";\nmain :: () { v := Vec3.{ x = 1, |y = 2 }; }\n",
     );
-    let uri = file_uri("/struct-literal/vector.jai");
-
-    session.open(uri.clone(), 1, text).unwrap();
-    let l: Vec<String> = session
-        .completion(&uri, at)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
 
     assert!(has(&l, "y") && has(&l, "z") && !has(&l, "x"), "{l:?}");
 }
 
 #[test]
 fn an_empty_literal_for_a_procedure_with_modify_offers_the_fields() {
-    let (text, at) = cursor(&format!(
+    let l = full_labels(&format!(
         "{FOO}take :: (p: $V, f := Foo.{{}}, k := 0) -> V #modify {{ return true; }} {{ return p; }}\n\
          main :: () {{ x := take(1, .{{|}}, 2); }}"
     ));
-    let mut session = jai_language_server::Session::new(
-        jai_language_server::Limits::default(),
-        test_support::lsp::environment(),
-    );
-    let uri = file_uri("/struct-literal/modify.jai");
-
-    session.open(uri.clone(), 1, text).unwrap();
-    let l: Vec<String> = session
-        .completion(&uri, at)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
 
     assert!(has(&l, "a1") && has(&l, "b2"), "{l:?}");
 }
@@ -449,7 +406,7 @@ fn the_first_position_offers_fields_before_values() {
         list.iter()
             .find(|i| i.label == "owner")
             .unwrap()
-            .insert_text
+            .insert
             .as_deref(),
         Some("owner = ")
     );
@@ -472,24 +429,6 @@ fn an_enum_field_value_offers_its_members() {
     );
 
     assert!(has(&l, "red") && has(&l, "green"), "{l:?}");
-}
-
-fn full_labels(source: &str) -> Vec<String> {
-    let (text, at) = cursor(source);
-    let mut session = jai_language_server::Session::new(
-        jai_language_server::Limits::default(),
-        test_support::lsp::environment(),
-    );
-    let uri = file_uri("/struct-literal/full.jai");
-
-    session.open(uri.clone(), 1, text).unwrap();
-    session
-        .completion(&uri, at)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect()
 }
 
 #[test]
@@ -536,23 +475,18 @@ fn a_struct_with_more_fields_than_the_limit_gives_a_list_marked_incomplete() {
     let fields: String = (0..250).map(|i| format!("f{i}: s32; ")).collect();
     let source =
         format!("Wide :: struct {{ {fields}}}\nmain :: () {{ x := Wide.{{ f0 = 1, | }}; }}");
-    let (text, at) = cursor(&source);
-    let mut session = lean_session();
-    let uri = file_uri("/struct-literal/wide.jai");
+    let list_at = |source: &str| {
+        let (text, at) = cursor(source);
+        let (mut server, main) = Setup::lean().open(&text);
 
-    session.open(uri.clone(), 1, text).unwrap();
-
-    let list = session.completion(&uri, at).unwrap();
+        server.completion(&main, at)
+    };
+    let list = list_at(&source);
 
     assert_eq!(list.items.len(), 200);
     assert!(list.is_incomplete);
 
-    let (text, at) = cursor(&source.replace("{ f0 = 1, | }", "{ f0 = 1, f24| }"));
-    let mut session = lean_session();
-
-    session.open(uri.clone(), 1, text).unwrap();
-
-    let list = session.completion(&uri, at).unwrap();
+    let list = list_at(&source.replace("{ f0 = 1, | }", "{ f0 = 1, f24| }"));
 
     assert!(list.items.iter().any(|i| i.label == "f249"));
     assert!(!list.is_incomplete);
@@ -568,18 +502,13 @@ fn the_fields_are_offered_by_the_first_request_after_an_edit() {
          Dog :: struct { #as using animal: Animal; good: bool; }\n\
          main :: () {\n    dog := Dog.{ name = \"Rex\", | };\n}\n",
     );
-    let before = text.replace(", ", "");
-    let uri = file_uri("/struct-literal/deferred.jai");
-    let mut session = lean_session();
+    let (mut server, mut main) = Setup::lean().defer_compiles().open(&text.replace(", ", ""));
 
-    session.defer_compiles(true);
-    session.open(uri.clone(), 1, before).unwrap();
-    session.publications();
-    session.change(&uri, 2, &[whole(&text)]).unwrap();
+    server.diagnostics(&main);
+    server.replace(&mut main, &text);
 
-    let found: Vec<String> = session
-        .completion(&uri, at)
-        .unwrap()
+    let found: Vec<String> = server
+        .completion(&main, at)
         .items
         .into_iter()
         .map(|i| i.label)
@@ -587,12 +516,4 @@ fn the_fields_are_offered_by_the_first_request_after_an_edit() {
 
     assert!(has(&found, "good") && has(&found, "legs"), "{found:?}");
     assert!(!has(&found, "name"), "{found:?}");
-}
-
-fn whole(text: &str) -> TextChange {
-    TextChange {
-        range: None,
-        range_length: None,
-        text: text.into(),
-    }
 }

@@ -1,29 +1,29 @@
 //! Completion, signature help and hovers over polymorphs, baked procedures and other targets.
-use jai_language_server::Session;
-use test_support::lsp::position;
+use jai_language_server::{Position, Range};
+use test_support::lsp::cursor;
+use test_support::lsp::server::{Completion, Doc, Expect::*, Server, Setup};
 
-use super::{at_nth, file_uri, hover, session, uri};
+use super::{at_nth, session, uri};
 
 /// Complete at the end of `typed` (the text before the cursor) inside `main`, with a
 /// `table` array and a `lo`/`hi` pair in scope.
-fn complete_in_main(typed: &str) -> Vec<String> {
+fn complete_in_main(typed: &str) -> Completion {
     let text = format!(
-        "#import \"Basic\";\nmain :: () {{\n    table: [8] int;\n    lo := 0;\n    hi := 3;\n    {typed}"
+        "#import \"Basic\";\nmain :: () {{\n    table: [8] int;\n    lo := 0;\n    hi := 3;\n    \
+         {typed} {{\n        print(\"%\", i);\n    }}\n}}\n"
     );
-    let rest = " {\n        print(\"%\", i);\n    }\n}\n";
-    let cursor = text.len();
-    let text = format!("{text}{rest}");
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(&text);
 
-    s.open(uri(), 1, text.clone()).unwrap();
-    let end = position(&text, cursor);
+    server.completion(&main, format!("{typed}| {{").as_str())
+}
 
-    s.completion(&uri(), end)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect()
+/// Where the first definition of what is at `cursor` starts.
+#[track_caller]
+fn first_start(server: &mut Server, doc: &Doc, cursor: &str) -> Option<Position> {
+    server
+        .definition(doc, cursor)
+        .first()
+        .map(|target| target.range.start)
 }
 
 #[test]
@@ -35,9 +35,7 @@ fn completion_works_inside_range_expressions() {
         "for i: lo..ta",
         "x := lo..ta",
     ] {
-        let labels = complete_in_main(typed);
-
-        assert!(labels.iter().any(|l| l == "table"), "{typed}: {labels:?}");
+        complete_in_main(typed).check(&["table"], &[]);
     }
 
     for typed in [
@@ -46,16 +44,11 @@ fn completion_works_inside_range_expressions() {
         "for 0..table.co",
         "for i: lo..table.co",
     ] {
-        let labels = complete_in_main(typed);
-
-        assert!(labels.iter().any(|l| l == "count"), "{typed}: {labels:?}");
-        assert!(!labels.iter().any(|l| l == "table"), "{typed}: {labels:?}");
+        complete_in_main(typed).check(&["count"], &["table"]);
     }
 
     // The end of a range also offers the names after it.
-    let labels = complete_in_main("for i: lo..");
-
-    assert!(labels.iter().any(|l| l == "hi"), "{labels:?}");
+    complete_in_main("for i: lo..").check(&["hi"], &[]);
 }
 
 #[test]
@@ -82,12 +75,9 @@ run :: () {
         ("f(", "f: (s64, string) -> s64", vec!["s64", "string"], 0),
     ] {
         let text = program.replace("CALL", call);
-        let mut s = session();
-
-        s.open(uri(), 1, text.clone()).unwrap();
-        let help = s
-            .signature_help(&uri(), at_nth(&text, call, 0, call.len()))
-            .unwrap()
+        let (mut server, main) = Setup::stdlib().open(&text);
+        let help = server
+            .signature_help(&main, format!("{call}|\n").as_str())
             .unwrap_or_else(|| panic!("no signature help for {call}"));
 
         assert_eq!(help.signatures.len(), 1);
@@ -100,50 +90,33 @@ run :: () {
 #[test]
 fn hover_of_a_baked_procedure_is_its_remaining_header() {
     let text = "scale_by :: (value: int, factor: int) -> int { return value * factor; }\ndouble_it :: #bake_arguments scale_by(factor = 2);\nmain :: () { x := double_it(4); }\n";
-    let mut s = session();
+    let header = "#scope_export double_it :: (value: int) -> int";
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let decl = hover(&s, at_nth(text, "double_it ::", 0, 2));
-    let used = hover(&s, at_nth(text, "double_it(4", 0, 2));
-
-    assert_eq!(decl, "#scope_export double_it :: (value: int) -> int");
-    assert_eq!(used, "#scope_export double_it :: (value: int) -> int");
-    let help = s
-        .signature_help(&uri(), at_nth(text, "double_it(4", 0, 10))
-        .unwrap()
+    server.hover(&main, "do|uble_it ::").check(&[Is(header)]);
+    server.hover(&main, "do|uble_it(4").check(&[Is(header)]);
+    let help = server
+        .signature_help(&main, "double_it(|4")
         .expect("signature help");
 
-    assert_eq!(
-        help.signatures[0].label,
-        "#scope_export double_it :: (value: int) -> int"
-    );
+    assert_eq!(help.signatures[0].label, header);
 }
 
 #[test]
 fn names_from_a_using_parameter_hover_and_go_to_it() {
     let text = "#import \"Basic\";\nVec2 :: struct { x: float; y: float; }\nCreature :: struct { name: string; health: int; position: Vec2; }\nreport :: (using creature: Creature) {\n    print(\"% % %\\n\", name, health, position.x);\n}\nmain :: () { report(.{}); }\n";
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let name = s
-        .hover(&uri(), at_nth(text, "name, health", 0, 1))
-        .unwrap()
-        .map(|h| h.contents.value);
-    let pos = s
-        .hover(&uri(), at_nth(text, "position.x", 0, 1))
-        .unwrap()
-        .map(|h| h.contents.value);
-    let def = s
-        .definition(&uri(), at_nth(text, "name, health", 0, 1))
-        .unwrap();
+    server
+        .hover(&main, "n|ame, health")
+        .check(&[Is("name: string")]);
+    server
+        .hover(&main, "p|osition.x")
+        .check(&[Is("position: Vec2 {\n    x: float32;\n    y: float32;\n}")]);
+    let def = server.definition(&main, "n|ame, health");
 
-    assert_eq!(name.as_deref(), Some("name: string"));
-    assert_eq!(
-        pos.as_deref(),
-        Some("position: Vec2 {\n    x: float32;\n    y: float32;\n}")
-    );
     assert_eq!(def.len(), 1, "{def:?}");
-    assert_eq!(def[0].range.start, at_nth(text, "name: string", 0, 0));
+    assert_eq!(def[0].range.start, main.position("name: string"));
 }
 
 /// Names that only the type checker can place: each hovers with its type and goes to its
@@ -167,45 +140,27 @@ main :: () {
     for < it_index: 0..3 {}
 }
 ";
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = |s: &mut Session, needle: &str, offset: usize| {
-        s.hover(&uri(), at_nth(text, needle, 0, offset))
-            .unwrap()
-            .map_or_default(|h| h.contents.value)
-    };
-    let mut wrong = Vec::new();
-
-    for (needle, offset, want) in [
-        ("target: Target", 1, "target: Target"),
-        ("count :=", 1, "count: s64"),
-        ("n + 1", 0, "n: s64"),
-        ("out :=", 1, "out: T"),
-        ("found :=", 1, "found: bool"),
-        ("index: int", 1, "index: s64"),
-        ("result: Target", 1, "result: Target"),
+    for (cursor, want) in [
+        ("t|arget: Target", "target: Target"),
+        ("c|ount :=", "count: s64"),
+        ("|n + 1", "n: s64"),
+        ("o|ut :=", "out: T"),
+        ("f|ound :=", "found: bool"),
+        ("i|ndex: int", "index: s64"),
+        ("r|esult: Target", "result: Target"),
     ] {
-        let got = hover(&mut s, needle, offset);
-
-        if !got.contains(want) {
-            wrong.push(format!("{needle}: {got:?}"));
-        }
+        server.hover(&main, cursor).check(&[Has(want)]);
     }
 
-    assert!(wrong.is_empty(), "{wrong:#?}");
     assert_eq!(
-        s.definition(&uri(), at_nth(text, "Target;", 0, 1))
-            .unwrap()
-            .first()
-            .map(|d| d.range.start),
-        Some(at_nth(text, "Target: Type", 0, 0))
+        first_start(&mut server, &main, "T|arget;"),
+        Some(main.position("Target: Type"))
     );
     // The sketch's errors (`items[0]` of a stand-in `T` is fine, but nothing else is checked
     // against real types) are not the program's.
-    let diagnostics = s.diagnostics(&uri()).unwrap();
-
-    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+    assert_eq!(server.diagnostics(&main), []);
 }
 
 #[test]
@@ -240,47 +195,29 @@ bump :: (counter: *Counter) #expand {
 }
 main :: () {}
 ";
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = |s: &mut Session, needle: &str, offset: usize| {
-        s.hover(&uri(), at_nth(text, needle, 0, offset))
-            .unwrap()
-            .map_or_default(|h| h.contents.value)
-    };
-    let mut wrong = Vec::new();
-
-    for (needle, offset, want) in [
-        ("label :=", 1, "label: T.label"),
-        ("total :=", 1, "total: s64"),
-        ("item: x", 1, "item:"),
-        ("hits += 1", 0, "hits: s64"),
-        ("hits += 2", 0, "hits: s64"),
-        ("windows_hits", 1, "windows_hits: s64"),
-        ("other_hits", 1, "other_hits: s64"),
-        ("missing :=", 1, "missing:"),
-        ("after :=", 1, "after: s64"),
-        ("first :=", 1, "first:"),
-        ("bumped :=", 1, "bumped: s64"),
+    for (cursor, want) in [
+        ("l|abel :=", "label: T.label"),
+        ("t|otal :=", "total: s64"),
+        ("i|tem: x", "item:"),
+        ("|hits += 1", "hits: s64"),
+        ("|hits += 2", "hits: s64"),
+        ("w|indows_hits", "windows_hits: s64"),
+        ("o|ther_hits", "other_hits: s64"),
+        ("m|issing :=", "missing:"),
+        ("a|fter :=", "after: s64"),
+        ("f|irst :=", "first:"),
+        ("b|umped :=", "bumped: s64"),
     ] {
-        let got = hover(&mut s, needle, offset);
-
-        if !got.contains(want) {
-            wrong.push(format!("{needle}: {got:?}"));
-        }
+        server.hover(&main, cursor).check(&[Has(want)]);
     }
 
-    assert!(wrong.is_empty(), "{wrong:#?}");
     assert_eq!(
-        s.definition(&uri(), at_nth(text, "hits += 2", 0, 0))
-            .unwrap()
-            .first()
-            .map(|d| d.range.start),
-        Some(at_nth(text, "hits: int", 0, 0))
+        first_start(&mut server, &main, "|hits += 2"),
+        Some(main.position("hits: int"))
     );
-    let diagnostics = s.diagnostics(&uri()).unwrap();
-
-    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+    assert_eq!(server.diagnostics(&main), []);
 }
 
 #[test]
@@ -294,51 +231,32 @@ twice :: #bake_constants scale(T = int);
 flatten :: (v: Vec2) -> Vec2f { return .{xx v.x, xx v.y}; }
 main :: () {}
 ";
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = |s: &mut Session, needle: &str, offset: usize| {
-        s.hover(&uri(), at_nth(text, needle, 0, offset))
-            .unwrap()
-            .map_or_default(|h| h.contents.value)
-    };
-    let mut wrong = Vec::new();
-
-    for (needle, offset, want) in [
-        ("N = 2", 0, "N: s64"),
-        ("by = 2", 0, "by: s64"),
-        ("T = int", 0, "T: Type"),
-        ("v.x", 0, "v:"),
-        ("x, xx", 0, "x:"),
-        ("y}", 0, "y:"),
+    for (cursor, want) in [
+        ("|N = 2", "N: s64"),
+        ("|by = 2", "by: s64"),
+        ("|T = int", "T: Type"),
+        ("|v.x", "v:"),
+        ("|x, xx", "x:"),
+        ("|y}", "y:"),
     ] {
-        let got = hover(&mut s, needle, offset);
-
-        if !got.contains(want) {
-            wrong.push(format!("{needle}: {got:?}"));
-        }
+        server.hover(&main, cursor).check(&[Has(want)]);
     }
 
-    assert!(wrong.is_empty(), "{wrong:#?}");
-
-    for (needle, decl) in [
-        ("N = 2", "N: int"),
-        ("by = 2", "by: int"),
-        ("T = int", "$T"),
+    for (cursor, declaration) in [
+        ("|N = 2", "N: int"),
+        ("|by = 2", "by: int"),
+        ("|T = int", "$|T"),
     ] {
         assert_eq!(
-            s.definition(&uri(), at_nth(text, needle, 0, 0))
-                .unwrap()
-                .first()
-                .map(|d| d.range.start),
-            Some(at_nth(text, decl, 0, usize::from(decl == "$T"))),
-            "{needle}"
+            first_start(&mut server, &main, cursor),
+            Some(main.position(declaration)),
+            "{cursor}"
         );
     }
 
-    let diagnostics = s.diagnostics(&uri()).unwrap();
-
-    assert!(diagnostics.is_empty(), "{diagnostics:#?}");
+    assert_eq!(server.diagnostics(&main), []);
 }
 
 #[test]
@@ -347,23 +265,13 @@ fn foreign_parameters_and_libraries_hover() {
 length :: (text: *u8) -> u64 #foreign libc "strlen";
 main :: () {}
 "#;
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = |s: &mut Session, needle: &str| {
-        s.hover(&uri(), at_nth(text, needle, 0, 0))
-            .unwrap()
-            .map_or_default(|h| h.contents.value)
-    };
-
-    assert!(hover(&mut s, "text:").contains("text: *u8"));
-    assert!(hover(&mut s, "libc \"strlen").contains("libc"));
+    server.hover(&main, "|text:").check(&[Has("text: *u8")]);
+    server.hover(&main, "|libc \"strlen").check(&[Has("libc")]);
     assert_eq!(
-        s.definition(&uri(), at_nth(text, "libc \"strlen", 0, 0))
-            .unwrap()
-            .first()
-            .map(|d| d.range.start),
-        Some(at_nth(text, "libc ::", 0, 0))
+        first_start(&mut server, &main, "|libc \"strlen"),
+        Some(main.position("libc ::"))
     );
 }
 
@@ -376,28 +284,14 @@ fn code_another_target_compiles_hovers_and_goes_to_definition() {
 main :: () {}
 "#;
     let web_text = "web_factor :: () -> int { return 2; }\n";
-    let web = file_uri("/lsp-test/web.jai");
-    let mut s = session();
+    let (mut server, doc) = Setup::stdlib().open(main);
+    let web = server.open("web.jai", web_text);
 
-    s.open(uri(), 1, main.into()).unwrap();
-    s.open(web.clone(), 1, web_text.into()).unwrap();
-    let shown = s
-        .hover(&uri(), at_nth(main, "by *", 0, 0))
-        .unwrap()
-        .map_or_default(|h| h.contents.value);
+    server.hover(&doc, "|by *").check(&[Has("by: s64")]);
+    let found = server.definition(&doc, "|web_factor");
 
-    assert!(shown.contains("by: s64"), "{shown}");
-    let found = s
-        .definition(&uri(), at_nth(main, "web_factor", 0, 0))
-        .unwrap();
-
-    assert_eq!(found.first().map(|d| d.uri.as_str()), Some(web.as_str()));
-    let shown = s
-        .hover(&web, at_nth(web_text, "int", 0, 0))
-        .unwrap()
-        .map_or_default(|h| h.contents.value);
-
-    assert!(shown.contains("int"), "{shown}");
+    assert_eq!(found.first().map(|d| d.uri.as_str()), Some(web.uri()));
+    server.hover(&web, "|int").check(&[Has("int")]);
 }
 
 #[test]
@@ -407,10 +301,8 @@ Pair :: struct (T: Type) { a: T; b: T; }
 swap :: (p: *Pair) { p.a, p.b = p.b, p.a; }
 main :: () {}
 "#;
-    let mut s = session();
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let diagnostics = s.diagnostics(&uri()).unwrap();
+    let (mut server, main) = Setup::stdlib().open(text);
+    let diagnostics = server.diagnostics(&main);
 
     assert!(
         diagnostics.iter().all(|d| d.range.start.line == 0),
@@ -444,74 +336,49 @@ main :: () {
     print("% %\n", ok, byte);
 }
 "#;
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = |s: &mut Session, needle: &str, nth: usize, offset: usize| {
-        s.hover(&uri(), at_nth(text, needle, nth, offset))
-            .unwrap()
-            .map_or_default(|h| h.contents.value)
-    };
-    let definition = |s: &mut Session, needle: &str, nth: usize, offset: usize| {
-        s.definition(&uri(), at_nth(text, needle, nth, offset))
-            .unwrap()
-            .first()
-            .map(|d| d.range.start)
-    };
-    let mut wrong = Vec::new();
-
-    for (needle, nth, offset, want) in [
-        ("first = 1", 0, 1, "first: s64"),
-        ("by = 3", 0, 1, "by: s64"),
-        ("items: [N]", 0, 1, "items: [N] int"),
-        ("value: Countdown", 0, 1, "value: s64"),
-        ("outer;", 0, 1, "outer: s64"),
-        ("ok=,", 0, 0, "ok: bool"),
-        ("count: int) ->", 0, 1, "count: s64"),
-        ("log_level", 0, 1, "log_level: Log_Level"),
+    for (cursor, want) in [
+        ("f|irst = 1", "first: s64"),
+        ("b|y = 3", "by: s64"),
+        ("i|tems: [N]", "items: [N] int"),
+        ("v|alue: Countdown", "value: s64"),
+        ("o|uter;", "outer: s64"),
+        ("|ok=,", "ok: bool"),
+        ("c|ount: int) ->", "count: s64"),
+        ("l|og_level", "log_level: Log_Level"),
     ] {
-        let got = hover(&mut s, needle, nth, offset);
-
-        if !got.starts_with(want) {
-            wrong.push(format!("{needle}: {got:?}"));
-        }
+        server.hover(&main, cursor).check(&[StartsWith(want)]);
     }
 
-    assert!(wrong.is_empty(), "{wrong:#?}");
-    assert!(hover(&mut s, "trunc", 0, 1).contains("Cast flag"));
-    assert!(hover(&mut s, "#expand", 0, 1).contains("#expand"));
-    assert_eq!(
-        definition(&mut s, "first = 1", 0, 1),
-        Some(at_nth(text, "first: int", 0, 0))
-    );
-    assert_eq!(
-        definition(&mut s, "by = 3", 0, 1),
-        Some(at_nth(text, "by := 2", 0, 0))
-    );
-    assert_eq!(
-        definition(&mut s, "T = x", 0, 0),
-        Some(at_nth(text, "T) -> T", 0, 0))
-    );
-    assert_eq!(
-        definition(&mut s, "outer;", 0, 1),
-        Some(at_nth(text, "outer: 0", 0, 0))
-    );
+    server.hover(&main, "t|runc").check(&[Has("Cast flag")]);
+    server.hover(&main, "#|expand").check(&[Has("#expand")]);
+
+    for (cursor, declaration) in [
+        ("f|irst = 1", "first: int"),
+        ("b|y = 3", "by := 2"),
+        ("|T = x", "T) -> T"),
+        ("o|uter;", "outer: 0"),
+    ] {
+        assert_eq!(
+            first_start(&mut server, &main, cursor),
+            Some(main.position(declaration)),
+            "{cursor}"
+        );
+    }
 }
 
 #[test]
 fn hover_of_a_pointer_constant_leaves_out_its_address() {
     let text = "#import \"Basic\";\nraw :: () -> *void { return alloc(32); }\nnothing :: () -> *void { return null; }\nBLOCK :: #run raw();\nNONE :: #run nothing();\nmain :: () { b := BLOCK; n := NONE; }\n";
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    assert_eq!(
-        hover(&s, at_nth(text, "BLOCK ::", 0, 1)),
-        "#scope_export BLOCK : *void : ..."
-    );
-    assert_eq!(
-        hover(&s, at_nth(text, "NONE ::", 0, 1)),
-        "#scope_export NONE : *void : null"
-    );
+    server
+        .hover(&main, "B|LOCK ::")
+        .check(&[Is("#scope_export BLOCK : *void : ...")]);
+    server
+        .hover(&main, "N|ONE ::")
+        .check(&[Is("#scope_export NONE : *void : null")]);
 }
 
 /// What the compile recorded for a call and what a plain scope lookup finds for the same name
@@ -553,65 +420,77 @@ main :: () {
     }
 }
 
-/// The labels completion offers at `|` in `text`, with the details and documentation of each.
-fn complete_at_bar(s: &mut Session, text: &str) -> Vec<jai_language_server::CompletionItem> {
-    let cursor = text.find('|').unwrap();
-    let text = text.replace('|', "");
+/// The list completion offers at the `|` of `text`, which is closed again.
+fn complete_at_bar(server: &mut Server, text: &str) -> Completion {
+    let (text, position) = cursor(text);
+    let doc = server.open("main.jai", &text);
+    let list = server.completion(&doc, position);
 
-    s.open(uri(), 1, text.clone()).unwrap();
-    let items = s.completion(&uri(), position(&text, cursor)).unwrap().items;
+    server.close(doc);
+    list
+}
 
-    s.close(&uri()).unwrap();
-    items
+/// What accepting the item writes, as sent.
+fn written(list: &Completion, item: usize) -> &str {
+    let sent = list.items[item].sent();
+
+    sent["textEdit"]["newText"]
+        .as_str()
+        .or_else(|| sent["insertText"].as_str())
+        .unwrap_or_else(|| panic!("nothing to write: {sent}"))
+}
+
+/// A server for a project whose modules directory holds `module` as `name`.
+fn with_module(name: &str, module: &str) -> (Server, String) {
+    let path = format!("/mods/modules/{name}/module.jai");
+    let environment = test_support::lsp::virtual_environment(
+        &[(&path, module), ("/mods/prelude/module.jai", "")],
+        &["/mods/modules"],
+        Some("/mods/prelude/module.jai"),
+    );
+
+    (
+        Setup::environment(environment).start(),
+        "/mods/main.jai".to_owned(),
+    )
 }
 
 #[test]
 fn completion_offers_the_parameters_of_an_imported_module() {
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
     // Basic's first list is empty: its parameters are program parameters, in the second list.
-    let program = complete_at_bar(&mut s, "#import \"Basic\"()(MEM|);\nmain :: () {}\n");
-    let labels: Vec<_> = program.iter().map(|i| i.label.as_str()).collect();
+    let program = complete_at_bar(&mut server, "#import \"Basic\"()(MEM|);\nmain :: () {}\n");
 
-    assert_eq!(labels, ["MEMORY_DEBUGGER"], "{program:?}");
-    assert_eq!(
-        program[0].insert_text.as_deref(),
-        Some("MEMORY_DEBUGGER = ")
-    );
+    assert_eq!(program.labels(), ["MEMORY_DEBUGGER"], "{program:?}");
+    assert_eq!(written(&program, 0), "MEMORY_DEBUGGER = ");
+    let item = &program.items[0];
+
+    assert!(item.detail.contains("false"), "{:?}", item.detail);
     assert!(
-        program[0].detail.contains("false"),
-        "{:?}",
-        program[0].detail
-    );
-    assert!(
-        program[0]
-            .documentation
+        item.documentation
             .as_deref()
             .is_some_and(|d| d.contains("allocation")),
         "{:?}",
-        program[0].documentation
+        item.documentation
     );
 
     // Every parameter not named yet, and nothing else.
-    let rest = complete_at_bar(
-        &mut s,
+    complete_at_bar(
+        &mut server,
         "#import \"Basic\"()(MEMORY_DEBUGGER = true, |);\nmain :: () {}\n",
-    );
-    let labels: Vec<_> = rest.iter().map(|i| i.label.as_str()).collect();
-
-    assert!(labels.contains(&"ENABLE_ASSERT"), "{labels:?}");
-    assert!(!labels.contains(&"MEMORY_DEBUGGER"), "{labels:?}");
-    assert!(!labels.contains(&"main"), "{labels:?}");
+    )
+    .check(&["ENABLE_ASSERT"], &["MEMORY_DEBUGGER", "main"]);
 
     // The first list holds Basic's module parameters, of which there are none: its program
     // parameters are offered, moved to the second list.
-    let first = complete_at_bar(&mut s, "#import \"Basic\"(|);\nmain :: () {}\n");
+    let first = complete_at_bar(&mut server, "#import \"Basic\"(|);\nmain :: () {}\n");
 
-    assert!(!first.is_empty());
+    assert!(!first.items.is_empty());
     assert!(
-        first.iter().all(|i| i
-            .insert_text
-            .as_deref()
-            .is_some_and(|t| t.starts_with("()("))),
+        first
+            .items
+            .iter()
+            .all(|i| i.insert.as_deref().is_some_and(|t| t.starts_with("()("))),
         "{first:?}"
     );
 }
@@ -619,82 +498,54 @@ fn completion_offers_the_parameters_of_an_imported_module() {
 #[test]
 fn completion_offers_module_parameters_of_a_project_module() {
     let module = "#module_parameters (WIDTH := 16, $SHAPE: Type = int) (VERBOSE := false);\n";
-    let mut s = test_support::lsp::virtual_session(
-        &[
-            ("/mods/modules/Grid/module.jai", module),
-            ("/mods/prelude/module.jai", ""),
-        ],
-        &["/mods/modules"],
-        Some("/mods/prelude/module.jai"),
-    );
-    let main = jai_language_server::DocumentUri::parse("file:///mods/main.jai").unwrap();
+    let (mut server, main) = with_module("Grid", module);
     let text = "Grid :: #import \"Grid\"(WIDTH = 4, S);\nmain :: () {}\n";
-    let cursor = text.find("S)").unwrap() + 1;
+    let mut main = server.open(&main, text);
+    let list = server.completion(&main, "S|)");
 
-    s.open(main.clone(), 1, text.into()).unwrap();
-    let items = s.completion(&main, position(text, cursor)).unwrap().items;
-    let labels: Vec<_> = items.iter().map(|i| i.label.as_str()).collect();
-
-    assert_eq!(labels, ["SHAPE"], "{items:?}");
+    assert_eq!(list.labels(), ["SHAPE"], "{list:?}");
 
     // Typed before an existing `=`: only the name goes in.
-    let text = "Grid :: #import \"Grid\"()(V = true);\nmain :: () {}\n";
-    let cursor = text.find("V =").unwrap() + 1;
+    server.replace(
+        &mut main,
+        "Grid :: #import \"Grid\"()(V = true);\nmain :: () {}\n",
+    );
+    let list = server.completion(&main, "V| =");
 
-    s.change(
-        &main,
-        2,
-        &[jai_language_server::TextChange {
-            range: None,
-            range_length: None,
-            text: text.into(),
-        }],
-    )
-    .unwrap();
-    let items = s.completion(&main, position(text, cursor)).unwrap().items;
-
-    assert_eq!(items.len(), 1, "{items:?}");
-    assert_eq!(items[0].insert_text.as_deref(), Some("VERBOSE"));
+    assert_eq!(list.items.len(), 1, "{list:?}");
+    assert_eq!(written(&list, 0), "VERBOSE");
 }
 
 #[test]
 fn a_program_parameter_typed_in_the_first_list_moves_to_the_second() {
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
     let text = "#import \"Basic\"(MEM|);\nmain :: () {}\n";
-    let items = complete_at_bar(&mut s, text);
+    let list = complete_at_bar(&mut server, text);
 
-    assert_eq!(items.len(), 1, "{items:?}");
-    assert_eq!(items[0].label, "MEMORY_DEBUGGER");
+    assert_eq!(list.items.len(), 1, "{list:?}");
+    let item = &list.items[0];
+
+    assert_eq!(item.label, "MEMORY_DEBUGGER");
+    assert_eq!(written(&list, 0), "()(MEMORY_DEBUGGER = ");
+    assert_eq!(item.filter_text.as_deref(), Some("(MEMORY_DEBUGGER"));
+    // From the `(` to the `)`.
+    let column = |character| Position {
+        line: 0,
+        character,
+    };
+
     assert_eq!(
-        items[0].insert_text.as_deref(),
-        Some("()(MEMORY_DEBUGGER = ")
+        item.replace,
+        Some(Range {
+            start: column(15),
+            end: column(19),
+        })
     );
-    assert_eq!(items[0].filter_text.as_deref(), Some("(MEMORY_DEBUGGER"));
-    let plain = text.replace('|', "");
-    let replace = items[0].replace.unwrap();
-
-    assert_eq!(replace.start, position(&plain, plain.find('(').unwrap()));
-    assert_eq!(replace.end, position(&plain, plain.find(')').unwrap()));
 
     // Beside another argument there is no empty first list to write: not offered.
-    let module = "#module_parameters (A := 1) (B := 2);\n";
-    let mut s = test_support::lsp::virtual_session(
-        &[
-            ("/mods/modules/M/module.jai", module),
-            ("/mods/prelude/module.jai", ""),
-        ],
-        &["/mods/modules"],
-        Some("/mods/prelude/module.jai"),
-    );
-    let main = jai_language_server::DocumentUri::parse("file:///mods/main.jai").unwrap();
-    let text = "M :: #import \"M\"(A = 1, );\nmain :: () {}\n";
-    let cursor = text.find(", ").unwrap() + 2;
+    let (mut server, main) = with_module("M", "#module_parameters (A := 1) (B := 2);\n");
+    let main = server.open(&main, "M :: #import \"M\"(A = 1, );\nmain :: () {}\n");
+    let list = server.completion(&main, ", |");
 
-    s.open(main.clone(), 1, text.into()).unwrap();
-    assert!(
-        s.completion(&main, position(text, cursor))
-            .unwrap()
-            .items
-            .is_empty()
-    );
+    assert!(list.items.is_empty(), "{list:?}");
 }

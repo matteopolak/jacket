@@ -1,6 +1,7 @@
 //! Semantic tokens for a range of the document, and as an edit of the previous answer.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::server::{Setup, Token};
 
 const URI: &str = "file:///workspace/tokens.jai";
 const TEXT: &str = "first :: () -> int { return 1; }\nsecond :: () -> int { return 2; }\nthird :: () -> int { return 3; }\n";
@@ -46,23 +47,6 @@ fn integers(value: &Value) -> Vec<u64> {
         .collect()
 }
 
-/// The (line, column, length) of every token an encoded array holds.
-fn positions(data: &[u64]) -> Vec<(u64, u64, u64)> {
-    let (mut line, mut column) = (0, 0);
-
-    data.chunks(5)
-        .map(|t| {
-            line += t[0];
-            column = if t[0] == 0 {
-                column + t[1]
-            } else {
-                t[1]
-            };
-            (line, column, t[2])
-        })
-        .collect()
-}
-
 #[test]
 fn the_capabilities_offer_range_and_delta() {
     let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
@@ -78,31 +62,17 @@ fn the_capabilities_offer_range_and_delta() {
 
 #[test]
 fn a_range_holds_the_tokens_that_start_in_it() {
-    let mut session = opened();
-    let all = request(
-        &mut session,
-        2,
-        "textDocument/semanticTokens/full",
-        json!({"textDocument": {"uri": URI}}),
-    );
-    let all = positions(&integers(&all["data"]));
-    let range = request(
-        &mut session,
-        3,
-        "textDocument/semanticTokens/range",
-        json!({"textDocument": {"uri": URI},
-               "range": {"start": {"line": 1, "character": 0}, "end": {"line": 2, "character": 0}}}),
-    );
-    let data = integers(&range["data"]);
-    let found = positions(&data);
-    let expected: Vec<_> = all
-        .iter()
-        .filter(|(line, ..)| *line == 1)
-        .copied()
+    let (mut server, main) = Setup::lean().open(TEXT);
+    let all = server.semantic_tokens(&main);
+    // Encoded from the start of the document, so the first token's line is absolute.
+    let found =
+        server.semantic_tokens_range(&main, main.range("|second :: () -> int { return 2; }\n|"));
+    let expected: Vec<Token> = all
+        .into_iter()
+        .filter(|token| token.position.line == 1)
         .collect();
 
     assert!(!expected.is_empty());
-    // Encoded from the start of the document, so the first token's line is absolute.
     assert_eq!(found, expected);
 }
 

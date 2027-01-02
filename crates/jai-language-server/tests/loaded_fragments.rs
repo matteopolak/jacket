@@ -16,10 +16,7 @@ fn check_errors(server: &mut Server, doc: &Doc) -> Vec<String> {
 
 /// A server on `folder` with `file` of it open.
 fn open_file(folder: &TempDir, file: &str) -> (Server, Doc) {
-    let mut server = Setup::stdlib().workspace_at(folder.path()).start();
-    let doc = server.open_disk(file);
-
-    (server, doc)
+    Setup::stdlib().workspace_at(folder.path()).open_disk(file)
 }
 
 const FRAGMENT: &str = "total :: () -> int {\n    p: Point;\n    p.x = LIMIT;\n    \

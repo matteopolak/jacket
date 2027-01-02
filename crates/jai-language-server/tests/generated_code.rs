@@ -1,6 +1,10 @@
 //! Code a build metaprogram generates (`add_build_string`) has no file: go to definition lands
 //! in a `jai-generated:` document the server serves through `jai/source`.
-use test_support::lsp::{at, open_file, project};
+use jai_language_server::{JsonSession, Limits};
+use serde_json::{Value, json};
+use test_support::TempDir;
+use test_support::lsp::server::{Doc, Location, Server, Setup};
+use test_support::lsp::{environment, project, uri_of};
 
 const BUILD: &str = "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nbuild :: () {\n    \
     set_build_options_dc(.{do_output = false});\n    w := compiler_create_workspace(\"app\");\n    \
@@ -10,6 +14,25 @@ const BUILD: &str = "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nb
 
 const MAIN: &str =
     "#import \"Basic\";\nmain :: () {\n    value := made_here();\n    print(\"%\\n\", value);\n}\n";
+
+/// A server on the project in `dir`, with its `main.jai` open.
+fn open_main(dir: &TempDir, setup: Setup) -> (Server, Doc) {
+    let mut server = setup.workspace_at(dir).start();
+    let main = server.open_disk("main.jai");
+
+    (server, main)
+}
+
+/// The URI of the generated document go to definition of `made_here` leads to.
+fn generated_definition(server: &mut Server, main: &Doc) -> Location {
+    let found = server.definition(main, "made_here()");
+
+    found
+        .iter()
+        .find(|l| l.uri.starts_with("jai-generated:"))
+        .unwrap_or_else(|| panic!("{found:?}"))
+        .clone()
+}
 
 #[test]
 fn definition_into_a_generated_string_points_at_a_served_document() {
@@ -21,20 +44,20 @@ fn definition_into_a_generated_string_points_at_a_served_document() {
             ("main.jai", MAIN),
         ],
     );
-    let (s, uri, text) = open_file(&dir, "main.jai");
-    let found = s.definition(&uri, at(&text, "made_here()")).unwrap();
-    let generated = found
-        .iter()
-        .find(|l| l.uri.as_str().starts_with("jai-generated:"))
-        .unwrap_or_else(|| panic!("{found:?}"));
-    let served = s.generated_source(generated.uri.as_str()).expect("served");
+    let (mut server, main) = open_main(&dir, Setup::stdlib());
+    let generated = generated_definition(&mut server, &main);
+    let served = server.generated_source(&generated.uri);
+    let served = served.as_str().expect("served");
 
     assert!(served.contains("made_here :: () -> int"), "{served}");
     // VS Code writes a URI with an empty authority with one slash, and asks with that.
-    let normalized = generated.uri.as_str().replacen(":///", ":/", 1);
+    let normalized = generated.uri.replacen(":///", ":/", 1);
 
-    assert_eq!(s.generated_source(&normalized), Some(served));
-    assert!(s.generated_diagnostics(&normalized).is_some());
+    assert_eq!(server.generated_source(&normalized), served);
+    // The server knows the document under that URI: opening it publishes for it.
+    let opened = server.open_uri(&normalized, served);
+    let _ = server.diagnostics(&opened);
+
     assert_eq!(generated.range.start.line, 0);
 }
 
@@ -51,19 +74,19 @@ fn an_error_that_names_generated_code_points_into_the_served_document() {
             ),
         ],
     );
-    let (s, uri, _) = open_file(&dir, "main.jai");
-    let diagnostics = s.diagnostics(&uri).unwrap();
+    let (mut server, main) = open_main(&dir, Setup::stdlib());
+    let diagnostics = server.diagnostics(&main);
     let related: Vec<_> = diagnostics
         .iter()
         .flat_map(|d| d.related.iter())
-        .filter(|r| r.uri.starts_with("jai-generated:"))
+        .filter(|(at, _)| at.uri.starts_with("jai-generated:"))
         .collect();
 
     assert!(!related.is_empty(), "{diagnostics:?}");
-    assert!(s.generated_source(&related[0].uri).is_some());
+    assert!(server.generated_source(&related[0].0.uri).is_string());
 }
 
-fn erroring_project() -> test_support::TempDir {
+fn erroring_project() -> TempDir {
     let build = BUILD.replace(
         "made_here :: () -> int { return 7; }",
         "made_here :: () -> int { return \\\"seven\\\"; }",
@@ -82,15 +105,10 @@ fn erroring_project() -> test_support::TempDir {
 #[test]
 fn an_error_inside_generated_code_is_published_on_its_document() {
     let dir = erroring_project();
-    let (s, main, text) = open_file(&dir, "main.jai");
-    let generated = s
-        .definition(&main, at(&text, "made_here()"))
-        .unwrap()
-        .into_iter()
-        .find(|l| l.uri.starts_with("jai-generated:"))
-        .expect("a generated location")
-        .uri;
-    let diagnostics = s.generated_diagnostics(&generated).expect("served");
+    let (mut server, main) = open_main(&dir, Setup::stdlib());
+    let generated = generated_definition(&mut server, &main).uri;
+    let opened = server.open_uri(&generated, "");
+    let diagnostics = server.diagnostics(&opened);
 
     assert!(
         diagnostics
@@ -103,76 +121,25 @@ fn an_error_inside_generated_code_is_published_on_its_document() {
 /// A client that opened the generated document pulls its diagnostics like any other's.
 #[test]
 fn the_pull_for_a_generated_document_answers_with_its_errors() {
-    use jai_language_server::{JsonSession, Limits};
-    use serde_json::{Value, json};
-    use test_support::lsp::{environment, uri_of};
-
     let dir = erroring_project();
-    let mut json = JsonSession::new(Limits::default(), environment());
-    let mut send = |message: Value| -> Vec<Value> {
-        json.handle_json(&message.to_string())
-            .unwrap()
-            .iter()
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
-    };
-    let main = uri_of(&dir.join("main.jai"));
-
-    send(
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-        "capabilities": {"textDocument": {"diagnostic": {}}}, "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
-    );
-    send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
-    send(
-        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
-        "uri": main.as_str(), "languageId": "jai", "version": 1, "text": MAIN}}}),
-    );
-    let found = send(
-        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/definition", "params": {
-        "textDocument": {"uri": main.as_str()}, "position": {"line": 2, "character": 14}}}),
-    );
-    let generated = found
-        .iter()
-        .find_map(|m| m["result"].as_array())
-        .and_then(|locations| {
-            locations.iter().find_map(|l| {
-                l["uri"]
-                    .as_str()
-                    .filter(|u| u.starts_with("jai-generated:"))
-            })
-        })
-        .expect("a generated location")
-        .to_owned();
-
+    let client = Setup::stdlib().capabilities(json!({"textDocument": {"diagnostic": {}}}));
+    let (mut server, main) = open_main(&dir, client);
+    let generated = generated_definition(&mut server, &main).uri;
     // The client opens the document it was sent, and closes it again.
-    send(
-        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
-        "uri": generated, "languageId": "jai", "version": 1, "text": "made_here :: () -> int { return \"seven\"; }\n"}}}),
-    );
-    let report = send(
-        json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/diagnostic", "params": {
-        "textDocument": {"uri": generated}}}),
-    );
-    let reply = report
-        .iter()
-        .find(|m| m["id"] == 3)
-        .unwrap_or_else(|| panic!("no reply: {report:?}"));
+    let opened = server.open_uri(&generated, "made_here :: () -> int { return \"seven\"; }\n");
+    let report = server.pull_diagnostics(&opened);
 
-    assert!(reply.to_string().contains("type mismatch"), "{reply}");
-    send(
-        json!({"jsonrpc": "2.0", "method": "textDocument/didClose", "params": {"textDocument": {
-        "uri": generated}}}),
+    assert!(
+        report.iter().any(|d| d.message.contains("type mismatch")),
+        "{report:?}"
     );
+    server.close(opened);
 }
 
 /// A client that cannot pull is sent the diagnostics of a generated document while it is open,
 /// again after a recompile, and none once it is closed.
 #[test]
 fn push_clients_get_the_errors_of_an_open_generated_document() {
-    use jai_language_server::{JsonSession, Limits};
-    use serde_json::{Value, json};
-    use test_support::lsp::{environment, uri_of};
-
     let dir = erroring_project();
     let mut json = JsonSession::new(Limits::default(), environment());
     let mut send = |message: Value| -> Vec<Value> {

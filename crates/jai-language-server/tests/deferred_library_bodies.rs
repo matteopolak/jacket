@@ -1,7 +1,8 @@
 //! The editor check leaves the bodies of non-generic stdlib procedures it cannot observe
 //! unchecked (`Session::defer_library_bodies`). Nothing the user sees may differ.
 use jai_language_server::{DocumentUri, Position, Session, Stage};
-use test_support::lsp::{session, uri};
+use test_support::lsp::server::{Doc, Server, Setup};
+use test_support::lsp::{session, uri, utf16_len};
 
 /// Programs that reach the stdlib in different ways.
 const PROGRAMS: &[&str] = &[
@@ -25,6 +26,9 @@ const PROGRAMS: &[&str] = &[
     include_str!("../../../tests/compiler/metaprograms/intercepted-stdlib-body-from-string.jai"),
 ];
 
+const LINTS: &str =
+    "[lint.rules]\npointer_lifetime = \"warn\"\npointer_into_resizable = \"warn\"\n";
+
 fn open(defer: bool, text: &str) -> Session {
     let mut s = session();
 
@@ -32,19 +36,33 @@ fn open(defer: bool, text: &str) -> Session {
     s.open(
         DocumentUri::parse("file:///lsp-test/jacket.toml").unwrap(),
         1,
-        "[lint.rules]\npointer_lifetime = \"warn\"\npointer_into_resizable = \"warn\"\n".into(),
+        LINTS.into(),
     )
     .unwrap();
     s.open(uri(), 1, text.into()).unwrap();
     s
 }
 
-/// What the editor answers at the start of every word.
-fn answers(s: &Session, text: &str) -> String {
-    let mut out = format!("{:?}\n", s.diagnostics(&uri()));
-    let lines: Vec<&str> = text.lines().collect();
+fn server(defer: bool, text: &str) -> (Server, Doc) {
+    let setup = if defer {
+        Setup::stdlib()
+    } else {
+        Setup::stdlib().check_library_bodies()
+    };
+    let mut server = setup.start();
 
-    for (line, content) in lines.iter().enumerate() {
+    server.open("jacket.toml", LINTS);
+    let main = server.open("main.jai", text);
+
+    (server, main)
+}
+
+/// What the editor answers at the start of every word.
+fn answers((mut server, main): (Server, Doc)) -> String {
+    let mut out = format!("{:?}\n", server.published_wire(&main));
+    let text = main.text().to_owned();
+
+    for (line, content) in text.lines().enumerate() {
         let mut word_start = None;
 
         for (at, c) in content
@@ -56,13 +74,13 @@ fn answers(s: &Session, text: &str) -> String {
             } else if let Some(start) = word_start.take() {
                 let position = Position {
                     line: line as u32,
-                    character: start as u32,
+                    character: utf16_len(&content[..start]),
                 };
 
                 out += &format!(
                     "{line}:{start} {:?} {:?}\n",
-                    s.hover(&uri(), position),
-                    s.definition(&uri(), position)
+                    server.try_hover(&main, position),
+                    server.definition(&main, position)
                 );
             }
         }
@@ -74,8 +92,8 @@ fn answers(s: &Session, text: &str) -> String {
 #[test]
 fn deferring_changes_no_answer() {
     for (n, text) in PROGRAMS.iter().enumerate() {
-        let with = answers(&open(true, text), text);
-        let without = answers(&open(false, text), text);
+        let with = answers(server(true, text));
+        let without = answers(server(false, text));
 
         assert_eq!(with, without, "program {n}");
     }
@@ -101,13 +119,13 @@ fn compile_time_code_still_runs_stdlib_procedures() {
 
 #[test]
 fn lints_follow_stdlib_callees() {
-    let s = open(true, PROGRAMS[2]);
-    let diagnostics = s.diagnostics(&uri()).unwrap();
+    let (mut server, main) = server(true, PROGRAMS[2]);
+    let diagnostics = server.diagnostics(&main);
 
     assert!(
         diagnostics
             .iter()
-            .any(|d| matches!(d.code, jai_language_server::DiagnosticCode::Rule(_))),
+            .any(|d| jaic::lints::resolve(&d.code).is_some()),
         "{diagnostics:?}"
     );
 }

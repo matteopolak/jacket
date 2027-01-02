@@ -5,60 +5,41 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use jai_language_server::{Environment, JsonSession, Limits, Position, Session, TextChange};
+use jai_language_server::{Environment, JsonSession, Limits};
 use jaic::sema::{FileSystem, VirtualFs};
 use serde_json::json;
-use test_support::lsp::{file_uri, lean_environment, lean_session};
+use test_support::lsp::server::{Doc, Server, Setup};
+use test_support::lsp::{file_uri, lean_environment};
 
 const SOURCE: &str =
     "Point :: struct {\n    x: int;\n    y: int;\n}\nmain :: () {\n    p: Point;\n    p.\n}\n";
 
-fn at(line: u32, character: u32) -> Position {
-    Position {
-        line,
-        character,
-    }
-}
+/// The list at the end of `p.`, and whether it is marked incomplete.
+fn labels(server: &mut Server, doc: &Doc) -> (Vec<String>, bool) {
+    let list = server.completion(doc, "p.|\n");
+    let labels = list.labels().into_iter().map(str::to_owned).collect();
 
-fn labels(session: &Session, uri: &jai_language_server::DocumentUri) -> (Vec<String>, bool) {
-    let list = session.completion(uri, at(6, 6)).unwrap();
-
-    (
-        list.items.into_iter().map(|i| i.label).collect(),
-        list.is_incomplete,
-    )
+    (labels, list.is_incomplete)
 }
 
 #[test]
 fn a_member_list_asked_before_any_compile_ran_waits_for_it() {
-    let mut session = lean_session();
-    let uri = file_uri("/pending/first.jai");
-
-    session.defer_compiles(true);
-    session.open(uri.clone(), 1, SOURCE.into()).unwrap();
-    let (found, incomplete) = labels(&session, &uri);
+    let (mut server, doc) = Setup::lean().defer_compiles().open(SOURCE);
+    let (found, incomplete) = labels(&mut server, &doc);
 
     assert!(found.contains(&"x".to_string()), "{found:?} {incomplete}");
 }
 
 #[test]
 fn a_member_list_asked_right_after_an_edit_comes_from_the_last_compile() {
-    let mut session = lean_session();
-    let uri = file_uri("/pending/edited.jai");
+    let (mut server, mut doc) = Setup::lean()
+        .defer_compiles()
+        .open(&SOURCE.replace("    p.\n", "    p.x;\n"));
 
-    session.defer_compiles(true);
-    session
-        .open(uri.clone(), 1, SOURCE.replace("    p.\n", "    p.x;\n"))
-        .unwrap();
-    session.publications();
-    let edit = TextChange {
-        range: None,
-        range_length: None,
-        text: SOURCE.into(),
-    };
+    server.diagnostics(&doc);
+    server.replace(&mut doc, SOURCE);
 
-    session.change(&uri, 2, &[edit]).unwrap();
-    let (found, incomplete) = labels(&session, &uri);
+    let (found, incomplete) = labels(&mut server, &doc);
 
     assert!(found.contains(&"x".to_string()), "{found:?} {incomplete}");
 }

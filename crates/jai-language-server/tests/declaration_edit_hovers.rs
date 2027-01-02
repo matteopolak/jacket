@@ -1,6 +1,7 @@
 //! A polymorphic procedure nothing calls is hovered as in a fresh session after a declaration
 //! beside it is taken out in place.
-use jai_language_server::{DocumentUri, Session, TextChange};
+use jai_language_server::{DocumentUri, Position, SemanticTokenKind, Session, TextChange};
+use test_support::lsp::server::{Doc, Server, Setup};
 use test_support::lsp::{open_file, position, project};
 
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
@@ -60,14 +61,46 @@ const UNRESOLVED_HEADER: &str = "#import \"Basic\";\n\
 
 /// The semantic token kinds of the line of `text` that holds `word`.
 fn kinds_on_line(s: &Session, uri: &DocumentUri, text: &str, word: &str) -> Vec<String> {
+    on_line(
+        s.semantic_tokens(uri)
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.position, t.kind)),
+        text,
+        word,
+    )
+}
+
+/// [`kinds_on_line`] for what the server answers a client.
+fn shown_kinds_on_line(server: &mut Server, doc: &Doc, word: &str) -> Vec<String> {
+    let tokens = server.semantic_tokens(doc);
+
+    on_line(
+        tokens.into_iter().map(|t| (t.position, t.kind)),
+        doc.text(),
+        word,
+    )
+}
+
+fn on_line(
+    tokens: impl Iterator<Item = (Position, SemanticTokenKind)>,
+    text: &str,
+    word: &str,
+) -> Vec<String> {
     let line = text[..text.find(word).unwrap()].matches('\n').count() as u32;
 
-    s.semantic_tokens(uri)
-        .unwrap()
-        .into_iter()
-        .filter(|t| t.position.line == line)
-        .map(|t| format!("{}:{:?}", t.position.character, t.kind))
+    tokens
+        .filter(|(position, _)| position.line == line)
+        .map(|(position, kind)| format!("{}:{kind:?}", position.character))
         .collect()
+}
+
+/// A server with `text` on disk as the `main.jai` of its workspace, and that file open.
+fn on_disk(text: &str) -> (Server, Doc) {
+    let mut server = Setup::stdlib().project(&[("main.jai", text)]).start();
+    let main = server.open_disk("main.jai");
+
+    (server, main)
 }
 
 #[test]
@@ -117,13 +150,12 @@ const TWO_INSTANCES: &str = "#import \"Basic\";\n\
 #[test]
 fn the_types_a_polymorphic_parameter_stands_for_are_listed_in_one_order_whichever_instance_came_first()
  {
-    let dir = project("instance-order", &[("main.jai", TWO_INSTANCES)]);
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let (mut s, mut main) = on_disk(TWO_INSTANCES);
     // The first edit may still compile the program the file belongs to.
     let first = TWO_INSTANCES.replace("return x;", "return (x);");
 
-    replace(&mut s, &uri, 2, &first);
-    let _ = s.diagnostics(&uri);
+    s.replace(&mut main, &first);
+    let _ = s.diagnostics(&main);
 
     // A caller written before `main` makes its instance after the one `main` made.
     let called = first.replace(
@@ -131,18 +163,18 @@ fn the_types_a_polymorphic_parameter_stands_for_are_listed_in_one_order_whicheve
         "user :: () -> s64 {\n    return ident(5);\n}\nmain :: ",
     );
 
-    replace(&mut s, &uri, 3, &called);
+    s.replace(&mut main, &called);
 
-    let fresh_dir = project("instance-order-fresh", &[("main.jai", &called)]);
-    let (fresh, fresh_uri, _) = open_file(&fresh_dir, "main.jai");
+    let (mut fresh, fresh_main) = on_disk(&called);
+    let hovered = |s: &mut Server, doc: &Doc, cursor: &str| {
+        s.try_hover(doc, cursor).map(|h| (h.text, h.kind, h.range))
+    };
 
-    for word in ["$T", "x: $T", "-> T"] {
-        let at = position(&called, called.find(word).unwrap() + word.len() - 1);
-
+    for cursor in ["$|T", "x: $|T", "-> |T"] {
         assert_eq!(
-            format!("{:?}", s.hover(&uri, at).unwrap()),
-            format!("{:?}", fresh.hover(&fresh_uri, at).unwrap()),
-            "{word}"
+            hovered(&mut s, &main, cursor),
+            hovered(&mut fresh, &fresh_main, cursor),
+            "{cursor}"
         );
     }
 }
@@ -152,20 +184,18 @@ const ENUM_ALONE: &str = "Shared :: enum u32 {\n    IMPORTED :: 3;\n}\n";
 #[test]
 fn a_type_called_outside_any_body_is_colored_as_a_type_right_after_it_is_typed() {
     let called = format!("{ENUM_ALONE}\n    Shared()");
-    let dir = project("called-type", &[("main.jai", ENUM_ALONE)]);
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
-    let _ = s.diagnostics(&uri);
-    let _ = s.semantic_tokens(&uri);
+    let (mut s, mut main) = on_disk(ENUM_ALONE);
+    let _ = s.diagnostics(&main);
+    let _ = s.semantic_tokens(&main);
 
-    replace(&mut s, &uri, 2, &called);
+    s.replace(&mut main, &called);
 
-    let fresh_dir = project("called-type-fresh", &[("main.jai", &called)]);
-    let (fresh, fresh_uri, _) = open_file(&fresh_dir, "main.jai");
-    let edited = kinds_on_line(&s, &uri, &called, "Shared()");
+    let (mut fresh, fresh_main) = on_disk(&called);
+    let edited = shown_kinds_on_line(&mut s, &main, "Shared()");
 
     assert_eq!(
         edited,
-        kinds_on_line(&fresh, &fresh_uri, &called, "Shared()")
+        shown_kinds_on_line(&mut fresh, &fresh_main, "Shared()")
     );
     assert!(edited.contains(&"4:Type".to_string()), "{edited:?}");
 }

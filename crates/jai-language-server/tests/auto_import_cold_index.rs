@@ -1,25 +1,11 @@
 //! A request never builds the auto-import module index: a session that defers compiles (the
 //! transport's mode) offers no auto imports, and asks again, until the idle warm-up has read it.
-use std::path::Path;
-
-use jai_language_server::{CompletionList, Limits, Session};
+use jai_language_server::{Limits, Session};
+use jaic::target::TargetOs;
+use test_support::lsp::server::{Completion, Setup};
 use test_support::lsp::{end_of, modules_environment, project, uri_of};
 
-fn session() -> Session {
-    let s = Session::new(
-        Limits::default(),
-        modules_environment(Some(jaic::target::TargetOs::Linux)),
-    );
-
-    s.defer_compiles(true);
-    s
-}
-
-fn complete(s: &Session, path: &Path, text: &str, marker: &str) -> CompletionList {
-    s.completion(&uri_of(path), end_of(text, marker)).unwrap()
-}
-
-fn auto_imports(list: &CompletionList) -> usize {
+fn auto_imports(list: &Completion) -> usize {
     list.items
         .iter()
         .filter(|i| !i.additional_edits.is_empty())
@@ -38,17 +24,18 @@ fn auto_imports_wait_for_the_warm_up() {
             ),
         ],
     );
-    let path = dir.join("main.jai");
-    let text = "main :: () { meas }";
-    let mut s = session();
-
-    s.open(uri_of(&path), 1, text.into()).unwrap();
-    let cold = complete(&s, &path, text, "meas");
+    // The folder is not a workspace folder: the module is found beside the main file.
+    let mut server = Setup::modules(TargetOs::Linux).defer_compiles().start();
+    let main = server.open(
+        dir.join("main.jai").to_str().unwrap(),
+        "main :: () { meas }",
+    );
+    let cold = server.completion(&main, "meas| }");
 
     assert_eq!(auto_imports(&cold), 0, "{cold:?}");
     assert!(cold.is_incomplete, "the client asks again");
-    s.warm_auto_import();
-    let warm = complete(&s, &path, text, "meas");
+    server.warm_up();
+    let warm = server.completion(&main, "meas| }");
 
     assert!(auto_imports(&warm) > 0, "{warm:?}");
 }
@@ -67,7 +54,7 @@ fn the_stdlib_scans_do_not_stay_in_the_index() {
 
     s.open(uri_of(&path), 1, text.into()).unwrap();
     s.warm_auto_import();
-    let _ = complete(&s, &path, text, "meas");
+    let _ = s.completion(&uri_of(&path), end_of(text, "meas")).unwrap();
 
     assert_eq!(s.retained_scans_under(&test_support::lsp::stdlib()), 0);
 }

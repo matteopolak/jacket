@@ -1,8 +1,8 @@
 //! A build program that stops with `exit` once the program it built has failed.
 
 use jaic::target::TargetOs;
+use test_support::lsp::project;
 use test_support::lsp::server::Setup;
-use test_support::lsp::{project, session, uri_of};
 
 /// The whole build is a module's, so only running it says which files the program has.
 const BUILDER: &str = "#import \"Basic\";
@@ -42,12 +42,10 @@ fn the_errors_of_the_program_it_built_are_reported() {
             ("main.jai", main),
         ],
     );
-    let uri = uri_of(&dir.join("main.jai"));
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
+    let doc = server.open(dir.join("main.jai").to_str().unwrap(), main);
 
-    s.open(uri.clone(), 1, main.into()).unwrap();
-
-    let found = s.diagnostics(&uri).unwrap();
+    let found = server.diagnostics(&doc);
 
     assert!(
         matches!(&found[..], [one] if one.message.contains("type mismatch")),

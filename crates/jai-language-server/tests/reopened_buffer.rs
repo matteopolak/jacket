@@ -1,27 +1,30 @@
 //! What the editor holds, and what is on disk, is what a program is checked against after
 //! files are closed, opened again or changed on disk.
-use jai_language_server::{DiagnosticSeverity, DocumentUri, Session, Stage, TextChange};
-use test_support::lsp::{project, session, uri_of};
+use std::path::Path;
 
-fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
-    s.change(
-        uri,
-        version,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: text.into(),
-        }],
-    )
-    .unwrap();
+use serde_json::json;
+use test_support::lsp::project;
+use test_support::lsp::server::{Doc, FileChange, Server, Setup};
+
+/// A server for a client that asks for diagnostics, with nothing open.
+fn start() -> Server {
+    Setup::stdlib()
+        .capabilities(json!({ "textDocument": { "diagnostic": {} } }))
+        .start()
 }
 
-/// How many errors the compile finds in `uri`.
-fn errors(s: &Session, uri: &DocumentUri) -> usize {
-    s.diagnostics_at(uri, Stage::Compile)
-        .unwrap()
+/// Opens the file at `path` with `text`.
+fn open(server: &mut Server, path: &Path, text: &str) -> Doc {
+    server.open(path.to_str().unwrap(), text)
+}
+
+/// How many errors there are in `doc`.
+#[track_caller]
+fn errors(server: &mut Server, doc: &Doc) -> usize {
+    server
+        .pull_diagnostics(doc)
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .count()
 }
 
@@ -38,20 +41,22 @@ fn a_file_closed_unsaved_and_opened_again_still_reaches_its_program() {
         "reopen-unsaved",
         &[("main.jai", MAIN), ("a.jai", A), ("b.jai", B)],
     );
-    let (um, ub) = (uri_of(&dir.join("main.jai")), uri_of(&dir.join("b.jai")));
-    let mut s = session();
+    let b = dir.join("b.jai");
+    let mut server = start();
+    let main = open(&mut server, &dir.join("main.jai"), MAIN);
 
-    s.open(um.clone(), 1, MAIN.into()).unwrap();
-    assert_eq!(errors(&s, &um), 0);
-    s.open(ub.clone(), 1, B.into()).unwrap();
-    replace(&mut s, &ub, 2, RENAMED);
-    assert_eq!(errors(&s, &um), 1);
-    s.close(&ub).unwrap();
-    assert_eq!(errors(&s, &um), 0);
-    s.open(ub.clone(), 1, B.into()).unwrap();
-    assert_eq!(errors(&s, &um), 0);
-    replace(&mut s, &ub, 2, RENAMED);
-    assert_eq!(errors(&s, &um), 1);
+    assert_eq!(errors(&mut server, &main), 0);
+    let mut doc = open(&mut server, &b, B);
+
+    server.replace(&mut doc, RENAMED);
+    assert_eq!(errors(&mut server, &main), 1);
+    server.close(doc);
+    assert_eq!(errors(&mut server, &main), 0);
+    let mut doc = open(&mut server, &b, B);
+
+    assert_eq!(errors(&mut server, &main), 0);
+    server.replace(&mut doc, RENAMED);
+    assert_eq!(errors(&mut server, &main), 1);
 }
 
 #[test]
@@ -60,19 +65,18 @@ fn a_closed_file_put_back_to_its_last_good_text_loses_the_error() {
         "revert-on-disk",
         &[("main.jai", MAIN), ("a.jai", A), ("b.jai", B)],
     );
-    let um = uri_of(&dir.join("main.jai"));
     let b = dir.join("b.jai");
-    let mut s = session();
+    let mut server = start();
+    let main = open(&mut server, &dir.join("main.jai"), MAIN);
 
-    s.open(um.clone(), 1, MAIN.into()).unwrap();
-    assert_eq!(errors(&s, &um), 0);
+    assert_eq!(errors(&mut server, &main), 0);
 
     for _ in 0..2 {
         std::fs::write(&b, RENAMED).unwrap();
-        s.saved_file_changed(&b, false);
-        assert_eq!(errors(&s, &um), 1);
+        server.file_changed(b.to_str().unwrap(), FileChange::Changed);
+        assert_eq!(errors(&mut server, &main), 1);
         std::fs::write(&b, B).unwrap();
-        s.saved_file_changed(&b, false);
-        assert_eq!(errors(&s, &um), 0);
+        server.file_changed(b.to_str().unwrap(), FileChange::Changed);
+        assert_eq!(errors(&mut server, &main), 0);
     }
 }

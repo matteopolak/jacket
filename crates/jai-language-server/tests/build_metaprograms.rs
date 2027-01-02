@@ -1,8 +1,11 @@
 //! Files a build metaprogram (`first.jai`) compiles with `compiler_create_workspace` are
 //! checked and answered like any others, with or without a message loop.
-use jai_language_server::{DiagnosticCode, DocumentUri, Session};
+use jai_language_server::{DocumentUri, Session};
+use test_support::TempDir;
+use test_support::lsp::server::{Doc, Expect::Has, Server, Setup};
 use test_support::lsp::{open_file, position, project, uri_of};
 
+/// Only for the test that counts compiles.
 fn hover_at(s: &Session, uri: &DocumentUri, text: &str, marker: &str) -> String {
     let byte = text.find(marker).unwrap();
 
@@ -13,11 +16,17 @@ fn hover_at(s: &Session, uri: &DocumentUri, text: &str, marker: &str) -> String 
         .value
 }
 
-fn check_errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
+/// A server on `folder` with `file` of it open.
+fn opened(folder: &TempDir, file: &str) -> (Server, Doc) {
+    Setup::stdlib().workspace_at(folder.path()).open_disk(file)
+}
+
+/// The messages of the type errors published for `doc`.
+fn check_errors(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| d.message)
         .collect()
 }
@@ -44,11 +53,16 @@ fn metaprogram(template: &str) -> String {
 
 fn assert_real_hover(name: &str, meta: &str) {
     let dir = project(name, &[("first.jai", meta), ("main.jai", MAIN)]);
-    let (s, uri, text) = open_file(&dir, "main.jai");
-    let hover = hover_at(&s, &uri, &text, "answer :=");
+    let (mut server, main) = opened(&dir, "main.jai");
 
-    assert!(hover.contains("answer: s64"), "{hover}");
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    server
+        .hover(&main, "answer :=")
+        .check(&[Has("answer: s64")]);
+    assert_eq!(
+        check_errors(&mut server, &main),
+        Vec::<String>::new(),
+        "{meta}"
+    );
 }
 
 #[test]
@@ -70,13 +84,11 @@ fn built_file_without_main_reports_no_missing_entry() {
             name,
             &[("first.jai", &metaprogram(template)), ("main.jai", lib)],
         );
-        let (s, uri, text) = open_file(&dir, "main.jai");
-        let errors = check_errors(&s, &uri);
+        let (mut server, main) = opened(&dir, "main.jai");
+        let errors = check_errors(&mut server, &main);
 
         assert!(errors.is_empty(), "{name}: {errors:?}");
-        let hover = hover_at(&s, &uri, &text, "value :=");
-
-        assert!(hover.contains("value: s64"), "{name}: {hover}");
+        server.hover(&main, "value :=").check(&[Has("value: s64")]);
     }
 }
 
@@ -85,8 +97,8 @@ fn built_file_without_main_reports_no_missing_entry() {
 #[test]
 fn control_without_the_metaprogram_reports_the_missing_name() {
     let dir = project("control", &[("main.jai", MAIN)]);
-    let (s, uri, _) = open_file(&dir, "main.jai");
-    let errors = check_errors(&s, &uri);
+    let (mut server, main) = opened(&dir, "main.jai");
+    let errors = check_errors(&mut server, &main);
 
     assert!(
         errors.iter().any(|e| e.contains("extra_value")),
@@ -110,10 +122,10 @@ fn file_of_a_project_module_is_checked_through_the_program_importing_it() {
             ("modules/Grid/cells.jai", "cells :: SIZE * 2;\n"),
         ],
     );
-    let (s, uri, text) = open_file(&folder, "modules/Grid/cells.jai");
+    let (mut server, cells) = opened(&folder, "modules/Grid/cells.jai");
 
-    assert!(hover_at(&s, &uri, &text, "cells ::").contains('6'));
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    server.hover(&cells, "cells ::").check(&[Has("6")]);
+    assert_eq!(check_errors(&mut server, &cells), Vec::<String>::new());
 }
 
 #[test]
@@ -167,12 +179,12 @@ fn polymorphs_nothing_calls_keep_their_compile_time_constants_after_the_release(
              main :: () { print(\"%\\n\", VALUE); }\n",
         )],
     );
-    let (s, uri, text) = open_file(&folder, "main.jai");
+    let (mut server, main) = opened(&folder, "main.jai");
 
-    assert!(hover_at(&s, &uri, &text, "VALUE ::").contains('5'));
+    server.hover(&main, "VALUE ::").check(&[Has("5")]);
     // `later` is never called: its sketch ran `helper` before the compile released it.
-    assert!(hover_at(&s, &uri, &text, "scaled :=").contains("scaled"));
-    assert!(hover_at(&s, &uri, &text, "VALUE ::").contains('5'));
+    server.hover(&main, "scaled :=").check(&[Has("scaled")]);
+    server.hover(&main, "VALUE ::").check(&[Has("5")]);
 }
 
 #[test]
@@ -185,9 +197,9 @@ fn constants_built_in_freed_compile_time_memory_still_hover() {
              NAME :: #run make();\nmain :: () { print(\"%\\n\", NAME); }\n",
         )],
     );
-    let (s, uri, text) = open_file(&folder, "main.jai");
+    let (mut server, main) = opened(&folder, "main.jai");
 
     // The string `make` allocated is freed with the compile; the constant keeps its own copy.
-    assert!(hover_at(&s, &uri, &text, "NAME ::").contains("hello"));
-    assert!(hover_at(&s, &uri, &text, "NAME);").contains("hello"));
+    server.hover(&main, "NAME ::").check(&[Has("hello")]);
+    server.hover(&main, "NAME);").check(&[Has("hello")]);
 }

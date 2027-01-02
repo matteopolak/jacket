@@ -1,6 +1,7 @@
 //! Several type-checker errors per document, and pull diagnostics.
-use jai_language_server::{DiagnosticCode, JsonSession, Limits, Session};
-use test_support::lsp::{at_nth, environment, session, uri};
+use jai_language_server::{JsonSession, Limits};
+use test_support::lsp::server::{Diagnostic, Setup};
+use test_support::lsp::{at_nth, environment, uri};
 
 const TWO_BODIES: &str = r#"#import "Basic";
 first :: () { x: int = "hello"; }
@@ -11,21 +12,35 @@ user :: (b: Broken) { b.field = 1; }
 main :: () { first(); second(); fine(); }
 "#;
 
-fn checks(s: &Session) -> Vec<(u32, String)> {
-    s.diagnostics(&uri())
-        .unwrap()
+/// The diagnostics of `text` as a program against the stdlib, in the order of their places.
+fn diagnostics(text: &str) -> Vec<Diagnostic> {
+    let (mut server, main) = Setup::stdlib().open(text);
+    let mut found = server.diagnostics(&main);
+
+    found.sort_by_key(|d| (d.range.start.line, d.range.start.character));
+    found
+}
+
+/// The line and message of each error or warning of the type checker.
+fn checks(text: &str) -> Vec<(u32, String)> {
+    diagnostics(text)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| (d.range.start.line, d.message))
+        .collect()
+}
+
+/// The line, column and message of every diagnostic.
+fn placed(text: &str) -> Vec<(u32, u32, String)> {
+    diagnostics(text)
+        .into_iter()
+        .map(|d| (d.range.start.line, d.range.start.character, d.message))
         .collect()
 }
 
 #[test]
 fn independent_errors_are_all_reported() {
-    let mut s = session();
-
-    s.open(uri(), 1, TWO_BODIES.into()).unwrap();
-    let found = checks(&s);
+    let found = checks(TWO_BODIES);
     let mut lines: Vec<u32> = found.iter().map(|(l, _)| *l).collect();
 
     lines.sort_unstable();
@@ -46,10 +61,7 @@ main :: () { helper(); }
 
 #[test]
 fn a_declaration_whose_initializer_fails_still_declares_its_name() {
-    let mut s = session();
-
-    s.open(uri(), 1, FAILED_INITIALIZER.into()).unwrap();
-    let found = checks(&s);
+    let found = checks(FAILED_INITIALIZER);
 
     assert!(
         found.iter().all(|(_, m)| !m.contains("`owner`")
@@ -74,14 +86,8 @@ main :: () { x, y := two(); }
 fn a_failed_return_leaves_the_next_one_to_report_its_own_error() {
     let both = FAILED_RETURN.replace("\"two\";\n", "\"two\";\n    return b = 2;\n");
     let alone = FAILED_RETURN.replace("return 1, b = \"two\";", "return b = 2;");
-    let found = |text: String| {
-        let mut s = session();
-
-        s.open(uri(), 1, text).unwrap();
-        checks(&s)
-    };
-    let alone = found(alone);
-    let together = found(both);
+    let alone = checks(&alone);
+    let together = checks(&both);
 
     let [(1, missing)] = &alone[..] else {
         panic!("{alone:?}");
@@ -200,66 +206,47 @@ fn clients_that_do_not_pull_get_pushed_diagnostics() {
 
 #[test]
 fn a_clean_program_has_no_check_errors() {
-    let mut s = session();
     let text = "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n";
 
-    s.open(uri(), 1, text.into()).unwrap();
-    assert_eq!(checks(&s), [] as [(u32, std::string::String); 0]);
+    assert_eq!(checks(text), [] as [(u32, String); 0]);
 }
 
 /// Declarations from an inserted `#code` value or string are visible to the statements
 /// after the `#insert`, so they are not reported as unresolved.
 #[test]
 fn inserted_declarations_resolve_in_the_inserting_scope() {
-    let mut s = session();
     let text = "#import \"Basic\";\nmain :: () {\n    a :: #code b := 2;\n    #insert a;\n    #insert \"c := b + 1; d := c;\";\n    print(\"b: % %\\n\", b, d);\n}\n";
 
-    s.open(uri(), 1, text.into()).unwrap();
-    assert!(checks(&s).is_empty(), "{:?}", checks(&s));
+    let found = checks(text);
+
+    assert!(found.is_empty(), "{text}\n{found:?}");
 }
 
 /// A print whose format string and arguments disagree is a compiler warning: it shows as a
 /// warning at the call, and no error.
 #[test]
 fn a_format_argument_count_mismatch_is_a_warning() {
-    let mut s = session();
     let text = "#import \"Basic\";\nmain :: () {\n    print(\"done\\n\", 1);\n}\n";
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let found: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
-        .collect();
+    let all = diagnostics(text);
+    let found: Vec<_> = all.iter().filter(|d| d.code == "check").collect();
 
     assert_eq!(found.len(), 1, "{found:?}");
     // The compiler's warning is the only report: the editor adds none of its own.
-    assert_eq!(s.diagnostics(&uri()).unwrap().len(), 1);
-    assert_eq!(
-        found[0].severity,
-        jai_language_server::DiagnosticSeverity::Warning
-    );
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert_eq!(found[0].severity, 2, "{found:?}");
     assert_eq!(found[0].range.start.line, 2);
     assert!(
         found[0]
             .message
-            .contains("incorrect number of arguments supplied to `print`")
+            .contains("incorrect number of arguments supplied to `print`"),
+        "{found:?}"
     );
 }
 
 #[test]
 fn a_bad_char_literal_is_reported_on_the_string_and_keeps_its_declaration() {
-    let mut s = session();
     let text = "#import \"Basic\";\nmain :: () {\n    letter := #char \"Af\";\n    print(\"%\\n\", letter);\n}\n";
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let found: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
-        .into_iter()
-        .map(|d| (d.range.start.line, d.range.start.character, d.message))
-        .collect();
+    let found = placed(text);
 
     assert_eq!(
         found,
@@ -283,20 +270,11 @@ fn a_literal_with_a_bad_value_keeps_its_declaration() {
         ),
         ("value := 0x;", 13, "expected digits after `0x`"),
     ] {
-        let mut s = session();
         let text = format!(
             "#import \"Basic\";\nmain :: () {{\n    {line}\n    print(\"%\\n\", value);\n}}\n"
         );
 
-        s.open(uri(), 1, text).unwrap();
-        let found: Vec<_> = s
-            .diagnostics(&uri())
-            .unwrap()
-            .into_iter()
-            .map(|d| (d.range.start.line, d.range.start.character, d.message))
-            .collect();
-
-        assert_eq!(found, [(2, at, message.to_string())], "{line}");
+        assert_eq!(placed(&text), [(2, at, message.to_string())], "{line}");
     }
 }
 
@@ -306,23 +284,29 @@ fn a_literal_with_a_bad_value_keeps_its_declaration() {
 #[test]
 fn the_compiler_does_not_repeat_the_parsers_errors_in_a_broken_document() {
     let text = format!("main :: () {{\n{}}}\n", "    x := 1\n".repeat(400));
-    let mut s = session();
-
-    s.open(uri(), 1, text).unwrap();
-    let found = s.diagnostics(&uri()).unwrap();
+    let found = diagnostics(&text);
     let syntax: jaic::fxhash::HashSet<_> = found
         .iter()
-        .filter(|d| matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser))
-        .map(|d| (d.range.start, d.message.clone()))
+        .filter(|d| d.code == "lexer" || d.code == "parser")
+        .map(|d| {
+            (
+                d.range.start.line,
+                d.range.start.character,
+                d.message.clone(),
+            )
+        })
         .collect();
 
     assert!(syntax.len() >= 400, "{} syntax errors", syntax.len());
 
-    for d in found.iter().filter(|d| d.code == DiagnosticCode::Check) {
-        assert!(
-            !syntax.contains(&(d.range.start, d.message.clone())),
-            "{d:?}"
+    for d in found.iter().filter(|d| d.code == "check") {
+        let place = (
+            d.range.start.line,
+            d.range.start.character,
+            d.message.clone(),
         );
+
+        assert!(!syntax.contains(&place), "{d:?}");
     }
 }
 
@@ -335,17 +319,6 @@ main :: () {
     print("%\n", find(int.[1, 2, 3], "two"));
 }
 "#;
-
-/// The diagnostics in a message: a push, or the items of a pull's report.
-fn wire_diagnostics(message: &serde_json::Value) -> Vec<serde_json::Value> {
-    let items = if message["method"] == "textDocument/publishDiagnostics" {
-        &message["params"]["diagnostics"]
-    } else {
-        &message["result"]["items"]
-    };
-
-    items.as_array().unwrap().clone()
-}
 
 /// The located note of an error is also a hint at its own place, which reads on its own and
 /// points back at the error; the error keeps the note as related information.
@@ -401,30 +374,21 @@ fn assert_note_hint(diagnostics: &[serde_json::Value]) {
 
 #[test]
 fn a_located_note_is_also_a_hint_at_its_place_when_pushed() {
-    let (mut json, _) = initialized(serde_json::json!({}));
-    let published = open(&mut json, POLYMORPH_ERROR);
-    let message = published
-        .iter()
-        .rfind(|m| m["params"]["uri"] == uri().as_str())
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(POLYMORPH_ERROR);
 
-    assert_note_hint(&wire_diagnostics(message));
+    assert_note_hint(&server.published_wire(&main));
 }
 
 #[test]
 fn a_located_note_is_also_a_hint_at_its_place_when_pulled() {
-    let (mut json, _) = initialized(serde_json::json!({
-        "textDocument": {"diagnostic": {"dynamicRegistration": false}}
-    }));
+    let (mut server, main) = Setup::stdlib()
+        .capabilities(serde_json::json!({
+            "textDocument": {"diagnostic": {"dynamicRegistration": false}}
+        }))
+        .open(POLYMORPH_ERROR);
+    let report = server.diagnostic_report(&main);
 
-    open(&mut json, POLYMORPH_ERROR);
-    let report = messages(
-        &mut json,
-        serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/diagnostic",
-            "params": {"textDocument": {"uri": uri().as_str()}}}),
-    );
-
-    assert_note_hint(&wire_diagnostics(&report[0]));
+    assert_note_hint(report["items"].as_array().unwrap());
 }
 
 #[test]
@@ -550,10 +514,9 @@ fn a_report_stored_while_a_document_is_pulled_asks_the_client_to_fetch_again() {
 fn a_struct_that_compile_time_code_described_too_early_has_no_error() {
     // The table made for the size of `Sized` reaches `Holder` through `Plain`, before `Sized` is
     // laid out.
-    let session = test_support::lsp::open(
+    let found = diagnostics(
         "#import \"Basic\";\n#import \"Compiler\";\n\ncount_types :: () -> int {\n    found := 0;\n    for get_type_table()  found += 1;\n    return found;\n}\n\nPlain :: struct {\n    later: *Holder;\n}\n\nSized :: struct {\n    data: [#run min(count_types(), 4)] u8;\n}\n\nHolder :: struct {\n    inner: Sized;\n}\n\nmain :: () {\n    plain: Plain;\n    holder: Holder;\n    print(\"% %\\n\", size_of(Holder), plain.later);\n}\n",
     );
-    let found = session.diagnostics(&test_support::lsp::uri()).unwrap();
 
     assert!(
         found.iter().all(|d| !d.message.contains("contains itself")),

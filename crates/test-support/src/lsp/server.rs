@@ -21,11 +21,13 @@ use super::settle;
 use crate::tmp::TempDir;
 
 mod answers;
+mod calls;
 mod document;
 mod more;
 mod setup;
 
 pub use answers::*;
+pub use calls::{Call, CallItem};
 pub use document::{Change, Cursor, Doc};
 pub use more::Hint;
 pub use setup::Setup;

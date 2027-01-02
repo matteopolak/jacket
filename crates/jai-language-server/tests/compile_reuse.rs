@@ -4,6 +4,7 @@ use std::sync::Arc;
 use jai_language_server::{DiagnosticSeverity, DocumentUri, Session, TextChange};
 use jaic::sema::SharedFs;
 use jaic::shared::Lock;
+use test_support::lsp::server::{Doc, Server, Setup};
 use test_support::lsp::{project, session, settle, uri_of, workspace_session};
 
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
@@ -65,20 +66,33 @@ fn typing_in_one_program_does_not_recompile_another() {
     );
 }
 
+/// The errors published for `doc` (lints left out).
+fn errors(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
+        .into_iter()
+        .filter(|d| d.severity == 1)
+        .map(|d| d.message)
+        .collect()
+}
+
 #[test]
 fn a_new_buffer_the_program_looks_for_recompiles_it() {
     let main = "#load \"gen.jai\";\nmain :: () { generated(); }\n";
     let dir = project("reuse-new-buffer", &[("main.jai", main)]);
-    let um = uri_of(&dir.join("main.jai"));
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
+    let main = server.open(dir.join("main.jai").to_str().unwrap(), main);
 
-    s.open(um.clone(), 1, main.into()).unwrap();
-    assert!(!messages(&s, &um).is_empty(), "gen.jai does not exist yet");
+    assert!(
+        !errors(&mut server, &main).is_empty(),
+        "gen.jai does not exist yet"
+    );
     // A buffer for the file the `#load` asked for, never saved: the program can load it now.
-    let gen_uri = uri_of(&dir.join("gen.jai"));
-
-    s.open(gen_uri, 1, "generated :: () {}\n".into()).unwrap();
-    assert_eq!(messages(&s, &um), Vec::<String>::new());
+    server.open(
+        dir.join("gen.jai").to_str().unwrap(),
+        "generated :: () {}\n",
+    );
+    assert_eq!(errors(&mut server, &main), Vec::<String>::new());
 }
 
 #[test]
@@ -88,15 +102,13 @@ fn a_buffer_compile_time_code_read_recompiles_the_program() {
     let main = main.replace("#DIR", &jacket_config::slashed(&dir));
 
     std::fs::write(dir.join("main.jai"), &main).unwrap();
-    let um = uri_of(&dir.join("main.jai"));
-    let ud = uri_of(&dir.join("data.txt"));
-    let mut s = session();
+    let mut server = Setup::stdlib().start();
+    let main = server.open(dir.join("main.jai").to_str().unwrap(), &main);
+    let mut data = server.open(dir.join("data.txt").to_str().unwrap(), "one");
 
-    s.open(um.clone(), 1, main.clone()).unwrap();
-    s.open(ud.clone(), 1, "one".into()).unwrap();
-    assert_eq!(messages(&s, &um), Vec::<String>::new());
-    replace(&mut s, &ud, 2, "two");
-    let after = messages(&s, &um);
+    assert_eq!(errors(&mut server, &main), Vec::<String>::new());
+    server.replace(&mut data, "two");
+    let after = errors(&mut server, &main);
 
     assert!(
         after

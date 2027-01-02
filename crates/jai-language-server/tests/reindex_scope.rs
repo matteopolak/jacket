@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use jai_language_server::{DocumentUri, Session, TextChange};
+use test_support::lsp::server::{Server, Setup};
 use test_support::lsp::{session_over, settle, uri_of};
 use test_support::tmp::TempDir;
 
@@ -230,23 +231,14 @@ fn say(
 }
 
 /// The errors `workspace/diagnostic` reports for `uri`, after the background work is done.
-fn reported_errors(json: &mut jai_language_server::JsonSession, id: u64, uri: &str) -> usize {
-    settle::background(json);
-
-    let answers = say(
-        json,
-        &serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "workspace/diagnostic",
-            "params": {"identifier": "jai", "previousResultIds": []}}),
-    );
-    let report = answers.iter().find(|m| m["id"] == id).expect("an answer");
-
-    report["result"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|item| item["uri"] == uri)
-        .flat_map(|item| item["items"].as_array().cloned().unwrap_or_default())
-        .filter(|d| d["severity"] == 1)
+fn reported_errors(server: &mut Server, uri: &str) -> usize {
+    server.background();
+    server
+        .workspace_reports()
+        .into_iter()
+        .filter(|(other, _)| other == uri)
+        .flat_map(|(_, found)| found)
+        .filter(|d| d.severity == 1)
         .count()
 }
 
@@ -255,66 +247,31 @@ fn the_workspace_report_of_a_file_follows_an_unsaved_change_to_what_it_loads() {
     const LIB: &str = "value :: () -> int {\n    return 1;\n}\n";
     const LIB_STRING: &str = "value :: () -> string {\n    return \"a\";\n}\n";
     const MAIN: &str = "#load \"lib.jai\";\n\nmain :: () {\n    n: int = value();\n}\n";
-    let project = TempDir::new("jailsp-report-follows");
+    let mut server = Setup::stdlib()
+        .capabilities(serde_json::json!({"textDocument": {"diagnostic": {}}}))
+        .project(&[
+            ("jacket.toml", "[project]\nentry = [\"main.jai\"]\n"),
+            ("lib.jai", LIB),
+            ("main.jai", MAIN),
+        ])
+        .start();
 
-    project.write_all(&[
-        ("jacket.toml", "[project]\nentry = [\"main.jai\"]\n"),
-        ("lib.jai", LIB),
-        ("main.jai", MAIN),
-    ]);
-    let (root, lib, main) = (
-        uri_of(project.path()),
-        uri_of(&project.path().join("lib.jai")),
-        uri_of(&project.path().join("main.jai")),
-    );
-    let mut json = jai_language_server::JsonSession::new(
-        jai_language_server::Limits::default(),
-        test_support::lsp::environment(),
-    );
-
-    say(
-        &mut json,
-        &serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "workspaceFolders": [{"uri": root.as_str(), "name": "w"}],
-            "capabilities": {"textDocument": {"diagnostic": {}}}}}),
-    );
-    say(
-        &mut json,
-        &serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
-    );
     // Only the open files' programs are checked.
-    say(
-        &mut json,
-        &serde_json::json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "open"}}),
-    );
+    server.set_indexing("open");
 
-    for (uri, text) in [(&lib, LIB), (&main, MAIN)] {
-        say(
-            &mut json,
-            &serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
-                "textDocument": {"uri": uri.as_str(), "languageId": "jai", "version": 1, "text": text}}}),
-        );
-    }
+    let mut lib = server.open("lib.jai", LIB);
+    let main = server.open("main.jai", MAIN);
 
-    let change = |json: &mut jai_language_server::JsonSession, version: u32, text: &str| {
-        say(
-            json,
-            &serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
-                "textDocument": {"uri": lib.as_str(), "version": version},
-                "contentChanges": [{"text": text}]}}),
-        );
-    };
-
-    assert_eq!(reported_errors(&mut json, 10, main.as_str()), 0);
-    change(&mut json, 2, LIB_STRING);
+    assert_eq!(reported_errors(&mut server, main.uri()), 0);
+    server.replace(&mut lib, LIB_STRING);
     assert_eq!(
-        reported_errors(&mut json, 11, main.as_str()),
+        reported_errors(&mut server, main.uri()),
         1,
         "the type error"
     );
-    change(&mut json, 3, LIB);
+    server.replace(&mut lib, LIB);
     assert_eq!(
-        reported_errors(&mut json, 12, main.as_str()),
+        reported_errors(&mut server, main.uri()),
         0,
         "and not any more"
     );

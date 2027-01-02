@@ -1,7 +1,8 @@
 //! Telling whether a project file is reached by any entry's program walks every entry's loads
 //! and imports. It is done once per change of what it reads, not once per file whose
 //! diagnostics are asked for. These are call counts, not timings.
-use jai_language_server::{DiagnosticCode, Session};
+use jai_language_server::Session;
+use test_support::lsp::server::Setup;
 use test_support::lsp::{open_from_disk, project, workspace_session};
 
 const FILES: usize = 12;
@@ -74,13 +75,22 @@ fn each_file_does_not_walk_the_entries_again() {
 
 #[test]
 fn a_file_no_entry_reaches_is_still_told() {
-    let (s, dir, _) = opened();
-    let stray = s
-        .diagnostics(&test_support::lsp::uri_of(&dir.join("stray.jai")))
-        .unwrap();
+    let files = files();
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(n, t)| (n.as_str(), t.as_str()))
+        .collect();
+    let mut server = Setup::stdlib().project(&borrowed).start();
+    let opened: Vec<_> = borrowed
+        .iter()
+        .filter(|(name, _)| name.ends_with(".jai"))
+        .map(|(name, _)| server.open_disk(name))
+        .collect();
+    // `stray.jai` is the last file.
+    let stray = server.diagnostics(opened.last().unwrap());
 
     assert!(
-        stray.iter().any(|d| d.code == DiagnosticCode::NotInProgram),
+        stray.iter().any(|d| d.code == "not-in-program"),
         "{stray:?}"
     );
 }

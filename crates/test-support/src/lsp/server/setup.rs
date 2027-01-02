@@ -21,6 +21,7 @@ pub struct Setup {
     options: Value,
     capabilities: Value,
     defer_compiles: bool,
+    publish_at_once: bool,
     check_library_bodies: bool,
     limits: Limits,
 }
@@ -34,6 +35,7 @@ impl Setup {
             options: json!({}),
             capabilities: json!({}),
             defer_compiles: false,
+            publish_at_once: false,
             check_library_bodies: false,
             limits: Limits::default(),
         }
@@ -82,6 +84,33 @@ impl Setup {
                 options.runtime_support = false;
                 options.stack_trace = false;
                 options.import_paths = vec![PathBuf::from(EDITOR_ROOT).join("modules")];
+                options.preload = None;
+                options
+            }),
+        })
+    }
+
+    /// [`Setup::lean`] over an in-memory file system holding `files` (absolute path, text).
+    /// `import_paths` are the module search directories. Documents are opened by absolute path.
+    #[must_use]
+    pub fn in_memory(files: &[(&str, &str)], import_paths: &[&str]) -> Self {
+        let mut fs = jaic::sema::VirtualFs::default();
+
+        for (path, text) in files {
+            fs.insert(path, text.as_bytes());
+        }
+
+        let import_paths: Vec<PathBuf> = import_paths.iter().map(PathBuf::from).collect();
+
+        Self::new(Environment {
+            services: None,
+            fs: std::sync::Arc::new(fs),
+            options: std::sync::Arc::new(move |_| {
+                let mut options = jaic::sema::Options::host();
+
+                options.runtime_support = false;
+                options.stack_trace = false;
+                options.import_paths.clone_from(&import_paths);
                 options.preload = None;
                 options
             }),
@@ -154,6 +183,14 @@ impl Setup {
         self
     }
 
+    /// Publish diagnostics after every open and change, without waiting for
+    /// [`Server::diagnostics`], so each request finds the text already checked.
+    #[must_use]
+    pub fn publish_at_once(mut self) -> Self {
+        self.publish_at_once = true;
+        self
+    }
+
     /// Starts the server and does the `initialize` handshake.
     #[must_use]
     pub fn start(self) -> Server {
@@ -164,7 +201,7 @@ impl Setup {
         let mut session = JsonSession::new(self.limits, self.environment);
 
         // Publications wait for `Server::diagnostics`, so a request compiles what it needs.
-        session.defer_publications(true);
+        session.defer_publications(!self.publish_at_once);
         session.defer_compiles(self.defer_compiles);
 
         if self.check_library_bodies {
@@ -202,6 +239,16 @@ impl Setup {
     pub fn open(self, text: &str) -> (Server, Doc) {
         let mut server = self.start();
         let doc = server.open("main.jai", text);
+
+        (server, doc)
+    }
+
+    /// Starts the server with `name` of the workspace folder open as it is on disk.
+    #[must_use]
+    #[track_caller]
+    pub fn open_disk(self, name: &str) -> (Server, Doc) {
+        let mut server = self.start();
+        let doc = server.open_disk(name);
 
         (server, doc)
     }

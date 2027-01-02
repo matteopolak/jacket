@@ -10,10 +10,10 @@ mod hover_and_completion;
 #[path = "features/quick_fixes.rs"]
 mod quick_fixes;
 
-use jai_language_server::{JsonSession, Limits, Position, Range, SemanticTokenKind, Session};
+use jai_language_server::{JsonSession, Limits, Position, Range, SemanticTokenKind};
 use serde_json::{Value, json};
 use test_support::lsp::server::{Change, Cursor, Doc, Expect::*, Server, Setup};
-use test_support::lsp::{at_nth, environment, file_uri, session, uri};
+use test_support::lsp::{at_nth, environment, session, uri};
 
 /// `InlayHintKind` on the wire.
 const TYPE_HINT: u8 = 1;
@@ -30,14 +30,6 @@ fn everything(text: &str) -> Range {
             character: 0,
         },
     }
-}
-
-fn hover(s: &Session, position: Position) -> String {
-    s.hover(&uri(), position)
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value
 }
 
 /// A server for a client that reads markdown, with `text` open.

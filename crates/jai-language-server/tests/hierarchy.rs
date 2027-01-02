@@ -1,8 +1,9 @@
 //! Call hierarchy and selection ranges.
 use std::path::PathBuf;
 
-use jai_language_server::{DocumentUri, JsonSession, Limits, Position, TextChange};
+use jai_language_server::{DocumentUri, JsonSession, Limits, TextChange};
 use serde_json::{Value, json};
+use test_support::lsp::server::{Call, Setup};
 use test_support::lsp::{at_offset, environment, open, text_in_range, uri};
 
 const PROGRAM: &str = "leaf :: (n: int) -> int {
@@ -24,10 +25,8 @@ main :: () {
 
 #[test]
 fn prepares_the_procedure_at_a_declaration_or_a_use() {
-    let s = open(PROGRAM);
-    let at_decl = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "middle ::", 2))
-        .unwrap();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let at_decl = server.prepare_calls(&main, "mi|ddle ::");
 
     assert_eq!(at_decl.len(), 1);
     assert_eq!(at_decl[0].name, "middle");
@@ -35,78 +34,59 @@ fn prepares_the_procedure_at_a_declaration_or_a_use() {
     assert_eq!(at_decl[0].selection_range.start.line, 3);
     assert_eq!(at_decl[0].range.start.line, 3);
     assert_eq!(at_decl[0].range.end.line, 7);
-    let at_use = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "middle(x)", 2))
-        .unwrap();
-
-    assert_eq!(at_use, at_decl);
+    assert_eq!(server.prepare_calls(&main, "mi|ddle(x)"), at_decl);
     // Not on a procedure.
-    assert_eq!(
-        s.prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "x := other", 0))
-            .unwrap(),
-        [] as [jai_language_server::CallHierarchyItem; 0]
-    );
+    assert_eq!(server.prepare_calls(&main, "x := other"), []);
 }
 
 #[test]
 fn lists_incoming_calls_with_their_sites() {
-    let s = open(PROGRAM);
-    let leaf = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "leaf ::", 1))
-        .unwrap();
-    let calls = s.incoming_calls(&leaf[0]).unwrap();
-    let summary: Vec<(&str, usize)> = calls
-        .iter()
-        .map(|c| (c.item.name.as_str(), c.from_ranges.len()))
-        .collect();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let leaf = server.prepare_calls(&main, "l|eaf ::");
+    let calls = server.incoming_calls(&leaf[0]);
 
-    assert_eq!(summary, [("middle", 2), ("other", 1)]);
+    assert_eq!(summary(&calls), [("middle", 2), ("other", 1)]);
     assert_eq!(calls[0].from_ranges[0].start.line, 4);
     assert_eq!(calls[0].from_ranges[1].start.line, 5);
     // `main` is called by no one.
-    let main = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "main ::", 1))
-        .unwrap();
+    let entry = server.prepare_calls(&main, "m|ain ::");
+    let callers = server.incoming_calls(&entry[0]);
 
-    assert_eq!(
-        s.incoming_calls(&main[0]).unwrap(),
-        [] as [jai_language_server::CallHierarchyCall; 0]
-    );
+    assert!(callers.is_empty(), "{callers:?}");
+}
+
+/// The other procedure of each call, and how many times it is called.
+fn summary(calls: &[Call]) -> Vec<(&str, usize)> {
+    calls
+        .iter()
+        .map(|c| (c.item.name.as_str(), c.from_ranges.len()))
+        .collect()
+}
+
+fn names(calls: &[Call]) -> Vec<&str> {
+    calls.iter().map(|c| c.item.name.as_str()).collect()
 }
 
 #[test]
 fn lists_outgoing_calls_with_their_sites() {
-    let s = open(PROGRAM);
-    let other = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "other ::", 1))
-        .unwrap();
-    let calls = s.outgoing_calls(&other[0]).unwrap();
-    let summary: Vec<(&str, usize)> = calls
-        .iter()
-        .map(|c| (c.item.name.as_str(), c.from_ranges.len()))
-        .collect();
+    let (mut server, main) = Setup::stdlib().open(PROGRAM);
+    let other = server.prepare_calls(&main, "o|ther ::");
+    let calls = server.outgoing_calls(&other[0]);
 
-    assert_eq!(summary, [("leaf", 1), ("middle", 1)]);
-    let main = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "main ::", 1))
-        .unwrap();
-    let names: Vec<_> = s
-        .outgoing_calls(&main[0])
-        .unwrap()
-        .into_iter()
-        .map(|c| c.item.name)
-        .collect();
+    assert_eq!(summary(&calls), [("leaf", 1), ("middle", 1)]);
 
-    assert_eq!(names, ["other", "middle"]);
-    // A leaf calls nothing in this file.
-    let leaf = s
-        .prepare_call_hierarchy(&uri(), at_offset(PROGRAM, "leaf ::", 1))
-        .unwrap();
+    let entry = server.prepare_calls(&main, "m|ain ::");
 
     assert_eq!(
-        s.outgoing_calls(&leaf[0]).unwrap(),
-        [] as [jai_language_server::CallHierarchyCall; 0]
+        names(&server.outgoing_calls(&entry[0])),
+        ["other", "middle"]
     );
+
+    // A leaf calls nothing in this file.
+    let leaf = server.prepare_calls(&main, "l|eaf ::");
+    let calls = server.outgoing_calls(&leaf[0]);
+
+    assert!(calls.is_empty(), "{calls:?}");
 }
 
 #[test]
@@ -115,15 +95,13 @@ fn outgoing_calls_reach_into_modules() {
 helper :: () { print(\"hi\\n\"); }
 main :: () { helper(); }
 ";
-    let s = open(text);
-    let main = s
-        .prepare_call_hierarchy(&uri(), at_offset(text, "main ::", 1))
-        .unwrap();
-    let calls = s.outgoing_calls(&main[0]).unwrap();
+    let (mut server, doc) = Setup::stdlib().open(text);
+    let main = server.prepare_calls(&doc, "m|ain ::");
+    let calls = server.outgoing_calls(&main[0]);
 
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].item.name, "helper");
-    let helper = s.outgoing_calls(&calls[0].item).unwrap();
+    let helper = server.outgoing_calls(&calls[0].item);
 
     assert_eq!(helper.len(), 1);
     assert_eq!(helper[0].item.name, "print");
@@ -137,7 +115,7 @@ main :: () { helper(); }
             .unwrap()
             .starts_with(stdlib)
     );
-    let source = s.source(&destination).expect("readable declaration");
+    let source = std::fs::read_to_string(destination.path()).expect("readable declaration");
     let range = helper[0].item.selection_range;
 
     assert_eq!(range.start.line, range.end.line);
@@ -319,80 +297,47 @@ fn outgoing_calls_omit_changed_calls_before_the_next_check() {
 
 #[test]
 fn a_check_after_an_edit_adds_and_removes_calls() {
-    let mut s = open(PROGRAM);
+    let (mut server, mut main) = Setup::stdlib().open(PROGRAM);
 
-    s.diagnostics(&uri()).unwrap();
+    server.diagnostics(&main);
 
     // One body changed, then a declaration added.
     let body = PROGRAM.replace("    y := middle(x);", "    y := leaf(x);");
     let declared = body.clone() + "late :: () { leaf(3); }\n";
 
-    for (version, text, expected) in [
-        (2, &body, vec!["middle", "other", "main"]),
-        (3, &declared, vec!["middle", "other", "main", "late"]),
+    for (text, expected) in [
+        (&body, vec!["middle", "other", "main"]),
+        (&declared, vec!["middle", "other", "main", "late"]),
     ] {
-        s.change(
-            &uri(),
-            version,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: text.clone(),
-            }],
-        )
-        .unwrap();
-        s.diagnostics(&uri()).unwrap();
+        server.replace(&mut main, text);
+        server.diagnostics(&main);
 
-        let leaf = s
-            .prepare_call_hierarchy(&uri(), at_offset(text, "leaf ::", 1))
-            .unwrap();
-        let callers: Vec<String> = s
-            .incoming_calls(&leaf[0])
-            .unwrap()
-            .into_iter()
-            .map(|c| c.item.name)
-            .collect();
+        let leaf = server.prepare_calls(&main, "l|eaf ::");
 
-        assert_eq!(callers, expected);
+        assert_eq!(names(&server.incoming_calls(&leaf[0])), expected);
 
-        let middle = s
-            .prepare_call_hierarchy(&uri(), at_offset(text, "middle ::", 1))
-            .unwrap();
+        let middle = server.prepare_calls(&main, "mi|ddle ::");
 
-        assert_eq!(s.incoming_calls(&middle[0]).unwrap().len(), 1);
+        assert_eq!(server.incoming_calls(&middle[0]).len(), 1);
     }
 }
 
 #[test]
 fn a_check_after_an_edit_finds_a_new_caller_in_another_open_file() {
-    let main = "#load \"callee.jai\";\nmain :: () { }\n";
+    let main_text = "#load \"callee.jai\";\nmain :: () { }\n";
     let callee = "leaf :: (n: int) -> int { return n; }\n";
-    let mut s = open(main);
-    let target =
-        DocumentUri::from_path(&PathBuf::from(uri().path()).with_file_name("callee.jai")).unwrap();
+    let (mut server, mut main) = Setup::stdlib().open(main_text);
+    let target = server.open("callee.jai", callee);
 
-    s.open(target.clone(), 1, callee.into()).unwrap();
-    s.diagnostics(&uri()).unwrap();
-    s.diagnostics(&target).unwrap();
-    s.change(
-        &uri(),
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: main.replace("{ }", "{ leaf(1); }"),
-        }],
-    )
-    .unwrap();
-    s.diagnostics(&uri()).unwrap();
+    server.diagnostics(&main);
+    server.diagnostics(&target);
+    server.replace(&mut main, &main_text.replace("{ }", "{ leaf(1); }"));
+    server.diagnostics(&main);
 
-    let leaf = s
-        .prepare_call_hierarchy(&target, at_offset(callee, "leaf ::", 1))
-        .unwrap();
-    let callers = s.incoming_calls(&leaf[0]).unwrap();
+    let leaf = server.prepare_calls(&target, "l|eaf ::");
+    let callers = server.incoming_calls(&leaf[0]);
 
-    assert_eq!(callers.len(), 1);
-    assert_eq!(callers[0].item.name, "main");
+    assert_eq!(names(&callers), ["main"]);
 }
 
 #[test]
@@ -403,29 +348,14 @@ outer :: () {
     inner();
 }
 ";
-    let s = open(text);
-    let leaf = s
-        .prepare_call_hierarchy(&uri(), at_offset(text, "leaf ::", 1))
-        .unwrap();
-    let callers: Vec<_> = s
-        .incoming_calls(&leaf[0])
-        .unwrap()
-        .into_iter()
-        .map(|c| c.item.name)
-        .collect();
+    let (mut server, doc) = Setup::stdlib().open(text);
+    let leaf = server.prepare_calls(&doc, "l|eaf ::");
 
-    assert_eq!(callers, ["inner"]);
-    let outer = s
-        .prepare_call_hierarchy(&uri(), at_offset(text, "outer ::", 1))
-        .unwrap();
-    let callees: Vec<_> = s
-        .outgoing_calls(&outer[0])
-        .unwrap()
-        .into_iter()
-        .map(|c| c.item.name)
-        .collect();
+    assert_eq!(names(&server.incoming_calls(&leaf[0])), ["inner"]);
 
-    assert_eq!(callees, ["inner"]);
+    let outer = server.prepare_calls(&doc, "o|uter ::");
+
+    assert_eq!(names(&server.outgoing_calls(&outer[0])), ["inner"]);
 }
 
 // The protocol
@@ -571,23 +501,22 @@ const NESTED: &str = "compute :: (a: int, b: int) -> int {
 }
 ";
 
-/// The text of each range from the innermost out.
-fn chain(text: &str, position: Position) -> Vec<String> {
-    let s = open(text);
-    let mut selection = Some(s.selection_ranges(&uri(), &[position]).unwrap().remove(0));
-    let mut out = Vec::new();
+/// The text of each selection range at `cursor`, from the innermost out.
+fn chain(text: &str, cursor: &str) -> Vec<String> {
+    let (mut server, doc) = Setup::stdlib().open(text);
+    let at = doc.position(cursor);
 
-    while let Some(sel) = selection {
-        out.push(text_in_range(text, sel.range));
-        selection = sel.parent.map(|p| *p);
-    }
-
-    out
+    server
+        .selection_chains(&doc, &[at])
+        .remove(0)
+        .into_iter()
+        .map(|range| text_in_range(text, range))
+        .collect()
 }
 
 #[test]
 fn selection_grows_from_the_token_to_the_file() {
-    let chain = chain(NESTED, at_offset(NESTED, "a, 3", 0));
+    let chain = chain(NESTED, "|a, 3");
 
     assert_eq!(chain[0], "a");
     assert_eq!(chain[1], "scale(a, 3)");
@@ -605,7 +534,7 @@ fn selection_grows_from_the_token_to_the_file() {
 
 #[test]
 fn selection_steps_through_blocks_and_the_declaration() {
-    let chain = chain(NESTED, at_offset(NESTED, "total > 10", 0));
+    let chain = chain(NESTED, "|total > 10");
 
     assert_eq!(chain[0], "total");
     assert_eq!(chain[1], "total > 10");
@@ -627,13 +556,13 @@ fn selection_steps_through_blocks_and_the_declaration() {
 
 #[test]
 fn selection_includes_parenthesized_operands_and_string_text() {
-    let chain_a = chain(NESTED, at_offset(NESTED, "a + b", 0));
+    let chain_a = chain(NESTED, "|a + b");
 
     assert_eq!(chain_a[0], "a");
     assert_eq!(chain_a[1], "a + b");
     assert!(chain_a.contains(&"(a + b) * 2".to_string()), "{chain_a:?}");
     let text = "main :: () {\n    s := \"hello world\";\n}\n";
-    let c = chain(text, at_offset(text, "world", 1));
+    let c = chain(text, "w|orld");
 
     assert!(c.contains(&"\"hello world\"".to_string()), "{c:?}");
     assert!(c.contains(&"hello world".to_string()), "{c:?}");
@@ -642,7 +571,7 @@ fn selection_includes_parenthesized_operands_and_string_text() {
 #[test]
 fn selection_works_without_a_parse() {
     let text = "main :: () {\n    x := ;\n";
-    let c = chain(text, at_offset(text, "x :=", 0));
+    let c = chain(text, "|x :=");
 
     assert_eq!(c.first().unwrap(), "x");
     assert_eq!(c.last().unwrap(), text);
@@ -650,31 +579,10 @@ fn selection_works_without_a_parse() {
 
 #[test]
 fn selection_answers_every_position() {
-    let s = open(NESTED);
-    let positions = [
-        at_offset(NESTED, "compute", 0),
-        at_offset(NESTED, "return", 7),
-    ];
-    let ranges = s.selection_ranges(&uri(), &positions).unwrap();
+    let (mut server, doc) = Setup::stdlib().open(NESTED);
+    let positions = [doc.position("|compute"), doc.position("return |total")];
+    let chains = server.selection_chains(&doc, &positions);
 
-    assert_eq!(ranges.len(), 2);
-    let mut json = JsonSession::new(Limits::default(), environment());
-
-    request(&mut json, 1, "initialize", json!({}));
-    json.handle_json(
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
-            "uri": uri().as_str(), "languageId": "jai", "version": 1, "text": NESTED}}})
-        .to_string(),
-    )
-    .unwrap();
-    let wire = request(
-        &mut json,
-        2,
-        "textDocument/selectionRange",
-        json!({"textDocument": {"uri": uri().as_str()}, "positions": positions}),
-    );
-
-    assert_eq!(wire.as_array().unwrap().len(), 2);
-    assert!(wire[0]["range"]["start"].is_object());
-    assert!(wire[0]["parent"]["range"].is_object());
+    assert_eq!(chains.len(), 2);
+    assert!(chains[0].len() > 1, "{chains:?}");
 }

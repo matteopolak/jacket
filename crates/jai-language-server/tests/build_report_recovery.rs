@@ -2,7 +2,8 @@
 //! exactly as a fresh one does: diagnostics, lints and semantic tokens, for open files and for
 //! files opened later.
 use jai_language_server::{Diagnostic, DiagnosticSeverity, DocumentUri, Session, TextChange};
-use test_support::lsp::{open_from_disk, project, uri_of, workspace_session};
+use test_support::lsp::server::{Doc, Server, Setup};
+use test_support::lsp::{open_from_disk, project, workspace_session};
 
 fn build(max: u32, report: &str) -> String {
     format!(
@@ -23,26 +24,21 @@ const MAIN: &str = "#import \"Basic\";\n#load \"other.jai\";\nhelper :: (x: int)
 const OTHER: &str =
     "#import \"Basic\";\nother :: () -> int {\n    unused := 2;\n    return 3;\n}\n";
 
-fn shown(s: &Session, uri: &DocumentUri) -> Vec<(DiagnosticSeverity, String)> {
-    s.diagnostics(uri)
-        .unwrap()
+/// Each published diagnostic's severity, as on the wire, and message.
+fn published(server: &mut Server, doc: &Doc) -> Vec<(u8, String)> {
+    server
+        .diagnostics(doc)
         .into_iter()
-        .map(|d: Diagnostic| (d.severity, d.message))
+        .map(|d| (d.severity, d.message))
         .collect()
 }
 
-fn tokens(s: &Session, uri: &DocumentUri) -> usize {
-    s.semantic_tokens(uri).unwrap().len()
+fn token_count(server: &mut Server, doc: &Doc) -> usize {
+    server.semantic_tokens(doc).len()
 }
 
-fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
-    let edit = TextChange {
-        range: None,
-        range_length: None,
-        text: text.into(),
-    };
-
-    s.change(uri, version, &[edit]).unwrap();
+fn mentions(server: &mut Server, doc: &Doc, name: &str) -> bool {
+    published(server, doc).iter().any(|(_, m)| m.contains(name))
 }
 
 fn recovers(name: &str, broken: &str) {
@@ -55,39 +51,38 @@ fn recovers(name: &str, broken: &str) {
             ("src/other.jai", OTHER),
         ],
     );
-    let mut s = workspace_session(&dir);
-    let (build_uri, _) = open_from_disk(&mut s, &dir, "build.jai");
-    let (main_uri, _) = open_from_disk(&mut s, &dir, "src/main.jai");
-    let before = (shown(&s, &main_uri), tokens(&s, &main_uri));
+    let start = || Setup::stdlib().workspace_at(dir.path()).start();
+    let mut s = start();
+    let mut build_doc = s.open_disk("build.jai");
+    let main = s.open_disk("src/main.jai");
+    let before = (published(&mut s, &main), token_count(&mut s, &main));
 
     assert!(
         before.0.iter().any(|(_, m)| m.contains("left_over")),
         "{before:?}"
     );
     assert!(before.1 > 0);
-    replace(&mut s, &build_uri, 2, broken);
-    let _ = shown(&s, &build_uri);
+    s.replace(&mut build_doc, broken);
+    let _ = published(&mut s, &build_doc);
 
-    replace(&mut s, &build_uri, 3, &good);
+    s.replace(&mut build_doc, &good);
 
-    assert_eq!(shown(&s, &main_uri), before.0, "{name}: diagnostics");
-    assert_eq!(tokens(&s, &main_uri), before.1, "{name}: tokens");
+    assert_eq!(published(&mut s, &main), before.0, "{name}: diagnostics");
+    assert_eq!(token_count(&mut s, &main), before.1, "{name}: tokens");
 
-    let other_uri = uri_of(&dir.join("src/other.jai"));
+    let other = s.open("src/other.jai", OTHER);
+    let mut fresh = start();
+    let fresh_other = fresh.open("src/other.jai", OTHER);
+    let found = published(&mut s, &other);
 
-    s.open(other_uri.clone(), 1, OTHER.into()).unwrap();
-
-    let mut fresh = workspace_session(&dir);
-
-    fresh.open(other_uri.clone(), 1, OTHER.into()).unwrap();
-    assert_eq!(shown(&s, &other_uri), shown(&fresh, &other_uri), "{name}");
-    assert!(
-        shown(&s, &other_uri)
-            .iter()
-            .any(|(_, m)| m.contains("unused"))
+    assert_eq!(found, published(&mut fresh, &fresh_other), "{name}");
+    assert!(found.iter().any(|(_, m)| m.contains("unused")));
+    assert_eq!(
+        token_count(&mut s, &other),
+        token_count(&mut fresh, &fresh_other),
+        "{name}"
     );
-    assert_eq!(tokens(&s, &other_uri), tokens(&fresh, &other_uri), "{name}");
-    assert!(tokens(&s, &other_uri) > 0);
+    assert!(token_count(&mut s, &other) > 0);
 }
 
 #[test]
@@ -136,19 +131,16 @@ fn a_body_that_names_the_built_file_is_run_again_when_edited() {
             ),
         ],
     );
-    let mut s = workspace_session(&dir);
-    let (build_uri, _) = open_from_disk(&mut s, &dir, "build.jai");
-    let (a, _) = open_from_disk(&mut s, &dir, "src/a.jai");
-    let (b, _) = open_from_disk(&mut s, &dir, "src/b.jai");
-    let mentions = |s: &Session, uri: &DocumentUri, name: &str| {
-        shown(s, uri).iter().any(|(_, m)| m.contains(name))
-    };
+    let mut s = Setup::stdlib().workspace_at(dir.path()).start();
+    let mut build_doc = s.open_disk("build.jai");
+    let a = s.open_disk("src/a.jai");
+    let b = s.open_disk("src/b.jai");
 
-    assert!(mentions(&s, &a, "only_in_a"));
-    assert!(!mentions(&s, &b, "only_in_b"));
-    replace(&mut s, &build_uri, 2, &naming("src/b.jai"));
-    assert!(mentions(&s, &b, "only_in_b"));
-    assert!(!mentions(&s, &a, "only_in_a"));
+    assert!(mentions(&mut s, &a, "only_in_a"));
+    assert!(!mentions(&mut s, &b, "only_in_b"));
+    s.replace(&mut build_doc, &naming("src/b.jai"));
+    assert!(mentions(&mut s, &b, "only_in_b"));
+    assert!(!mentions(&mut s, &a, "only_in_a"));
 }
 
 fn through_a_constant(file: &str) -> String {
@@ -175,18 +167,15 @@ fn builds_what_it_names(name: &str, text: &dyn Fn(&str) -> String) {
             ),
         ],
     );
-    let mut s = workspace_session(&dir);
-    let (build_uri, _) = open_from_disk(&mut s, &dir, "build.jai");
-    let (a, _) = open_from_disk(&mut s, &dir, "src/a.jai");
-    let (b, _) = open_from_disk(&mut s, &dir, "src/b.jai");
-    let mentions = |s: &Session, uri: &DocumentUri, name: &str| {
-        shown(s, uri).iter().any(|(_, m)| m.contains(name))
-    };
+    let mut s = Setup::stdlib().workspace_at(dir.path()).start();
+    let mut build_doc = s.open_disk("build.jai");
+    let a = s.open_disk("src/a.jai");
+    let b = s.open_disk("src/b.jai");
 
-    assert!(mentions(&s, &a, "only_in_a"));
-    replace(&mut s, &build_uri, 2, &text("src/b.jai"));
-    assert!(mentions(&s, &b, "only_in_b"), "{name}");
-    assert!(!mentions(&s, &a, "only_in_a"), "{name}");
+    assert!(mentions(&mut s, &a, "only_in_a"));
+    s.replace(&mut build_doc, &text("src/b.jai"));
+    assert!(mentions(&mut s, &b, "only_in_b"), "{name}");
+    assert!(!mentions(&mut s, &a, "only_in_a"), "{name}");
 }
 
 #[test]
@@ -197,6 +186,24 @@ fn a_constant_the_build_reads_is_run_again_when_edited() {
 #[test]
 fn a_procedure_the_build_calls_is_run_again_when_edited() {
     builds_what_it_names("names-helper", &through_a_helper);
+}
+
+fn shown(s: &Session, uri: &DocumentUri) -> Vec<(DiagnosticSeverity, String)> {
+    s.diagnostics(uri)
+        .unwrap()
+        .into_iter()
+        .map(|d: Diagnostic| (d.severity, d.message))
+        .collect()
+}
+
+fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
+    let edit = TextChange {
+        range: None,
+        range_length: None,
+        text: text.into(),
+    };
+
+    s.change(uri, version, &[edit]).unwrap();
 }
 
 /// A procedure the build program calls, pasted over with another that names a different file:

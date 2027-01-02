@@ -2,7 +2,7 @@
 //! reported to the client once.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-use test_support::lsp::{environment, utf16_len};
+use test_support::lsp::server::{Diagnostic, Doc, Server, Setup};
 
 fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
     session
@@ -13,30 +13,13 @@ fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
         .collect()
 }
 
-fn open(session: &mut JsonSession, uri: &str, version: i32, text: &str) -> Vec<Value> {
-    let method = if version == 1 {
-        "textDocument/didOpen"
-    } else {
-        "textDocument/didChange"
-    };
-    let params = if version == 1 {
-        json!({ "textDocument": { "uri": uri, "languageId": "jai", "version": 1, "text": text } })
-    } else {
-        json!({
-            "textDocument": { "uri": uri, "version": version },
-            "contentChanges": [{ "text": text }],
-        })
-    };
-    let mut out = send(
+fn open(session: &mut JsonSession, uri: &str, text: &str) -> Vec<Value> {
+    send(
         session,
-        json!({ "jsonrpc": "2.0", "method": method, "params": params }),
-    );
-
-    if version > 1 && uri.ends_with(".toml") {
-        out.extend(send(session, json!({ "jsonrpc":"2.0", "method":"textDocument/didSave", "params":{"textDocument":{"uri":uri}} })));
-    }
-
-    out
+        json!({ "jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": { "uri": uri, "languageId": "jai", "version": 1, "text": text },
+        } }),
+    )
 }
 
 #[cfg(debug_assertions)]
@@ -50,7 +33,7 @@ fn a_panic_is_an_error_response_and_the_server_keeps_working() {
     );
     let uri = "file:///resilience/main.jai";
 
-    open(&mut s, uri, 1, "answer :: 42;\nmain :: () {}\n");
+    open(&mut s, uri, "answer :: 42;\nmain :: () {}\n");
     let out = send(
         &mut s,
         json!({ "jsonrpc": "2.0", "id": 2, "method": "jai/debugPanic" }),
@@ -84,235 +67,167 @@ fn a_panic_is_an_error_response_and_the_server_keeps_working() {
     assert_eq!(out[0]["result"].as_array().unwrap().len(), 2, "{out:?}");
 }
 
-fn with_environment() -> JsonSession {
-    JsonSession::new(Limits::default(), environment())
-}
-
-fn messages(out: &[Value]) -> Vec<String> {
-    out.iter()
+fn popups(server: &mut Server) -> Vec<String> {
+    server
+        .take_messages()
+        .iter()
         .filter(|m| m["method"] == "window/showMessage")
         .map(|m| m["params"]["message"].as_str().unwrap().to_string())
         .collect()
 }
 
-/// The last publication for `uri` in `out`.
-fn published<'a>(out: &'a [Value], uri: &str) -> Option<&'a Value> {
-    out.iter()
-        .rev()
-        .find(|m| m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == uri)
+/// The diagnostics of `doc`, from `source`.
+fn from_source(server: &mut Server, doc: &Doc, source: &str) -> Vec<Diagnostic> {
+    server
+        .diagnostics(doc)
+        .into_iter()
+        .filter(|d| d.source == source)
+        .collect()
 }
 
-/// The diagnostics of the last publication for `uri`, from `source`.
-fn from_source(out: &[Value], uri: &str, source: &str) -> Vec<Value> {
-    published(out, uri)
-        .and_then(|m| m["params"]["diagnostics"].as_array())
-        .into_iter()
-        .flatten()
-        .filter(|d| d["source"] == source)
-        .cloned()
-        .collect()
+/// The last publication for `doc` among `messages`: the source and severity of each diagnostic.
+fn published(messages: &[Value], doc: &Doc) -> Option<Vec<(String, u64)>> {
+    messages
+        .iter()
+        .rev()
+        .find(|m| {
+            m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == doc.uri()
+        })
+        .map(|m| {
+            m["params"]["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| {
+                    let source = d["source"].as_str().unwrap_or_default().to_string();
+
+                    (source, d["severity"].as_u64().unwrap())
+                })
+                .collect()
+        })
 }
 
 #[test]
 fn a_broken_settings_file_is_published_and_holds_back_the_jai_diagnostics() {
-    let mut s = with_environment();
-
-    send(
-        &mut s,
-        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
-    );
-    let dir = "file:///resilience-config";
-    let (config, main) = (format!("{dir}/jacket.toml"), format!("{dir}/main.jai"));
+    let mut s = Setup::stdlib().start();
     let broken = "[lint.rules\nunused_variable = \"deny\"\n";
-    let out = open(&mut s, &config, 1, broken);
+    let mut config = s.open("jacket.toml", broken);
 
-    assert!(messages(&out).is_empty(), "{out:?}");
-    assert_eq!(from_source(&out, &config, "jacket").len(), 1, "{out:?}");
-    let out = open(&mut s, &main, 1, "main :: () {\n    x := 1;\n}\n");
+    assert_eq!(from_source(&mut s, &config, "jacket").len(), 1);
+    assert_eq!(popups(&mut s), Vec::<String>::new());
+    let main = s.open("main.jai", "main :: () {\n    x := 1;\n}\n");
 
-    assert!(messages(&out).is_empty(), "{out:?}");
-    assert!(from_source(&out, &main, "jaic").is_empty(), "{out:?}");
+    assert_eq!(from_source(&mut s, &main, "jaic"), []);
+    assert_eq!(popups(&mut s), Vec::<String>::new());
     // Fixed: the lints are back.
-    let out = open(
-        &mut s,
-        &config,
-        2,
-        "[lint.rules]\nunused_variable = \"deny\"\n",
-    );
+    s.replace(&mut config, "[lint.rules]\nunused_variable = \"deny\"\n");
+    s.save(&config);
 
-    assert!(from_source(&out, &config, "jacket").is_empty(), "{out:?}");
-    assert_eq!(from_source(&out, &main, "jaic").len(), 1, "{out:?}");
+    assert_eq!(from_source(&mut s, &config, "jacket"), []);
+    assert_eq!(from_source(&mut s, &main, "jaic").len(), 1);
     // Broken again: held back again.
-    let out = open(&mut s, &config, 3, broken);
+    s.replace(&mut config, broken);
+    s.save(&config);
 
-    assert_eq!(from_source(&out, &config, "jacket").len(), 1, "{out:?}");
-    assert!(from_source(&out, &main, "jaic").is_empty(), "{out:?}");
+    assert_eq!(from_source(&mut s, &config, "jacket").len(), 1);
+    assert_eq!(from_source(&mut s, &main, "jaic"), []);
 }
 
 #[test]
 fn a_bad_project_file_is_a_diagnostic_not_a_popup() {
-    let mut s = with_environment();
+    let mut s = Setup::stdlib().start();
+    let config = s.open("jacket.toml", "[project]\nentry = 3\n");
+    let problems = from_source(&mut s, &config, "jacket");
 
-    send(
-        &mut s,
-        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
-    );
-    let dir = "file:///resilience-project";
-    let config = format!("{dir}/jacket.toml");
-    let out = open(&mut s, &config, 1, "[project]\nentry = 3\n");
-    let problems = from_source(&out, &config, "jacket");
-
-    assert_eq!(problems.len(), 1, "{out:?}");
+    assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(
-        problems[0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("an array of strings"),
+        problems[0].message.contains("an array of strings"),
         "{problems:?}"
     );
-    let main = format!("{dir}/main.jai");
-    let text = "main :: () {\n    prin\n}\n";
-    let mut found = messages(&out);
+    let main = s.open("main.jai", "main :: () {\n    prin\n}\n");
+    let _ = s.diagnostics(&main);
+    let _ = s.completion(&main, "prin|");
+    let found = popups(&mut s);
 
-    found.extend(messages(&open(&mut s, &main, 1, text)));
-    let out = send(
-        &mut s,
-        json!({
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "textDocument/completion",
-            "params": {
-                "textDocument": { "uri": main },
-                "position": { "line": 1, "character": 8 },
-            },
-        }),
-    );
-
-    found.extend(messages(&out));
     assert!(found.is_empty(), "{found:?}");
-}
-
-fn complete(s: &mut JsonSession, uri: &str, line: u32, character: u32) -> Vec<Value> {
-    let out = send(
-        s,
-        json!({
-            "jsonrpc": "2.0",
-            "id": 9,
-            "method": "textDocument/completion",
-            "params": {
-                "textDocument": { "uri": uri },
-                "position": { "line": line, "character": character },
-            },
-        }),
-    );
-
-    // The answer, which log lines of the server may come before.
-    out.iter()
-        .find(|m| m["id"] == 9 && m.get("method").is_none())
-        .expect("an answer")["result"]["items"]
-        .as_array()
-        .unwrap()
-        .clone()
 }
 
 #[test]
 fn completion_items_replace_the_whole_word_in_utf16() {
-    let mut s = with_environment();
-
-    send(
-        &mut s,
-        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
-    );
-    let uri = "file:///resilience-edit/main.jai";
     // The emoji is two UTF-16 units; the cursor is in the middle of `render_all`.
     let text = "render_all :: () {}\nmain :: () {\n    s := \"😀\"; rend_er_all();\n}\n#imp\n";
+    let (mut s, main) = Setup::stdlib().open(text);
+    let list = s.completion(&main, "rend|_er_all");
+    let item = list.item("render_all");
 
-    open(&mut s, uri, 1, text);
-    let start = text.lines().nth(2).unwrap().find("rend_er_all").unwrap();
-    let units = |bytes: usize| utf16_len(&text.lines().nth(2).unwrap()[..bytes]);
-    let items = complete(&mut s, uri, 2, units(start + 4));
-    let item = items
-        .iter()
-        .find(|i| i["label"] == "render_all")
-        .unwrap_or_else(|| panic!("{items:?}"));
-    let edit = &item["textEdit"];
-
-    assert_eq!(edit["newText"], "render_all");
-    assert_eq!(edit["range"]["start"]["character"], units(start));
-    assert_eq!(
-        edit["range"]["end"]["character"],
-        units(start + "rend_er_all".len())
-    );
-    assert!(item.get("insertText").is_none());
+    assert_eq!(item.sent()["textEdit"]["newText"], "render_all");
+    assert_eq!(item.replace, Some(main.range("|rend_er_all|")));
+    assert!(item.sent().get("insertText").is_none());
     // A directive's range includes its `#`.
-    let items = complete(&mut s, uri, 4, 4);
-    let import = items.iter().find(|i| i["label"] == "#import").unwrap();
+    let list = s.completion(&main, "#imp|");
+    let import = list.item("#import");
 
-    assert_eq!(import["textEdit"]["range"]["start"]["character"], 0);
-    assert_eq!(import["textEdit"]["range"]["end"]["character"], 4);
+    assert_eq!(import.replace, Some(main.range("|#imp|")));
 }
 
 #[test]
 fn unfinished_config_edits_do_not_apply_or_warn_until_saved() {
-    let mut s = with_environment();
+    const MAIN: &str = "main :: () { x:=1; }\n";
+    let mut s = Setup::stdlib().start();
+    let mut config = s.open("jacket.toml", "[lint.rules]\nunused_variable=\"deny\"\n");
+    let mut main = s.open("main.jai", MAIN);
+    let _ = s.diagnostics(&main);
+    let _ = s.take_messages();
 
-    send(
-        &mut s,
-        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}),
-    );
-    let config = "file:///saved-config/jacket.toml";
-    let main = "file:///saved-config/main.jai";
+    for text in ["import-path =", "import-path = a", "import-path = ab"] {
+        s.replace(&mut config, text);
+        s.replace(&mut main, MAIN);
+        let _ = s.diagnostics(&main);
+        let out = s.take_messages();
 
-    open(
-        &mut s,
-        config,
-        1,
-        "[lint.rules]\nunused_variable=\"deny\"\n",
-    );
-    open(&mut s, main, 1, "main :: () { x:=1; }\n");
-
-    for (version, text) in [
-        (2, "import-path ="),
-        (3, "import-path = a"),
-        (4, "import-path = ab"),
-    ] {
-        let out = send(
-            &mut s,
-            json!({"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":config,"version":version},"contentChanges":[{"text":text}]}}),
-        );
-
-        assert!(messages(&out).is_empty(), "{out:?}");
-        let out = open(&mut s, main, version, "main :: () { x:=1; }\n");
-
-        assert!(messages(&out).is_empty(), "{out:?}");
         assert!(
-            out.iter().any(
-                |m| m["params"]["diagnostics"].as_array().is_some_and(|ds| ds
-                    .iter()
-                    .any(|d| d["source"] == "jaic" && d["severity"] == 1))
-            ),
+            out.iter().all(|m| m["method"] != "window/showMessage"),
             "{out:?}"
         );
+        assert!(
+            published(&out, &main).is_some_and(|ds| ds
+                .iter()
+                .any(|(source, severity)| source == "jaic" && *severity == 1)),
+            "{text}: {out:?}"
+        );
     }
-
-    let save = json!({"jsonrpc":"2.0","method":"textDocument/didSave","params":{"textDocument":{"uri":config}}});
 
     for _ in 0..2 {
-        let out = send(&mut s, save.clone());
+        s.save(&config);
+        let _ = s.diagnostics(&main);
+        let out = s.take_messages();
 
-        assert!(messages(&out).is_empty(), "{out:?}");
-        assert_eq!(from_source(&out, config, "jacket").len(), 1, "{out:?}");
-        assert!(from_source(&out, main, "jaic").is_empty(), "{out:?}");
+        assert!(
+            out.iter().all(|m| m["method"] != "window/showMessage"),
+            "{out:?}"
+        );
+        let jacket = published(&out, &config).unwrap_or_default();
+
+        assert_eq!(
+            jacket
+                .iter()
+                .filter(|(source, _)| source == "jacket")
+                .count(),
+            1,
+            "{out:?}"
+        );
+        assert!(from_source(&mut s, &main, "jaic").is_empty(), "{out:?}");
     }
 
-    let out = open(
-        &mut s,
-        config,
-        5,
-        "[lint.rules]\nunused_variable=\"allow\"\n",
-    );
+    s.replace(&mut config, "[lint.rules]\nunused_variable=\"allow\"\n");
+    s.save(&config);
+    let _ = s.diagnostics(&main);
+    let out = s.take_messages();
 
-    assert!(messages(&out).is_empty());
+    assert!(
+        out.iter().all(|m| m["method"] != "window/showMessage"),
+        "{out:?}"
+    );
     assert!(!out.iter().any(|m| {
         m["params"]["diagnostics"]
             .as_array()

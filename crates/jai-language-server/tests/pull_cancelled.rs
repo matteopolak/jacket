@@ -4,6 +4,7 @@
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::server::Setup;
 use test_support::lsp::{environment, file_uri};
 
 use crate::LOCK;
@@ -25,12 +26,8 @@ fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
         .collect()
 }
 
-fn session(with_environment: bool) -> (JsonSession, String) {
-    let mut json = if with_environment {
-        JsonSession::new(Limits::default(), environment())
-    } else {
-        JsonSession::new(Limits::default(), test_support::lsp::lean_environment())
-    };
+fn session() -> (JsonSession, String) {
+    let mut json = JsonSession::new(Limits::default(), environment());
 
     send(
         &mut json,
@@ -69,7 +66,7 @@ fn a_pull_whose_check_was_stopped_is_cancelled_with_retrigger() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
 
     reset();
-    let (mut json, uri) = session(true);
+    let (mut json, uri) = session();
 
     jaic::interrupt::arm();
     jaic::interrupt::stop_after(3);
@@ -96,11 +93,13 @@ fn a_session_without_an_environment_reports_what_it_has() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
 
     reset();
-    let (mut json, uri) = session(false);
-    let report = pull(&mut json, &uri);
+    // `Server` fails the test on an error answer.
+    let (mut server, doc) = Setup::lean()
+        .capabilities(json!({"textDocument": {"diagnostic": {}}}))
+        .open(SOURCE);
+    let report = server.diagnostic_report(&doc);
 
-    assert_eq!(report["result"]["kind"], "full", "{report}");
-    assert!(report.get("error").is_none());
+    assert_eq!(report["kind"], "full", "{report}");
 }
 
 #[test]

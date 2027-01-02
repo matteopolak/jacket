@@ -1,9 +1,9 @@
 //! "Run test" and "Debug test" lenses over `@test` procedures.
 use std::sync::Arc;
 
-use jai_language_server::{Environment, JsonSession, Limits};
+use jai_language_server::Environment;
 use jaic::sema::{Options, VirtualFs};
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::lsp::server::{Cursor, Lens, Setup};
 
 const TESTS: &str = r#"#import "Extensions/Testing";
@@ -183,43 +183,15 @@ fn a_file_without_tests_has_no_lenses() {
 
 #[test]
 fn the_setting_turns_the_lenses_off_and_asks_the_client_to_fetch_again() {
-    let mut server = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());
-    let mut send = |message: Value| -> Vec<Value> {
-        server
-            .handle_json(&message.to_string())
-            .unwrap()
-            .iter()
-            .map(|m| serde_json::from_str(m).unwrap())
-            .collect()
-    };
+    let mut server = Setup::lean()
+        .capabilities(json!({ "workspace": { "codeLens": { "refreshSupport": true } } }))
+        .start();
+    let doc = server.open("/proj/tests/a.jai", "f :: () {} @test");
 
-    send(json!({
-        "jsonrpc": "2.0", "id": 1, "method": "initialize",
-        "params": { "capabilities": { "workspace": { "codeLens": { "refreshSupport": true } } } },
-    }));
-    send(json!({
-        "jsonrpc": "2.0", "method": "textDocument/didOpen",
-        "params": { "textDocument": {
-            "uri": "file:///proj/tests/a.jai", "languageId": "jai", "version": 1,
-            "text": "f :: () {} @test",
-        } },
-    }));
-    let ask = |send: &mut dyn FnMut(Value) -> Vec<Value>, id: u64| {
-        let reply = send(json!({
-            "jsonrpc": "2.0", "id": id, "method": "textDocument/codeLens",
-            "params": { "textDocument": { "uri": "file:///proj/tests/a.jai" } },
-        }));
-        // Notices the server has for the editor follow the reply.
-        let reply = reply.iter().find(|m| m["id"] == id).expect("answered");
-
-        reply["result"].as_array().expect("a list of lenses").len()
-    };
-
-    assert_eq!(ask(&mut send, 2), 2);
-    let changed = send(json!({
-        "jsonrpc": "2.0", "method": "workspace/didChangeConfiguration",
-        "params": { "settings": { "jai": { "tests": { "codeLens": false } } } },
-    }));
+    assert_eq!(server.code_lenses(&doc).len(), 2);
+    server.take_messages();
+    server.configure(json!({ "tests": { "codeLens": false } }));
+    let changed = server.take_messages();
 
     assert!(
         changed
@@ -227,7 +199,7 @@ fn the_setting_turns_the_lenses_off_and_asks_the_client_to_fetch_again() {
             .any(|m| m["method"] == "workspace/codeLens/refresh"),
         "{changed:?}"
     );
-    assert_eq!(ask(&mut send, 3), 0);
+    assert_eq!(server.code_lenses(&doc).len(), 0);
 }
 
 const NOTES: &str = "adds :: () {} @test\nspeed :: (b: *Bench) {} @bench\nother :: () {} @slow\n";

@@ -1,7 +1,8 @@
-//! A session edited into a text answers hover and definition exactly like a fresh session opened
+//! A server edited into a text answers hover and definition exactly like a fresh one opened
 //! on that text, wherever the edit only moved the layout.
-use jai_language_server::{Position, Range, Session, Stage, TextChange};
-use test_support::lsp::{open, position, uri};
+use jai_language_server::Range;
+use test_support::lsp::position;
+use test_support::lsp::server::{Change, Doc, Edit, Server, Setup, edited_like_fresh};
 
 /// The byte offsets of the lines that get a blank line before them: every line that has code
 /// and does not follow a comment.
@@ -42,15 +43,20 @@ fn word_starts(text: &str) -> Vec<usize> {
         .collect()
 }
 
-fn answers(s: &Session, text: &str) -> Vec<String> {
+fn open(text: &str) -> (Server, Doc) {
+    Setup::stdlib().open(text)
+}
+
+fn answers(server: &mut Server, doc: &Doc) -> Vec<String> {
+    let text = doc.text();
+
     word_starts(text)
         .into_iter()
         .map(|i| {
             let at = position(text, i);
-            let hover = s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
-            let mut defs: Vec<_> = s
-                .definition(&uri(), at)
-                .unwrap()
+            let hover = server.try_hover(doc, at).map(|h| h.text);
+            let mut defs: Vec<_> = server
+                .definition(doc, at)
                 .into_iter()
                 .map(|l| format!("{}:{}", l.range.start.line, l.range.start.character))
                 .collect();
@@ -65,53 +71,59 @@ fn answers(s: &Session, text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The answers of a server that only ever saw `text`.
+fn fresh_answers(text: &str) -> Vec<String> {
+    let (mut server, doc) = open(text);
+
+    answers(&mut server, &doc)
+}
+
+/// Adds a blank line at each of the byte offsets `at`, in one change.
+fn add_blank_lines(server: &mut Server, doc: &mut Doc, at: &[usize]) {
+    let edits: Vec<Edit> = at
+        .iter()
+        .map(|&i| {
+            let place = position(doc.text(), i);
+
+            Edit {
+                range: Range {
+                    start: place,
+                    end: place,
+                },
+                text: "\n".into(),
+            }
+        })
+        .collect();
+
+    server.apply(doc, &edits);
+}
+
 /// Asks about `source`, edits it into a copy with blank lines in four requests (a request for
-/// something else after each), and returns the answers of the edited session and of a fresh one.
+/// something else after each), and returns the answers of the edited server and of a fresh one.
 fn edited_and_fresh(source: &str) -> (Vec<String>, Vec<String>) {
-    let mut edited = open(source);
-    let _ = answers(&edited, source);
+    let (mut edited, mut doc) = open(source);
+    let _ = answers(&mut edited, &doc);
     let at = blank_line_offsets(source);
-    let mut current = source.to_owned();
     let per = at.len().div_ceil(4).max(1);
     let mut chunks: Vec<&[usize]> = at.chunks(per).collect();
-    let mut version = 1;
 
     // Later lines first, so earlier offsets stay valid.
     chunks.reverse();
 
     for chunk in chunks {
-        let mut changes = Vec::new();
-
-        for &i in chunk.iter().rev() {
-            let place = position(&current, i);
-
-            current.insert(i, '\n');
-            changes.push(TextChange {
-                range: Some(Range {
-                    start: place,
-                    end: place,
-                }),
-                range_length: None,
-                text: "\n".into(),
-            });
-        }
-
-        version += 1;
-        edited.change(&uri(), version, &changes).unwrap();
-        let _ = edited.diagnostics(&uri());
-        let _ = edited.hover(&uri(), position(&current, current.len() / 2));
+        add_blank_lines(&mut edited, &mut doc, chunk);
+        let _ = edited.diagnostics(&doc);
+        let middle = position(doc.text(), doc.text().len() / 2);
+        let _ = edited.try_hover(&doc, middle);
     }
 
-    let fresh = open(&current);
-
-    (answers(&edited, &current), answers(&fresh, &current))
+    (answers(&mut edited, &doc), fresh_answers(doc.text()))
 }
 
-/// The diagnostics of `s`, as messages with their places.
-fn diagnostics_of(s: &Session) -> Vec<String> {
-    let mut all: Vec<String> = s
-        .diagnostics(&uri())
-        .unwrap()
+/// The diagnostics of `doc`, as messages with their places.
+fn diagnostics_of(server: &mut Server, doc: &Doc) -> Vec<String> {
+    let mut all: Vec<String> = server
+        .diagnostics(doc)
         .into_iter()
         .map(|d| {
             format!(
@@ -125,7 +137,14 @@ fn diagnostics_of(s: &Session) -> Vec<String> {
     all
 }
 
-/// Every hover and definition of the edited session is the fresh session's.
+/// The diagnostics of a server that only ever saw `text`.
+fn fresh_diagnostics(text: &str) -> Vec<String> {
+    let (mut server, doc) = open(text);
+
+    diagnostics_of(&mut server, &doc)
+}
+
+/// Every hover and definition of the edited server is the fresh one's.
 fn assert_same(source: &str) {
     let (edited, fresh) = edited_and_fresh(source);
     let differing: Vec<String> = edited
@@ -273,33 +292,19 @@ fn the_name_at_a_place_does_not_depend_on_the_order_it_was_recorded_in() {
 #[test]
 fn the_tags_of_a_union_stay_when_the_body_that_read_its_type_info_is_replaced() {
     let source = include_str!("../../../tests/compiler/regressions/tagged-union-constant-tags.jai");
-    let mut edited = open(source);
-    let _ = answers(&edited, source);
-    let at = source.find("    assert(s.kind == 4").unwrap();
-    let place = position(source, at);
-    let mut current = source.to_owned();
+    let (mut edited, mut doc) = open(source);
+    let _ = answers(&mut edited, &doc);
 
-    current.insert(at, '\n');
-    edited
-        .change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: place,
-                    end: place,
-                }),
-                range_length: None,
-                text: "\n".into(),
-            }],
-        )
-        .unwrap();
-    let _ = edited.diagnostics(&uri());
-
-    assert_eq!(
-        answers(&edited, &current),
-        answers(&open(&current), &current)
+    edited.change(
+        &mut doc,
+        &[Change {
+            marked: "|    assert(s.kind == 4",
+            new: "\n",
+        }],
     );
+    let _ = edited.diagnostics(&doc);
+
+    assert_eq!(answers(&mut edited, &doc), fresh_answers(doc.text()));
 }
 
 /// The entry point the library calls is `main`, whatever its parameters: that is for the lints to
@@ -316,56 +321,35 @@ heading :: (title: string) {
     print(\"%\\n\", title);
 }
 ";
-    let mut edited = open(before);
-    let _ = diagnostics_of(&edited);
-    let at = |line: u32| Position {
-        line,
-        character: 0,
-    };
+    let (mut edited, mut doc) = open(before);
+    let _ = diagnostics_of(&mut edited, &doc);
 
     // `main` is written over with a procedure that takes a parameter.
-    edited
-        .change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: at(2),
-                    end: Position {
-                        line: 4,
-                        character: 1,
-                    },
-                }),
-                range_length: None,
-                text: "main :: (title: string) {\n    print(\"%\\n\", title);\n}".into(),
-            }],
-        )
-        .unwrap();
-    let _ = diagnostics_of(&edited);
+    edited.change(
+        &mut doc,
+        &[Change {
+            marked: "|main :: () {\n    heading(\"a\");\n}|",
+            new: "main :: (title: string) {\n    print(\"%\\n\", title);\n}",
+        }],
+    );
+    let _ = diagnostics_of(&mut edited, &doc);
 
     // A copy of it is added above.
     let copy = "copy :: (title: string) {\n    print(\"%\\n\", title);\n}\n";
 
-    edited
-        .change(
-            &uri(),
-            3,
-            &[TextChange {
-                range: Some(Range {
-                    start: at(2),
-                    end: at(2),
-                }),
-                range_length: None,
-                text: copy.into(),
-            }],
-        )
-        .unwrap();
+    edited.change(
+        &mut doc,
+        &[Change {
+            marked: "|main :: (title: string)",
+            new: copy,
+        }],
+    );
 
     let text = format!(
         "#import \"Basic\";\n\n{copy}main :: (title: string) {{\n    print(\"%\\n\", title);\n}}\n\nheading :: (title: string) {{\n    print(\"%\\n\", title);\n}}\n"
     );
 
-    assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&text)));
+    assert_eq!(diagnostics_of(&mut edited, &doc), fresh_diagnostics(&text));
 }
 
 /// What a request answers does not wait on the lints: a field of an instance of a polymorphic
@@ -384,14 +368,14 @@ fn a_hover_does_not_change_when_the_lints_have_run() {
 
 main :: () {}
 ";
-    let s = open(source);
-    let at = position(source, source.find("values").unwrap() + 1);
-    let _ = s.diagnostics_at(&uri(), Stage::Compile).unwrap();
-    let before = s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
-    let _ = s.diagnostics_at(&uri(), Stage::Full).unwrap();
-    let after = s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
+    let (mut server, doc) = open(source);
+    // A hover makes the compile alone; publishing runs the lints too.
+    let cursor = doc.position("v|alues");
+    let before = server.try_hover(&doc, cursor).map(|h| h.text);
+    let _ = server.diagnostics(&doc);
+    let after = server.try_hover(&doc, cursor).map(|h| h.text);
 
-    assert_eq!(before, after);
+    assert_eq!(before, after, "{source}");
 }
 
 /// A struct made again by an edit beside the structs it holds is found by the edits of those:
@@ -577,41 +561,25 @@ fn the_arguments_of_an_import_name_the_declarations_after_blank_lines() {
     ));
 }
 
-/// The diagnostics of the edited session are the fresh session's.
+/// The diagnostics of the edited server are the fresh one's.
 fn assert_same_diagnostics(source: &str) {
-    let mut edited = open(source);
-    let _ = diagnostics_of(&edited);
+    let (mut edited, mut doc) = open(source);
+    let _ = diagnostics_of(&mut edited, &doc);
     let at = blank_line_offsets(source);
-    let mut current = source.to_owned();
     let per = at.len().div_ceil(4).max(1);
     let mut chunks: Vec<&[usize]> = at.chunks(per).collect();
-    let mut version = 1;
 
     chunks.reverse();
 
     for chunk in chunks {
-        let mut changes = Vec::new();
-
-        for &i in chunk.iter().rev() {
-            let place = position(&current, i);
-
-            current.insert(i, '\n');
-            changes.push(TextChange {
-                range: Some(Range {
-                    start: place,
-                    end: place,
-                }),
-                range_length: None,
-                text: "\n".into(),
-            });
-        }
-
-        version += 1;
-        edited.change(&uri(), version, &changes).unwrap();
-        let _ = edited.diagnostics(&uri());
+        add_blank_lines(&mut edited, &mut doc, chunk);
+        let _ = edited.diagnostics(&doc);
     }
 
-    assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&current)));
+    assert_eq!(
+        diagnostics_of(&mut edited, &doc),
+        fresh_diagnostics(doc.text())
+    );
 }
 
 /// A procedure of a call (`#procedure_of_call`) with a baked argument has the diagnostics of a
@@ -644,31 +612,21 @@ fn a_context_member_names_the_struct_after_blank_lines() {
     assert_same_diagnostics(source);
 }
 
-/// A failed default leaves no initializer behind: once an edit fixes it, the edited session has
+/// A failed default leaves no initializer behind: once an edit fixes it, the edited server has
 /// the diagnostics of a fresh one.
 #[test]
 fn a_fixed_default_of_a_struct_that_holds_its_own_type_leaves_no_diagnostic() {
     let broken = "D :: struct { kind: Type = D; n: int = missing; }\nmain :: () { d: D; e: D; }\n";
     let fixed = broken.replace("missing", "3333333");
-    let mut edited = open(broken);
+    let (mut edited, mut doc) = open(broken);
 
-    assert!(!diagnostics_of(&edited).is_empty());
-    edited
-        .change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: fixed.clone(),
-            }],
-        )
-        .unwrap();
+    assert!(!diagnostics_of(&mut edited, &doc).is_empty());
+    edited.replace(&mut doc, &fixed);
 
-    assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&fixed)));
+    assert_eq!(diagnostics_of(&mut edited, &doc), fresh_diagnostics(&fixed));
     // Only the hints about the unused variables are left.
     assert!(
-        !diagnostics_of(&edited)
+        !diagnostics_of(&mut edited, &doc)
             .iter()
             .any(|d| d.contains("missing"))
     );
@@ -807,33 +765,19 @@ fn what_one_body_computes_for_every_body_stays_when_that_body_is_edited() {
 fn a_polymorphic_struct_parameter_has_the_facts_of_the_instances_left_by_an_edit() {
     let source =
         include_str!("../../../tests/compiler/regressions/procedure-of-call-overload-aliases.jai");
-    let mut edited = open(source);
-    let _ = answers(&edited, source);
-    let at = source.find("    y: float;").unwrap();
-    let place = position(source, at);
-    let mut current = source.to_owned();
+    let (mut edited, mut doc) = open(source);
+    let _ = answers(&mut edited, &doc);
 
-    current.insert(at, '\n');
-    edited
-        .change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: place,
-                    end: place,
-                }),
-                range_length: None,
-                text: "\n".into(),
-            }],
-        )
-        .unwrap();
-    let _ = edited.diagnostics(&uri());
-
-    assert_eq!(
-        answers(&edited, &current),
-        answers(&open(&current), &current)
+    edited.change(
+        &mut doc,
+        &[Change {
+            marked: "|    y: float;",
+            new: "\n",
+        }],
     );
+    let _ = edited.diagnostics(&doc);
+
+    assert_eq!(answers(&mut edited, &doc), fresh_answers(doc.text()));
 }
 
 /// A struct literal inside `type_of` keeps its own type's answers after an edit beside it.
@@ -844,7 +788,7 @@ fn a_literal_in_type_of_has_the_same_answers_after_blank_lines() {
     ));
 }
 
-/// An operator made from a procedure of a call is answered after an edit as a fresh session
+/// An operator made from a procedure of a call is answered after an edit as a fresh server
 /// answers it.
 #[test]
 fn an_operator_made_of_a_procedure_of_a_call_has_the_same_answers_after_blank_lines() {
@@ -859,27 +803,25 @@ fn an_operator_made_of_a_procedure_of_a_call_has_the_same_answers_after_blank_li
 fn a_call_in_code_is_coloured_as_fresh_after_its_procedure_is_renamed() {
     let source = "plain :: () {}\n\n#run {\n    code := #code {\n        plain();\n    };\n}\n\nmain :: () {}\n";
     let renamed = source.replacen("plain", "other", 1);
-    let mut edited = open(source);
-    let _ = edited.semantic_tokens(&uri()).unwrap();
+    let tokens = |server: &mut Server, doc: &Doc| format!("{:?}", server.semantic_tokens(doc));
+    let (mut edited, mut doc) = open(source);
+    let _ = tokens(&mut edited, &doc);
 
-    edited
-        .change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start: position(source, 0),
-                    end: position(source, "plain".len()),
-                }),
-                range_length: None,
-                text: "other".into(),
-            }],
-        )
-        .unwrap();
+    edited.change(
+        &mut doc,
+        &[Change {
+            marked: "|plain| :: () {}",
+            new: "other",
+        }],
+    );
+    assert_eq!(doc.text(), renamed);
+
+    let (mut fresh, fresh_doc) = open(&renamed);
 
     assert_eq!(
-        format!("{:?}", edited.semantic_tokens(&uri()).unwrap()),
-        format!("{:?}", open(&renamed).semantic_tokens(&uri()).unwrap())
+        tokens(&mut edited, &doc),
+        tokens(&mut fresh, &fresh_doc),
+        "{renamed}"
     );
 }
 
@@ -897,26 +839,16 @@ fn what_the_type_of_a_declaration_is_asked_from_keeps_its_facts_after_blank_line
     }
 }
 
-/// A session opened on `source` and edited into `text` answers like one opened on it.
+/// A server opened on `source` and edited into `text` answers like one opened on it.
 fn assert_same_after(source: &str, text: &str) {
-    let mut edited = open(source);
-    let _ = answers(&edited, source);
+    // The diagnostics of the edit are published before anything is asked of it.
+    edited_like_fresh(Setup::stdlib, source, text, |server, doc| {
+        if doc.text() == text {
+            let _ = server.diagnostics(doc);
+        }
 
-    edited
-        .change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: text.into(),
-            }],
-        )
-        .unwrap();
-
-    let _ = edited.diagnostics(&uri());
-
-    assert_eq!(answers(&edited, text), answers(&open(text), text));
+        answers(server, doc)
+    });
 }
 
 /// Completing the members of a struct that opens an enum it declares does not make the enum a
@@ -924,15 +856,11 @@ fn assert_same_after(source: &str, text: &str) {
 #[test]
 fn a_hover_on_an_opened_enum_member_does_not_change_when_members_were_completed() {
     let text = "Lamp :: struct {\n    using State :: enum {\n        OFF;\n        ON;\n    }\n}\n\nmain :: () {\n    lamp: Lamp;\n    on := Lamp.ON;\n}\n";
-    let s = open(text);
-    let at = position(text, text.find("OFF").unwrap());
-    let hover = || s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
-    let before = hover();
-    let members = s
-        .completion(&uri(), position(text, text.find(".ON").unwrap() + 1))
-        .unwrap();
+    let (mut server, doc) = open(text);
+    let before = server.try_hover(&doc, "OFF;").map(|h| h.text);
+    let members = server.completion(&doc, ".|ON;");
 
-    assert!(members.items.iter().any(|item| item.label == "OFF"));
+    assert!(members.find("OFF").is_some());
     assert_eq!(before.as_deref(), Some("OFF : State : 0"));
-    assert_eq!(hover(), before);
+    assert_eq!(server.try_hover(&doc, "OFF;").map(|h| h.text), before);
 }

@@ -1,10 +1,39 @@
 //! Real generic instances across workspace programs, without editor sketches.
 use std::path::Path;
 
-use jai_language_server::{Position, TextChange};
+use jai_language_server::TextChange;
+use serde_json::{Value, json};
+use test_support::lsp::server::{Doc, Lens, Server, Setup};
 use test_support::lsp::{uri_of, virtual_session};
 
 const GENERIC: &str = "identity :: (x: $T) -> T { return x; }\nunused :: (x:$T) { identity(x); }\n";
+
+/// A server over an in-memory file system holding `files`, with `folder` as the workspace.
+fn in_memory(files: &[(&str, &str)], import_paths: &[&str], folder: Option<&str>) -> Server {
+    let mut setup = Setup::in_memory(files, import_paths);
+
+    if let Some(folder) = folder {
+        setup = setup.workspace_at(Path::new(folder));
+    }
+
+    setup.start()
+}
+
+fn command_strings(value: &Value) -> Vec<String> {
+    serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{error}: {value}"))
+}
+
+/// The instances the command of `lens` lists.
+fn polymorphs(server: &mut Server, lens: &Lens) -> Vec<String> {
+    command_strings(&server.execute(&lens.command, &json!(lens.arguments)))
+}
+
+/// The instances of the procedure declared at the start of `doc`.
+fn polymorphs_at_start(server: &mut Server, doc: &Doc) -> Vec<String> {
+    let at = json!([{ "uri": doc.uri(), "position": { "line": 0, "character": 0 } }]);
+
+    command_strings(&server.execute("jai.showPolymorphs", &at))
+}
 
 #[test]
 fn closed_workspace_callers_outside_the_library_tree_are_merged_and_cached() {
@@ -88,13 +117,11 @@ fn closed_workspace_callers_outside_the_library_tree_are_merged_and_cached() {
 #[test]
 fn sketch_instances_and_rejected_overloads_do_not_count() {
     let text = "pick :: (x:$T) -> T { return x; }\npick :: (x:u32) -> u32 { return x; }\nwrap1 :: (x:$T) {pick(x);}\nwrap2 :: (x:$T) {pick(x);}\nmain :: () {x:u32; pick(x);}";
-    let mut s = virtual_session(&[("/app/main.jai", text)], &[], None);
-    let uri = uri_of(Path::new("/app/main.jai"));
+    let mut server = in_memory(&[("/app/main.jai", text)], &[], None);
+    let main = server.open("/app/main.jai", text);
+    let lenses = server.code_lenses(&main);
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    let lenses = s.code_lenses(&uri).unwrap();
-
-    assert_eq!(lenses[0].command.title, "no polymorphs yet");
+    assert_eq!(lenses[0].title, "no polymorphs yet");
 }
 
 #[test]
@@ -118,19 +145,9 @@ fn nominal_types_with_the_same_name_are_not_deduplicated_by_display() {
         ),
         ("/shared/Lib/module.jai", GENERIC),
     ];
-    let mut s = virtual_session(&files, &["/shared"], None);
-
-    s.set_workspace_folders(vec!["/app".into()]);
-    let uri = uri_of(Path::new("/shared/Lib/module.jai"));
-
-    s.open(uri.clone(), 1, GENERIC.into()).unwrap();
-    let values = s.polymorphs(
-        &uri,
-        Position {
-            line: 0,
-            character: 0,
-        },
-    );
+    let mut server = in_memory(&files, &["/shared"], Some("/app"));
+    let lib = server.open("/shared/Lib/module.jai", GENERIC);
+    let values = polymorphs_at_start(&mut server, &lib);
 
     assert_eq!(
         values.len(),
@@ -155,54 +172,36 @@ fn baked_values_and_many_instantiations_are_not_truncated() {
         .map(|n| format!("L.baked({n});"))
         .collect::<String>();
     let main = format!("L :: #import \"Lib\"; main :: () {{{calls}}}");
-    let mut s = virtual_session(
+    let mut server = in_memory(
         &[("/app/main.jai", &main), ("/shared/Lib/module.jai", lib)],
         &["/shared"],
-        None,
+        Some("/app"),
     );
+    let doc = server.open("/shared/Lib/module.jai", lib);
+    let values = polymorphs_at_start(&mut server, &doc);
 
-    s.set_workspace_folders(vec!["/app".into()]);
-    let uri = uri_of(Path::new("/shared/Lib/module.jai"));
+    assert_eq!(values.len(), 48, "{values:?}");
+    assert!(values.contains(&"N = 47".into()), "{values:?}");
+    let title = &server.code_lenses(&doc)[0].title;
 
-    s.open(uri.clone(), 1, lib.into()).unwrap();
-    let values = s.polymorphs(
-        &uri,
-        Position {
-            line: 0,
-            character: 0,
-        },
-    );
-
-    assert_eq!(values.len(), 48);
-    assert!(values.contains(&"N = 47".into()));
-    assert!(
-        s.code_lenses(&uri).unwrap()[0]
-            .command
-            .title
-            .starts_with("48 polymorphs:")
-    );
+    assert!(title.starts_with("48 polymorphs:"), "{title}");
 }
 
 #[test]
 fn partial_analysis_is_not_reported_as_zero_known_instances() {
     let text = "id :: (x:$T)->T {return x;} main :: () { missing(); }";
-    let mut s = virtual_session(&[("/app/main.jai", text)], &[], None);
-    let uri = uri_of(Path::new("/app/main.jai"));
+    let mut server = in_memory(&[("/app/main.jai", text)], &[], None);
+    let main = server.open("/app/main.jai", text);
+    let title = &server.code_lenses(&main)[0].title;
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    assert!(
-        s.code_lenses(&uri).unwrap()[0]
-            .command
-            .title
-            .contains("analysis incomplete")
-    );
+    assert!(title.contains("analysis incomplete"), "{title}");
 }
 
 #[test]
 fn shared_nominal_types_deduplicate_across_entry_programs() {
     let lib = "Item :: struct {x:u32;} identity :: (x:$T)->T {return x;}";
     let main = "L :: #import \"Lib\"; main :: () {x:L.Item; L.identity(x);}";
-    let mut s = virtual_session(
+    let mut server = in_memory(
         &[
             ("/app/jacket.toml", "[project]\nentry=[\"a.jai\",\"b.jai\"]"),
             ("/app/a.jai", main),
@@ -210,16 +209,12 @@ fn shared_nominal_types_deduplicate_across_entry_programs() {
             ("/shared/Lib/module.jai", lib),
         ],
         &["/shared"],
-        None,
+        Some("/app"),
     );
+    let doc = server.open("/shared/Lib/module.jai", lib);
+    let lens = server.code_lenses(&doc);
 
-    s.set_workspace_folders(vec!["/app".into()]);
-    let uri = uri_of(Path::new("/shared/Lib/module.jai"));
-
-    s.open(uri.clone(), 1, lib.into()).unwrap();
-    let lens = s.code_lenses(&uri).unwrap();
-
-    assert_eq!(s.polymorphs(&uri, lens[0].range.start), ["T = Item"]);
+    assert_eq!(polymorphs(&mut server, &lens[0]), ["T = Item"]);
 }
 
 #[test]
@@ -231,16 +226,12 @@ fn stdlib_instances_include_closed_callers() {
             "#import \"Basic\"; main :: () {a:[..]u32; array_add(*a,1); b:[..]s64; array_add(*b,2);}",
         )],
     );
-    let mut s = test_support::lsp::session();
-
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
+    let mut server = Setup::stdlib().workspace_at(&dir).start();
     let path = test_support::lsp::stdlib().join("Basic/arrays.jai");
     // Find the declaration in our own stdlib, independent of its implementation file name.
     let source = std::fs::read_to_string(&path).unwrap();
-    let uri = uri_of(&path);
-
-    s.open(uri.clone(), 1, source.clone()).unwrap();
-    let lenses = s.code_lenses(&uri).unwrap();
+    let arrays = server.open(path.to_str().unwrap(), &source);
+    let lenses = server.code_lenses(&arrays);
     let declaration = source
         .find("array_add :: (array: *[..] $T, item: T)")
         .unwrap();
@@ -252,7 +243,7 @@ fn stdlib_instances_include_closed_callers() {
         .iter()
         .find(|l| l.range.start.line == line)
         .expect("array_add item overload");
-    let values = s.polymorphs(&uri, row.range.start);
+    let values = polymorphs(&mut server, row);
 
     assert!(
         values.contains(&"T = u32".into()) && values.contains(&"T = s64".into()),
@@ -312,22 +303,18 @@ fn all_child_workspaces_of_a_build_contribute() {
 fn nested_calls_preserve_parameterized_module_type_identity() {
     let lib = "#module_parameters (FLAG := true); Item :: struct {x:u32;} identity :: (x:$T)->T {return x;} wrap :: (x:$T)->T {return identity(x);}";
     let main = "A :: #import \"Lib\"; B :: #import \"Lib\"(FLAG=false); main :: () {a:A.Item; b:B.Item; A.wrap(a); B.wrap(b);}";
-    let mut s = virtual_session(
+    let mut server = in_memory(
         &[("/app/main.jai", main), ("/shared/Lib/module.jai", lib)],
         &["/shared"],
-        None,
+        Some("/app"),
     );
-
-    s.set_workspace_folders(vec!["/app".into()]);
-    let uri = uri_of(Path::new("/shared/Lib/module.jai"));
-
-    s.open(uri.clone(), 1, lib.into()).unwrap();
-    let lenses = s.code_lenses(&uri).unwrap();
+    let doc = server.open("/shared/Lib/module.jai", lib);
+    let lenses = server.code_lenses(&doc);
 
     assert_eq!(lenses.len(), 2);
 
     for lens in lenses {
-        let values = s.polymorphs(&uri, lens.range.start);
+        let values = polymorphs(&mut server, &lens);
 
         assert_eq!(
             values.len(),

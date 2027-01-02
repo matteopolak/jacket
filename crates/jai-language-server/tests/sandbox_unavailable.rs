@@ -2,8 +2,8 @@
 //! (a build runs it for real): its result is unknown, not wrong, so no error is shown and the
 //! code after it keeps its facts.
 use jaic::target::TargetOs;
+use test_support::lsp::project;
 use test_support::lsp::server::Setup;
-use test_support::lsp::{open_file, project};
 
 const SOURCE: &str = "#import \"Basic\";\n\
     #import \"POSIX\";\n\
@@ -74,9 +74,10 @@ const BUILD_CPP: &str = "#import \"Basic\";\n\
 #[test]
 fn build_cpp_at_compile_time_is_not_an_error() {
     let dir = project("sandbox-build-cpp", &[("main.jai", BUILD_CPP)]);
-    let (s, uri, _) = open_file(&dir, "main.jai");
-    let all = s.diagnostics(&uri).unwrap();
-    let messages: Vec<String> = all.iter().map(|d| d.message.clone()).collect();
+    let mut server = Setup::stdlib().workspace_at(&dir).start();
+    let main = server.open_disk("main.jai");
+    let all = server.diagnostics(&main);
+    let messages: Vec<String> = all.into_iter().map(|d| d.message).collect();
 
     assert!(
         !messages
