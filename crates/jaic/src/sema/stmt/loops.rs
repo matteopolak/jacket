@@ -1242,7 +1242,12 @@ impl Compiler {
                 .map(|caller| (caller, for_.backticks)),
             label: Some(it_name),
         });
-        let result = self.call_procs(f, loop_scope, &procs, args, CallSite::made_up(span));
+        // Recorded under the loop: typed code reads which expansion it runs.
+        let site = CallSite {
+            node: Some(for_.id),
+            span,
+        };
+        let result = self.call_procs(f, loop_scope, &procs, args, site);
 
         f.pending_for_body = None;
         result.map(|_| ())

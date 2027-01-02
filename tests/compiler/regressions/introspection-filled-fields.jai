@@ -1,6 +1,6 @@
 // Members of syntax records that say something the program wrote: `#exists`'s second argument,
-// a struct's constants, what a polymorph variable must implement and the `for_expansion` a
-// loop names.
+// a struct's constants, what a polymorph variable must implement, the `for_expansion` a loop
+// names and the call a loop over one stands for.
 // Ours: docs/spec/extensions/metaprogram-extensions.md, "Record members".
 #import "Basic";
 #import "Compiler";
@@ -67,8 +67,10 @@ check :: () {
         if header.name != "based" && header.name != "shaped" continue;
 
         type := header.arguments[0].type_inst;
+
         assert(type.must_implement != null, "% has no must_implement", header.name);
         required := cast(*Code_Ident) type.must_implement;
+
         assert(required.name == ifx header.name == "based" then "Named" else "Shape");
         assert(((type.inst_flags & .INTERFACE) != 0) == (header.name == "shaped"));
         array_add_if_unique(*required_of, header.name);
@@ -92,6 +94,23 @@ check :: () {
 
                 assert((cast(*Code_Ident) loop.want_replacement_for_expansion).name == "walk");
                 assert(begins_with(printed(it), "for :walk "), "%", printed(it));
+
+                // The call the loop stands for, and what its parameters receive.
+                call := loop.macro_expansion_procedure_call;
+
+                assert(call != null);
+                assert((cast(*Code_Procedure_Header) call.resolved_procedure_expression).name == "walk");
+                assert((cast(*Code_Ident) call.arguments_sorted[0]).name == "bag");
+                statements := call.macro_expansion_block.statements;
+                names: [3] string;
+
+                for *names it.* = (cast(*Code_Declaration) statements[it_index]).name;
+
+                assert(names[0] == "bag" && names[1] == "body" && names[2] == "flags", "%", names);
+
+                inserted := (cast(*Code_Declaration) statements[1]).expression;
+
+                assert(inserted.kind == .DIRECTIVE_CODE);
                 seen += 1;
             }
         }

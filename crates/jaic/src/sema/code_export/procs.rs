@@ -2,10 +2,10 @@
 use std::sync::Arc;
 
 use super::constants::node;
-use super::flags::{decl_flags, procedure_flags as header_flags};
+use super::flags::{decl_flags, for_flags, procedure_flags as header_flags, value_flags};
 use super::{Exporter, Typechecked};
 use crate::builtin_keys::SyntaxKey;
-use crate::records::{Field, FieldRef, Item, RecordTag, Records};
+use crate::records::{Field, FieldRef, Item, Record, RecordTag, Records};
 use crate::sema::typed::{Place, Unit};
 use crate::sema::{Compiler, ProcId, ScopeId, Span, Sym, TypeId, ast, procs};
 
@@ -53,6 +53,7 @@ impl Exporter<'_> {
         args: &[ast::Arg],
         values: &[i64],
         expansion: Option<Place>,
+        passed: &[i64],
     ) -> i64 {
         let Some((lit, written)) = self.c.as_deref().map(|c| {
             let info = c.proc(p);
@@ -84,6 +85,22 @@ impl Exporter<'_> {
             }
         }
 
+        // What a `for` loop passes has no call that spells it out, so the expansion declares
+        // it: each parameter, set to what it receives.
+        let declared = decls
+            .iter_mut()
+            .zip(passed)
+            .filter_map(|(declaration, &value)| {
+                let mut copy = self.r.get(*declaration)?.clone();
+
+                copy.set("expression", Field::Item(Item::Ref(value)));
+                *declaration = self.r.add(copy);
+                self.r
+                    .get_mut(*declaration)?
+                    .set("serial", Field::Item(Item::Int(*declaration)));
+                Some(*declaration)
+            })
+            .collect::<Vec<_>>();
         let locals = self.locals.len();
         let bound = self.code_args.len();
         let mut names = Vec::new();
@@ -149,6 +166,8 @@ impl Exporter<'_> {
 
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
 
+        self.prepend_to_block(block, &declared);
+
         if let Some(c) = self.c.as_deref_mut() {
             c.meta.export.expanding.pop();
         }
@@ -161,6 +180,80 @@ impl Exporter<'_> {
         self.locals.truncate(locals);
         self.code_args.truncate(bound);
         block
+    }
+
+    /// Puts `declarations` before the statements and members of `block`.
+    fn prepend_to_block(&mut self, block: i64, declarations: &[i64]) {
+        if declarations.is_empty() {
+            return;
+        }
+
+        for list in ["statements", "members"] {
+            let mut items: Vec<_> = declarations.iter().map(|&id| Item::Ref(id)).collect();
+
+            if let Some(FieldRef::List(written)) = self.r.field(block, list) {
+                items.extend(written.iter());
+            }
+
+            if let Some(record) = self.r.get_mut(block) {
+                record.set(list, Field::List(items));
+            }
+        }
+    }
+
+    /// The call of a `for_expansion` that the loop `f` runs, with its expansion: 0 for a loop
+    /// over an array or a range, and for one nothing checked. `iterable` and `body` are the
+    /// records of what the loop is over and of its body.
+    pub(super) fn for_expansion_call(
+        &mut self,
+        f: &ast::For,
+        iterable: i64,
+        body: i64,
+        span: Span,
+    ) -> i64 {
+        let Some((_, call)) = self.typed_call(f.id) else {
+            return 0;
+        };
+        let header = self.resolved_header(call.callee);
+        let Some(name) = self.c.as_deref().map(|c| c.proc(call.callee).name) else {
+            return 0;
+        };
+        let mut code = self.node(
+            RecordTag::CodeDirectiveCode,
+            node::DIRECTIVE_CODE,
+            f.body.span,
+        );
+
+        code.ptr("expression", body);
+        let code = self.add(code);
+        let mut flags = self.literal(span, 1);
+
+        flags
+            .int(
+                "_s64",
+                (i64::from(f.by_pointer) * for_flags::POINTER)
+                    | (i64::from(f.reverse) * for_flags::REVERSE),
+            )
+            .int("value_flags", value_flags::IS_A_NUMBER);
+        let flags = self.add(flags);
+        let passed = [iterable, code, flags];
+        let callee = self.ident(name, None, span);
+        let block =
+            self.macro_expansion_block(call.callee, header, &[], &[], call.expansion, &passed);
+        let written = passed.map(|value| {
+            let mut argument = Record::new(RecordTag::CodeArgument);
+
+            argument.ptr("expression", value);
+            self.r.add(argument)
+        });
+        let mut rec = self.node(RecordTag::CodeProcedureCall, node::PROCEDURE_CALL, span);
+
+        rec.ptr("procedure_expression", callee)
+            .ptr("resolved_procedure_expression", header)
+            .refs("arguments_unsorted", written)
+            .refs("arguments_sorted", passed)
+            .ptr("macro_expansion_block", block);
+        self.add(rec)
     }
 
     /// Notes that `records`, the declarations of a header's parameters and then of its returns,

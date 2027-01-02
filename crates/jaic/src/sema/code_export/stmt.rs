@@ -456,6 +456,11 @@ impl Exporter<'_> {
                 self.locals.truncate(locals);
                 let flags = (i64::from(f.by_pointer) * for_flags::POINTER)
                     | (i64::from(f.reverse) * for_flags::REVERSE);
+                let expansion = if self.follows("Code_For", "macro_expansion_procedure_call") {
+                    self.for_expansion_call(f, a, block, span)
+                } else {
+                    0
+                };
                 let mut rec = self.node(RecordTag::CodeFor, node::FOR, span);
 
                 rec.ptr("iteration_expression", a)
@@ -467,6 +472,7 @@ impl Exporter<'_> {
                     .ptr("want_pointer_expression", pointer)
                     .ptr("want_reverse_expression", reverse)
                     .ptr("block", block)
+                    .ptr("macro_expansion_procedure_call", expansion)
                     .int("for_flags", flags);
 
                 let replacement = self.opt_expr(f.iterator.as_ref());

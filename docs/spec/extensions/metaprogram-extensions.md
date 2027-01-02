@@ -33,6 +33,7 @@ No public source says what these hold; this is `jaic`'s choice and may change.
 - `Code_Struct.constants_block` declares the constants among the struct's members (`::`, nested types included). They are the same records as in `block`. It is null for a struct with none.
 - `Code_Type_Instantiation.must_implement` of `$T/Base` or `$T/interface Base` is the node of `Base`, and the second form sets `.INTERFACE` in `inst_flags`.
 - `Code_For.want_replacement_for_expansion` is the name, or `.` path, written as `for :name`.
+- `Code_For.macro_expansion_procedure_call` of a loop that runs a `for_expansion` is the call it stands for. Its `arguments_sorted` are what is iterated, the loop body as `#code` and the `For_Flags` value. Its `macro_expansion_block` first declares the parameters, each set to what it receives, and then holds the macro's statements. It is null for a loop over an array or a range, and in code nothing checked. Printing the loop writes it as it was written, without the expansion.
 
 ## Quotes in notes
 

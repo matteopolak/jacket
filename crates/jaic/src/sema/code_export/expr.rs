@@ -421,7 +421,7 @@ impl Exporter<'_> {
                     if self.c.as_deref().is_some_and(|c| c.proc(p).is_macro) {
                         let expansion = typed.as_ref().and_then(|(_, call)| call.expansion);
                         let block =
-                            self.macro_expansion_block(p, header, &plain, &written, expansion);
+                            self.macro_expansion_block(p, header, &plain, &written, expansion, &[]);
 
                         rec.ptr("macro_expansion_block", block);
                     }
