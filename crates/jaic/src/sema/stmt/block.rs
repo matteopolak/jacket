@@ -269,8 +269,10 @@ impl Compiler {
     /// facts of the rest.
     fn check_block_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
         let outer = self.pr.stmt_span.replace(stmt.span);
+        let mark = f.nodes.open();
         let result = self.check_stmt(f, scope, stmt);
 
+        f.nodes.close(mark, stmt.span, None);
         self.pr.stmt_span = outer;
 
         match result {

@@ -221,6 +221,7 @@ impl Compiler {
 
         self.ed.sketch_tried(expr.span);
         let target_reads = self.epochs.target_reads;
+        let mark = f.nodes.open();
         let mut result = self.check_expr_kind(f, scope, expr, expected);
         let target_made = self.epochs.target_reads != target_reads;
 
@@ -267,6 +268,7 @@ impl Compiler {
             self.note_type(f, expr.id, ty);
         }
 
+        f.nodes.close(mark, expr.span, result.as_ref().ok());
         f.lifetime_metadata_base = metadata_base;
 
         if self.ed.is_live()

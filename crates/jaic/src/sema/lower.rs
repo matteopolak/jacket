@@ -241,6 +241,8 @@ pub enum Immutable {
 /// State for lowering one procedure body (or a compile-time thunk).
 pub struct FnCtx {
     pub b: Builder,
+    /// The typed nodes of what is checked in this frame.
+    pub(in crate::sema) nodes: super::nodes::Nodes,
     /// `inline` or `no_inline` written before the call being lowered, until its instruction
     /// takes it.
     pub(in crate::sema) call_hint: ir::InlineHint,
@@ -523,6 +525,7 @@ impl FnCtx {
             call_hint: ir::InlineHint::Default,
             postponed_args: Vec::new(),
             removes: Vec::new(),
+            nodes: super::nodes::Nodes::default(),
             type_only: false,
             backtick_scope: None,
             hoisted_consts: HashSet::default(),

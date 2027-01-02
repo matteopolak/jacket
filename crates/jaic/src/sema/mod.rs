@@ -197,6 +197,7 @@ mod modules;
 mod name_caches;
 mod namespace_hints;
 mod namespaces;
+mod nodes;
 mod note_spans;
 mod opened_enums;
 pub mod options_access;
