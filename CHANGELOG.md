@@ -121,6 +121,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Tools and editors
 
+- Building jacket from source on Windows works with `just setup` and `just build`. (#130, @dillinger0x04)
 - `jailint` no longer reports a literal write after `#insert` or a macro changed the local.
 - `unpaired_lock` is quiet after a `while true` that nothing breaks out of.
 - `freestanding` counts `push_context,defer_pop` as a pushed allocator.
