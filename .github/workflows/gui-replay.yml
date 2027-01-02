@@ -85,8 +85,25 @@ jobs:
           export JAIC_NATIVE_LIBS="$libs"
           python -u tools/gui_smoke/gui_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --seed "$SEED" --app engine-editor --budget 40 --actions "$ACTIONS" \
             --dlls "$RUNNER_TEMP/mesa" --dlls "$libs" --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
+      - if: ${{ !cancelled() }}
+        name: Replay the failed run
+        # A short run per example: a visit to each part of the window frame and the window operations, then each
+        # reported widget (ui-gallery and the editors), or a grid of clicks and 40 random steps. The seed is the
+        # run number; replay a failure with the same `--seed` and `--app`.
+        env:
+          SEED: 4063
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: 200
+        run: |
+          PATH="$PATH:$(cygpath -u "$LLVM_PREFIX")/bin"
+          libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
+          export JAIC_NATIVE_LIBS="$libs"
+          python -u tools/gui_smoke/gui_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --seed "$SEED" --app engine-editor --replay tools/gui_smoke/replay-4063.jsonl --budget 40 --actions "$ACTIONS" \
+            --dlls "$RUNNER_TEMP/mesa" --dlls "$libs" --work "$RUNNER_TEMP/gui-replayed" --json "$RUNNER_TEMP/gui-replayed/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}
         with:
           name: gui-replay
-          path: ${{ runner.temp }}/gui-smoke
+          path: |
+            ${{ runner.temp }}/gui-smoke
+            ${{ runner.temp }}/gui-replayed

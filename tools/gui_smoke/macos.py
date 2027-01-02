@@ -143,7 +143,7 @@ class MacDesktop(Desktop):
         self.pressed = None  # the last press: (button, point, time)
         self.clicks = 1
         self.target = None  # the pid of the program under test
-        self.held = set()  # keys and buttons whose press was let through
+        super().__init__()
         self.sizes = {}  # window number -> the content size the program reports
         self.dock = self.dock_place()
 
@@ -214,19 +214,6 @@ class MacDesktop(Desktop):
                 found.append(f"{dict_text(entry, 'kCGWindowOwnerName')} (pid {pid}, layer {layer})")
         cf.CFRelease(info)
         return "in front of it: " + (", ".join(found) or "nothing")
-
-    def let_through(self, held, down, allowed):
-        """A press goes through when `allowed`; a release only when its press did."""
-        if down:
-            if allowed:
-                self.held.add(held)
-                return True
-            print(f"macos: not sent, the program under test would not receive it: {held}")
-            return False
-        if held in self.held:
-            self.held.discard(held)
-            return True
-        return False
 
     def windows_of(self, pid):
         return sorted((number, owner) for number, owner, layer, (_, _, width, height) in self.on_screen()

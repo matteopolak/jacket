@@ -1,0 +1,82 @@
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/SCROLL/SPLIT/SCROLL 'assets'"}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/CUSTOM 'Frame selected (F)'"}
+{"do": "tab", "widget": ""}
+{"do": "click", "widget": "main/BUTTON 'Play'"}
+{"do": "random", "widget": "", "args": {"kind": "move", "x": 0.6453066656654582, "y": 0.5262741744473203}}
+{"do": "click", "widget": "main/SPLIT/SCROLL/CUSTOM 'hierarchy'"}
+{"do": "tab", "widget": ""}
+{"do": "click", "widget": "main/SPLIT/BUTTON 'Create'"}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/LIST_ITEM 'Add Empty Entity'"}
+{"do": "random", "widget": "", "args": {"kind": "move", "x": 0.48143074830536764, "y": 0.41102424219805145}}
+{"do": "tab", "widget": ""}
+{"do": "type", "widget": "main/SPLIT/TEXT_FIELD 'Search'", "args": {"text": "café naïve über", "enter": true}}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/SCROLL/SPLIT/SCROLL 'assets'/CUSTOM 'fonts'"}
+{"do": "click", "widget": "main/BUTTON 'REDO'"}
+{"do": "random", "widget": "", "args": {"kind": "text", "text": "안녕하세요"}}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/SCROLL/SPLIT/SCROLL/LIST_ITEM 'Scene assets'"}
+{"do": "click", "widget": "main/MENU_BAR/MENU_ITEM 'Edit'"}
+{"do": "click", "widget": "main/popup/MENU/MENU_ITEM 'Play'"}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "drag", "x": 0.6919059818987479, "y": 0.43360119154435595, "x2": 0.8659506811874241, "y2": 0.029592672321220412, "button": "right"}}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/SCROLL/COMBO_BOX 'All types'"}
+{"do": "click", "widget": "main/popup/MENU/MENU_ITEM 'Scripts'"}
+{"do": "tab", "widget": ""}
+{"do": "click", "widget": "main/SPLIT/SEPARATOR"}
+{"do": "random", "widget": "", "args": {"kind": "move", "x": 1.0206891294904197, "y": 1.0385328498636948}}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/CUSTOM 'Scale (R)'"}
+{"do": "tab", "widget": ""}
+{"do": "click", "widget": "main/SPLIT/BUTTON 'EXPAND_ALL'"}
+{"do": "click", "widget": "main/MENU_BAR/MENU_ITEM 'Tools'"}
+{"do": "random", "widget": "", "args": {"kind": "move", "x": 0.2722609580998924, "y": 0.1524551708419255}}
+{"do": "tab", "widget": ""}
+{"do": "click", "widget": "main/MENU_BAR/MENU_ITEM 'Window'"}
+{"do": "click", "widget": "main/popup/MENU/MENU_ITEM 'Assets'"}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/CUSTOM 'Snap (hold Ctrl to flip)'"}
+{"do": "random", "widget": "", "args": {"kind": "text", "text": "😀🚀 𝄞 𠮷"}}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/SEPARATOR"}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/SCROLL/CHECKBOX 'anti_aliasing'"}
+{"do": "click", "widget": "main/SPLIT/SPLIT/SPLIT/CUSTOM 'Scene gizmos'"}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "move", "x": 0.13869542750741354, "y": 0.7023703043498429}}
+{"do": "click", "widget": "main/MENU_BAR/MENU_ITEM 'Component'"}
+{"do": "click", "widget": "main/MENU_BAR/MENU_ITEM 'File'"}
+{"do": "tab", "widget": ""}
+{"do": "click", "widget": "main/MENU_BAR/MENU_ITEM 'Help'"}
+{"do": "random", "widget": "", "args": {"kind": "idle", "ms": 150}}
+{"do": "click", "widget": "main/popup/MENU/MENU_ITEM 'Keyboard Shortcuts'"}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "idle", "ms": 50}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "click", "x": 0.07883015365353008, "y": 0.9769905594666882, "button": "left", "count": 1}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "key", "name": "pageup"}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "idle", "ms": 400}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "click", "x": 0.4831927838949486, "y": 0.9938073296543413, "button": "left", "count": 1}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "key", "name": "b", "modifiers": "ctrl"}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
+{"do": "random", "widget": "", "args": {"kind": "key", "name": "."}}
+{"do": "tab", "widget": ""}
+{"do": "tab", "widget": ""}
