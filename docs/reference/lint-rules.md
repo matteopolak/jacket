@@ -5444,7 +5444,7 @@ warning[platform_leak]: POSIX is not available on windows
   | ^^^^^^^^^^^^^^^^^^^^ only builds on linux and macos
   |
   = help: guard the import with an `#if OS ==` check, or list this file under `[lint.portability.platforms]`
-  = note: the `#assert` at stdlib/POSIX/module.jai:9:9 fails on windows: POSIX requires its documented native platform
+  = note: the `#assert` at stdlib/POSIX/module.jai:11:9 fails on windows: POSIX requires its documented native platform
 ```
 
 Reports code meant to build everywhere that imports a module asserting an operating system it won't be built for, such as `#assert OS == .LINUX || OS == .MACOS` in `POSIX`. Otherwise you find out only when someone builds for that system. [Portability](../tools/jailint.md#portability) says which code this covers.
