@@ -254,8 +254,8 @@ class LockTests(unittest.TestCase):
         with mock.patch.object(pre_push_clippy.dev, "run_captured", cargo), mock.patch("sys.stderr", errors):
             self.assertEqual(pre_push_clippy.lock_check({"crates/jaic-object/Cargo.toml"}), 1)
             self.assertEqual(pre_push_clippy.lock_check({"crates/jaic/src/lib.rs"}), 0)
-        self.assertEqual(errors.getvalue(), "pre-push: fuzz/Cargo.lock is out of date; run `cargo metadata "
-                         "--format-version 1 --manifest-path fuzz/Cargo.toml >/dev/null` and commit it\n")
+        self.assertEqual(errors.getvalue(), "pre-push: fuzz/Cargo.lock is out of date; run `cargo update "
+                         "--workspace --manifest-path fuzz/Cargo.toml` and commit it\n")
 
 
 class NativeProbeTests(unittest.TestCase):

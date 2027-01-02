@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs the first of python3, python and py that is a Python 3.11 or newer with the given arguments. On Windows
+# `python3` may be the Microsoft Store stub, which is on PATH and runs nothing. Exits 127 when there is none.
+for python in python3 python py; do
+    if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+        exec "$python" "$@"
+    fi
+done
+echo 'Python 3.11 or newer not found (tried python3, python and py): install it' >&2
+exit 127

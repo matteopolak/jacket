@@ -1,6 +1,6 @@
 # Developer commands. `just --list` shows them; docs/maintainers/tools/development.md explains them.
-# The logic lives in tools/dev/dev.py and tools/dev/*.sh; CI runs these recipes too, so a local run and
-# CI cannot drift apart. Needs just >= 1.58 (recipe options).
+# The logic lives in tools/dev/*.py, which run the same on Windows, macOS and Linux; CI runs these recipes
+# too, so a local run and CI cannot drift apart. Needs just >= 1.58 (recipe options).
 
 set shell := ["sh", "-cu"]
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
@@ -12,7 +12,24 @@ default_jobs := env("JAI_JOBS", "3")
 
 [private]
 default:
-    @{{ just_executable() }} --list --unsorted
+    @just --list --unsorted
+
+# Check what this machine needs, say how to install what you must install yourself, and install the rest.
+[group('setup')]
+setup:
+    {{ py }} tools/dev/dev.py setup
+
+# Build jaic and run it with ARGS in the folder you call this from.
+[group('build')]
+[no-cd]
+jaic *args:
+    {{ py }} "{{ justfile_directory() }}/tools/dev/dev.py" jaic {{ args }}
+
+# Run cargo with the variables the build needs (`just cargo test -p jaic-syntax`), in a build slot.
+[group('build')]
+[no-cd]
+cargo *args:
+    {{ py }} "{{ justfile_directory() }}/tools/dev/dev.py" cargo {{ args }}
 
 # Build jaic, jailsp, jailint and target/jaifmt, plus the native libraries and helpers a release ships (--native=false skips them).
 [group('build')]
@@ -77,10 +94,10 @@ emacs-test unit="false" jobs=default_jobs:
 [group('check')]
 [arg("jobs", long, short="j")]
 check jobs=default_jobs:
-    {{ just_executable() }} fmt --check --jobs {{ jobs }}
-    {{ just_executable() }} lint --jobs {{ jobs }}
-    {{ just_executable() }} editor
-    {{ just_executable() }} nvim-test --unit
+    just fmt --check --jobs {{ jobs }}
+    just lint --jobs {{ jobs }}
+    just editor
+    just nvim-test --unit
 
 # Run the cargo tests (a crate and a test-name filter narrow them) and the tools/ unittests.
 [group('test')]
@@ -156,11 +173,13 @@ ui-editor-smoke *args:
 
 # Local smoke test of examples/game3d: the job system, meshoptimizer, the intro clip and offscreen WebGPU frames (needs a GPU adapter, no window). Not run by CI; tools/dev/smoke-common.sh.
 [group('test')]
+[unix]
 dogfood-3d:
     sh examples/game3d/tools/smoke_game.sh
 
 # Local smoke tests of the dogfood apps in examples/game2d, examples/kvdb, examples/sitegen and examples/seek: the backend with a throwaway PostgreSQL, a load test over HTTP and HTTPS, and the game's scripted session. Not run by CI; tools/dev/smoke-common.sh.
 [group('test')]
+[unix]
 dogfood:
     WITH_GAME=1 sh examples/game2d/tools/smoke_server.sh
     sh examples/kvdb/tools/smoke.sh

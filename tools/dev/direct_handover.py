@@ -167,7 +167,7 @@ def ci_llvm(system: str) -> str:
 
 
 def build_command(system: str, arm64: bool, llvm: str, environ: dict) -> tuple[list[str], dict]:
-    """The `cargo build` of jaic and its environment. On Windows, as CI does, a static LLVM is
+    """The `cargo build` of jaic and its environment. On Windows, as CI does, jaic is
     built for the host's MSVC target with the static C runtime: the flag goes in the target's
     own RUSTFLAGS (`--target` keeps it off build scripts), or in RUSTFLAGS when that is set,
     since it overrides the target's."""
@@ -175,7 +175,7 @@ def build_command(system: str, arm64: bool, llvm: str, environ: dict) -> tuple[l
     command += LLVM_FEATURES[llvm]
     env = dict(environ)
 
-    if system == "Windows" and llvm == "static":
+    if system == "Windows":
         triple = host_triple(system, arm64)
         name = (
             "RUSTFLAGS"

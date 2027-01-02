@@ -1,12 +1,6 @@
 #!/bin/sh
-# Pre-commit hook: format and lint the staged files only. The checks live in tools/dev/dev.py
-# (`python3 tools/dev/dev.py precommit`); see docs/maintainers/tools/development.md#pre-commit-hook.
-#
-# Enable with `just hooks`. Skip once with `git commit --no-verify`.
-#
-# Environment: JAI_HOOK_SKIP="jaifmt jailint rustfmt spacing shellcheck repo locks editor" skips those checks,
-# JAI_HOOK_NO_BUILD=1 never rebuilds a stale tool, JAI_HOOK_VERBOSE=1 prints what runs.
-# JACKET_HOOKS_NO_CARGO=1 skips the steps that need cargo, for jobs with only a prebuilt toolchain.
+# Pre-commit hook: format and lint the staged files only (`tools/dev/dev.py precommit`, whose help lists the
+# variables that skip or narrow it). `just hooks` turns it on; `git commit --no-verify` skips it once.
 
 root=$(git rev-parse --show-toplevel) || exit 0
 cd "$root" || exit 0
@@ -14,8 +8,4 @@ if [ ! -f tools/dev/dev.py ]; then
     echo 'pre-commit: tools/dev/dev.py is missing, so nothing can be checked: restore it, or skip once with git commit --no-verify' >&2
     exit 1
 fi
-if ! command -v python3 >/dev/null 2>&1; then
-    echo 'pre-commit: python3 not found: install it, or skip once with git commit --no-verify' >&2
-    exit 1
-fi
-exec python3 tools/dev/dev.py precommit "$@"
+exec sh .githooks/python tools/dev/dev.py precommit "$@"

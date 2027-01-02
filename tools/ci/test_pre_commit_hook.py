@@ -45,10 +45,11 @@ class PreCommitHookTests(unittest.TestCase):
         ):
             sh(["git", "config", key, value], self.repo)
         (self.repo / ".githooks").mkdir()
-        shutil.copy(REPO / ".githooks/pre-commit", self.repo / ".githooks/pre-commit")
+        for hook in ("pre-commit", "python"):
+            shutil.copy(REPO / ".githooks" / hook, self.repo / ".githooks" / hook)
         (self.repo / "tools/dev").mkdir(parents=True)
         # What `dev.py` imports sits beside it.
-        for script in (*(p.name for p in (REPO / "tools/dev").glob("*.py")), "staged-files.sh"):
+        for script in (p.name for p in (REPO / "tools/dev").glob("*.py")):
             shutil.copy(REPO / "tools/dev" / script, self.repo / "tools/dev" / script)
         shutil.copy(REPO / "tools/repo_output.py", self.repo / "tools/repo_output.py")
         shutil.copytree(
@@ -199,7 +200,7 @@ class PreCommitHookTests(unittest.TestCase):
         self.env["PATH"] = str(bin_dir)
         result = self.commit()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("python3 not found: install it", result.stderr)
+        self.assertIn("Python 3.11 or newer not found (tried python3, python and py): install it", result.stderr)
 
     def test_only_matching_staged_files_reach_each_tool(self):
         self.tool("target/jaifmt")

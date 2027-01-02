@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Developer commands behind the Justfile: build, format, lint and test the repository.
 
+    python3 tools/dev/dev.py setup
+    python3 tools/dev/dev.py jaic [args...]
+    python3 tools/dev/dev.py cargo [args...]
     python3 tools/dev/dev.py build [--release] [--no-native] [-j N]
     python3 tools/dev/dev.py fmt  [--check] [--lang jai|rust|all] [--staged] [-j N] [paths...]
     python3 tools/dev/dev.py lint [--fix] [--lang jai|rust|all] [--os linux|windows|macos|wasm] [--staged] [-j N] [paths...]
@@ -16,7 +19,8 @@
     python3 tools/dev/dev.py test [--suite cargo|tools|all] [-p CRATE] [-j N] [filter...]
 
 The recipes in the Justfile are thin wrappers; this file holds the logic so that CI and a local
-shell run the same commands. It needs Python 3.11 or newer (it reads TOML with `tomllib`).
+shell run the same commands. It needs Python 3.11 or newer (it reads TOML with `tomllib`). The variables
+a build needs (the LLVM prefix; on Windows the target and the static C runtime) are set by `toolkit.devenv`.
 """
 from __future__ import annotations
 
@@ -29,15 +33,19 @@ import signal
 import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
+
+if sys.version_info < (3, 11):
+    sys.exit(f"tools/dev/dev.py needs Python 3.11 or newer, and this is {sys.version.split()[0]}")
+import tomllib
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import build_slot
 import check_rust_format
 import path_glob
+import staged_files
 
-from toolkit import llvm, rust as pinned_rust
+from toolkit import devenv, prereqs, rust as pinned_rust
 from toolkit.process import run as toolkit_run
 from toolkit.host import exe_name
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, jaifmt_path, stdlib_env
@@ -84,9 +92,7 @@ def tracked(files: list[str]) -> list[str]:
 
 
 def staged(lang: str) -> list[str]:
-    out = subprocess.run(["sh", str(ROOT / "tools" / "dev" / "staged-files.sh"), lang],
-                         cwd=ROOT, capture_output=True, text=True, check=True, encoding="utf-8").stdout
-    return tracked([line for line in out.splitlines() if line])
+    return tracked(staged_files.listing(lang, ROOT))
 
 
 def pick(paths: list[str], use_staged: bool) -> tuple[list[str], list[str], bool]:
@@ -155,11 +161,36 @@ def stale_jaifmt(out: Path, jaic: Path) -> bool:
     return stale(out, jaic, *JAIFMT_SOURCES) or not jaifmt_stamp(out).is_file() or built_elsewhere(out)
 
 
+CRASH_RUNTIME = ROOT / "stdlib" / "internal" / "runtime" / "crash-native"
+
+
+def build_runtime(quiet: bool = False) -> bool:
+    """On Windows every native program links the crash runtime (`platform_io_windows_crash.lib`), so it is built
+    before anything here compiles one. Nothing to do on other systems, or when it is current."""
+    if sys.platform != "win32":
+        return True
+    script = ROOT / "tools" / "stdlib" / "build_platform_io_runtime.py"
+    sources = [CRASH_RUNTIME / "runtime-windows.c", CRASH_RUNTIME / "windows-symbol-folders.h", script]
+    if not stale(CRASH_RUNTIME / "platform_io_windows_crash.lib", *sources):
+        return True
+    triple = os.environ.get("CARGO_BUILD_TARGET") or devenv.rust_host() or ""
+    cpu = "arm64" if triple.startswith("aarch64") else "x64"
+    command = [sys.executable, str(script), "--stdlib", str(ROOT / "stdlib"), "--cpu", cpu]
+    if not quiet:
+        return run(command) == 0
+    status, output = run_captured(command)
+    if status:
+        sys.stderr.write(output)
+    return status == 0
+
+
 def rebuild_jaifmt(jaic: Path, quiet: bool = False) -> bool:
     """Build target/jaifmt with `jaic` as CI does, unless it was built from this checkout after `jaic` and jaifmt's sources."""
     out = jaifmt_path()
     if not stale_jaifmt(out, jaic):
         return True
+    if not build_runtime(quiet):
+        return False
     cmd = [str(jaic), "jaifmt/main.jai", "-O2", "-exe", str(out)]
     # Use this checkout's stdlib: a jaic built from another worktree has that path built in.
     if quiet:
@@ -176,71 +207,20 @@ def rebuild_jaifmt(jaic: Path, quiet: bool = False) -> bool:
 
 def ensure_jaifmt(jobs: str) -> Path:
     """target/jaifmt, built by jaic as in CI; rebuilt when jaic or jaifmt's sources are newer."""
+    devenv.apply()  # tools/run_tests.py calls this without going through `main`
     # Inside a workspace test run (`built_jaifmt`), the run has built `jaic`, and a build for
     # `jaic-cli` alone would replace it while other tests start it.
     built = os.environ.get("JAIC_TEST_BINARIES_BUILT") and cargo_binary("jaic").is_file()
     if not built and cargo_build(["-p", "jaic-cli"], jobs):
         sys.exit("could not build jaic")
-    if not rebuild_jaifmt(cargo_binary("jaic")):
+    # A current jaifmt is not rebuilt, and the tests that call this also compile other native programs.
+    if not build_runtime() or not rebuild_jaifmt(cargo_binary("jaic")):
         sys.exit("could not build jaifmt")
     return jaifmt_path()
 
 
 DEVELOPER_TOOLS = ROOT / "stdlib" / "internal" / "developer-tools"
 HELPER_SUFFIX = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
-
-
-def llvm_help() -> str:
-    var = llvm.sys_prefix_var()
-    return (f"install LLVM {llvm.major_minor()} and point {var} at it (macOS: `brew install llvm@{llvm.major()}` then "
-            f"`export {var}=\"$(brew --prefix llvm@{llvm.major()})\"`); see docs/maintainers/tools/llvm-setup.md")
-
-
-def llvm_prefix() -> tuple[Path | None, str | None]:
-    """The LLVM that llvm-sys will build against (the llvm-sys variable, else `LLVM_PREFIX`, else llvm-config on
-    PATH), or why there is none."""
-    var, help_text = llvm.sys_prefix_var(), llvm_help()
-    configured = llvm.configured_prefix()
-    if configured:
-        config = llvm.llvm_config(configured)
-        if not config:
-            return None, f"{configured} has no bin/llvm-config ({var} or LLVM_PREFIX): {help_text}"
-    else:
-        config = llvm.llvm_config()
-        if not config:
-            return None, f"LLVM {llvm.major_minor()} not found ({var} is not set and no llvm-config is on PATH): {help_text}"
-    try:
-        version = subprocess.check_output([str(config), "--version"], text=True, encoding="utf-8").strip()
-        prefix = Path(subprocess.check_output([str(config), "--prefix"], text=True, encoding="utf-8").strip())
-    except (OSError, subprocess.CalledProcessError) as error:
-        return None, f"{config} does not run ({error}): {help_text}"
-    if not version.startswith(llvm.major_minor()):
-        return None, f"{config} is LLVM {version}, and the compiler needs {llvm.major_minor()}: {help_text}"
-    return prefix, None
-
-
-def missing_dependencies(native: bool) -> list[str]:
-    """Every tool `build` would fail on, each with how to get it, so one run names them all."""
-    problems = []
-    if not shutil.which("cargo"):
-        problems.append("cargo not found: install Rust with rustup (https://rustup.rs)")
-    prefix, llvm_problem = llvm_prefix()
-    if llvm_problem:
-        problems.append(llvm_problem)
-    if not native:
-        return problems
-    compilers = ["clang"] if sys.platform == "win32" else ["cc", "c++"]
-    absent = [f"`{tool}`" for tool in compilers if not shutil.which(tool)]
-    if absent:
-        problems.append(f"{' and '.join(absent)} not found: the native libraries need a C and C++ compiler "
-                        "(macOS: `xcode-select --install`; Debian/Ubuntu: `apt install build-essential`)")
-    clang = DEVELOPER_TOOLS / "clang-bindings"
-    if (prefix and sys.platform != "win32" and stale(clang / "developer-tools-clang", clang / "main.c")
-            and not os.environ.get("DEVELOPER_TOOLS_LLVM_PREFIX")
-            and not (prefix / "include" / "clang-c" / "Index.h").is_file()):
-        problems.append(f"{prefix} has no include/clang-c/Index.h: Bindings_Generator's helper needs an LLVM "
-                        f"with libclang (Homebrew's llvm@{llvm.major()} and apt's libclang-{llvm.major()}-dev have it)")
-    return problems
 
 
 def build_native() -> int:
@@ -265,20 +245,42 @@ def build_native() -> int:
 
 
 def cmd_build(args) -> int:
-    problems = missing_dependencies(not args.no_native)
-    if problems:
-        print("just build: missing dependencies:", file=sys.stderr)
-        for problem in problems:
-            print(f"  - {problem}", file=sys.stderr)
+    needs = prereqs.build_needs(native=not args.no_native)
+    if needs:
+        import dev_setup
+
+        dev_setup.report(needs, "just build: missing dependencies:")
         return 1
     flags = ["--release"] if args.release else []
     if cargo_build([*flags, "-p", "jaic-cli", "-p", "jai-language-server", "-p", "jailint"],
                    args.jobs):
         return 1
     jaic = cargo_binary("jaic", "release" if args.release else "debug")
-    if run([str(jaic), "jaifmt/main.jai", "-O2", "-exe", str(jaifmt_path())]):
+    if not build_runtime() or not rebuild_jaifmt(jaic):
         return 1
     return 0 if args.no_native else build_native()
+
+
+def cmd_setup(args) -> int:
+    import dev_setup  # here, so the hooks need nothing under tools/ci
+
+    return dev_setup.setup()
+
+
+def run_jaic(arguments: list[str]) -> int:
+    """Builds this checkout's jaic and runs it with `arguments` in the caller's folder."""
+    if cargo_build(["-p", "jaic-cli"], "3") or not build_runtime():
+        return 1
+    return toolkit_run([str(cargo_binary("jaic")), *arguments], cwd=Path.cwd(), check=False).returncode
+
+
+def pass_through(command: str, arguments: list[str]) -> int:
+    """`cargo` and `jaic`, whose arguments are theirs: argparse would take the ones that start with `-`."""
+    devenv.apply()
+    if command == "cargo":
+        return build_slot.run(["cargo", *arguments])
+    use_this_checkouts_stdlib()
+    return run_jaic(arguments)
 
 
 def cmd_ensure_jaifmt(args) -> int:
@@ -293,7 +295,7 @@ def cmd_docs(args) -> int:
     runtime = output_dir("wasm")
     if args.wasm and run([sys.executable, "tools/browser/build_scripting_wasm.py", "--release", "--output", str(runtime)]):
         return 1
-    if cargo_build(["--release", "-p", "jacket", "-p", "jaic-cli"], args.jobs):
+    if cargo_build(["--release", "-p", "jacket", "-p", "jaic-cli"], args.jobs) or not build_runtime():
         return 1
     # The site's Spec section reads the pages this writes (`[doc.spec]` in jacket.toml).
     if run([sys.executable, "tools/spec/build.py", "--out", "target/spec"]):
@@ -354,7 +356,7 @@ def cmd_run_example(args) -> int:
     if entry is None:
         print(f"just run-example: no example named {name!r}; `just run-example` lists them", file=sys.stderr)
         return 1
-    if cargo_build(["--release", "-p", "jaic-cli"], args.jobs):
+    if cargo_build(["--release", "-p", "jaic-cli"], args.jobs) or not build_runtime():
         return 1
     exe = output_dir("examples", exe_name(name.replace("/", "-")))
     exe.parent.mkdir(parents=True, exist_ok=True)
@@ -502,13 +504,14 @@ def cmd_nvim(args) -> int:
     nvim = shutil.which("nvim")
     if nvim is None:
         print("nvim not found: the Neovim plugin tests need nvim 0.11 or newer. Install it "
-              "(`brew install neovim`, or the release `nvim` in .github/pins.json) and put it on PATH.", file=sys.stderr)
+              "(`winget install -e --id Neovim.Neovim`, `brew install neovim`, or the release `nvim` in "
+              ".github/pins.json) and put it on PATH.", file=sys.stderr)
         return 1
     banner = subprocess.run([nvim, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     found = re.match(r"NVIM v(\d+)\.(\d+)", banner[0]) if banner else None
     if found is None or (int(found.group(1)), int(found.group(2))) < (0, 11):
         print(f"{banner[0] if banner else 'nvim'} is not nvim 0.11 or newer, which the Neovim plugin tests need. "
-              "Install a newer one (`brew install neovim`, or the release `nvim` in .github/pins.json).", file=sys.stderr)
+              "Install a newer one (the release `nvim` in .github/pins.json).", file=sys.stderr)
         return 1
     env = {k: v for k, v in os.environ.items() if k != "JAILSP"}
     if "MINI_TEST_DIR" not in env:
@@ -531,7 +534,8 @@ def cmd_emacs(args) -> int:
     emacs = shutil.which("emacs")
     if emacs is None:
         print("emacs not found: the Emacs package tests need Emacs 29 or newer. Install it "
-              "(`brew install --cask emacs-app`, or `apt install emacs-nox`) and put it on PATH.", file=sys.stderr)
+              "(`winget install -e --id GNU.Emacs`, `brew install --cask emacs-app`, or `apt install emacs-nox`) "
+              "and put it on PATH.", file=sys.stderr)
         return 1
     version = subprocess.run([emacs, "--batch", "--eval", "(princ emacs-version)"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     found = re.match(r"(\d+)\.(\d+)", version)
@@ -594,7 +598,7 @@ def cmd_vscode_try(args) -> int:
     if cargo_build([*([] if args.debug else ["--release"]), "-p", "jacket", "-p", "jaic-cli", "-p", "jai-language-server", "-p", "jailint"],
                    args.jobs):
         return 1
-    bin_dir = TARGET / profile
+    bin_dir = TARGET / os.environ.get("CARGO_BUILD_TARGET", "") / profile
     jaifmt = jaifmt_path()
     if not rebuild_jaifmt(bin_dir / ("jaic" + EXE)):
         return 1
@@ -628,7 +632,7 @@ def cmd_test(args) -> int:
     if args.suite in ("cargo", "all"):
         scope = ["-p", args.crate] if args.crate else ["--workspace"]
         if shutil.which("cargo-nextest") is None:
-            print("cargo-nextest not found: `brew install cargo-nextest` or `cargo install --locked cargo-nextest`", file=sys.stderr)
+            print("cargo-nextest not found: run `just setup`", file=sys.stderr)
             return 1
         # The LSP formatting tests run the real formatter, including on shards that never run
         # the separate Jai format check. Build this checkout's copy before nextest starts.
@@ -1063,7 +1067,7 @@ def stale_locks() -> list[str]:
 
 
 def lock_fix(manifest: str) -> str:
-    return f"cargo metadata --format-version 1 --manifest-path {manifest} >/dev/null"
+    return f"cargo update --workspace --manifest-path {manifest}"
 
 
 def check_locks(hook: Hook) -> None:
@@ -1162,11 +1166,18 @@ def use_this_checkouts_stdlib() -> None:
     os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
 
 
+# The commands that run cargo or a program it built.
+NEEDS_BUILD_ENV = {"build", "ensure-jaifmt", "docs", "run-example", "fmt", "lint", "test", "nvim", "emacs", "vscode-try",
+                   "precommit", "repo-checks"}
+
+
 def main() -> int:
+    if sys.argv[1:2] in (["cargo"], ["jaic"]):
+        return pass_through(sys.argv[1], sys.argv[2:])
     use_this_checkouts_stdlib()
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("build", cmd_build), ("ensure-jaifmt", cmd_ensure_jaifmt), ("docs", cmd_docs), ("run-example", cmd_run_example), ("fmt", cmd_fmt), ("lint", cmd_lint), ("editor", cmd_editor), ("site-assets", cmd_site_assets), ("tools-scripts", cmd_tools_scripts),
+    for name, fn in (("setup", cmd_setup), ("build", cmd_build), ("ensure-jaifmt", cmd_ensure_jaifmt), ("docs", cmd_docs), ("run-example", cmd_run_example), ("fmt", cmd_fmt), ("lint", cmd_lint), ("editor", cmd_editor), ("site-assets", cmd_site_assets), ("tools-scripts", cmd_tools_scripts),
                      ("nvim", cmd_nvim), ("emacs", cmd_emacs), ("vscode-try", cmd_vscode_try), ("test", cmd_test),
                      ("repo-checks", cmd_repo_checks), ("precommit", cmd_precommit), ("hooks", cmd_hooks)):
         p = sub.add_parser(name)
@@ -1210,6 +1221,8 @@ def main() -> int:
             p.add_argument("--expr", default="", help="a nextest filterset narrowing the tests")
             p.add_argument("filter", nargs="*")
     args = parser.parse_args()
+    if args.command in NEEDS_BUILD_ENV:
+        devenv.apply()
     return args.fn(args)
 
 

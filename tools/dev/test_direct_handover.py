@@ -112,9 +112,10 @@ class DirectHandoverTests(unittest.TestCase):
         self.assertNotIn("--target", command)
         self.assertEqual(env, {})
 
+        # Windows has no shared LLVM to link, so the static runtime is needed with either feature.
         command, env = build_command("Windows", False, "dynamic", {})
-        self.assertNotIn("--target", command)
-        self.assertEqual(env, {})
+        self.assertIn("--target", command)
+        self.assertEqual(env["CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS"], CRT_STATIC)
 
     def test_a_program_file_still_in_use_is_removed_after_retries_that_are_reported(self):
         calls, waits = [], []

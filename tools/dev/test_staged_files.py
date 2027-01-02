@@ -1,11 +1,12 @@
-"""Tests for `staged-files.sh`, the staged-file list the pre-commit hook checks."""
+"""Tests for `staged_files.py`, the staged-file list the pre-commit hook checks."""
 
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).with_name("staged-files.sh")
+SCRIPT = Path(__file__).with_name("staged_files.py")
 
 
 def git(repo: Path, *args: str) -> str:
@@ -36,7 +37,7 @@ class MergeTests(unittest.TestCase):
             (repo / "both.jai").write_text("b :: 3;\n", encoding="utf-8")
             git(repo, "add", "both.jai")
 
-            listed = subprocess.run(["sh", str(SCRIPT), "jai"], cwd=repo, check=True, capture_output=True,
+            listed = subprocess.run([sys.executable, str(SCRIPT), "jai"], cwd=repo, check=True, capture_output=True,
                                     text=True, encoding="utf-8").stdout.split()
             # theirs.jai comes as main has it; both.jai is a resolved conflict.
             self.assertEqual(listed, ["both.jai"])
@@ -48,9 +49,32 @@ class MergeTests(unittest.TestCase):
             (repo / "a.jai").write_text("a :: 1;\n", encoding="utf-8")
             (repo / "b.rs").write_text("", encoding="utf-8")
             git(repo, "add", ".")
-            listed = subprocess.run(["sh", str(SCRIPT), "all-files"], cwd=repo, check=True, capture_output=True,
+            listed = subprocess.run([sys.executable, str(SCRIPT), "all-files"], cwd=repo, check=True, capture_output=True,
                                     text=True, encoding="utf-8").stdout.split()
             self.assertEqual(sorted(listed), ["a.jai", "b.rs"])
+
+class KindTests(unittest.TestCase):
+    def test_each_kind_lists_its_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git(repo, "init", "-q", "-b", "main")
+            files = {"a.jai": "", "crates/x/src/lib.rs": "", "tools/other.rs": "", "run.sh": "",
+                     "hook": "#!/bin/sh\n", "python": "#!/usr/bin/env python3\n", "late": "x\n#!/bin/sh\n"}
+            for name, text in files.items():
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_text(text, encoding="utf-8")
+            git(repo, "add", ".")
+
+            def listed(kind):
+                return subprocess.run([sys.executable, str(SCRIPT), kind], cwd=repo, check=True,
+                                      capture_output=True, text=True, encoding="utf-8").stdout.split()
+
+            self.assertEqual(listed("jai"), ["a.jai"])
+            self.assertEqual(listed("rust"), ["crates/x/src/lib.rs"])
+            self.assertEqual(listed("shell"), ["hook", "run.sh"])
+            self.assertEqual(listed("shell-all"), ["hook", "run.sh"])
+            self.assertEqual(listed("all"), ["a.jai", "crates/x/src/lib.rs"])
+            self.assertEqual(listed("all-files"), sorted(files))
 
 
 if __name__ == "__main__":

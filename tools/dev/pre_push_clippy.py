@@ -11,8 +11,8 @@ Only those modules' own tests run: finding every test a change can reach (`--cha
 every root with the debug compiler, minutes where the modules take seconds, and CI runs the rest. Run it before pushing: a cold build takes minutes, and git holds the SSH connection to the
 remote while its pre-push hook runs, so a slow lint there gets the connection closed.
 
-With no argument this is the pre-push hook, called by .githooks/pre-push with git's ref lines on
-stdin. It never runs cargo: it fails when a pushed commit changes Rust and its tree has no record
+With no argument it is the clippy part of the pre-push hook (tools/dev/pre_push.py), with git's ref lines
+on stdin. It never runs cargo: it fails when a pushed commit changes Rust and its tree has no record
 of a passing `check` covering those packages.
 """
 
@@ -30,7 +30,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 import build_slot  # noqa: E402
 import dev  # noqa: E402
 from repo_output import output_dir  # noqa: E402
-from toolkit import rust  # noqa: E402
+from toolkit import devenv, rust  # noqa: E402
 from toolkit.hashing import sha256_file  # noqa: E402
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir  # noqa: E402
 import tomllib  # noqa: E402
@@ -576,17 +576,17 @@ def adds_action_pins(diff: str) -> bool:
     return any(ACTION_PIN.match(line) for line in diff.splitlines())
 
 
-def main() -> int:
-    if sys.argv[1:] == ["check"]:
-        return check()
-    if sys.argv[1:] == ["touches-actions"]:
-        # Exit 0 when the pushed commits add or change an action pin, so the hook checks pins only then.
-        diffs = pushed_diffs(sys.stdin.read().splitlines(), ".github/workflows", ".github/actions")
-        return 0 if any(adds_action_pins(d) for d in diffs) else 1
+def touches_actions(lines: list[str]) -> bool:
+    """Whether the pushed commits add or change an action pin."""
+    return any(adds_action_pins(d) for d in pushed_diffs(lines, ".github/workflows", ".github/actions"))
+
+
+def hook(read_lines) -> int:
+    """The clippy part of the pre-push hook; `read_lines` gives git's ref lines."""
     if os.environ.get("JACKET_HOOKS_NO_CARGO"):
         print("pre-push: JACKET_HOOKS_NO_CARGO is set; skipping clippy", file=sys.stderr)
         return 0
-    missing = unlinted(sys.stdin.read().splitlines(), read_stamps(stamp_file()))
+    missing = unlinted(read_lines(), read_stamps(stamp_file()))
     for commit, selected in missing:
         print(
             f"pre-push: `check` has not passed for {commit[:10]} ({' '.join(selected)})."
@@ -594,6 +594,13 @@ def main() -> int:
             file=sys.stderr,
         )
     return 1 if missing else 0
+
+
+def main() -> int:
+    if sys.argv[1:] == ["check"]:
+        devenv.apply()
+        return check()
+    return hook(lambda: sys.stdin.read().splitlines())
 
 
 if __name__ == "__main__":
