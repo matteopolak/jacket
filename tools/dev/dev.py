@@ -382,7 +382,8 @@ def cmd_fmt(args) -> int:
             if whole:
                 failed |= bool(run(pinned_rust.cargo_fmt_command("--all", *(["--", "--check"] if args.check else []))))
                 # Modules that a macro declares are not followed by `cargo fmt`.
-                failed |= bool(run(pinned_rust.rustfmt_command("--edition", "2024", *check, *check_rust_format.rust_sources(ROOT))))
+                for command in pinned_rust.rustfmt_commands(["--edition", "2024", *check], check_rust_format.rust_sources(ROOT)):
+                    failed |= bool(run(command))
                 failed |= bool(run(spacing))
             else:
                 failed |= bool(run(pinned_rust.rustfmt_command("--edition", "2024", *check, *rust)))

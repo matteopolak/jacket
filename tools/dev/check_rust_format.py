@@ -146,7 +146,7 @@ def main() -> int:
             return 1
 
         commands = [rust.cargo_fmt_command("--all", "--", "--check"),
-                    rust.rustfmt_command("--edition", "2024", "--check", *rust_sources(root))]
+                    *rust.rustfmt_commands(["--edition", "2024", "--check"], rust_sources(root))]
         commands.extend(rust.cargo_fmt_command("--manifest-path", manifest, "--", "--check")
                         for manifest in standalone_manifests(root))
         # rustfmt does not add blank lines inside blocks or between items; tools/rust-spacing does.
