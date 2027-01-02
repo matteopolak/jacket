@@ -10,6 +10,10 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 - `Build_Options.backend` picks the code generator: `.LLVM`, or `.X64` for jaic's own ([notes](docs/spec/extensions/build-system-extensions.md)).
 
+#### Standard library
+
+- `Extensions/Reflect`: describe a note as a struct and read notes into it, checked at compile time.
+
 #### Bindings
 
 - `Bindings_Generator` runs with the libclang of LLVM 18 and newer, such as Ubuntu 24.04's.
@@ -41,6 +45,9 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Standard library
 
 - `bit_scan_forward`, `bit_scan_reverse` and `popcount` refuse floats and other types that aren't integers or enums.
+- **Breaking:** `Args` options are written in one `@Arg(...)` note.
+- **Breaking:** `Json`, `Toml` and `Csv` notes quote strings and nest lists, as in `@Json(alias("id"))`.
+- Quoted text in a note is now read as in a string literal.
 
 #### Tools and editors
 
@@ -126,6 +133,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Tools and editors
 
+- The language server no longer offers note readers from generic structs the program no longer makes.
 - Building jacket from source on Windows works with `just setup` and `just build`. (#130, @dillinger0x04)
 - `jailint` no longer reports a literal write after `#insert` or a macro changed the local.
 - `unpaired_lock` is quiet after a `while true` that nothing breaks out of.
