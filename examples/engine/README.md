@@ -571,7 +571,7 @@ update :: (spinner: *Spinner, entity: Entity, game: *Game, dt: float) {
   stopped. Entity ▸ Add Script… and the pane's New Script… write a script from a template and offer to add the
   component once it is built.
 - **Reloading.** A build makes a new editor executable with the scripts compiled in, and the editor restarts into it.
-  The scene, the scene file, the selection, the camera and undo come back. Fields keep their values by name, so a
+  The scene, the scene file, the selection, the camera, undo and the assets code made come back. Fields keep their values by name, so a
   field that is new gets its default. Undo steps that touch a component whose layout changed are dropped, with the
   steps before them. A game that was playing comes back stopped.
 

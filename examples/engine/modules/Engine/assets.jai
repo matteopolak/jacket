@@ -75,10 +75,7 @@ add :: (pool: *Pool($T), item: T, name: string = "") -> Handle(T) {
         index = cast(u32) waiting;
         pool.items[index] = item;
         pool.sources[index] = .{};
-        pool.versions[index] += 1;
-        pool.alive[index] = true;
-        pool.missing[index] = false;
-        pool.live += 1;
+        arrived(pool, index);
 
         return .{ index, pool.generations[index] };
     }
@@ -107,6 +104,14 @@ add :: (pool: *Pool($T), item: T, name: string = "") -> Handle(T) {
     pool.live += 1;
 
     return .{ index, pool.generations[index] };
+}
+
+// Marks the slot `reserve_missing` made as holding its asset, once the item is in place.
+arrived :: (pool: *Pool_Base, index: u32) {
+    pool.versions[index] += 1;
+    pool.alive[index] = true;
+    pool.missing[index] = false;
+    pool.live += 1;
 }
 
 // A handle that keeps an asset's name while the asset is not there, so a scene that names it can be

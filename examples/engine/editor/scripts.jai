@@ -567,8 +567,8 @@ ask_script_name :: (ed: *Editor) {
 
 // --- Saving and restoring the editor across a reload ---
 
-// Saves what a reload carries to `path`: the scene as text with its entity handles, the scene's
-// path, the selection, the camera, the history that can be kept and the pending new script.
+// Saves what a reload carries to `path`: the scene as text with its entity handles, the assets made by code, the
+// scene's path, the selection, the camera, the history that can be kept and the pending new script.
 save_reload_state :: (ed: *Editor, path: string) -> bool {
     game := ed.game;
     state: Reload_State;
@@ -583,6 +583,7 @@ save_reload_state :: (ed: *Editor, path: string) -> bool {
     state.entities.allocator = temp;
     for scene_entities(*game.world) array_add(*state.entities, saved(it));
 
+    state.assets = carried_assets(*game.assets);
     state.scene_path = ed.scene_path;
     state.dirty = scene_is_dirty(ed);
     state.pending = ed.scripts.pending;
@@ -629,6 +630,7 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     for state.entities handles[it_index] = entity_of(it);
 
     clear_undo(ed);
+    restore_carried_assets(*game.assets, state.assets);
     result := load_scene_with_handles(game, state.scene, handles);
 
     if !result.ok {
@@ -772,6 +774,7 @@ Reload_State :: struct {
     camera: Saved_Camera;
     done: [..] Saved_Command;
     undone: [..] Saved_Command;
+    assets: [..] Carried_Asset; // those made by code: the scene and the history name them
 }
 
 Saved_Entity :: struct {

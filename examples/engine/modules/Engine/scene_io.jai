@@ -289,6 +289,78 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
     return copies[0];
 }
 
+// An asset made by code, as another run of the program can make it again: its type and name, and its value as a
+// scene would write it.
+Carried_Asset :: struct {
+    type: string;
+    name: string;
+    value: string;
+}
+
+// The named assets that no file holds, so only this run of the program has them: a scene that names one loads
+// without it elsewhere. A type whose values a scene cannot write whole (it holds strings or pointers) is left out.
+// In temporary storage.
+//
+// ```jai
+// assets: Assets;
+// defer free(*assets);
+// add_material(*assets, .{ roughness = 0.25 }, "steel");
+// carried := carried_assets(*assets);
+// assert(carried.count == 1 && carried[0].name == "steel");
+// other: Assets;
+// defer free(*other);
+// restore_carried_assets(*other, carried);
+// assert(get(*other.materials, find(*other.materials, "steel")).roughness == 0.25);
+// ```
+carried_assets :: (assets: *Assets) -> [..] Carried_Asset {
+    carried: [..] Carried_Asset;
+    carried.allocator = temp;
+
+    writer := Writer.{ assets = assets };
+
+    for type: asset_types() {
+        info := cast(*Type_Info) type.type;
+        if !is_carried_type(info) continue;
+
+        pool := type.pool(assets, type);
+
+        for name: pool.names {
+            if !name.count || !pool.alive[it_index] || pool.sources[it_index].path.count continue;
+
+            value := write_value(*writer, info, pool_item(pool, info, it_index));
+            defer Json.free_json(*value);
+
+            array_add(*carried, .{ type.name, name, Json.to_json(value,, temp) });
+        }
+    }
+
+    return carried;
+}
+
+// Puts the assets `carried_assets` returned into the pools, under their names. A name that is already there keeps
+// what it has. The handles among their values are found by name, so the order does not matter.
+restore_carried_assets :: (assets: *Assets, carried: [] Carried_Asset) {
+    for carried {
+        type := find_asset_type(it.type);
+        if !type continue;
+
+        pool := type.pool(assets, type);
+        if find_slot(pool, it.name) >= 0 continue;
+
+        value, error := Json.from_json(Value, it.value);
+        if error.kind != .NONE continue;
+
+        defer Json.free_json(*value);
+
+        index, _ := type.reserve(pool, it.name);
+        reader := Reader.{ assets = assets, component = it.name };
+        info := cast(*Type_Info) type.type;
+
+        read_value(*reader, info, pool_item(pool, info, index), *value, it.name);
+        arrived(pool, index);
+    }
+}
+
 // A string or asset name that a component's bytes point at, `offset` bytes into the component.
 Component_Text :: struct {
     offset: s64;
@@ -478,6 +550,45 @@ Value :: Json.Json_Value;
 
 FORMAT :: "jacket-scene";
 VERSION :: 1;
+
+// Whether writing a value of this type and reading it back loses nothing and owns nothing but lists.
+is_carried_type :: (info: *Type_Info) -> bool {
+    if is_float_list(info) return true;
+
+    if info.type == {
+        case .INTEGER; #through;
+        case .FLOAT; #through;
+        case .BOOL; #through;
+        case .ENUM;
+            return true;
+
+        case .VARIANT;
+            return is_carried_type((cast(*Type_Info_Variant) info).variant_of);
+
+        case .ARRAY;
+            array_info := cast(*Type_Info_Array) info;
+
+            return array_info.array_type != .VIEW && is_carried_type(array_info.element_type);
+
+        case .STRUCT;
+            if is_handle_type(info) return asset_type_of(info) != null;
+
+            for *member: (cast(*Type_Info_Struct) info).members {
+                if member.flags & .CONSTANT || member.flags & .OVERLAY continue;
+                if !is_persistent_member(member) || !is_carried_type(member.type) return false;
+            }
+
+            return true;
+
+        case;
+            return false;
+    }
+}
+
+// The memory of the asset in slot `index` of a pool of `info`'s type: every pool is a `Pool_Base` and its items.
+pool_item :: (pool: *Pool_Base, info: *Type_Info, index: s64) -> *u8 {
+    return (cast(*Pool(u8)) pool).items.data + index * info.runtime_size;
+}
 
 // Whether `info` is one of the math types written as a flat list of floats: Linear's vectors,
 // quaternion and matrices (matrices column by column).

@@ -461,6 +461,26 @@ HISTORY_QUERY :: #string END
     show(ed, "redone");
 END
 
+// Prints, for each drawn entity, whether what it is drawn with is there: as loaded, then after undoing the delete.
+ASSETS_QUERY :: #string END
+    show :: (ed: *Editor_Program.Editor, step: string) {
+        assets := *ed.game.assets;
+
+        for Editor_Program.scene_entities(*ed.game.world) {
+            renderer := get(*ed.game.world, it, Mesh_Renderer);
+            if !renderer continue;
+
+            material := get(*assets.materials, renderer.material);
+            textured := material != null && get(*assets.textures, material.base_color_texture);
+            print("% % mesh % material % texture %\n", step, get(*ed.game.world, it, Name).text, get(*assets.meshes, renderer.mesh) != null, material != null, textured);
+        }
+    }
+
+    show(ed, "loaded");
+    Editor_Program.undo(ed);
+    show(ed, "undone");
+END
+
 // Writes the host's files into the project and points the editor's builds at them.
 // `query` is what the host prints after loading. The default names `Reload_Health`, so a project without that script
 // passes another: the host then has no errors of its own.
@@ -618,6 +638,59 @@ scripting_reload_keeps_the_history_of_text_and_assets :: (t: *Test) {
     expect_state(result.out, "undo4", "sir", "Steel", "");
     expect_state(result.out, "undo5", "knight", "Steel", "");
     expect_state(result.out, "redone", "sir", "Wood", "");
+} @Test
+
+// Meshes, materials and textures made by code live only in the process that made them; the scene and the history
+// name them, so the process a script build restarts into has to be given them.
+scripting_reload_keeps_the_assets_made_by_code :: (t: *Test) {
+    project := make_script_project("scripts/title.jai", RELOADED_TITLE);
+
+    defer Scripting_Fs.remove_temp_dir(*project.dir);
+
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    ed := create_editor(game, null, null, .{ demo_scene = false });
+
+    defer {
+        Basic.free(ed.scripts.build_file.data);
+        close_editor(ed);
+    }
+
+    world := *game.world;
+
+    // A shape of the engine, a primitive of the editor and a textured material of the game's own, on an entity that
+    // only the history still holds.
+    set_name(game, spawn_shape(game, .TORUS, color = .{ 0.9, 0.2, 0.1, 1 }), "ring");
+    create_entity(ed, .SPHERE);
+
+    white: Texture;
+    white.width = 1;
+    white.height = 1;
+    array_resize(*white.pixels, 4);
+
+    skin := add_material(*game.assets, .{ base_color_texture = add_texture(*game.assets, white, "white") }, "skin");
+    gone := spawn_with(world, Name.{ intern("gone") }, Transform.{}, Mesh_Renderer.{ mesh = add_mesh(*game.assets, make_box(), "crate"), material = skin });
+
+    delete_entity(ed, gone);
+
+    open_project(ed, project.dir.path);
+    use_script_host(ed, *project, ASSETS_QUERY);
+    expect(start_script_build(ed));
+    poll_script_build(ed, wait = true);
+
+    for ed.scripts.errors print("%\n", script_error_text(it));
+
+    expect(ed.scripts.restart);
+
+    result := Scripting_Sys.run(scripts_output(ed), reload_state_path(ed));
+
+    defer Scripting_Sys.free_run(*result);
+    expect(Scripting_Sys.succeeded(result), tprint("% %\n%\n%", result.status, result.code, result.out, result.err));
+
+    for string.["loaded ring mesh true material true", "loaded Sphere mesh true material true", "undone gone mesh true material true texture true"] {
+        expect(contains(result.out, it), result.out);
+    }
 } @Test
 
 // An editor started by hand has neither `JAIC` nor `JAIC_STDLIB`: the script build runs the compiler that built the editor,
