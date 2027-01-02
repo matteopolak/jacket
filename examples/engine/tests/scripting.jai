@@ -436,6 +436,25 @@ Reload_Title :: struct @Script {
     title: string = "squire";
 }
 
+Reload_Follow :: struct @Script {
+    target: Entity;
+}
+
+RELOADED_FOLLOW :: #string END
+Reload_Follow :: struct @Script {
+    target: Entity;
+}
+END
+
+// Undoes the delete and the edit before it, then says what the reference names.
+FOLLOW_QUERY :: #string END
+    Editor_Program.undo(ed);
+    Editor_Program.undo(ed);
+
+    target := get(*ed.game.world, ed.primary, Reload_Follow).target;
+    print("follows %\n", ifx alive(*ed.game.world, target) then get(*ed.game.world, target, Name).text else "nothing");
+END
+
 RELOADED_TITLE :: #string END
 Reload_Title :: struct @Script {
     title: string = "squire";
@@ -691,6 +710,51 @@ scripting_reload_keeps_the_assets_made_by_code :: (t: *Test) {
     for string.["loaded ring mesh true material true", "loaded Sphere mesh true material true", "undone gone mesh true material true texture true"] {
         expect(contains(result.out, it), result.out);
     }
+} @Test
+
+// A reference in the history's bytes names its entity by handle, also one that only comes back with an undo in the
+// process a script build restarted into.
+scripting_reload_keeps_references_to_deleted_entities :: (t: *Test) {
+    project := make_script_project("scripts/title.jai", RELOADED_TITLE);
+
+    defer Scripting_Fs.remove_temp_dir(*project.dir);
+
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    add_script(game, Reload_Follow);
+    ed := create_editor(game, null, null, .{ demo_scene = false });
+
+    defer {
+        Basic.free(ed.scripts.build_file.data);
+        close_editor(ed);
+    }
+
+    world := *game.world;
+    prey := spawn_with(world, Name.{ intern("prey") }, Transform.{});
+    hound := spawn_with(world, Name.{ intern("hound") }, Transform.{}, Reload_Follow.{ target = prey });
+    none: Entity;
+    field := find_field(struct_fields(type_info(Reload_Follow),, temp), "target");
+
+    select_only(ed, hound);
+    set_field_bytes(ed, component_target(hound, component_id(Reload_Follow)), field.*, .{ size_of(Entity), cast(*u8) *none });
+    delete_entity(ed, prey);
+
+    open_project(ed, project.dir.path);
+    write_script_file(*project, "scripts/follow.jai", RELOADED_FOLLOW);
+    use_script_host(ed, *project, FOLLOW_QUERY);
+    expect(start_script_build(ed));
+    poll_script_build(ed, wait = true);
+
+    for ed.scripts.errors print("%\n", script_error_text(it));
+
+    expect(ed.scripts.restart);
+
+    result := Scripting_Sys.run(scripts_output(ed), reload_state_path(ed));
+
+    defer Scripting_Sys.free_run(*result);
+    expect(Scripting_Sys.succeeded(result), tprint("% %\n%\n%", result.status, result.code, result.out, result.err));
+    expect(contains(result.out, "follows prey\n"), result.out);
 } @Test
 
 // An editor started by hand has neither `JAIC` nor `JAIC_STDLIB`: the script build runs the compiler that built the editor,

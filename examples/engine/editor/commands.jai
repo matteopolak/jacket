@@ -1,8 +1,9 @@
 // The undo/redo stack. Every edit the editor makes is a `Command` that knows how to run forwards
 // and backwards. Field edits keep the bytes before and after; creating and deleting entities keep
-// the entity and its descendants as scene text, so undoing a delete brings them back whole. A
-// restored entity has a new handle, so the stack rewrites old handles to new ones (`remap_handles`)
-// in every command, in the selection and in the play snapshot.
+// the entity and its descendants as scene text, so undoing a delete brings them back whole and under their old
+// handles (`claim_handles`), which components and the history hold. Should a slot have been taken by an entity made
+// outside the history, the new handle replaces the old one (`remap_handles`) in every command, in the selection and
+// in the play snapshot.
 
 // What a command does.
 Command_Kind :: enum u8 {
@@ -373,6 +374,8 @@ set_subtree_present :: (ed: *Editor, command: *Command, present: bool) {
         return;
     }
 
+    // Under their old handles, which components and the history's bytes hold.
+    claim_handles(world, command.list);
     result := load_scene(game, command.text);
     if !result.ok || result.entities.count != command.list.count return;
 

@@ -315,6 +315,55 @@ spawn :: (world: *World) -> Entity {
     return e;
 }
 
+// Makes the next spawns return `handles`, the first one first, so what was removed comes back under the handles that
+// components, the history and the selection still hold. False, having changed nothing, when one of their slots has a
+// living entity in it.
+//
+// ```jai
+// world: World;
+// defer free(*world);
+// e := spawn(*world);
+// despawn(*world, e);
+// assert(claim_handles(*world, .[e]));
+// assert(spawn(*world) == e);
+// ```
+claim_handles :: (world: *World, handles: [] Entity) -> bool {
+    init_if_needed(world);
+
+    top: u32 = 0;
+
+    for handles {
+        if it.index < cast(u32) world.records.count && world.records[it.index].archetype >= 0 return false;
+        top = max(top, it.index + 1);
+    }
+
+    while world.records.count < top array_add(*world.records, .{});
+
+    // The free slots again, the claimed ones last: the lowest of the others is handed out first.
+    world.free_slots.count = 0;
+
+    for 1..world.records.count {
+        index := world.records.count - it;
+        wanted := false;
+
+        for handles if it.index == cast(u32) index {
+            wanted = true;
+            break;
+        }
+
+        if !wanted && world.records[index].archetype < 0 array_add(*world.free_slots, cast(u32) index);
+    }
+
+    // A slot's generation is one short of the handle's, which spawning adds.
+    for 1..handles.count {
+        handle := handles[handles.count - it];
+        world.records[handle.index].generation = handle.generation - 1;
+        array_add(*world.free_slots, handle.index);
+    }
+
+    return true;
+}
+
 // Creates an entity with these components set to these values.
 //
 // ```jai

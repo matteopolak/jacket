@@ -686,6 +686,49 @@ editor_assets_list_and_assign :: (t: *Test) {
     expect_equal(asset_total(game), 4);
 } @Test
 
+// A script's reference to another entity.
+Follows :: struct {
+    target: Entity;
+}
+
+// References are held as handles, in components and in the history's bytes: an undo that brings an entity back has to
+// bring back the handle they hold.
+editor_undo_delete_restores_the_handles_references_hold :: (t: *Test) {
+    game := editor_test_game();
+
+    defer destroy_game(game);
+    register_components(.[Follows]);
+    ed := editor_test_editor(game);
+
+    defer close_editor(ed);
+
+    world := *game.world;
+    first := spawn_with(world, Name.{ intern("first") }, Transform.{});
+    second := spawn_with(world, Name.{ intern("second") }, Transform.{});
+    follower := spawn_with(world, Name.{ intern("follower") }, Transform.{}, Follows.{ target = first });
+    target := component_target(follower, component_id(Follows));
+    field := editor_field(Follows, "target");
+
+    expect(set_field_bytes(ed, target, field, .{ size_of(Entity), cast(*u8) *second }));
+    expect(delete_entity(ed, first));
+    expect(delete_entity(ed, second));
+
+    // Both deletes, then the edit that stopped following `first`.
+    expect(undo(ed));
+    expect(undo(ed));
+    expect(alive(world, second));
+    expect(get(world, follower, Follows).target == second);
+    expect(undo(ed));
+    expect(alive(world, first));
+    expect(get(world, follower, Follows).target == first);
+    expect_equal(name_of(world, get(world, follower, Follows).target), "first");
+
+    expect(redo(ed));
+    expect(redo(ed));
+    expect(redo(ed));
+    expect(!alive(world, first) && !alive(world, second));
+} @Test
+
 // Fields with and without a range, for the label tooltips.
 Tipped :: struct {
     ambient: float = 1; @Range(0,4)

@@ -228,29 +228,9 @@ restore_snapshot :: (ed: *Editor) {
 
     clear(world);
 
-    // Give every saved entity its old index and generation back: the free list hands the saved
-    // indices out lowest first (the scene loads in that order) and each slot's generation is set
-    // so that spawning makes the old handle again. Physics, the history and the selection all hold
-    // those handles, so nothing needs rewriting and the scene text comes out identical.
-    world.free_slots.count = 0;
-
-    for 1..world.records.count {
-        index := world.records.count - it;
-        saved := false;
-
-        for ed.snapshot_entities if it.index == cast(u32) index {
-            saved = true;
-            break;
-        }
-
-        if !saved && world.records[index].archetype < 0 array_add(*world.free_slots, cast(u32) index);
-    }
-
-    for 1..ed.snapshot_entities.count {
-        handle := ed.snapshot_entities[ed.snapshot_entities.count - it];
-        world.records[handle.index].generation = handle.generation - 1;
-        array_add(*world.free_slots, handle.index);
-    }
+    // Every saved entity gets its old handle back (the scene loads in their order). Physics, the history and the
+    // selection all hold those handles, so nothing needs rewriting and the scene text comes out identical.
+    claim_handles(world, ed.snapshot_entities);
 
     result := load_scene(game, ed.snapshot);
 

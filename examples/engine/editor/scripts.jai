@@ -686,40 +686,13 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     return true;
 }
 
-// Loads a scene into an emptied world so that its entities get exactly `handles`, in file order
-// (what play mode's restore does): the free list hands out those slots, lowest first, with their
-// generations set one short.
+// Loads a scene into an emptied world so that its entities get exactly `handles`, in file order.
 load_scene_with_handles :: (game: *Game, text: string, handles: [] Entity) -> Scene_Load {
     world := *game.world;
 
     clear(world);
 
-    // Spawning once makes the world's tables, so slots can be added below.
-    despawn(world, spawn(world));
-
-    top: u32 = 0;
-    for handles top = max(top, it.index + 1);
-    while world.records.count < top array_add(*world.records, .{});
-
-    world.free_slots.count = 0;
-
-    for 1..world.records.count {
-        index := world.records.count - it;
-        wanted := false;
-
-        for handles if it.index == cast(u32) index {
-            wanted = true;
-            break;
-        }
-
-        if !wanted && world.records[index].archetype < 0 array_add(*world.free_slots, cast(u32) index);
-    }
-
-    for 1..handles.count {
-        handle := handles[handles.count - it];
-        world.records[handle.index].generation = handle.generation - 1;
-        array_add(*world.free_slots, handle.index);
-    }
+    claim_handles(world, handles);
 
     return load_scene(game, text);
 }
