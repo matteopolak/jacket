@@ -139,9 +139,6 @@ rules_of :: (notes: [] string, $Rules: Type, problems: *[..] string) -> Rules {
     return rules;
 }
 
-// Sets the fields of the struct at `target`, described by `info`, from `arguments`. Returns the
-// names of the fields that were given. Strings with escapes and lists are allocated with
-// `context.allocator`.
 // What a note struct accepts: its fields with their rules, and what is wrong with the struct itself.
 Schema :: struct {
     fields: [] Field;
@@ -162,6 +159,9 @@ schema_of :: (info: *Type_Info_Struct) -> Schema {
     return .{ fields, problems };
 }
 
+// Sets the fields of the struct at `target`, described by `info`, from `arguments`. Returns the
+// names of the fields that were given. Strings with escapes and lists are allocated with
+// `context.allocator`.
 bind_arguments :: (info: *Type_Info_Struct, schema: Schema, target: *u8, arguments: [] Argument, problems: *[..] Problem) -> given: [..] string {
     given: [..] string;
 
