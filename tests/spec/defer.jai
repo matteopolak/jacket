@@ -91,6 +91,17 @@ static_branch :: () {
     note(61);
 }
 
+// A deferred statement sees the names visible where it is written, not those at an exit.
+shadowed := 1;
+
+defer_before_shadow :: (early: bool) {
+    defer note(shadowed);
+    if early return;
+    shadowed := 2;
+    if shadowed == 2 return;
+    note(0);
+}
+
 Counter :: struct {
     n: int;
 }
@@ -173,6 +184,12 @@ main :: () {
     assert(!checked_step(false) && global_marker == 420);
     global_marker = 0;
     assert(checked_step(true) && global_marker == 420);
+
+    // Names are those visible at the defer, whichever exit runs it.
+    array_reset(*trail);
+    defer_before_shadow(true);
+    defer_before_shadow(false);
+    assert(trail.count == 2 && trail[0] == 1 && trail[1] == 1);
 
     // A return made by a macro runs the deferred statement before the function returns.
     global_marker = 0;
