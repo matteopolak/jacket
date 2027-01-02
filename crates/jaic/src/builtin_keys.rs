@@ -240,7 +240,6 @@ raw_enum! {
         Incomplete = 33,
         InitialExpression = 34,
         Interface = 35,
-        Iterator = 36,
         Label = 37,
         LambdaBody = 38,
         Mask = 39,
@@ -270,7 +269,7 @@ raw_enum! {
         Zeroing = 63,
         ContextArguments = 64,
         ContextNames = 65,
-        Scope = 66,
+        Scope = 36,
     }
 }
 

@@ -81,6 +81,20 @@ impl Exporter<'_> {
                 let value = self.expr(expr);
 
                 rec.ptr("type_valued_expression", value);
+
+                // `$T/Base` and `$T/interface Base` say what `T` must implement.
+                if let ast::ExprKind::PolyRestricted {
+                    interface, ..
+                } = expr.kind
+                    && let Some(FieldRef::Ref(restriction)) =
+                        self.r.field(value, "polymorph_restriction")
+                {
+                    rec.ptr("must_implement", restriction);
+
+                    if interface {
+                        rec.int("inst_flags", inst_flags::INTERFACE);
+                    }
+                }
             }
         }
 

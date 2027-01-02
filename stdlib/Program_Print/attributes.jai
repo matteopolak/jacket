@@ -39,7 +39,6 @@ Syntax_Key :: enum u16 {
     INCOMPLETE :: 33;
     INITIAL_EXPRESSION :: 34;
     INTERFACE :: 35;
-    ITERATOR :: 36;
     LABEL :: 37;
     LAMBDA_BODY :: 38;
     MASK :: 39;
@@ -69,7 +68,7 @@ Syntax_Key :: enum u16 {
     ZEROING :: 63;
     CONTEXT_ARGUMENTS :: 64;
     CONTEXT_NAMES :: 65;
-    SCOPE :: 66;
+    SCOPE :: 36;
 }
 
 syntax_int :: (node: *C.Code_Node, key: Syntax_Key) -> int {

@@ -396,32 +396,9 @@ impl Convert<'_, '_> {
     }
 
     fn for_loop(&mut self, at: u64, ty: TypeId) -> R<For> {
-        if self.ptr(at, ty, "macro_expansion_procedure_call")? != 0
-            || self.num(at, ty, "want_replacement_for_expansion")? != 0
-        {
-            return Err(Trap::new("cannot serialize expanded iterator"));
-        }
-
         self.word("for");
         let flags = self.flag_names(at, SyntaxKey::Flags)?;
-        let iterator = self.attribute(at, SyntaxKey::Iterator)?;
-        let iterator = if iterator.is_empty() {
-            None
-        } else {
-            let start = self.mark();
-            let mut path: Option<ast::Expr> = None;
-
-            for part in iterator.split('.') {
-                let name = self.name(part);
-
-                path = Some(match path {
-                    None => mk(ExprKind::Ident(name.name), name.span),
-                    Some(base) => mk(ExprKind::Member(Box::new(base), name), self.since(start)),
-                });
-            }
-
-            path
-        };
+        let iterator = self.opt_expr(at, ty, "want_replacement_for_expansion")?;
         let pointer_if = self.opt_expr(at, ty, "want_pointer_expression")?;
         let reverse_if = self.opt_expr(at, ty, "want_reverse_expression")?;
         let by_pointer = pointer_if.is_none() && self.has(at, ty, "for_flags", "POINTER")?;

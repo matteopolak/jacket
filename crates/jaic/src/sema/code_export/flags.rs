@@ -20,6 +20,7 @@ pub(super) mod inst_flags {
     pub(crate) const TYPE_DIRECTIVE_DISTINCT: i64 = 0x10;
     pub(crate) const TYPE_DIRECTIVE_ISA: i64 = 0x20;
     pub(crate) const ARRAY_VIEW: i64 = 0x40;
+    pub(crate) const INTERFACE: i64 = 0x80;
 }
 
 /// `Code_Declaration.flags`.

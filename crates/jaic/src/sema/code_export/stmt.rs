@@ -469,9 +469,9 @@ impl Exporter<'_> {
                     .ptr("block", block)
                     .int("for_flags", flags);
 
-                if let Some(path) = f.iterator.as_ref().and_then(ast::Expr::path_string) {
-                    rec.str(SyntaxKey::Iterator, path.as_bytes());
-                }
+                let replacement = self.opt_expr(f.iterator.as_ref());
+
+                rec.ptr("want_replacement_for_expansion", replacement);
 
                 rec.str(
                     SyntaxKey::Flags,

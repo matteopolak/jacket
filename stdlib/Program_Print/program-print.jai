@@ -421,10 +421,14 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             return true;
         case .DIRECTIVE_EXISTS;
             n := cast(*C.Code_Directive_Exists) node;
-            if n.sync_expression return false;
 
             Basic.append(builder, "#exists(");
             if !print_node(builder, n.query_expression, true, bodies, next) return false;
+
+            if n.sync_expression {
+                Basic.append(builder, ", ");
+                if !print_node(builder, n.sync_expression, true, bodies, next) return false;
+            }
 
             Basic.append(builder, ")");
 
@@ -705,14 +709,13 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             return true;
         case .FOR;
             n := cast(*C.Code_For) node;
-            if n.macro_expansion_procedure_call || n.want_replacement_for_expansion return false;
 
             Basic.append(builder, "for ");
             Basic.append(builder, syntax_string(node, .FLAGS));
-            iterator := syntax_string(node, .ITERATOR);
-            if iterator.count {
+
+            if n.want_replacement_for_expansion {
                 Basic.append(builder, ":");
-                Basic.append(builder, iterator);
+                if !print_node(builder, n.want_replacement_for_expansion, true, bodies, next) return false;
                 Basic.append(builder, " ");
             }
 

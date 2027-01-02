@@ -25,6 +25,15 @@ What the fields of a syntax node hold where no public source says. These are `ja
 - `Code_Procedure_Header.constants_block` of an instance of a polymorphic procedure declares each constant the instance binds. A constant that a `$` or `$$` parameter binds is declared over that whole parameter. A number, string or `bool` is a literal, and a type is a type instantiation whose `result` is the type. The field is null for other procedures.
 - The node of a spread argument, `..a`, has the type of `a`. The slice the parameter receives is the type of the argument in `arguments_sorted`.
 
+## Record members
+
+No public source says what these hold; this is `jaic`'s choice and may change.
+
+- `Code_Directive_Exists.sync_expression` is the second argument of `#exists(query, other)`; null without one.
+- `Code_Struct.constants_block` declares the constants among the struct's members (`::`, nested types included). They are the same records as in `block`. It is null for a struct with none.
+- `Code_Type_Instantiation.must_implement` of `$T/Base` or `$T/interface Base` is the node of `Base`, and the second form sets `.INTERFACE` in `inst_flags`.
+- `Code_For.want_replacement_for_expansion` is the name, or `.` path, written as `for :name`.
+
 ## Quotes in notes
 
 No public source states the rules in this section. They are `jaic`'s choice and may change; [Notes](../compile-time/directives.md#notes) has the rest of a note's syntax.

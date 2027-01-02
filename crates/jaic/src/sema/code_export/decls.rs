@@ -735,9 +735,15 @@ impl Exporter<'_> {
         } else {
             0
         };
+        let constants = if self.follows("Code_Struct", "constants_block") {
+            self.struct_constants(block, lit.span)
+        } else {
+            0
+        };
         let mut rec = self.node(RecordTag::CodeStruct, node::STRUCT, lit.span);
 
         rec.ptr("block", block)
+            .ptr("constants_block", constants)
             .ptr("arguments_block", arguments)
             .ptr(SyntaxKey::Alignment, alignment)
             .int("alignment", align_value)
@@ -757,5 +763,36 @@ impl Exporter<'_> {
         (self.scope, self.procedure) = previous;
         self.at = at;
         id
+    }
+
+    /// `Code_Struct.constants_block`: the constants among the members of the struct's `block`.
+    fn struct_constants(&mut self, block: i64, span: Span) -> i64 {
+        let Some(FieldRef::List(members)) = self.r.field(block, "members") else {
+            return 0;
+        };
+        let constants: Vec<i64> = members
+            .iter()
+            .filter_map(|item| match item {
+                Item::Ref(id) => Some(id),
+                _ => None,
+            })
+            .filter(|&id| {
+                matches!(
+                    self.r.field(id, "flags"),
+                    Some(FieldRef::Int(flags)) if flags & decl_flags::IS_CONSTANT != 0
+                )
+            })
+            .collect();
+
+        if constants.is_empty() {
+            return 0;
+        }
+
+        let mut rec = self.node(RecordTag::CodeBlock, node::BLOCK, span);
+
+        rec.int("block_type", 2)
+            .refs("members", constants.clone())
+            .refs("statements", constants);
+        self.add(rec)
     }
 }

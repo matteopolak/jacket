@@ -877,10 +877,10 @@ impl Convert<'_, '_> {
         }
 
         self.word("#exists");
-        Ok(ExprKind::Exists(
-            Box::new(self.child(at, ty, "query_expression")?),
-            None,
-        ))
+        let query = self.child(at, ty, "query_expression")?;
+        let other = self.opt_expr(at, ty, "sync_expression")?;
+
+        Ok(ExprKind::Exists(Box::new(query), other.map(Box::new)))
     }
 
     /// A `DIRECTIVE_GET_SCOPE` node: `#scope_current`, `#scope_caller`, `#scope_ident(x)`,

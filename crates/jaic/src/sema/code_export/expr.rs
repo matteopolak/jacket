@@ -647,12 +647,14 @@ impl Exporter<'_> {
 
                 return Err(id);
             }
-            E::Exists(query, _) => {
+            E::Exists(query, other) => {
                 let query = self.expr(query);
+                let other = other.as_ref().map_or(0, |other| self.expr(other));
                 let mut rec =
                     self.node(RecordTag::CodeDirectiveExists, node::DIRECTIVE_EXISTS, span);
 
-                rec.ptr("query_expression", query);
+                rec.ptr("query_expression", query)
+                    .ptr("sync_expression", other);
                 rec
             }
             E::This => self.node(RecordTag::CodeNode, node::DIRECTIVE_THIS, span),
