@@ -24,6 +24,7 @@
     "jaic-isa": {"exempt": "constant instruction tables looked up by a mnemonic the parser already read; no input format"},
     "jaic-object": {"targets": ["object_write"]},
     "jaic-codeview": {"exempt": "writes debug information from checked IR; no input to parse"},
+    "jaic-windows-check": {"exempt": "a build script that reads the target cargo sets; no input to parse"},
     "jaic-codec": {"targets": ["codec"]},
     "jaic-codec-derive": {"exempt": "a procedural macro that runs on the project's own source at build time; the forms it writes are fuzzed through jaic-codec"},
     "jai-wasm": {"targets": ["jaifmt"]},
