@@ -1,13 +1,13 @@
 """Build-only, hash-checked fixes to official pinned C sources. Never edit vendor."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_bytes
-from toolkit.host import require_tool
 from toolkit.repo import ROOT
 from toolkit.upstream import Manifest
 
@@ -58,10 +58,18 @@ def patch_provenance():
     return result
 
 
-def patch_command():
-    """The `patch` that applies the reviewed fixes; exits with an install hint when it is not on PATH."""
-    return [require_tool("patch", "install GNU patch (Git for Windows ships it in usr/bin)"),
-            "--batch", "--forward", "--fuzz=0", "-p1"]
+def apply_patch(data, folder):
+    """Applies the reviewed patch `data` to the sources in `folder`, with no fuzz. Raises when it does not apply."""
+    # git, not GNU patch: a Windows checkout has git on PATH, and git's `patch` is not. The ceiling hides
+    # the checkout around `folder`, whose root git would otherwise resolve the patch's paths against.
+    subprocess.run(
+        ["git", "-c", "core.autocrlf=false", "apply", "-p1", "--whitespace=nowarn", "--unidiff-zero", "-"],
+        input=data,
+        cwd=folder,
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(folder).resolve().parent)},
+        check=True,
+        capture_output=True,
+    )
 
 
 def prepare(source, destination, stop_before=None):
@@ -86,13 +94,7 @@ def prepare(source, destination, stop_before=None):
         data = (ROOT / patch["path"]).read_bytes()
         if sha256_bytes(data) != patch["sha256"]:
             raise ValueError("rpmalloc patch changed during preparation")
-        subprocess.run(
-            patch_command(),
-            input=data,
-            cwd=destination,
-            check=True,
-            capture_output=True,
-        )
+        apply_patch(data, destination)
         applied.append(patch)
     manifest = dict(
         repository=pin["repository"],

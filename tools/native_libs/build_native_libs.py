@@ -530,25 +530,25 @@ def prepare_xxhash_arm64_source(src: Path, tmp: Path) -> Path:
 def prepare_mbedtls_pkparse(src: Path, tmp: Path) -> Path:
     """Build copy of mbedTLS's pkparse.c with the patch of its recipe, tools/bindings/recipes/mbedtls/explicit-curves.patch,
     which says what it is for."""
-    from binding_providers.prepare_rpmalloc import patch_command
+    from binding_providers.prepare_rpmalloc import apply_patch
     staged = tmp / 'mbedtls-patched'
     (staged / 'library').mkdir(parents=True)
     shutil.copyfile(src / 'library' / 'pkparse.c', staged / 'library' / 'pkparse.c')
     patch = ROOT / 'tools/bindings/recipes/mbedtls/explicit-curves.patch'
-    subprocess.run(patch_command(), input=patch.read_bytes(), cwd=staged, check=True, capture_output=True)
+    apply_patch(patch.read_bytes(), staged)
     return staged / 'library' / 'pkparse.c'
 
 
 def prepare_rpmalloc2(src: Path, tmp: Path) -> Path:
     """Build copy of rpmalloc 2.0 with the heap and thread exit fixes in
     tools/bindings/recipes/rpmalloc2/first-class-heaps.patch, which says what each one is for."""
-    from binding_providers.prepare_rpmalloc import patch_command
+    from binding_providers.prepare_rpmalloc import apply_patch
     staged = tmp / 'rpmalloc2-patched'
     (staged / 'rpmalloc').mkdir(parents=True)
     for name in ('rpmalloc.c', 'rpmalloc.h', 'malloc.c'):
         shutil.copyfile(src / 'rpmalloc' / name, staged / 'rpmalloc' / name)
     patch = ROOT / 'tools/bindings/recipes/rpmalloc2/first-class-heaps.patch'
-    subprocess.run(patch_command(), input=patch.read_bytes(), cwd=staged, check=True, capture_output=True)
+    apply_patch(patch.read_bytes(), staged)
     return staged
 
 
