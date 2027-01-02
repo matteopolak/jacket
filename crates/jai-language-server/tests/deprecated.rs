@@ -1,7 +1,6 @@
 //! Things marked `#deprecated` are struck through: the use's diagnostic, its completion item and
 //! its semantic token.
-use jai_language_server::{DiagnosticCode, DiagnosticSeverity, Session};
-use test_support::lsp::{cursor, file_uri, lean_session};
+use test_support::lsp::server::{Diagnostic, Setup};
 
 const SOURCE: &str = "\
 old_name :: () -> int #deprecated { return 1; }
@@ -13,85 +12,59 @@ main :: () {
 }
 ";
 
-fn opened(text: &str) -> (Session, jai_language_server::DocumentUri) {
-    let mut session = lean_session();
-    let uri = file_uri("/deprecated/main.jai");
+/// The warning severity on the wire.
+const WARNING: u8 = 2;
 
-    session.open(uri.clone(), 1, text.into()).unwrap();
-    (session, uri)
+fn deprecated_uses(found: Vec<Diagnostic>) -> Vec<Diagnostic> {
+    found
+        .into_iter()
+        .filter(|d| d.code == "deprecated_use")
+        .collect()
 }
 
 #[test]
 fn a_use_of_a_deprecated_declaration_is_a_tagged_warning() {
-    let (session, uri) = opened(SOURCE);
-    let found: Vec<_> = session
-        .diagnostics(&uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::rule("deprecated_use"))
-        .collect();
+    let (mut server, main) = Setup::lean().open(SOURCE);
+    let found = deprecated_uses(server.diagnostics(&main));
 
     assert_eq!(found.len(), 2, "{found:?}");
-    assert!(
-        found
-            .iter()
-            .all(|d| d.severity == DiagnosticSeverity::Warning)
-    );
-    assert!(
-        found
-            .iter()
-            .any(|d| d.message.contains("`old_name` is deprecated"))
-    );
-    assert!(
-        found
-            .iter()
-            .any(|d| d.message.contains("`stale` is deprecated"))
-    );
+    assert!(found.iter().all(|d| d.severity == WARNING), "{found:?}");
+
+    for message in ["`old_name` is deprecated", "`stale` is deprecated"] {
+        assert!(
+            found.iter().any(|d| d.message.contains(message)),
+            "no {message:?} in {found:?}"
+        );
+    }
 }
 
 #[test]
 fn completion_marks_deprecated_names_and_parameters() {
-    let (text, at) = cursor(&SOURCE.replace("x := old_name()", "x := |old_name()"));
-    let mut session = lean_session();
-    let uri = file_uri("/deprecated/completion.jai");
+    let (mut server, main) = Setup::lean().open(SOURCE);
+    let list = server.completion(&main, "x := |old_name()");
+    let flag = |label: &str| list.find(label).map(|i| i.deprecated);
 
-    session.open(uri.clone(), 1, text).unwrap();
-    let items = session.completion(&uri, at).unwrap().items;
-    let flag = |label: &str| {
-        items
-            .iter()
-            .find(|i| i.label == label)
-            .map(|i| i.deprecated)
-    };
+    assert_eq!(flag("old_name"), Some(true), "{:?}", list.labels());
+    assert_eq!(flag("fresh_name"), Some(false), "{:?}", list.labels());
 
-    assert_eq!(flag("old_name"), Some(true));
-    assert_eq!(flag("fresh_name"), Some(false));
-
-    let (text, at) = cursor(&SOURCE.replace("stale = 3", "sta|"));
-    let mut session = lean_session();
-    let uri = file_uri("/deprecated/parameters.jai");
-
-    session.open(uri.clone(), 1, text).unwrap();
-    let items = session.completion(&uri, at).unwrap().items;
+    let (mut server, main) = Setup::lean().open(&SOURCE.replace("stale = 3", "sta"));
+    let list = server.completion(&main, "sta|)");
 
     assert_eq!(
-        items
-            .iter()
-            .find(|i| i.label == "stale")
-            .map(|i| i.deprecated),
+        list.find("stale").map(|i| i.deprecated),
         Some(true),
         "{:?}",
-        items.iter().map(|i| &i.label).collect::<Vec<_>>()
+        list.labels()
     );
 }
 
 #[test]
 fn semantic_tokens_carry_the_deprecated_modifier_on_uses() {
-    let (session, uri) = opened(SOURCE);
-    let tokens = session.semantic_tokens(&uri).unwrap();
-    let marked: Vec<(u32, u32)> = tokens
+    let (mut server, main) = Setup::lean().open(SOURCE);
+    let marked: Vec<(u32, u32)> = server
+        .semantic_tokens(&main)
         .iter()
-        .filter(|t| t.deprecated)
+        .filter(|t| t.has("deprecated"))
         .map(|t| (t.position.line, t.position.character))
         .collect();
 
@@ -108,32 +81,21 @@ fn semantic_tokens_carry_the_deprecated_modifier_on_uses() {
 #[test]
 fn a_jacket_toml_level_sets_how_a_deprecated_use_is_shown() {
     let deprecated = |setting: &str| {
-        let dir = test_support::lsp::project(
-            "deprecated-levels",
-            &[
-                ("main.jai", SOURCE),
-                ("jacket.toml", &format!("[lint.rules]\n{setting}\n")),
-            ],
-        );
-        let mut s = test_support::lsp::session();
+        let toml = format!("[lint.rules]\n{setting}\n");
+        let (mut server, main) = Setup::stdlib()
+            .project(&[("main.jai", SOURCE), ("jacket.toml", &toml)])
+            .open(SOURCE);
 
-        s.set_workspace_folders(vec![dir.to_path_buf()]);
-        let main = test_support::lsp::uri_of(&dir.join("main.jai"));
-
-        s.open(main.clone(), 1, SOURCE.into()).unwrap();
-        s.diagnostics(&main)
-            .unwrap()
+        deprecated_uses(server.diagnostics(&main))
             .into_iter()
-            .filter(|d| d.code == DiagnosticCode::rule("deprecated_use"))
             .map(|d| d.severity)
             .collect::<Vec<_>>()
     };
+    let none: [u8; 0] = [];
 
-    assert!(deprecated("deprecated_use = \"allow\"").is_empty());
-    assert_eq!(
-        deprecated("deprecated_use = \"deny\""),
-        [DiagnosticSeverity::Error; 2]
-    );
+    assert_eq!(deprecated("deprecated_use = \"allow\""), none);
+    // Two errors.
+    assert_eq!(deprecated("deprecated_use = \"deny\""), [1, 1]);
     // The name the rule had before the registry still sets it.
-    assert!(deprecated("\"deprecated-use\" = \"allow\"").is_empty());
+    assert_eq!(deprecated("\"deprecated-use\" = \"allow\""), none);
 }

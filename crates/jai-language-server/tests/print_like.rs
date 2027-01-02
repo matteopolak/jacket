@@ -1,10 +1,8 @@
 //! Format strings are found through the callee's `@PrintLike` note, not its name: the `%`
 //! directives of the literal are format specifiers, hovering one names its argument, and a
 //! count that does not match the arguments is a warning.
-use jai_language_server::{
-    DiagnosticCode, DiagnosticSeverity, Limits, Position, SemanticTokenKind, Session,
-};
-use test_support::lsp::{at_offset, environment, position, uri};
+use jai_language_server::{Position, SemanticTokenKind};
+use test_support::lsp::server::{Doc, Expect::*, Server, Setup};
 
 /// `shout` is marked, `plain` has the same signature but no note. Neither forwards its
 /// parameters, so only the note tells them apart.
@@ -19,11 +17,9 @@ const SOURCE: &str = "#import \"Basic\";\n\
     \x20   print(\"two %%\\n\", 1);\n\
     }\n";
 
-fn specifiers(s: &Session, text: &str) -> Vec<(Position, u32)> {
-    let _ = text;
-
-    s.semantic_tokens(&uri())
-        .unwrap()
+fn specifiers(server: &mut Server, doc: &Doc) -> Vec<(Position, u32)> {
+    server
+        .semantic_tokens(doc)
         .into_iter()
         .filter(|t| t.kind == SemanticTokenKind::FormatSpecifier)
         .map(|t| (t.position, t.length))
@@ -32,51 +28,35 @@ fn specifiers(s: &Session, text: &str) -> Vec<(Position, u32)> {
 
 #[test]
 fn directives_follow_the_print_like_note_not_the_name() {
-    let mut s = Session::new(Limits::default(), environment());
+    let (mut server, main) = Setup::stdlib().open(SOURCE);
+    let found = specifiers(&mut server, &main);
 
-    s.open(uri(), 1, SOURCE.into()).unwrap();
-    let found = specifiers(&s, SOURCE);
-    let mark = |line_marker: &str, nth: usize| {
-        let base = SOURCE.find(line_marker).unwrap();
-        let rel = SOURCE[base..]
-            .match_indices('%')
-            .nth(nth)
-            .map(|(i, _)| i)
-            .unwrap();
-
-        at_offset(SOURCE, line_marker, rel)
-    };
-
-    // The two `%` of the noted `shout` and the one of the library's `print` (itself noted).
-    assert!(
-        found.contains(&(mark("shout(\"x % y %\"", 0), 1)),
-        "{found:?}"
-    );
-    assert!(
-        found.contains(&(mark("shout(\"x % y %\"", 1), 1)),
-        "{found:?}"
-    );
-    assert!(found.contains(&(mark("print(\"lib %", 0), 1)), "{found:?}");
-    // `plain` has no note: its literal is just a string.
-    assert!(
-        !found.contains(&(mark("plain(\"p % q %\"", 0), 1)),
-        "{found:?}"
-    );
-    // `%%` is two directives in a row, as `Basic` reads it.
-    assert!(found.contains(&(mark("print(\"two %%", 0), 1)), "{found:?}");
-    assert!(found.contains(&(mark("print(\"two %%", 1), 1)), "{found:?}");
+    for (cursor, marked) in [
+        // The two `%` of the noted `shout` and the one of the library's `print` (itself noted).
+        ("shout(\"x |% y %\"", true),
+        ("shout(\"x % y |%\"", true),
+        ("print(\"lib |%", true),
+        // `plain` has no note: its literal is just a string.
+        ("plain(\"p |% q %\"", false),
+        // `%%` is two directives in a row, as `Basic` reads it.
+        ("print(\"two |%%", true),
+        ("print(\"two %|%", true),
+    ] {
+        assert_eq!(
+            found.contains(&(main.position(cursor), 1)),
+            marked,
+            "{cursor}: {found:?}"
+        );
+    }
 }
 
 #[test]
 fn count_mismatches_warn_only_for_print_like_callees() {
-    let mut s = Session::new(Limits::default(), environment());
-
-    s.open(uri(), 1, SOURCE.into()).unwrap();
-    let warnings: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
+    let (mut server, main) = Setup::stdlib().open(SOURCE);
+    let warnings: Vec<_> = server
+        .diagnostics(&main)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check && d.severity == DiagnosticSeverity::Warning)
+        .filter(|d| d.code == "check" && d.severity == 2)
         .collect();
     let lines: Vec<u32> = warnings.iter().map(|d| d.range.start.line).collect();
 
@@ -96,40 +76,30 @@ fn count_mismatches_warn_only_for_print_like_callees() {
 
 #[test]
 fn hovering_a_directive_names_its_argument() {
-    let mut s = Session::new(Limits::default(), environment());
+    let (mut server, main) = Setup::stdlib().open(SOURCE);
 
-    s.open(uri(), 1, SOURCE.into()).unwrap();
-    let base = SOURCE.find("shout(\"x % y %\"").unwrap();
-    let second = base + SOURCE[base..].match_indices('%').nth(1).unwrap().0;
-    let hover = s
-        .hover(&uri(), position(SOURCE, second))
-        .unwrap()
-        .expect("hover")
-        .contents
-        .value;
-
-    assert_eq!(hover, "\"x % y %\"\n  % → 1: s64\n▸ % → 2: s64");
+    server
+        .hover(&main, "shout(\"x % y |%\"")
+        .check(&[Is("\"x % y %\"\n  % → 1: s64\n▸ % → 2: s64")]);
     // And a directive of an unmarked callee has no format hover.
-    let base = SOURCE.find("plain(\"p % q %\"").unwrap();
-    let hover = s.hover(&uri(), position(SOURCE, base + 9)).unwrap();
+    let hover = server.try_hover(&main, "plain(\"p |% q %\"");
 
     assert!(
-        hover.is_none_or(|h| !h.contents.value.contains("No format arguments")
-            && !h.contents.value.contains("missing argument")),
-        "plain callee must not get a format hover"
+        hover.as_ref().is_none_or(
+            |h| !h.text.contains("No format arguments") && !h.text.contains("missing argument")
+        ),
+        "plain callee must not get a format hover: {hover:?}"
     );
 }
 
 #[test]
 fn without_a_compile_the_documents_own_declarations_decide() {
-    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
     let text = "shout :: (what: string, parts: ..Any) { } @PrintLike\n\
         plain :: (what: string, parts: ..Any) { }\n\
         main :: () {\n    shout(\"a % b\", 1);\n    plain(\"a % b\", 1);\n}\n";
+    let (mut server, main) = Setup::lean().open(text);
+    let found = specifiers(&mut server, &main);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let found = specifiers(&s, text);
-
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].0.line, 3);
+    assert_eq!(found.len(), 1, "{text}\n{found:?}");
+    assert_eq!(found[0].0.line, 3, "{text}\n{found:?}");
 }

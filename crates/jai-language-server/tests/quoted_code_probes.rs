@@ -1,7 +1,6 @@
 //! Typing the quoted code a compile-time procedure receives is a probe that never runs code, so
 //! what it cannot decide is not an error of the file.
-use jai_language_server::{DiagnosticCode, Session};
-use test_support::lsp::{open_file, project};
+use test_support::lsp::server::Setup;
 
 const CALLER_CODE_MACRO: &str = "#import \"Basic\";\n\
 #import \"Compiler\";\n\
@@ -19,19 +18,18 @@ main :: () {\n\
     compile_here();\n\
 }\n";
 
-fn check_errors(s: &Session, uri: &jai_language_server::DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
-        .map(|d| d.message)
-        .collect()
-}
-
 #[test]
 fn a_macro_with_a_run_insert_called_as_caller_code_has_no_probe_error() {
-    let dir = project("caller-code", &[("main.jai", CALLER_CODE_MACRO)]);
-    let (s, uri, _) = open_file(&dir, "main.jai");
+    let mut server = Setup::stdlib()
+        .project(&[("main.jai", CALLER_CODE_MACRO)])
+        .start();
+    let main = server.open_disk("main.jai");
+    let errors: Vec<String> = server
+        .diagnostics(&main)
+        .into_iter()
+        .filter(|d| d.code == "check")
+        .map(|d| d.message)
+        .collect();
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    assert_eq!(errors, Vec::<String>::new(), "{CALLER_CODE_MACRO}");
 }

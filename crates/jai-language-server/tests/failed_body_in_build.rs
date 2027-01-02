@@ -4,8 +4,7 @@
 //! messages, and the build never ended.
 use std::time::Instant;
 
-use jai_language_server::{DiagnosticSeverity, DocumentUri, Session};
-use test_support::lsp::{open_file, project};
+use test_support::lsp::server::Setup;
 
 const FIRST: &str = r#"#import "Basic";
 #import "Compiler";
@@ -47,28 +46,22 @@ main :: () {
 }
 "#;
 
-fn errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
-        .map(|d| d.message)
-        .collect()
-}
-
 #[test]
 fn a_body_that_fails_at_compile_time_does_not_keep_a_build_going() {
-    let dir = project(
-        "failed-body-build",
-        &[
-            ("first.jai", FIRST),
-            ("main.jai", MAIN),
-            ("jacket.toml", "[project]\nentry = [\"first.jai\"]\n"),
-        ],
-    );
+    let setup = Setup::stdlib().project(&[
+        ("first.jai", FIRST),
+        ("main.jai", MAIN),
+        ("jacket.toml", "[project]\nentry = [\"first.jai\"]\n"),
+    ]);
     let started = Instant::now();
-    let (s, uri, _) = open_file(&dir, "main.jai");
-    let found = errors(&s, &uri);
+    let mut server = setup.start();
+    let main = server.open_disk("main.jai");
+    let found: Vec<String> = server
+        .diagnostics(&main)
+        .into_iter()
+        .filter(|d| d.severity == 1)
+        .map(|d| d.message)
+        .collect();
 
     // Checking `first` and `second` again at every message kept the build going for minutes.
     assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());

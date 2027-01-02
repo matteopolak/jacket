@@ -3,24 +3,19 @@
 //! Cases that differ only in the program, the name under the cursor and the number of edits are
 //! rows of [`EDIT_COUNTS`]; those that check where the edits land are rows of [`EDIT_LINES`].
 //! The rest need more than one step and stay as tests of their own.
-use jai_language_server::Session;
-use test_support::lsp::{at_nth, open, session, uri};
+use test_support::lsp::server::{Edit, Expect::Has, Setup, applied};
 
-/// The text edits of renaming the name at `needle` (cursor `offset` bytes in) to `to`.
-fn rename(
-    program: &str,
-    needle: &str,
-    offset: usize,
-    to: &str,
-) -> Vec<jai_language_server::TextEdit> {
-    let s = open(program);
-    let at = at_nth(program, needle, 0, offset);
+/// The text edits of renaming what is at `cursor` to `to`, all of them in `program`.
+fn rename(program: &str, cursor: &str, to: &str) -> Vec<Edit> {
+    let (mut server, main) = Setup::stdlib().open(program);
+    let mut documents = server.rename(&main, cursor, to);
+    let edits = documents.remove(main.uri()).unwrap_or_default();
 
-    s.rename(&uri(), at, to)
-        .unwrap()
-        .expect("rename")
-        .remove(0)
-        .1
+    assert!(
+        !edits.is_empty() && documents.is_empty(),
+        "{cursor} -> {to}: {edits:?}, elsewhere {documents:?}\n{program}"
+    );
+    edits
 }
 
 /// Program, text the cursor is placed at, the new name, how many places are edited.
@@ -99,9 +94,9 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
         3,
     ),
     // Renames take any name the lexer reads as one identifier, non-ASCII characters included.
-    (UNICODE, "größe", "→size", 2),
-    (UNICODE, "größe", "ß", 2),
-    (UNICODE, "größe", "size·2", 2),
+    (UNICODE, "größe :=", "→size", 2),
+    (UNICODE, "größe :=", "ß", 2),
+    (UNICODE, "größe :=", "size·2", 2),
     // The names of a `#place` or `#overlay` anchor are uses: a field of the struct, a member
     // reached through it, and a member promoted from a `using` field.
     (ANCHORS, "base: Header;\n    #overlay", "b", 2),
@@ -131,7 +126,7 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
     // A local whose name another procedure writes in a branch nothing checks.
     (
         "main :: () {\n    value := 1;\n    value += 2;\n}\n\nother :: () {\n    #if false {\n        value := 3;\n    }\n}\n",
-        "value :=",
+        "value := 1",
         "n",
         2,
     ),
@@ -139,25 +134,25 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
     // struct, in a procedure, at file scope, and through a filter that keeps its name.
     (
         "Door :: struct {\n    State :: enum {\n        OPEN;\n        SHUT;\n    }\n\n    using State;\n    state := SHUT;\n}\n",
-        "SHUT;",
+        "SHUT;\n    }",
         "N",
         2,
     ),
     (
         "main :: () {\n    State :: enum {\n        OPEN;\n        SHUT;\n    }\n\n    using State;\n    state := SHUT;\n}\n",
-        "SHUT;",
+        "SHUT;\n    }",
         "N",
         2,
     ),
     (
         "State :: enum {\n    OPEN;\n    SHUT;\n}\n\nusing State;\n\nmain :: () {\n    state := SHUT;\n}\n",
-        "SHUT;",
+        "SHUT;\n}\n\nusing",
         "N",
         2,
     ),
     (
         "State :: enum {\n    OPEN;\n    SHUT;\n}\n\nmain :: () {\n    using,except(OPEN) State;\n    state := SHUT;\n}\n",
-        "SHUT;",
+        "SHUT;\n}\n\nmain",
         "N",
         2,
     ),
@@ -197,9 +192,13 @@ const UNICODE: &str = "main :: () {\n    größe := 1;\n    größe += 2;\n}\n";
 #[test]
 fn edits_reach_every_use() {
     for (program, needle, to, count) in EDIT_COUNTS {
-        let edits = rename(program, needle, 0, to);
+        let edits = rename(program, needle, to);
 
-        assert_eq!(edits.len(), *count, "{needle} -> {to}: {edits:?}");
+        assert_eq!(
+            edits.len(),
+            *count,
+            "{needle} -> {to}: {edits:?}\n{program}"
+        );
     }
 }
 
@@ -278,19 +277,19 @@ main :: () {
 }
 ";
 
-/// Program, text the cursor is placed at, the cursor's offset into it, the new name, the line of
-/// each edit in the order the server returns them.
-const EDIT_LINES: &[(&str, &str, usize, &str, &[u32])] = &[
+/// Program, text the cursor is placed at, the new name, the line of each edit in the order the
+/// server returns them.
+const EDIT_LINES: &[(&str, &str, &str, &[u32])] = &[
     // A parameter is renamed in the `#modify` block that reads it, as in the body.
-    (MODIFY, "n: int", 0, "m", &[0, 1, 3]),
-    (MODIFY, "k: int", 0, "m", &[6, 7, 9]),
+    (MODIFY, "n: int", "m", &[0, 1, 3]),
+    (MODIFY, "k: int", "m", &[6, 7, 9]),
     // Renaming one overload renames the whole set: every declaration and every call.
-    (OVERLOADS, "pick :: (g", 0, "CAP", &[1, 2, 3, 7, 9, 10]),
+    (OVERLOADS, "pick :: (g", "CAP", &[1, 2, 3, 7, 9, 10]),
     // A constant declared in a struct is found through the type, a field's type or an instance.
-    (STRUCT_CONSTANTS, "LIMIT ::", 0, "CAP", &[1, 9, 10, 12]),
-    (ANONYMOUS, "LIMIT ::", 0, "CAP", &[1, 5, 6]),
+    (STRUCT_CONSTANTS, "LIMIT ::", "CAP", &[1, 9, 10, 12]),
+    (ANONYMOUS, "LIMIT ::", "CAP", &[1, 5, 6]),
     // `$T`, `-> T`, `sum: T` and `T = float32`, not the struct's own `T`.
-    (BAKED, "$T", 1, "E", &[4, 4, 5, 9]),
+    (BAKED, "$|T", "E", &[4, 4, 5, 9]),
 ];
 
 /// Program, text the cursor is placed at, the name, and the first line that writes it where
@@ -313,9 +312,8 @@ const UNCHECKED_MENTIONS: &[(&str, &str, &str, u32)] = &[
 #[test]
 fn a_name_written_in_an_unchecked_branch_is_not_renamed() {
     for (program, needle, name, line) in UNCHECKED_MENTIONS {
-        let s = open(program);
-        let at = at_nth(program, needle, 0, 0);
-        let refused = s.rename(&uri(), at, "renamed").unwrap_err().to_string();
+        let (mut server, main) = Setup::stdlib().open(program);
+        let refused = server.try_rename(&main, *needle, "renamed").unwrap_err();
         let (place, rest) = refused
             .split_once(", in an `#if` branch")
             .unwrap_or_else(|| panic!("{refused}"));
@@ -334,36 +332,31 @@ fn a_name_written_in_an_unchecked_branch_is_not_renamed() {
 
 #[test]
 fn edits_land_on_the_right_lines() {
-    for (program, needle, offset, to, expected) in EDIT_LINES {
-        let lines: Vec<u32> = rename(program, needle, *offset, to)
+    for (program, needle, to, expected) in EDIT_LINES {
+        let lines: Vec<u32> = rename(program, needle, to)
             .iter()
             .map(|e| e.range.start.line)
             .collect();
 
-        assert_eq!(lines, *expected, "{needle} -> {to}");
+        assert_eq!(lines, *expected, "{needle} -> {to}\n{program}");
     }
 }
 
 #[test]
 fn a_constant_of_an_anonymous_using_struct_has_hover_on_its_uses() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(ANONYMOUS);
 
-    s.open(uri(), 1, ANONYMOUS.into()).unwrap();
-    let at = at_nth(ANONYMOUS, "LIMIT;", 0, 0);
-    let hover = s.hover(&uri(), at).unwrap().expect("hover");
-
-    assert!(hover.contents.value.contains("LIMIT"), "{hover:?}");
+    server.hover(&main, "LIMIT;").check(&[Has("LIMIT")]);
 }
 
 #[test]
 fn names_that_are_not_one_identifier_are_refused() {
-    let mut s = session();
-
-    s.open(uri(), 1, UNICODE.into()).unwrap();
-    let at = at_nth(UNICODE, "größe", 0, 0);
+    let (mut server, main) = Setup::stdlib().open(UNICODE);
 
     for name in ["2size", "a b", "a-b", "if"] {
-        assert!(s.rename(&uri(), at, name).is_err(), "{name}");
+        let answer = server.try_rename(&main, "größe :=", name);
+
+        assert!(answer.is_err(), "{name}: {answer:?}\n{UNICODE}");
     }
 }
 
@@ -380,17 +373,21 @@ print :: (n: int) {}
 /// where it is written, not at the first matching letters of the loop.
 #[test]
 fn only_a_written_loop_variable_can_be_renamed() {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(LOOPS);
 
-    s.open(uri(), 1, LOOPS.into()).unwrap();
-    let implicit = at_nth(LOOPS, "(it)", 0, 1);
+    assert_eq!(server.prepare_rename(&main, "(|it)"), None, "{LOOPS}");
 
-    assert!(s.prepare_rename(&uri(), implicit).unwrap().is_none());
-    let written = at_nth(LOOPS, "o: xs", 0, 0);
-    let edits = s.rename(&uri(), written, "n").unwrap().expect("rename");
-    let starts: Vec<_> = edits[0].1.iter().map(|e| e.range.start).collect();
+    let documents = server.rename(&main, "o: xs", "n");
+    let starts: Vec<_> = documents[main.uri()]
+        .iter()
+        .map(|e| e.range.start)
+        .collect();
 
-    assert_eq!(starts, [written, at_nth(LOOPS, "(o)", 0, 1)]);
+    assert_eq!(
+        starts,
+        [main.position("o: xs"), main.position("(|o)")],
+        "{LOOPS}"
+    );
 }
 
 const OUTSIDE: &str = r#"#import "Basic";
@@ -410,26 +407,27 @@ main :: () {
 /// cannot be renamed: the edit would break every use, or rewrite a module the project does not own.
 #[test]
 fn only_names_the_project_declares_can_be_renamed() {
-    let mut s: Session = session();
+    let (mut server, main) = Setup::stdlib().open(OUTSIDE);
 
-    s.open(uri(), 1, OUTSIDE.into()).unwrap();
-
-    for (needle, width) in [("int;", 3), ("print(", 5), ("Basic", 5)] {
-        let at = at_nth(OUTSIDE, needle, 0, 1);
-
-        assert!(
-            s.prepare_rename(&uri(), at).unwrap().is_none(),
-            "`{}` can be renamed",
-            &needle[..width]
+    for cursor in ["x: i|nt;", "p|rint(", "B|asic"] {
+        assert_eq!(
+            server.prepare_rename(&main, cursor),
+            None,
+            "{cursor} can be renamed\n{OUTSIDE}"
         );
-        assert!(s.rename(&uri(), at, "other").unwrap().is_none());
+        assert_eq!(
+            server.try_rename(&main, cursor, "other"),
+            Ok(serde_json::Value::Null),
+            "{cursor}\n{OUTSIDE}"
+        );
     }
 
     // The project's own declarations still can.
-    for needle in ["Point;", "p: Point", "x: int"] {
-        let at = at_nth(OUTSIDE, needle, 0, 1);
-
-        assert!(s.prepare_rename(&uri(), at).unwrap().is_some(), "{needle}");
+    for cursor in ["P|oint;", "p|: Point", "x|: int"] {
+        assert!(
+            server.prepare_rename(&main, cursor).is_some(),
+            "{cursor}\n{OUTSIDE}"
+        );
     }
 }
 
@@ -437,25 +435,20 @@ fn only_names_the_project_declares_can_be_renamed() {
 fn a_parameter_bound_to_a_built_in_type_does_not_make_it_renamable() {
     // `T` is declared at `Box(s64)`'s instance with the value `s64`.
     let source = "Box :: struct (T: Type) {\n    v: s64;\n}\n\nmain :: () {\n    b: Box(s64);\n}\n";
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(source);
 
-    s.open(uri(), 1, source.into()).unwrap();
-    assert!(
-        s.prepare_rename(&uri(), at_nth(source, "s64;", 0, 1))
-            .unwrap()
-            .is_none()
-    );
+    assert_eq!(server.prepare_rename(&main, "s|64;"), None, "{source}");
 }
 
 #[test]
 fn renaming_a_global_reaches_the_using_line_that_borrows_its_members() {
     // `using gpu;` names the global; the members it lends (`count`) stay as they are.
     let source = "Data :: struct {\n    count: s64;\n}\n\ngpu: *Data;\nusing gpu;\n\nmain :: () {\n    d: Data;\n    gpu = *d;\n    count = 4;\n}\n";
-    let edits = rename(source, "gpu: *Data", 0, "device");
+    let edits = rename(source, "gpu: *Data", "device");
     let mut lines: Vec<u32> = edits.iter().map(|e| e.range.start.line).collect();
 
     lines.sort_unstable();
-    assert_eq!(lines, [4, 5, 9], "{edits:?}");
+    assert_eq!(lines, [4, 5, 9], "{edits:?}\n{source}");
 }
 
 /// A member added to the context renames, and the new name renames again. A program that never
@@ -464,33 +457,20 @@ fn renaming_a_global_reaches_the_using_line_that_borrows_its_members() {
 #[test]
 fn a_context_member_renames_and_renames_back() {
     let program = "Backend_State :: struct {\n    frames: int;\n}\n\n#add_context backend_state: *Backend_State;\n";
-    let mut s = open(program);
-    let at = at_nth(program, "backend_state", 0, 0);
-
-    assert!(s.prepare_rename(&uri(), at).unwrap().is_some());
-    let edits = s
-        .rename(&uri(), at, "renamed")
-        .unwrap()
-        .expect("rename")
-        .remove(0)
-        .1;
-    let changes: Vec<_> = edits
-        .iter()
-        .rev()
-        .map(|e| jai_language_server::TextChange {
-            range: Some(e.range),
-            range_length: None,
-            text: e.new_text.clone(),
-        })
-        .collect();
-
-    s.change(&uri(), 2, &changes).unwrap();
-    let text = s.document_text(&uri()).unwrap().to_string();
-    let now = at_nth(&text, "renamed", 0, 0);
+    let (mut server, mut main) = Setup::stdlib().open(program);
 
     assert!(
-        s.prepare_rename(&uri(), now).unwrap().is_some(),
-        "the renamed member cannot be renamed again"
+        server.prepare_rename(&main, "backend_state").is_some(),
+        "{program}"
+    );
+    let edits = server.rename(&main, "backend_state", "renamed")[main.uri()].clone();
+
+    server.apply(&mut main, &edits);
+
+    assert!(
+        server.prepare_rename(&main, "renamed").is_some(),
+        "the renamed member cannot be renamed again\n{}",
+        main.text()
     );
 }
 
@@ -506,63 +486,22 @@ fn a_polymorphic_procedure_renamed_in_place_answers_like_a_fresh_session() {
                 "fuzz/regressions/lsp_workspace/rename-bare-poly-struct-parameter",
             ))
             .unwrap();
-            let mut s = open(&before);
-            let _ = s.diagnostics(&uri());
-            let at = at_nth(&before, "step", 0, 0);
-            let edits = s
-                .rename(&uri(), at, "fzrn_0")
-                .unwrap()
-                .expect("rename")
-                .remove(0)
-                .1;
-            let mut after = before.clone();
+            let (mut server, mut main) = Setup::stdlib().open(&before);
+            let _ = server.diagnostics(&main);
+            let edits = server.rename(&main, "step :: (r", "fzrn_0")[main.uri()].clone();
+            let after = applied(&before, &edits);
 
-            for e in edits.iter().rev() {
-                let start = byte_of(&after, e.range.start);
-                let end = byte_of(&after, e.range.end);
+            server.replace(&mut main, &after);
 
-                after.replace_range(start..end, &e.new_text);
-            }
-
-            s.change(
-                &uri(),
-                2,
-                &[jai_language_server::TextChange {
-                    range: None,
-                    range_length: None,
-                    text: after.clone(),
-                }],
-            )
-            .unwrap();
+            let (mut fresh, doc) = Setup::stdlib().open(&after);
 
             assert_eq!(
-                s.diagnostics(&uri()).unwrap(),
-                open(&after).diagnostics(&uri()).unwrap()
+                server.diagnostics(&main),
+                fresh.diagnostics(&doc),
+                "{after}"
             );
         })
         .unwrap()
         .join()
         .unwrap();
-}
-
-/// The byte of `text` at `position`.
-fn byte_of(text: &str, position: jai_language_server::Position) -> usize {
-    let mut start = 0;
-
-    for _ in 0..position.line {
-        start += text[start..].find('\n').map_or(0, |n| n + 1);
-    }
-
-    let line = &text[start..];
-    let mut units = 0;
-
-    for (byte, ch) in line.char_indices() {
-        if units >= position.character {
-            return start + byte;
-        }
-
-        units += ch.len_utf16() as u32;
-    }
-
-    start + line.len()
 }

@@ -1,7 +1,8 @@
 //! `@Interpolates` holes are code: hover, definition, references, rename, completion, semantic
 //! tokens and diagnostics reach the expressions inside the string.
-use jai_language_server::{DiagnosticSeverity, Position, SemanticTokenKind};
-use test_support::lsp::{at_offset, cursor, open, position, session, uri};
+use jai_language_server::{Position, SemanticTokenKind};
+use test_support::lsp::server::{Doc, Server, Setup};
+use test_support::lsp::{open, position, uri};
 
 /// Line 6 holds the call; `%user_id` (twice: once in code, once inside quotes) and `%user.name`.
 const SOURCE: &str = "#import \"Basic\";\n\
@@ -27,13 +28,20 @@ fn text_at(range: jai_language_server::Range) -> (u32, u32, u32) {
     (range.start.line, range.start.character, range.end.character)
 }
 
+fn server(text: &str) -> (Server, Doc) {
+    Setup::stdlib().open(text)
+}
+
 #[test]
 fn hover_on_a_hole_names_the_variable() {
-    let s = open(SOURCE);
-    let hover = s.hover(&uri(), hole(0, 3)).unwrap().expect("a hover");
+    let (mut server, main) = server(SOURCE);
+    let hover = server.hover(&main, "= %us|er_id");
 
-    assert!(hover.contents.value.contains("user_id"), "{hover:?}");
-    assert!(hover.contents.value.contains("s64") || hover.contents.value.contains("int"));
+    assert!(hover.text.contains("user_id"), "{hover:?}\n{SOURCE}");
+    assert!(
+        hover.text.contains("s64") || hover.text.contains("int"),
+        "{hover:?}\n{SOURCE}"
+    );
     // The hover covers the name in the string, not the string.
     let line = SOURCE.lines().nth(6).unwrap();
     let name = line.find("%user_id").unwrap() + 1;
@@ -43,40 +51,37 @@ fn hover_on_a_hole_names_the_variable() {
 
 #[test]
 fn go_to_definition_from_a_hole() {
-    let s = open(SOURCE);
-    let found = s.definition(&uri(), hole(0, 2)).unwrap();
+    let (mut server, main) = server(SOURCE);
+    let found = server.definition(&main, "= %u|ser_id");
 
-    assert_eq!(found.len(), 1);
+    assert_eq!(found.len(), 1, "{found:?}\n{SOURCE}");
     assert_eq!(found[0].range.start.line, 4);
     // A field inside the string finds its declaration too.
-    let found = s
-        .definition(&uri(), at_offset(SOURCE, "%user.name", 7))
-        .unwrap();
+    let found = server.definition(&main, "%user.n|ame");
 
     assert_eq!(found[0].range.start.line, 2);
 }
 
 #[test]
 fn references_and_rename_edit_the_string() {
-    let mut s = session();
-
-    s.open(uri(), 1, SOURCE.into()).unwrap();
-    let refs = s.references(&uri(), hole(0, 2), true).unwrap();
+    let (mut server, main) = server(SOURCE);
+    let hole = "= %u|ser_id";
+    let refs = server.references(&main, hole);
     // The declaration and the one hole; the `'%user_id'` inside quotes is text.
     let lines: Vec<u32> = refs.iter().map(|l| l.range.start.line).collect();
 
     assert_eq!(lines, [4, 6], "{refs:?}");
-    let range = s
-        .prepare_rename(&uri(), hole(0, 2))
-        .unwrap()
-        .expect("renamable");
+    let range = server.prepare_rename(&main, hole).expect("renamable");
 
     assert_eq!(range.end.character - range.start.character, 7);
-    let edits = s.rename(&uri(), hole(0, 2), "uid").unwrap().expect("edits");
+    let edits = server.rename(&main, hole, "uid");
 
-    assert_eq!(edits[0].1.len(), 2);
+    assert_eq!(edits.keys().collect::<Vec<_>>(), [main.uri()], "{edits:?}");
+    let edits = &edits[main.uri()];
+
+    assert_eq!(edits.len(), 2, "{edits:?}");
     let mut text = SOURCE.to_string();
-    let mut starts: Vec<_> = edits[0].1.iter().collect();
+    let mut starts: Vec<_> = edits.iter().collect();
 
     starts.sort_by_key(|e| std::cmp::Reverse((e.range.start.line, e.range.start.character)));
 
@@ -89,7 +94,7 @@ fn references_and_rename_edit_the_string() {
         let a = line_start + edit.range.start.character as usize;
         let b = line_start + edit.range.end.character as usize;
 
-        text.replace_range(a..b, &edit.new_text);
+        text.replace_range(a..b, &edit.text);
     }
 
     assert!(text.contains("id = %uid and"), "{text}");
@@ -99,14 +104,11 @@ fn references_and_rename_edit_the_string() {
 
 #[test]
 fn completion_after_a_percent_offers_the_callers_names() {
-    let (text, at) = cursor(&SOURCE.replace("%user_id and", "%|user_id and"));
-    let s = open(&text);
-    let list = s.completion(&uri(), at).unwrap();
-    let labels: Vec<&str> = list.items.iter().map(|i| i.label.as_str()).collect();
+    let (mut server, main) = server(SOURCE);
 
-    assert!(labels.contains(&"user_id"), "{labels:?}");
-    assert!(labels.contains(&"user"), "{labels:?}");
-    assert!(!labels.contains(&"run_query_missing"));
+    server
+        .completion(&main, "= %|user_id")
+        .check(&["user_id", "user"], &["run_query_missing"]);
 }
 
 #[test]
@@ -117,34 +119,19 @@ fn completion_of_a_typed_prefix_and_members() {
         main :: () {\n\
         \x20   user_id := 4;\n\
         \x20   user: User;\n\
-        \x20   n := run_query(1, \"select %user_id, %user.|\");\n\
+        \x20   n := run_query(1, \"select %user_id, %user.\");\n\
         }\n";
-    let (text, at) = cursor(typed);
-    let s = open(&text);
-    let list = s.completion(&uri(), at).unwrap();
-    let labels: Vec<&str> = list.items.iter().map(|i| i.label.as_str()).collect();
+    let (mut members, main) = server(typed);
 
-    assert!(
-        labels.contains(&"name") && labels.contains(&"id"),
-        "{labels:?}"
-    );
-    assert!(!labels.contains(&"user_id"), "{labels:?}");
+    members
+        .completion(&main, "%user.|")
+        .check(&["name", "id"], &["user_id"]);
     // A prefix filters.
-    let (text, at) = cursor(&typed.replace("%user.|", "%us|"));
-    let s = open(&text);
-    let labels: Vec<String> = s
-        .completion(&uri(), at)
-        .unwrap()
-        .items
-        .into_iter()
-        .map(|i| i.label)
-        .collect();
+    let (mut prefix, main) = server(&typed.replace("%user.", "%us"));
 
-    assert!(
-        labels.contains(&"user_id".to_string()) && labels.contains(&"user".to_string()),
-        "{labels:?}"
-    );
-    assert!(!labels.contains(&"main".to_string()), "{labels:?}");
+    prefix
+        .completion(&main, ", %us|")
+        .check(&["user_id", "user"], &["main"]);
 }
 
 #[test]
@@ -166,8 +153,8 @@ fn quoted_sql_is_not_code() {
 
 #[test]
 fn holes_are_highlighted_as_code() {
-    let s = open(SOURCE);
-    let tokens = s.semantic_tokens(&uri()).unwrap();
+    let (mut server, main) = server(SOURCE);
+    let tokens = server.semantic_tokens(&main);
     let on_line: Vec<_> = tokens.iter().filter(|t| t.position.line == 6).collect();
     let line = SOURCE.lines().nth(6).unwrap();
     let col = |needle: &str, nth: usize| line.match_indices(needle).nth(nth).unwrap().0 as u32;
@@ -203,12 +190,9 @@ fn holes_are_highlighted_as_code() {
 #[test]
 fn errors_in_a_hole_are_reported_there() {
     let source = SOURCE.replace("%user.name", "%missing.name");
-    let s = open(&source);
-    let diagnostics = s.diagnostics(&uri()).unwrap();
-    let errors: Vec<_> = diagnostics
-        .iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
-        .collect();
+    let (mut server, main) = server(&source);
+    let diagnostics = server.diagnostics(&main);
+    let errors: Vec<_> = diagnostics.iter().filter(|d| d.severity == 1).collect();
     let line = source.lines().nth(6).unwrap();
     let col = line.find("missing").unwrap() as u32;
 
@@ -216,6 +200,6 @@ fn errors_in_a_hole_are_reported_there() {
         errors
             .iter()
             .any(|d| d.range.start.line == 6 && d.range.start.character == col),
-        "{errors:?}"
+        "{errors:?}\n{source}"
     );
 }

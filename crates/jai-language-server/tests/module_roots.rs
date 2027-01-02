@@ -1,102 +1,101 @@
 //! A module file opened on its own is checked as the module a program imports, not as the
 //! program: `#module_parameters` only exist there.
-use jai_language_server::{DiagnosticSeverity, Session};
-use test_support::lsp::{file_uri, virtual_session};
+use serde_json::json;
+use test_support::lsp::server::Setup;
 
 const PARAMS: &str = "#module_parameters(WIDTH := 16);\n#load \"part.jai\";\nwidth :: WIDTH;\n";
 const PART: &str = "twice :: () -> s64 { return WIDTH * 2; }\n";
 
-fn session() -> Session {
-    virtual_session(
-        &[
-            ("/m/modules/Extensions/SIMD/module.jai", PARAMS),
-            ("/m/modules/Extensions/SIMD/part.jai", PART),
-            (
-                "/m/modules/Flat.jai",
-                "#module_parameters(N := 1);\nflat :: N;\n",
-            ),
-            ("/m/modules/Plain/module.jai", "plain :: 1;\n"),
-        ],
-        &["/m/modules"],
-        None,
-    )
+fn setup() -> Setup {
+    Setup::virtual_modules(&[
+        ("modules/Extensions/SIMD/module.jai", PARAMS),
+        ("modules/Extensions/SIMD/part.jai", PART),
+        (
+            "modules/Flat.jai",
+            "#module_parameters(N := 1);\nflat :: N;\n",
+        ),
+        ("modules/Plain/module.jai", "plain :: 1;\n"),
+    ])
 }
 
-fn errors(s: &mut Session, path: &str, text: &str) -> Vec<String> {
-    let uri = file_uri(path);
+/// The errors of `path` opened with `text`.
+fn errors(path: &str, text: &str) -> Vec<String> {
+    let mut server = setup().start();
+    let doc = server.open(path, text);
 
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    s.diagnostics(&uri)
-        .unwrap()
+    server
+        .diagnostics(&doc)
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .map(|d| d.message)
         .collect()
 }
 
 #[test]
 fn nested_module_with_parameters_has_no_program_error() {
-    let mut s = session();
-    let e = errors(&mut s, "/m/modules/Extensions/SIMD/module.jai", PARAMS);
+    let e = errors("modules/Extensions/SIMD/module.jai", PARAMS);
 
-    assert!(e.is_empty(), "{e:?}");
+    assert!(e.is_empty(), "{PARAMS}\n{e:?}");
 }
 
 #[test]
 fn file_a_module_loads_is_checked_through_the_module() {
-    let mut s = session();
-    let e = errors(&mut s, "/m/modules/Extensions/SIMD/part.jai", PART);
+    let e = errors("modules/Extensions/SIMD/part.jai", PART);
 
-    assert!(e.is_empty(), "{e:?}");
+    assert!(e.is_empty(), "{PART}\n{e:?}");
 }
 
 #[test]
 fn flat_module_file_with_parameters() {
-    let mut s = session();
-    let e = errors(
-        &mut s,
-        "/m/modules/Flat.jai",
-        "#module_parameters(N := 1);\nflat :: N;\n",
-    );
+    let text = "#module_parameters(N := 1);\nflat :: N;\n";
+    let e = errors("modules/Flat.jai", text);
 
-    assert!(e.is_empty(), "{e:?}");
+    assert!(e.is_empty(), "{text}\n{e:?}");
 }
 
 #[test]
 fn module_errors_still_map_to_the_real_file() {
-    let mut s = session();
     let text = "#module_parameters(WIDTH := 16);\nbad :: nope;\n";
-    let e = errors(&mut s, "/m/modules/Extensions/SIMD/module.jai", text);
+    let e = errors("modules/Extensions/SIMD/module.jai", text);
 
-    assert!(e.iter().any(|m| m.contains("nope")), "{e:?}");
-    assert!(!e.iter().any(|m| m.contains("module_parameters")), "{e:?}");
+    assert!(e.iter().any(|m| m.contains("nope")), "{text}\n{e:?}");
+    assert!(
+        !e.iter().any(|m| m.contains("module_parameters")),
+        "{text}\n{e:?}"
+    );
 }
 
 #[test]
 fn program_files_are_unaffected() {
-    let mut s = session();
-    let e = errors(&mut s, "/m/main.jai", "main :: () { x := 1; }\n");
+    let text = "main :: () { x := 1; }\n";
+    let e = errors("main.jai", text);
 
-    assert!(e.is_empty(), "{e:?}");
+    assert!(e.is_empty(), "{text}\n{e:?}");
 }
 
 /// The stub that imports a module root is the server's own: the workspace's diagnostics do not
 /// report on it.
 #[test]
 fn the_import_stub_of_a_module_is_not_a_workspace_file() {
-    let mut s = session();
-
-    s.enable_workspace_diagnostics();
     let text = "#module_parameters(N := 1);\nflat :: N;\n";
-    let e = errors(&mut s, "/m/modules/Flat.jai", text);
+    let mut server = setup()
+        .capabilities(json!({ "textDocument": { "diagnostic": {} } }))
+        .start();
+    let doc = server.open("modules/Flat.jai", text);
+    let e: Vec<String> = server
+        .pull_diagnostics(&doc)
+        .into_iter()
+        .filter(|d| d.severity == 1)
+        .map(|d| d.message)
+        .collect();
 
-    assert!(e.is_empty(), "{e:?}");
+    assert!(e.is_empty(), "{text}\n{e:?}");
 
-    while s.indexing_pending() {
-        s.index_workspace();
-    }
+    server.settle();
 
-    let stub = s.diagnostics(&file_uri("/m/modules/.jacket-module-root.jai"));
+    let reported = server.workspace_diagnostics();
+    let stub = server.uri("modules/.jacket-module-root.jai");
 
-    assert!(stub.is_err(), "{stub:?}");
+    assert!(reported.contains(&doc.uri().to_owned()), "{reported:?}");
+    assert!(!reported.contains(&stub), "{reported:?}");
 }

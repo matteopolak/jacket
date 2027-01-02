@@ -2,93 +2,44 @@
 //! applying it gives the expected text, which still compiles.
 //!
 //! Ours: which fixes the language server offers for the findings of `jaic`'s own lints.
-use jai_language_server::{CodeAction, DiagnosticCode, DiagnosticSeverity, Position, Range};
-use test_support::lsp::{open, position, session, uri};
+use test_support::lsp::server::{Action, Setup, applied};
 
-fn byte(text: &str, p: Position) -> usize {
-    let start: usize = text
-        .split_inclusive('\n')
-        .take(p.line as usize)
-        .map(str::len)
-        .sum();
-    start + p.character as usize
+/// The text after applying the action's edits, which are of one document.
+fn apply(text: &str, action: &Action) -> String {
+    let documents: Vec<_> = action.edits.values().collect();
+    let [edits] = documents[..] else {
+        panic!("expected the edit of one document: {action:?}");
+    };
+
+    applied(text, edits)
 }
 
-/// The text after applying the action's edits.
-fn apply(text: &str, action: &CodeAction) -> String {
-    let (_, edits) = action.edit.as_ref().expect("an edit");
-    let mut spans: Vec<(usize, usize, &str)> = edits
-        .iter()
-        .map(|e| {
-            (
-                byte(text, e.range.start),
-                byte(text, e.range.end),
-                e.new_text.as_str(),
-            )
-        })
-        .collect();
-
-    spans.sort_unstable();
-
-    for pair in spans.windows(2) {
-        assert!(pair[0].1 <= pair[1].0, "overlapping edits");
-    }
-
-    let mut out = text.to_string();
-
-    for (start, end, new) in spans.into_iter().rev() {
-        out.replace_range(start..end, new);
-    }
-
-    out
-}
-
-/// The quick fixes offered on the first `marker` in `text`, in the order the editor lists them.
-fn fixes(text: &str, marker: &str) -> Vec<CodeAction> {
-    let s = open(text);
+/// The quick fixes offered on `marker` in `text`, in the order the editor lists them.
+fn fixes(text: &str, marker: &str) -> Vec<Action> {
+    let (mut server, main) = Setup::stdlib().open(text);
 
     // The editor has the diagnostics before it asks for the actions on them.
-    s.diagnostics(&uri()).unwrap();
-    let at = text.find(marker).unwrap_or_else(|| panic!("no {marker:?}"));
-    let cursor = position(text, at);
-
-    s.code_actions(
-        &uri(),
-        Range {
-            start: cursor,
-            end: cursor,
-        },
-    )
-    .unwrap()
-    .into_iter()
-    .filter(|a| a.kind == Some("quickfix"))
-    .collect()
+    server.diagnostics(&main);
+    server
+        .code_actions(&main, marker)
+        .into_iter()
+        .filter(|a| a.kind.as_deref() == Some("quickfix"))
+        .collect()
 }
 
-fn titled<'a>(list: &'a [CodeAction], title: &str) -> &'a CodeAction {
+fn titled<'a>(list: &'a [Action], title: &str) -> &'a Action {
     list.iter()
         .find(|a| a.title == title)
         .unwrap_or_else(|| panic!("no {title:?} in {list:?}"))
 }
 
-/// The lints `text` has, by rule name, and whether it has an error.
+/// The codes of what is published for `text`, and whether it has an error.
 fn findings(text: &str) -> (Vec<String>, bool) {
-    let mut s = session();
+    let (mut server, main) = Setup::stdlib().open(text);
+    let all = server.diagnostics(&main);
+    let error = all.iter().any(|d| d.severity == 1);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let all = s.diagnostics(&uri()).unwrap();
-    let rules = all
-        .iter()
-        .filter_map(|d| match d.code {
-            DiagnosticCode::Rule(rule) => Some(rule.name.to_string()),
-            _ => None,
-        })
-        .collect();
-
-    (
-        rules,
-        all.iter().any(|d| d.severity == DiagnosticSeverity::Error),
-    )
+    (all.into_iter().map(|d| d.code).collect(), error)
 }
 
 /// `text` has no error and no finding of `rule`.
@@ -131,7 +82,7 @@ fn an_unused_private_declaration_can_be_deleted_with_its_comment() {
     let list = fixes(PRIVATE, "helper");
     let delete = titled(&list, "Delete the unused `helper`");
 
-    assert!(delete.is_preferred);
+    assert!(delete.preferred);
     let fixed = apply(PRIVATE, delete);
 
     assert_eq!(
@@ -163,7 +114,7 @@ fn an_unused_private_declaration_can_be_exported_alone() {
     let list = fixes(PRIVATE, "helper");
     let export = titled(&list, "Export `helper` with `#scope_export`");
 
-    assert!(!export.is_preferred);
+    assert!(!export.preferred);
     let fixed = apply(PRIVATE, export);
 
     // The comment stays with the declaration, and `kept` is private again after it.
@@ -312,5 +263,5 @@ main :: () {
     let list = fixes(text, "started");
     let delete = titled(&list, "Delete the unused `started`");
 
-    assert!(!delete.is_preferred);
+    assert!(!delete.preferred);
 }

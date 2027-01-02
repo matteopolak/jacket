@@ -1,16 +1,17 @@
 //! A call whose argument does not fit is an error at the call, in the file that has it. The file
 //! that declares the procedure shows no error for it: the declaration is not wrong.
-use jai_language_server::{DiagnosticCode, DiagnosticSeverity, Limits, Session};
-use test_support::lsp::{environment, project, uri_of};
+use test_support::lsp::project;
+use test_support::lsp::server::{Doc, Server, Setup};
 
 const LIB: &str = "needs :: (name: string) -> bool {\n    return name.count > 0;\n}\n";
 const MAIN: &str = "#load \"lib.jai\";\nmain :: () {\n    needs(3);\n}\n";
 
-fn checks(s: &Session, file: &str, dir: &std::path::Path) -> Vec<(u32, DiagnosticSeverity)> {
-    s.diagnostics(&uri_of(&dir.join(file)))
-        .unwrap()
+/// The line and severity of each type-checker diagnostic of `doc`.
+fn checks(server: &mut Server, doc: &Doc) -> Vec<(u32, u8)> {
+    server
+        .diagnostics(doc)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| (d.range.start.line, d.severity))
         .collect()
 }
@@ -21,16 +22,11 @@ fn a_call_mismatch_is_anchored_at_the_call_and_not_at_the_declaration() {
         "call-mismatch-anchor",
         &[("lib.jai", LIB), ("main.jai", MAIN)],
     );
-    let mut s = Session::new(Limits::default(), environment());
+    // No workspace folder: the files are opened by their paths.
+    let mut server = Setup::stdlib().start();
+    let lib = server.open_disk(dir.path().join("lib.jai").to_str().unwrap());
+    let main = server.open_disk(dir.path().join("main.jai").to_str().unwrap());
 
-    s.open(uri_of(&dir.path().join("lib.jai")), 1, LIB.into())
-        .unwrap();
-    s.open(uri_of(&dir.path().join("main.jai")), 1, MAIN.into())
-        .unwrap();
-
-    assert_eq!(
-        checks(&s, "main.jai", dir.path()),
-        [(2, DiagnosticSeverity::Error)]
-    );
-    assert_eq!(checks(&s, "lib.jai", dir.path()), []);
+    assert_eq!(checks(&mut server, &main), [(2, 1)], "{MAIN}");
+    assert_eq!(checks(&mut server, &lib), [], "{LIB}");
 }

@@ -10,474 +10,58 @@
 //! document's text that occurs once, with `|` where the cursor goes (at its start without one).
 //! A failed check shows the line, the cursor, what was expected and what was answered.
 //! An error answer or an error the server logs fails the test at once.
-
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::fmt::Debug;
+use std::path::PathBuf;
 
-use jai_language_server::{Environment, JsonSession, Limits, Position, Range};
-use jaic::target::TargetOs;
+use jai_language_server::{JsonSession, Position, Range};
 use serde_json::{Value, json};
 
 use crate::tmp::TempDir;
 
-/// Where documents that are only in the editor live.
-const EDITOR_ROOT: &str = "/lsp-test";
+mod answers;
+mod document;
+mod setup;
 
-/// How a [`Server`] is started.
-pub struct Setup {
-    environment: Environment,
-    project: Option<TempDir>,
-    folder: Option<PathBuf>,
-    options: Value,
-    capabilities: Value,
-    defer_compiles: bool,
-    check_library_bodies: bool,
-}
+pub use answers::*;
+pub use document::{Change, Cursor, Doc};
+pub use setup::Setup;
+use setup::merge;
 
-impl Setup {
-    fn new(environment: Environment) -> Self {
-        Self {
-            environment,
-            project: None,
-            folder: None,
-            options: json!({}),
-            capabilities: json!({}),
-            defer_compiles: false,
-            check_library_bodies: false,
-        }
-    }
-
-    /// Without the runtime support or stack traces: for programs that import nothing.
-    #[must_use]
-    pub fn lean() -> Self {
-        Self::new(super::lean_environment())
-    }
-
-    /// Against the repository's stdlib.
-    #[must_use]
-    pub fn stdlib() -> Self {
-        Self::new(super::environment())
-    }
-
-    /// [`Setup::stdlib`] plus a `modules` directory beside the main file, for `os`.
-    #[must_use]
-    pub fn modules(os: TargetOs) -> Self {
-        Self::new(super::modules_environment(Some(os)))
-    }
-
-    /// A compiler environment the other constructors don't build.
-    #[must_use]
-    pub fn environment(environment: Environment) -> Self {
-        Self::new(environment)
-    }
-
-    /// [`Setup::lean`] over an in-memory file system holding `files` (named relative to
-    /// `/lsp-test`), with its `modules` directory as the module search path.
-    #[must_use]
-    pub fn virtual_modules(files: &[(&str, &str)]) -> Self {
-        let mut fs = jaic::sema::VirtualFs::default();
-
-        for (name, text) in files {
-            fs.insert(format!("{EDITOR_ROOT}/{name}"), text.as_bytes());
-        }
-
-        Self::new(Environment {
-            services: None,
-            fs: std::sync::Arc::new(fs),
-            options: std::sync::Arc::new(|_| {
-                let mut options = jaic::sema::Options::host();
-
-                options.runtime_support = false;
-                options.stack_trace = false;
-                options.import_paths = vec![PathBuf::from(EDITOR_ROOT).join("modules")];
-                options.preload = None;
-                options
-            }),
-        })
-    }
-
-    /// The client's capabilities, merged over what is already set.
-    #[must_use]
-    pub fn capabilities(mut self, capabilities: Value) -> Self {
-        merge(&mut self.capabilities, capabilities);
-        self
-    }
-
-    /// Writes `files` to a temporary folder and opens it as the workspace. The folder lives as
-    /// long as the server.
-    #[must_use]
-    pub fn project(mut self, files: &[(&str, &str)]) -> Self {
-        self.project = Some(super::project("project", files));
-        self
-    }
-
-    /// Opens a folder the test made itself as the workspace, by the path given (which may be a
-    /// symbolic link to it). The caller keeps it alive. Not with [`Setup::project`].
-    #[must_use]
-    pub fn workspace_at(mut self, folder: &Path) -> Self {
-        self.folder = Some(folder.to_path_buf());
-        self
-    }
-
-    /// Requests answer without compiling, as while the user is typing.
-    #[must_use]
-    pub fn defer_compiles(mut self) -> Self {
-        self.defer_compiles = true;
-        self
-    }
-
-    /// Compiles check every library body, not only the ones something observes.
-    #[must_use]
-    pub fn check_library_bodies(mut self) -> Self {
-        self.check_library_bodies = true;
-        self
-    }
-
-    /// `initializationOptions.completion.autoImport: false`.
-    #[must_use]
-    pub fn without_auto_import(mut self) -> Self {
-        self.options["completion"]["autoImport"] = json!(false);
-        self
-    }
-
-    /// A client that takes snippets in completion items.
-    #[must_use]
-    pub fn snippets(mut self) -> Self {
-        self.capabilities["textDocument"]["completion"]["completionItem"]["snippetSupport"] =
-            json!(true);
-        self
-    }
-
-    /// `initializationOptions`, merged over what is already set.
-    #[must_use]
-    pub fn settings(mut self, settings: Value) -> Self {
-        merge(&mut self.options, settings);
-        self
-    }
-
-    /// Starts the server and does the `initialize` handshake.
-    #[must_use]
-    pub fn start(self) -> Server {
-        let folder = self
-            .folder
-            .or_else(|| self.project.as_ref().map(|dir| dir.path().to_path_buf()));
-        let root = folder.clone().unwrap_or_else(|| PathBuf::from(EDITOR_ROOT));
-        let mut session = JsonSession::new(Limits::default(), self.environment);
-
-        // Publications wait for `Server::diagnostics`, so a request compiles what it needs.
-        session.defer_publications(true);
-        session.defer_compiles(self.defer_compiles);
-
-        if self.check_library_bodies {
-            session.session().defer_library_bodies(false);
-        }
-
-        let mut server = Server {
-            session,
-            root,
-            next_id: 0,
-            published: BTreeMap::new(),
-            _project: self.project,
-        };
-        let folders =
-            folder.map(|path| json!([{ "uri": super::uri_of(&path).as_str(), "name": "project" }]));
-
-        server.request(
-            "initialize",
-            json!({
-                "workspaceFolders": folders,
-                "capabilities": self.capabilities,
-                "initializationOptions": self.options,
-            }),
-        );
-        server.notify("initialized", json!({}));
-        server
-    }
-
-    /// Starts the server with `text` open as `main.jai`.
-    #[must_use]
-    pub fn open(self, text: &str) -> (Server, Doc) {
-        let mut server = self.start();
-        let doc = server.open("main.jai", text);
-
-        (server, doc)
-    }
-}
-
-/// An open document.
-pub struct Doc {
-    uri: String,
-    text: String,
-    version: i32,
-}
-
-impl Doc {
-    #[must_use]
-    pub fn uri(&self) -> &str {
-        &self.uri
-    }
-
-    /// The text the server has.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    /// The position `cursor` names.
-    #[must_use]
-    #[track_caller]
-    pub fn position(&self, cursor: impl Cursor) -> Position {
-        cursor.position(&self.text)
-    }
-
-    /// `position`'s line with a `^` under it.
-    fn show(&self, position: Position) -> String {
-        let line = self
-            .text
-            .split('\n')
-            .nth(position.line as usize)
-            .unwrap_or_default();
-        let number = position.line + 1;
-        let margin = " ".repeat(number.to_string().len());
-
-        format!(
-            "{}:{number}:{}\n {number} | {line}\n {margin} | {}^",
-            self.uri,
-            position.character + 1,
-            " ".repeat(position.character as usize)
-        )
-    }
-}
-
-/// A place in a document: marker text (`"copy(|b)"`), or a [`Position`].
-pub trait Cursor {
-    fn position(&self, text: &str) -> Position;
-}
-
-impl Cursor for &str {
-    #[track_caller]
-    fn position(&self, text: &str) -> Position {
-        let (before, after) = self.split_once('|').unwrap_or(("", self));
-
-        assert!(!after.contains('|'), "two `|` in the cursor {self:?}");
-
-        let start = find_once(text, &format!("{before}{after}"), self);
-
-        super::position(text, start + before.len())
-    }
-}
-
-impl Cursor for Position {
-    fn position(&self, _: &str) -> Position {
-        *self
-    }
-}
-
-/// One change of a range, as an editor sends while someone types. `marked` is text that occurs
-/// exactly once, with `|` around the part `new` takes the place of: `"f(|a, b|)"` replaces the
-/// arguments, `"f(a|)"` inserts after `a`, and without a `|` the whole of it is replaced.
-#[derive(Clone, Copy, Debug)]
-pub struct Change<'a> {
-    pub marked: &'a str,
-    pub new: &'a str,
-}
-
-impl Change<'_> {
-    /// The bytes of `text` that are replaced.
-    #[track_caller]
-    fn span(self, text: &str) -> std::ops::Range<usize> {
-        let parts: Vec<&str> = self.marked.split('|').collect();
-        let (before, replaced, after) = match parts[..] {
-            [all] => ("", all, ""),
-            [before, after] => (before, "", after),
-            [before, replaced, after] => (before, replaced, after),
-            _ => panic!("more than two `|` in the change {:?}", self.marked),
-        };
-        let start = find_once(text, &format!("{before}{replaced}{after}"), self.marked);
-
-        start + before.len()..start + before.len() + replaced.len()
-    }
-}
-
-/// Where `marker` is in `text`, which must be in one place only.
+/// Opens `before`, asks, replaces it with `after` and asks again, then asks a server that only
+/// ever saw `after`: the two answers must be the same. Returns the answer.
 #[track_caller]
-fn find_once(text: &str, marker: &str, written: &str) -> usize {
-    let mut found = text.match_indices(marker);
-    let (start, _) = found
-        .next()
-        .unwrap_or_else(|| panic!("the marker {written:?} is not in:\n{text}"));
+pub fn edited_like_fresh<T: PartialEq + Debug>(
+    setup: impl Fn() -> Setup,
+    before: &str,
+    after: &str,
+    ask: impl Fn(&mut Server, &Doc) -> T,
+) -> T {
+    let (mut edited, mut doc) = setup().open(before);
+    let _ = ask(&mut edited, &doc);
 
-    assert!(
-        found.next().is_none(),
-        "the marker {written:?} is in more than one place in:\n{text}"
+    edited.replace(&mut doc, after);
+    let answered = ask(&mut edited, &doc);
+
+    let (mut fresh, doc) = setup().open(after);
+    let expected = ask(&mut fresh, &doc);
+
+    assert_eq!(
+        answered, expected,
+        "edited (left) and freshly opened (right) differ\n--- before\n{before}\n--- after\n{after}"
     );
-    start
-}
-
-/// What an answer's text must be.
-#[derive(Clone, Copy, Debug)]
-pub enum Expect<'a> {
-    Is(&'a str),
-    StartsWith(&'a str),
-    Has(&'a str),
-    Lacks(&'a str),
-}
-
-impl Expect<'_> {
-    fn holds(self, text: &str) -> bool {
-        match self {
-            Self::Is(expected) => text == expected,
-            Self::StartsWith(expected) => text.starts_with(expected),
-            Self::Has(expected) => text.contains(expected),
-            Self::Lacks(unwanted) => !text.contains(unwanted),
-        }
-    }
-}
-
-/// A hover the server answered.
-#[derive(Debug)]
-pub struct Hover {
-    pub text: String,
-    pub range: Range,
-    place: String,
-}
-
-impl Hover {
-    /// Panics unless the text is all of `expected`.
-    #[track_caller]
-    pub fn check(&self, expected: &[Expect]) {
-        let failed: Vec<&Expect> = expected.iter().filter(|e| !e.holds(&self.text)).collect();
-
-        assert!(
-            failed.is_empty(),
-            "hover at {}\nexpected: {failed:#?}\nactual:\n{}",
-            self.place,
-            self.text
-        );
-    }
-}
-
-/// A diagnostic as published.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Diagnostic {
-    /// The `code` on the wire: `check`, `parser`, a lint rule's name.
-    pub code: String,
-    pub message: String,
-    pub range: Range,
-    /// 1 error, 2 warning, 3 information, 4 hint.
-    pub severity: u8,
-    /// `relatedInformation`: the places the message refers to, and what is said of each.
-    pub related: Vec<(Location, String)>,
-}
-
-/// A range of a document.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Location {
-    pub uri: String,
-    pub range: Range,
-}
-
-/// A replacement of `range` with `text`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Edit {
-    pub range: Range,
-    pub text: String,
-}
-
-/// One item of a completion list.
-#[derive(Clone, Debug)]
-pub struct Item {
-    pub label: String,
-    /// `CompletionItemKind` on the wire.
-    pub kind: u8,
-    pub detail: String,
-    /// The documentation, when the item carries it.
-    pub documentation: Option<String>,
-    /// What accepting writes, when that isn't the label.
-    pub insert: Option<String>,
-    /// What accepting replaces.
-    pub replace: Option<Range>,
-    /// The module an auto-import comes from.
-    pub label_description: Option<String>,
-    pub sort_text: Option<String>,
-    pub filter_text: Option<String>,
-    /// `insert` is a snippet.
-    pub snippet: bool,
-    /// Accepting asks the client for signature help.
-    pub asks_signature_help: bool,
-    pub preselect: bool,
-    pub deprecated: bool,
-    /// Edits elsewhere, made when the item is accepted.
-    pub additional_edits: Vec<Edit>,
-    /// The item as sent, for `completionItem/resolve`.
-    sent: Value,
-}
-
-impl Item {
-    /// The item as the server sent it, for what no field here holds.
-    #[must_use]
-    pub fn sent(&self) -> &Value {
-        &self.sent
-    }
-}
-
-/// A completion list.
-#[derive(Debug)]
-pub struct Completion {
-    pub items: Vec<Item>,
-    pub is_incomplete: bool,
-    place: String,
-}
-
-impl Completion {
-    #[must_use]
-    pub fn labels(&self) -> Vec<&str> {
-        self.items.iter().map(|item| item.label.as_str()).collect()
-    }
-
-    /// The first item labelled `label`.
-    #[must_use]
-    pub fn find(&self, label: &str) -> Option<&Item> {
-        self.items.iter().find(|item| item.label == label)
-    }
-
-    /// The first item labelled `label`, which must be offered.
-    #[must_use]
-    #[track_caller]
-    pub fn item(&self, label: &str) -> &Item {
-        self.find(label).unwrap_or_else(|| {
-            panic!(
-                "completion at {}\n`{label}` is not offered: {:?}",
-                self.place,
-                self.labels()
-            )
-        })
-    }
-
-    /// Panics unless every one of `offered` is a label and none of `absent` is.
-    #[track_caller]
-    pub fn check(&self, offered: &[&str], absent: &[&str]) {
-        let labels = self.labels();
-        let missing: Vec<&&str> = offered.iter().filter(|l| !labels.contains(l)).collect();
-        let unwanted: Vec<&&str> = absent.iter().filter(|l| labels.contains(l)).collect();
-
-        assert!(
-            missing.is_empty() && unwanted.is_empty(),
-            "completion at {}\nnot offered: {missing:?}\noffered but shouldn't be: {unwanted:?}\n\
-             actual: {labels:?}",
-            self.place
-        );
-    }
+    expected
 }
 
 /// A running language server.
 pub struct Server {
-    session: JsonSession,
-    root: PathBuf,
-    next_id: i64,
-    published: BTreeMap<String, Value>,
+    pub(super) session: JsonSession,
+    pub(super) root: PathBuf,
+    pub(super) next_id: i64,
+    pub(super) published: BTreeMap<String, Value>,
+    pub(super) logs: Vec<String>,
     /// Removed with the server.
-    _project: Option<TempDir>,
+    pub(super) _project: Option<TempDir>,
 }
 
 impl Server {
@@ -597,6 +181,207 @@ impl Server {
         item(&self.request("completionItem/resolve", item_sent.sent.clone()))
     }
 
+    /// The signature help at `cursor`, if there is any.
+    #[track_caller]
+    pub fn signature_help(&mut self, doc: &Doc, cursor: impl Cursor) -> Option<SignatureHelp> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/signatureHelp", at(doc, position));
+
+        (!result.is_null()).then(|| signature_help(&result))
+    }
+
+    /// The semantic tokens of the whole of `doc`.
+    #[track_caller]
+    pub fn semantic_tokens(&mut self, doc: &Doc) -> Vec<Token> {
+        let result = self.request(
+            "textDocument/semanticTokens/full",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+
+        tokens(&from::<Vec<u32>>(&result["data"]))
+    }
+
+    /// Where each workspace symbol matching `query` is, with its name.
+    #[track_caller]
+    pub fn workspace_symbols(&mut self, query: &str) -> Vec<(String, Location)> {
+        let result = self.request("workspace/symbol", json!({ "query": query }));
+
+        array(&result)
+            .iter()
+            .map(|symbol| (string(&symbol["name"]), location(&symbol["location"])))
+            .collect()
+    }
+
+    /// Where each inlay hint of the whole of `doc` is, and the edit accepting it makes.
+    #[track_caller]
+    pub fn inlay_hint_edits(&mut self, doc: &Doc) -> Vec<(Position, Option<Edit>)> {
+        let range = Range {
+            start: super::position(&doc.text, 0),
+            end: super::position(&doc.text, doc.text.len()),
+        };
+        let result = self.request(
+            "textDocument/inlayHint",
+            json!({ "textDocument": { "uri": doc.uri }, "range": range }),
+        );
+
+        array(&result)
+            .iter()
+            .map(|hint| {
+                let edit = hint["textEdits"].get(0).map(text_edit);
+
+                (from(&hint["position"]), edit)
+            })
+            .collect()
+    }
+
+    /// The URIs the workspace's diagnostics report on. The server takes this from a client
+    /// whose [`Setup::capabilities`] name `textDocument.diagnostic`.
+    #[track_caller]
+    pub fn workspace_diagnostics(&mut self) -> Vec<String> {
+        let result = self.request("workspace/diagnostic", json!({ "previousResultIds": [] }));
+
+        array(&result["items"])
+            .iter()
+            .map(|item| string(&item["uri"]))
+            .collect()
+    }
+
+    /// Asks `method` about `cursor`, for a query the server may refuse: its answer, or why it
+    /// refused. An internal error (a panic) fails the test. `extra` is merged into the
+    /// parameters.
+    #[track_caller]
+    pub fn try_query(
+        &mut self,
+        method: &str,
+        doc: &Doc,
+        cursor: impl Cursor,
+        extra: Value,
+    ) -> Result<Value, String> {
+        let mut params = at(doc, doc.position(cursor));
+
+        merge(&mut params, extra);
+        self.next_id += 1;
+
+        let id = self.next_id;
+        let message = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        // Not `send`, which takes an error answer for a failure of the test.
+        let replies = self
+            .session
+            .handle_json(&message.to_string())
+            .unwrap_or_else(|error| panic!("{error}: {message}"));
+        let mut answered = None;
+
+        for reply in replies {
+            let mut answer: Value = serde_json::from_str(&reply).expect("JSON from the server");
+
+            if answer["id"] == id && answer.get("method").is_none() {
+                answered = Some(match answer.get("error") {
+                    Some(error) => {
+                        assert!(error["code"] != -32603, "the server failed: {answer}");
+                        Err(string(&error["message"]))
+                    }
+                    None => Ok(answer["result"].take()),
+                });
+            } else {
+                self.receive(vec![reply]);
+            }
+        }
+
+        answered.unwrap_or_else(|| panic!("no answer to {message}"))
+    }
+
+    /// The outline of `doc`.
+    #[track_caller]
+    pub fn document_symbols(&mut self, doc: &Doc) -> Vec<Symbol> {
+        let result = self.request(
+            "textDocument/documentSymbol",
+            json!({ "textDocument": { "uri": doc.uri } }),
+        );
+
+        array(&result).iter().map(symbol).collect()
+    }
+
+    /// The references to what is at `cursor`, with its declaration.
+    #[track_caller]
+    pub fn references(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Location> {
+        let mut params = at(doc, doc.position(cursor));
+
+        params["context"] = json!({ "includeDeclaration": true });
+
+        let result = self.request("textDocument/references", params);
+
+        array(&result).iter().map(location).collect()
+    }
+
+    /// What renaming at `cursor` would replace, if it can be renamed.
+    #[track_caller]
+    pub fn prepare_rename(&mut self, doc: &Doc, cursor: impl Cursor) -> Option<Range> {
+        let position = doc.position(cursor);
+        let result = self.request("textDocument/prepareRename", at(doc, position));
+
+        (!result.is_null()).then(|| from(&result))
+    }
+
+    /// The edits of renaming what is at `cursor` to `name`, by document URI.
+    #[track_caller]
+    pub fn rename(
+        &mut self,
+        doc: &Doc,
+        cursor: impl Cursor,
+        name: &str,
+    ) -> BTreeMap<String, Vec<Edit>> {
+        let mut params = at(doc, doc.position(cursor));
+
+        params["newName"] = json!(name);
+
+        let result = self.request("textDocument/rename", params);
+
+        changes(&result)
+    }
+
+    /// The code actions offered at `cursor`.
+    #[track_caller]
+    pub fn code_actions(&mut self, doc: &Doc, cursor: impl Cursor) -> Vec<Action> {
+        let position = doc.position(cursor);
+        let range = Range {
+            start: position,
+            end: position,
+        };
+
+        self.code_actions_in(doc, range, None)
+    }
+
+    /// The code actions offered for `range`, of the kinds in `only` when given.
+    #[track_caller]
+    pub fn code_actions_in(
+        &mut self,
+        doc: &Doc,
+        range: Range,
+        only: Option<&[&str]>,
+    ) -> Vec<Action> {
+        let mut context = json!({ "diagnostics": [] });
+
+        if let Some(only) = only {
+            context["only"] = json!(only);
+        }
+
+        let result = self.request(
+            "textDocument/codeAction",
+            json!({
+                "textDocument": { "uri": doc.uri },
+                "range": range,
+                "context": context,
+            }),
+        );
+
+        array(&result).iter().map(action).collect()
+    }
+
+    /// The log lines (`window/logMessage` infos) sent since the last call.
+    pub fn take_logs(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.logs)
+    }
+
     /// The links of `doc`: each span and the URI it leads to.
     #[track_caller]
     pub fn document_links(&mut self, doc: &Doc) -> Vec<(Range, String)> {
@@ -693,6 +478,66 @@ impl Server {
             .collect()
     }
 
+    /// The answer to renaming what is at `cursor` to `name`, `null` when there is nothing to
+    /// rename, or why the server refused. [`Server::rename`] is for one that succeeds.
+    #[track_caller]
+    pub fn try_rename(
+        &mut self,
+        doc: &Doc,
+        cursor: impl Cursor,
+        name: &str,
+    ) -> Result<Value, String> {
+        let mut params = at(doc, doc.position(cursor));
+
+        params["newName"] = json!(name);
+        self.next_id += 1;
+
+        let id = self.next_id;
+        let message = json!({
+            "jsonrpc": "2.0", "id": id, "method": "textDocument/rename", "params": params,
+        });
+        // Not `send`, which takes an error answer for a failure of the test.
+        let replies = self
+            .session
+            .handle_json(&message.to_string())
+            .unwrap_or_else(|error| panic!("{error}: {message}"));
+
+        for reply in replies {
+            let mut answer: Value = serde_json::from_str(&reply).expect("JSON from the server");
+
+            if answer["id"] == id && answer.get("method").is_none() {
+                return match answer.get("error") {
+                    Some(error) => Err(string(&error["message"])),
+                    None => Ok(answer["result"].take()),
+                };
+            }
+
+            self.receive(vec![reply]);
+        }
+
+        panic!("no answer to {message}")
+    }
+
+    /// Makes `edits` to `doc`, as a client applies an edit the server gave it: one change each,
+    /// from the last to the first.
+    #[track_caller]
+    pub fn apply(&mut self, doc: &mut Doc, edits: &[Edit]) {
+        let sent: Vec<Value> = from_the_end(edits)
+            .into_iter()
+            .map(|edit| json!({ "range": edit.range, "text": edit.text }))
+            .collect();
+
+        doc.text = applied(&doc.text, edits);
+        doc.version += 1;
+        self.notify(
+            "textDocument/didChange",
+            json!({
+                "textDocument": { "uri": doc.uri, "version": doc.version },
+                "contentChanges": sent,
+            }),
+        );
+    }
+
     /// The diagnostics of `doc`, once what is waiting to be published has been.
     #[track_caller]
     pub fn diagnostics(&mut self, doc: &Doc) -> Vec<Diagnostic> {
@@ -729,12 +574,12 @@ impl Server {
         array(&result["items"]).iter().map(diagnostic).collect()
     }
 
-    fn notify(&mut self, method: &str, params: Value) {
+    pub(super) fn notify(&mut self, method: &str, params: Value) {
         self.send(json!({ "jsonrpc": "2.0", "method": method, "params": params }));
     }
 
     #[track_caller]
-    fn request(&mut self, method: &str, params: Value) -> Value {
+    pub(super) fn request(&mut self, method: &str, params: Value) -> Value {
         self.next_id += 1;
 
         let id = self.next_id;
@@ -772,6 +617,10 @@ impl Server {
                     "the server failed: {message}"
                 );
 
+                if message["method"] == "window/logMessage" {
+                    self.logs.push(string(&message["params"]["message"]));
+                }
+
                 if message["method"] == "textDocument/publishDiagnostics" {
                     self.published.insert(
                         string(&message["params"]["uri"]),
@@ -793,86 +642,12 @@ pub enum FileChange {
     Deleted = 3,
 }
 
-fn merge(into: &mut Value, from: Value) {
-    match (into, from) {
-        (Value::Object(into), Value::Object(from)) => {
-            for (key, value) in from {
-                merge(into.entry(key).or_insert(Value::Null), value);
-            }
-        }
-        (into, from) => *into = from,
-    }
-}
-
-#[track_caller]
-fn location(value: &Value) -> Location {
-    Location {
-        uri: string(&value["uri"]),
-        range: from(&value["range"]),
-    }
-}
-
-#[track_caller]
-fn diagnostic(value: &Value) -> Diagnostic {
-    Diagnostic {
-        code: value["code"].as_str().unwrap_or_default().to_owned(),
-        message: string(&value["message"]),
-        range: from(&value["range"]),
-        severity: from(&value["severity"]),
-        related: value["relatedInformation"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|related| (location(&related["location"]), string(&related["message"])))
-            .collect(),
-    }
-}
-
-#[track_caller]
-fn item(value: &Value) -> Item {
-    let optional = |value: &Value| value.as_str().map(str::to_owned);
-    let edit = |value: &Value| Edit {
-        range: from(&value["range"]),
-        text: string(&value["newText"]),
-    };
-    let replacing = value.get("textEdit").map(edit);
-
-    Item {
-        label: string(&value["label"]),
-        kind: from(&value["kind"]),
-        detail: optional(&value["detail"]).unwrap_or_default(),
-        documentation: optional(&value["documentation"]["value"]),
-        insert: match &replacing {
-            Some(edit) => Some(edit.text.clone()),
-            None => optional(&value["insertText"]),
-        }
-        .filter(|text| *text != string(&value["label"])),
-        replace: replacing.map(|edit| edit.range),
-        label_description: optional(&value["labelDetails"]["description"]),
-        sort_text: optional(&value["sortText"]),
-        filter_text: optional(&value["filterText"]),
-        snippet: value["insertTextFormat"] == 2,
-        asks_signature_help: !value["command"].is_null(),
-        preselect: value["preselect"] == true,
-        deprecated: value["tags"]
-            .as_array()
-            .is_some_and(|t| t.contains(&json!(1))),
-        additional_edits: value["additionalTextEdits"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(edit)
-            .collect(),
-        sent: value.clone(),
-    }
-}
-
 fn at(doc: &Doc, position: Position) -> Value {
     json!({ "textDocument": { "uri": doc.uri }, "position": position })
 }
 
 #[track_caller]
-fn string(value: &Value) -> String {
+pub(super) fn string(value: &Value) -> String {
     value
         .as_str()
         .unwrap_or_else(|| panic!("not a string: {value}"))
@@ -880,127 +655,13 @@ fn string(value: &Value) -> String {
 }
 
 #[track_caller]
-fn array(value: &Value) -> &[Value] {
+pub(super) fn array(value: &Value) -> &[Value] {
     value
         .as_array()
         .unwrap_or_else(|| panic!("not a list: {value}"))
 }
 
 #[track_caller]
-fn from<T: serde::de::DeserializeOwned>(value: &Value) -> T {
+pub(super) fn from<T: serde::de::DeserializeOwned>(value: &Value) -> T {
     serde_json::from_value(value.clone()).unwrap_or_else(|error| panic!("{error}: {value}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const TEXT: &str = "a := 1;\nb := a + a;\n";
-
-    fn column(cursor: &str) -> (u32, u32) {
-        let at = cursor.position(TEXT);
-
-        (at.line, at.character)
-    }
-
-    #[test]
-    fn a_cursor_is_at_the_start_of_its_marker_or_at_the_bar() {
-        assert_eq!(column("b := a"), (1, 0));
-        assert_eq!(column("a |+ a"), (1, 7));
-    }
-
-    #[test]
-    #[should_panic(expected = "more than one place")]
-    fn a_marker_that_occurs_twice_is_refused() {
-        column(":=");
-    }
-
-    #[test]
-    #[should_panic(expected = "is not in")]
-    fn a_marker_that_does_not_occur_is_refused() {
-        column("c :=");
-    }
-
-    #[test]
-    fn a_change_replaces_what_is_between_the_bars() {
-        let replaced = |marked| {
-            let change = Change {
-                marked,
-                new: "",
-            };
-
-            &TEXT[change.span(TEXT)]
-        };
-
-        assert_eq!(replaced("b := a"), "b := a");
-        assert_eq!(replaced("b := |a| + a"), "a");
-        assert_eq!(replaced("b |:= a"), "");
-    }
-
-    /// The server holds the text the `Doc` says it does: after characters of two, three and
-    /// four bytes on the changed line, and with several changes in one notification, each
-    /// placed in the text the one before left.
-    #[test]
-    fn range_changes_leave_the_server_with_the_documents_text() {
-        const BEFORE: &str = "main :: () {\n    s := \"é€𝄞\"; first := 1; second := first;\n}\n";
-        const AFTER: &str = "main :: () {\n    s := \"é€𝄞𝄞\"; count := true; second := count;\n}\n";
-        let (mut server, mut typed) = Setup::lean().open(BEFORE);
-        let changes = [
-            ("é€𝄞|", "𝄞"),
-            ("|first| := 1", "count"),
-            (":= |1|;", "true"),
-            ("second := |first|", "count"),
-        ];
-
-        server.change(
-            &mut typed,
-            &changes.map(|(marked, new)| Change {
-                marked,
-                new,
-            }),
-        );
-
-        assert_eq!(typed.text(), AFTER);
-
-        let (mut fresh_server, fresh) = Setup::lean().open(AFTER);
-
-        for cursor in ["count :=", "second :=", "= |count;"] {
-            let got = server.hover(&typed, cursor);
-            let want = fresh_server.hover(&fresh, cursor);
-
-            assert_eq!((got.text, got.range), (want.text, want.range), "{cursor}");
-        }
-
-        assert_eq!(
-            server.definition(&typed, "= |count;")[0].range,
-            fresh_server.definition(&fresh, "= |count;")[0].range
-        );
-        assert_eq!(server.diagnostics(&typed), fresh_server.diagnostics(&fresh));
-    }
-
-    #[test]
-    fn a_completion_item_carries_what_accepting_it_does() {
-        let (mut server, main) = Setup::lean()
-            .snippets()
-            .open("sum :: (a: int) {}\nmain :: () { su }\n");
-        let list = server.completion(&main, "su| }");
-
-        list.check(&["sum"], &["a"]);
-
-        let sum = list.item("sum");
-
-        assert!(sum.snippet, "{sum:?}");
-        assert_eq!(
-            sum.replace.map(|range| range.start),
-            Some(main.position("su }"))
-        );
-    }
-
-    #[test]
-    #[should_panic(expected = "expected: [\n    Has(\n        \"u8\",")]
-    fn a_failed_check_shows_what_was_expected_and_where() {
-        let (mut server, main) = Setup::lean().open(TEXT);
-
-        server.hover(&main, "b :=").check(&[Expect::Has("u8")]);
-    }
 }

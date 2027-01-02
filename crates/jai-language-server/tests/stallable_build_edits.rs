@@ -1,8 +1,8 @@
 //! A build file shaped like a real project's (`#run,stallable` on a procedure that creates a
 //! workspace and watches its messages): an error typed into `build` is reported, and taking it
 //! out brings back the program the build made.
-use jai_language_server::{DiagnosticSeverity, DocumentUri, Position, Range, Session, TextChange};
-use test_support::lsp::{open_from_disk, project, workspace_session};
+use test_support::lsp::project;
+use test_support::lsp::server::{Change, Doc, Server, Setup};
 
 fn build(extra: &str) -> String {
     format!(
@@ -18,51 +18,32 @@ fn build(extra: &str) -> String {
 
 const MAIN: &str = "#import \"Basic\";\nmain :: () {\n    left_over := 1;\n}\n";
 
-fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
-    let edit = TextChange {
-        range: None,
-        range_length: None,
-        text: text.into(),
-    };
-
-    s.change(uri, version, &[edit]).unwrap();
-}
-
 /// Types `extra` on the blank line of `build`, or takes it out again.
-fn type_in(s: &mut Session, uri: &DocumentUri, version: i32, extra: &str, remove: bool) {
-    let at = |column: usize| Position {
-        line: 4,
-        character: column as u32,
-    };
-    let range = if remove {
-        Range {
-            start: at(4),
-            end: at(4 + extra.len()),
-        }
+fn type_in(server: &mut Server, doc: &mut Doc, extra: &str, remove: bool) {
+    let marked = if remove {
+        format!("{{\n    |{extra}|\n")
     } else {
-        Range {
-            start: at(4),
-            end: at(4),
-        }
-    };
-    let edit = TextChange {
-        range: Some(range),
-        range_length: None,
-        text: if remove {
-            String::new()
-        } else {
-            extra.into()
-        },
+        "{\n    |\n".to_owned()
     };
 
-    s.change(uri, version, &[edit]).unwrap();
+    server.change(
+        doc,
+        &[Change {
+            marked: &marked,
+            new: if remove {
+                ""
+            } else {
+                extra
+            },
+        }],
+    );
 }
 
-fn errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
+fn errors(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .map(|d| d.message)
         .collect()
 }
@@ -74,40 +55,51 @@ fn check(name: &str, extra: &str, wanted: &str) {
 
 fn check_with(name: &str, extra: &str, wanted: &str, ranged: bool) {
     let dir = project(name, &[("build.jai", &build("")), ("src/main.jai", MAIN)]);
-    let mut s = workspace_session(&dir);
-    let (build_uri, _) = open_from_disk(&mut s, &dir, "build.jai");
-    let (main_uri, _) = open_from_disk(&mut s, &dir, "src/main.jai");
-    let lints = |s: &Session| {
-        s.diagnostics(&main_uri)
-            .unwrap()
+    let mut server = Setup::stdlib().workspace_at(&dir).start();
+    let mut build_doc = server.open_disk("build.jai");
+    let main = server.open_disk("src/main.jai");
+    let lints = |server: &mut Server| {
+        server
+            .diagnostics(&main)
             .iter()
             .any(|d| d.message.contains("left_over"))
     };
+    let case = format!("{name} (ranged: {ranged}) with `{extra}`");
 
-    assert_eq!(errors(&s, &build_uri), Vec::<String>::new(), "{name}");
-    assert!(lints(&s), "{name}: lints before");
+    assert_eq!(
+        errors(&mut server, &build_doc),
+        Vec::<String>::new(),
+        "{case}"
+    );
+    assert!(lints(&mut server), "{case}: lints before");
 
     if ranged {
-        type_in(&mut s, &build_uri, 2, extra, false);
+        type_in(&mut server, &mut build_doc, extra, false);
+        assert_eq!(build_doc.text(), build(extra), "{case}");
     } else {
-        replace(&mut s, &build_uri, 2, &build(extra));
+        server.replace(&mut build_doc, &build(extra));
     }
 
-    let found = errors(&s, &build_uri);
+    let found = errors(&mut server, &build_doc);
 
     assert!(
         found.iter().any(|m| m.contains(wanted)),
-        "{name}: {found:?}"
+        "{case}: {found:?}"
     );
 
     if ranged {
-        type_in(&mut s, &build_uri, 3, extra, true);
+        type_in(&mut server, &mut build_doc, extra, true);
+        assert_eq!(build_doc.text(), build(""), "{case}");
     } else {
-        replace(&mut s, &build_uri, 3, &build(""));
+        server.replace(&mut build_doc, &build(""));
     }
 
-    assert_eq!(errors(&s, &build_uri), Vec::<String>::new(), "{name}");
-    assert!(lints(&s), "{name}: lints after");
+    assert_eq!(
+        errors(&mut server, &build_doc),
+        Vec::<String>::new(),
+        "{case}"
+    );
+    assert!(lints(&mut server), "{case}: lints after");
 }
 
 #[test]

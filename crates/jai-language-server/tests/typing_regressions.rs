@@ -2,8 +2,11 @@
 //! while someone types must not depend on which requests came before, on a half-typed neighbour,
 //! or on a lexical edit that has since been completed.
 
-use jai_language_server::{Limits, Position, Range, SemanticTokenKind, Session, TextChange};
-use test_support::lsp::{position, uri};
+use jai_language_server::{Position, Range, SemanticTokenKind};
+use test_support::lsp::position;
+use test_support::lsp::server::{
+    Change, Doc, Edit, Expect::*, Server, Setup, Token, edited_like_fresh,
+};
 
 #[allow(
     dead_code,
@@ -11,61 +14,69 @@ use test_support::lsp::{position, uri};
 )]
 use crate::typing_files;
 
-fn session() -> Session {
+fn setup() -> Setup {
     let stdlib = test_support::repo::stdlib().canonicalize().unwrap();
-    Session::new(Limits::default(), typing_files::native_environment(stdlib))
+
+    Setup::environment(typing_files::native_environment(stdlib))
 }
 
-fn open(text: &str) -> Session {
-    let mut session = session();
-
-    session.open(uri(), 1, text.into()).unwrap();
-    session
+fn open(text: &str) -> (Server, Doc) {
+    setup().open(text)
 }
 
-/// Insert `typed` at byte `at` of the document as an editor would: one character per change.
-fn type_in(session: &mut Session, text: &mut String, at: usize, typed: &str, version: &mut i32) {
-    for (offset, c) in typed.char_indices() {
-        let p = position(text, at + offset);
-
-        *version += 1;
-        session
-            .change(
-                &uri(),
-                *version,
-                &[TextChange {
-                    range: Some(Range {
-                        start: p,
-                        end: p,
-                    }),
-                    range_length: None,
-                    text: c.to_string(),
-                }],
-            )
-            .unwrap();
-        text.insert(at + offset, c);
-        // Requests between keystrokes, as an editor makes them.
-        let _ = session.diagnostics(&uri());
-        let _ = session.semantic_tokens(&uri());
+/// A place by line and column, for what a document holds more than once.
+fn at(line: u32, character: u32) -> Position {
+    Position {
+        line,
+        character,
     }
 }
 
-fn kind_at(session: &Session, line: u32, character: u32) -> Option<SemanticTokenKind> {
-    session
-        .semantic_tokens(&uri())
-        .unwrap()
-        .into_iter()
-        .find(|t| t.position.line == line && t.position.character == character)
-        .map(|t| t.kind)
+/// Insert `typed` at byte `at` of the document as an editor would: one character per change.
+fn type_in(server: &mut Server, doc: &mut Doc, at: usize, typed: &str) {
+    for (offset, c) in typed.char_indices() {
+        let start = position(doc.text(), at + offset);
+
+        server.apply(
+            doc,
+            &[Edit {
+                range: Range {
+                    start,
+                    end: start,
+                },
+                text: c.to_string(),
+            }],
+        );
+        // Requests between keystrokes, as an editor makes them.
+        let _ = server.diagnostics(doc);
+        let _ = server.semantic_tokens(doc);
+    }
 }
 
-fn messages(session: &Session) -> Vec<String> {
-    session
-        .diagnostics(&uri())
-        .unwrap()
+fn token_at(server: &mut Server, doc: &Doc, line: u32, character: u32) -> Option<Token> {
+    server
+        .semantic_tokens(doc)
+        .into_iter()
+        .find(|t| t.position == at(line, character))
+}
+
+fn kind_at(server: &mut Server, doc: &Doc, line: u32, character: u32) -> Option<SemanticTokenKind> {
+    token_at(server, doc, line, character).map(|t| t.kind)
+}
+
+fn messages(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
         .into_iter()
         .map(|d| format!("{:?} {}", d.range, d.message))
         .collect()
+}
+
+/// [`messages`] of a server that opened `text`.
+fn fresh_messages(text: &str) -> Vec<String> {
+    let (mut server, doc) = open(text);
+
+    messages(&mut server, &doc)
 }
 
 fn on_big_stack(work: impl FnOnce() + Send + 'static) {
@@ -80,24 +91,21 @@ fn on_big_stack(work: impl FnOnce() + Send + 'static) {
 #[test]
 fn a_string_closed_after_typing_leaves_no_lexical_damage() {
     on_big_stack(|| {
-        let mut text = "main :: () {\n    \n}\n".to_string();
-        let mut session = open(&text);
-        let mut version = 1;
+        let text = "main :: () {\n    \n}\n";
+        let (mut server, mut main) = open(text);
         let at = text.find("    \n").unwrap() + 4;
 
-        type_in(&mut session, &mut text, at, "x := \"abc", &mut version);
+        type_in(&mut server, &mut main, at, "x := \"abc");
         let close = at + "x := \"abc".len();
 
-        type_in(&mut session, &mut text, close, "\";", &mut version);
-        let fresh = open(&text);
+        type_in(&mut server, &mut main, close, "\";");
 
-        assert_eq!(messages(&session), messages(&fresh), "{text}");
+        let found = messages(&mut server, &main);
+
+        assert_eq!(found, fresh_messages(main.text()), "{}", main.text());
         assert!(
-            !messages(&session)
-                .iter()
-                .any(|m| m.contains("Incomplete lexical edit")),
-            "{:?}",
-            messages(&session)
+            !found.iter().any(|m| m.contains("Incomplete lexical edit")),
+            "{found:?}"
         );
     });
 }
@@ -105,8 +113,7 @@ fn a_string_closed_after_typing_leaves_no_lexical_damage() {
 #[test]
 fn an_unfinished_cast_at_the_end_is_reported_once() {
     on_big_stack(|| {
-        let session = open("x := cast(\n {\n __t");
-        let all = messages(&session);
+        let all = fresh_messages("x := cast(\n {\n __t");
         let mut unique = all.clone();
 
         unique.sort();
@@ -121,15 +128,18 @@ fn a_callee_has_the_same_color_whether_or_not_completion_ran() {
     on_big_stack(|| {
         let text = "#import \"Basic\";\nmain :: () {\n    print(\"hi\\n\");\n}\n";
         let call = position(text, text.find("print").unwrap());
-        let open_paren = position(text, text.find("print(").unwrap() + "print(".len());
-        let plain = open(text);
-        let before = kind_at(&plain, call.line, call.character);
-        let asked = open(text);
-        let _ = asked.signature_help(&uri(), open_paren);
-        let _ = asked.completion(&uri(), open_paren);
+        let (mut plain, main) = open(text);
+        let before = kind_at(&mut plain, &main, call.line, call.character);
+        let (mut asked, main) = open(text);
+        let _ = asked.signature_help(&main, "print(|");
+        let _ = asked.completion(&main, "print(|");
 
-        assert_eq!(kind_at(&asked, call.line, call.character), before);
-        assert!(before.is_some());
+        assert_eq!(
+            kind_at(&mut asked, &main, call.line, call.character),
+            before,
+            "{text}"
+        );
+        assert!(before.is_some(), "{text}");
     });
 }
 
@@ -137,18 +147,12 @@ fn a_callee_has_the_same_color_whether_or_not_completion_ran() {
 fn a_module_alias_is_a_namespace_before_and_after_it_is_hovered() {
     on_big_stack(|| {
         let text = "B :: #import \"Basic\";\nmain :: () {\n    B.print(\"hi\\n\");\n}\n\n#run {\n    B.print(\"run\\n\");\n}\n";
-        let session = open(text);
+        let (mut server, main) = open(text);
 
         for (line, character) in [(2, 4), (6, 4)] {
-            let first = kind_at(&session, line, character);
-            let _ = session.hover(
-                &uri(),
-                Position {
-                    line,
-                    character,
-                },
-            );
-            let again = kind_at(&session, line, character);
+            let first = kind_at(&mut server, &main, line, character);
+            let _ = server.try_hover(&main, at(line, character));
+            let again = kind_at(&mut server, &main, line, character);
 
             assert_eq!(first, again, "line {line}");
             assert_eq!(first, Some(SemanticTokenKind::Namespace), "line {line}");
@@ -156,8 +160,9 @@ fn a_module_alias_is_a_namespace_before_and_after_it_is_hovered() {
 
         // Reading the tokens twice gives the same answer too.
         assert_eq!(
-            session.semantic_tokens(&uri()).unwrap(),
-            session.semantic_tokens(&uri()).unwrap()
+            server.semantic_tokens(&main),
+            server.semantic_tokens(&main),
+            "{text}"
         );
     });
 }
@@ -166,20 +171,26 @@ fn a_module_alias_is_a_namespace_before_and_after_it_is_hovered() {
 fn a_statement_at_file_scope_does_not_hide_the_directives_after_it() {
     on_big_stack(|| {
         let text = "P :: #import \"Preload\";\n#assert P.Allocator == Allocator;\n\nfor 0..3 {}\n";
-        let session = open(text);
+        let (mut server, main) = open(text);
 
         assert_eq!(
-            kind_at(&session, 1, 8),
+            kind_at(&mut server, &main, 1, 8),
             Some(SemanticTokenKind::Namespace),
             "the alias in the assertion"
         );
-        assert_eq!(kind_at(&session, 1, 10), Some(SemanticTokenKind::Type));
+        assert_eq!(
+            kind_at(&mut server, &main, 1, 10),
+            Some(SemanticTokenKind::Type),
+            "{text}"
+        );
+
+        let found = messages(&mut server, &main);
+
         assert!(
-            messages(&session)
+            found
                 .iter()
                 .any(|m| m.contains("not allowed at file scope")),
-            "{:?}",
-            messages(&session)
+            "{found:?}"
         );
     });
 }
@@ -188,23 +199,13 @@ fn a_statement_at_file_scope_does_not_hide_the_directives_after_it() {
 fn an_unfinished_call_of_a_type_has_the_same_color_whether_or_not_signature_help_ran() {
     on_big_stack(|| {
         let text = "Shared :: enum u32 {\n    IMPORTED :: 3;\n}\n\nShared(1, \n    x := 1";
-        let at = Position {
-            line: 4,
-            character: 0,
-        };
-        let plain = open(text);
-        let before = kind_at(&plain, at.line, at.character);
-        let asked = open(text);
-        let _ = asked.signature_help(
-            &uri(),
-            Position {
-                line: 4,
-                character: 7,
-            },
-        );
+        let (mut plain, main) = open(text);
+        let before = kind_at(&mut plain, &main, 4, 0);
+        let (mut asked, main) = open(text);
+        let _ = asked.signature_help(&main, at(4, 7));
 
-        assert_eq!(kind_at(&asked, at.line, at.character), before);
-        assert_eq!(before, Some(SemanticTokenKind::Type));
+        assert_eq!(kind_at(&mut asked, &main, 4, 0), before, "{text}");
+        assert_eq!(before, Some(SemanticTokenKind::Type), "{text}");
     });
 }
 
@@ -214,28 +215,18 @@ fn a_called_name_in_a_body_that_cannot_be_checked_is_answered_without_a_token_re
     // `helper` is resolved on demand, by whichever request first needs it. Hover and definition
     // must not depend on the semantic-token request having been the one.
     let source = "helper :: (x: s64) -> s64 { return x; }\nbroken :: (a: Missing) { helper(1); }\nmain :: () { broken(0); }\n";
-    let at = Position {
-        line: 1,
-        character: 28,
-    };
-    let session = open(source);
-    let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+    let cursor = "{ hel|per(1)";
+    let (mut server, main) = open(source);
 
-    assert!(
-        !hover.contents.value.contains("Source syntax declaration"),
-        "{}",
-        hover.contents.value
-    );
-    assert!(
-        hover.contents.value.contains("helper"),
-        "{}",
-        hover.contents.value
-    );
-    let session = open(source);
-    let definition = session.definition(&uri(), at).unwrap();
+    server
+        .hover(&main, cursor)
+        .check(&[Lacks("Source syntax declaration"), Has("helper")]);
 
-    assert_eq!(definition.len(), 1);
-    assert_eq!(definition[0].range.start.line, 0);
+    let (mut server, main) = open(source);
+    let definition = server.definition(&main, cursor);
+
+    assert_eq!(definition.len(), 1, "{source}");
+    assert_eq!(definition[0].range.start.line, 0, "{source}");
 }
 
 #[test]
@@ -249,51 +240,31 @@ fn a_struct_parameter_is_a_type_whether_or_not_the_struct_is_instantiated() {
     let unused = format!("{declaration}main :: () -> int {{\n    return 1;\n}}\n");
 
     for source in [used, unused] {
-        let session = open(&source);
+        let (mut server, main) = open(&source);
 
         for (line, character) in [(0, 15), (1, 16), (2, 11)] {
             assert_eq!(
-                kind_at(&session, line, character),
+                kind_at(&mut server, &main, line, character),
                 Some(SemanticTokenKind::Type),
                 "{line}:{character} in {source}"
             );
         }
 
         for (line, character) in [(1, 16), (2, 11)] {
-            let at = Position {
-                line,
-                character,
-            };
-            let definition = session.definition(&uri(), at).unwrap();
+            let definition = server.definition(&main, at(line, character));
 
             assert_eq!(definition.len(), 1, "{line}:{character} in {source}");
             assert_eq!(
-                (
-                    definition[0].range.start.line,
-                    definition[0].range.start.character
-                ),
-                (0, 15),
+                definition[0].range.start,
+                at(0, 15),
                 "{line}:{character} in {source}"
             );
-            assert!(session.hover(&uri(), at).unwrap().is_some());
+            let _ = server.hover(&main, at(line, character));
         }
 
-        let field = session
-            .hover(
-                &uri(),
-                Position {
-                    line: 2,
-                    character: 4,
-                },
-            )
-            .unwrap()
-            .expect("a hover");
-
-        assert!(
-            !field.contents.value.contains("Source syntax declaration"),
-            "{}",
-            field.contents.value
-        );
+        server
+            .hover(&main, at(2, 4))
+            .check(&[Lacks("Source syntax declaration")]);
     }
 }
 
@@ -305,60 +276,30 @@ fn a_loader_follows_the_recovered_view_of_a_loaded_file_that_says_so() {
     // the loaded file reports the omission, since the loader has no diagnostic that could.
     let lib = "/* note */\nQ :: struct { value: int; }\n";
     let main = "#load \"lib.jai\";\nmain :: () { q: Q; q.value = 1; }\n";
-    let mut session = test_support::lsp::virtual_session(
-        &[("/p/main.jai", main), ("/p/lib.jai", lib)],
-        &[],
-        None,
-    );
-    let (main_uri, lib_uri) = (
-        test_support::lsp::file_uri("/p/main.jai"),
-        test_support::lsp::file_uri("/p/lib.jai"),
+    let mut server = Setup::virtual_modules(&[("main.jai", main), ("lib.jai", lib)]).start();
+    let main_doc = server.open("main.jai", main);
+    let mut lib_doc = server.open("lib.jai", lib);
+
+    // The end of the comment goes.
+    server.change(
+        &mut lib_doc,
+        &[Change {
+            marked: "/* note| */|",
+            new: "",
+        }],
     );
 
-    session.open(main_uri.clone(), 1, main.into()).unwrap();
-    session.open(lib_uri.clone(), 1, lib.into()).unwrap();
-    let start = Position {
-        line: 0,
-        character: 7,
-    };
-    let end = Position {
-        line: 0,
-        character: 10,
-    };
-
-    session
-        .change(
-            &lib_uri,
-            2,
-            &[TextChange {
-                range: Some(Range {
-                    start,
-                    end,
-                }),
-                range_length: None,
-                text: String::new(),
-            }],
-        )
-        .unwrap();
-    let omitted: Vec<_> = session
-        .diagnostics(&lib_uri)
-        .unwrap()
-        .into_iter()
-        .map(|d| d.message)
-        .collect();
+    let omitted = server.diagnostics(&lib_doc);
 
     assert!(
         omitted
             .iter()
-            .any(|m| m.starts_with("Incomplete lexical edit")),
-        "{omitted:?}"
+            .any(|d| d.message.starts_with("Incomplete lexical edit")),
+        "{}\n{omitted:?}",
+        lib_doc.text()
     );
-    let loader: Vec<_> = session
-        .diagnostics(&main_uri)
-        .unwrap()
-        .into_iter()
-        .map(|d| d.message)
-        .collect();
+
+    let loader = server.diagnostics(&main_doc);
 
     assert!(loader.is_empty(), "{loader:?}");
 }
@@ -369,15 +310,14 @@ fn a_struct_argument_that_is_not_a_type_is_reported_at_the_use() {
     // so the struct's own line gained an error while a call was being written.
     let source =
         "Node :: struct(T: Type) {\n    value: T;\n}\n\nmain :: () {\n    node: Node(1);\n}\n";
-    let session = open(source);
-    let reported: Vec<_> = session
-        .diagnostics(&uri())
-        .unwrap()
+    let (mut server, main) = open(source);
+    let reported: Vec<_> = server
+        .diagnostics(&main)
         .into_iter()
         .filter(|d| d.message.contains("expected a type"))
         .collect();
 
-    assert!(!reported.is_empty());
+    assert!(!reported.is_empty(), "{source}");
     assert!(
         reported.iter().all(|d| d.range.start.line == 5),
         "{reported:?}"
@@ -394,8 +334,10 @@ fn a_field_default_has_the_same_color_whether_or_not_the_struct_is_used() {
     ] {
         let source = format!("{declaration}{main}");
 
+        let (mut server, doc) = open(&source);
+
         assert_eq!(
-            kind_at(&open(&source), 1, 23),
+            kind_at(&mut server, &doc, 1, 23),
             Some(SemanticTokenKind::Type),
             "{source}"
         );
@@ -405,7 +347,7 @@ fn a_field_default_has_the_same_color_whether_or_not_the_struct_is_used() {
     let unused = "Bad :: struct {\n    descriptor: Type = 3;\n}\nmain :: () {\n}\n";
 
     assert_eq!(
-        messages(&open(unused)),
+        fresh_messages(unused),
         [
             "Range { start: Position { line: 1, character: 23 }, end: Position { line: 1, character: 24 } } type mismatch: expected `Type`, found `s64`"
         ]
@@ -419,28 +361,15 @@ fn a_constant_whose_run_fails_is_still_a_constant_where_it_is_used() {
             let source = format!(
                 "#import \"Basic\";\nf :: () -> int {{ {body} }}\nregistered :: #run f();\nalias :: registered;\nmain :: () {{ print(\"%\", alias); }}\n"
             );
-            let session = open(&source);
-            let token = session
-                .semantic_tokens(&uri())
-                .unwrap()
-                .into_iter()
-                .find(|t| t.position.line == 3 && t.position.character == 9)
-                .expect("a token for `registered`");
+            let (mut server, main) = open(&source);
+            let token = token_at(&mut server, &main, 3, 9).expect("a token for `registered`");
 
             assert_eq!(
-                (token.kind, token.readonly),
+                (token.kind, token.readonly()),
                 (SemanticTokenKind::Variable, true),
                 "{source}"
             );
-            let definition = session
-                .definition(
-                    &uri(),
-                    Position {
-                        line: 3,
-                        character: 9,
-                    },
-                )
-                .unwrap();
+            let definition = server.definition(&main, at(3, 9));
 
             assert_eq!(
                 definition
@@ -458,28 +387,13 @@ fn a_constant_whose_run_fails_is_still_a_constant_where_it_is_used() {
 fn a_member_of_a_constant_whose_run_fails_is_still_a_field() {
     on_big_stack(|| {
         let source = "#import \"Basic\";\nPair :: struct { data: int; }\nf :: () -> Pair { assert(false); return .{}; }\nregistered :: #run f();\nalias :: registered;\nmain :: () { print(\"%\", alias.data); }\n";
-        let session = open(source);
-        let token = session
-            .semantic_tokens(&uri())
-            .unwrap()
-            .into_iter()
-            .find(|t| t.position.line == 5 && t.position.character == 30)
-            .expect("a token for `data`");
+        let (mut server, main) = open(source);
+        let token = token_at(&mut server, &main, 5, 30).expect("a token for `data`");
 
-        assert_eq!(token.kind, SemanticTokenKind::Property);
+        assert_eq!(token.kind, SemanticTokenKind::Property, "{source}");
 
         for line in [3, 4] {
-            let at = Position {
-                line,
-                character: 0,
-            };
-            let hover = session.hover(&uri(), at).unwrap().expect("a hover");
-
-            assert!(
-                hover.contents.value.contains(" : Pair : "),
-                "{}",
-                hover.contents.value
-            );
+            server.hover(&main, at(line, 0)).check(&[Has(" : Pair : ")]);
         }
     });
 }
@@ -488,13 +402,13 @@ fn a_member_of_a_constant_whose_run_fails_is_still_a_field() {
 fn the_branches_of_an_if_whose_condition_fails_keep_their_tokens() {
     on_big_stack(|| {
         let source = "Pair :: struct { tag: int; }\nmain :: () {\n    p: Pair;\n    if missing == 1 {\n        p.tag = 2;\n    } else {\n        p.tag = 3;\n    }\n}\n";
-        let session = open(source);
-        let tokens = session.semantic_tokens(&uri()).unwrap();
+        let (mut server, main) = open(source);
+        let tokens = server.semantic_tokens(&main);
 
         for line in [4, 6] {
             let token = tokens
                 .iter()
-                .find(|t| t.position.line == line && t.position.character == 10)
+                .find(|t| t.position == at(line, 10))
                 .expect("a token for `tag`");
 
             assert_eq!(token.kind, SemanticTokenKind::Property, "line {line}");
@@ -506,20 +420,12 @@ fn the_branches_of_an_if_whose_condition_fails_keep_their_tokens() {
 fn an_instance_nothing_else_uses_hovers_with_its_fields_the_first_time() {
     on_big_stack(|| {
         let source = "Box :: struct (T: Type) { item: T; extra: int; }\n#assert Box(u8) != Box(s8);\nmain :: () {}\n";
-        let session = open(source);
-        let at = Position {
-            line: 1,
-            character: 9,
-        };
-        let first = session.hover(&uri(), at).unwrap().expect("a hover");
-        let second = session.hover(&uri(), at).unwrap().expect("a hover");
+        let (mut server, main) = open(source);
+        let first = server.hover(&main, at(1, 9));
+        let second = server.hover(&main, at(1, 9));
 
-        assert!(
-            first.contents.value.contains("item: u8;"),
-            "{}",
-            first.contents.value
-        );
-        assert_eq!(first.contents.value, second.contents.value);
+        first.check(&[Has("item: u8;")]);
+        assert_eq!(first.text, second.text, "{source}");
     });
 }
 
@@ -527,18 +433,11 @@ fn an_instance_nothing_else_uses_hovers_with_its_fields_the_first_time() {
 fn a_binder_keeps_its_layout_while_its_instance_body_is_half_typed() {
     on_big_stack(|| {
         let source = "Set :: struct { count: u32; items: [4] u64; }\nadd :: (fd: u64, set: *$T) {\n    x := 1;\n    _\n}\nmain :: () { s: Set; add(1, *s); }\n";
-        let session = open(source);
-        let at = Position {
-            line: 1,
-            character: 25,
-        };
-        let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+        let (mut server, main) = open(source);
 
-        assert!(
-            hover.contents.value.contains("size 40, align 8"),
-            "{}",
-            hover.contents.value
-        );
+        server
+            .hover(&main, at(1, 25))
+            .check(&[Has("size 40, align 8")]);
     });
 }
 
@@ -546,20 +445,16 @@ fn a_binder_keeps_its_layout_while_its_instance_body_is_half_typed() {
 fn a_field_of_a_constant_whose_run_fails_keeps_its_layout_and_members() {
     on_big_stack(|| {
         let source = "Point :: struct { n: int; tags: [] string; }\nf :: () -> Point { assert(false); return .{}; }\nbaked :: #run f();\nmain :: () { x := baked.tags.count; }\n";
-        let session = open(source);
+        let (mut server, main) = open(source);
 
-        assert_eq!(kind_at(&session, 3, 29), Some(SemanticTokenKind::Property));
-        let at = Position {
-            line: 3,
-            character: 24,
-        };
-        let hover = session.hover(&uri(), at).unwrap().expect("a hover");
-
-        assert!(
-            hover.contents.value.contains("offset 8, size 16"),
-            "{}",
-            hover.contents.value
+        assert_eq!(
+            kind_at(&mut server, &main, 3, 29),
+            Some(SemanticTokenKind::Property),
+            "{source}"
         );
+        server
+            .hover(&main, at(3, 24))
+            .check(&[Has("offset 8, size 16")]);
     });
 }
 
@@ -568,14 +463,11 @@ fn a_polymorph_parameter_hovers_with_every_instance_type_in_a_fixed_order() {
     on_big_stack(|| {
         for calls in ["f(cast(s8) 1); f(null);", "f(null); f(cast(s8) 1);"] {
             let source = format!("f :: (value: $T) {{ x := value; }}\nmain :: () {{ {calls} }}\n");
-            let session = open(&source);
-            let at = Position {
-                line: 0,
-                character: 7,
-            };
-            let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+            let (mut server, main) = open(&source);
 
-            assert_eq!(hover.contents.value, "value: *void\nvalue: s8", "{source}");
+            server
+                .hover(&main, at(0, 7))
+                .check(&[Is("value: *void\nvalue: s8")]);
         }
     });
 }
@@ -584,20 +476,15 @@ fn a_polymorph_parameter_hovers_with_every_instance_type_in_a_fixed_order() {
 fn a_member_in_an_uncalled_polymorph_with_a_baked_polymorphic_parameter_is_a_field() {
     on_big_stack(|| {
         let source = "App :: struct { marker: int; }\npost :: (app: *App, $handler: $H) {\n    handler();\n    app.marker = 1;\n}\nmain :: () {}\n";
-        let session = open(source);
+        let (mut server, main) = open(source);
 
-        eprintln!("TOK {:?}", session.semantic_tokens(&uri()).unwrap());
-        eprintln!(
-            "HOV {:?}",
-            session.hover(
-                &uri(),
-                Position {
-                    line: 3,
-                    character: 9
-                }
-            )
+        eprintln!("TOK {:?}", server.semantic_tokens(&main));
+        eprintln!("HOV {:?}", server.try_hover(&main, at(3, 9)));
+        assert_eq!(
+            kind_at(&mut server, &main, 3, 8),
+            Some(SemanticTokenKind::Property),
+            "{source}"
         );
-        assert_eq!(kind_at(&session, 3, 8), Some(SemanticTokenKind::Property));
     });
 }
 
@@ -607,15 +494,23 @@ fn an_operand_after_a_failed_one_has_the_same_color_whether_or_not_a_declaration
         let line = "    assert(s.eof == MISSING && !s.eof);\n";
         let source =
             format!("Pipe :: struct {{ eof: bool; }}\nmain :: () {{\n    s: Pipe;\n{line}}}\n");
-        let session = open(&source);
+        let (mut server, main) = open(&source);
 
-        assert_eq!(kind_at(&session, 3, 34), Some(SemanticTokenKind::Property));
+        assert_eq!(
+            kind_at(&mut server, &main, 3, 34),
+            Some(SemanticTokenKind::Property),
+            "{source}"
+        );
         let source = format!(
             "Pipe :: struct {{ eof: bool; }}\nmain :: () {{\n    s: Pipe;\n{line}    x := missing;\n}}\n"
         );
-        let session = open(&source);
+        let (mut server, main) = open(&source);
 
-        assert_eq!(kind_at(&session, 3, 34), Some(SemanticTokenKind::Property));
+        assert_eq!(
+            kind_at(&mut server, &main, 3, 34),
+            Some(SemanticTokenKind::Property),
+            "{source}"
+        );
     });
 }
 
@@ -626,17 +521,11 @@ fn a_type_in_a_rejected_overload_header_hovers_with_its_layout_whether_or_not_it
 
         for call in ["    post(*app, handler);\n", ""] {
             let source = format!("{head}main :: () {{\n    app: App;\n{call}}}\n");
-            let session = open(&source);
-            let at = Position {
-                line: 2,
-                character: 19,
-            };
-            let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+            let (mut server, main) = open(&source);
 
-            assert_eq!(
-                hover.contents.value,
-                "#scope_export Client :: struct { marker: s64; }\nsize 8, align 8"
-            );
+            server.hover(&main, at(2, 19)).check(&[Is(
+                "#scope_export Client :: struct { marker: s64; }\nsize 8, align 8",
+            )]);
         }
     });
 }
@@ -661,10 +550,11 @@ fn code_the_target_skips_is_described_by_the_same_other_target_whatever_was_aske
             "#if OS == .LINUX {{ T :: u8; }} else #if OS == .WINDOWS {{ T :: u16; }} else {{ T :: u32; }}\nmain :: () {{\n    x: T;\n    #if OS == .{own} {{ }} else {{ a := x; }}\n    #if OS == .{} {{ b := x; }}\n}}\n",
             second.0
         );
-        let session = open(&source);
-        let hover = |name: &str| {
+        let (mut server, main) = open(&source);
+        let mut hover = |name: &str| {
             let at = position(&source, source.find(name).unwrap() + name.len() - 1);
-            session.hover(&uri(), at).unwrap().map(|h| h.contents.value)
+
+            server.try_hover(&main, at).map(|h| h.text)
         };
         let shared = hover("a := x");
 
@@ -683,26 +573,7 @@ fn a_blank_line_typed_after_a_modify_procedure_keeps_the_colors_of_its_body() {
         let mut after = before.to_string();
 
         after.insert_str(at, "   \n");
-        let mut edited = open(before);
-        let _ = edited.semantic_tokens(&uri());
-
-        edited
-            .change(
-                &uri(),
-                2,
-                &[TextChange {
-                    range: None,
-                    range_length: None,
-                    text: after.clone(),
-                }],
-            )
-            .unwrap();
-        let fresh = open(&after);
-
-        assert_eq!(
-            edited.semantic_tokens(&uri()).unwrap(),
-            fresh.semantic_tokens(&uri()).unwrap()
-        );
+        let _ = edited_like_fresh(setup, before, &after, Server::semantic_tokens);
     });
 }
 
@@ -714,26 +585,10 @@ fn a_body_edit_takes_back_the_library_error_the_old_body_caused() {
         let before = "#import \"Basic\";\n#import \"Extensions/Variant\";\n\nmain :: () {\n    v: Variant(s64, string, s64);\n}\n";
         let after =
             "#import \"Basic\";\n#import \"Extensions/Variant\";\n\nmain :: () {\n    \n}\n";
-        let mut edited = open(before);
+        let found = edited_like_fresh(setup, before, after, messages);
 
-        let _ = edited.diagnostics(&uri());
-
-        edited
-            .change(
-                &uri(),
-                2,
-                &[TextChange {
-                    range: None,
-                    range_length: None,
-                    text: after.into(),
-                }],
-            )
-            .unwrap();
-        let fresh = open(after);
-
-        assert_eq!(messages(&edited), messages(&fresh));
         // Neither import is used: with the error gone, the compile is complete and says so.
-        assert_eq!(messages(&fresh).len(), 2, "{:?}", messages(&fresh));
+        assert_eq!(found.len(), 2, "{after}\n{found:?}");
     });
 }
 
@@ -743,34 +598,17 @@ fn signature_help_in_a_call_being_typed_leaves_its_import_unused_once_the_call_i
         let head = "#import \"Basic\";\n#import \"Extensions/Variant\";\n\nmain :: () {\n";
         let typing = format!("{head}    v: Variant(s6\n}}\n");
         let gone = format!("{head}    \n}}\n");
-        let mut edited = open(&typing);
+        let (mut edited, mut main) = open(&typing);
 
         // Looking up the callee is the editor's question: the program makes no use of the import.
-        let _ = edited
-            .signature_help(
-                &uri(),
-                Position {
-                    line: 4,
-                    character: 16,
-                },
-            )
-            .unwrap();
+        let _ = edited.signature_help(&main, at(4, 16));
 
-        edited
-            .change(
-                &uri(),
-                2,
-                &[TextChange {
-                    range: None,
-                    range_length: None,
-                    text: gone.clone(),
-                }],
-            )
-            .unwrap();
-        let fresh = open(&gone);
+        edited.replace(&mut main, &gone);
 
-        assert_eq!(messages(&edited), messages(&fresh));
-        assert_eq!(messages(&fresh).len(), 2, "{:?}", messages(&fresh));
+        let fresh = fresh_messages(&gone);
+
+        assert_eq!(messages(&mut edited, &main), fresh, "{gone}");
+        assert_eq!(fresh.len(), 2, "{fresh:?}");
     });
 }
 
@@ -804,12 +642,13 @@ fn a_type_after_a_call_cut_short_while_typing_is_still_a_type() {
                 },
             ),
         ];
-        let mut text = format!("{head}1){tail}");
-        let mut session = open(&text);
-        let _ = session.diagnostics(&uri());
-        let _ = session.semantic_tokens(&uri());
+        let (mut server, mut main) = open(&format!("{head}1){tail}"));
+        let _ = server.diagnostics(&main);
+        let _ = server.semantic_tokens(&main);
 
-        for (version, (next, cursor)) in steps.iter().enumerate() {
+        for (next, cursor) in &steps {
+            let text = main.text().to_owned();
+
             if *next != text {
                 let end = text.len().min(next.len());
                 let start = (0..end)
@@ -817,41 +656,35 @@ fn a_type_after_a_call_cut_short_while_typing_is_still_a_type() {
                     .unwrap_or(end);
                 let removed = text.len() - next.len();
 
-                session
-                    .change(
-                        &uri(),
-                        version as i32 + 2,
-                        &[TextChange {
-                            range: Some(Range {
-                                start: position(&text, start),
-                                end: position(&text, start + removed),
-                            }),
-                            range_length: None,
-                            text: String::new(),
-                        }],
-                    )
-                    .unwrap();
-                text.clone_from(next);
+                server.apply(
+                    &mut main,
+                    &[Edit {
+                        range: Range {
+                            start: position(&text, start),
+                            end: position(&text, start + removed),
+                        },
+                        text: String::new(),
+                    }],
+                );
+                assert_eq!(main.text(), next);
             }
 
-            let _ = session.diagnostics(&uri());
-            let _ = session.hover(&uri(), *cursor);
-            let _ = session.definition(&uri(), *cursor);
-            let _ = session.completion(&uri(), *cursor);
-            let _ = session.signature_help(&uri(), *cursor);
+            let _ = server.diagnostics(&main);
+            let _ = server.try_hover(&main, *cursor);
+            let _ = server.definition(&main, *cursor);
+            let _ = server.completion(&main, *cursor);
+            let _ = server.signature_help(&main, *cursor);
         }
 
-        let fresh = open(&text);
-        let s32 = position(&text, text.find("s32").unwrap());
+        let text = main.text();
+        let (mut fresh, fresh_main) = open(text);
+        let s32 = position(text, text.find("s32").unwrap());
+        let expected = kind_at(&mut fresh, &fresh_main, s32.line, s32.character);
 
+        assert_eq!(expected, Some(SemanticTokenKind::Type), "{text}");
         assert_eq!(
-            kind_at(&fresh, s32.line, s32.character),
-            Some(SemanticTokenKind::Type),
-            "{text}"
-        );
-        assert_eq!(
-            kind_at(&session, s32.line, s32.character),
-            kind_at(&fresh, s32.line, s32.character),
+            kind_at(&mut server, &main, s32.line, s32.character),
+            expected,
             "{text}"
         );
     });
@@ -864,25 +697,9 @@ fn a_body_edit_keeps_the_error_of_a_missing_import_the_old_body_found() {
     on_big_stack(|| {
         let before = "#import \"Basic\";\n#import \"Using_Alias_Outer\";\nUA :: #import \"Using_Alias_Outer\";\n#import \"Using_Global\";\nUG :: #import \"Using_Global\";\n\nmain :: () {\n    load_procs();\n    assert(answer() == 42);\n    assert(UG.answer() == 42);\n    assert(UA.inner_value() == 21);\n    print(\"ok\\n\");\n}\n";
         let after = before.replace("assert(UG.answer()", "sert(UG.answer()");
-        let mut edited = open(before);
+        let found = edited_like_fresh(setup, before, &after, messages);
 
-        let _ = edited.diagnostics(&uri());
-
-        edited
-            .change(
-                &uri(),
-                2,
-                &[TextChange {
-                    range: None,
-                    range_length: None,
-                    text: after.clone(),
-                }],
-            )
-            .unwrap();
-        let fresh = open(&after);
-
-        assert_eq!(messages(&edited), messages(&fresh));
-        assert!(messages(&fresh).len() > 3, "{:?}", messages(&fresh));
+        assert!(found.len() > 3, "{after}\n{found:?}");
     });
 }
 
@@ -897,62 +714,40 @@ fn an_instance_made_by_an_edited_body_is_colored_like_a_fresh_one() {
             character: close.character + 1,
             ..close
         };
-        let mut session = open(text);
+        let (mut server, mut main) = open(text);
 
-        let _ = session.diagnostics(&uri());
+        let _ = server.diagnostics(&main);
 
-        for (version, (from, to)) in [(close, after_close), (close, close)]
-            .into_iter()
-            .enumerate()
-        {
-            session
-                .change(
-                    &uri(),
-                    version as i32 + 2,
-                    &[TextChange {
-                        range: Some(Range {
-                            start: from,
-                            end: to,
-                        }),
-                        range_length: None,
-                        text: if version == 0 {
-                            ""
-                        } else {
-                            ")"
-                        }
-                        .into(),
-                    }],
-                )
-                .unwrap();
-            let _ = session.diagnostics(&uri());
+        for (start, end, new) in [(close, after_close, ""), (close, close, ")")] {
+            server.apply(
+                &mut main,
+                &[Edit {
+                    range: Range {
+                        start,
+                        end,
+                    },
+                    text: new.into(),
+                }],
+            );
+            let _ = server.diagnostics(&main);
         }
 
-        let fresh = open(text);
+        assert_eq!(main.text(), text);
+
+        let (mut fresh, fresh_main) = open(text);
         let int = position(text, text.find("cast(int)").unwrap() + 5);
 
         assert_eq!(
-            kind_at(&fresh, int.line, int.character),
-            Some(SemanticTokenKind::Type)
+            kind_at(&mut fresh, &fresh_main, int.line, int.character),
+            Some(SemanticTokenKind::Type),
+            "{text}"
         );
         assert_eq!(
-            session.semantic_tokens(&uri()).unwrap(),
-            fresh.semantic_tokens(&uri()).unwrap()
+            server.semantic_tokens(&main),
+            fresh.semantic_tokens(&fresh_main),
+            "{text}"
         );
     });
-}
-
-fn replace(session: &mut Session, version: i32, text: &str) {
-    session
-        .change(
-            &uri(),
-            version,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: text.into(),
-            }],
-        )
-        .unwrap();
 }
 
 /// An `#import` whose only use was in a body that stopped parsing and then lost the use is
@@ -966,18 +761,19 @@ fn an_import_whose_only_use_was_typed_away_is_reported_unused() {
         let broken =
             "#import \"Extensions/Linear\";\n\nmain :: () {\n    m: Mat(4, float32, true)\n}\n";
         let gone = "#import \"Extensions/Linear\";\n\nmain :: () {\n \n}\n";
-        let mut edited = open(used);
+        let (mut edited, mut main) = open(used);
 
-        let _ = edited.diagnostics(&uri());
+        let _ = edited.diagnostics(&main);
 
-        replace(&mut edited, 2, broken);
-        let _ = edited.diagnostics(&uri());
+        edited.replace(&mut main, broken);
+        let _ = edited.diagnostics(&main);
 
-        replace(&mut edited, 3, gone);
-        let now = edited.diagnostics(&uri()).unwrap();
-        let fresh = open(gone).diagnostics(&uri()).unwrap();
+        edited.replace(&mut main, gone);
+        let now = edited.diagnostics(&main);
+        let (mut fresh, fresh_main) = open(gone);
+        let fresh = fresh.diagnostics(&fresh_main);
 
-        assert_eq!(now, fresh);
+        assert_eq!(now, fresh, "{gone}");
         assert!(!fresh.is_empty(), "the import is unused");
     });
 }
@@ -989,18 +785,11 @@ fn a_struct_typed_into_a_body_has_colored_member_types() {
     on_big_stack(|| {
         let before = "f :: () -> int {\n    return 0;\n}\n\nmain :: () {\n    f();\n}\n";
         let after = "f :: () -> int {\n    return 0;\n    __ty1 :: struct { a: int; b: float; }\n}\n\nmain :: () {\n    f();\n}\n";
-        let mut edited = open(before);
+        let _ = edited_like_fresh(setup, before, after, |server, doc| {
+            let _ = server.diagnostics(doc);
 
-        let _ = edited.diagnostics(&uri());
-        let _ = edited.semantic_tokens(&uri());
-
-        replace(&mut edited, 2, after);
-        let _ = edited.diagnostics(&uri());
-
-        assert_eq!(
-            edited.semantic_tokens(&uri()).unwrap(),
-            open(after).semantic_tokens(&uri()).unwrap()
-        );
+            server.semantic_tokens(doc)
+        });
     });
 }
 
@@ -1013,16 +802,7 @@ fn moving_a_declaration_by_replacing_the_file_declares_it_once() {
             std::fs::read_to_string(test_support::repo::path("tests/lsp/partial/lists.jai"))
                 .unwrap();
         let after = "Pair :: struct {\n    first: int;\n    second: int;\n}\n\nText_Pair :: struct {\n    name: string;\n    value: int;\n}\n\nentries :: Pair.[\n    .{ 1, 2 },\n    .{ 3, 4 },\n    .{ 5, 6 },\n];\n\nnamed_entries :: Text_Pair.[\n    .{ name = \"first\", value = 1 },\n    .{ name = \"second\", value = 2 },\n    .{ name = \"third\", value = 3 },\n];\n\nafter :: () -> int {\n    healthy := 42;\n    result := healthy + 1;\n    if result <= healthy return healthy;\n    return result;\n}\n";
-        let mut edited = open(&before);
-
-        let _ = edited.diagnostics(&uri());
-
-        replace(&mut edited, 2, after);
-
-        assert_eq!(
-            edited.diagnostics(&uri()).unwrap(),
-            open(after).diagnostics(&uri()).unwrap()
-        );
+        let _ = edited_like_fresh(setup, &before, after, Server::diagnostics);
     });
 }
 
@@ -1037,21 +817,24 @@ fn an_error_typed_away_and_back_is_reported_where_it_is() {
         let broken =
             "#import \"Extensions/Linear\";\n\nmain :: () {\n    m: Mat(4, float32, true)\n}\n";
         let gone = "#import \"Extensions/Linear\";\n\nmain :: () {\n \n}\n";
-        let mut edited = open(used);
+        let (mut edited, mut main) = open(used);
 
-        let _ = edited.diagnostics(&uri());
+        let _ = edited.diagnostics(&main);
 
-        replace(&mut edited, 2, broken);
-        let _ = edited.diagnostics(&uri());
+        edited.replace(&mut main, broken);
+        let _ = edited.diagnostics(&main);
 
-        replace(&mut edited, 3, gone);
-        let _ = edited.diagnostics(&uri());
+        edited.replace(&mut main, gone);
+        let _ = edited.diagnostics(&main);
 
-        replace(&mut edited, 4, used);
+        edited.replace(&mut main, used);
+
+        let (mut fresh, fresh_main) = open(used);
 
         assert_eq!(
-            edited.diagnostics(&uri()).unwrap(),
-            open(used).diagnostics(&uri()).unwrap()
+            edited.diagnostics(&main),
+            fresh.diagnostics(&fresh_main),
+            "{used}"
         );
     });
 }
@@ -1064,26 +847,21 @@ fn an_unknown_name_in_an_unfinished_constant_is_reported_at_every_keystroke() {
         let head = format!("value :: () -> int {{\n{before}");
         let tail = "\n    return 2;\n}\nmain :: () {\n    value();\n}\n";
         let typed = "    __ty1 :: st";
-        let mut s = open(&format!("{head}{tail}"));
-        let _ = messages(&s);
+        let (mut server, mut main) = open(&format!("{head}{tail}"));
+        let _ = messages(&mut server, &main);
 
         for end in 1..=typed.len() {
             let text = format!("{head}{}{tail}", &typed[..end]);
 
-            s.change(
-                &uri(),
-                end as i32 + 1,
-                &[TextChange {
-                    range: None,
-                    range_length: None,
-                    text: text.clone(),
-                }],
-            )
-            .unwrap();
-            assert_eq!(messages(&s), messages(&open(&text)), "{text}");
+            server.replace(&mut main, &text);
+            assert_eq!(
+                messages(&mut server, &main),
+                fresh_messages(&text),
+                "{text}"
+            );
         }
 
-        let shown = messages(&s);
+        let shown = messages(&mut server, &main);
 
         assert!(
             shown.iter().any(|m| m.contains("unknown identifier `st`")),
@@ -1097,8 +875,8 @@ fn an_unknown_name_in_an_unfinished_constant_is_reported_at_every_keystroke() {
 #[test]
 fn an_unused_constant_in_a_body_is_resolved_with_or_without_a_caller() {
     let text = "helper :: 1;\nlone :: () {\n    a :: helper;\n    b :: missing;\n}\nmain :: () {\n    c :: helper;\n}\n";
-    let mut s = open(text);
-    let found = messages(&s);
+    let (mut server, mut main) = open(text);
+    let found = messages(&mut server, &main);
 
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
@@ -1108,9 +886,12 @@ fn an_unused_constant_in_a_body_is_resolved_with_or_without_a_caller() {
 
     let renamed = text.replace("helper :: 1", "other :: 1");
 
-    replace(&mut s, 2, &renamed);
-    assert_eq!(messages(&s), messages(&open(&renamed)));
-    assert_eq!(messages(&s).len(), 3, "{:?}", messages(&s));
+    server.replace(&mut main, &renamed);
+
+    let found = messages(&mut server, &main);
+
+    assert_eq!(found, fresh_messages(&renamed), "{renamed}");
+    assert_eq!(found.len(), 3, "{found:?}");
 }
 
 /// A struct in a procedure body is laid out again when the type of its field goes, whether or not
@@ -1121,18 +902,17 @@ fn a_struct_in_a_body_follows_the_type_its_field_names() {
         let text = format!(
             "Thing :: struct {{\n    x: int;\n}}\nmain :: () {{\n    Local :: struct {{\n        thing: Thing;\n    }}\n{used}}}\n"
         );
-        let mut s = open(&text);
+        let (mut server, mut main) = open(&text);
 
-        let _ = messages(&s);
+        let _ = messages(&mut server, &main);
         let renamed = text.replace("Thing :: struct", "Other :: struct");
 
-        replace(&mut s, 2, &renamed);
-        assert_eq!(messages(&s), messages(&open(&renamed)), "{renamed}");
-        assert!(
-            messages(&s).iter().any(|m| m.contains("`Thing`")),
-            "{:?}",
-            messages(&s)
-        );
+        server.replace(&mut main, &renamed);
+
+        let found = messages(&mut server, &main);
+
+        assert_eq!(found, fresh_messages(&renamed), "{renamed}");
+        assert!(found.iter().any(|m| m.contains("`Thing`")), "{found:?}");
     }
 }
 
@@ -1148,22 +928,14 @@ fn a_procedure_inside_a_method_is_checked_after_its_header_changes() {
             )
         };
         let after = text("(text: string) -> int { return missing; }");
-        let mut edited = open(&text("(i: int) -> string { return \"\"; }"));
+        let before = text("(i: int) -> string { return \"\"; }");
+        let (_, found) = edited_like_fresh(setup, &before, &after, |server, doc| {
+            (server.semantic_tokens(doc), messages(server, doc))
+        });
 
-        let _ = messages(&edited);
-
-        replace(&mut edited, 2, &after);
-        let fresh = open(&after);
-
-        assert_eq!(
-            edited.semantic_tokens(&uri()).unwrap(),
-            fresh.semantic_tokens(&uri()).unwrap()
-        );
-        assert_eq!(messages(&edited), messages(&fresh));
         assert!(
-            messages(&fresh).iter().any(|m| m.contains("`missing`")),
-            "{:?}",
-            messages(&fresh)
+            found.iter().any(|m| m.contains("`missing`")),
+            "{after}\n{found:?}"
         );
     });
 }
@@ -1171,25 +943,20 @@ fn a_procedure_inside_a_method_is_checked_after_its_header_changes() {
 #[test]
 fn hover_on_a_foreign_library_name_keeps_its_scope_directive_after_typing() {
     on_big_stack(|| {
-        let mut text = "release :: (p: *void) #foreign lib \"release\";\n\nmain :: () {\n    release(null);\n}\n\nlib :: #library \"c\";\n"
-            .to_string();
-        let mut session = open(&text);
-        let at = text.find("lib \"").unwrap();
-        let hover = |session: &Session, text: &str| {
-            session
-                .hover(&uri(), position(text, at))
-                .unwrap()
-                .map(|h| h.contents.value)
-        };
-        let before = hover(&session, &text);
-        let end = text.len();
-        let mut version = 1;
+        let text = "release :: (p: *void) #foreign lib \"release\";\n\nmain :: () {\n    release(null);\n}\n\nlib :: #library \"c\";\n";
+        let (mut server, mut main) = open(text);
+        let at = position(text, text.find("lib \"").unwrap());
+        let hover = |server: &mut Server, doc: &Doc| server.try_hover(doc, at).map(|h| h.text);
+        let before = hover(&mut server, &main);
 
-        type_in(&mut session, &mut text, end, "// a comm", &mut version);
+        type_in(&mut server, &mut main, text.len(), "// a comm");
+
+        let (mut fresh, fresh_main) = open(main.text());
+        let typed = hover(&mut server, &main);
 
         assert_eq!(before.as_deref(), Some("#scope_export lib :: #library"));
-        assert_eq!(hover(&session, &text), hover(&open(&text), &text));
-        assert_eq!(hover(&session, &text), before);
+        assert_eq!(typed, hover(&mut fresh, &fresh_main), "{}", main.text());
+        assert_eq!(typed, before, "{}", main.text());
     });
 }
 
@@ -1203,22 +970,24 @@ fn every_missing_module_is_reported() {
                 "#import \"Gone_1\";\n#import \"Gone_2\";\nA :: #import \"Gone_3\";\nB :: #import \"Gone_4\";\nmain :: () {{ {body} }}\n"
             )
         };
-        let mut edited = open(&text("B.f();"));
+        let (mut edited, mut main) = open(&text("B.f();"));
 
-        let _ = messages(&edited);
+        let _ = messages(&mut edited, &main);
 
-        replace(&mut edited, 2, &text(""));
+        edited.replace(&mut main, &text(""));
 
-        for session in [&edited, &open(&text("")), &open(&text("B.f();"))] {
-            let messages = messages(session);
-
+        for (state, messages) in [
+            ("edited", messages(&mut edited, &main)),
+            ("opened without the call", fresh_messages(&text(""))),
+            ("opened with the call", fresh_messages(&text("B.f();"))),
+        ] {
             for n in 1..=4 {
                 let name = format!("module `Gone_{n}` not found");
 
                 assert_eq!(
                     messages.iter().filter(|m| m.contains(&name)).count(),
                     1,
-                    "{name}: {messages:#?}"
+                    "{state}, {name}: {messages:#?}"
                 );
             }
         }
@@ -1230,28 +999,26 @@ fn every_missing_module_is_reported() {
 #[test]
 fn completing_a_statement_in_a_nested_procedure_checks_the_outer_body() {
     on_big_stack(|| {
-        let mut text = "#import \"Basic\";\n\nmain :: () {\n    double := (x: int) -> int {\n        return x * 2;\n        print(\"%\\n\", 1)\n    };\n    unused := 1;\n}\n"
-            .to_string();
-        let mut session = open(&text);
-        let _ = session.diagnostics(&uri());
+        let text = "#import \"Basic\";\n\nmain :: () {\n    double := (x: int) -> int {\n        return x * 2;\n        print(\"%\\n\", 1)\n    };\n    unused := 1;\n}\n";
+        let (mut server, mut main) = open(text);
+        let _ = server.diagnostics(&main);
         let at = text.find("1)").unwrap() + 2;
-        let mut version = 1;
 
-        type_in(&mut session, &mut text, at, ";", &mut version);
+        type_in(&mut server, &mut main, at, ";");
 
-        let fresh = open(&text);
+        let (mut fresh, fresh_main) = open(main.text());
+        let found = messages(&mut server, &main);
 
-        assert_eq!(messages(&session), messages(&fresh));
+        assert_eq!(found, messages(&mut fresh, &fresh_main), "{}", main.text());
         assert_eq!(
-            session.semantic_tokens(&uri()).unwrap(),
-            fresh.semantic_tokens(&uri()).unwrap()
+            server.semantic_tokens(&main),
+            fresh.semantic_tokens(&fresh_main),
+            "{}",
+            main.text()
         );
         assert!(
-            !messages(&session)
-                .iter()
-                .any(|m| m.contains("expected `;`")),
-            "{:#?}",
-            messages(&session)
+            !found.iter().any(|m| m.contains("expected `;`")),
+            "{found:#?}"
         );
     });
 }

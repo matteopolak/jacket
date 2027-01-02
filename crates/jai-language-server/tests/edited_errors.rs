@@ -1,20 +1,18 @@
 //! The errors, notes and colors of a session edited one place at a time are those of a session
 //! opened on the text.
-use jai_language_server::{Range, Session, TextChange};
-use test_support::lsp::{open, position, uri};
+use test_support::lsp::server::{Change, Doc, Server, Setup};
 
 /// What an editor shows for the document: each diagnostic with its place and its notes, and each
 /// colored name.
-fn shown(session: &Session) -> Vec<String> {
-    let mut out: Vec<String> = session
-        .diagnostics(&uri())
-        .unwrap()
+fn shown(server: &mut Server, doc: &Doc) -> Vec<String> {
+    let mut out: Vec<String> = server
+        .diagnostics(doc)
         .into_iter()
         .map(|d| {
             let notes: Vec<String> = d
                 .related
                 .iter()
-                .map(|note| format!("{:?} {}", note.range.start, note.message))
+                .map(|(at, message)| format!("{:?} {message}", at.range.start))
                 .collect();
 
             format!("{:?} {} {notes:?}", d.range.start, d.message)
@@ -22,43 +20,43 @@ fn shown(session: &Session) -> Vec<String> {
         .collect();
 
     out.extend(
-        session
-            .semantic_tokens(&uri())
-            .unwrap()
+        server
+            .semantic_tokens(doc)
             .into_iter()
             .map(|token| format!("{:?} {:?}", token.position, token.kind)),
     );
     out
 }
 
-/// Replaces the first `old` by `new` for each of `edits`, in turn, in a session opened on `source`,
-/// and compares it with a fresh session after each. Returns what the last text shows.
+/// What a server that opened `text` shows.
+fn fresh(text: &str) -> Vec<String> {
+    let (mut server, main) = Setup::stdlib().open(text);
+
+    shown(&mut server, &main)
+}
+
+/// Makes each of `edits` (what is replaced, marked as [`Change::marked`] is, and with what), in
+/// turn, in a server opened on `source`, and compares it with a fresh server after each. Returns
+/// what the last text shows.
 fn assert_edits(source: &str, edits: &[(&str, &str)]) -> Vec<String> {
-    let mut text = source.to_owned();
-    let mut session = open(source);
-    let mut last = shown(&session);
+    let (mut server, mut main) = Setup::stdlib().open(source);
+    let mut last = shown(&mut server, &main);
 
-    for (version, (old, new)) in edits.iter().enumerate() {
-        let at = text.find(old).expect("the text to replace");
-        let range = Range {
-            start: position(&text, at),
-            end: position(&text, at + old.len()),
-        };
-
-        text.replace_range(at..at + old.len(), new);
-        session
-            .change(
-                &uri(),
-                version as i32 + 2,
-                &[TextChange {
-                    range: Some(range),
-                    range_length: None,
-                    text: (*new).into(),
-                }],
-            )
-            .unwrap();
-        last = shown(&session);
-        assert_eq!(last, shown(&open(&text)), "after `{old}` became `{new}`");
+    for &(marked, new) in edits {
+        server.change(
+            &mut main,
+            &[Change {
+                marked,
+                new,
+            }],
+        );
+        last = shown(&mut server, &main);
+        assert_eq!(
+            last,
+            fresh(main.text()),
+            "after `{marked}` became `{new}`, in:\n{}",
+            main.text()
+        );
     }
 
     last
@@ -185,7 +183,7 @@ fn the_offer_of_the_word_struct_goes_once_the_procedure_is_called() {
     let offer = "if `Pool` is meant to be a struct";
     let called = ("x := 1;", "Pool(1);");
 
-    assert!(has(&shown(&open(source)), offer));
+    assert!(has(&fresh(source), offer));
     assert!(!has(&assert_edits(source, &[called]), offer));
     assert!(has(
         &assert_edits(source, &[called, ("Pool(1);", "x := 2;")]),
@@ -258,9 +256,8 @@ fn the_defaults_of_a_struct_are_checked_when_its_declaration_is_made_again() {
 
 #[test]
 fn the_defaults_of_every_struct_are_checked() {
-    let shown = shown(&open(
-        "P :: struct {\n    y = 2;\n}\n\nQ :: struct {\n    z = 2;\n}\n\nmain :: () {}\n",
-    ));
+    let shown =
+        fresh("P :: struct {\n    y = 2;\n}\n\nQ :: struct {\n    z = 2;\n}\n\nmain :: () {}\n");
 
     assert!(has(&shown, "`y` is not a member of `P`"), "{shown:?}");
     assert!(has(&shown, "`z` is not a member of `Q`"), "{shown:?}");
@@ -271,7 +268,7 @@ fn the_defaults_of_every_struct_are_checked() {
 fn a_missing_import_stays_after_the_body_that_met_it_is_checked_again() {
     let shown = assert_edits(
         "// ab\n#import \"Basic\";\n#import \"Nope\";\n\nmain :: () {\n    assert(t.number == 8);\n    assert(tprint(\"%\", 3) == \"3\");\n}\n",
-        &[("ab", "cd"), ("assert(t", "sert(t")],
+        &[("ab", "cd"), ("|assert(t|.number", "sert(t")],
     );
 
     assert!(has(&shown, "module `Nope` not found"), "{shown:#?}");

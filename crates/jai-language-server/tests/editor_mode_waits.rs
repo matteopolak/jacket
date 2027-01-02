@@ -3,34 +3,18 @@
 //! `#module_parameters`.
 use std::sync::Arc;
 
-use jai_language_server::{DiagnosticSeverity, Environment, Limits, Session};
-use test_support::lsp::{file_uri, virtual_session};
+use jai_language_server::Environment;
+use test_support::lsp::server::Setup;
 
-fn errors(files: &[(&str, &str)], import_paths: &[&str], main: &str, text: &str) -> Vec<String> {
-    let mut session = if main.starts_with("/waits/full") {
-        // Inserting text runs the program's compile-time code, which needs the runtime.
-        Session::new(
-            Limits::default(),
-            Environment {
-                fs: Arc::new(jaic::sema::NativeFs),
-                options: Arc::new(|_| jaic::sema::Options::host()),
-                services: None,
-            },
-        )
-    } else if files.is_empty() {
-        test_support::lsp::lean_session()
-    } else {
-        virtual_session(files, import_paths, None)
-    };
-    let uri = file_uri(main);
+/// The errors of `text`, each with its code.
+fn errors(setup: Setup, text: &str) -> Vec<String> {
+    let (mut server, main) = setup.open(text);
 
-    session.open(uri.clone(), 1, text.into()).unwrap();
-    session
-        .diagnostics(&uri)
-        .unwrap()
+    server
+        .diagnostics(&main)
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
-        .map(|d| format!("{} {:?}", d.message, d.code))
+        .filter(|d| d.severity == 1)
+        .map(|d| format!("{} {}", d.message, d.code))
         .collect()
 }
 
@@ -49,9 +33,15 @@ fn a_body_waits_for_a_name_another_body_inserts() {
             declares();\n\
             x := uses();\n\
         }\n";
-    let errors = errors(&[], &[], "/waits/full.jai", text);
+    // Inserting text runs the program's compile-time code, which needs the runtime.
+    let full = Setup::environment(Environment {
+        fs: Arc::new(jaic::sema::NativeFs),
+        options: Arc::new(|_| jaic::sema::Options::host()),
+        services: None,
+    });
+    let errors = errors(full, text);
 
-    assert!(errors.is_empty(), "{errors:?}");
+    assert!(errors.is_empty(), "{text}\n{errors:?}");
 }
 
 #[test]
@@ -61,9 +51,12 @@ fn a_name_nothing_declares_is_still_unknown() {
             return 1;\n\
         }\n\
         main :: () { x := uses(); }\n";
-    let errors = errors(&[], &[], "/waits/missing.jai", text);
+    let errors = errors(Setup::lean(), text);
 
-    assert!(errors.iter().any(|e| e.contains("Missing")), "{errors:?}");
+    assert!(
+        errors.iter().any(|e| e.contains("Missing")),
+        "{text}\n{errors:?}"
+    );
 }
 
 #[test]
@@ -80,11 +73,9 @@ fn a_comment_naming_module_parameters_does_not_make_a_module() {
             ok := Configured.is_verbose();\n\
         }\n";
     let errors = errors(
-        &[("/params/modules/Program_Param/module.jai", module)],
-        &["/params/modules"],
-        "/params/main.jai",
+        Setup::virtual_modules(&[("modules/Program_Param/module.jai", module)]),
         text,
     );
 
-    assert!(errors.is_empty(), "{errors:?}");
+    assert!(errors.is_empty(), "{text}\n{errors:?}");
 }

@@ -3,7 +3,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use test_support::lsp::{session, uri};
+use test_support::lsp::server::Setup;
 
 const PROGRAM: &str = r"SomeTrait :: struct(
     type: Type,
@@ -23,10 +23,9 @@ fn a_failed_trait_field_type_is_resolved_once_per_layout() {
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
-            let mut s = session();
+            let (mut server, main) = Setup::stdlib().open(PROGRAM);
 
-            s.open(uri(), 1, PROGRAM.into()).unwrap();
-            let _ = s.diagnostics(&uri());
+            let _ = server.diagnostics(&main);
             let _ = tx.send(());
         })
         .unwrap();

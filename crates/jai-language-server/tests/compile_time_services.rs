@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use jai_language_server::services::EditorServices;
 use jai_language_server::{DocumentUri, Limits, Session};
 use jaic::service::{ServiceConfig, ServiceProvider, ServiceStatus, Services};
+use test_support::lsp::server::Setup;
 
 /// A time limit for tests that hold a service's answer back themselves: long enough that a
 /// loaded machine does not turn a held answer into a failure.
@@ -200,15 +201,14 @@ main :: () {}
 
 #[test]
 fn trusted_compile_time_code_reads_the_real_environment() {
-    let dir = test_support::lsp::project("services-getenv", &[("main.jai", READS_PATH)]);
-    let mut s = test_support::lsp::workspace_session(&dir);
-    let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
-    let found = messages(&s, &uri);
+    let mut server = Setup::stdlib().project(&[("main.jai", READS_PATH)]).start();
+    let main = server.open_disk("main.jai");
+    let found = server.diagnostics(&main);
 
     assert!(
         found
             .iter()
-            .any(|m| m.contains("the environment is visible")),
-        "{found:?}"
+            .any(|d| d.message.contains("the environment is visible")),
+        "{found:?}\n{READS_PATH}"
     );
 }

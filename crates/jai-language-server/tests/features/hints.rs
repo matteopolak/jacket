@@ -1,46 +1,25 @@
 //! Inlay hints over text that no longer parses.
-use jai_language_server::{Position, Range, TextChange};
-
-use super::{session, uri};
+use test_support::lsp::server::Setup;
 
 #[test]
 fn a_hint_kept_over_a_syntax_error_inserts_where_it_is_shown() {
-    let mut s = session();
     let text = "N :: 1 + 2;\nmain :: () {\n    x := N;\n}\n";
-    let all = Range {
-        start: Position {
-            line: 0,
-            character: 0,
-        },
-        end: Position {
-            line: 20,
-            character: 0,
-        },
-    };
-
-    s.open(uri(), 1, text.into()).unwrap();
-    s.inlay_hints(&uri(), all).unwrap();
-
+    let (mut server, mut main) = Setup::stdlib().open(text);
+    let _ = server.inlay_hints(&main);
     let broken = format!("\n\n{text}(\n");
 
-    s.change(
-        &uri(),
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: broken,
-        }],
-    )
-    .unwrap();
+    server.replace(&mut main, &broken);
 
-    let hints = s.inlay_hints(&uri(), all).unwrap();
+    let hints = server.inlay_hint_edits(&main);
 
-    assert!(hints.iter().any(|h| h.text_edit.is_some()), "{hints:?}");
+    assert!(
+        hints.iter().any(|(_, edit)| edit.is_some()),
+        "{broken}\n{hints:?}"
+    );
 
-    for hint in &hints {
-        if let Some(edit) = &hint.text_edit {
-            assert_eq!(edit.range.start, hint.position, "{hints:?}");
+    for (position, edit) in &hints {
+        if let Some(edit) = edit {
+            assert_eq!(edit.range.start, *position, "{broken}\n{hints:?}");
         }
     }
 }

@@ -4,7 +4,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use test_support::lsp::{session, uri};
+use test_support::lsp::server::Setup;
 
 const PROGRAM: &str = r"Range :: struct { first: int; count: int; }
 Walk :: (range: *Range, body: Code, flags: For_Flags) #expand {
@@ -30,10 +30,8 @@ fn a_self_expanding_for_expansion_stops_at_the_depth_limit() {
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
-            let mut s = session();
-
-            s.open(uri(), 1, PROGRAM.into()).unwrap();
-            let diagnostics = s.diagnostics(&uri()).unwrap();
+            let (mut server, main) = Setup::stdlib().open(PROGRAM);
+            let diagnostics = server.diagnostics(&main);
             let _ = tx.send(
                 diagnostics
                     .iter()

@@ -1,7 +1,6 @@
 //! A package that needs another version of a shared dependency than the program's shared copy
 //! resolves its imports to the copy `jacket build` gives it.
-use jai_language_server::DiagnosticCode;
-use test_support::lsp::{open_file, project};
+use test_support::lsp::server::Setup;
 
 const TOML: &str = r#"[project]
 entry = ["main.jai"]
@@ -13,9 +12,8 @@ foo = { git = "x/foo", tag = "v1.4.0", shared = true }
 "#;
 
 fn errors(main: &str) -> Vec<String> {
-    let dir = project(
-        "package-versions",
-        &[
+    let mut server = Setup::stdlib()
+        .project(&[
             ("jacket.toml", TOML),
             ("main.jai", main),
             (
@@ -34,14 +32,14 @@ fn errors(main: &str) -> Vec<String> {
                 "modules/.versions/foo@2/foo/module.jai",
                 "foo_id :: () -> s64 { return 2; }\nonly_in_two :: () -> s64 { return 2; }\n",
             ),
-        ],
-    );
-    let (s, uri, _) = open_file(&dir, "main.jai");
+        ])
+        .start();
+    let doc = server.open_disk("main.jai");
 
-    s.diagnostics(&uri)
-        .unwrap()
+    server
+        .diagnostics(&doc)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| d.message)
         .collect()
 }
@@ -50,7 +48,7 @@ fn errors(main: &str) -> Vec<String> {
 fn a_package_imports_the_copy_its_range_admits() {
     let found = errors("#import \"c\";\nmain :: () { c_two(); }\n");
 
-    assert_eq!(found, Vec::<String>::new());
+    assert_eq!(found, Vec::<String>::new(), "main.jai imports `c`");
 }
 
 #[test]

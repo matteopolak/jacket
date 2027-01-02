@@ -1,7 +1,6 @@
 //! A macro that declares a backtick name through an `#insert` Code value is not checked again
 //! on its own when a call of it sits in the quoted code of another call.
-use jai_language_server::{DiagnosticCode, DocumentUri, Session};
-use test_support::lsp::{open_file, open_from_disk, project};
+use test_support::lsp::server::{Doc, Server, Setup};
 
 const MACRO: &str = "tag_of :: ($type: Type) -> group:=\"\", tag:=\"\" { return \"value\", \"tag\"; }\n\
 \n\
@@ -71,28 +70,27 @@ main :: () {\n\
     }\n\
 }\n";
 
-fn check_errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
-    s.diagnostics(uri)
-        .unwrap()
+fn check_errors(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| d.message)
         .collect()
 }
 
 #[test]
 fn a_backtick_declaration_made_by_an_insert_is_known_to_later_inserted_strings() {
-    let dir = project(
-        "inserted-backtick",
-        &[
+    let mut server = Setup::stdlib()
+        .project(&[
             ("main.jai", MAIN),
             ("arm.jai", MACRO),
             ("module.jai", MODULE),
-        ],
-    );
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
-    let macro_uri = open_from_disk(&mut s, &dir, "arm.jai").0;
+        ])
+        .start();
+    let main = server.open_disk("main.jai");
+    let arm = server.open_disk("arm.jai");
 
-    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
-    assert_eq!(check_errors(&s, &macro_uri), Vec::<String>::new());
+    assert_eq!(check_errors(&mut server, &main), Vec::<String>::new());
+    assert_eq!(check_errors(&mut server, &arm), Vec::<String>::new());
 }

@@ -1,20 +1,20 @@
 //! Code that can never run is reported as an `unreachable_statements` warning, which editors fade.
-use jai_language_server::{DiagnosticCode, DiagnosticSeverity};
-use test_support::lsp::{at_offset, lean_session, session, uri};
+use test_support::lsp::server::{Doc, Expect::Has, Server, Setup};
+use test_support::lsp::text_in_range;
 
 /// The text of every warned range of `source`, without its final `;`, in order.
 fn faded(source: &str) -> Vec<String> {
-    faded_in(lean_session(), source)
+    faded_in(Setup::lean(), source)
 }
 
-/// `faded` in session `s`.
-fn faded_in(s: jai_language_server::Session, source: &str) -> Vec<String> {
-    ranges_in(s, source, Kind::Dead)
+/// `faded` under `setup`.
+fn faded_in(setup: Setup, source: &str) -> Vec<String> {
+    ranges_in(setup, source, Kind::Dead)
 }
 
-/// `dimmed` in session `s`.
-fn dimmed_in(s: jai_language_server::Session, source: &str) -> Vec<String> {
-    ranges_in(s, source, Kind::Inactive)
+/// `dimmed` under `setup`.
+fn dimmed_in(setup: Setup, source: &str) -> Vec<String> {
+    ranges_in(setup, source, Kind::Inactive)
 }
 
 #[derive(PartialEq)]
@@ -23,46 +23,32 @@ enum Kind {
     Inactive,
 }
 
-fn ranges_in(mut s: jai_language_server::Session, source: &str, kind: Kind) -> Vec<String> {
-    s.open(uri(), 1, source.into()).unwrap();
-    ranges_of(&s, &uri(), source, kind)
+fn ranges_in(setup: Setup, source: &str, kind: Kind) -> Vec<String> {
+    let (mut server, main) = setup.open(source);
+
+    ranges_of(&mut server, &main, kind)
 }
 
-/// The ranges of `kind` the open document `uri` (with text `source`) is shown with.
-fn ranges_of(
-    s: &jai_language_server::Session,
-    uri: &jai_language_server::DocumentUri,
-    source: &str,
-    kind: Kind,
-) -> Vec<String> {
-    let lines: Vec<&str> = source.split('\n').collect();
-    let offset = |line: u32, character: u32| -> usize {
-        lines[..line as usize]
-            .iter()
-            .map(|l| l.len() + 1)
-            .sum::<usize>()
-            + character as usize
-    };
+/// The ranges of `kind` the open document `doc` is shown with.
+fn ranges_of(server: &mut Server, doc: &Doc, kind: Kind) -> Vec<String> {
     let mut found = Vec::new();
 
-    for d in s.diagnostics(uri).unwrap() {
+    for d in server.diagnostics(doc) {
+        // Inactive code has no `code`, and is a hint.
         let (code, severity) = match kind {
-            Kind::Dead => (
-                DiagnosticCode::rule("unreachable_statements"),
-                DiagnosticSeverity::Warning,
-            ),
-            Kind::Inactive => (DiagnosticCode::Inactive, DiagnosticSeverity::Hint),
+            Kind::Dead => ("unreachable_statements", 2),
+            Kind::Inactive => ("", 4),
         };
 
         if d.code != code {
             continue;
         }
 
-        assert_eq!(d.severity, severity);
-        let start = offset(d.range.start.line, d.range.start.character);
-        let end = offset(d.range.end.line, d.range.end.character);
+        assert_eq!(d.severity, severity, "{}\n{d:?}", doc.text());
 
-        found.push(source[start..end].trim().trim_end_matches(';').to_string());
+        let text = text_in_range(doc.text(), d.range);
+
+        found.push(text.trim().trim_end_matches(';').to_string());
     }
 
     found
@@ -224,9 +210,9 @@ fn an_inactive_os_branch_is_dimmed_without_a_warning() {
         "#if OS == .{other} {{\n    only_there :: 1;\n}}\nmain :: () {{\n    #if OS == .{other} {{\n        x := 1;\n    }}\n}}\n"
     );
 
-    assert_eq!(faded_in(session(), &source), Vec::<String>::new());
+    assert_eq!(faded_in(Setup::stdlib(), &source), Vec::<String>::new());
     assert_eq!(
-        dimmed_in(session(), &source),
+        dimmed_in(Setup::stdlib(), &source),
         [
             format!("#if OS == .{other} {{\n    only_there :: 1;\n}}"),
             format!("#if OS == .{other} {{\n        x := 1;\n    }}"),
@@ -245,9 +231,9 @@ fn an_inactive_else_and_a_nested_inactive_arm_are_dimmed_and_code_after_return_s
         "main :: () {{\n    #if OS != .{other} {{\n        here := 1;\n    }} else {{\n        elsewhere := 2;\n    }}\n    #if OS != .{other} {{\n        #if OS == .{other} {{\n            inner := 3;\n        }}\n    }}\n    return;\n    after := 4;\n}}\n"
     );
 
-    assert_eq!(faded_in(session(), &source), ["after := 4"]);
+    assert_eq!(faded_in(Setup::stdlib(), &source), ["after := 4"]);
     assert_eq!(
-        dimmed_in(session(), &source),
+        dimmed_in(Setup::stdlib(), &source),
         [
             "else {\n        elsewhere := 2;\n    }".to_string(),
             format!("#if OS == .{other} {{\n            inner := 3;\n        }}"),
@@ -267,11 +253,11 @@ fn a_condition_made_of_literals_warns_and_one_made_from_the_target_dims() {
     );
 
     assert_eq!(
-        faded_in(session(), &source),
+        faded_in(Setup::stdlib(), &source),
         ["#if 1 == 2 { literal := 1; }"]
     );
     assert_eq!(
-        dimmed_in(session(), &source),
+        dimmed_in(Setup::stdlib(), &source),
         ["#if ELSEWHERE { derived := 2; }"]
     );
 }
@@ -281,24 +267,16 @@ fn an_arm_chosen_by_the_testing_constant_is_dimmed() {
     // `TESTING` of `Extensions/Testing` is a program parameter that `jacket test` sets.
     let module = "#module_parameters()(TESTING := false);\nhelper :: () {}\n";
     let main = "#import \"Tools\";\nmain :: () {\n    #if TESTING { only_in_tests := 1; }\n    helper();\n}\n";
-    let mut s = test_support::lsp::virtual_session(
-        &[
-            ("/testing/modules/Tools/module.jai", module),
-            ("/testing/main.jai", main),
-            ("/testing/prelude/module.jai", ""),
-        ],
-        &["/testing/modules"],
-        Some("/testing/prelude/module.jai"),
-    );
-    let main_uri = test_support::lsp::file_uri("/testing/main.jai");
+    let mut server =
+        Setup::virtual_modules(&[("modules/Tools/module.jai", module), ("main.jai", main)]).start();
+    let main = server.open("main.jai", main);
 
-    s.open(main_uri.clone(), 1, main.into()).unwrap();
     assert_eq!(
-        ranges_of(&s, &main_uri, main, Kind::Dead),
+        ranges_of(&mut server, &main, Kind::Dead),
         Vec::<String>::new()
     );
     assert_eq!(
-        ranges_of(&s, &main_uri, main, Kind::Inactive),
+        ranges_of(&mut server, &main, Kind::Inactive),
         ["#if TESTING { only_in_tests := 1; }"]
     );
 }
@@ -307,26 +285,19 @@ fn an_arm_chosen_by_the_testing_constant_is_dimmed() {
 fn an_arm_chosen_by_a_module_parameter_is_dimmed() {
     let module = "#module_parameters (DEBUG: bool = false);\nlog :: () {\n    #if DEBUG { verbose := 1; }\n}\n";
     let main = "Tools :: #import \"Tools\";\nmain :: () { Tools.log(); }\n";
-    let mut s = test_support::lsp::virtual_session(
-        &[
-            ("/params/modules/Tools/module.jai", module),
-            ("/params/main.jai", main),
-            ("/params/prelude/module.jai", ""),
-        ],
-        &["/params/modules"],
-        Some("/params/prelude/module.jai"),
-    );
-    let main_uri = test_support::lsp::file_uri("/params/main.jai");
-    let module_uri = test_support::lsp::file_uri("/params/modules/Tools/module.jai");
+    let mut server =
+        Setup::virtual_modules(&[("modules/Tools/module.jai", module), ("main.jai", main)]).start();
 
-    s.open(main_uri, 1, main.into()).unwrap();
-    s.open(module_uri.clone(), 1, module.into()).unwrap();
+    server.open("main.jai", main);
+
+    let module = server.open("modules/Tools/module.jai", module);
+
     assert_eq!(
-        ranges_of(&s, &module_uri, module, Kind::Dead),
+        ranges_of(&mut server, &module, Kind::Dead),
         Vec::<String>::new()
     );
     assert_eq!(
-        ranges_of(&s, &module_uri, module, Kind::Inactive),
+        ranges_of(&mut server, &module, Kind::Inactive),
         ["#if DEBUG { verbose := 1; }"]
     );
 }
@@ -533,38 +504,30 @@ fn faded_branches_keep_hover_and_definition() {
     }
 }
 ";
-    let mut s = lean_session();
+    let (mut server, main) = Setup::lean().open(source);
 
-    s.open(uri(), 1, source.into()).unwrap();
-
-    for (needle, expected) in [
-        ("inside_false", "inside_false: s64"),
-        ("inside_else", "inside_else: s64"),
+    for (cursor, expected) in [
+        ("in|side_false", "inside_false: s64"),
+        ("in|side_else", "inside_else: s64"),
     ] {
-        let hover = s
-            .hover(&uri(), at_offset(source, needle, 2))
-            .unwrap()
-            .expect(needle);
-
-        assert!(hover.contents.value.contains(expected), "{hover:?}");
+        server.hover(&main, cursor).check(&[Has(expected)]);
     }
 
-    for needle in ["outer + 1", "outer * 2"] {
-        let defs = s.definition(&uri(), at_offset(source, needle, 1)).unwrap();
+    for cursor in ["o|uter + 1", "o|uter * 2"] {
+        let defs = server.definition(&main, cursor);
 
-        assert_eq!(defs.len(), 1, "{needle}");
-        assert_eq!(defs[0].range.start.line, 1);
+        assert_eq!(defs.len(), 1, "{cursor}\n{source}");
+        assert_eq!(defs[0].range.start.line, 1, "{cursor}\n{source}");
     }
 
-    let errors: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
+    let errors: Vec<_> = server
+        .diagnostics(&main)
         .into_iter()
         // `u >= 0` is the always-true condition under test, so its lint is expected.
-        .filter(|d| d.severity == DiagnosticSeverity::Error && d.code == DiagnosticCode::Check)
+        .filter(|d| d.severity == 1 && d.code == "check")
         .collect();
 
-    assert!(errors.is_empty(), "{errors:?}");
+    assert!(errors.is_empty(), "{source}\n{errors:?}");
 }
 
 #[test]
@@ -634,27 +597,25 @@ fn the_editor_does_not_warn_of_a_missing_return_the_walk_rules_out() {
 }
 main :: () { f(1); }
 ";
-    let mut s = lean_session();
-
-    s.open(uri(), 1, source.into()).unwrap();
-    let warned = s
-        .diagnostics(&uri())
-        .unwrap()
+    let (mut server, main) = Setup::lean().open(source);
+    let warned = server
+        .diagnostics(&main)
         .iter()
         .any(|d| d.message.contains("not all control paths"));
 
-    assert!(!warned);
+    assert!(!warned, "{source}");
 }
 
 #[test]
 fn an_inactive_static_if_branch_still_has_syntax_tokens() {
     let source = "main :: () {\n    #if false {\n        value := 1 + other;\n    }\n}\n";
-    let mut s = lean_session();
+    let (mut server, main) = Setup::lean().open(source);
+    let tokens = server.semantic_tokens(&main);
 
-    s.open(uri(), 1, source.into()).unwrap();
-    let tokens = s.semantic_tokens(&uri()).unwrap();
-
-    assert!(tokens.iter().any(|t| t.position.line == 2), "{tokens:?}");
+    assert!(
+        tokens.iter().any(|t| t.position.line == 2),
+        "{source}\n{tokens:?}"
+    );
 }
 
 const EXIT: &str = "exit :: (status: s32) #foreign;\n";
@@ -829,15 +790,14 @@ pick :: (mode: Mode) -> int {
 }
 main :: () { pick(.A); }
 ";
-    let mut session = lean_session();
+    let (mut server, main) = Setup::lean().open(source);
+    let found = server.diagnostics(&main);
 
-    session.open(uri(), 1, source.into()).unwrap();
     assert!(
-        session
-            .diagnostics(&uri())
-            .unwrap()
+        found
             .iter()
-            .any(|d| d.message.contains("not all control paths return a value"))
+            .any(|d| d.message.contains("not all control paths return a value")),
+        "{source}\n{found:?}"
     );
 }
 
@@ -885,7 +845,7 @@ fn a_branch_on_the_target_is_not_faded_on_any_target() {
 }
 ";
 
-    assert_eq!(faded_in(session(), source), Vec::<String>::new());
+    assert_eq!(faded_in(Setup::stdlib(), source), Vec::<String>::new());
 }
 
 #[test]
@@ -919,7 +879,7 @@ main :: () {
 }
 ";
 
-    assert_eq!(faded_in(session(), source), ["after_both := 1"]);
+    assert_eq!(faded_in(Setup::stdlib(), source), ["after_both := 1"]);
 }
 
 #[test]
@@ -942,7 +902,7 @@ main :: () {
 }
 ";
 
-    assert_eq!(faded_in(session(), source), ["g := 8"]);
+    assert_eq!(faded_in(Setup::stdlib(), source), ["g := 8"]);
 }
 
 #[test]
@@ -956,7 +916,7 @@ fn code_no_target_reaches_still_fades_beside_target_checks() {
 ";
 
     assert_eq!(
-        faded_in(session(), source),
+        faded_in(Setup::stdlib(), source),
         ["dead := 2", "after_return := 4"]
     );
 }
@@ -979,7 +939,7 @@ main :: () {
 "#;
 
     assert_eq!(
-        faded_in(session(), source),
+        faded_in(Setup::stdlib(), source),
         [
             "int_size := 1",
             "fixed_size := 2",
@@ -1013,5 +973,5 @@ main :: () {
 }
 "#;
 
-    assert_eq!(faded_in(session(), source), Vec::<String>::new());
+    assert_eq!(faded_in(Setup::stdlib(), source), Vec::<String>::new());
 }

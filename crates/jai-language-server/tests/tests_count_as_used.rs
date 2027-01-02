@@ -1,21 +1,14 @@
 //! Ours: a `@test` or `@bench` procedure is an entry point, so the editor never reports it or what
 //! only it calls as unused code.
-use jai_language_server::DiagnosticCode;
-use test_support::lsp::{lean_session, uri};
+use test_support::lsp::server::Setup;
 
 /// The names the unused-code rules report in `source`.
 fn unused(source: &str) -> Vec<String> {
-    let mut s = lean_session();
-
-    s.open(uri(), 1, source.into()).unwrap();
-    let mut names: Vec<String> = s
-        .diagnostics(&uri())
-        .unwrap()
+    let (mut server, main) = Setup::lean().open(source);
+    let mut names: Vec<String> = server
+        .diagnostics(&main)
         .into_iter()
-        .filter(|d| {
-            d.code == DiagnosticCode::rule("unused_private_declaration")
-                || d.code == DiagnosticCode::rule("unreachable_declaration")
-        })
+        .filter(|d| d.code == "unused_private_declaration" || d.code == "unreachable_declaration")
         .map(|d| d.message)
         .collect();
 
@@ -34,6 +27,6 @@ speed :: () { only_bench(); } @bench
 ";
     let found = unused(source);
 
-    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found.len(), 1, "{found:?}\n{source}");
     assert!(found[0].contains("`unused`"), "{found:?}");
 }

@@ -2,8 +2,15 @@
 //! the workspace folder, `jacket.toml`'s `import-path`, and the paths a build metaprogram adds.
 use std::path::Path;
 
-use jai_language_server::{DiagnosticCode, Limits, SemanticTokenKind, Session};
-use test_support::lsp::{modules_environment, position, project, uri_of};
+use jai_language_server::SemanticTokenKind;
+use serde_json::json;
+use test_support::lsp::server::Setup;
+use test_support::lsp::{modules_environment, position, project};
+
+/// The repository's stdlib plus a `modules` directory beside the main file.
+fn setup() -> Setup {
+    Setup::environment(modules_environment(None))
+}
 
 #[test]
 fn qualified_constants_globals_and_primitive_aliases_keep_declaration_targets() {
@@ -18,18 +25,14 @@ fn qualified_constants_globals_and_primitive_aliases_keep_declaration_targets() 
             ),
         ],
     );
-    let mut s = Session::new(Limits::default(), modules_environment(None));
-
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    let uri = uri_of(&dir.join("main.jai"));
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
+    let mut server = setup().workspace_at(&dir).start();
+    let main = server.open("main.jai", text);
 
     for (member, line) in [("answer", 0), ("enabled", 1), ("Word", 2)] {
-        let offset = text.find(&format!("Values.{member}")).unwrap() + 7;
-        let found = s.definition(&uri, position(text, offset)).unwrap();
+        let cursor = format!("Values.|{member}");
+        let found = server.definition(&main, cursor.as_str());
 
-        assert_eq!(found.len(), 1, "{member}: {found:?}");
+        assert_eq!(found.len(), 1, "{member}: {found:?}\n{text}");
         assert!(
             found[0].uri.ends_with("/modules/Values/module.jai"),
             "{found:?}"
@@ -45,20 +48,16 @@ fn errors(folder: &Path, file: &str) -> Vec<String> {
 
 /// [`errors`] for a workspace that may or may not run its metaprograms.
 fn errors_trusting(folder: &Path, file: &str, trusted: bool) -> Vec<String> {
-    let mut s = Session::new(Limits::default(), modules_environment(None));
+    let mut server = setup()
+        .workspace_at(folder)
+        .settings(json!({ "trusted": trusted }))
+        .start();
+    let doc = server.open_disk(file);
 
-    s.set_trusted(trusted);
-
-    s.set_workspace_folders(vec![folder.to_path_buf()]);
-    let path = folder.join(file);
-    let uri = uri_of(&path);
-
-    s.open(uri.clone(), 1, std::fs::read_to_string(&path).unwrap())
-        .unwrap();
-    s.diagnostics(&uri)
-        .unwrap()
+    server
+        .diagnostics(&doc)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .map(|d| d.message)
         .collect()
 }
@@ -143,13 +142,9 @@ fn constant_struct_literals_navigate_and_highlight_like_variables() {
         "constant-literals",
         &[("main.jai", text), ("modules/Wgpu_Like/module.jai", module)],
     );
-    let mut s = Session::new(Limits::default(), modules_environment(None));
-
-    s.set_workspace_folders(vec![dir.to_path_buf()]);
-    let uri = uri_of(&dir.join("main.jai"));
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    let tokens = s.semantic_tokens(&uri).unwrap();
+    let mut server = setup().workspace_at(&dir).start();
+    let main = server.open("main.jai", text);
+    let tokens = server.semantic_tokens(&main);
 
     // Every declaration form, none of them used: the global constant, the local constant and the
     // local variable.
@@ -163,9 +158,9 @@ fn constant_struct_literals_navigate_and_highlight_like_variables() {
             let at = |offset: usize| position(text, offset);
             let position = at(offset);
             // Inside the name, not only on its first character.
-            let found = s.definition(&uri, at(offset + 3)).unwrap();
+            let found = server.definition(&main, at(offset + 3));
 
-            assert_eq!(found.len(), 1, "{name} #{n}: {found:?}");
+            assert_eq!(found.len(), 1, "{name} #{n}: {found:?}\n{text}");
             assert!(
                 found[0].uri.ends_with("/modules/Wgpu_Like/module.jai"),
                 "{found:?}"
@@ -196,26 +191,18 @@ fn qualified_module_scope_members_complete_and_navigate_without_becoming_imports
     let text = "M :: #import \"Values\";\nmain :: () { x:=M.hidden; }\n";
     let module =
         "#scope_module; hidden :: 42; #scope_file; file_only :: 13; #scope_export; public :: 7;\n";
-    let mut s = test_support::lsp::virtual_session(
-        &[("/app/main.jai", text), ("/lib/Values/module.jai", module)],
-        &["/lib"],
-        None,
+    let (mut server, main) =
+        Setup::virtual_modules(&[("main.jai", text), ("modules/Values/module.jai", module)])
+            .open(text);
+    let definitions = server.definition(&main, "M.|hidden");
+
+    assert_eq!(definitions.len(), 1, "{text}\n{definitions:?}");
+    assert!(
+        definitions[0].uri.ends_with("/Values/module.jai"),
+        "{definitions:?}"
     );
-    let uri = uri_of(Path::new("/app/main.jai"));
-
-    s.open(uri.clone(), 1, text.into()).unwrap();
-    let at = position(text, text.find("M.hidden").unwrap() + 2);
-    let definitions = s.definition(&uri, at).unwrap();
-
-    assert_eq!(definitions.len(), 1);
-    assert!(definitions[0].uri.ends_with("/Values/module.jai"));
-    let items = s.completion(&uri, at).unwrap();
-
-    assert!(items.items.iter().any(|i| i.label == "hidden"));
-    assert!(!items.items.iter().any(|i| i.label == "file_only"));
-    let items = s
-        .completion(&uri, position(text, text.find("x:=").unwrap()))
-        .unwrap();
-
-    assert!(!items.items.iter().any(|i| i.label == "hidden"));
+    server
+        .completion(&main, "M.|hidden")
+        .check(&["hidden"], &["file_only"]);
+    server.completion(&main, "|x:=").check(&[], &["hidden"]);
 }

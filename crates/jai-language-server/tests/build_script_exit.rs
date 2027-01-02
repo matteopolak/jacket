@@ -1,8 +1,7 @@
 //! Ours: a build script that calls `exit` when it has no arguments is not an error in the editor,
 //! and the note a failing `#run` block carries points at the directive's first line, not at the
 //! whole block.
-use jai_language_server::{DiagnosticCode, DiagnosticSeverity};
-use test_support::lsp::{open_file, project};
+use test_support::lsp::server::{Diagnostic, Setup};
 
 const USAGE: &str = "\
 #import \"Basic\";
@@ -24,19 +23,23 @@ const USAGE: &str = "\
 main :: () {}
 ";
 
+/// What is published for `source` as the `build.jai` of a project.
+fn build_diagnostics(source: &str) -> Vec<Diagnostic> {
+    let mut server = Setup::stdlib().project(&[("build.jai", source)]).start();
+    let build = server.open_disk("build.jai");
+
+    server.diagnostics(&build)
+}
+
 #[test]
 fn exit_in_a_run_block_is_not_an_error() {
-    let dir = project("exit-usage", &[("build.jai", USAGE)]);
-    let (s, uri, _) = open_file(&dir, "build.jai");
-    let shown: Vec<_> = s
-        .diagnostics(&uri)
-        .unwrap()
+    let shown: Vec<_> = build_diagnostics(USAGE)
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .map(|d| d.message)
         .collect();
 
-    assert!(shown.is_empty(), "{shown:?}");
+    assert!(shown.is_empty(), "{shown:?}\n{USAGE}");
 }
 
 #[test]
@@ -52,24 +55,23 @@ fn the_run_note_covers_the_first_line_of_the_block() {
 
 main :: () {}
 ";
-    let dir = project("run-note", &[("build.jai", source)]);
-    let (s, uri, _) = open_file(&dir, "build.jai");
-    let found: Vec<_> = s
-        .diagnostics(&uri)
-        .unwrap()
+    let found: Vec<_> = build_diagnostics(source)
         .into_iter()
-        .filter(|d| d.code == DiagnosticCode::Check)
+        .filter(|d| d.code == "check")
         .collect();
     let notes: Vec<_> = found
         .iter()
         .flat_map(|d| &d.related)
-        .filter(|n| n.message.contains("compile-time code started here"))
+        .filter(|(_, message)| message.contains("compile-time code started here"))
         .collect();
 
     assert!(!found.is_empty() && !notes.is_empty(), "{found:?}");
 
-    for note in notes {
-        assert_eq!(note.range.start.line, note.range.end.line, "{note:?}");
-        assert_eq!(note.range.start.line, 2, "{note:?}");
+    for (note, message) in notes {
+        assert_eq!(
+            note.range.start.line, note.range.end.line,
+            "{message}: {note:?}"
+        );
+        assert_eq!(note.range.start.line, 2, "{message}: {note:?}");
     }
 }

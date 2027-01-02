@@ -1,8 +1,41 @@
 //! Original standalone IDE fixtures, independent of any library implementation.
 use std::sync::Arc;
 
-use jai_language_server::Position;
-use test_support::lsp::{at, file_uri, lean_session, position, uri, utf16_len};
+use test_support::lsp::server::{Change, Diagnostic, Doc, Expect, Server, Setup};
+use test_support::lsp::{at, position};
+
+fn lean(text: &str) -> (Server, Doc) {
+    Setup::lean().open(text)
+}
+
+/// The published errors of `doc`.
+fn errors(server: &mut Server, doc: &Doc) -> Vec<Diagnostic> {
+    let mut found = server.diagnostics(doc);
+
+    found.retain(|d| d.severity == 1);
+    found
+}
+
+/// The names of the top-level symbols of `doc`.
+fn symbols(server: &mut Server, doc: &Doc) -> Vec<String> {
+    let found = server.document_symbols(doc);
+
+    found.into_iter().map(|symbol| symbol.name).collect()
+}
+
+/// The one definition of what is at `cursor` starts where `declaration` does in `doc`.
+#[track_caller]
+fn defines(server: &mut Server, doc: &Doc, cursor: &str, declaration: &str) {
+    let found = server.definition(doc, cursor);
+
+    assert_eq!(found.len(), 1, "{cursor}: {found:?}\nin:\n{}", doc.text());
+    assert_eq!(
+        found[0].range.start,
+        at(doc.text(), declaration),
+        "{cursor} leads to {declaration:?}\nin:\n{}",
+        doc.text()
+    );
+}
 
 #[test]
 fn custom_for_keyword_uses_selected_overload_without_changing_operand_reference() {
@@ -23,42 +56,25 @@ main :: () {
     for value: array { result := value; }
 }
 ";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    assert!(
-        s.diagnostics(&uri())
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != jai_language_server::DiagnosticSeverity::Error),
-        "{:?}",
-        s.diagnostics(&uri())
-    );
-    let defs = s.definition(&uri(), at(text, "for item")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "for_expansion :: (b: *Bag"));
+    assert_eq!(errors(&mut server, &main), []);
+    defines(&mut server, &main, "for item", "for_expansion :: (b: *Bag");
+    let defs = server.definition(&main, "for item");
     let keyword_byte = text.find("for item").unwrap();
 
     for delta in 1..3 {
         assert_eq!(
-            s.definition(&uri(), position(text, keyword_byte + delta))
-                .unwrap(),
+            server.definition(&main, position(text, keyword_byte + delta)),
             defs,
             "every character of the keyword must select the same expansion"
         );
     }
 
-    let defs = s.definition(&uri(), at(text, "collection {")).unwrap();
+    defines(&mut server, &main, "collection {", "collection: Bag");
 
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "collection: Bag"));
-
-    for needle in ["for n:", "for value:"] {
-        assert_eq!(
-            s.definition(&uri(), at(text, needle)).unwrap(),
-            [] as [jai_language_server::Location; 0]
-        );
+    for cursor in ["for n:", "for value:"] {
+        assert_eq!(server.definition(&main, cursor), [], "{cursor}");
     }
 }
 
@@ -67,36 +83,20 @@ fn partial_statement_preserves_syntax_and_semantics_after_it() {
     let text = "Record :: struct { field: int; }\nmain :: () {\n    before := 10;\n    broken := (\n    after: Record;\n    answer := before + after.field;\n}\nlast :: () {}\n";
 
     assert!(jaic::parser::parse_file(jaic::source::FileId(0), text).is_err());
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
+    let found = symbols(&mut server, &main);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let symbols = s.document_symbols(&uri()).unwrap();
+    assert!(found.iter().any(|name| name == "last"), "{found:?}");
+    server
+        .hover(&main, "after.field")
+        .check(&[Expect::StartsWith("after: Record")]);
+    defines(&mut server, &main, "before +", "before :=");
+    let items = server.completion(&main, "after.|field");
 
-    assert!(symbols.iter().any(|sym| sym.name == "last"), "{symbols:?}");
-    let hover = s
-        .hover(&uri(), at(text, "after.field"))
-        .unwrap()
-        .expect("typed after");
+    items.check(&["field"], &[]);
+    let diagnostics = server.diagnostics(&main);
 
-    assert!(
-        hover.contents.value.starts_with("after: Record"),
-        "{hover:?}"
-    );
-    let defs = s.definition(&uri(), at(text, "before +")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "before :="));
-    let items = s
-        .completion(
-            &uri(),
-            position(text, text.find("after.field").unwrap() + 6),
-        )
-        .unwrap();
-
-    assert!(items.items.iter().any(|i| i.label == "field"), "{items:?}");
-    let diagnostics = s.diagnostics(&uri()).unwrap();
-
-    assert_ne!(diagnostics, [] as [jai_language_server::Diagnostic; 0]);
+    assert_ne!(diagnostics, []);
     assert!(
         diagnostics
             .iter()
@@ -147,38 +147,30 @@ fn named_generic_aliased_and_explicit_custom_iterations_resolve_actual_procedure
         let text = format!(
             "For_Flags :: u8;\nBag :: struct {{ count: int; }}\n{declaration} #expand {{\n    for 0..b.count {{ `it := 7; #insert body; }}\n}}\n{extra}\nmain :: () {{\n    collection: Bag;\n    {loop_header} {{ result := item; }}\n}}\n"
         );
-        let mut s = lean_session();
+        let (mut server, main) = lean(&text);
+        let found = errors(&mut server, &main);
 
-        s.open(uri(), 1, text.clone()).unwrap();
-        let errors: Vec<_> = s
-            .diagnostics(&uri())
-            .unwrap()
-            .into_iter()
-            .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
-            .collect();
-
-        assert!(errors.is_empty(), "{loop_header}: {errors:?}");
-        let defs = s.definition(&uri(), at(&text, loop_header)).unwrap();
-
-        assert_eq!(defs.len(), 1, "{loop_header}: {defs:?}");
-        assert_eq!(defs[0].range.start, at(&text, declaration), "{loop_header}");
+        assert!(found.is_empty(), "{loop_header}: {found:?}");
+        defines(&mut server, &main, loop_header, declaration);
     }
 }
 
 #[test]
 fn imported_custom_iteration_navigates_to_its_source() {
-    let imported = file_uri("/lsp-test/iterator.jai");
     let library = "Bag :: struct { count: int; }\nFor_Flags :: u8;\nfor_expansion :: (b: Bag, body: Code, flags: For_Flags) #expand {\n    for 0..b.count { `it := 7; #insert body; }\n}\n";
     let text = "#import,file \"iterator.jai\";\nmain :: () {\n    collection: Bag;\n    for item: collection { result := item; }\n}\n";
-    let mut s = lean_session();
+    let mut server = Setup::lean().start();
+    let mut imported = server.open("iterator.jai", library);
+    let mut main = server.open("main.jai", text);
+    let leads_to_library = |server: &mut Server, main: &Doc, imported: &Doc| {
+        let defs = server.definition(main, "for item");
 
-    s.open(imported.clone(), 1, library.into()).unwrap();
-    s.open(uri(), 1, text.into()).unwrap();
-    let defs = s.definition(&uri(), at(text, "for item")).unwrap();
+        assert_eq!(defs.len(), 1, "{defs:?}; {:?}", server.diagnostics(main));
+        assert_eq!(defs[0].uri, imported.uri(), "{defs:?}");
+        assert_eq!(defs[0].range.start, at(imported.text(), "for_expansion"));
+    };
 
-    assert_eq!(defs.len(), 1, "{defs:?}; {:?}", s.diagnostics(&uri()));
-    assert_eq!(defs[0].uri, imported.as_str());
-    assert_eq!(defs[0].range.start, at(library, "for_expansion"));
+    leads_to_library(&mut server, &main, &imported);
 
     // The macro is found through the collection type's home scope, without
     // importing its name into the caller's visible overload set.
@@ -189,88 +181,48 @@ fn imported_custom_iteration_navigates_to_its_source() {
         )
         .replace("collection: Bag", "collection: P.Bag");
 
-    s.change(
-        &uri(),
-        2,
-        &[jai_language_server::TextChange {
-            range: None,
-            range_length: None,
-            text: qualified.clone(),
-        }],
-    )
-    .unwrap();
-    let defs = s.definition(&uri(), at(&qualified, "for item")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].uri, imported.as_str());
-    assert_eq!(defs[0].range.start, at(library, "for_expansion"));
+    server.replace(&mut main, &qualified);
+    leads_to_library(&mut server, &main, &imported);
 
     let incomplete = library.replace("`it := 7;", "`it := (");
 
-    s.change(
-        &imported,
-        2,
-        &[jai_language_server::TextChange {
-            range: None,
-            range_length: None,
-            text: incomplete.clone(),
-        }],
-    )
-    .unwrap();
-    let defs = s.definition(&uri(), at(&qualified, "for item")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].uri, imported.as_str());
-    assert_eq!(defs[0].range.start, at(&incomplete, "for_expansion"));
+    server.replace(&mut imported, &incomplete);
+    leads_to_library(&mut server, &main, &imported);
 }
 
 #[test]
 fn semantic_error_keeps_later_independent_locals_and_reports_both_errors() {
     let text = "main :: () {\n    broken := missing_name;\n    healthy := 42;\n    result := healthy + 1;\n    another := other_missing;\n}\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = s
-        .hover(&uri(), at(text, "healthy +"))
-        .unwrap()
-        .expect("healthy hover");
+    server
+        .hover(&main, "healthy +")
+        .check(&[Expect::Is("healthy: s64")]);
+    defines(&mut server, &main, "healthy +", "healthy :=");
+    let found = errors(&mut server, &main);
 
-    assert_eq!(hover.contents.value, "healthy: s64");
-    let defs = s.definition(&uri(), at(text, "healthy +")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "healthy :="));
-    let errors: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
-        .collect();
-
-    assert_eq!(errors.len(), 2, "{errors:?}");
-    assert!(errors.iter().any(|d| d.message.contains("missing_name")));
-    assert!(errors.iter().any(|d| d.message.contains("other_missing")));
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(
+        found.iter().any(|d| d.message.contains("missing_name")),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|d| d.message.contains("other_missing")),
+        "{found:?}"
+    );
 }
 
 #[test]
 fn missing_close_brace_keeps_procedure_locals_and_next_global_separate() {
     let text = "main :: () {\n    local := 42;\n    result := local + 1;\nnext :: () {\n    local := false;\n    result := local;\n}\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
+    let found = symbols(&mut server, &main);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let symbols = s.document_symbols(&uri()).unwrap();
-
-    assert!(symbols.iter().any(|sym| sym.name == "next"), "{symbols:?}");
-    let hover = s
-        .hover(&uri(), at(text, "local +"))
-        .unwrap()
-        .expect("local hover");
-
-    assert_eq!(hover.contents.value, "local: s64");
-    let defs = s.definition(&uri(), at(text, "local;\n}")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "local := false"));
+    assert!(found.iter().any(|name| name == "next"), "{found:?}");
+    server
+        .hover(&main, "local +")
+        .check(&[Expect::Is("local: s64")]);
+    defines(&mut server, &main, "local;\n}", "local := false");
 }
 
 #[test]
@@ -342,75 +294,36 @@ fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
 
 #[test]
 fn unicode_incremental_edit_and_restore_never_reuse_the_old_definition() {
-    use jai_language_server::{Range, TextChange};
     let good = "main :: () {\n    label := \"😀é\"; value := 1;\n    result := value + 1;\n}\nlast :: () {}\n";
-    let mut s = lean_session();
+    let (mut server, mut main) = lean(good);
+    // The edit leaves the marker's text behind, so the position is taken before it.
+    let use_of_value = main.position("value +");
 
-    s.open(uri(), 1, good.into()).unwrap();
-    assert_eq!(s.definition(&uri(), at(good, "value +")).unwrap().len(), 1);
-    let line = good.lines().nth(1).unwrap();
-    let start = line.find("value").unwrap();
-    let cut = Position {
-        line: 1,
-        character: utf16_len(&line[..start]),
-    };
-
-    s.change(
-        &uri(),
-        2,
-        &[TextChange {
-            range: Some(Range {
-                start: cut,
-                end: Position {
-                    line: 1,
-                    character: utf16_len(line),
-                },
-            }),
-            range_length: Some(utf16_len(&line[start..])),
-            text: "bad := (".into(),
+    assert_eq!(server.definition(&main, use_of_value).len(), 1);
+    server.change(
+        &mut main,
+        &[Change {
+            marked: "|value := 1;|",
+            new: "bad := (",
         }],
-    )
-    .unwrap();
-    assert_eq!(
-        s.definition(&uri(), at(good, "value +")).unwrap(),
-        [] as [jai_language_server::Location; 0]
     );
-    assert!(
-        s.document_symbols(&uri())
-            .unwrap()
-            .iter()
-            .any(|sym| sym.name == "last")
-    );
+    assert_eq!(server.definition(&main, use_of_value), []);
+    let found = symbols(&mut server, &main);
+
+    assert!(found.iter().any(|name| name == "last"), "{found:?}");
     let fixed = good
         .replace("value := 1", "value := false")
         .replace("value + 1", "value");
 
-    s.change(
-        &uri(),
-        3,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: fixed.clone(),
-        }],
-    )
-    .unwrap();
-    let hover = s
-        .hover(&uri(), at(&fixed, "value;\n}"))
-        .unwrap()
-        .expect("current type");
-
-    assert_eq!(hover.contents.value, "value: bool");
-    let defs = s.definition(&uri(), at(&fixed, "value;\n}")).unwrap();
-
-    assert_eq!(defs.len(), 1);
-    assert_eq!(defs[0].range.start, at(&fixed, "value := false"));
+    server.replace(&mut main, &fixed);
+    server
+        .hover(&main, "value;\n}")
+        .check(&[Expect::Is("value: bool")]);
+    defines(&mut server, &main, "value;\n}", "value := false");
 }
 
 #[test]
 fn incremental_damage_to_opaque_lexemes_keeps_their_contents_opaque() {
-    use jai_language_server::TextChange;
-
     for (opaque, damage) in [
         ("/*\nfake :: () {}\n*/", "/*\nfake :: () {}\n*"),
         (
@@ -423,86 +336,43 @@ fn incremental_damage_to_opaque_lexemes_keeps_their_contents_opaque() {
             "{opaque}\nmain :: () {{\n    healthy := 42;\n    result := healthy + 1;\n}}\n"
         );
         let bad = good.replacen(opaque, damage, 1);
-        let mut s = lean_session();
+        let (mut server, mut main) = lean(&good);
+        let found = symbols(&mut server, &main);
 
-        s.open(uri(), 1, good.clone()).unwrap();
-        assert!(
-            s.document_symbols(&uri())
-                .unwrap()
-                .iter()
-                .any(|sym| sym.name == "main")
-        );
-        s.change(
-            &uri(),
-            2,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: bad.clone(),
-            }],
-        )
-        .unwrap();
-        let symbols = s.document_symbols(&uri()).unwrap();
+        assert!(found.iter().any(|name| name == "main"), "{found:?}");
+        server.replace(&mut main, &bad);
+        let found = symbols(&mut server, &main);
 
         assert!(
-            symbols.iter().any(|sym| sym.name == "main"),
-            "{damage}: {symbols:?}"
+            found.iter().any(|name| name == "main"),
+            "{damage}: {found:?}"
         );
         assert!(
-            !symbols.iter().any(|sym| sym.name == "fake"),
+            !found.iter().any(|name| name == "fake"),
             "exposed opaque contents: {damage}"
         );
-        let hover = s
-            .hover(&uri(), at(&bad, "healthy +"))
-            .unwrap()
-            .expect("unaffected local");
+        server
+            .hover(&main, "healthy +")
+            .check(&[Expect::Is("healthy: s64")]);
+        assert!(
+            !server.diagnostics(&main).is_empty(),
+            "damage lost diagnostics: {damage}"
+        );
+        server.replace(&mut main, &good);
+        let found = symbols(&mut server, &main);
 
-        assert_eq!(hover.contents.value, "healthy: s64", "{damage}");
-        assert!(
-            !s.diagnostics(&uri()).unwrap().is_empty(),
-            "damage lost diagnostics"
-        );
-        s.change(
-            &uri(),
-            3,
-            &[TextChange {
-                range: None,
-                range_length: None,
-                text: good.clone(),
-            }],
-        )
-        .unwrap();
-        assert!(
-            s.document_symbols(&uri())
-                .unwrap()
-                .iter()
-                .any(|sym| sym.name == "main")
-        );
+        assert!(found.iter().any(|name| name == "main"), "{found:?}");
     }
 }
 
 #[test]
 fn lexical_recovery_keeps_same_line_unicode_definition_positions() {
-    use jai_language_server::TextChange;
     let good = "/*漢😀é*/ main :: () { healthy := 42; result := healthy + 1; }\n";
     let bad = good.replacen("*/", "*", 1);
-    let mut s = lean_session();
+    let (mut server, mut main) = lean(good);
 
-    s.open(uri(), 1, good.into()).unwrap();
-    s.change(
-        &uri(),
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: bad.clone(),
-        }],
-    )
-    .unwrap();
-    let defs = s.definition(&uri(), at(&bad, "healthy +")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(&bad, "healthy :="));
+    server.replace(&mut main, &bad);
+    defines(&mut server, &main, "healthy +", "healthy :=");
 }
 
 #[test]
@@ -531,56 +401,24 @@ fn excessive_nesting_recovers_the_next_declaration_without_building_a_deep_tree(
 
 #[test]
 fn custom_keyword_selection_survives_a_partial_body_and_clears_after_operand_change() {
-    use jai_language_server::TextChange;
     let good = "For_Flags :: u8;\nBag :: struct { count: int; }\nfor_expansion :: (b: Bag, body: Code, flags: For_Flags) #expand {\n    for 0..b.count { `it := 1; #insert body; }\n}\nmain :: () {\n    collection: Bag;\n    for item: collection {\n        result := item;\n    }\n}\n";
-    let mut s = lean_session();
-
-    s.open(uri(), 1, good.into()).unwrap();
+    let (mut server, mut main) = lean(good);
     let bad = good.replace("result := item;", "result := (");
 
-    s.change(
-        &uri(),
-        2,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: bad.clone(),
-        }],
-    )
-    .unwrap();
-    let defs = s.definition(&uri(), at(&bad, "for item")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(&bad, "for_expansion"));
+    server.replace(&mut main, &bad);
+    defines(&mut server, &main, "for item", "for_expansion");
     let array = good.replace("collection: Bag;", "collection: [3] int;");
 
-    s.change(
-        &uri(),
-        3,
-        &[TextChange {
-            range: None,
-            range_length: None,
-            text: array.clone(),
-        }],
-    )
-    .unwrap();
-    assert_eq!(
-        s.definition(&uri(), at(&array, "for item")).unwrap(),
-        [] as [jai_language_server::Location; 0]
-    );
-    let operand = s.definition(&uri(), at(&array, "collection {")).unwrap();
-
-    assert_eq!(operand.len(), 1);
-    assert_eq!(operand[0].range.start, at(&array, "collection: [3]"));
+    server.replace(&mut main, &array);
+    assert_eq!(server.definition(&main, "for item"), []);
+    defines(&mut server, &main, "collection {", "collection: [3]");
 }
 
 #[test]
 fn generic_loop_site_retains_all_actual_selected_expansions() {
     let text = "For_Flags :: u8;\nBag :: struct { count: int; }\nOther :: struct { count: int; }\nfor_expansion :: (b: Bag, body: Code, flags: For_Flags) #expand { for 0..b.count { `it := 1; #insert body; } }\nfor_expansion :: (b: Other, body: Code, flags: For_Flags) #expand { for 0..b.count { `it := 2; #insert body; } }\nvisit :: (bag: $T) { for item: bag { result := item; } }\nmain :: () { first: Bag; second: Other; visit(first); visit(second); }\n";
-    let mut s = lean_session();
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let defs = s.definition(&uri(), at(text, "for item")).unwrap();
+    let (mut server, mut main) = lean(text);
+    let defs = server.definition(&main, "for item");
     let starts: std::collections::BTreeSet<_> = defs.iter().map(|d| d.range.start).collect();
 
     assert_eq!(
@@ -595,17 +433,8 @@ fn generic_loop_site_retains_all_actual_selected_expansions() {
 
     let generic = "For_Flags :: u8;\nBag :: struct { count: int; }\nOther :: struct { count: int; }\nfor_expansion :: (b: $T, body: Code, flags: For_Flags) #expand { for 0..b.count { `it := 1; #insert body; } }\nvisit :: (bag: $T) { for item: bag { result := item; } }\nmain :: () { first: Bag; second: Other; visit(first); visit(second); }\n";
 
-    s.change(
-        &uri(),
-        2,
-        &[jai_language_server::TextChange {
-            range: None,
-            range_length: None,
-            text: generic.into(),
-        }],
-    )
-    .unwrap();
-    let defs = s.definition(&uri(), at(generic, "for item")).unwrap();
+    server.replace(&mut main, generic);
+    let defs = server.definition(&main, "for item");
 
     assert_eq!(
         defs.len(),
@@ -618,21 +447,17 @@ fn generic_loop_site_retains_all_actual_selected_expansions() {
 #[test]
 fn fresh_unfinished_quote_does_not_hide_recovered_identifier_tokens() {
     let text = "broken :: \"unfinished\nmain :: () { healthy := 42; result := healthy + 1; }\nother :: \"closed\";\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let hover = s
-        .hover(&uri(), at(text, "healthy +"))
-        .unwrap()
-        .expect("recovered identifier token");
-
-    assert_eq!(hover.contents.value, "healthy: s64");
-    let diagnostics = s.diagnostics(&uri()).unwrap();
+    server
+        .hover(&main, "healthy +")
+        .check(&[Expect::Is("healthy: s64")]);
+    let diagnostics = server.diagnostics(&main);
 
     assert!(
         diagnostics
             .iter()
-            .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
+            .filter(|d| d.severity == 1)
             .all(|d| d.range.start.line == 0),
         "{diagnostics:?}"
     );
@@ -641,31 +466,19 @@ fn fresh_unfinished_quote_does_not_hide_recovered_identifier_tokens() {
 #[test]
 fn missing_type_brace_recovers_global_variables_and_operators() {
     let text = "Record :: struct {\n    field: int;\nsettings: int;\noperator == :: (a: Record, b: Record) -> bool { return true; }\nmain :: () { value := settings; }\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
+    let found = symbols(&mut server, &main);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let symbols = s.document_symbols(&uri()).unwrap();
-
-    assert!(
-        symbols.iter().any(|sym| sym.name == "settings"),
-        "{symbols:?}"
-    );
-    assert!(
-        symbols.iter().any(|sym| sym.name == "operator=="),
-        "{symbols:?}"
-    );
+    assert!(found.iter().any(|name| name == "settings"), "{found:?}");
+    assert!(found.iter().any(|name| name == "operator=="), "{found:?}");
 }
 
 #[test]
 fn explicit_block_closer_keeps_unindented_locals_in_their_scopes() {
     let text = "global := false;\nmain :: () {\nglobal := 42;\nbroken := (\nresult := global + 1;\n}\nlast :: () {}\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let defs = s.definition(&uri(), at(text, "global +")).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "global := 42"));
+    defines(&mut server, &main, "global +", "global := 42");
 }
 
 #[test]
@@ -674,46 +487,36 @@ fn partial_single_line_control_body_does_not_consume_the_next_procedure() {
         let text = format!(
             "first :: () {{ {header}\nsecond :: () {{ healthy := 42; result := healthy + 1; }}\n"
         );
-        let mut s = lean_session();
-
-        s.open(uri(), 1, text.clone()).unwrap();
-        let symbols = s.document_symbols(&uri()).unwrap();
+        let (mut server, main) = lean(&text);
+        let found = symbols(&mut server, &main);
 
         assert!(
-            symbols.iter().any(|sym| sym.name == "second"),
-            "{header}: {symbols:?}"
+            found.iter().any(|name| name == "second"),
+            "{header}: {found:?}"
         );
-        let hover = s
-            .hover(&uri(), at(&text, "healthy +"))
-            .unwrap()
-            .expect("second procedure typechecking");
-
-        assert_eq!(hover.contents.value, "healthy: s64");
+        server
+            .hover(&main, "healthy +")
+            .check(&[Expect::Is("healthy: s64")]);
     }
 }
 
 #[test]
 fn missing_brace_keeps_flagged_procedures_and_file_scope_markers_outside() {
     let text = "first :: () {\n    local := 42;\n#program_export \"api\"\nsecond :: () #c_call {}\n#scope_file\nstate: int;\nlast :: () {}\n";
-    let mut s = lean_session();
-
-    s.open(uri(), 1, text.into()).unwrap();
-    let symbols = s.document_symbols(&uri()).unwrap();
+    let (mut server, main) = lean(text);
+    let found = server.document_symbols(&main);
 
     // `state` and `last` follow `#scope_file`, so the outline holds them in that section.
     for name in ["second", "#scope_file"] {
-        assert!(symbols.iter().any(|sym| sym.name == name), "{symbols:?}");
+        assert!(found.iter().any(|sym| sym.name == name), "{found:?}");
     }
 
-    let section = symbols
-        .iter()
-        .find(|sym| sym.name == "#scope_file")
-        .unwrap();
+    let section = found.iter().find(|sym| sym.name == "#scope_file").unwrap();
 
     for name in ["state", "last"] {
         assert!(
             section.children.iter().any(|sym| sym.name == name),
-            "{symbols:?}"
+            "{found:?}"
         );
     }
 }
@@ -721,28 +524,17 @@ fn missing_brace_keeps_flagged_procedures_and_file_scope_markers_outside() {
 #[test]
 fn different_real_instantiation_errors_at_one_source_site_are_not_discarded() {
     let text = "A :: struct {}\nB :: struct {}\nbad :: (v: $T) { result := v.missing; }\nmain :: () { a: A; b: B; bad(a); bad(b); }\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
+    let found = errors(&mut server, &main);
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let errors: Vec<_> = s
-        .diagnostics(&uri())
-        .unwrap()
-        .into_iter()
-        .filter(|d| d.severity == jai_language_server::DiagnosticSeverity::Error)
-        .collect();
-
-    assert!(
-        errors
-            .iter()
-            .any(|d| d.message.contains("`A`") && d.message.contains("missing")),
-        "{errors:?}"
-    );
-    assert!(
-        errors
-            .iter()
-            .any(|d| d.message.contains("`B`") && d.message.contains("missing")),
-        "{errors:?}"
-    );
+    for name in ["`A`", "`B`"] {
+        assert!(
+            found
+                .iter()
+                .any(|d| d.message.contains(name) && d.message.contains("missing")),
+            "{name}: {found:?}"
+        );
+    }
 }
 
 #[test]
@@ -751,24 +543,14 @@ fn declaration_hoisting_and_context_errors_keep_independent_later_locals() {
         let text = format!(
             "Context :: struct {{ state: int; }}\nmain :: () {{\n    {damaged}\n    healthy := 42;\n    result := healthy + 1;\n}}\n"
         );
-        let mut s = lean_session();
+        let (mut server, main) = lean(&text);
 
-        s.open(uri(), 1, text.clone()).unwrap();
-        let hover = s
-            .hover(&uri(), at(&text, "healthy +"))
-            .unwrap()
-            .expect("independent local after a hoisting/context error");
-
-        assert_eq!(hover.contents.value, "healthy: s64", "{damaged}");
-        let defs = s.definition(&uri(), at(&text, "healthy +")).unwrap();
-
-        assert_eq!(defs.len(), 1, "{damaged}: {defs:?}");
-        assert_eq!(defs[0].range.start, at(&text, "healthy :="));
+        server
+            .hover(&main, "healthy +")
+            .check(&[Expect::Is("healthy: s64")]);
+        defines(&mut server, &main, "healthy +", "healthy :=");
         assert!(
-            s.diagnostics(&uri())
-                .unwrap()
-                .iter()
-                .any(|d| d.severity == jai_language_server::DiagnosticSeverity::Error),
+            !errors(&mut server, &main).is_empty(),
             "{damaged}: real errors must remain"
         );
     }
@@ -777,19 +559,14 @@ fn declaration_hoisting_and_context_errors_keep_independent_later_locals() {
 #[test]
 fn missing_semicolon_keeps_the_statement_and_blames_its_line() {
     let text = "Player :: struct { x: int; }\ndraw :: (p: *Player) {}\nmain :: () {\n    player: Player;\n    draw(*player)\n    other := 1;\n}\n";
-    let mut s = lean_session();
+    let (mut server, main) = lean(text);
+    let call = "draw(*player)";
 
-    s.open(uri(), 1, text.into()).unwrap();
-    let call = at(text, "draw(*player)");
-    let defs = s.definition(&uri(), call).unwrap();
-
-    assert_eq!(defs.len(), 1, "{defs:?}");
-    assert_eq!(defs[0].range.start, at(text, "draw ::"));
-    let hover = s.hover(&uri(), call).unwrap().expect("hover on the call");
-
-    assert!(hover.contents.value.contains("draw"), "{hover:?}");
-    assert!(!hover.contents.value.contains("expected"), "{hover:?}");
-    let diagnostics = s.diagnostics(&uri()).unwrap();
+    defines(&mut server, &main, call, "draw ::");
+    server
+        .hover(&main, call)
+        .check(&[Expect::Has("draw"), Expect::Lacks("expected")]);
+    let diagnostics = server.diagnostics(&main);
     let missing: Vec<_> = diagnostics
         .iter()
         .filter(|d| d.message.starts_with("expected `;`"))
@@ -799,13 +576,15 @@ fn missing_semicolon_keeps_the_statement_and_blames_its_line() {
     let close = position(text, text.find("player)\n").unwrap() + "player".len());
 
     assert_eq!(missing[0].range.start, close, "{diagnostics:?}");
-    let tokens = s.semantic_tokens(&uri()).unwrap();
+    let tokens = server.semantic_tokens(&main);
 
     assert!(
-        tokens.iter().any(|t| t.position == call && t.length == 4),
+        tokens
+            .iter()
+            .any(|t| t.position == main.position(call) && t.length == 4),
         "{tokens:?}"
     );
-    let defs = s.definition(&uri(), at(text, "player)")).unwrap();
+    let defs = server.definition(&main, "player)");
 
     assert_eq!(defs[0].range.start, at(text, "player:"));
 }

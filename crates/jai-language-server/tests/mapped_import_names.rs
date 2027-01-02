@@ -1,8 +1,8 @@
 //! The names a `using,map` import brings in are not errors of the declarations that needed
 //! them while the mapper had not run: a declaration that failed and was tried again once the
 //! names were there has no error left from the first try.
-use jai_language_server::DiagnosticSeverity;
-use test_support::lsp::{project, session, uri_of};
+use test_support::lsp::project;
+use test_support::lsp::server::Setup;
 
 #[test]
 fn a_global_that_needs_a_mapped_name_has_no_error_once_the_import_is_mapped() {
@@ -20,18 +20,16 @@ fn a_global_that_needs_a_mapped_name_has_no_error_once_the_import_is_mapped() {
             ("modules/Net_Pack.jai", net),
         ],
     );
-    let mut s = session();
-    let uri = uri_of(&dir.path().join("main.jai"));
+    // No workspace folder is opened: the settings file is found from the documents.
+    let mut server = Setup::stdlib().start();
+    let path = |name: &str| dir.path().join(name).to_str().unwrap().to_owned();
 
-    s.open(uri_of(&dir.path().join("jacket.toml")), 1, settings.into())
-        .unwrap();
-    s.open(uri.clone(), 1, main.into()).unwrap();
-
-    let errors: Vec<String> = s
-        .diagnostics(&uri)
-        .unwrap()
+    server.open(&path("jacket.toml"), settings);
+    let opened = server.open(&path("main.jai"), main);
+    let errors: Vec<String> = server
+        .diagnostics(&opened)
         .into_iter()
-        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .filter(|d| d.severity == 1)
         .map(|d| d.message)
         .collect();
 

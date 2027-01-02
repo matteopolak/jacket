@@ -1,6 +1,7 @@
 //! The lifetime lints know which procedures only compile-time code runs, as the command line
 //! does, although the editor's compile releases the lowered code once it is checked.
 use jai_language_server::{DiagnosticCode, Range, Stage, TextChange};
+use test_support::lsp::server::{Change, Diagnostic, Doc, Server, Setup};
 use test_support::lsp::{open_file, position, project};
 
 /// `make` returns a boxed value that points at its own frame; only `#run` calls it, and a
@@ -44,18 +45,60 @@ fn lints(name: &str, source: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether `d` is a lint rule's finding: every other diagnostic's code names what made it.
+fn is_lint(d: &Diagnostic) -> bool {
+    ![
+        "lexer",
+        "parser",
+        "source",
+        "limit",
+        "check",
+        "not-in-program",
+        "config",
+        "",
+    ]
+    .contains(&d.code.as_str())
+}
+
+/// The lint messages a server shows for `source`, a project's `main.jai`.
+fn shown_lints(source: &str) -> Vec<String> {
+    let mut server = Setup::stdlib().project(&[("main.jai", source)]).start();
+    let main = server.open_disk("main.jai");
+
+    server
+        .diagnostics(&main)
+        .into_iter()
+        .filter(is_lint)
+        .map(|d| d.message)
+        .collect()
+}
+
+/// Each lint of `doc`: its place, its message and the places and messages of its notes.
+fn shown_details(server: &mut Server, doc: &Doc) -> Vec<String> {
+    server
+        .diagnostics(doc)
+        .into_iter()
+        .filter(is_lint)
+        .map(|d| {
+            let related: Vec<_> = d.related.iter().map(|(at, m)| (at.range, m)).collect();
+
+            format!("{:?} {} {related:?}", d.range, d.message)
+        })
+        .collect()
+}
+
 #[test]
 fn a_procedure_only_a_run_calls_may_return_its_frozen_result() {
-    assert_eq!(lints("run-only", RUN_ONLY), Vec::<String>::new());
+    assert_eq!(shown_lints(RUN_ONLY), Vec::<String>::new(), "{RUN_ONLY}");
 }
 
 #[test]
 fn a_procedure_the_program_calls_still_reports_the_returned_address() {
-    let found = lints("called", CALLED);
+    let found = shown_lints(CALLED);
 
     assert!(
         found.iter().any(|m| m.contains("returns the address")),
-        "{found:?}"
+        "{CALLED}\n{found:?}"
     );
 }
 
@@ -188,33 +231,31 @@ fn lint_details(
 
 #[test]
 fn an_edit_before_a_procedure_keeps_the_chains_of_its_summary_in_place() {
-    let dir = project("moved-chains", &[("main.jai", MOVED)]);
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
-    let before = lint_details(&s, &uri);
+    let mut server = Setup::stdlib().project(&[("main.jai", MOVED)]).start();
+    let mut main = server.open_disk("main.jai");
+    let before = shown_details(&mut server, &main);
 
     assert!(before.iter().any(|l| l.contains("grow")), "{before:#?}");
-    let at = MOVED.find("_ = a;").unwrap();
-    let inserted = "b := 2;\n    _ = b;\n    ";
-
-    s.change(
-        &uri,
-        2,
-        &[TextChange {
-            range: Some(Range {
-                start: position(MOVED, at),
-                end: position(MOVED, at),
-            }),
-            range_length: None,
-            text: inserted.into(),
+    server.change(
+        &mut main,
+        &[Change {
+            marked: "a := 1;\n|_ = a;",
+            new: "b := 2;\n    _ = b;\n    ",
         }],
-    )
-    .unwrap();
-    let edited = lint_details(&s, &uri);
-    let text = format!("{}{inserted}{}", &MOVED[..at], &MOVED[at..]);
-    let dir = project("moved-chains-fresh", &[("main.jai", &text)]);
-    let (fresh, fresh_uri, _) = open_file(&dir, "main.jai");
+    );
 
-    assert_eq!(edited, lint_details(&fresh, &fresh_uri));
+    let edited = shown_details(&mut server, &main);
+    let mut fresh = Setup::stdlib()
+        .project(&[("main.jai", main.text())])
+        .start();
+    let fresh_main = fresh.open_disk("main.jai");
+
+    assert_eq!(
+        edited,
+        shown_details(&mut fresh, &fresh_main),
+        "{}",
+        main.text()
+    );
 }
 
 /// The editor's own route after an edit: the quick pass publishes what it can at once, and the
@@ -335,30 +376,26 @@ fn an_edit_of_a_body_that_calls_through_a_variable_keeps_the_call_targets() {
 fn an_edit_of_a_body_that_returns_a_procedure_is_seen_by_its_callers() {
     let source = PASSED.replace("f := release;", "f := pick();")
         + "\nHandler :: #type (x: *int);\n\npick :: () -> Handler {\n    return release;\n}\n";
-    let dir = project("returned-targets", &[("main.jai", &source)]);
-    let (mut s, uri, _) = open_file(&dir, "main.jai");
-    let before = lint_details(&s, &uri);
+    let mut server = Setup::stdlib().project(&[("main.jai", &source)]).start();
+    let mut main = server.open_disk("main.jai");
+    let before = shown_details(&mut server, &main);
 
     assert!(before.iter().any(|l| l.contains("freed")), "{before:#?}");
-    let at = source.find("return release").unwrap() + "return ".len();
-
-    s.change(
-        &uri,
-        2,
-        &[TextChange {
-            range: Some(Range {
-                start: position(&source, at),
-                end: position(&source, at + "release".len()),
-            }),
-            range_length: None,
-            text: "keep".into(),
+    server.change(
+        &mut main,
+        &[Change {
+            marked: "return |release|;",
+            new: "keep",
         }],
-    )
-    .unwrap();
-    let edited = lint_details(&s, &uri);
-    let text = source.replace("return release", "return keep");
-    let fresh = project("returned-targets-fresh", &[("main.jai", &text)]);
-    let (fresh, fresh_uri, _) = open_file(&fresh, "main.jai");
+    );
 
-    assert_eq!(edited, lint_details(&fresh, &fresh_uri));
+    let edited = shown_details(&mut server, &main);
+    let text = source.replace("return release", "return keep");
+
+    assert_eq!(main.text(), text);
+
+    let mut fresh = Setup::stdlib().project(&[("main.jai", &text)]).start();
+    let fresh_main = fresh.open_disk("main.jai");
+
+    assert_eq!(edited, shown_details(&mut fresh, &fresh_main), "{text}");
 }

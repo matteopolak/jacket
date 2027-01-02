@@ -3,45 +3,36 @@
 //! the file moves the cursor there on undo.
 //!
 //! Ours: the ranges of the text edits of the code actions of lints and compiler suggestions.
-use jai_language_server::lints::ActionContext;
-use jai_language_server::{CodeAction, Position, Range, TextEdit};
-use test_support::lsp::{open, position, uri};
+use jai_language_server::{Position, Range};
+use test_support::lsp::server::{Action, Doc, Edit, Setup, applied};
+use test_support::lsp::text_in_range;
 
-fn byte(text: &str, p: Position) -> usize {
-    let start: usize = text
-        .split_inclusive('\n')
-        .take(p.line as usize)
-        .map(str::len)
-        .sum();
-    start + p.character as usize
+/// The edits `action` makes to `doc`, the one document it must edit.
+#[track_caller]
+fn edits_of<'a>(action: &'a Action, doc: &Doc) -> &'a [Edit] {
+    assert_eq!(
+        action.edits.keys().collect::<Vec<_>>(),
+        [doc.uri()],
+        "{action:?}"
+    );
+    &action.edits[doc.uri()]
 }
 
-fn edits_of(action: &CodeAction) -> &[TextEdit] {
-    &action.edit.as_ref().expect("an edit").1
-}
+/// The bytes of `text` before `at`.
+fn byte(text: &str, at: Position) -> usize {
+    let start = Position {
+        line: 0,
+        character: 0,
+    };
 
-/// The text after applying `edits`.
-fn apply(text: &str, edits: &[TextEdit]) -> String {
-    let mut spans: Vec<(usize, usize, &str)> = edits
-        .iter()
-        .map(|e| {
-            (
-                byte(text, e.range.start),
-                byte(text, e.range.end),
-                e.new_text.as_str(),
-            )
-        })
-        .collect();
-
-    spans.sort_unstable();
-
-    let mut out = text.to_string();
-
-    for (start, end, new) in spans.into_iter().rev() {
-        out.replace_range(start..end, new);
-    }
-
-    out
+    text_in_range(
+        text,
+        Range {
+            start,
+            end: at,
+        },
+    )
+    .len()
 }
 
 /// The lines of `before` that differ from `after`, as a range of line numbers: what is left
@@ -60,9 +51,11 @@ fn changed_lines(before: &str, after: &str) -> (usize, usize) {
 
 /// Every edit of `action` lies in the lines that change, and together they replace at most
 /// `budget` bytes of the old text.
-fn assert_minimal(text: &str, action: &CodeAction, budget: usize) {
-    let edits = edits_of(action);
-    let (first, last) = changed_lines(text, &apply(text, edits));
+#[track_caller]
+fn assert_minimal(doc: &Doc, action: &Action, budget: usize) {
+    let text = doc.text();
+    let edits = edits_of(action, doc);
+    let (first, last) = changed_lines(text, &applied(text, edits));
     let mut replaced = 0;
 
     for e in edits {
@@ -86,33 +79,23 @@ fn assert_minimal(text: &str, action: &CodeAction, budget: usize) {
     );
 }
 
-fn actions(text: &str, marker: &str, only: Option<&str>) -> Vec<CodeAction> {
-    let s = open(text);
+/// `text`, checked, and the code actions offered at `cursor`, of the kinds in `only`.
+#[track_caller]
+fn actions(text: &str, cursor: &str, only: Option<&str>) -> (Doc, Vec<Action>) {
+    let (mut server, main) = Setup::stdlib().open(text);
 
-    s.diagnostics(&uri()).unwrap();
-    let at = text.find(marker).unwrap_or_else(|| panic!("no {marker:?}"));
-    let cursor = position(text, at);
-    let context = ActionContext {
-        only: only.map(|kind| vec![kind.to_string()]),
-        diagnostics: Vec::new(),
-    };
+    let _ = server.diagnostics(&main);
+    let only = only.map(|kind| vec![kind]);
+    let list = server.code_actions_in(&main, main.range(cursor), only.as_deref());
 
-    s.code_actions_in(
-        &uri(),
-        Range {
-            start: cursor,
-            end: cursor,
-        },
-        &context,
-    )
-    .unwrap()
+    (main, list)
 }
 
-fn titled(list: &[CodeAction], title: &str) -> CodeAction {
+#[track_caller]
+fn titled<'a>(list: &'a [Action], title: &str) -> &'a Action {
     list.iter()
         .find(|a| a.title == title)
         .unwrap_or_else(|| panic!("no {title:?} in {list:?}"))
-        .clone()
 }
 
 /// A file whose first lines are far from the declaration, so an edit from offset 0 shows.
@@ -142,21 +125,21 @@ main :: () {
 
 #[test]
 fn exporting_edits_only_the_lines_around_the_declaration() {
-    let list = actions(PRIVATE, "helper", None);
+    let (main, list) = actions(PRIVATE, "|helper ::", None);
     let export = titled(&list, "Export `helper` with `#scope_export`");
 
-    assert_minimal(PRIVATE, &export, "#scope_file".len());
-    assert_eq!(edits_of(&export).len(), 2);
+    assert_minimal(&main, export, "#scope_file".len());
+    assert_eq!(edits_of(export, &main).len(), 2);
 }
 
 #[test]
 fn deleting_edits_only_the_declaration_and_its_comment() {
-    let list = actions(PRIVATE, "helper", None);
+    let (main, list) = actions(PRIVATE, "|helper ::", None);
     let delete = titled(&list, "Delete the unused `helper`");
 
     assert_minimal(
-        PRIVATE,
-        &delete,
+        &main,
+        delete,
         "// Not used by anything.\nhelper :: (n: int) -> int {\n    return n * 2;\n}\n\n".len(),
     );
 }
@@ -177,34 +160,34 @@ main :: () {
     print(\"%\\n\", used());
 }
 ";
-    let list = actions(text, "helper", None);
+    let (main, list) = actions(text, "|helper ::", None);
     let export = titled(&list, "Export `helper` with `#scope_export`");
 
-    assert_minimal(text, &export, 0);
+    assert_minimal(&main, export, 0);
 }
 
 #[test]
 fn a_comparison_fix_edits_only_the_operator() {
     let text = "main :: () {\n    x := 1;\n    if x = 1 {\n        x = 2;\n    }\n}\n";
-    let list = actions(text, "if x", None);
+    let (main, list) = actions(text, "|if x = 1", None);
 
-    assert_minimal(text, &titled(&list, "Replace `=` with `==`"), 1);
+    assert_minimal(&main, titled(&list, "Replace `=` with `==`"), 1);
 }
 
 #[test]
 fn an_increment_fix_edits_only_the_operator() {
     let text = "main :: () {\n    x := 1;\n    x++;\n}\n";
-    let list = actions(text, "x++", None);
+    let (main, list) = actions(text, "|x++", None);
 
-    assert_minimal(text, &titled(&list, "Replace `++` with `+= 1`"), 2);
+    assert_minimal(&main, titled(&list, "Replace `++` with `+= 1`"), 2);
 }
 
 #[test]
 fn a_word_operator_fix_edits_only_the_word() {
     let text = "main :: () {\n    a := true;\n    b := false;\n    if a and b {\n        a = b;\n    }\n}\n";
-    let list = actions(text, "if a", None);
+    let (main, list) = actions(text, "|if a and b", None);
 
-    assert_minimal(text, &titled(&list, "Replace `and` with `&&`"), 3);
+    assert_minimal(&main, titled(&list, "Replace `and` with `&&`"), 3);
 }
 
 #[test]
@@ -215,33 +198,33 @@ main :: () {\n\
     ready := is_ready();\n\
     if ready == true print(\"ready\\n\");\n\
 }\n";
-    let list = actions(text, "ready ==", Some("source.fixAll.jailint"));
+    let (main, list) = actions(text, "|ready ==", Some("source.fixAll.jailint"));
     let all = list
         .iter()
-        .find(|a| a.kind == Some("source.fixAll.jailint"))
+        .find(|a| a.kind.as_deref() == Some("source.fixAll.jailint"))
         .expect("a fix-all action");
 
-    assert!(!edits_of(all).is_empty(), "there is a line to fix");
-    assert_minimal(text, all, "ready == true".len());
-    assert!(edits_of(all).iter().all(|e| e.range.start.line >= 4));
+    assert!(!edits_of(all, &main).is_empty(), "there is a line to fix");
+    assert_minimal(&main, all, "ready == true".len());
+    assert!(edits_of(all, &main).iter().all(|e| e.range.start.line >= 4));
 }
 
 #[test]
 fn a_rewritten_statement_keeps_its_body_out_of_the_edits() {
     let text = "#import \"Basic\";\nmain :: () {\n    mode := 1;\n    if mode == {\n        case 1; print(\"loud\\n\");\n    }\n}\n";
-    let list = actions(text, "if mode", None);
+    let (main, list) = actions(text, "|if mode", None);
     let action = titled(&list, "Rewrite as an `if`");
 
     assert!(
-        edits_of(&action)
+        edits_of(action, &main)
             .iter()
-            .all(|e| !e.new_text.contains("print")),
+            .all(|e| !e.text.contains("print")),
         "{:?}",
-        edits_of(&action)
+        edits_of(action, &main)
     );
-    assert_minimal(text, &action, 25);
+    assert_minimal(&main, action, 25);
     assert_eq!(
-        apply(text, edits_of(&action)),
+        applied(text, edits_of(action, &main)),
         text.replace(
             "if mode == {\n        case 1; print",
             "if mode == 1 {\n        print"
