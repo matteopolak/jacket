@@ -28,6 +28,7 @@ Poly :: struct (T: Type, N: int) #modify { return N > 0; } { LIMIT :: N; items: 
 Filtered :: struct { using,only(id) base: Base; }
 Renamed :: struct { using,except(name) base: Base; }
 Mapped :: struct { using,map(renamer) base: Base; }
+Sized :: struct (N: int) { filled: int; }
 
 renamer :: (names: [] string) #compile_time {}
 
@@ -207,6 +208,8 @@ quoted :: () {
         using,only(id) base;
         using,except(name) base;
         using,map(renamer) base;
+        sized: Sized(2);
+        using,no_parameters sized;
     };
     filtered :: (using,only(id) base: Base) {};
     c := #code {

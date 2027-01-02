@@ -20,21 +20,15 @@ Code_Type_Query jaic never makes this record; `size_of(T)` and `type_info(T)` ar
 Code_Scope_Entry only the first part of a Code_Declaration; no node is one by itself
 
 # Fields jaic never writes.
-Code_Array_Literal_Info.alignment jaic never writes it
+Code_Array_Literal_Info.alignment jaic reads an `#align` after a literal as the declaration it initializes
 Code_Compound_Declaration.alignment_expression jaic writes it on declaration_properties only
-Code_Directive_Exists.sync_expression jaic never writes it
 Code_Directive_Get_Scope.result the contract says the compiler fills it after reading; jaic never does
-Code_Directive_Import.flags jaic never writes it
+Code_Directive_Import.flags its one flag, UNSHARED, is for an `#import` form jaic does not have and no public source describes
 Code_Directive_Import.import_type jaic keeps the kind of import in a syntax attribute instead
 Code_Directive_Overlay.declaration_or_using jaic writes only the target
-Code_For.macro_expansion_procedure_call jaic never writes it
-Code_For.want_replacement_for_expansion jaic never writes it
 Code_Literal._u64 the same eight bytes as _s64, which is how jaic writes an integer
 Code_Pointer_Literal_Info.data_pointer no written pointer literal has an address; `null` is the only one
 Code_Pointer_Literal_Info.offset_from_symbol 0 for `null`, the only pointer literal
 Code_Procedure_Body.body_flags set only on a body a metaprogram has changed, which no message here reports
 Code_Procedure_Call.context_modification jaic keeps `,,` changes in a syntax attribute instead
 Code_Procedure_Call.flags jaic keeps `inline` and `no_inline` in a syntax attribute instead
-Code_Struct.constants_block jaic never writes it
-Code_Type_Instantiation.must_implement jaic never writes it
-Code_Using.no_parameters jaic never writes it
