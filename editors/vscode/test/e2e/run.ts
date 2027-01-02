@@ -1,6 +1,9 @@
 // Launches VS Code with the extension and runs test/e2e/suite in its extension host.
 //
-//   JAILSP=/path/to/jailsp JAIFMT=/path/to/jaifmt JAIC=/path/to/jaic [VSCODE_EXECUTABLE=...] npm run test:e2e
+//   JAILSP=/path/to/jailsp JAIFMT=/path/to/jaifmt JAIC=/path/to/jaic JACKET=/path/to/jacket
+//     [VSCODE_EXECUTABLE=...] npm run test:e2e
+//
+// Debugging a jacket project also needs `lldb-dap` (LLDB 20 or newer) on the machine.
 //
 // Use the real formatter: the selection tests check statement formatting as well as applying
 // edits. VS Code is downloaded into .vscode-test/ unless VSCODE_EXECUTABLE names an installed one.
@@ -56,6 +59,9 @@ async function main(): Promise<void> {
   const jaic = process.env.JAIC;
   if (!jaic) throw new Error("set JAIC to a jaic executable built from this checkout (cargo build -p jaic-cli); the compile-time debugging tests run it");
 
+  const jacket = process.env.JACKET;
+  if (!jacket) throw new Error("set JACKET to a jacket executable built from this checkout (cargo build -p jacket); the project debugging test runs it");
+
   const workspace = mkdtempSync(path.join(tmpdir(), "jai-e2e-"));
   cpSync(path.join(root, "test", "e2e", "fixture"), workspace, { recursive: true });
   mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
@@ -66,6 +72,7 @@ async function main(): Promise<void> {
         "jacket.server.path": path.resolve(jailsp),
         "jacket.formatter.path": path.resolve(jaifmt),
         "jacket.compiler.path": path.resolve(jaic),
+        "jacket.jacket.path": path.resolve(jacket),
         "jacket.toolchain.autoDownload": "never",
         "jacket.trace.server": "messages",
       },

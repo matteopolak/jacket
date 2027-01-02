@@ -122,6 +122,8 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
             guide("docs/tools/jacket.md", "jacket"),
             guide("docs/tools/cli.md", "jaic command line"),
             guide("docs/tools/diagnostics.md", "Diagnostics"),
+            guide("docs/tools/debugging-programs.md", "Debugging a program"),
+            guide("docs/tools/debugging-compile-time-code.md", "Debugging compile-time code"),
             guide("docs/tools/jacket-test.md", "jacket test"),
             guide("docs/tools/jacket-bench.md", "jacket bench"),
             guide("docs/tools/jacket-doc.md", "jacket doc"),

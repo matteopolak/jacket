@@ -417,6 +417,16 @@ vars! {
         default: "unset",
         summary: "A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build.",
     }
+    DEBUG_TYPES {
+        name: "JAIC_DEBUG_TYPES", group: Handoff, readers: [Jaic],
+        default: "unset",
+        summary: "A folder `jaic` writes the type information of each executable to, for a debugger of the running program. `jacket debug` sets it.",
+    }
+    DEBUG_TEST_DIR {
+        name: "JACKET_DEBUG_TEST_DIR", group: Handoff, readers: [Jacket],
+        default: "unset",
+        summary: "A folder `jacket test` builds the one selected test into, and describes how to run it in, instead of running it. `jacket debug --test` sets it.",
+    }
     DEBUG_ADDRESS_FILE {
         name: "JAIC_DEBUG_ADDRESS_FILE", group: Handoff, readers: [Jaic],
         default: "unset",
@@ -643,6 +653,11 @@ vars! {
         summary: "Read at build time: the revision the language server coverage audit stamps into its report.",
     }
 
+    LLDB_DAP {
+        name: "JACKET_LLDB_DAP", group: Settings, readers: [Jacket],
+        default: "`lldb-dap` on `PATH`, then an LLVM install, then Xcode's",
+        summary: "The `lldb-dap` that `jacket debug` controls the program with.",
+    }
     PATH {
         name: "PATH", group: Standard, readers: [Jaic, Jacket, Jailsp, Tests],
         default: "the process's",

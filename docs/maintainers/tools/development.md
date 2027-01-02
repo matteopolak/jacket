@@ -124,7 +124,7 @@ From `editors/vscode/`:
 ```sh
 corepack enable && pnpm install
 pnpm run build && pnpm run lint && pnpm test
-JAILSP=../../target/debug/jailsp JAIC=../../target/debug/jaic pnpm run test:e2e
+JAILSP=../../target/debug/jailsp JAIC=../../target/debug/jaic JACKET=../../target/debug/jacket pnpm run test:e2e
 pnpm run package        # the .vsix
 ```
 

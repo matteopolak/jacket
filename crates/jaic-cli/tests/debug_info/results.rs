@@ -91,3 +91,34 @@ fn gdb_prints_what_a_procedure_returned() {
         }
     }
 }
+
+/// gdb passes a `float32` argument of a procedure that is not marked prototyped as a double, as C
+/// does, and the called procedure reads garbage.
+#[test]
+#[cfg(target_os = "linux")]
+fn gdb_calls_a_procedure_with_float_arguments() {
+    need_tools(&["gdb"]);
+
+    for backend in ["llvm", "direct"] {
+        let dir = TempDir::new(&format!("debug-info-call-{backend}"));
+        let exe = build_source(
+            &dir,
+            &fixture_named("results.jai"),
+            "prog",
+            &["-backend", backend],
+            None,
+            false,
+        );
+        let mut gdb = toolchain::command("gdb");
+
+        gdb.args(["-nx", "-batch", "-ex", "break whole", "-ex", "run"])
+            .args(["-ex", "print half(3)"])
+            .arg(&exe);
+
+        let out = test_support::process::output_within(&mut gdb, LLDB_LIMIT)
+            .unwrap_or_else(|| panic!("gdb did not finish in {LLDB_LIMIT:?}"));
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+
+        assert!(text.contains("$1 = 1.5"), "{backend}:\n{text}");
+    }
+}

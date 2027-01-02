@@ -6,7 +6,7 @@ use crate::ir::Ty;
 use crate::sema::HashSet;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::options_access::Frame;
-use crate::sema::scope::{EntityKind, ScopeId, ScopeKind, UsingEntry};
+use crate::sema::scope::{EntityKind, ScopeId, ScopeKind};
 use crate::sema::typed::Unit;
 use crate::sema::unit_cache::BodySlot;
 use crate::sema::{
@@ -640,16 +640,9 @@ impl Compiler {
                 }
 
                 if param.using {
-                    let mut entry = UsingEntry::Place {
-                        ty: param.ty,
-                        entity: e,
-                    };
+                    let filter = param.using_filter.as_ref();
 
-                    if let Some(filter) = &param.using_filter {
-                        entry = self.filter_using_entry(scope, entry, filter, param.span)?;
-                    }
-
-                    self.push_using(scope, entry);
+                    self.use_parameter(&mut f, scope, (param.ty, addr), e, filter, param.span)?;
                 }
             }
         }
@@ -770,6 +763,7 @@ impl Compiler {
         }
 
         self.lifetime_finish_body(&mut f, id, &lit);
+        self.debug_context(&mut f, span);
         let outs: Vec<_> = f.return_outs.iter().flatten().copied().collect();
 
         self.check_temporaries(&f, &outs)?;

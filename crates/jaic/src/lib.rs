@@ -70,6 +70,7 @@ pub mod builtin_keys;
 pub mod c_runtime;
 #[cfg(any(windows, test))]
 pub(crate) mod console_text;
+pub mod debug_table;
 pub mod debugger;
 pub mod doc_inserts;
 pub use jaic_syntax::few;

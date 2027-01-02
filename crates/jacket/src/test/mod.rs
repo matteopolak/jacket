@@ -11,6 +11,7 @@ mod bench_stats;
 mod build;
 mod coverage;
 mod coverage_plan;
+mod debugged;
 mod deps;
 mod deps_store;
 mod diff;
@@ -42,6 +43,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::time::{Duration, Instant};
 
 use build::{Built, Toolchain};
+pub(crate) use debugged::DESCRIPTION;
 use options::{Target, TestOptions};
 use stages::{Chosen, Configured, Prepared, choose, configure, prepare};
 
@@ -440,6 +442,17 @@ fn run_once(
         Ok(prep) => prep,
         Err(code) => return code,
     };
+    let debugged = jacket_config::env::DEBUG_TEST_DIR.get().map(PathBuf::from);
+
+    if let Some(dir) = &debugged {
+        if let Some(refused) = debugged::refused(args, &prep) {
+            return fail(refused);
+        }
+
+        // Built where the debugger keeps it for as long as it is debugged.
+        prep.work.clone_from(dir);
+    }
+
     let chosen = match choose(args, &cfg, &mut prep, cwd, bench, only, watched) {
         Ok(chosen) => chosen,
         Err(code) => return code,
@@ -470,6 +483,19 @@ fn run_once(
         coverage,
         discovery_toolchain,
     } = chosen;
+
+    if let Some(dir) = &debugged {
+        return debugged::describe(
+            dir,
+            &selected,
+            &roots,
+            &built,
+            &root_flags,
+            &toolchain,
+            &settings,
+        );
+    }
+
     let list = args.list;
     let mut reporter = report::Reporter::new(
         args.format,

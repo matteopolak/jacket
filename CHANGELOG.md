@@ -14,6 +14,14 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 - `Extensions/Reflect`: describe a note as a struct and read notes into it, checked at compile time.
 
+- `Extensions/UI`: the text editor draws marks beside lines and reports clicks in the gutter.
+
+#### Tools and editors
+
+- `jacket debug` debugs a program from an editor, showing Jai values ([guide](docs/tools/debugging-programs.md)).
+- VS Code debugs Jai programs with F5, and one test from its lens or the test explorer.
+- The example editor has a debugger: breakpoints, stepping, variables and watches.
+
 #### Bindings
 
 - `Bindings_Generator` runs with the libclang of LLVM 18 and newer, such as Ubuntu 24.04's.
@@ -65,6 +73,8 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 ### Fixed
 
+#### Language and compiler
+
 - A failed CMake build of a recipe shows the compiler's errors, not only the end of its log.
 - Compile-time `pthread_tryjoin_np` no longer crashes the compiler.
 - The editor's compile-time `kill` and `waitpid` number signals as the program's system does.
@@ -86,8 +96,6 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - The sandbox's `nanosleep` refuses an invalid time, and very long sleeps no longer overflow.
 - The sandbox reads `clock_gettime`'s clock numbers as the program's system does, and refuses unknown ones.
 - The sandbox's `strerror` names a macOS program's errors by macOS numbers.
-#### Language and compiler
-
 - A metaprogram gets every `TYPECHECKED` message before the last `TYPECHECKED_ALL_WE_CAN`.
 - A macro used in a struct body can add members to the struct.
 - A macro can return another macro.
@@ -137,6 +145,9 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 
 #### Tools and editors
 
+- Debuggers show the context, scoped locals, macro parameters and members reached through `using`.
+- gdb passes `float32` arguments to Jai procedures correctly.
+- The compile-time debugger refuses `*p` in an expression and says to write `p.*`.
 - The language server no longer offers note readers from generic structs the program no longer makes.
 - Building jacket from source on Windows works with `just setup` and `just build`. (#130, @dillinger0x04)
 - `jailint` no longer reports a literal write after `#insert` or a macro changed the local.

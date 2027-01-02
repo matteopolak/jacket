@@ -192,6 +192,13 @@ pub trait Emit: crate::Code {
     fn jmp_r(&mut self, r: Gpr);
     fn jmp_m(&mut self, m: &Mem);
 
+    /// A call of code in this function, which returns to the next instruction.
+    fn call(&mut self, to: Label);
+
+    /// A jump to a symbol, which leaves the return address as it is; `kind` is as for
+    /// [`Emit::call_sym`].
+    fn jmp_sym(&mut self, sym: SymId, kind: RelocKind);
+
     /// A direct call; `kind` is `X64Pc32` or `X64Plt32`.
     fn call_sym(&mut self, sym: SymId, kind: RelocKind);
 

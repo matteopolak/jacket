@@ -150,6 +150,31 @@ fn normalize(text: &str) -> String {
     out
 }
 
+/// `text` with the members of the hidden `context` left out: they are the program's `Context`,
+/// which these formatters do not describe (crates/jaic-cli/tests/debug_info/context.rs reads them).
+fn fold_context(text: &str) -> String {
+    let mut out = String::new();
+    let mut folding = false;
+
+    for line in text.lines() {
+        if folding {
+            folding = line != "}";
+
+            continue;
+        }
+
+        folding = line == "(Context) context = {";
+        out.push_str(if folding {
+            "(Context) context = {...}"
+        } else {
+            line
+        });
+        out.push('\n');
+    }
+
+    out
+}
+
 /// Compare `actual` with the golden file `name` beside the fixture.
 fn check_golden(name: &str, backend: &str, actual: &str) {
     let path = fixture_dir().join(name);
@@ -296,10 +321,10 @@ fn lldb_formatters() {
             return;
         }
 
-        let shown = normalize(&without_objective_c_note(from_line(
+        let shown = fold_context(&normalize(&without_objective_c_note(from_line(
             &text,
             "(lldb) frame variable",
-        )));
+        ))));
 
         for local in &fixture.locals {
             assert!(

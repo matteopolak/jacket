@@ -500,6 +500,18 @@ impl Emit for Asm {
         self.buf.reloc(at, RelocKind::A64Call26, sym, 0);
     }
 
+    fn bl(&mut self, to: Label) {
+        self.branch(0x9400_0000, to, FixupKind::Imm26);
+    }
+
+    fn b_sym(&mut self, sym: SymId) {
+        let at = self.buf.pos();
+
+        self.word(0x1400_0000);
+        // Linkers treat a 26-bit branch alike with and without the link.
+        self.buf.reloc(at, RelocKind::A64Call26, sym, 0);
+    }
+
     fn ret(&mut self) {
         self.word(isa::RET);
     }

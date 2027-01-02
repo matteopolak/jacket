@@ -176,8 +176,10 @@ impl Func {
 
     /// Hashes everything of the function that its native code depends on, for a backend's
     /// function cache: the signature, the slots, the body ([`Func::hash_with_refs`], which
-    /// `number` is for), and the positions debug information is made from. The names and types of
-    /// variables are not hashed, and nor is anything that says where the function was numbered.
+    /// `number` is for), and the positions debug information is made from. The names, types and
+    /// files of variables are not hashed: a cache keeps where each variable lives, and the rest
+    /// is written from the function of this compile. Nor is anything that says where the
+    /// function was numbered.
     pub fn hash_code<H: std::hash::Hasher>(
         &self,
         state: &mut H,
@@ -204,7 +206,15 @@ impl Func {
             }
 
             for var in &debug.vars {
-                (var.addr, var.arg, var.scope, var.line, var.col).hash(state);
+                (
+                    var.addr,
+                    var.arg,
+                    var.indirect,
+                    var.scope,
+                    var.line,
+                    var.col,
+                )
+                    .hash(state);
             }
         }
     }

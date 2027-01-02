@@ -51,12 +51,14 @@ pub enum HitCondition {
 }
 
 impl HitCondition {
-    /// The condition a DAP `hitCondition` text means, if it is one.
-    pub fn parse(text: &str) -> Option<Self> {
+    /// The condition a DAP `hitCondition` text means.
+    ///
+    /// # Errors
+    /// The text is none of the accepted forms: the message for the breakpoint, which lists them.
+    pub fn parse(text: &str) -> Result<Self, String> {
         let text = text.trim();
         let number = |rest: &str| rest.trim().parse::<u64>().ok();
-
-        if let Some(rest) = text.strip_prefix(">=") {
+        let read = if let Some(rest) = text.strip_prefix(">=") {
             number(rest).map(Self::AtLeast)
         } else if let Some(rest) = text.strip_prefix("==") {
             number(rest).map(Self::Eq)
@@ -66,7 +68,14 @@ impl HitCondition {
             number(rest).filter(|n| *n > 0).map(Self::Every)
         } else {
             number(text).map(Self::Eq)
-        }
+        };
+
+        read.ok_or_else(|| {
+            format!(
+                "`{text}` is not a hit count: write `3`, `== 3`, `>= 3`, `> 3` or `% 3`, with \
+                 a number above 0 after `%`"
+            )
+        })
     }
 
     /// Whether the `count`th hit stops.
@@ -588,9 +597,65 @@ pub fn attached() -> Option<&'static Arc<Hub>> {
     HUB.get()
 }
 
+/// `message` with each `{expression}` replaced by what `value` makes of it, or by why it has no
+/// value. `\{` and `\}` are braces.
+pub fn interpolate(message: &str, mut value: impl FnMut(&str) -> Result<String, String>) -> String {
+    let mut out = String::new();
+    let mut rest = message.chars();
+
+    while let Some(c) = rest.next() {
+        match c {
+            '\\' if rest.as_str().starts_with(['{', '}']) => out.extend(rest.next()),
+            '{' => {
+                let text = rest.as_str();
+                let mut open = 1;
+                let end = text.find(|c| {
+                    open += i32::from(c == '{') - i32::from(c == '}');
+                    open == 0
+                });
+                let Some(end) = end else {
+                    out.push('{');
+                    continue;
+                };
+
+                match value(&text[..end]) {
+                    Ok(value) => out.push_str(&value),
+                    Err(why) => {
+                        out.push('{');
+                        out.push_str(&why);
+                        out.push('}');
+                    }
+                }
+
+                rest = text[end + 1..].chars();
+            }
+            c => out.push(c),
+        }
+    }
+
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_log_message_is_text_with_expressions_in_braces() {
+        let value = |text: &str| match text {
+            "n" => Ok("7".to_string()),
+            other => Err(format!("no `{other}`")),
+        };
+
+        for (message, said) in [
+            ("at {n}, {n}", "at 7, 7"),
+            ("\\{n\\} is {n}", "{n} is 7"),
+            ("{m} and {", "{no `m`} and {"),
+            ("a\\b", "a\\b"),
+        ] {
+            assert_eq!(interpolate(message, value), said, "{message}");
+        }
+    }
 
     #[test]
     fn the_compile_waits_for_configuration_and_ends_when_the_client_leaves() {
@@ -614,12 +679,12 @@ mod tests {
 
     #[test]
     fn hit_conditions_read_like_the_editor_writes_them() {
-        assert_eq!(HitCondition::parse("3"), Some(HitCondition::Eq(3)));
-        assert_eq!(HitCondition::parse(">= 3"), Some(HitCondition::AtLeast(3)));
-        assert_eq!(HitCondition::parse("> 3"), Some(HitCondition::After(3)));
-        assert_eq!(HitCondition::parse("% 4"), Some(HitCondition::Every(4)));
-        assert_eq!(HitCondition::parse("% 0"), None);
-        assert_eq!(HitCondition::parse("often"), None);
+        assert_eq!(HitCondition::parse("3"), Ok(HitCondition::Eq(3)));
+        assert_eq!(HitCondition::parse(">= 3"), Ok(HitCondition::AtLeast(3)));
+        assert_eq!(HitCondition::parse("> 3"), Ok(HitCondition::After(3)));
+        assert_eq!(HitCondition::parse("% 4"), Ok(HitCondition::Every(4)));
+        assert!(HitCondition::parse("% 0").is_err());
+        assert!(HitCondition::parse("often").is_err());
         assert!(HitCondition::Every(4).accepts(8));
         assert!(!HitCondition::Every(4).accepts(9));
         assert!(HitCondition::After(3).accepts(4) && !HitCondition::After(3).accepts(3));

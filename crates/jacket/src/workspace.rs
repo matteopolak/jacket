@@ -6,8 +6,8 @@ use std::process::ExitCode;
 use jacket_config::Disk;
 
 /// The commands that run in a project and so take `-p/--package`.
-const PACKAGE_COMMANDS: [&str; 9] = [
-    "build", "check", "run", "watch", "lint", "fmt", "test", "bench", "doc",
+const PACKAGE_COMMANDS: [&str; 10] = [
+    "build", "check", "run", "debug", "watch", "lint", "fmt", "test", "bench", "doc",
 ];
 
 /// The compiler's own flags that start with `-p`, which are not `-pNAME`.

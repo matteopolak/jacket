@@ -677,6 +677,25 @@ impl Emit for Asm {
         self.buf.put_u32(0);
     }
 
+    fn call(&mut self, to: Label) {
+        self.buf.put_u8(isa::CALL_REL.op);
+
+        let at = self.buf.pos();
+
+        self.buf.fixup(at, to, FixupKind::Rel32);
+        self.buf.put_u32(0);
+    }
+
+    fn jmp_sym(&mut self, sym: SymId, kind: RelocKind) {
+        debug_assert!(matches!(kind, RelocKind::X64Pc32 | RelocKind::X64Plt32));
+        self.buf.put_u8(isa::JMP_REL.op);
+
+        let at = self.buf.pos();
+
+        self.buf.reloc(at, kind, sym, -4);
+        self.buf.put_u32(0);
+    }
+
     fn jmp_r(&mut self, r: Gpr) {
         self.group_rm(isa::JMP_RM, Rm::Reg(r.0));
     }

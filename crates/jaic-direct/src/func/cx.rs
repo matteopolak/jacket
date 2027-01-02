@@ -149,6 +149,12 @@ impl<'f, A: Allocator<'f>> FuncCx<'f, A> {
         self.lines.push((code_pos, n));
     }
 
+    /// The code from `code_pos` on belongs to marker `n` again: code emitted apart from the
+    /// instruction it belongs to.
+    pub fn mark_line_again(&mut self, code_pos: u32, n: u32) {
+        self.lines.push((code_pos, n));
+    }
+
     /// `v` in a register of its class. It stays there until `end_inst`.
     pub fn use_reg(&mut self, m: &mut impl Moves, v: Val) -> PReg {
         let ty = self.ty(v);

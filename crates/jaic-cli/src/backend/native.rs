@@ -662,6 +662,21 @@ impl NativeBackend {
     }
 }
 
+/// Writes the type information of the executable `output` for a debugger, when `JAIC_DEBUG_TYPES`
+/// asks for it.
+fn write_debug_types(
+    program: &jaic::ir::Program,
+    settings: &BuildSettings,
+    output: &Path,
+) -> Result<(), String> {
+    match jacket_config::env::DEBUG_TYPES.non_empty() {
+        Some(folder) if settings.output_type == OutputType::Executable => {
+            jaic::debug_table::Table::write(program, output, Path::new(&folder))
+        }
+        _ => Ok(()),
+    }
+}
+
 impl OutputBackend for NativeBackend {
     fn capabilities(&self, settings: &BuildSettings) -> jaic::ir::Capabilities {
         let unoptimized = !settings.is_optimized();
@@ -850,6 +865,7 @@ impl OutputBackend for NativeBackend {
             .and_then(|()| staged.publish());
         let output = final_output;
         let linked = linked.and_then(|()| jaic::build::report_executable(settings, output));
+        let linked = linked.and_then(|()| write_debug_types(program, settings, output));
 
         if linked.is_ok() {
             jaic::progress::note("output", &crate::parse::shown(output));
@@ -908,6 +924,7 @@ impl OutputBackend for NativeBackend {
         )?;
 
         jaic::build::report_executable(settings, &prepared.output)?;
+        write_debug_types(program, settings, &prepared.output)?;
         Ok(jaic::build::LinkObjects {
             objects: objects.iter().map(|o| o.display().to_string()).collect(),
             system_libraries: inputs.system_libraries,

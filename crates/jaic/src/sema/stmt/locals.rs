@@ -1,6 +1,7 @@
 //! Local declarations and `using` statements.
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::ir;
 use crate::sema::TypeState;
 use crate::sema::Value;
 use crate::sema::block_names::DeclaredBy;
@@ -9,7 +10,7 @@ use crate::sema::exported_variables::{is_exported_procedure, reject_export};
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
 use crate::sema::{
-    Arc, Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, ast, err,
+    Arc, Compiler, Diagnostic, EntityId, ProcId, Result, ScopeId, Span, Sym, TypeId, ast, err,
 };
 use crate::types::TypeKind;
 
@@ -334,9 +335,38 @@ impl Compiler {
                 )?;
 
                 self.push_variable_using(target, entry, name.span)?;
+                self.debug_lends(
+                    f,
+                    addr,
+                    decl.using_filter().unwrap_or(&ast::UsingFilter::None),
+                );
             }
         }
 
+        Ok(())
+    }
+
+    /// `using` on the parameter `entity`, whose value is at `addr`.
+    pub(in crate::sema) fn use_parameter(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        (ty, addr): (TypeId, ir::Val),
+        entity: EntityId,
+        filter: Option<&ast::UsingFilter>,
+        span: Span,
+    ) -> Result<()> {
+        let mut entry = UsingEntry::Place {
+            ty,
+            entity,
+        };
+
+        if let Some(filter) = filter {
+            entry = self.filter_using_entry(scope, entry, filter, span)?;
+        }
+
+        self.push_using(scope, entry);
+        self.debug_lends(f, addr, filter.unwrap_or(&ast::UsingFilter::None));
         Ok(())
     }
 
@@ -646,7 +676,9 @@ impl Compiler {
             if let Some(&id) = ids.first() {
                 match self.entity(id).kind.clone() {
                     EntityKind::Local {
-                        ty, ..
+                        ty,
+                        addr,
+                        ..
                     } => {
                         self.ty.check_using_target(ty, value.span)?;
                         let entry = self.filter_using_entry(
@@ -660,6 +692,7 @@ impl Compiler {
                         )?;
 
                         self.push_variable_using(scope, entry, value.span)?;
+                        self.debug_lends(f, addr, filter);
                         self.ide_note_entity_use(value.span, id, ty);
 
                         return Ok(());

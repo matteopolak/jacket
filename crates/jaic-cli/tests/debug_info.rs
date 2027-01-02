@@ -8,6 +8,21 @@ use test_support::TempDir;
 use test_support::jaic;
 use test_support::toolchain;
 
+#[cfg(target_os = "linux")]
+#[path = "debug_info/checks.rs"]
+mod checks;
+#[cfg(target_os = "linux")]
+#[path = "debug_info/context.rs"]
+mod context;
+#[cfg(target_os = "linux")]
+#[path = "debug_info/entry.rs"]
+mod entry;
+#[cfg(not(windows))]
+#[path = "debug_info/files.rs"]
+mod files;
+#[cfg(target_os = "linux")]
+#[path = "debug_info/locals.rs"]
+mod locals;
 #[cfg(not(windows))]
 #[path = "debug_info/results.rs"]
 mod results;

@@ -342,6 +342,18 @@ def build():
         r.add("jmp", [f"fwd:{n}"], ["\tjmp\t.L0_0"] + padding(n) + [".L0_0:"], obj=True)
         r.add("jmp", [f"back:{n}"], [".L0_0:"] + padding(n) + ["\tjmp\t.L0_0"], obj=True)
 
+    r = method("call")
+    for n in distances:
+        r.add("call", [f"fwd:{n}"], ["\tcall\t.L0_0"] + padding(n) + [".L0_0:"], obj=True)
+        r.add("call", [f"back:{n}"], [".L0_0:"] + padding(n) + ["\tcall\t.L0_0"], obj=True)
+
+    r = method("jmp_sym")
+    # llvm-mc takes the one-byte form for a symbol unless told not to; the encoder always writes
+    # the four-byte one.
+    for n in (0, 1, 2, 3, 7, 100, 4000, 65536, 99, 12):
+        r.add("jmp_sym", [f"s{n}", "X64Pc32"], f"{{disp32}} jmp\tsym{n}")
+        r.add("jmp_sym", [f"s{n}", "X64Plt32"], f"{{disp32}} jmp\tsym{n}@PLT")
+
     r = method("jcc")
     for k, cond in enumerate(CONDS):
         n = distances[k % len(distances)]
@@ -752,7 +764,7 @@ def render():
                 data, relocs = encode_object(asm), []
             else:
                 data, relocs = next(encoded)
-            text = "\\n".join(line.lstrip("\t") for line in asm)
+            text = "\\n".join(line.lstrip("\t").removeprefix("{disp32} ") for line in asm)
             out.append(f"{call} = {data} | {text} | {','.join(relocs)}")
     return "\n".join(out) + "\n"
 

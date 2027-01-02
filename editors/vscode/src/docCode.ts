@@ -69,8 +69,15 @@ function commentBody(text: string, inBlock: boolean): number | undefined {
 /** The depth of nested `/* *\/` comments after `text`. Jai block comments nest. */
 function blockDepth(text: string, depth: number): number {
   let d = depth;
+  let string = false;
   for (let i = 0; i < text.length - 1; i++) {
     const pair = text[i] + text[i + 1];
+    // Outside a comment, a `/*` in a string is only text.
+    if (d === 0 && (string || text[i] === '"')) {
+      if (string && text[i] === "\\") i++;
+      else if (text[i] === '"') string = !string;
+      continue;
+    }
     if (d === 0 && pair === "//") break;
     if (pair === "/*") {
       d++;

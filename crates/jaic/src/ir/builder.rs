@@ -916,6 +916,11 @@ impl Builder {
         }
     }
 
+    /// The file, line, column and scope of the last `loc` marker.
+    pub fn last_loc(&self) -> Option<(u32, u32, u32, u32)> {
+        self.last_loc
+    }
+
     /// Repeat the last `loc` marker in the current block: a block placed out of line (a failed
     /// check's) still reports the statement that branched to it.
     pub fn repeat_loc(&mut self) {

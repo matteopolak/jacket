@@ -1,13 +1,16 @@
-// "Jai" debug configurations: build the file with `jaic -O0` (DWARF is on by default) and hand the
-// executable to CodeLLDB (`vadimcn.vscode-lldb`), which reads jaic's debug info.
+// "Jai" debug configurations. On Linux and macOS a program is debugged by `jacket debug`, which
+// builds it and speaks the Debug Adapter Protocol (see `nativeDebug.ts`). On Windows, and for a
+// configuration naming `program`, the file is built with `jaic -O0` (debug information is on by
+// default) and the executable handed to CodeLLDB (`vadimcn.vscode-lldb`).
 import { runBuild } from "./buildRun";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { setting } from "./settings";
-import { buildArguments, jacketBuildArguments, programPath, reportedProgram } from "./debugBuild";
+import { buildArguments, jacketBuildArguments, programPath, reportedProgram, splitArguments } from "./debugBuild";
 import { adapterCommand, completeConfiguration, followOn, type CompileTimeConfiguration } from "./compileTimeDebug";
+import { jacketDebug, jacketDebugArguments, optimizedWarning, projectConfiguration, type NativeConfiguration } from "./nativeDebug";
 
 export const LLDB_EXTENSION = "vadimcn.vscode-lldb";
 
@@ -23,21 +26,43 @@ export interface DebugHost {
   jacket(): { path: string; env: Record<string, string> } | undefined;
 }
 
-/** Resolves `{ "type": "jai", "request": "launch", "file": "${file}" }` to a CodeLLDB configuration. */
-export class JaiDebugProvider implements vscode.DebugConfigurationProvider {
+/** Resolves `{ "type": "jai", "request": "launch" }`: for `jacket debug` as it is, else to a CodeLLDB configuration. */
+export class JaiDebugProvider implements vscode.DebugConfigurationProvider, vscode.DebugAdapterDescriptorFactory {
   constructor(private readonly host: DebugHost) {}
 
   /** Completes the empty configuration VS Code passes when there is no launch.json. */
-  resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
-    return completeConfiguration(config, "jai", vscode.window.activeTextEditor?.document.fileName, fs.existsSync);
+  resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
+    const document = vscode.window.activeTextEditor?.document;
+    const open = document?.fileName;
+    if (config.type === undefined) {
+      const project = projectConfiguration(open, folder?.uri.fsPath, process.platform, fs.existsSync, document?.getText());
+      if (project) return { ...config, ...project };
+    }
+    // A test's configuration is complete: it debugs no file.
+    if ((config as NativeConfiguration).testSelection !== undefined) return config;
+    return completeConfiguration(config, "jai", open, fs.existsSync);
   }
 
-  /** Builds the program once `${file}` and the other variables are substituted. */
+  createDebugAdapterDescriptor(session: vscode.DebugSession): vscode.DebugAdapterDescriptor {
+    const debug = jacketDebug(session.configuration as NativeConfiguration, process.platform, fs.existsSync);
+    const jacket = debug && this.host.jacket();
+    // The host has already told the user that jacket is missing and which setting names it.
+    if (!debug || !jacket) throw new Error("the jacket tool was not found: set jacket.jacket.path, or put it on PATH");
+    const settingName = debug.testSelection === undefined ? "run.arguments" : "tests.arguments";
+    const extra = setting<string[]>(settingName, [], session.workspaceFolder?.uri);
+    const warning = optimizedWarning(extra, settingName);
+    if (warning) void vscode.window.showWarningMessage(warning);
+    return new vscode.DebugAdapterExecutable(jacket.path, jacketDebugArguments(debug, extra), { cwd: debug.projectRoot, env: { ...process.env, ...jacket.env } as Record<string, string> });
+  }
+
+  /** Builds the program for CodeLLDB, once `${file}` and the other variables are substituted. */
   async resolveDebugConfigurationWithSubstitutedVariables(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): Promise<vscode.DebugConfiguration | undefined> {
     if (!vscode.workspace.isTrusted) {
       void vscode.window.showWarningMessage("Jacket: trust this workspace to debug: building runs its compile-time code.");
       return undefined;
     }
+    // `jacket debug` builds the project itself when the session starts.
+    if (jacketDebug(config as NativeConfiguration, process.platform, fs.existsSync)) return config;
     if (!vscode.extensions.getExtension(LLDB_EXTENSION)) {
       void vscode.window
         .showErrorMessage(`Jacket: debugging needs the CodeLLDB extension (${LLDB_EXTENSION}). Install it, then start again.`, "Install CodeLLDB")
@@ -51,7 +76,7 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider {
       void vscode.window.showWarningMessage('Jacket: name the file to debug: set "file" in the launch configuration, or open a .jai file.');
       return undefined;
     }
-    const extra = setting<string[]>("run.arguments", [], folder?.uri);
+    const extra = splitArguments(setting<string[]>("run.arguments", [], folder?.uri));
     // A project entry or a build script is built by `jacket`, which reports the executable it wrote:
     // a build script may name it anything.
     const viaJacket = config.via === "project" || config.via === "script";
@@ -63,32 +88,33 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider {
     if (viaJacket) {
       const jacket = this.host.jacket();
       if (!jacket) return undefined;
-      const built = await buildReporting(jacket.path, jacketBuildArguments(target, extra), jacket.env, buildCwd);
+      const built = await buildReporting(jacket.path, jacketBuildArguments(target, extra.build), jacket.env, buildCwd, config.bin);
       failure = built.failure;
       program = program ?? built.program;
     } else {
       const compiler = this.host.compiler();
       if (!compiler) return undefined;
       program = program ?? programPath(file, process.platform);
-      failure = await runBuild(compiler.path, buildArguments(file, program, extra), compiler.env, buildCwd);
+      failure = await runBuild(compiler.path, buildArguments(file, program, extra.build), compiler.env, buildCwd);
     }
     if (failure || !program) {
       void vscode.window.showErrorMessage(`Jacket: the build failed.\n${failure ?? "it wrote no executable"}`, { modal: true });
       return undefined;
     }
-    return lldbConfiguration(config.name ?? `Debug ${path.basename(file)}`, program, config.args ?? [], cwd);
+    return lldbConfiguration(config.name ?? `Debug ${path.basename(file)}`, program, config.args ?? extra.program, cwd);
   }
 }
 
 /** Runs a build that reports its executable through `JAIC_REPORT_EXE`: the executable, or the output of the failed build. */
-async function buildReporting(tool: string, args: string[], env: Record<string, string>, cwd: string): Promise<{ program?: string; failure?: string }> {
+async function buildReporting(tool: string, args: string[], env: Record<string, string>, cwd: string, bin?: string): Promise<{ program?: string; failure?: string }> {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "jacket-debug-"));
   const report = path.join(folder, "executable");
   try {
     const failure = await runBuild(tool, args, { ...env, JAIC_REPORT_EXE: report }, cwd);
     if (failure) return { failure };
-    const program = reportedProgram(fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "");
-    return program ? { program } : { failure: "the build reported no executable; a build script may have turned the output off" };
+    const program = reportedProgram(fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "", bin);
+    if (program) return { program };
+    return { failure: bin === undefined ? "the build reported no executable; a build script may have turned the output off" : `the build wrote no program named ${bin}` };
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }

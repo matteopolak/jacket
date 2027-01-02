@@ -6,9 +6,11 @@
 //! the program made up instead of faulting.
 use super::Interp;
 use super::debug::Handle;
-use super::inspect::{self, Child, Memory, Place, ProgramTypes, Scalar, Shape, Types};
+use super::expression::{self, Value};
+use super::inspect::{self, Child, Memory, Place, ProgramTypes, Scalar, Types};
+use super::visibility;
 use crate::debugger::{ScopeInfo, VariableInfo};
-use crate::ir::{FuncId, Inst, Program};
+use crate::ir::{Func, FuncId, Inst, Program, Val};
 use crate::program_memory::HostAddr;
 
 /// Reads program memory through an interpreter's checked reads.
@@ -54,90 +56,11 @@ impl FuncLayout {
             return std::sync::Arc::clone(known);
         }
 
-        let scope = self
-            .locs
-            .iter()
-            .filter(|&&(file, line, ..)| (file, line) == (loc.0, loc.1))
-            .fold(
-                None,
-                |best: Option<(u32, u32)>, &(_, _, col, scope)| match best {
-                    Some((c, _)) if c == loc.2 && col != loc.2 => best,
-                    _ => Some((col, scope)),
-                },
-            )
-            .map_or(0, |(_, scope)| scope);
-        // The scope and its enclosing ones, innermost first.
-        let mut chain = vec![scope];
-
-        while let Some(&last) = chain.last() {
-            let parent = debug.scopes.get(last as usize).map_or(0, |s| s.parent);
-
-            if parent == last || chain.len() > debug.scopes.len() {
-                break;
-            }
-
-            chain.push(parent);
-        }
-
-        let mut visible: Vec<(usize, usize)> = debug
-            .vars
-            .iter()
-            .enumerate()
-            .filter_map(|(at, v)| {
-                let rank = chain.iter().position(|&s| s == v.scope)?;
-                let declared = v.arg > 0 || (v.line, v.col) <= (loc.1, loc.2);
-
-                declared.then_some((rank, at))
-            })
-            .collect();
-
-        // Innermost scope first, then the latest declaration.
-        visible.sort_by_key(|&(rank, at)| {
-            (
-                rank,
-                std::cmp::Reverse((debug.vars[at].line, debug.vars[at].col)),
-            )
-        });
-
-        let mut names: Vec<&str> = Vec::new();
-        let mut shown: Vec<usize> = Vec::new();
-
-        for (_, at) in visible {
-            let name = debug.vars[at].name.as_str();
-
-            if !names.contains(&name) {
-                names.push(name);
-                shown.push(at);
-            }
-        }
-
-        shown.sort_by_key(|&at| {
-            let v = &debug.vars[at];
-
-            (
-                v.arg == 0,
-                if v.arg > 0 {
-                    v.arg
-                } else {
-                    0
-                },
-                v.line,
-                v.col,
-            )
-        });
-
-        let shown: std::sync::Arc<[usize]> = shown.into();
+        let shown: std::sync::Arc<[usize]> = visibility::shown_at(debug, &self.locs, loc).into();
 
         memo.insert(loc, std::sync::Arc::clone(&shown));
         shown
     }
-}
-
-/// What an expression came to.
-#[derive(Clone, Debug)]
-enum Value {
-    Place(Place),
-    Scalar(Scalar),
 }
 
 impl Interp {
@@ -188,25 +111,40 @@ impl Interp {
     /// The variables visible at frame `i`'s statement, parameters first, each with where it
     /// lives. A name declared in an inner scope hides an outer one.
     pub(super) fn frame_locals(&self, program: &Program, i: usize) -> Vec<(String, Place)> {
-        self.locals_named(program, i, None)
-    }
-
-    /// Where the variable `name` of frame `i` is, if the frame sees one.
-    fn frame_local(&self, program: &Program, i: usize, name: &str) -> Option<Place> {
-        self.locals_named(program, i, Some(name))
+        self.locals_named(program, i, |_| true)
             .into_iter()
-            .next()
-            .map(|(_, place)| place)
+            .map(|(name, place, _)| (name, place))
+            .collect()
     }
 
-    /// `frame_locals`, only the variables called `only` when given: a condition that is
-    /// asked at every pass of a hot line reads the names it mentions.
+    /// Where `name` is for a statement of frame `i`: a variable it sees, or a member of one a
+    /// `using` takes the members of.
+    fn frame_local(&self, program: &Program, i: usize, name: &str) -> Option<Place> {
+        let own = self.locals_named(program, i, |v| v.name == name);
+
+        if let Some((_, place, _)) = own.into_iter().next() {
+            return Some(place);
+        }
+
+        let lenders = self.locals_named(program, i, |v| v.lends);
+        let reader = Reader(self);
+
+        expression::lent(
+            &self.types(program, &reader),
+            &reader,
+            lenders.into_iter().map(|(_, place, _)| place),
+            name,
+        )
+    }
+
+    /// `frame_locals`, only the variables `wanted` takes: a condition that is asked at every
+    /// pass of a hot line reads the names it mentions.
     fn locals_named(
         &self,
         program: &Program,
         i: usize,
-        only: Option<&str>,
-    ) -> Vec<(String, Place)> {
+        wanted: impl Fn(&crate::ir::DebugVar) -> bool,
+    ) -> Vec<(String, Place, bool)> {
         let Some(&(id, _)) = self.calls.get(i) else {
             return Vec::new();
         };
@@ -226,10 +164,10 @@ impl Interp {
         shown
             .iter()
             .map(|&at| &debug.vars[at])
-            .filter(|v| only.is_none_or(|name| v.name == name))
+            .filter(|v| wanted(v))
             .filter_map(|var| {
                 self.var_place(program, id, base, var, &layout)
-                    .map(|place| (var.name.clone(), place))
+                    .map(|place| (var.name.clone(), place, var.lends))
             })
             .collect()
     }
@@ -251,26 +189,27 @@ impl Interp {
             .iter()
             .find_map(|&(reg, slot)| (reg == var.addr).then_some(slot));
 
-        match slot {
-            Some(slot) => {
-                let off = *frame.offsets.get(slot.0 as usize)?;
+        // An aggregate parameter arrives by pointer, which the register holds.
+        let Some(slot) = slot else {
+            let param = param_behind(func, var.addr)?;
+            let regs = self.memory().registers(frame.regs(base));
 
-                Some(Place {
-                    addr: self.program_addr(base + off),
-                    ty,
-                })
-            }
-            // An aggregate parameter arrives by pointer, which the register holds.
-            None if (var.addr.0 as usize) < func.sig.params.len() => {
-                let regs = self.memory().registers(frame.regs(base));
+            return Some(Place {
+                addr: regs.get(param.0),
+                ty,
+            });
+        };
+        let off = *frame.offsets.get(slot.0 as usize)?;
+        let mut addr = self.program_addr(base + off);
 
-                Some(Place {
-                    addr: regs.get(var.addr.0),
-                    ty,
-                })
-            }
-            None => None,
+        if var.indirect {
+            addr = self.read_ptr(addr)?;
         }
+
+        Some(Place {
+            addr,
+            ty,
+        })
     }
 
     fn types<'a>(
@@ -362,6 +301,24 @@ impl Interp {
         }
     }
 
+    /// What a log point says for `expression`, read in the innermost frame.
+    pub(super) fn debug_said(&self, program: &Program, expression: &str) -> Result<String, String> {
+        let frame = self.calls.len().saturating_sub(1);
+        let local = |name: &str| self.frame_local(program, frame, name);
+        let reader = Reader(self);
+        let types = self.types(program, &reader);
+
+        Ok(
+            match expression::evaluate(&types, &reader, &local, expression)? {
+                Value::Place(place) => inspect::summary(&types, &reader, place),
+                Value::Pointer {
+                    addr, ..
+                } => expression::scalar_text(&Scalar::Pointer(addr)),
+                Value::Scalar(scalar) => expression::scalar_text(&scalar),
+            },
+        )
+    }
+
     /// The value of the path `expression` in frame `frame`.
     pub(super) fn debug_evaluate(
         &mut self,
@@ -379,32 +336,23 @@ impl Interp {
         let value = {
             let reader = Reader(self);
             let types = self.types(program, &reader);
-            let mut parser = Parser {
-                text: expression,
-                at: 0,
-                local: &local,
-                types: &types,
-                memory: &reader,
-            };
-            let value = parser.expression()?;
 
-            parser.skip();
-
-            if parser.at < expression.len() {
-                return Err(format!(
-                    "cannot read `{}` in the expression",
-                    &expression[parser.at..]
-                ));
-            }
-
-            value
+            expression::evaluate(&types, &reader, &local, expression)?
         };
 
         match value {
             Value::Place(place) => Ok(self.variable_of(program, expression, place)),
+            Value::Pointer {
+                addr, ..
+            } => Ok(VariableInfo {
+                name: expression.to_string(),
+                value: expression::scalar_text(&Scalar::Pointer(addr)),
+                type_name: "*void".into(),
+                ..VariableInfo::default()
+            }),
             Value::Scalar(scalar) => Ok(VariableInfo {
                 name: expression.to_string(),
-                value: scalar_text(&scalar),
+                value: expression::scalar_text(&scalar),
                 type_name: match scalar {
                     Scalar::Bool(_) => "bool",
                     Scalar::Int(_) => "s64",
@@ -429,419 +377,30 @@ impl Interp {
         let local = |name: &str| self.frame_local(program, frame, name);
         let reader = Reader(self);
         let types = self.types(program, &reader);
-        let mut parser = Parser {
-            text,
-            at: 0,
-            local: &local,
-            types: &types,
-            memory: &reader,
-        };
-        let value = parser.expression()?;
 
-        parser.skip();
-
-        if parser.at < text.len() {
-            return Err(format!("cannot read `{}`", &text[parser.at..]));
-        }
-
-        match parser.scalar_of(&value)? {
-            Scalar::Bool(b) => Ok(b),
-            Scalar::Int(n) => Ok(n != 0),
-            Scalar::Pointer(p) => Ok(p != 0),
-            Scalar::Float(f) => Ok(f != 0.0),
-            Scalar::Text(t) => Ok(!t.is_empty()),
-        }
+        expression::holds(&types, &reader, &local, text)
     }
 }
 
-fn scalar_text(scalar: &Scalar) -> String {
-    match scalar {
-        Scalar::Int(n) => n.to_string(),
-        Scalar::Float(f) => f.to_string(),
-        Scalar::Bool(b) => b.to_string(),
-        Scalar::Text(t) => format!("{t:?}"),
-        Scalar::Pointer(0) => "null".into(),
-        Scalar::Pointer(p) => format!("{p:#x}"),
-    }
-}
+/// The parameter that holds the address `addr` of a variable with no slot: `addr` itself, or
+/// what a parameter read in place was turned into (`Builder::param_copy`).
+fn param_behind(func: &Func, addr: Val) -> Option<Val> {
+    let is_param = |v: Val| (v.0 as usize) < func.sig.params.len();
 
-/// A reader of path expressions: names, `.member`, `[index]`, `*p`, `p.*`, literals, the
-/// comparisons and `&&`, `||`, `!`. It never calls code.
-struct Parser<'a, M: Memory> {
-    text: &'a str,
-    at: usize,
-    local: &'a dyn Fn(&str) -> Option<Place>,
-    types: &'a ProgramTypes<'a, M>,
-    memory: &'a M,
-}
-
-impl<M: Memory> Parser<'_, M> {
-    fn skip(&mut self) {
-        while self.text[self.at..].starts_with(char::is_whitespace) {
-            self.at += 1;
-        }
+    if is_param(addr) {
+        return Some(addr);
     }
 
-    fn eat(&mut self, token: &str) -> bool {
-        self.skip();
-
-        if self.text[self.at..].starts_with(token) {
-            self.at += token.len();
-
-            true
-        } else {
-            false
-        }
-    }
-
-    fn peek_is(&mut self, token: &str) -> bool {
-        self.skip();
-        self.text[self.at..].starts_with(token)
-    }
-
-    fn scalar_of(&self, value: &Value) -> Result<Scalar, String> {
-        match value {
-            Value::Scalar(s) => Ok(s.clone()),
-            Value::Place(place) => {
-                inspect::scalar(self.types, self.memory, *place).ok_or_else(|| {
-                    format!(
-                        "`{}` is not a number, a bool or text",
-                        self.types.name(place.ty)
-                    )
-                })
-            }
-        }
-    }
-
-    fn truthy(&self, value: &Value) -> Result<bool, String> {
-        Ok(match self.scalar_of(value)? {
-            Scalar::Bool(b) => b,
-            Scalar::Int(n) => n != 0,
-            Scalar::Pointer(p) => p != 0,
-            Scalar::Float(f) => f != 0.0,
-            Scalar::Text(t) => !t.is_empty(),
+    func.blocks
+        .first()?
+        .insts
+        .iter()
+        .find_map(|inst| match *inst {
+            Inst::PtrAdd {
+                dst,
+                base,
+                ..
+            } if dst == addr && is_param(base) => Some(base),
+            _ => None,
         })
-    }
-
-    fn expression(&mut self) -> Result<Value, String> {
-        let mut left = self.conjunction()?;
-
-        while self.eat("||") {
-            let right = self.conjunction()?;
-
-            left = Value::Scalar(Scalar::Bool(self.truthy(&left)? || self.truthy(&right)?));
-        }
-
-        Ok(left)
-    }
-
-    fn conjunction(&mut self) -> Result<Value, String> {
-        let mut left = self.comparison()?;
-
-        while self.eat("&&") {
-            let right = self.comparison()?;
-
-            left = Value::Scalar(Scalar::Bool(self.truthy(&left)? && self.truthy(&right)?));
-        }
-
-        Ok(left)
-    }
-
-    fn comparison(&mut self) -> Result<Value, String> {
-        let left = self.unary()?;
-
-        for op in ["==", "!=", "<=", ">=", "<", ">"] {
-            if self.peek_is(op)
-                && !(op == "<" && self.peek_is("<="))
-                && !(op == ">" && self.peek_is(">="))
-            {
-                self.eat(op);
-
-                let right = self.unary()?;
-                let (a, b) = (self.scalar_of(&left)?, self.scalar_of(&right)?);
-                let order = match (&a, &b) {
-                    (Scalar::Text(x), Scalar::Text(y)) => x.partial_cmp(y),
-                    (Scalar::Float(x), Scalar::Float(y)) => x.partial_cmp(y),
-                    (Scalar::Float(x), Scalar::Int(y)) => x.partial_cmp(&(*y as f64)),
-                    (Scalar::Int(x), Scalar::Float(y)) => (*x as f64).partial_cmp(y),
-                    (Scalar::Bool(x), Scalar::Bool(y)) => x.partial_cmp(y),
-                    (Scalar::Pointer(x), Scalar::Pointer(y)) => x.partial_cmp(y),
-                    (Scalar::Pointer(x), Scalar::Int(y)) => i128::from(*x).partial_cmp(y),
-                    (Scalar::Int(x), Scalar::Pointer(y)) => x.partial_cmp(&i128::from(*y)),
-                    (Scalar::Int(x), Scalar::Int(y)) => x.partial_cmp(y),
-                    _ => return Err("cannot compare a number with text".into()),
-                };
-                let holds = order.is_some_and(|o| match op {
-                    "==" => o.is_eq(),
-                    "!=" => o.is_ne(),
-                    "<=" => o.is_le(),
-                    ">=" => o.is_ge(),
-                    "<" => o.is_lt(),
-                    _ => o.is_gt(),
-                });
-
-                return Ok(Value::Scalar(Scalar::Bool(holds)));
-            }
-        }
-
-        Ok(left)
-    }
-
-    fn unary(&mut self) -> Result<Value, String> {
-        if self.peek_is("!") && !self.peek_is("!=") {
-            self.eat("!");
-
-            let value = self.unary()?;
-
-            return Ok(Value::Scalar(Scalar::Bool(!self.truthy(&value)?)));
-        }
-
-        if self.eat("-") {
-            let operand = self.unary()?;
-
-            return match self.scalar_of(&operand)? {
-                Scalar::Int(n) => Ok(Value::Scalar(Scalar::Int(-n))),
-                Scalar::Float(f) => Ok(Value::Scalar(Scalar::Float(-f))),
-                _ => Err("only a number can be negated".into()),
-            };
-        }
-
-        if self.eat("*") {
-            let value = self.unary()?;
-
-            return self.deref(&value);
-        }
-
-        self.postfix()
-    }
-
-    /// The value `value` points to.
-    fn deref(&self, value: &Value) -> Result<Value, String> {
-        let Value::Place(place) = value else {
-            return Err("only a pointer can be dereferenced".into());
-        };
-        let Shape::Pointer(target) = self.types.shape(place.ty) else {
-            return Err(format!("`{}` is not a pointer", self.types.name(place.ty)));
-        };
-        let pointer = self
-            .memory
-            .read(place.addr, 8)
-            .map(|b| {
-                // The interpreter's memory is the host's own, so a pointer is a host word.
-                #[allow(
-                    clippy::disallowed_methods,
-                    reason = "interpreter memory is host-endian"
-                )]
-                u64::from_le_bytes(b[..8].try_into().expect("8 bytes"))
-            })
-            .ok_or("the pointer cannot be read")?;
-
-        if pointer == 0 {
-            return Err("the pointer is null".into());
-        }
-
-        Ok(Value::Place(Place {
-            addr: pointer,
-            ty: target,
-        }))
-    }
-
-    fn postfix(&mut self) -> Result<Value, String> {
-        let mut value = self.primary()?;
-
-        loop {
-            if self.eat(".*") {
-                value = self.deref(&value)?;
-            } else if self.peek_is(".") {
-                self.eat(".");
-                self.skip();
-
-                let start = self.at;
-
-                while self.text[self.at..].starts_with(|c: char| c.is_alphanumeric() || c == '_') {
-                    self.at += self.text[self.at..]
-                        .chars()
-                        .next()
-                        .map_or(1, char::len_utf8);
-                }
-
-                let name = &self.text[start..self.at];
-
-                if name.is_empty() {
-                    return Err("a member name must follow `.`".into());
-                }
-
-                value = self.member(&value, name)?;
-            } else if self.eat("[") {
-                let index = self.expression()?;
-
-                if !self.eat("]") {
-                    return Err("`]` is missing".into());
-                }
-
-                value = self.index(&value, &index)?;
-            } else {
-                return Ok(value);
-            }
-        }
-    }
-
-    fn member(&self, value: &Value, name: &str) -> Result<Value, String> {
-        let Value::Place(mut place) = value.clone() else {
-            return Err(format!("a number has no member `{name}`"));
-        };
-
-        // `p.field` reads through a pointer, as the language does.
-        while let Shape::Pointer(target) = self.types.shape(place.ty) {
-            let Value::Place(next) = self.deref(&Value::Place(place))? else {
-                unreachable!("a dereference is a place");
-            };
-
-            place = Place {
-                addr: next.addr,
-                ty: target,
-            };
-        }
-
-        match self.types.shape(place.ty) {
-            Shape::Struct {
-                fields, ..
-            } => fields
-                .iter()
-                .find(|f| f.name == name)
-                .map(|f| {
-                    Value::Place(Place {
-                        addr: place.addr + f.offset,
-                        ty: f.ty,
-                    })
-                })
-                .ok_or_else(|| format!("`{}` has no member `{name}`", self.types.name(place.ty))),
-            Shape::String | Shape::View(_) | Shape::Resizable(_) if name == "count" => {
-                let b = self
-                    .memory
-                    .read(place.addr, 8)
-                    .ok_or("the value cannot be read")?;
-
-                Ok(Value::Scalar(Scalar::Int(i128::from(i64::from_le_bytes(
-                    b[..8].try_into().expect("8 bytes"),
-                )))))
-            }
-            _ => Err(format!(
-                "`{}` has no member `{name}`",
-                self.types.name(place.ty)
-            )),
-        }
-    }
-
-    fn index(&self, value: &Value, index: &Value) -> Result<Value, String> {
-        let Value::Place(place) = value else {
-            return Err("only an array, view or string can be indexed".into());
-        };
-        let Scalar::Int(i) = self.scalar_of(index)? else {
-            return Err("an index must be a whole number".into());
-        };
-        let mut place = *place;
-
-        while let Shape::Pointer(target) = self.types.shape(place.ty) {
-            let Value::Place(next) = self.deref(&Value::Place(place))? else {
-                unreachable!("a dereference is a place");
-            };
-
-            place = Place {
-                addr: next.addr,
-                ty: target,
-            };
-        }
-
-        let (count, indexed) = inspect::child_count(self.types, self.memory, place);
-        let out_of_range = || format!("index {i} is outside 0..{count}");
-
-        if !indexed || i < 0 || i as u128 >= u128::from(count) {
-            return Err(out_of_range());
-        }
-
-        inspect::children(self.types, self.memory, place, i as u64, 1)
-            .into_iter()
-            .next()
-            .map(|c| Value::Place(c.place))
-            .ok_or_else(out_of_range)
-    }
-
-    fn primary(&mut self) -> Result<Value, String> {
-        self.skip();
-
-        let rest = &self.text[self.at..];
-        let first = rest.chars().next().ok_or("the expression is empty")?;
-
-        if first == '(' {
-            self.at += 1;
-
-            let value = self.expression()?;
-
-            return if self.eat(")") {
-                Ok(value)
-            } else {
-                Err("`)` is missing".into())
-            };
-        }
-
-        if first == '"' {
-            let end = rest[1..].find('"').ok_or("the string is not closed")?;
-            let text = rest[1..=end].to_string();
-
-            self.at += end + 2;
-
-            return Ok(Value::Scalar(Scalar::Text(text)));
-        }
-
-        if first.is_ascii_digit() {
-            let len = rest
-                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_'))
-                .unwrap_or(rest.len());
-            let literal = rest[..len].replace('_', "");
-
-            // `a.b` after a number is a member, not part of it: keep only digits and one dot.
-            let (literal, len) = match literal.find('.') {
-                Some(dot) if !literal[dot + 1..].starts_with(|c: char| c.is_ascii_digit()) => {
-                    (literal[..dot].to_string(), dot)
-                }
-                _ => (literal, len),
-            };
-
-            self.at += len;
-
-            return if let Some(hex) = literal.strip_prefix("0x") {
-                i128::from_str_radix(hex, 16)
-                    .map(|n| Value::Scalar(Scalar::Int(n)))
-                    .map_err(|_| format!("`{literal}` is not a number"))
-            } else if let Ok(n) = literal.parse::<i128>() {
-                Ok(Value::Scalar(Scalar::Int(n)))
-            } else {
-                literal
-                    .parse::<f64>()
-                    .map(|f| Value::Scalar(Scalar::Float(f)))
-                    .map_err(|_| format!("`{literal}` is not a number"))
-            };
-        }
-
-        if first.is_alphabetic() || first == '_' {
-            let len = rest
-                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-                .unwrap_or(rest.len());
-            let name = &rest[..len];
-
-            self.at += len;
-
-            return match name {
-                "true" => Ok(Value::Scalar(Scalar::Bool(true))),
-                "false" => Ok(Value::Scalar(Scalar::Bool(false))),
-                "null" => Ok(Value::Scalar(Scalar::Pointer(0))),
-                _ => (self.local)(name)
-                    .map(Value::Place)
-                    .ok_or_else(|| format!("`{name}` is not a variable of this frame")),
-            };
-        }
-
-        Err(format!("cannot read `{rest}`"))
-    }
 }

@@ -21,6 +21,7 @@
 #import "Extensions/Text_Buffer";
 
 Lsp :: #import,dir "lsp";
+Dap :: #import,dir "dap";
 Term :: #import "Extensions/Terminal";
 Str :: #import "String";
 Fmt :: #import "Extensions/Jai_Format";
@@ -37,6 +38,8 @@ Re :: #import "Extensions/Regex";
 #load "files.jai";
 #load "hover.jai";
 #load "markdown.jai";
+#load "lines.jai";
+#load "debug.jai";
 #load "ui.jai";
 
 // Where a document's caret is, for the status line.
@@ -135,6 +138,7 @@ Editor :: struct {
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
     replace_asked: string; // the existing file the Save As prompt was last asked to replace
+    debug_prompt_open: *Signal(bool); // the prompt for a condition or a watch
     prompt_kind: *Signal(Dialog_Kind);
     question: *Signal(Question);
     asked_doc: u64;
@@ -171,6 +175,7 @@ Editor :: struct {
     terminal_ended: bool; // its shell exited: the next use starts another
     problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
+    debugger: Debugger;
     language: Lsp.Client;
     token_types: [..] string; // the server's legend of semantic token types and modifiers
     token_modifiers: [..] string;
@@ -208,6 +213,7 @@ init_state :: (ed: *Editor) {
     ed.query_rev = signal(0);
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
+    ed.debug_prompt_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
     ed.question = signal(Question.NONE);
     ed.entry_error = signal("");
@@ -215,6 +221,7 @@ init_state :: (ed: *Editor) {
     ed.popup_rev = signal(0);
     ed.tick = signal(0);
     ed.poll_rev = signal(0);
+    init_debugger(ed);
 
     // The settings that are saved on exit follow the signals that change them.
     effect(ed, (ed: *Editor) {
@@ -289,6 +296,7 @@ save_settings :: (ed: *Editor) -> problem: string {
 // documents and are taken down with it.
 close_editor :: (ed: *Editor) {
     Lsp.stop(*ed.language);
+    free_debugger(ed);
     free(ed.hover);
     free(ed.back_path);
     free(ed.replace_asked);
@@ -482,6 +490,7 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
     array_add(*ed.docs, doc);
+    restore_breakpoints(ed, doc);
     bump(ed.docs_rev);
     show_document(ed, ed.docs.count - 1);
 
@@ -516,6 +525,7 @@ save_group_files :: (ed: *Editor) {
     }
 
     ed.config.group_files = entries;
+    save_breakpoints(ed);
 }
 
 // Open the documents the configuration kept in each group of the restored split. A file that is gone is skipped, a group
@@ -532,6 +542,8 @@ restore_documents :: (ed: *Editor) {
 
         if !doc.sides show_document(ed, index, split_leaves(*ed.groups)[0]);
     }
+
+    restore_saved_breakpoints(ed);
 
     if ed.config.group_files.count && absolute_path(ed.config.files_root) == absolute_path(ed.root) {
         for entry: ed.config.group_files {
@@ -629,6 +641,9 @@ save_document :: (ed: *Editor) -> bool {
 write_document :: (ed: *Editor, doc: *Document) -> bool {
     text := contents(*doc.edit);
 
+    // What the file held before is what the debugged program was built from.
+    if debugging(ed) remember_built(ed, doc.path);
+
     if !write_entire_file(doc.path, text) {
         set_status(ed, tprint("Could not save %", doc.path));
         return false;
@@ -657,12 +672,12 @@ reload_document :: (ed: *Editor, doc: *Document) {
 
     defer free(text.data);
 
-    replace_text(doc, text);
+    replace_text(ed, doc, text);
     set_status(ed, tprint("Reloaded %", doc.name));
 }
 
-// Put the file's `text` in `doc`, keeping each view's caret where it was.
-replace_text :: (doc: *Document, text: string) {
+// Put the file's `text` in `doc`, keeping each view's caret where it was and each breakpoint on its line.
+replace_text :: (ed: *Editor, doc: *Document, text: string) {
     note_disk(doc, text);
 
     if text != contents(*doc.edit) {
@@ -672,11 +687,15 @@ replace_text :: (doc: *Document, text: string) {
 
         for view: doc.views array_add(*cursors, ifx view then view.cursor else 0);
 
+        old := copy_string(contents(*doc.edit),, temp);
+        breakpoints := breakpoints_of(ed, doc.path);
+
         set_contents(*doc.edit, text);
         move_caret(*doc.edit, min(cursors[0], doc.edit.buffer.length));
 
         for view, index: doc.views if view move_caret(view, min(cursors[index + 1], doc.edit.buffer.length));
 
+        move_breakpoints(ed, doc, old, breakpoints);
     }
 
     doc.saved_version = doc.edit.buffer.version;
@@ -774,8 +793,12 @@ close_document :: (ed: *Editor, doc: *Document) {
     }
 
     clear_language_popup(ed);
+    remember_breakpoints(ed, doc);
 
     array_ordered_remove_by_index(*ed.docs, index);
+
+    if doc.path.count && debugging(ed) send_breakpoints(ed, doc.path);
+
     doc.retired_at = ed.ui.reactive.flush_id;
     array_add(*ed.retired, doc);
     bump(ed.docs_rev);
@@ -1359,7 +1382,7 @@ on_file_change :: (watcher: *File_Watcher(Editor), change: *File_Change, ed: *Ed
 
         defer free(text.data);
 
-        if text != contents(*it.edit) replace_text(it, text);
+        if text != contents(*it.edit) replace_text(ed, it, text);
         else note_disk(it, text);
     }
 }
@@ -1369,7 +1392,7 @@ plan_poll :: (ed: *Editor) {
     ed.next_poll = 0;
 
     if ed.watching ed.next_poll = ed.watch_wait;
-    if ed.language.running ed.next_poll = LANGUAGE_POLL_SECONDS;
+    if ed.language.running || debugging(ed) ed.next_poll = LANGUAGE_POLL_SECONDS;
 }
 
 // There is no operating-system wakeup for the watcher or the pipes of the language server, so a
@@ -1379,6 +1402,7 @@ poll_tick :: (ed: *Editor) {
 
     reap_documents(ed);
     poll_language(ed);
+    poll_debugger(ed);
 
     if ed.watching {
         changed, needs_wait, wait_seconds := process_changes(*ed.watcher);

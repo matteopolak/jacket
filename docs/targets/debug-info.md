@@ -21,10 +21,28 @@ A polymorphic procedure has one line of source and a function for each instance,
 
 ## Editors
 
-In VS Code, with CodeLLDB installed, a launch configuration of type `jai` builds the file and runs it under lldb; [the extension's page](../../editors/vscode/README.md) has its settings. Neovim uses `lldb-dap` through nvim-dap, configured as in [its page](../../editors/nvim/README.md#debugging).
+In VS Code a launch configuration of type `jai` debugs a jacket project with [`jacket debug`](../tools/debugging-programs.md), and a file outside a project with CodeLLDB; [the extension's page](../../editors/vscode/README.md) has its settings. Neovim uses `lldb-dap` through nvim-dap, configured as in [its page](../../editors/nvim/README.md#debugging).
 
 ## Where it ends up
 
 On Linux the DWARF is in the executable. macOS linkers leave it in the object files: an unoptimized build keeps them in a `.build` folder beside the program, where lldb finds them (add `.build/` to `.gitignore`), and an optimized build collects it into a `.dSYM` bundle with `dsymutil`. Setting `JAIC_DSYM` writes the bundle at any level.
 
 The DWARF is version 4 on Apple targets and 5 elsewhere, except that `direct` (unoptimized builds) writes 4 everywhere. The compile unit calls its language C99, so the expressions you give lldb are C expressions: the second element of an array view is `p xs.data[1]`.
+
+## Unions
+
+The members of an unnamed struct or union are members of the type that holds it, so `p shape.box.x` needs no name for the part in between.
+
+lldb, gdb and cdb show every member of a tagged union, so read the one the tag names.
+
+## `using`
+
+A `using` member is an ordinary member under its own name, so lldb, gdb and cdb reach its members through it: `p player.body.position`, not `p player.position`. [`jacket debug`](../tools/debugging-programs.md) also finds such a member by its own name.
+
+## `context`
+
+A procedure that takes the hidden context has a variable named `context`, of type `Context`: `p context.depth`. It is the running context, so inside `push_context` it is the pushed one. A `#c_call` or `#no_context` procedure has none.
+
+## Locals
+
+A debugger shows a local from its declaration on. The parameters and locals of a macro are shown while you are in its code. In a program, the code of a macro from another file counts as part of the line that calls it, so stepping passes over it.

@@ -160,6 +160,12 @@ pub trait TargetLower: Moves {
 
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst);
 
+    /// The code the body reaches out of line, after it: each piece marked with the line it is
+    /// for, so that a debugger stopped under it is at that line.
+    fn out_of_line(&mut self, cx: &mut FuncCx<'_>) {
+        let _ = cx;
+    }
+
     /// `next` is the block emitted after this one, for fall-through.
     fn term(&mut self, cx: &mut FuncCx<'_>, term: &Term, next: Option<BlockId>);
 
@@ -369,6 +375,8 @@ pub fn lower_func_debug<T: TargetLower>(
         cx.end_inst(t);
     }
 
+    t.out_of_line(&mut cx);
+
     let body_end = t.code().pos();
     let debug = original.map(|original| Debug {
         ranges: line_ranges(cx.lines(), body_end),
@@ -476,7 +484,7 @@ fn var_homes(original: &Func, cx: &mut FuncCx<'_>) -> Vec<Option<(i64, bool)>> {
         {
             homes.push(Some((
                 i64::from(cx.frame_offset(jaic::ir::SlotId(slot))),
-                false,
+                var.indirect,
             )));
         } else {
             homes.push(Some((i64::from(cx.home(var.addr)), true)));

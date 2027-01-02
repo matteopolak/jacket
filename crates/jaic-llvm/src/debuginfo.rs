@@ -8,7 +8,7 @@
 //!
 //! 2. **LLVM backend** (`jaic-llvm/src/debuginfo.rs`, hooks in `lower.rs`):
 //!    - One `DIBuilder` and compile unit per module; each split codegen unit has its own. Each function gets a `DISubprogram`.
-//!    - Code before the first statement (parameter spills, stack-trace bookkeeping) is line 0, which debuggers skip. The entry branch carries the first statement's line, so `b proc` stops with parameters readable.
+//!    - The entry branch and the code before the first statement (stack-trace bookkeeping) have the first statement's line, so LLVM ends the prologue after the parameter stores and `b proc` stops with parameters readable.
 //!    - A variable at a `SlotAddr` gets a `#dbg_declare` on that alloca. Aggregate parameters arrive by pointer, so the pointer is stored in a `dbg.addr` slot with `DW_OP_deref`.
 //!    - A lexical block is made only for a scope that declares a variable; locations in any other scope use the nearest enclosing one that does, so the variables visible at each location are the same and the compiler builds fewer scopes (`stand_in_scopes`).
 //!    - Scalars are typedefs over DWARF base types, because LLDB names base types after the C type of the same size (`s64` would print as `long`).
@@ -304,6 +304,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 let tag = if *union {
                     DW_TAG_UNION_TYPE
@@ -466,11 +467,11 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
         );
 
         raw::set_subprogram(function, sp);
-        // The entry block (allocas, parameter binding; `declare_vars` also stores scalar
-        // parameters to their slots there) is where LLVM puts the end of the prologue, so it
-        // gets the first statement's line: a breakpoint on the procedure stops there with
-        // the parameters in place. Code before the first statement in the body (parameter
-        // spills, stack trace bookkeeping) is line 0, which stepping skips.
+        // A breakpoint on the procedure stops at the end of the prologue, which has to be after
+        // the parameters are stored (`declare_vars` does that in the entry block, without a
+        // location). The code of the body before its first statement (stack trace bookkeeping)
+        // gets that statement's line: were it line 0 and ended by a branch, LLVM would end the
+        // prologue ahead of the stores.
         // Allocas have no location: -O0 instruction selection materializes their addresses
         // where they are used and would attribute that code to the entry line.
         let first = first_line(func).unwrap_or(line);
@@ -485,7 +486,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
         FnDebug {
             file,
             entry,
-            start: (0, 0, 0),
+            start: (first, 0, 0),
             current: (0, 0, 0),
             stand_in: debug.map_or_else(Vec::new, stand_in_scopes),
             scopes,
@@ -558,7 +559,7 @@ pub(crate) struct FnDebug<'ctx> {
     file: Md,
     /// Location of the entry block's branch into the body (the end of the prologue).
     entry: Md,
-    /// (line, col, scope) at the function's start (line 0: before the first statement).
+    /// (line, col, scope) before the first statement.
     start: (u32, u32, u32),
     current: (u32, u32, u32),
     /// The scope whose block describes each `FuncDebug::scopes` entry: itself when it declares a
@@ -746,7 +747,14 @@ impl<'ctx> FnDebug<'ctx> {
                     let _ = allocas.build_store(slot, value);
                 }
 
-                (slot, direct)
+                (
+                    slot,
+                    if var.indirect {
+                        deref
+                    } else {
+                        direct
+                    },
+                )
             } else {
                 let Ok(spill) = allocas.build_alloca(ptr_ty, "dbg.addr") else {
                     continue;
@@ -764,7 +772,13 @@ impl<'ctx> FnDebug<'ctx> {
                 (spill, deref)
             };
             let dvar = raw::variable(
-                di.builder, scope, &var.name, var.arg, self.file, var.line, ty,
+                di.builder,
+                scope,
+                &var.name,
+                var.arg,
+                di.file(var.file),
+                var.line,
+                ty,
             );
             let loc = raw::location(di.ctx, var.line, var.col, scope);
 

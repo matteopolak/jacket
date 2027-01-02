@@ -255,6 +255,7 @@ mod debug_threads;
 mod environment;
 pub use environment::host_variable;
 mod executable_path;
+pub mod expression;
 mod fibers;
 mod foreign;
 mod frames;
@@ -315,6 +316,7 @@ mod threads_inline;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod threads_inline_tests;
 mod trap;
+pub mod visibility;
 mod window;
 mod windows;
 mod windows_memory;

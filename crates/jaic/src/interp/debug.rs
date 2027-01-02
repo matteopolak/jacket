@@ -13,6 +13,7 @@ pub(super) type Loc = (u32, u32, u32);
 
 use crate::debugger::{
     Breakpoint, Event, FrameInfo, Granularity, Hub, Request, Resume, StopReason, Stream,
+    interpolate,
 };
 use crate::fxhash::HashMap;
 use crate::ir::Program;
@@ -322,16 +323,19 @@ impl Interp {
             return false;
         }
 
-        if let Some(message) = &bp.log_message {
+        let Some(message) = &bp.log_message else {
+            return true;
+        };
+        let said = interpolate(message, |text| self.debug_said(program, text));
+
+        if let Some(state) = self.debug.as_ref() {
             state.hub.emit(Event::Console {
                 stream: Stream::Console,
-                text: format!("{message}\n"),
+                text: format!("{said}\n"),
             });
-
-            return false;
         }
 
-        true
+        false
     }
 
     /// A procedure failed with `trap`: let the client look at the stack before it unwinds. The

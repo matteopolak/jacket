@@ -3,7 +3,7 @@
 use super::{
     Arc, CallArg, Candidate, Compiler, E, EntityKind, FnCtx, MacroFrame, Operand, PreludeType,
     ProcId, Result, ScopeId, ScopeKind, Signature, Slot, Span, Sym, TypeId, Value, asm, ast, err,
-    procs, scope,
+    procs,
 };
 use crate::diagnostics::{Code, Diagnostic};
 use crate::ide::Recorder;
@@ -471,6 +471,12 @@ impl Compiler {
             false,
         );
 
+        // A named variable keeps its value on every path, and `assert` is `#no_debug`: its
+        // arguments are built only where it fails.
+        if !header.flags.no_debug() {
+            self.debug_var(f, mscope, name, param.span, (param.ty, addr), 0);
+        }
+
         if let Some(info) = &param.callable {
             self.pr.callable_entities.insert(e, info.clone());
         }
@@ -537,16 +543,9 @@ impl Compiler {
         }
 
         if param.using {
-            let mut entry = scope::UsingEntry::Place {
-                ty: param.ty,
-                entity: e,
-            };
+            let filter = param.using_filter.as_ref();
 
-            if let Some(filter) = &param.using_filter {
-                entry = self.filter_using_entry(mscope, entry, filter, param.span)?;
-            }
-
-            self.push_using(mscope, entry);
+            self.use_parameter(f, mscope, (param.ty, addr), e, filter, param.span)?;
         }
 
         Ok(())

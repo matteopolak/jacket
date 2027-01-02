@@ -204,7 +204,7 @@
     "debuggers": [
       {
         "type": "jai",
-        "label": "Jai (CodeLLDB)",
+        "label": "Jai",
         "languages": [
           "jai"
         ],
@@ -214,7 +214,7 @@
               "file": {
                 "type": "string",
                 "default": "${file}",
-                "markdownDescription": "The `.jai` file to build with `jaic -O0` and debug."
+                "markdownDescription": "The `.jai` file to debug. On Linux and macOS `jacket debug` builds and debugs it; on Windows it is built with `jaic -O0` and debugged with CodeLLDB."
               },
               "via": {
                 "type": "string",
@@ -236,7 +236,7 @@
               },
               "program": {
                 "type": "string",
-                "markdownDescription": "Where the executable is written. Defaults to the file's folder, named after the file."
+                "markdownDescription": "Where the executable is written. Defaults to the file's folder, named after the file. Naming it debugs with CodeLLDB."
               },
               "args": {
                 "type": "array",
@@ -248,7 +248,32 @@
               },
               "cwd": {
                 "type": "string",
-                "markdownDescription": "The program's working folder. Defaults to the file's folder."
+                "markdownDescription": "The program's working folder. With `jacket debug`, defaults to the folder of the `jacket.toml`, else the file's."
+              },
+              "bin": {
+                "type": "string",
+                "markdownDescription": "The program to debug when the build writes several, by its file name."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "markdownDescription": "Stop as the program starts, before `main` (`jacket debug`)."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "markdownDescription": "Environment variables for the program, added to the editor's (`jacket debug`)."
+              },
+              "preRunCommands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "markdownDescription": "lldb commands to run before the program starts, for example `settings set target.process.stop-on-exec false` (`jacket debug`)."
               }
             }
           }
@@ -264,12 +289,41 @@
         "configurationSnippets": [
           {
             "label": "Jai: Debug File",
-            "description": "Build a Jai file with jaic and debug it with CodeLLDB",
+            "description": "Build a Jai program and debug it",
             "body": {
               "type": "jai",
               "request": "launch",
               "name": "Debug ${1:main.jai}",
               "file": "^\"\\${workspaceFolder}/${1:main.jai}\""
+            }
+          },
+          {
+            "label": "Jai: Debug With Arguments",
+            "description": "Debug a program with arguments, environment variables and a working folder",
+            "body": {
+              "type": "jai",
+              "request": "launch",
+              "name": "Debug ${1:main.jai}",
+              "file": "^\"\\${workspaceFolder}/${1:main.jai}\"",
+              "args": [
+                "${2:argument}"
+              ],
+              "env": {
+                "${3:NAME}": "${4:value}"
+              },
+              "cwd": "^\"\\${workspaceFolder}\""
+            }
+          },
+          {
+            "label": "Jai: Debug One Program of a Project",
+            "description": "Debug one of the programs a jacket build writes",
+            "body": {
+              "type": "jai",
+              "request": "launch",
+              "name": "Debug ${1:server}",
+              "via": "project",
+              "projectRoot": "^\"\\${workspaceFolder}\"",
+              "bin": "${1:server}"
             }
           }
         ]
@@ -383,7 +437,7 @@
           },
           {
             "label": "Jai: Debug Compile Time, Then Program",
-            "description": "Debug the compile-time code, then the program it built with CodeLLDB",
+            "description": "Debug the compile-time code, then the program it built",
             "body": {
               "type": "jai-compile-time",
               "request": "launch",
@@ -652,7 +706,7 @@
             "type": "string"
           },
           "default": [],
-          "markdownDescription": "Extra arguments for the Run, Build and Check File commands, placed after the file and the mode option, such as `-O2`."
+          "markdownDescription": "Extra arguments for Run, Build, Check File and both debuggers, such as `-quiet`, placed after the file and the mode option."
         },
         "jacket.indexing": {
           "type": "string",

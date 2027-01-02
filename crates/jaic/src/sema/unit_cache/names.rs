@@ -397,10 +397,17 @@ impl Compiler {
                 .map(|v| {
                     Some(ir::DebugVar {
                         name: v.name.clone(),
-                        ty: *types.get(v.ty as usize)?,
+                        ty: if v.ty == ir::DebugVar::CONTEXT_TYPE {
+                            v.ty
+                        } else {
+                            *types.get(v.ty as usize)?
+                        },
                         addr: v.addr,
                         arg: v.arg,
+                        indirect: v.indirect,
                         scope: v.scope,
+                        lends: v.lends,
+                        file: files.get(v.file as usize)?.0,
                         line: v.line,
                         col: v.col,
                     })

@@ -44,6 +44,8 @@ pub(crate) const METHODS: &[&str] = &[
     "csel",
     "cset",
     "b",
+    "bl",
+    "b_sym",
     "b_cond",
     "adr",
     "cbz",
@@ -595,6 +597,12 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
             let r = a.gpr();
 
             e.blr(r);
+        }
+        "bl" => at_label(e, a.delta(), E::bl),
+        "b_sym" => {
+            let s = a.sym();
+
+            e.b_sym(s);
         }
         "bl_sym" => {
             let s = a.sym();

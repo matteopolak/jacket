@@ -584,14 +584,7 @@ impl Compiler {
     ) -> Result<()> {
         let span = stmt.span;
 
-        if (span.file == f.file || self.debugs_virtual(span.file) || self.debugs_macro_body(f))
-            && !f.b.is_terminated()
-        {
-            let (line, col) = self.src.sources.get(span.file).line_col(span.start);
-            let debug_scope = self.debug_scope(f, scope, line, col);
-
-            f.b.loc(span.file.0, line, col, debug_scope);
-        }
+        self.debug_statement(f, scope, span);
 
         if f.macros.is_empty() && f.backtick_scope.is_none() && Self::names_a_caller(&stmt.kind) {
             return err_help(

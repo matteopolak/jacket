@@ -211,7 +211,7 @@ impl FuncOrigin {
 }
 
 /// Debug information of one procedure, for the native backend (`docs/targets/debug-info.md`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, jaic_codec::Codec)]
 pub struct FuncDebug {
     /// Procedure name as written (polymorph instances share it).
     pub name: String,
@@ -228,7 +228,7 @@ pub struct FuncDebug {
 }
 
 /// A lexical scope of a procedure.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, jaic_codec::Codec)]
 pub struct DebugScope {
     /// Enclosing scope (entry 0 is its own parent).
     pub parent: u32,
@@ -237,7 +237,7 @@ pub struct DebugScope {
 }
 
 /// A named local variable or parameter.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugVar {
     pub name: String,
     /// Key into `Program::debug_types` (a `TypeId`).
@@ -247,14 +247,28 @@ pub struct DebugVar {
     pub addr: Val,
     /// 1-based parameter position; 0 for a local.
     pub arg: u32,
+    /// `addr` is a slot that holds the variable's address, not the variable.
+    pub indirect: bool,
     /// Index into `FuncDebug::scopes`.
     pub scope: u32,
+    /// Declared or named by a `using` that takes all its members, which a debugger's expressions
+    /// then find by their own names.
+    pub lends: bool,
+    /// Where it is declared, an index into `Program::file_paths`: not the procedure's for a
+    /// local of another file's macro or of `#insert` text.
+    pub file: u32,
     pub line: u32,
     pub col: u32,
 }
 
+impl DebugVar {
+    /// The `ty` of the `context` variable until the program's `Context` is complete and
+    /// `collect_debug_types` puts it in.
+    pub const CONTEXT_TYPE: u32 = u32::MAX;
+}
+
 /// A global variable with debug information.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugGlobal {
     pub global: GlobalId,
     pub name: String,
@@ -266,7 +280,7 @@ pub struct DebugGlobal {
 }
 
 /// Debug description of a Jai type, keyed by `TypeId` in `Program::debug_types`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugType {
     /// The type's name, as [`crate::types::Types::debug_name`] spells it; for a struct declared
     /// inside another, its own name, written into `scope`.
@@ -281,7 +295,7 @@ pub struct DebugType {
 }
 
 /// The shape of a [`DebugType`]. Types it refers to are `Program::debug_types` keys.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub enum DebugTypeKind {
     Void,
     Bool,
@@ -296,6 +310,8 @@ pub enum DebugTypeKind {
     Struct {
         fields: Vec<DebugField>,
         union: bool,
+        /// For a tagged union.
+        tags: Option<Box<DebugTags>>,
     },
     Array {
         elem: u32,
@@ -312,12 +328,32 @@ pub enum DebugTypeKind {
     Typedef(u32),
 }
 
+/// Which member of a tagged union holds a value, by what its tag member holds.
+#[derive(Clone, Debug, jaic_codec::Codec)]
+pub struct DebugTags {
+    /// The tag, an index into the struct's `fields`.
+    pub tag: u32,
+    /// Each tag value and the index of the member it selects. A value can select several.
+    pub cases: Vec<(DebugTagValue, u32)>,
+}
+
+/// A value of a tagged union's tag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
+pub enum DebugTagValue {
+    /// The value of an enum or integer tag.
+    Int(i64),
+    /// The type a `Type` tag holds, a key in `Program::debug_types`.
+    Type(u32),
+}
+
 /// A member of a `DebugTypeKind::Struct`, at `offset` bytes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugField {
     pub name: String,
     pub ty: u32,
     pub offset: u64,
+    /// Declared `using`: the holder also reaches this member's members by their own names.
+    pub using: bool,
 }
 
 /// Name and declaration site of a procedure, for `context.stack_trace` nodes.

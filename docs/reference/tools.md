@@ -21,9 +21,12 @@ A command `jacket` does not know runs `jacket-<command>` from `PATH`, as `cargo`
 | `jacket build` | Compile a program: `jaic <args>`, flags untouched |
 | `jacket check` | Type-check without writing anything: `jaic -check <args>` |
 | `jacket run` | Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic, `--bin NAME` picks one of several programs) |
+| `jacket debug` | Build the program and debug it: a Debug Adapter Protocol server on the standard streams, for an editor (needs `lldb-dap`; arguments after `--` go to the program; `--test` debugs one test, chosen as `jacket test` chooses) |
 | `jacket watch` | Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger session across the builds) |
 | `jacket clean` | Remove the project's output folder (`target/`); `--dry-run` shows what it holds |
 | `jacket jaic` | Run `jaic` with exactly these arguments |
+
+`jacket debug` serves an editor's debugger: [debugging a program](../tools/debugging-programs.md).
 
 #### jaic
 
@@ -677,6 +680,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_IOS_IDENTITY` | The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates. | unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none) | jacket |
 | `JACKET_IOS_PROFILE` | The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account. | `ios/embedded.mobileprovision` beside `jacket.toml` | jacket |
 | `JACKET_LIBCLANG_PREFIX` | The LLVM install whose libclang `jacket` and the bindings generator load, when `LLVM_PREFIX` names none. A packaged toolchain can set it (the Nix package does on macOS): unlike `LLVM_PREFIX` it changes nothing about linking. | unset: the machine's | jacket |
+| `JACKET_LLDB_DAP` | The `lldb-dap` that `jacket debug` controls the program with. | `lldb-dap` on `PATH`, then an LLVM install, then Xcode's | jacket |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
 | `JACKET_RECIPES` | A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships. | unset: only the recipes jacket ships | jacket, jaic |
@@ -716,6 +720,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
+| `JACKET_DEBUG_TEST_DIR` | A folder `jacket test` builds the one selected test into, and describes how to run it in, instead of running it. `jacket debug --test` sets it. | unset | jacket |
 | `JACKET_DRIVER` | Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it. | unset: jaic words its suggestions as `jaic` command lines | jaic |
 | `JACKET_PROJECT` | The project name `jaic` shows in its header line; `jacket` sets it. | the main file's name | jaic |
 | `JACKET_RUN_COMMAND` | The `jacket run -interp` command line, its words one per line. `jaic` takes `--bin` from it when a build file builds several programs, and repeats it in the choice it asks for. `jacket` sets it. | unset | jaic |
@@ -724,6 +729,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_COVERAGE_DIR` | The directory a `-interp` run writes its line coverage to, one file per program. `jacket test --coverage` sets it. | the working directory | jaic |
 | `JAIC_COVERAGE_FILE` | The file a `-interp` run writes its line coverage to. | unset: the file is named for the program, in `JAIC_COVERAGE_DIR` | jaic |
 | `JAIC_DEBUG_ADDRESS_FILE` | A file `jaic -debug_compile_time` writes the address and one-time token of its debugger to, as JSON, once it listens. An editor reads it instead of scraping standard error. | unset | jaic |
+| `JAIC_DEBUG_TYPES` | A folder `jaic` writes the type information of each executable to, for a debugger of the running program. `jacket debug` sets it. | unset | jaic |
 | `JAIC_REPORT_EXE` | A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build. | unset | jaic |
 
 #### Tests and fuzzing

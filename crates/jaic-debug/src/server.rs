@@ -196,15 +196,25 @@ impl Server {
                     .map(str::to_string)
             };
 
-            list.push(Breakpoint {
-                id,
-                line,
-                column,
-                condition: text("condition"),
-                hit_count: text("hitCondition").and_then(|t| HitCondition::parse(&t)),
-                log_message: text("logMessage"),
-            });
-            shown.push(json!({"id": id, "verified": false, "line": line, "column": column}));
+            let mut made = json!({"id": id, "verified": false, "line": line, "column": column});
+
+            // One that cannot be followed is not set: it would stop where it was told not to.
+            match text("hitCondition")
+                .map(|t| HitCondition::parse(&t))
+                .transpose()
+            {
+                Ok(hit_count) => list.push(Breakpoint {
+                    id,
+                    line,
+                    column,
+                    condition: text("condition"),
+                    hit_count,
+                    log_message: text("logMessage"),
+                }),
+                Err(refused) => made["message"] = refused.into(),
+            }
+
+            shown.push(made);
         }
 
         self.hub.set_breakpoints(&path, list);

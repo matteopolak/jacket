@@ -405,6 +405,13 @@ pub trait Emit: crate::Code {
     fn br(&mut self, r: Gpr);
     fn blr(&mut self, r: Gpr);
     fn bl_sym(&mut self, sym: SymId);
+
+    /// `bl` to code in this function.
+    fn bl(&mut self, to: Label);
+
+    /// `b` to a symbol, which leaves the link register as it is.
+    fn b_sym(&mut self, sym: SymId);
+
     fn ret(&mut self);
 
     /// `adrp dst, sym+addend` then `add dst, dst, :lo12:sym+addend`: two instructions.

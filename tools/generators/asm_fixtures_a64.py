@@ -556,6 +556,18 @@ def b(c):
 
 
 @method
+def bl(c):
+    d = c.pick(DELTAS)
+    return Row(f"bl({delta_str(d)})", with_label(d, "bl @L"))
+
+
+@method
+def b_sym(c):
+    sym = c.pick(list(range(0, 24)) + [255, 65535, 100000]) if c.rng is None else c.rng.randrange(100000)
+    return Row(f"b_sym(sym{sym})", [f"b sym{sym}"])
+
+
+@method
 def b_cond(c):
     cond = c.pick(range(16))
     d = c.pick(DELTAS)

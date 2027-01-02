@@ -46,6 +46,52 @@ framing_waits_for_every_byte_and_preserves_the_next_message :: (t: *Test) {
     expect(client.input.count == 0 && !client.failed);
 } @Test
 
+a_backlog_of_messages_comes_out_in_order :: (t: *Test) {
+    client: Lsp.Client;
+
+    defer Lsp.stop(*client);
+
+    // Bodies of different lengths, then the start of one more.
+    for 0..199 {
+        body := tprint("{\"n\":%}", it);
+
+        for tprint("Content-Length: %\r\n\r\n%", body.count, body) array_add(*client.input, it);
+    }
+
+    for "Content-Length: 2\r\n\r\n{" array_add(*client.input, it);
+
+    for 0..199 {
+        body := Lsp.take_frame(*client);
+
+        defer free(body);
+        expect(body == tprint("{\"n\":%}", it));
+    }
+
+    // Nothing is returned, so there is nothing to free.
+    unfinished := Lsp.take_frame(*client);
+
+    defer free(unfinished);
+    expect(unfinished.count == 0);
+    array_add(*client.input, #char "}");
+
+    last := Lsp.take_frame(*client);
+
+    defer free(last);
+    expect(last == "{}" && client.input.count == 0 && !client.failed);
+} @Test
+
+dropping_the_front_of_a_buffer_keeps_the_rest :: (t: *Test) {
+    for count: int.[0, 1, 3, 7, 9, 10, 11] {
+        bytes: [..] u8;
+
+        defer array_free(bytes);
+        for "0123456789" array_add(*bytes, it);
+
+        Lsp.drop_front(*bytes, count);
+        expect(string.{ bytes.count, bytes.data } == slice("0123456789", min(count, 10), 10 - min(count, 10)));
+    }
+} @Test
+
 bad_frame_lengths_fail_closed :: (t: *Test) {
     packets := string.["Content-Length: -1\r\n\r\n", "Content-Length: 999999999\r\n\r\n", "Content-Length: 1\r\nContent-Length: 1\r\n\r\nx", "Other: x\r\n\r\nx"];
     for packets {

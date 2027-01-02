@@ -9,7 +9,12 @@
 //! from the `Type_Info` record in program memory (what an `Any` or a `Type` value points to).
 //!
 //! No function here runs program code or writes memory.
-use crate::ir::{DebugType, DebugTypeKind};
+use crate::ir::{DebugTagValue, DebugType, DebugTypeKind};
+
+mod members;
+
+use members::Table;
+pub use members::{TagValue, Tags, path_to};
 
 /// A type: a key of `Program::debug_types`, or `INFO | address` of a `Type_Info` record.
 pub type TypeRef = u64;
@@ -37,6 +42,8 @@ pub struct Field {
     pub name: String,
     pub ty: TypeRef,
     pub offset: u64,
+    /// Declared `using`: the holder also reaches this member's members by their own names.
+    pub using: bool,
 }
 
 /// What a type is, with the types it is made of by reference.
@@ -55,6 +62,8 @@ pub enum Shape {
     Struct {
         fields: Vec<Field>,
         union: bool,
+        /// For a tagged union.
+        tags: Option<Box<Tags>>,
     },
     /// `[] T`
     View(TypeRef),
@@ -78,6 +87,17 @@ pub trait Types {
     fn size(&self, ty: TypeRef) -> u64;
     fn name(&self, ty: TypeRef) -> String;
     fn shape(&self, ty: TypeRef) -> Shape;
+
+    /// The type called `name`, for a cast in an expression; `None` when no type or several
+    /// different ones have the name.
+    fn named(&self, _name: &str) -> Option<TypeRef> {
+        None
+    }
+
+    /// How many different types are called `name`.
+    fn namesakes(&self, _name: &str) -> usize {
+        0
+    }
 }
 
 /// A value found at an address.
@@ -130,6 +150,7 @@ const T_VARIANT: u32 = 18;
 const STRUCT_MEMBER_SIZE: u64 = 64;
 const ENUM_FLAGS: u64 = 1;
 const MEMBER_CONSTANT: u64 = 1;
+const MEMBER_USING: u64 = 4;
 
 fn le(bytes: &[u8]) -> u64 {
     bytes
@@ -200,6 +221,7 @@ impl<M: Memory> ProgramTypes<'_, M> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                tags,
             } => {
                 if ty.name == "string" {
                     Shape::String
@@ -221,9 +243,25 @@ impl<M: Memory> ProgramTypes<'_, M> {
                                 name: f.name.clone(),
                                 ty: u64::from(f.ty),
                                 offset: f.offset,
+                                using: f.using,
                             })
                             .collect(),
                         union: *union,
+                        tags: tags.as_ref().map(|tags| {
+                            let value = |value| match value {
+                                DebugTagValue::Int(v) => TagValue::Bits(v as u64),
+                                DebugTagValue::Type(key) => TagValue::Type(u64::from(key)),
+                            };
+
+                            Box::new(Tags {
+                                tag: tags.tag as usize,
+                                cases: tags
+                                    .cases
+                                    .iter()
+                                    .map(|&(v, field)| (value(v), field as usize))
+                                    .collect(),
+                            })
+                        }),
                     }
                 }
             }
@@ -307,26 +345,53 @@ impl<M: Memory> ProgramTypes<'_, M> {
             T_STRUCT => {
                 let count = self.s(info + 64, 8).unwrap_or(0).clamp(0, 256) as u64;
                 let data = self.u(info + 72, 8).unwrap_or(0);
-                let fields = (0..count)
+                let mut fields = Vec::new();
+                // The field each member is, which constants are not.
+                let mut field_of = Vec::new();
+
+                for i in 0..count {
+                    let m = data + i * STRUCT_MEMBER_SIZE;
+                    let (Some(offset), Some(flags)) = (self.s(m + 24, 8), self.u(m + 32, 4)) else {
+                        field_of.push(None);
+                        continue;
+                    };
+
+                    if flags & MEMBER_CONSTANT != 0 || offset < 0 {
+                        field_of.push(None);
+                        continue;
+                    }
+
+                    field_of.push(Some(fields.len()));
+                    fields.push(Field {
+                        name: self.text(m).unwrap_or_default(),
+                        ty: ptr(m + 16),
+                        offset: offset as u64,
+                        using: flags & MEMBER_USING != 0,
+                    });
+                }
+
+                // The tag is the first field.
+                let bindings = self.s(info + 144, 8).unwrap_or(0).clamp(0, 256) as u64;
+                let at = self.u(info + 152, 8).unwrap_or(0);
+                let cases: Vec<(TagValue, usize)> = (0..bindings)
                     .filter_map(|i| {
-                        let m = data + i * STRUCT_MEMBER_SIZE;
-                        let offset = self.s(m + 24, 8)?;
+                        let value = self.u(at + i * 16, 8)?;
+                        let member = usize::try_from(self.s(at + i * 16 + 8, 4)?).ok()?;
 
-                        if self.u(m + 32, 4)? & MEMBER_CONSTANT != 0 || offset < 0 {
-                            return None;
-                        }
-
-                        Some(Field {
-                            name: self.text(m).unwrap_or_default(),
-                            ty: ptr(m + 16),
-                            offset: offset as u64,
-                        })
+                        Some((TagValue::Bits(value), (*field_of.get(member)?)?))
                     })
                     .collect();
+                let tags = (!cases.is_empty()).then(|| {
+                    Box::new(Tags {
+                        tag: 0,
+                        cases,
+                    })
+                });
 
                 Shape::Struct {
                     fields,
                     union: false,
+                    tags,
                 }
             }
             T_VARIANT => self.shape(ptr(info + 32)),
@@ -404,7 +469,42 @@ fn read_text(memory: &impl Memory, data: u64, count: i64) -> Option<String> {
     Some(text)
 }
 
+impl<M: Memory> ProgramTypes<'_, M> {
+    /// The keys of the different types called `name`; of those that are alike, the lowest.
+    fn with_name(&self, name: &str) -> Vec<u32> {
+        let mut keys: Vec<u32> = self
+            .debug_types
+            .iter()
+            .filter(|(_, ty)| ty.name == name)
+            .map(|(&key, _)| key)
+            .collect();
+        let mut seen = Vec::new();
+
+        keys.sort_unstable();
+        keys.retain(|key| {
+            let ty = &self.debug_types[key];
+            let shape = format!("{} {:?}", ty.size, ty.kind);
+            let new = !seen.contains(&shape);
+
+            seen.push(shape);
+            new
+        });
+        keys
+    }
+}
+
 impl<M: Memory> Types for ProgramTypes<'_, M> {
+    fn named(&self, name: &str) -> Option<TypeRef> {
+        match self.with_name(name)[..] {
+            [key] => Some(u64::from(key)),
+            _ => None,
+        }
+    }
+
+    fn namesakes(&self, name: &str) -> usize {
+        self.with_name(name).len()
+    }
+
     fn size(&self, ty: TypeRef) -> u64 {
         if ty & INFO != 0 {
             return self.s((ty & !INFO) + 8, 8).unwrap_or(0).max(0) as u64;
@@ -636,30 +736,39 @@ fn summarize(types: &impl Types, memory: &impl Memory, place: Place, depth: usiz
             }
         }
         Shape::Struct {
-            fields,
-            union,
+            union, ..
         } => {
-            let mut parts: Vec<String> = fields
+            let table = Table::at(types, memory, place);
+            let (members, between) = if let Some(table) = &table {
+                (
+                    table.entries(types, memory, 0, INLINE_ELEMENTS),
+                    table.count,
+                )
+            } else {
+                let members = members::shown(types, memory, place);
+                let count = members.len() as u64;
+
+                (members, count)
+            };
+            let mut parts: Vec<String> = members
                 .iter()
                 .take(INLINE_ELEMENTS as usize)
-                .map(|f| {
+                .map(|member| {
+                    // A table's entry is named by its key, shown as the key is.
+                    let name = if table.is_some() {
+                        &member.name[1..member.name.len() - 1]
+                    } else {
+                        &member.name
+                    };
+
                     format!(
-                        "{} = {}",
-                        f.name,
-                        summarize(
-                            types,
-                            memory,
-                            Place {
-                                addr: addr + f.offset,
-                                ty: f.ty
-                            },
-                            depth + 1
-                        )
+                        "{name} = {}",
+                        summarize(types, memory, member.place, depth + 1)
                     )
                 })
                 .collect();
 
-            if fields.len() > INLINE_ELEMENTS as usize {
+            if between > INLINE_ELEMENTS {
                 parts.push("...".into());
             }
 
@@ -710,8 +819,15 @@ fn elements(types: &impl Types, memory: &impl Memory, place: Place) -> Option<(u
 pub fn child_count(types: &impl Types, memory: &impl Memory, place: Place) -> (u64, bool) {
     match types.shape(place.ty) {
         Shape::Struct {
-            fields, ..
-        } => (fields.len() as u64, false),
+            ..
+        } => {
+            let count = match Table::at(types, memory, place) {
+                Some(table) => table.count,
+                None => members::shown(types, memory, place).len() as u64,
+            };
+
+            (count, false)
+        }
         Shape::Array {
             count, ..
         } => (count, true),
@@ -739,19 +855,15 @@ pub fn children(
 
     match types.shape(place.ty) {
         Shape::Struct {
-            fields, ..
-        } => fields
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| (start..end).contains(&(*i as u64)))
-            .map(|(_, f)| Child {
-                name: f.name.clone(),
-                place: Place {
-                    addr: place.addr + f.offset,
-                    ty: f.ty,
-                },
-            })
-            .collect(),
+            ..
+        } => match Table::at(types, memory, place) {
+            Some(table) => table.entries(types, memory, start, count),
+            None => members::shown(types, memory, place)
+                .into_iter()
+                .skip(usize::try_from(start).unwrap_or(usize::MAX))
+                .take(usize::try_from(count).unwrap_or(usize::MAX))
+                .collect(),
+        },
         Shape::Array {
             elem,
             count: n,
@@ -956,14 +1068,17 @@ mod tests {
                             name: "a".into(),
                             ty: 1,
                             offset: 0,
+                            using: false,
                         },
                         Field {
                             name: "b".into(),
                             ty: 1,
                             offset: 4,
+                            using: false,
                         },
                     ],
                     union: false,
+                    tags: None,
                 },
             ),
             (

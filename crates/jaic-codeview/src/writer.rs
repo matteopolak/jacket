@@ -1091,6 +1091,7 @@ impl<'p> Writer<'p> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 // Describing the owner can reach this struct through the owner's fields; then
                 // it is done.

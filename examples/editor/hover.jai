@@ -155,7 +155,51 @@ show_mouse_hover :: (ed: *Editor) {
         hover.request = Lsp.request(*ed.language, "textDocument/hover", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, view(doc).cursor);
     }
 
+    if stopped(ed) && Str.ends_with(doc.path, ".jai") {
+        Dap.evaluate_hover(*ed.debugger.client, expression_at(contents(view(doc)), hover.start, hover.end));
+    }
+
     open_hover_popup(ed, doc);
+}
+
+// The expression a popup on the word at bytes `start` to `end` evaluates: the word and the names it is a
+// member of, as `a.b.c`. Empty for what is no name.
+expression_at :: (text: string, start: int, end: int) -> string {
+    if start >= end || end > text.count || !identifier_byte(text[start]) return "";
+
+    from := start;
+
+    while from > 1 && text[from - 1] == #char "." && identifier_byte(text[from - 2]) {
+        from -= 1;
+
+        while from > 0 && identifier_byte(text[from - 1]) from -= 1;
+    }
+
+    if is_digit(text[from]) return "";
+
+    return slice(text, from, end - from);
+}
+
+// "name = value" for the word of the popup, when the debugger has said what it is.
+hover_value :: (ed: *Editor, doc: *Document) -> string {
+    hover := *ed.mouse_hover;
+    found := ed.debugger.client.hover;
+
+    if !stopped(ed) || !found.value.count return "";
+    if found.expression != expression_at(contents(view(doc)), hover.shown_start, hover.end) return "";
+
+    return tprint("% = %", found.expression, found.value);
+}
+
+// The debugger answered: show the value if the pointer is still there.
+debugger_hover_reply :: (ed: *Editor) {
+    hover := *ed.mouse_hover;
+    doc := find_document(ed, hover.doc_id);
+
+    if !doc || !hover.node || !hover_value(ed, doc).count || !near_hover(ed) return;
+
+    open_hover_popup(ed, doc);
+    arm_hover_timer(ed);
 }
 
 // The server answered a hover the mouse asked for.
@@ -187,7 +231,7 @@ open_hover_popup :: (ed: *Editor, doc: *Document) {
 
     if !hover.node return;
 
-    if !diagnostics_at(doc, hover.start, hover.end).count && !hover.text.count {
+    if !diagnostics_at(doc, hover.start, hover.end).count && !hover.text.count && !hover_value(ed, doc).count {
         // Nothing to say yet; the answer may still come and open it.
         if hover.request return;
 
@@ -223,6 +267,10 @@ build_hover_popup :: (ed: *Editor) {
     t := theme();
 
     if !doc return;
+
+    value := hover_value(ed, doc);
+
+    if value.count label(value, .{ wrap_width = t.popup_width, strong = true });
 
     for diagnostic: diagnostics_at(doc, hover.start, hover.end) {
         severity := Lsp.number(Lsp.get(diagnostic, "severity"));

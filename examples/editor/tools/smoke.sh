@@ -13,5 +13,15 @@ else
     echo 'skip live LSP checks: jailsp not found on PATH'
     export JAI_EDITOR_SERVER=off
 fi
+# The real debugger run needs `jacket` (beside the compiler, or `JACKET`) and lldb-dap, which `jacket
+# debug` says how to install. CI must have both.
+jacket=${JACKET:-$(dirname "$(command -v "$jaic")")/jacket}
+if [ -x "$jacket" ]; then
+    export JAI_EDITOR_DEBUGGER="$jacket" EDITOR_REQUIRE_DEBUGGER=1
+elif [ -n "${CI:-}" ]; then
+    fail "no jacket at $jacket to run the debugger with"
+else
+    echo "skip the debugger run: no jacket at $jacket (set JACKET)"
+fi
 smoke_build examples/editor/main.jai -exe "$T/editor"
 "$T/editor" --smoke

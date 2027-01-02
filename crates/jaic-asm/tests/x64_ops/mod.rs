@@ -334,6 +334,19 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
                 e.bind(l);
             }
         }
+        "call" => {
+            let (l, back, n) = label_arg(e, a[0]);
+
+            if back {
+                e.bind(l);
+                pad(e, n);
+                e.call(l);
+            } else {
+                e.call(l);
+                pad(e, n);
+                e.bind(l);
+            }
+        }
         "jcc" => {
             let (l, back, n) = label_arg(e, a[1]);
 
@@ -350,6 +363,14 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
         "jmp_r" => e.jmp_r(gpr(a[0])),
         "jmp_m" => e.jmp_m(&mem(a[0])),
         "call_sym" => e.call_sym(
+            sym(a[0]),
+            match a[1] {
+                "X64Pc32" => RelocKind::X64Pc32,
+                "X64Plt32" => RelocKind::X64Plt32,
+                k => panic!("call kind {k}"),
+            },
+        ),
+        "jmp_sym" => e.jmp_sym(
             sym(a[0]),
             match a[1] {
                 "X64Pc32" => RelocKind::X64Pc32,

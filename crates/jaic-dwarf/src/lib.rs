@@ -416,6 +416,9 @@ impl<'a, S> Writer<'a, S> {
         self.tree
             .set(sp, DW_AT_HIGH_PC, Val::Udata(u64::from(f.size)));
         self.tree.set(sp, DW_AT_FRAME_BASE, frame_base);
+        // Without it a debugger calls the procedure as C calls one with no prototype, and passes
+        // a `float32` as a double.
+        self.tree.set(sp, DW_AT_PROTOTYPED, Val::Flag);
 
         if place.external {
             self.tree.set(sp, DW_AT_EXTERNAL, Val::Flag);
@@ -432,6 +435,7 @@ impl<'a, S> Writer<'a, S> {
         let scopes = self.scopes(debug, f, sp, symbol);
 
         for (var, home) in debug.vars.iter().zip(&f.vars) {
+            let declared_in = self.file(var.file);
             let Some((offset, deref)) = *home else {
                 continue;
             };
@@ -460,7 +464,7 @@ impl<'a, S> Writer<'a, S> {
 
             self.tree.set(v, DW_AT_NAME, Val::Str(&var.name));
             self.tree
-                .set(v, DW_AT_DECL_FILE, Val::Udata(u64::from(file)));
+                .set(v, DW_AT_DECL_FILE, Val::Udata(u64::from(declared_in)));
             self.tree
                 .set(v, DW_AT_DECL_LINE, Val::Udata(u64::from(var.line)));
             self.tree.set(v, DW_AT_TYPE, Val::Ref(ty));
@@ -843,6 +847,7 @@ impl<'a, S> Writer<'a, S> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 let tag = if *union {
                     DW_TAG_UNION_TYPE

@@ -11,7 +11,7 @@ impl Compiler {
     /// variant member directly (not the anonymous union holding them), with the
     /// `(tag value, member index)` pairs selecting them.
     #[allow(clippy::type_complexity)]
-    pub(super) fn tagged_union_members(
+    pub(in crate::sema) fn tagged_union_members(
         &mut self,
         s: crate::types::StructId,
         fields: &[crate::types::Field],

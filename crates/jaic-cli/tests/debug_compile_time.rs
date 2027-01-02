@@ -354,6 +354,27 @@ fn a_hit_count_skips_the_earlier_hits_and_a_false_condition_never_stops() {
 }
 
 #[test]
+fn a_hit_count_that_cannot_be_read_is_refused_and_never_stops() {
+    let (child, mut client) = session("stops.jai");
+    let made = break_at(
+        &mut client,
+        "stops.jai",
+        json!([{"line": 11, "hitCondition": "often"}]),
+    );
+
+    assert_eq!(made["breakpoints"][0]["verified"], false, "{made}");
+    assert_eq!(
+        made["breakpoints"][0]["message"],
+        "`often` is not a hit count: write `3`, `== 3`, `>= 3`, `> 3` or `% 3`, with a number above 0 after `%`"
+    );
+    client.ok("configurationDone", json!({}));
+
+    let events = finish(child, client);
+
+    assert!(events.iter().all(|e| e["event"] != "stopped"));
+}
+
+#[test]
 fn a_log_point_prints_without_stopping() {
     let (child, mut client) = session("stops.jai");
 
@@ -954,7 +975,6 @@ fn evaluate_reads_paths_and_never_runs_code() {
         assert_eq!(ok(client, "numbers[2]"), "30");
         assert_eq!(ok(client, "view[3]"), "40");
         assert_eq!(ok(client, "pointer.y"), "4");
-        assert_eq!(ok(client, "*pointer"), "{x = 3, y = 4}");
         assert_eq!(ok(client, "pointer.*"), "{x = 3, y = 4}");
         assert_eq!(ok(client, "label.count"), "5");
         assert_eq!(ok(client, "total == 60 && flag == false"), "true");
@@ -969,6 +989,7 @@ fn evaluate_reads_paths_and_never_runs_code() {
             ("origin.z", "no member"),
             ("total.x", "no member"),
             ("print(total)", "not a variable"),
+            ("*pointer", "write `p.*`"),
             ("total +", "cannot read"),
         ] {
             let r = eval(client, bad);
@@ -1079,4 +1100,127 @@ fn a_breakpoint_stops_in_a_compile_that_has_a_cache() {
     break_at(&mut client, "stops.jai", json!([]));
     client.ok("continue", json!({"threadId": 1}));
     finish(child, client);
+}
+
+#[test]
+fn using_tagged_unions_and_tables_are_shown_as_the_program_has_them() {
+    stopped_at("containers.jai", 21, |client| {
+        let mut value = |expression: &str| {
+            let answer = client.ok("evaluate", json!({"expression": expression}));
+
+            (
+                answer["result"].as_str().unwrap().to_string(),
+                answer["variablesReference"].clone(),
+            )
+        };
+
+        assert_eq!(value("door.id").0, "7");
+        assert_eq!(value("door.name").0, "\"front\"");
+        assert_eq!(value("handle.id").0, "7");
+
+        let slot = value("slot").0;
+
+        assert!(
+            slot.contains("text = \"hi\"") && !slot.contains("number"),
+            "{slot}"
+        );
+        assert_eq!(value("any").0, format!("(Slot) {slot}"));
+
+        let (summary, reference) = value("ages");
+
+        assert_eq!(value("ages.count").0, "2");
+        assert!(
+            summary.contains("\"ada\" = 36") && summary.contains("\"bo\" = 5"),
+            "{summary}"
+        );
+
+        let mut names: Vec<String> = client
+            .ok("variables", json!({"variablesReference": reference}))["variables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["name"].as_str().unwrap().to_string())
+            .collect();
+
+        names.sort();
+        assert_eq!(names, ["[\"ada\"]", "[\"bo\"]"]);
+    });
+}
+
+#[test]
+fn a_struct_parameter_read_where_the_caller_has_it_is_shown() {
+    stopped_at("parameters.jai", 9, |client| {
+        let shown = locals(client);
+
+        assert_eq!(shown["door"].1, "Door");
+        assert_eq!(
+            client.ok("evaluate", json!({"expression": "door.id + door.width"}))["result"],
+            "9"
+        );
+    });
+}
+
+#[test]
+fn a_using_local_or_parameter_lends_its_members_names() {
+    stopped_at("reached.jai", 16, |client| {
+        let mut value = |expression: &str| {
+            client.ok("evaluate", json!({"expression": expression}))["result"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+
+        // The parameter, the local declared with `using`, and the pointer a `using` names.
+        assert_eq!(value("id"), "7");
+        assert_eq!(value("offset.x"), "30");
+        assert_eq!(
+            value("x + at.y"),
+            "7",
+            "`using at;` lends the members of `at`"
+        );
+    });
+    // A variable of the same name comes first.
+    stopped_at("reached.jai", 22, |client| {
+        assert_eq!(
+            client.ok("evaluate", json!({"expression": "id"}))["result"],
+            "99"
+        );
+    });
+}
+
+#[test]
+fn context_is_a_variable_and_a_log_point_fills_in_its_expressions() {
+    stopped_at("reached.jai", 16, |client| {
+        assert!(
+            locals(client).contains_key("context"),
+            "{:?}",
+            locals(client)
+        );
+        assert_eq!(
+            client.ok("evaluate", json!({"expression": "context.thread_index"}))["result"],
+            "0"
+        );
+    });
+
+    let (child, mut client) = session("reached.jai");
+
+    break_at(
+        &mut client,
+        "reached.jai",
+        json!([{"line": 17, "logMessage": "total {total} \\{braced} {nothing}"}]),
+    );
+    client.ok("configurationDone", json!({}));
+
+    let events = finish(child, client);
+    let said: Vec<&str> = events
+        .iter()
+        .filter_map(|e| e["body"]["output"].as_str())
+        .filter(|text| text.starts_with("total "))
+        .collect();
+
+    assert_eq!(said.len(), 1, "{events:?}");
+    assert!(
+        said[0].starts_with("total 37 {braced} {") && said[0].contains("nothing"),
+        "{said:?}"
+    );
 }

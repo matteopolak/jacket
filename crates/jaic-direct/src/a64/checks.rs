@@ -35,6 +35,8 @@ struct Stub {
     b: Opnd,
     line: u32,
     file: u32,
+    /// The line marker in effect at the check, for the debugger's line table.
+    mark: Option<u32>,
 }
 
 /// How failed checks are reported: `check_failed(reason, a, b, fatal, line, file)`.
@@ -50,6 +52,8 @@ pub(super) struct Checks {
     /// The source position of the last `Inst::Loc`.
     line: u32,
     file: u32,
+    /// How many `Inst::Loc` markers of the function have been met.
+    marks: u32,
     stubs: Vec<Stub>,
     reporter: Option<Reporter>,
     /// Per value: the integer constant it is (a check's reason and fatality are constants).
@@ -84,6 +88,7 @@ impl Checks {
             nulls: crate::func::nulls::Nulls::default(),
             line: 0,
             file: 0,
+            marks: 0,
             stubs: Vec::new(),
             reporter,
             consts: Vec::new(),
@@ -99,6 +104,7 @@ impl Checks {
         self.stubs.clear();
         self.line = 0;
         self.file = 0;
+        self.marks = 0;
         self.consts.clear();
         self.consts.resize(func.vals.len(), None);
 
@@ -141,6 +147,7 @@ impl Checks {
         {
             self.line = *line;
             self.file = *file;
+            self.marks += 1;
         }
     }
 
@@ -176,6 +183,7 @@ impl<E: Emit> A64Lower<'_, E> {
             b,
             line,
             file,
+            mark: self.checks.marks.checked_sub(1),
         });
         label
     }
@@ -361,18 +369,24 @@ impl<E: Emit> A64Lower<'_, E> {
             }
         }
 
-        self.e.bl_sym(rep.sym);
+        self.e.b_sym(rep.sym);
         self.checks.reporter = Some(rep);
     }
 
     /// The stubs, after the body.
-    pub(super) fn emit_stubs(&mut self) {
+    pub(super) fn emit_stubs(&mut self, cx: &mut FuncCx<'_>) {
         let mut stubs = std::mem::take(&mut self.checks.stubs);
         // One reporting tail per source file of the function's checks (nearly always one).
         let mut tails: Vec<(u32, Label)> = Vec::new();
 
-        for stub in &stubs {
+        // The latest check first: the scopes that are still open where the body ends are those of
+        // the latest checks, and each then stays one range of code.
+        for stub in stubs.iter().rev() {
             self.e.bind(stub.label);
+
+            if let Some(n) = stub.mark {
+                cx.mark_line_again(self.e.pos(), n);
+            }
 
             if self.checks.reporter.is_none() {
                 self.e.brk(1);
@@ -403,13 +417,14 @@ impl<E: Emit> A64Lower<'_, E> {
                 l
             };
 
-            self.e.b(tail);
+            // A call, so that the reporter returns into this stub: a debugger stopped under
+            // it reads the check's line. The tail leaves the link register as it is.
+            self.e.bl(tail);
         }
 
         for (file, label) in tails {
             self.e.bind(label);
             self.report_packed(file);
-            self.e.brk(1);
         }
 
         stubs.clear();

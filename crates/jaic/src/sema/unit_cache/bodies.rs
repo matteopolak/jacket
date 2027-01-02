@@ -1074,6 +1074,12 @@ impl Compiler {
 
         if let Some(debug) = debug {
             seen.push(FileId(debug.file));
+
+            for var in &debug.vars {
+                if !seen.iter().any(|x| x.0 == var.file) {
+                    seen.push(FileId(var.file));
+                }
+            }
         }
 
         // Each procedure the function calls is one the body asked for.

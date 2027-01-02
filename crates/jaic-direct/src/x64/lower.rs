@@ -52,6 +52,8 @@ pub(super) struct Stub {
     b: Opnd,
     line: u32,
     file: u32,
+    /// The line marker in effect at the check, for the debugger's line table.
+    mark: Option<u32>,
 }
 
 /// How failed checks are reported: `check_failed(reason, a, b, fatal, line, file)`.
@@ -78,6 +80,8 @@ pub struct X64Lower<'a, E: Emit> {
     /// The source position of the last `Inst::Loc`.
     pub(super) line: u32,
     pub(super) file: u32,
+    /// How many `Inst::Loc` markers of the function have been met.
+    marks: u32,
     reporter: Option<Reporter>,
     /// The registers of the target's convention.
     pub(super) regs: &'static RegInfo,
@@ -234,6 +238,7 @@ impl<'a, E: Emit> X64Lower<'a, E> {
             nulls: crate::func::nulls::Nulls::default(),
             line: 0,
             file: 0,
+            marks: 0,
             reporter,
         }
     }
@@ -393,6 +398,7 @@ impl<'a, E: Emit> X64Lower<'a, E> {
             b,
             line: self.line,
             file: self.file,
+            mark: self.marks.checked_sub(1),
         });
         label
     }
@@ -505,13 +511,19 @@ impl<'a, E: Emit> X64Lower<'a, E> {
         self.reporter = Some(rep);
     }
 
-    fn emit_stubs(&mut self) {
+    fn emit_stubs(&mut self, cx: &mut FuncCx<'_>) {
         let mut stubs = std::mem::take(&mut self.stubs);
         // One reporting tail per source file of the function's checks (nearly always one).
         let mut tails: Vec<(u32, Label)> = Vec::new();
 
-        for stub in &stubs {
+        // The latest check first: the scopes that are still open where the body ends are those of
+        // the latest checks, and each then stays one range of code.
+        for stub in stubs.iter().rev() {
             self.e.bind(stub.label);
+
+            if let Some(n) = stub.mark {
+                cx.mark_line_again(self.e.pos(), n);
+            }
 
             if self.reporter.is_none() {
                 self.e.ud2();
@@ -557,13 +569,14 @@ impl<'a, E: Emit> X64Lower<'a, E> {
                 l
             };
 
-            self.e.jmp(tail);
+            // A call, so that the reporter returns into this stub: a debugger stopped under
+            // it reads the check's line. The tail passes that return address on.
+            self.e.call(tail);
         }
 
         for (file, label) in tails {
             self.e.bind(label);
             self.report_packed(file);
-            self.e.ud2();
         }
 
         stubs.clear();
@@ -571,7 +584,9 @@ impl<'a, E: Emit> X64Lower<'a, E> {
     }
 
     /// The tail of the check stubs of `file`: calls the reporter, fatally, with `a` in r11, `b` in
-    /// rax and the reason and line packed in r10 (`reason << 32 | line`).
+    /// rax and the reason and line packed in r10 (`reason << 32 | line`). Reached by a call, it
+    /// jumps to the reporter, which so takes the stub's return address as its own; the
+    /// arguments on the stack lie beyond that address.
     fn report_packed(&mut self, file: u32) {
         let Some(rep) = self.reporter.take() else {
             return;
@@ -625,12 +640,12 @@ impl<'a, E: Emit> X64Lower<'a, E> {
                 } = loc
                 {
                     self.e
-                        .mov_mr(Size::B8, &Mem::base(Gpr::RSP, *offset as i32), r);
+                        .mov_mr(Size::B8, &Mem::base(Gpr::RSP, *offset as i32 + 8), r);
                 }
             }
         }
 
-        self.e.call_sym(rep.sym, self.call_kind());
+        self.e.jmp_sym(rep.sym, self.call_kind());
         self.reporter = Some(rep);
     }
 
@@ -812,6 +827,7 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         self.epilogues.clear();
         self.stubs.clear();
         self.line = 0;
+        self.marks = 0;
         self.file = func.source_file;
         self.avx2 =
             FeatureSet::declared(Arch::X86_64, func.target_features.as_deref()).has(Feature::Avx2);
@@ -851,6 +867,10 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         self.nulls.enter_block(block);
     }
 
+    fn out_of_line(&mut self, cx: &mut FuncCx<'_>) {
+        self.emit_stubs(cx);
+    }
+
     fn loc(&mut self, inst: &Inst) {
         if let Inst::Loc {
             line,
@@ -860,6 +880,7 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         {
             self.line = *line;
             self.file = *file;
+            self.marks += 1;
         }
     }
 
@@ -1100,8 +1121,6 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
     }
 
     fn end(&mut self, cx: &mut FuncCx<'_>, frame: &FrameLayout) -> FrameDesc {
-        self.emit_stubs();
-
         let size = frame.size + self.outgoing.next_multiple_of(16);
 
         // Each page of a Windows frame is touched in order, from the top, before any use.

@@ -53,8 +53,8 @@ interface Batch {
 }
 
 const SOURCE = "jacket test";
-const DEBUG_UNAVAILABLE =
-  "Jacket: debugging tests is not available: the extension has no debug configuration for Jai programs yet. Use Run Test.";
+const DEBUG_ON_WINDOWS = "Jacket: debugging a test is not available on Windows. Use Run Test.";
+const DEBUG_ONE = "Jacket: one test is debugged at a time. Start it from the test itself.";
 const REFRESH_DELAY_MS = 500;
 
 /** The path as the filesystem spells it, so jacket's paths and the editor's meet. */
@@ -86,7 +86,7 @@ export class JacketTests implements vscode.Disposable {
     };
     this.controller.refreshHandler = () => this.discoverAll();
     this.controller.createRunProfile("Run", vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token), true);
-    this.controller.createRunProfile("Debug", vscode.TestRunProfileKind.Debug, () => this.debugUnavailable(), false);
+    this.controller.createRunProfile("Debug", vscode.TestRunProfileKind.Debug, (request) => this.debug(request), false);
     this.subscriptions.push(
       this.controller,
       this.problems,
@@ -197,8 +197,24 @@ export class JacketTests implements vscode.Disposable {
 
   // --- Running --------------------------------------------------------------------------
 
-  private debugUnavailable(): void {
-    void vscode.window.showWarningMessage(DEBUG_UNAVAILABLE);
+  /** Starts a debug session on the one test the request names. */
+  private async debug(request: vscode.TestRunRequest): Promise<void> {
+    if (process.platform === "win32") {
+      void vscode.window.showWarningMessage(DEBUG_ON_WINDOWS);
+      return;
+    }
+    const [batch, ...others] = this.batches(request);
+    if (!batch) return;
+    const [item, ...more] = batch.items;
+    const name = item && this.metas.get(item)?.name;
+    if (others.length > 0 || more.length > 0 || item === undefined || name === undefined) {
+      void vscode.window.showWarningMessage(DEBUG_ONE);
+      return;
+    }
+    // A lens' flags pick their one test; a test of the explorer is picked by name.
+    const testSelection = batch.origin.flags.length > 0 ? [...batch.origin.flags] : ["--exact", name];
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(batch.origin.cwd));
+    await vscode.debug.startDebugging(folder, { type: "jai", request: "launch", name: `Debug ${name}`, projectRoot: batch.origin.cwd, testSelection });
   }
 
   /**
@@ -217,10 +233,10 @@ export class JacketTests implements vscode.Disposable {
     return item;
   }
 
-  /** The lens commands: run `argument`'s test through the explorer, or say why it cannot be debugged. */
+  /** The lens commands: run or debug `argument`'s test as the explorer does. */
   async runLens(argument: LensArgument, debug: boolean): Promise<void> {
-    if (debug) return this.debugUnavailable();
-    await this.run(new vscode.TestRunRequest([this.lensItem(argument)]));
+    const request = new vscode.TestRunRequest([this.lensItem(argument)]);
+    await (debug ? this.debug(request) : this.run(request));
   }
 
   private run(request: vscode.TestRunRequest, token?: vscode.CancellationToken): Promise<void> {

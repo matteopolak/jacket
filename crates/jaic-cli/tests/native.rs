@@ -577,6 +577,11 @@ fn small_aggregate_parameters_are_not_spilled_as_pointers() {
         {
             sizes.insert(slot.to_string(), bytes.parse::<u64>().unwrap());
         }
+
+        // A slot for the address itself, which debug information keeps beside the value.
+        if let Some((slot, _)) = line.trim().split_once(" = alloca ptr") {
+            sizes.insert(slot.to_string(), 8);
+        }
     }
 
     for line in prologue.lines() {

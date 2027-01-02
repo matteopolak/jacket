@@ -1,4 +1,4 @@
-//! A small Debug Adapter Protocol client, to drive `jaic -debug_compile_time` in tests.
+//! A small Debug Adapter Protocol client, to drive the debug adapters in tests.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::time::{Duration, Instant};
 
@@ -87,14 +87,24 @@ impl Client {
     /// When the stream ends or nothing arrives in time.
     pub fn request(&mut self, command: &str, arguments: Value) -> Value {
         let seq = self.send(command, arguments);
+
+        self.response(seq)
+    }
+
+    /// Wait for the response to the request [`Client::send`] numbered `seq`, keeping the events
+    /// that come first and dropping other responses.
+    ///
+    /// # Panics
+    /// When the stream ends or nothing arrives in time.
+    pub fn response(&mut self, seq: i64) -> Value {
         let started = Instant::now();
 
         loop {
             let message = self
                 .read()
-                .unwrap_or_else(|| panic!("the debugger closed the stream during `{command}`"));
+                .unwrap_or_else(|| panic!("the debugger closed the stream before answering {seq}"));
 
-            assert!(started.elapsed() < PATIENCE, "`{command}` timed out");
+            assert!(started.elapsed() < PATIENCE, "request {seq} timed out");
 
             if message["type"] == "event" {
                 self.events.push(message);
@@ -128,6 +138,36 @@ impl Client {
                 .unwrap_or_else(|| panic!("the stream ended before a `{name}` event"));
 
             if message["type"] != "event" {
+                continue;
+            }
+
+            if message["event"] == name {
+                return message;
+            }
+
+            self.events.push(message);
+        }
+    }
+
+    /// The event named `name` that the request [`Client::send`] numbered `seq` leads to.
+    ///
+    /// # Panics
+    /// When the request is refused instead, or the stream ends first.
+    pub fn event_of_request(&mut self, name: &str, seq: i64) -> Value {
+        if let Some(i) = self.events.iter().position(|e| e["event"] == name) {
+            return self.events.remove(i);
+        }
+
+        loop {
+            let message = self
+                .read()
+                .unwrap_or_else(|| panic!("the stream ended before a `{name}` event"));
+
+            if message["type"] != "event" {
+                assert!(
+                    message["request_seq"] != seq || message["success"] == true,
+                    "the request was refused: {message}"
+                );
                 continue;
             }
 

@@ -729,6 +729,10 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         self.checks.enter_block(block);
     }
 
+    fn out_of_line(&mut self, cx: &mut FuncCx<'_>) {
+        self.emit_stubs(cx);
+    }
+
     fn loc(&mut self, inst: &Inst) {
         self.checks.loc(inst);
     }
@@ -1222,8 +1226,6 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
     }
 
     fn end(&mut self, cx: &mut FuncCx<'_>, frame: &FrameLayout) -> FrameDesc {
-        self.emit_stubs();
-
         let size = frame.size + self.out_bytes.next_multiple_of(16);
 
         if let Some((probe, back)) = self.probe {

@@ -59,6 +59,8 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
 
     write_string("\n", true);
 
+    if fatal __jaic_check_stop();
+
     #if OS == .NONE {
         if fatal abort_program();
     } else {
@@ -66,7 +68,15 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
     }
 }
 
+// `jacket debug` breaks here, with the message printed and the failed line two frames up. The
+// count is there so that an optimized build keeps the call.
+__jaic_check_stop :: no_inline () #no_context {
+    failed_checks += 1;
+}
+
 #scope_file
+
+failed_checks: int;
 
 CHECK_MISSING_RETURN :: 1;
 CHECK_ARRAY_BOUNDS :: 3;

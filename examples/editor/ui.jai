@@ -26,6 +26,8 @@ build :: (ed: *Editor) {
     dock_pane(ed.dock, "editor", "Editor", ed, build_editor_groups);
     dock_pane(ed.dock, "problems", "Problems", ed, build_problems_pane);
     dock_pane(ed.dock, "terminal", "Terminal", ed, build_terminal_pane);
+    dock_pane(ed.dock, "debug", "Debug", ed, build_debug_pane);
+    dock_pane(ed.dock, "console", "Debug Console", ed, build_console_pane);
     dock_central(ed.dock, "editor");
 
     dock_panels(ed.dock);
@@ -33,6 +35,8 @@ build :: (ed: *Editor) {
     dock_surface(ed.dock, "editor", .NONE); // each editor group is its own panel
     dock_surface(ed.dock, "problems", .PANEL);
     dock_surface(ed.dock, "terminal", .PANEL);
+    dock_surface(ed.dock, "debug", .SIDEBAR);
+    dock_surface(ed.dock, "console", .PANEL);
 
     // The sidebar and the editor are one pane in their group: the sidebar has its own header, and the editor shows
     // only its document tabs.
@@ -45,7 +49,7 @@ build :: (ed: *Editor) {
     if !layout.count || dock_load(ed.dock, layout).count dock_load(ed.dock, DEFAULT_LAYOUT);
 
     // A layout lists the panes it shows; the problems pane stays closed unless the layout had it.
-    for id: string.["problems", "terminal"] {
+    for id: string.["problems", "terminal", "debug", "console"] {
         if !Str.contains(layout, tprint("\"%\"", id)) dock_close_pane(ed.dock, id);
     }
 
@@ -63,6 +67,10 @@ build :: (ed: *Editor) {
         show(ed, (ed: *Editor) -> bool {
             return get(ed.quick_open_open);
         }, quick_open_overlay);
+
+        show(ed, (ed: *Editor) -> bool {
+            return get(ed.debug_prompt_open);
+        }, debug_prompt_overlay);
 
         show(ed, (ed: *Editor) -> bool {
             return get(ed.question) == .CLOSE_UNSAVED;
@@ -107,7 +115,7 @@ show_panel :: (ed: *Editor, id: string) {
         return;
     }
 
-    for other: string.["problems", "terminal"] {
+    for other: string.["problems", "terminal", "console"] {
         if other != id && dock_is_open(ed.dock, other) {
             dock_move(ed.dock, id, other, .CENTER);
             dock_select(ed.dock, id);
@@ -178,6 +186,7 @@ build_title_bar :: (ed: *Editor) {
         .{ label = "Edit", fill = fill_edit_menu, data = ed },
         .{ label = "View", fill = fill_view_menu, data = ed },
         .{ label = "Go", fill = fill_go_menu, data = ed },
+        .{ label = "Debug", fill = fill_debug_menu, data = ed },
     ];
 
     bar := row(.{ align = .CENTER, background = theme().background });
@@ -320,6 +329,30 @@ fill_go_menu :: (data: *void, items: *[..] Menu_Entry) {
     }) });
 }
 
+fill_debug_menu :: (data: *void, items: *[..] Menu_Entry) {
+    ed := cast(*Editor) data;
+    idle := !debugging(ed);
+    paused := stopped(ed);
+
+    array_add(items, .{ label = ifx paused then "Continue" else "Start Debugging", icon = .PLAY, shortcut = "F5", enabled = idle || paused, on_select = handler(ed, start_debugging) });
+    array_add(items, .{ label = "Stop Debugging", icon = .STOP, shortcut = "Shift+F5", enabled = !idle, on_select = handler(ed, stop_debugging) });
+    array_add(items, .{ label = "Restart Debugging", enabled = !idle, on_select = handler(ed, restart_debugging) });
+    array_add(items, .{ label = "Pause", icon = .PAUSE, shortcut = "F6", enabled = ed.debugger.client.phase == .RUNNING, on_select = handler(ed, pause_debugging) });
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "Step Over", icon = .STEP, shortcut = "F10", enabled = paused, on_select = handler(ed, step_over) });
+    array_add(items, .{ label = "Step Into", icon = .ARROW_DOWN, shortcut = "F11", enabled = paused, on_select = handler(ed, step_in) });
+    array_add(items, .{ label = "Step Out", icon = .ARROW_UP, shortcut = "Shift+F11", enabled = paused, on_select = handler(ed, step_out) });
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "Toggle Breakpoint", shortcut = "F9", on_select = handler(ed, toggle_breakpoint_at_caret) });
+    array_add(items, .{ label = "Breakpoint Condition…", shortcut = "Shift+F9", on_select = handler(ed, edit_condition) });
+    array_add(items, .{ label = "Add Watch…", on_select = handler(ed, ask_watch) });
+    array_add(items, .{ label = "Evaluate at Caret", enabled = paused, on_select = handler(ed, evaluate_at_caret) });
+    array_add(items, .{ label = "Show Debugger", on_select = handler(ed, show_debugger) });
+    array_add(items, .{ label = "Show Debug Console", on_select = handler(ed, (ed: *Editor) {
+        show_panel(ed, "console");
+    }) });
+}
+
 // Return to where the last go to definition started.
 go_back :: (ed: *Editor) {
     if !ed.back_path.count return;
@@ -405,6 +438,45 @@ EDITOR_COMMANDS :: Editor_Command.[
     } },
     .{ label = "Trigger Completion", keys = "Ctrl+Space", run = (ed: *Editor) {
         completion_request(ed);
+    } },
+    .{ label = "Start Debugging / Continue", icon = .PLAY, keys = "F5", run = (ed: *Editor) {
+        start_debugging(ed);
+    } },
+    .{ label = "Stop Debugging", icon = .STOP, keys = "Shift+F5", run = (ed: *Editor) {
+        stop_debugging(ed);
+    } },
+    .{ label = "Restart Debugging", run = (ed: *Editor) {
+        restart_debugging(ed);
+    } },
+    .{ label = "Pause", icon = .PAUSE, keys = "F6", run = (ed: *Editor) {
+        pause_debugging(ed);
+    } },
+    .{ label = "Step Over", icon = .STEP, keys = "F10", run = (ed: *Editor) {
+        step_over(ed);
+    } },
+    .{ label = "Step Into", icon = .ARROW_DOWN, keys = "F11", run = (ed: *Editor) {
+        step_in(ed);
+    } },
+    .{ label = "Step Out", icon = .ARROW_UP, keys = "Shift+F11", run = (ed: *Editor) {
+        step_out(ed);
+    } },
+    .{ label = "Toggle Breakpoint", keys = "F9", run = (ed: *Editor) {
+        toggle_breakpoint_at_caret(ed);
+    } },
+    .{ label = "Breakpoint Condition…", keys = "Shift+F9", run = (ed: *Editor) {
+        edit_condition(ed);
+    } },
+    .{ label = "Add Watch…", run = (ed: *Editor) {
+        ask_watch(ed);
+    } },
+    .{ label = "Evaluate at Caret", run = (ed: *Editor) {
+        evaluate_at_caret(ed);
+    } },
+    .{ label = "Show Debugger", run = (ed: *Editor) {
+        show_debugger(ed);
+    } },
+    .{ label = "Show Debug Console", run = (ed: *Editor) {
+        show_panel(ed, "console");
     } },
     .{ label = "Zoom In", icon = .PLUS, letter = #char "=", run = (ed: *Editor) {
         zoom_in(ed);
@@ -548,6 +620,31 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
         }
     }
 
+    if event.key == {
+        case .F5;
+            if event.mods.shift stop_debugging(ed);
+            else start_debugging(ed);
+
+            return true;
+        case .F6;
+            pause_debugging(ed);
+            return true;
+        case .F9;
+            if event.mods.shift edit_condition(ed);
+            else toggle_breakpoint_at_caret(ed);
+
+            return true;
+        case .F10;
+            step_over(ed);
+            return true;
+        case .F11;
+            if event.mods.shift step_out(ed);
+            else step_in(ed);
+
+            return true;
+        case;
+    }
+
     if event.key == .F2 {
         begin_symbol_rename(ed);
         return true;
@@ -556,6 +653,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     if event.key == .ESCAPE {
         set(ed.search_open, false);
         set(ed.quick_open_open, false);
+        set(ed.debug_prompt_open, false);
         set(ed.question, Question.NONE);
         clear_language_popup(ed);
     }
@@ -616,6 +714,28 @@ submit_prompt :: (ed: *Editor) {
     if use_selected_path(ed, peek(ed.prompt_kind), path) {
         set(ed.quick_open_open, false);
         set_contents(*ed.quick_open_path, "");
+    }
+}
+
+// The condition of the breakpoint that `edit_condition` named.
+debug_prompt_overlay :: (ed: *Editor) {
+    t := theme();
+
+    for row(.{ padding_x = 10, padding_y = 6, gap = 8, align = .CENTER, background = t.surface_raised }) {
+        icon(.CHEVRON_RIGHT, .{ size = t.icon_size, muted = true });
+        label(ed, (ed: *Editor) -> string {
+            get(ed.debug_prompt_open);
+
+            return ifx ed.debugger.prompt == .WATCH then "Watch" else "Stop only when";
+        }, .{ muted = true });
+
+        field := text_field(*ed.debugger.prompt_text, .{ placeholder = "an expression, such as i == 3", grow = 1, on_submit = handler(ed, submit_debug_prompt) });
+
+        focus_node(context.ui, field);
+
+        button("", .{ variant = .SUBTLE, icon = .CLOSE, tooltip = "Cancel (Escape)", on_click = handler(ed, (ed: *Editor) {
+            set(ed.debug_prompt_open, false);
+        }) });
     }
 }
 
@@ -1056,7 +1176,15 @@ build_pane :: (ed: *Editor, group: int) {
     });
 
     options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ifx ed.config.font_size > 0 then ed.config.font_size else theme().mono_size + 1, highlight = highlight_jai, highlight_data = doc, tab_width = ed.config.tab_width };
-    node := text_editor(view_in(doc, group), options);
+
+    if Str.ends_with(doc.path, ".jai") options.on_gutter_click = .{ gutter_clicked, pane };
+
+    edit := view_in(doc, group);
+
+    // A view made just now has none of the marks.
+    remark(ed, doc);
+
+    node := text_editor(edit, options);
 
     pane.node = node;
 

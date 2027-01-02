@@ -31,6 +31,7 @@ pub(crate) const DW_AT_LANGUAGE: At = 0x13;
 pub(crate) const DW_AT_COMP_DIR: At = 0x1b;
 pub(crate) const DW_AT_CONST_VALUE: At = 0x1c;
 pub(crate) const DW_AT_PRODUCER: At = 0x25;
+pub(crate) const DW_AT_PROTOTYPED: At = 0x27;
 pub(crate) const DW_AT_COUNT: At = 0x37;
 pub(crate) const DW_AT_DATA_MEMBER_LOCATION: At = 0x38;
 pub(crate) const DW_AT_DECL_FILE: At = 0x3a;

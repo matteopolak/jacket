@@ -105,6 +105,8 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
     benching := false;
     temp_root := "";
     listing := false;
+    // `--only`: the named tests, reported to a person.
+    selecting := false;
     i := 1;
 
     while i < arguments.count {
@@ -133,6 +135,8 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
             seed_given = true;
         } else if argument == "--run" {
             reporting = true;
+        } else if argument == "--only" {
+            selecting = true;
         } else if argument == "--bench" {
             benching = true;
         } else if benching && i + 1 < arguments.count && (argument == "--samples" || argument == "--warmup" || argument == "--measure-ms") {
@@ -149,10 +153,10 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
             else bench_settings.measure_ms = value;
         } else if benching {
             array_add(*bench_names, argument);
-        } else if reporting {
+        } else if reporting || selecting {
             array_add(*names, argument);
         } else {
-            print("unknown argument: %\nusage: [--list] [--accept] [--seed N] [--run NAME... [--temp DIR]]\n", argument, to_standard_error = true);
+            print("unknown argument: %\nusage: [--list] [--accept] [--seed N] [--run|--only NAME... [--temp DIR]]\n", argument, to_standard_error = true);
             leave(2);
         }
 
@@ -202,7 +206,7 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
         return;
     }
 
-    if !reporting {
+    if !reporting && !selecting {
         run_everything(cases);
         return;
     }
@@ -210,6 +214,7 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
     // A test named more than once (`t/a`, `t/b`) runs once, with every subtest asked for; the
     // I-th test is the I-th distinct one named.
     started: [..] string;
+    passed, failed, skipped := 0, 0, 0;
 
     for name: names {
         top := split_path(name);
@@ -245,8 +250,15 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
         temp := ifx temp_root then tprint("%/%", temp_root, started.count - 1) else "";
 
         mark_coverage(name);
-        run_case(found, temp);
+        test := run_case(found, temp);
+
+        if test.failed failed += 1;
+        else if test.skipped skipped += 1;
+        else passed += 1;
     }
+
+    // Records tell jacket each result; a person is told the counts.
+    if selecting summarize(passed, failed, skipped);
 }
 
 // Runs `body` as a test that prints nothing of its own: a failed check prints its message, and

@@ -14,17 +14,49 @@ Above each `#insert` are *Show generated code (N lines)* and *Open to the side*,
 
 ## Running and testing
 
-*Run File* runs `jacket run` on the open file, and *Build File* and *Check File* run `jaic` on it, each as a task with `jacket.run.arguments` appended. `source.fixAll.jailint` works with `editor.codeActionsOnSave`. The Run button at the top of a `.jai` editor does *Run File*, and its menu has *Debug File* and *Debug Compile-Time Code*. Debugging a built program uses the CodeLLDB extension, while compile-time debugging (`jai-compile-time`) stops at breakpoints in `#run`, metaprograms and build scripts with nothing else installed. Both work without a `launch.json`, on the open file. A file called `build.jai` is treated as a build script, and a file next to one is built through `jacket build`.
+*Run File* runs `jacket run` on the open file, and *Build File* and *Check File* run `jaic` on it, each as a task with `jacket.run.arguments` appended. `source.fixAll.jailint` works with `editor.codeActionsOnSave`. The Run button at the top of a `.jai` editor does *Run File*, and its menu has *Debug File* and *Debug Compile-Time Code*. F5 on Linux or macOS runs [`jacket debug`](../tools/debugging-programs.md), which needs [`lldb-dap`](../tools/debugging-programs.md#lldb-dap) and no other extension. In a jacket project it debugs the project, or the open file if it has a `main` of its own, such as an example. On Windows, debugging uses the CodeLLDB extension. Compile-time debugging (`jai-compile-time`) stops at breakpoints in `#run`, metaprograms and build scripts with nothing else installed. Both work without a `launch.json`, on the open file. A file called `build.jai` is treated as a build script, and a file next to one is built through `jacket build`.
 
-*Run* and *Debug* also appear above the `main` of a file that is a program's entry (not in modules or loaded files, and `jacket.codeLens.run` turns them off). An entry named in `jacket.toml` is built by `jacket`, so the project's settings apply, and a file that a build script adds runs through that script. A file that nothing else builds is run with `jacket run` and debugged with `jaic -O0`.
+*Run* and *Debug* also appear above the `main` of a file that is a program's entry (not in modules or loaded files, and `jacket.codeLens.run` turns them off). An entry named in `jacket.toml` is built by `jacket`, so the project's settings apply, and a file that a build script adds runs through that script. A file that nothing else builds is run with `jacket run` and debugged with `jacket debug` (with `jaic -O0` and CodeLLDB on Windows).
 
-The test explorer lists what `jacket test --list` finds, relisting when you save, and runs tests with `jacket test`, putting each failed check at its file and line. It needs a trusted workspace. The server also puts *Run test* and *Debug test* above each `@Test`; debugging a single test is not available, so *Debug test* only says so.
+The test explorer lists what `jacket test --list` finds, relisting when you save, and runs tests with `jacket test`, putting each failed check at its file and line. It needs a trusted workspace. The server also puts *Run test* and *Debug test* above each `@Test`. *Debug test*, and the explorer's Debug profile, start [`jacket debug --test`](../tools/debugging-programs.md#debugging-one-test) on that one test, with `jacket.tests.arguments`; the result is in the debug console. Debugging a test needs Linux or macOS.
 
 The status bar's *jacket* item shows the memory `jailsp` uses, and its tooltip the memory limit when there is one.
 
 ## Commands
 
 Besides running and testing, the command palette has **Jacket: Restart Language Server**, **Jacket: Download Toolchain**, **Jacket: Show Programs** (what the server found in the project), **Jacket: Change Background Checking** and **Jacket: Show Output**.
+
+## Debugging settings
+
+F5 needs no `launch.json`. To keep settings, add a `jai` configuration to `.vscode/launch.json`; typing in it completes the settings and the *Jai:* snippets.
+
+```json
+{
+  "type": "jai",
+  "request": "launch",
+  "name": "Debug the game",
+  "file": "${workspaceFolder}/main.jai",
+  "args": ["--level", "2"],
+  "env": { "GAME_LOG": "1" },
+  "cwd": "${workspaceFolder}/data"
+}
+```
+
+| Setting | What it sets |
+| --- | --- |
+| `file` | the file to debug, the one in the editor when left out |
+| `args`, `env`, `cwd` | the program's arguments, environment variables and working folder |
+| `bin` | which program to debug when a build writes several |
+| `stopOnEntry` | stop before `main` |
+| `preRunCommands` | lldb commands to run before the program starts |
+
+The rest of this section is about `jacket debug`. On Windows, and in a configuration that names `program`, CodeLLDB takes only `program`, `args` and `cwd`, and shows values and reads expressions its own way.
+
+A breakpoint's condition is an lldb expression, such as `total == 3`, and its hit count stops at that hit. A log point prints its message and lets the program run on; `{total}` in it prints the value.
+
+A failed bounds, null or cast check stops at its line with the check's message. Hover, *Watch* and the debug console read variables, indexes, arithmetic and casts. *Step Into* walks through the body of a macro of the same file.
+
+If `jacket.run.arguments` optimizes the build (`-O2`, `-release`), F5 warns that variables and breakpoints may be missing: remove the argument to debug.
 
 ## The toolchain
 
@@ -51,13 +83,13 @@ When nothing is found, `jacket.toolchain.autoDownload` decides whether to ask, d
 | `jacket.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` for no limit); machine-scoped |
 | `jacket.compileTime.checkTimeLimit` | `0` | seconds of compile-time code before a check stops with partial results (`0` for no limit); machine-scoped |
 | `jacket.compileTime.costLensSteps` | `1000000` | the cost from which an evaluation is annotated |
-| `jacket.run.arguments` | `[]` | extra arguments for Run, Build and Check File |
+| `jacket.run.arguments` | `[]` | extra arguments for Run, Build, Check File and both debuggers |
 | `jacket.codeLens.run` | `true` | whether `main` gets Run and Debug |
 | `jacket.tests.codeLens` | `true` | whether tests do |
 | `jacket.tests.arguments` | `[]` | extra `jacket test` arguments (`--interp`, `--`, `-O2`) |
 | `jacket.trace.server` | `off` | LSP traffic logging: `messages` or `verbose` |
 
-Changing a tool path or the prelude setting restarts the server, while other settings apply in place.
+Changing `jacket.server.path`, `jacket.compiler.path`, `jacket.stdlib.path`, `jacket.stdlib.prelude` or `jacket.toolchain.preferDownloaded` restarts the server, while other settings apply in place.
 
 The older `jai.*` names still work where only they are set and show as deprecated; *Jacket: Move Settings to jacket.\** moves your values to the new names.
 
