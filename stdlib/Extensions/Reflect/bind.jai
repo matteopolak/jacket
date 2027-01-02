@@ -172,9 +172,7 @@ bind_arguments :: (info: *Type_Info_Struct, schema: Schema, target: *u8, argumen
     }
 
     // A copy, to mark which are set.
-    fields: [..] Field;
-    fields.allocator = temp;
-    for schema.fields array_add(*fields, it);
+    fields := array_copy(schema.fields,, temp);
 
     named := false;
     position := 0;
