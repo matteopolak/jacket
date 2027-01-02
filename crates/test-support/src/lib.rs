@@ -16,6 +16,7 @@
 //! - [`terminal`]: runs a program on a pseudo-terminal and shows its final screen.
 //! - [`plugin`]: a small metaprogram plugin and a program that uses it.
 //! - `compiler` (feature `compiler`): compile helpers over `jaic`.
+//! - `expect` (feature `compiler`): says that a program compiles, is rejected or runs.
 //! - `backend` (feature `backend`): emit, link and run programs natively and as WebAssembly.
 //! - `direct` (feature `direct`): build and run programs through `-backend direct`.
 //! - `lsp` (feature `lsp`): language-server sessions and position helpers.
@@ -40,6 +41,7 @@
 //! | `snapshot` | `assert_snapshot!`, `assert_snapshot_in!`, `Redactor`, `assert_generated_file`. |
 //! | `generated`, `layout`, `status`, `terminal` | Generated fixtures, the test-file layout check, the status reader and the pseudo-terminal runner. |
 //! | `compiler` (feature) | compile a source string or file with `jaic`. |
+//! | `expect` (feature) | `Program`: compiles, is rejected with a diagnostic at a place, or runs with an output. |
 //! | `backend` (feature) | native or wasm64 at O0/O2: emit, link, run. |
 //! | `lsp` (feature) | language-server sessions. |
 //!
@@ -95,6 +97,8 @@ pub mod backend;
 pub mod compiler;
 #[cfg(feature = "direct")]
 pub mod direct;
+#[cfg(feature = "compiler")]
+pub mod expect;
 #[cfg(feature = "lsp")]
 pub mod lsp;
 

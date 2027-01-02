@@ -1,24 +1,14 @@
 //! Integer division and remainder as the interpreter runs them: signed and unsigned at every
 //! width, `MIN / -1`, truncation toward zero, and division by zero.
-use std::sync::Arc;
+use test_support::expect::Program;
 
-use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
-
-fn compile(source: &str) -> Result<(), String> {
-    let stdlib = test_support::repo::stdlib();
-    let mut options = Options::host();
-
-    options.import_paths = vec![stdlib.clone()];
-    options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Arc::new(NativeFs));
-
-    c.compile_sources(&[ProgramSource::String(source.into())])
-        .map_err(|e| e.render(&c.src.sources))
+fn compiles(source: &str) {
+    Program::new(source).stdlib().compiles();
 }
 
 #[test]
 fn signed_division_truncates_toward_zero_and_wraps_min_over_minus_one() {
-    compile(
+    compiles(
         r"
 run :: () -> s64 {
     min64 := -9223372036854775807 - 1; one64: s64 = -1;
@@ -53,13 +43,12 @@ run :: () -> s64 {
 #assert run() == 0;
 main :: () {}
 ",
-    )
-    .unwrap();
+    );
 }
 
 #[test]
 fn unsigned_division_uses_the_full_width() {
-    compile(
+    compiles(
         r"
 run :: () -> s64 {
     big: u64 = 18446744073709551615; three: u64 = 3; ten: u64 = 10;
@@ -81,8 +70,7 @@ run :: () -> s64 {
 #assert run() == 0;
 main :: () {}
 ",
-    )
-    .unwrap();
+    );
 }
 
 #[test]
@@ -102,18 +90,17 @@ fn division_by_zero_is_reported_for_every_kind() {
              #run div(7, zero());\n\
              main :: () {{}}"
         );
-        let error = compile(&source).expect_err("dividing by zero must stop the compile");
 
-        assert!(
-            error.to_lowercase().contains("divi") && error.to_lowercase().contains("zero"),
-            "{ty} {op}: {error}"
-        );
+        Program::new(source)
+            .stdlib()
+            .rejected()
+            .says("division by zero");
     }
 }
 
 #[test]
 fn division_of_a_value_by_a_constant_matches_every_signed_and_unsigned_case() {
-    compile(
+    compiles(
         r"
 signed :: (x: s64) -> s64 {
     if x / 7 != -1317624576693539401 return 1;
@@ -151,20 +138,19 @@ unsigned :: (x: u64) -> u64 {
 #assert unsigned(18446744073709551615) == 0;
 main :: () {}
 ",
-    )
-    .unwrap();
+    );
 }
 
 #[test]
 fn division_of_a_value_by_a_constant_zero_is_still_an_error() {
-    let error = compile(
+    Program::new(
         r"
 f :: (x: s64) -> s64 { return x / 0; }
 #run f(5);
 main :: () {}
 ",
     )
-    .expect_err("a division by zero must fail");
-
-    assert!(error.contains("ivi"), "{error}");
+    .stdlib()
+    .rejected()
+    .says("division by zero");
 }

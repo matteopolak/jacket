@@ -90,6 +90,8 @@ mod enum_dependencies;
 mod evaluation_budgets;
 #[path = "expansion_phases.rs"]
 mod expansion_phases;
+#[path = "expected_programs.rs"]
+mod expected_programs;
 #[path = "file_index.rs"]
 mod file_index;
 #[path = "foreign_c_library.rs"]

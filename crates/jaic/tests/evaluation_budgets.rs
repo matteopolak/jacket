@@ -2,33 +2,21 @@
 //! compile-time code altogether (an editor's wall-clock limit).
 //!
 //! Ours: jaic's internals: interpreter, memory, IR and compile limits
-use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
 use jaic::interp::{SandboxHost, SharedHost};
-use jaic::sema::{Compiler, Options, VirtualFs};
 use jaic::shared::Shared;
+use test_support::expect::Program;
 
 const PRELUDE: &str = "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }";
 
-fn compiler(source: &str, limit: Option<u64>) -> Compiler {
-    let mut fs = VirtualFs::default();
-
-    fs.insert("/main.jai", source.as_bytes());
-    fs.insert("/prelude/module.jai", PRELUDE.as_bytes());
-    let mut options = Options::host();
-
-    options.runtime_support = false;
-    options.preload = Some("/prelude/module.jai".into());
-    options.eval_step_limit = limit;
-    Compiler::new(options, Arc::new(fs))
-}
-
-fn run(compiler: &mut Compiler) -> Result<(), String> {
-    compiler
-        .compile_program(Path::new("/main.jai"))
-        .map_err(|error| error.render(&compiler.src.sources))
+fn program<'a>(source: &str, limit: Option<u64>) -> Program<'a> {
+    Program::at("/main.jai", source)
+        .file("/prelude/module.jai", PRELUDE)
+        .options(move |options| {
+            options.preload = Some("/prelude/module.jai".into());
+            options.eval_step_limit = limit;
+        })
 }
 
 /// Eight runs of a thousand steps each.
@@ -42,16 +30,12 @@ main :: () {}
 #[test]
 fn every_evaluation_starts_with_its_own_budget() {
     // Together the runs spend more than the limit, but none of them does alone.
-    let mut each = compiler(EIGHT_RUNS, Some(2000));
-
-    run(&mut each).unwrap();
+    program(EIGHT_RUNS, Some(2000)).compiles();
     // With one budget for the whole compile, as before, the later runs trap.
-    let mut shared = compiler(EIGHT_RUNS, None);
-
-    shared.ct.interp.step_budget = Some(2000);
-    let error = run(&mut shared).unwrap_err();
-
-    assert!(error.contains("execution budget exhausted"), "{error}");
+    program(EIGHT_RUNS, None)
+        .setup(|c| c.ct.interp.step_budget = Some(2000))
+        .rejected()
+        .says("execution budget exhausted");
 }
 
 #[test]
@@ -62,22 +46,16 @@ outer :: () { spin(); }
 #run outer();
 main :: () {}
 ";
-    let mut c = compiler(source, Some(1000));
-    let error = run(&mut c).unwrap_err();
+    let rejected = program(source, Some(1000)).rejected();
 
-    assert!(
-        error.contains("execution budget exhausted (1000 steps)"),
-        "{error}"
-    );
-    assert!(error.contains("still running `spin` at"), "{error}");
-    assert!(error.contains("called from `outer` at"), "{error}");
-    assert!(
-        error.contains("raise the compile-time evaluation budget"),
-        "{error}"
-    );
-    // The error is at the directive that started the run, not inside the loop.
-    assert!(error.contains("#run outer()"), "{error}");
-    assert_eq!(c.ct.interp.budget_traps, 1);
+    rejected
+        .says("execution budget exhausted (1000 steps)")
+        .says("still running `spin` at")
+        .says("called from `outer` at")
+        .says("raise the compile-time evaluation budget")
+        // The error is at the directive that started the run, not inside the loop.
+        .at("#run outer();");
+    assert_eq!(rejected.compiler().ct.interp.budget_traps, 1);
 }
 
 #[test]
@@ -89,11 +67,10 @@ Bad :: #run spin();
 Good :: #run 1 + 2;
 main :: () {}
 ";
-    let mut c = compiler(source, Some(1000));
-    let error = run(&mut c).unwrap_err();
+    let rejected = program(source, Some(1000)).rejected();
 
-    assert!(error.contains("still running `spin`"), "{error}");
-    let diagnostics = c.ide_check_all();
+    rejected.says("still running `spin`");
+    let diagnostics = rejected.into_compiler().ide_check_all();
     let messages: Vec<_> = diagnostics.iter().map(|d| d.message.as_str()).collect();
     let exhausted = messages
         .iter()
@@ -108,15 +85,13 @@ fn a_stopped_host_runs_no_compile_time_code() {
     let host = Shared::new(SandboxHost::default());
 
     host.borrow_mut().stop_after(Duration::ZERO);
-    let mut c = compiler(
+    program(
         "count :: (n: int) -> int { total := 0; for 0..n { total += it; } return total; } #run count(3); main :: () {}",
         Some(1000),
-    );
-
-    c.ct.interp.set_host(Box::new(SharedHost(host)));
-    let error = run(&mut c).unwrap_err();
-
-    assert!(error.contains("checking stopped"), "{error}");
+    )
+    .setup(|c| c.ct.interp.set_host(Box::new(SharedHost(host))))
+    .rejected()
+    .says("checking stopped");
 }
 
 #[test]
@@ -124,13 +99,15 @@ fn the_wall_clock_limit_interrupts_a_running_loop() {
     let host = Shared::new(SandboxHost::default());
 
     host.borrow_mut().stop_after(Duration::from_millis(100));
-    let mut c = compiler("#run { while true {} } main :: () {}", None);
+    let shared = host.clone();
 
-    c.ct.interp.step_budget = Some(u64::MAX);
-    c.ct.interp.set_host(Box::new(SharedHost(host.clone())));
-    let error = run(&mut c).unwrap_err();
-
-    assert!(error.contains("checking stopped"), "{error}");
-    assert!(!error.contains("budget"), "{error}");
+    program("#run { while true {} } main :: () {}", None)
+        .setup(|c| {
+            c.ct.interp.step_budget = Some(u64::MAX);
+            c.ct.interp.set_host(Box::new(SharedHost(shared)));
+        })
+        .rejected()
+        .says("checking stopped")
+        .never_says("budget");
     assert!(host.borrow_mut().has_stopped());
 }
