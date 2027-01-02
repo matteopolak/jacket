@@ -394,6 +394,10 @@ pub const USING_FILTERS: &[(&str, &str)] = &[
     ("only", "exposes only the selected names"),
     ("except", "exposes all names except the selected names"),
     ("map", "exposes selected members under new names"),
+    (
+        "no_parameters",
+        "exposes the members of a struct but not its parameters",
+    ),
 ];
 
 /// Whether `word` is a `using` filter: `is_using_filter("except")` is true.

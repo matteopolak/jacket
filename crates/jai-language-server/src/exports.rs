@@ -110,6 +110,7 @@ impl Reexport {
             UsingFilter::Except(list) => Reexport::Except(names(list)),
             // A renaming or computed list: every name stays offered under its own name.
             UsingFilter::None
+            | UsingFilter::NoParameters
             | UsingFilter::Map(_)
             | UsingFilter::Computed {
                 ..

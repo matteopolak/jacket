@@ -209,11 +209,11 @@ impl Convert<'_, '_> {
 
     /// The filter of a `Code_Using` (a statement or a parameter's).
     pub(super) fn using_filter(&mut self, at: u64, ty: TypeId) -> R<UsingFilter> {
-        if self.num(at, ty, "no_parameters")? != 0 {
-            return Err(Trap::new("cannot serialize using without parameters"));
-        }
-
         self.word("using");
+
+        if self.num(at, ty, "no_parameters")? != 0 {
+            return Ok(UsingFilter::NoParameters);
+        }
 
         if self.num(at, ty, "filter_type")? == 0 {
             return Ok(UsingFilter::None);
@@ -256,6 +256,10 @@ impl Convert<'_, '_> {
 
             if filter.is_empty() {
                 return Ok(UsingFilter::None);
+            }
+
+            if filter == ",no_parameters" {
+                return Ok(UsingFilter::NoParameters);
             }
 
             let parsed = filter.strip_prefix(',').and_then(|rest| {

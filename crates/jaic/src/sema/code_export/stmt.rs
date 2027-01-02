@@ -550,25 +550,10 @@ impl Exporter<'_> {
                     filter,
                 } = &**boxed;
                 let value = self.expr(value);
-                let (filter_type, filter_expression) = self.using_filter(filter);
                 let mut rec = self.node(RecordTag::CodeUsing, node::USING, span);
 
-                rec.ptr("expression", value)
-                    .int("filter_type", filter_type)
-                    .ptr("filter_expression", filter_expression)
-                    .str(SyntaxKey::Filter, Self::filter_syntax(filter).as_bytes())
-                    .int(
-                        SyntaxKey::StaticFilter,
-                        if filter_expression == 0 {
-                            filter_type
-                        } else {
-                            0
-                        },
-                    )
-                    .str(
-                        SyntaxKey::FilterArguments,
-                        Self::filter_arguments(filter).as_bytes(),
-                    );
+                rec.ptr("expression", value);
+                self.using_fields(&mut rec, filter);
                 self.add(rec)
             }
             S::PushContextDefer(defer) => self.push_context_defer(defer, span, &[]),

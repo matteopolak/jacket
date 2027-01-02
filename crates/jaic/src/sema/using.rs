@@ -29,7 +29,7 @@ pub(crate) fn filter_target(filter: &ast::UsingFilter, name: Sym) -> Option<Sym>
             .iter()
             .find(|(new, _)| new.name == name)
             .map(|(_, old)| old.name),
-        ast::UsingFilter::None => Some(name),
+        ast::UsingFilter::None | ast::UsingFilter::NoParameters => Some(name),
         ast::UsingFilter::Computed {
             ..
         } => None,
@@ -242,6 +242,14 @@ impl Compiler {
 
         self.ide_note_filter_names(&entry, filter);
 
+        let except_parameters;
+        let filter = if matches!(filter, ast::UsingFilter::NoParameters) {
+            except_parameters = self.except_parameters(&entry, span)?;
+            &except_parameters
+        } else {
+            filter
+        };
+
         if let UsingEntry::Module(m, _) = entry {
             let filter = self.resolve_module_filter(scope, m, filter, span)?;
             return Ok(UsingEntry::Module(m, Some(Arc::new(filter))));
@@ -295,6 +303,35 @@ impl Compiler {
             resolved
         };
         Ok(UsingEntry::Filtered(Box::new(entry), Arc::new(filter)))
+    }
+
+    /// What `using,no_parameters` on `entry` filters out: the parameters of its struct.
+    fn except_parameters(&mut self, entry: &UsingEntry, span: Span) -> Result<ast::UsingFilter> {
+        let ty = match entry {
+            UsingEntry::Place {
+                ty, ..
+            }
+            | UsingEntry::Type(ty) => Some(self.ty.types.pointee(*ty).unwrap_or(*ty)),
+            _ => None,
+        };
+        let Some(s) = ty.and_then(|ty| self.ty.types.as_struct(self.ty.types.repr_struct(ty)))
+        else {
+            return err(
+                Code::UsingFilterInvalid,
+                span,
+                "`using,no_parameters` needs a struct",
+            );
+        };
+        let names = self.ty.struct_asts.get(&s).map_or_else(Vec::new, |source| {
+            source
+                .lit
+                .params
+                .iter()
+                .filter_map(|param| param.name)
+                .collect()
+        });
+
+        Ok(ast::UsingFilter::Except(names))
     }
 
     /// `resolve_name_filter` for a filter on `module`, where a mapper also sees the

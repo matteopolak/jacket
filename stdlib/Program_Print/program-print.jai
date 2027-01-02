@@ -108,9 +108,9 @@ append_declaration_notes :: (builder: *Basic.String_Builder, decl: *C.Code_Decla
 }
 
 using_prefix :: (builder: *Basic.String_Builder, node: *C.Code_Using, bodies: bool, depth: s64) -> bool {
-    if node.no_parameters return false;
-
     Basic.append(builder, "using");
+
+    if node.no_parameters Basic.append(builder, ",no_parameters");
 
     if node.filter_type != .NONE {
         if node.filter_type == .ONLY Basic.append(builder, ",only(");

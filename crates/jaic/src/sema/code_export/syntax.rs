@@ -241,11 +241,12 @@ impl Exporter<'_> {
         rec
     }
 
+    /// `Code_Using.filter_type` and the expression of a computed filter.
     pub(super) fn using_filter(&mut self, filter: &ast::UsingFilter) -> (i64, i64) {
         use ast::{UsingFilter, UsingFilterKind};
 
         match filter {
-            UsingFilter::None => (0, 0),
+            UsingFilter::None | UsingFilter::NoParameters => (0, 0),
             // Static name-list/map expression shapes are not established by the
             // reviewed public record contract. Preserve their category without
             // fabricating a replacement expression that looks reference-derived.
@@ -266,11 +267,38 @@ impl Exporter<'_> {
         }
     }
 
+    /// Sets the members of a `Code_Using` that say what its filter lets through, and returns
+    /// the filter's public kind and expression.
+    pub(super) fn using_fields(&mut self, rec: &mut Record, filter: &ast::UsingFilter) {
+        let (filter_type, filter_expression) = self.using_filter(filter);
+
+        rec.int("filter_type", filter_type)
+            .ptr("filter_expression", filter_expression)
+            .int(
+                "no_parameters",
+                i64::from(matches!(filter, ast::UsingFilter::NoParameters)),
+            )
+            .str(SyntaxKey::Filter, Self::filter_syntax(filter).as_bytes())
+            .int(
+                SyntaxKey::StaticFilter,
+                if filter_expression == 0 {
+                    filter_type
+                } else {
+                    0
+                },
+            )
+            .str(
+                SyntaxKey::FilterArguments,
+                Self::filter_arguments(filter).as_bytes(),
+            );
+    }
+
     pub(super) fn filter_syntax(filter: &ast::UsingFilter) -> String {
         let kind = match filter {
             ast::UsingFilter::Only(_) => "only",
             ast::UsingFilter::Except(_) => "except",
             ast::UsingFilter::Map(_) => "map",
+            ast::UsingFilter::NoParameters => return ",no_parameters".to_owned(),
             _ => return String::new(),
         };
         format!(",{kind}({})", Self::filter_arguments(filter))

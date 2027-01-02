@@ -139,7 +139,7 @@ impl Parser<'_> {
         (i > n && self.decl_ahead(i)).then_some(i)
     }
 
-    /// Offset after an optional `,only(..)` / `,except(..)` / `,map(..)` starting at offset `n`.
+    /// Offset after an optional `,only(..)` / `,except(..)` / `,map(..)` / `,no_parameters` starting at offset `n`.
     fn using_filter_end(&mut self, n: usize) -> usize {
         self.ensure(n + 1);
 
@@ -148,6 +148,11 @@ impl Parser<'_> {
         }
 
         self.ensure(n + 2);
+
+        // The one filter with no list of its own.
+        if self.kw_at(n + 1) == Some("no_parameters") {
+            return n + 2;
+        }
 
         if self.at_n(n + 2, P::DotBracket) {
             return self.bracket_end(n + 2).unwrap_or(n);

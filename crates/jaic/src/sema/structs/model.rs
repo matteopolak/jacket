@@ -48,7 +48,7 @@ impl MemberAlias {
     /// The member of the target that `name` stands for, if the filter lets it through.
     pub(crate) fn target_name(&self, name: Sym) -> Option<Sym> {
         match &self.filter {
-            ast::UsingFilter::None => Some(name),
+            ast::UsingFilter::None | ast::UsingFilter::NoParameters => Some(name),
             ast::UsingFilter::Only(names) => names.iter().any(|n| n.name == name).then_some(name),
             ast::UsingFilter::Except(names) => {
                 (!names.iter().any(|n| n.name == name)).then_some(name)

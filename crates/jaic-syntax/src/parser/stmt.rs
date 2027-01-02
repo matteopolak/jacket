@@ -1310,6 +1310,11 @@ impl Parser<'_> {
 
         self.bump();
         let kind = self.ident("as using filter")?;
+
+        if kind.name.as_str() == "no_parameters" {
+            return Ok(UsingFilter::NoParameters);
+        }
+
         let computed_kind = match kind.name.as_str() {
             "only" => UsingFilterKind::Only,
             "except" => UsingFilterKind::Except,

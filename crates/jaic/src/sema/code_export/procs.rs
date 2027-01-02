@@ -468,33 +468,11 @@ impl Exporter<'_> {
                     .str("name", name.as_str().as_bytes())
                     .ptr("resolved_declaration", arg);
                 let ident = self.add(ident);
-                let (filter_type, filter_expression) = param
-                    .using_filter
-                    .as_ref()
-                    .map_or((0, 0), |filter| self.using_filter(filter));
                 let mut using = self.node(RecordTag::CodeUsing, node::USING, param.span);
+                let filter = param.using_filter.as_ref();
 
-                using
-                    .ptr("expression", ident)
-                    .int("filter_type", filter_type)
-                    .ptr("filter_expression", filter_expression);
-
-                if let Some(filter) = &param.using_filter {
-                    using
-                        .str(SyntaxKey::Filter, Self::filter_syntax(filter).as_bytes())
-                        .int(
-                            SyntaxKey::StaticFilter,
-                            if filter_expression == 0 {
-                                filter_type
-                            } else {
-                                0
-                            },
-                        )
-                        .str(
-                            SyntaxKey::FilterArguments,
-                            Self::filter_arguments(filter).as_bytes(),
-                        );
-                }
+                using.ptr("expression", ident);
+                self.using_fields(&mut using, filter.unwrap_or(&ast::UsingFilter::None));
 
                 usings.push(self.add(using));
             }

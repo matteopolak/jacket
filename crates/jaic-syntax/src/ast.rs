@@ -961,6 +961,9 @@ pub enum UsingFilter {
     Except(Vec<Ident>),
     /// The `a = b` pairs of `using,map(...)`, as `(a, b)` in the order written.
     Map(Vec<(Ident, Ident)>),
+    /// `using,no_parameters`: every member of a struct but not its parameters. Checking, which
+    /// knows the struct, turns this into an `Except` of their names.
+    NoParameters,
     /// A filter given as an expression: `using,only(.["+", "-"]) Basic;`, `using,except NAMES x: T;`.
     Computed {
         kind: UsingFilterKind,

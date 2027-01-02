@@ -848,7 +848,7 @@ fn callable_touches(params: &ProcTypeParams, ours: &dyn Fn(Span) -> bool) -> boo
 /// Where a `using` filter is written, when it names anything.
 pub(crate) fn filter_span(filter: &ast::UsingFilter) -> Option<Span> {
     match filter {
-        ast::UsingFilter::None => None,
+        ast::UsingFilter::None | ast::UsingFilter::NoParameters => None,
         ast::UsingFilter::Only(names) | ast::UsingFilter::Except(names) => {
             names.first().map(|n| n.span)
         }

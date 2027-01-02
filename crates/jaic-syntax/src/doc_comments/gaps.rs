@@ -91,7 +91,7 @@ fn lets_through(filter: &UsingFilter, name: &str) -> bool {
     let listed = |names: &[crate::ast::Ident]| names.iter().any(|n| n.name.as_str() == name);
 
     match filter {
-        UsingFilter::None => true,
+        UsingFilter::None | UsingFilter::NoParameters => true,
         UsingFilter::Only(names) => listed(names),
         UsingFilter::Except(names) => !listed(names),
         UsingFilter::Map(_)

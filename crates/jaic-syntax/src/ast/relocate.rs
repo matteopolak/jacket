@@ -739,7 +739,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
     /// A `using` filter.
     pub fn filter(&mut self, filter: &mut UsingFilter) {
         match filter {
-            UsingFilter::None => {}
+            UsingFilter::None | UsingFilter::NoParameters => {}
             UsingFilter::Only(names) | UsingFilter::Except(names) => self.idents(names),
             UsingFilter::Map(pairs) => {
                 for (from, to) in pairs {

@@ -74,7 +74,7 @@ impl Reexports {
 
         !self.own.as_ref().is_some_and(|own| own.contains(name))
             && match filter {
-                UsingFilter::None => true,
+                UsingFilter::None | UsingFilter::NoParameters => true,
                 UsingFilter::Only(names) => listed(names),
                 UsingFilter::Except(names) => !listed(names),
                 UsingFilter::Map(_)
