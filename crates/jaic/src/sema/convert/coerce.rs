@@ -2,10 +2,47 @@
 use super::{Conversion, Facts, numeric_conv};
 use crate::diagnostics::Code;
 use crate::ir::Ty;
+use crate::layout;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::value::Aggregate;
 use crate::sema::{Arc, Compiler, Diagnostic, Result, Span, TypeId, Value, ir};
 use crate::types::{ArrayKind, TypeKind};
+
+/// A member inside a value or behind a pointer.
+#[derive(Clone, Copy)]
+struct At {
+    offset: u64,
+    under_aligned: bool,
+}
+
+/// What an implicit conversion that is not between two registers does, as checking decided it.
+#[derive(Clone, Copy)]
+enum Coercion {
+    /// A fixed array of `count` elements, as a view.
+    FixedView {
+        count: u64,
+    },
+    ResizableView,
+    /// A view, as a resizable array that borrows it.
+    Borrow {
+        view: layout::View,
+        resizable: layout::Resizable,
+    },
+    /// The address of the value.
+    Decay,
+    /// A base of a struct value.
+    Base(At),
+    /// What a pointer points to, or a part of it.
+    Pointee(At),
+    /// A base of what a pointer member of the pointee points to.
+    PointerBase {
+        member: At,
+        member_ty: TypeId,
+        base: u64,
+    },
+    /// A pointer moved to a base of what it points to.
+    Offset(u64),
+}
 
 impl Compiler {
     /// Perform an allowed conversion at runtime.
@@ -59,67 +96,187 @@ impl Compiler {
             self.note_converting_members(self.ty.types.pointee(from).unwrap_or(from));
         }
 
-        match (conv, &fk) {
+        // A constant literal viewed as `[] T` is a constant too, so a literal that holds it (a
+        // struct with a `[] T` field, in an array literal) stays constant and static.
+        if conv == Conversion::View
+            && let TypeKind::Array {
+                kind: ArrayKind::Fixed(n),
+                ..
+            } = fk
+            && let Operand::Const {
+                value: Value::Bytes(agg),
+                ..
+            } = &op
+        {
+            return self.constant_view(agg, (n, from), to, span);
+        }
+
+        match self.decide_coercion(conv, from, to, span)? {
+            Some(coercion) => self.lower_coercion(f, op, coercion, (from, to), span),
+            None => self.scalar_convert(f, op, to, span),
+        }
+    }
+
+    /// The `[] T` view of a constant array literal. The literal lives in its own writable global:
+    /// the view outlives the procedure (`return .["a", "b"];`) and may be written.
+    fn constant_view(
+        &mut self,
+        agg: &Aggregate,
+        (n, from): (u64, TypeId),
+        to: TypeId,
+        span: Span,
+    ) -> Result<Operand> {
+        let view = self.ty.types.builtins().view;
+        let mut image = Aggregate::zeroed(view.size, span)?;
+
+        self.options
+            .layout
+            .write_u64(&mut image.bytes[view.count as usize..], n);
+
+        // An empty array views no storage (`.[]` is a null view, not a dangling address).
+        if n > 0 {
+            let size = self.size_of(from, span)?;
+            let align = self.align_of(from, span)?;
+            // Not numbered: a name that holds the number of globals made so far would make the
+            // global differ by how many were made before it.
+            let name = "array_literal".to_string();
+            let global = self.out.program.add_global(ir::Global {
+                name,
+                size,
+                align,
+                init: agg.bytes.clone(),
+                relocs: agg.relocs.clone(),
+                read_only: false,
+                export: None,
+                section: None,
+            });
+
+            image.relocs.push(ir::Reloc {
+                offset: view.data,
+                target: ir::RelocTarget::Global(global),
+                addend: 0,
+            });
+        }
+
+        Ok(Operand::Const {
+            ty: to,
+            value: Value::Bytes(Arc::new(image)),
+            untyped: false,
+            origin: Origin::Computed,
+        })
+    }
+
+    /// What the conversion `conv` from `from` to `to` does at run time, or `None` where it is one
+    /// between two registers.
+    fn decide_coercion(
+        &mut self,
+        conv: Conversion,
+        from: TypeId,
+        to: TypeId,
+        span: Span,
+    ) -> Result<Option<Coercion>> {
+        let pointee = match *self.ty.types.kind(from) {
+            TypeKind::Pointer(inner) => Some(inner),
+            _ => None,
+        };
+        let coercion = match (conv, self.ty.types.kind(from), pointee) {
             (
                 Conversion::View,
                 TypeKind::Array {
                     kind: ArrayKind::Fixed(n),
                     ..
                 },
-            ) => {
-                let n = *n;
-
-                // A constant literal viewed as `[] T` lives in its own writable global:
-                // the view outlives the procedure (`return .["a", "b"];`) and may be written.
-                // The view is a constant too, so a literal that holds it (a struct with a
-                // `[] T` field, in an array literal) stays constant and static.
-                if let Operand::Const {
-                    value: Value::Bytes(agg),
+                _,
+            ) => Coercion::FixedView {
+                count: *n,
+            },
+            (
+                Conversion::View,
+                TypeKind::Array {
+                    kind: ArrayKind::Resizable,
                     ..
-                } = &op
-                {
-                    let view = self.ty.types.builtins().view;
-                    let mut image = Aggregate::zeroed(view.size, span)?;
+                },
+                _,
+            ) => Coercion::ResizableView,
+            (Conversion::BorrowView, ..) => {
+                let layout = self.ty.types.builtins();
 
-                    self.options
-                        .layout
-                        .write_u64(&mut image.bytes[view.count as usize..], n);
-
-                    // An empty array views no storage (`.[]` is a null view, not a dangling address).
-                    if n > 0 {
-                        let size = self.size_of(from, span)?;
-                        let align = self.align_of(from, span)?;
-                        // Not numbered: a name that holds the number of globals made so far would make the
-                        // global differ by how many were made before it.
-                        let name = "array_literal".to_string();
-                        let global = self.out.program.add_global(ir::Global {
-                            name,
-                            size,
-                            align,
-                            init: agg.bytes.clone(),
-                            relocs: agg.relocs.clone(),
-                            read_only: false,
-                            export: None,
-                            section: None,
-                        });
-
-                        image.relocs.push(ir::Reloc {
-                            offset: view.data,
-                            target: ir::RelocTarget::Global(global),
-                            addend: 0,
-                        });
-                    }
-
-                    return Ok(Operand::Const {
-                        ty: to,
-                        value: Value::Bytes(Arc::new(image)),
-                        untyped: false,
-                        origin: Origin::Computed,
-                    });
+                Coercion::Borrow {
+                    view: layout.view,
+                    resizable: layout.resizable,
                 }
+            }
+            (Conversion::Decay, ..) => Coercion::Decay,
+            (Conversion::StructSubtype, ..) => {
+                let offset = self.subtype_offset(from, to, span)?.unwrap();
 
+                Coercion::Base(self.member_at(from, offset, to, span)?)
+            }
+            (Conversion::Deref | Conversion::ArgumentDeref, _, Some(inner)) => {
+                let offset = if inner == to {
+                    0
+                } else {
+                    self.subtype_offset(inner, to, span)?.unwrap()
+                };
+
+                Coercion::Pointee(self.member_at(inner, offset, to, span)?)
+            }
+            // `*Wrapper` → its `#as` member's pointer value: load the member.
+            (Conversion::PointerMember, _, Some(inner)) => {
+                let offset = self.subtype_offset(inner, to, span)?.unwrap();
+
+                Coercion::Pointee(self.member_at(inner, offset, to, span)?)
+            }
+            // `*Wrapper` → a base of what its `#as` pointer member points to: load the member,
+            // then move to the base inside the pointee.
+            (Conversion::PointerMemberBase, _, Some(inner)) => {
+                let target = self.ty.types.pointee(to).expect("a pointer target");
+                let (offset, member_ty, base) = self.as_pointer_member(inner, target).unwrap();
+
+                Coercion::PointerBase {
+                    member: self.member_at(inner, offset, member_ty, span)?,
+                    member_ty,
+                    base,
+                }
+            }
+            (Conversion::View | Conversion::PointerSubtype, _, Some(inner)) => {
+                let target = self.ty.types.pointee(to).expect("a pointer target");
+                // Unrelated pointee types have no `#as` path between them: the cast keeps the
+                // address as it is.
+                let offset = self.subtype_offset(inner, target, span)?.unwrap_or(0);
+
+                Coercion::Offset(offset)
+            }
+            _ => return Ok(None),
+        };
+
+        Ok(Some(coercion))
+    }
+
+    /// The member of type `member` at `offset` in `parent`, and whether its address is aligned
+    /// for the type.
+    fn member_at(&mut self, parent: TypeId, offset: u64, member: TypeId, span: Span) -> Result<At> {
+        Ok(At {
+            offset,
+            under_aligned: self.under_aligned(parent, offset, member, span)?,
+        })
+    }
+
+    /// Emit the decided conversion of `op`.
+    fn lower_coercion(
+        &mut self,
+        f: &mut FnCtx,
+        op: Operand,
+        coercion: Coercion,
+        (from, to): (TypeId, TypeId),
+        span: Span,
+    ) -> Result<Operand> {
+        match coercion {
+            Coercion::FixedView {
+                count: n,
+            } => {
                 let addr = self.address_of(f, op, span)?.1;
-                // The same for an empty array that is not a literal.
+                // An empty array views no storage.
                 let addr = if n == 0 {
                     f.b.iconst(Ty::Ptr, 0)
                 } else {
@@ -138,13 +295,7 @@ impl Compiler {
                     val: view,
                 })
             }
-            (
-                Conversion::View,
-                TypeKind::Array {
-                    kind: ArrayKind::Resizable,
-                    ..
-                },
-            ) => {
+            Coercion::ResizableView => {
                 // A resizable array starts with (count, data): reuse its prefix.
                 let (_, addr) = self.address_of(f, op, span)?;
 
@@ -154,13 +305,14 @@ impl Compiler {
                     val: addr,
                 })
             }
-            (Conversion::BorrowView, _) => {
+            Coercion::Borrow {
+                view: view_layout,
+                resizable,
+            } => {
                 // The resizable array borrows the view's storage: it has no capacity and no
                 // allocator, so the first growth copies into storage of its own and nothing
                 // frees the borrowed memory.
                 let (_, view) = self.rvalue(f, op, span)?;
-                let layout = self.ty.types.builtins();
-                let (view_layout, resizable) = (layout.view, layout.resizable);
                 let count_at = f.b.ptr_offset(view, view_layout.count);
                 let count = f.b.load(Ty::I64, count_at);
                 let data_at = f.b.ptr_offset(view, view_layout.data);
@@ -180,7 +332,7 @@ impl Compiler {
                     val: slot,
                 })
             }
-            (Conversion::Decay, _) => {
+            Coercion::Decay => {
                 let (_, addr) = self.address_of(f, op, span)?;
 
                 Ok(Operand::Value {
@@ -188,68 +340,31 @@ impl Compiler {
                     val: addr,
                 })
             }
-            (Conversion::StructSubtype, _) => {
-                let offset = self.subtype_offset(from, to, span)?.unwrap();
+            Coercion::Base(at) => {
                 let (_, addr) = self.address_of(f, op, span)?;
-                let field = f.b.ptr_offset(addr, offset);
-
-                if self.under_aligned(from, offset, to, span)? {
-                    self.mark_under_aligned(f, field);
-                }
 
                 Ok(Operand::Place {
                     ty: to,
-                    addr: field,
+                    addr: self.member_address(f, addr, at),
                 })
             }
-            (Conversion::Deref | Conversion::ArgumentDeref, TypeKind::Pointer(inner)) => {
-                let offset = if *inner == to {
-                    0
-                } else {
-                    self.subtype_offset(*inner, to, span)?.unwrap()
-                };
+            Coercion::Pointee(at) => {
                 let (_, v) = self.rvalue(f, op, span)?;
-                let addr = f.b.ptr_offset(v, offset);
-
-                if self.under_aligned(*inner, offset, to, span)? {
-                    self.mark_under_aligned(f, addr);
-                }
 
                 Ok(Operand::Place {
                     ty: to,
-                    addr,
+                    addr: self.member_address(f, v, at),
                 })
             }
-            (Conversion::PointerMember, TypeKind::Pointer(inner)) => {
-                // `*Wrapper` → its `#as` member's pointer value: load the member.
-                let offset = self.subtype_offset(*inner, to, span)?.unwrap();
+            Coercion::PointerBase {
+                member,
+                member_ty,
+                base,
+            } => {
                 let (_, v) = self.rvalue(f, op, span)?;
-                let addr = f.b.ptr_offset(v, offset);
-
-                if self.under_aligned(*inner, offset, to, span)? {
-                    self.mark_under_aligned(f, addr);
-                }
-
-                Ok(Operand::Place {
-                    ty: to,
-                    addr,
-                })
-            }
-            (Conversion::PointerMemberBase, TypeKind::Pointer(inner)) => {
-                let target = self.ty.types.pointee(to).expect("a pointer target");
-                // `*Wrapper` → a base of what its `#as` pointer member points to: load the
-                // member, then move to the base inside the pointee.
-                let (offset, member_ty, base) = self.as_pointer_member(*inner, target).unwrap();
-                let (_, v) = self.rvalue(f, op, span)?;
-                let addr = f.b.ptr_offset(v, offset);
-
-                if self.under_aligned(*inner, offset, member_ty, span)? {
-                    self.mark_under_aligned(f, addr);
-                }
-
                 let member = Operand::Place {
                     ty: member_ty,
-                    addr,
+                    addr: self.member_address(f, v, member),
                 };
                 let (_, pointee) = self.rvalue(f, member, span)?;
 
@@ -258,11 +373,7 @@ impl Compiler {
                     val: f.b.ptr_offset(pointee, base),
                 })
             }
-            (Conversion::View | Conversion::PointerSubtype, TypeKind::Pointer(inner)) => {
-                let target = self.ty.types.pointee(to).expect("a pointer target");
-                // Unrelated pointee types have no `#as` path between them: the cast
-                // keeps the address as it is.
-                let offset = self.subtype_offset(*inner, target, span)?.unwrap_or(0);
+            Coercion::Offset(offset) => {
                 let (_, v) = self.rvalue(f, op, span)?;
                 let val = f.b.ptr_offset(v, offset);
 
@@ -272,8 +383,17 @@ impl Compiler {
                     val,
                 })
             }
-            _ => self.scalar_convert(f, op, to, span),
         }
+    }
+
+    fn member_address(&mut self, f: &mut FnCtx, base: ir::Val, at: At) -> ir::Val {
+        let addr = f.b.ptr_offset(base, at.offset);
+
+        if at.under_aligned {
+            self.mark_under_aligned(f, addr);
+        }
+
+        addr
     }
 
     /// Numeric/pointer conversion between scalar register classes.
