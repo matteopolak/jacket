@@ -2,12 +2,13 @@
 use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Operand};
+use crate::sema::nodes::Operation;
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
 use crate::types::{ArrayKind, TypeKind};
 
 /// The element an index expression reaches.
-#[derive(Clone, Copy)]
-struct Element {
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sema) struct Element {
     ty: TypeId,
     size: u64,
     base: Base,
@@ -16,7 +17,7 @@ struct Element {
 }
 
 /// Where the elements of an indexed value are.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Base {
     /// In the value, a fixed array of this many.
     Fixed(u64),
@@ -561,6 +562,9 @@ impl Compiler {
         )?;
         let (_, idx) = self.rvalue(f, index_op, span)?;
         let element = self.decide_element(f, bty, (lifetime_index, index_span), span)?;
+
+        f.nodes
+            .operate(&self.node_pool, Operation::Element(element));
         let (data, addr) = self.lower_element(f, base_op, idx, element, span)?;
         let elem = element.ty;
 

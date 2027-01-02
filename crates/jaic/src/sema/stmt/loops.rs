@@ -47,6 +47,7 @@ impl Compiler {
             Some(name) => {
                 // `while s := next()`: the value is a local of the loop, besides being its label.
                 let op = self.check_expr(f, scope, cond, Some(TypeId::BOOL))?;
+                let condition = f.nodes.last();
                 let op = self.settle_untyped(op, None);
                 let (ty, v) = self.rvalue(f, op, cond.span)?;
                 let size = self.size_of(ty, cond.span)?;
@@ -71,7 +72,7 @@ impl Compiler {
                     ),
                     (name.span, Some(name.span)),
                 );
-                (inner, self.truthy(f, ty, v, cond.span)?)
+                (inner, self.test_operand(f, condition, ty, v, cond.span)?)
             }
             None => (scope, self.check_condition(f, scope, cond)?),
         };

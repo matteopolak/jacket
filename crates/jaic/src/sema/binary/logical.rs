@@ -21,6 +21,7 @@ impl Compiler {
             b,
         } = node;
         let lhs = self.check_expr(f, scope, a, Some(TypeId::BOOL))?;
+        let left = f.nodes.last();
         // The condition of an `#if` is made of these, and may decide which operators exist.
         let settled = matches!(
             lhs,
@@ -58,6 +59,7 @@ impl Compiler {
                 }
 
                 let rhs = self.check_expr(f, scope, b, Some(TypeId::BOOL))?;
+                let right = f.nodes.last();
 
                 if let Operand::Const {
                     value, ..
@@ -71,7 +73,7 @@ impl Compiler {
 
                 let rhs = self.settle_untyped(rhs, None);
                 let (ty, v) = self.rvalue(f, rhs, span)?;
-                let v = self.truthy(f, ty, v, span)?;
+                let v = self.test_operand(f, right, ty, v, span)?;
 
                 return Ok(Operand::Value {
                     ty: TypeId::BOOL,
@@ -82,7 +84,7 @@ impl Compiler {
 
         let lhs = self.settle_untyped(lhs, None);
         let (lty, lv) = self.rvalue(f, lhs, span)?;
-        let lc = self.truthy(f, lty, lv, span)?;
+        let lc = self.test_operand(f, left, lty, lv, span)?;
         let result = f.b.alloca(1, 1);
 
         f.b.store(Ty::I8, result, lc);
@@ -97,9 +99,10 @@ impl Compiler {
 
         f.b.switch_to(rhs_block);
         let rhs = self.check_expr(f, scope, b, Some(TypeId::BOOL))?;
+        let right = f.nodes.last();
         let rhs = self.settle_untyped(rhs, None);
         let (rty, rv) = self.rvalue(f, rhs, span)?;
-        let rc = self.truthy(f, rty, rv, span)?;
+        let rc = self.test_operand(f, right, rty, rv, span)?;
 
         f.b.store(Ty::I8, result, rc);
         f.b.jump(done);

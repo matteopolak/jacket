@@ -369,6 +369,7 @@ impl Compiler {
             cond,
             then_value.map_or(expected, |_| Some(TypeId::BOOL)),
         )?;
+        let condition = f.nodes.last();
         let reused = std::mem::replace(&mut f.reused, outer);
 
         self.ide_note_ifx(cond, then_value, else_value);
@@ -416,7 +417,7 @@ impl Compiler {
 
         let cond_op = self.settle_untyped(cond_op, None);
         let (cty, cv) = self.rvalue(f, cond_op, span)?;
-        let c = self.truthy(f, cty, cv, span)?;
+        let c = self.test_operand(f, condition, cty, cv, span)?;
         let then_block = f.b.new_block();
         let else_block = f.b.new_block();
         let done = f.b.new_block();

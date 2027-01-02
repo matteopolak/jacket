@@ -2,12 +2,16 @@
 //! the children of each by index. A frame's vectors go back to the compiler's pool when it ends,
 //! so a compile allocates as many as the most frames it has open at once.
 //!
-//! Nothing reads the nodes yet: they are recorded to measure what storing them costs.
+//! What a node does ([`Operation`]) and what its parent does to its value first ([`Conversion`])
+//! are kept beside the nodes, so that neither costs a node that has none.
 use std::sync::{Arc, Mutex};
 
+use super::binary::operation::Operation as BinaryOperation;
+use super::expr::indexing::Element;
+use super::expr::unary::Truth;
 use super::lower::Operand;
 use super::{Span, TypeId, Value};
-use crate::ir::Val;
+use crate::ir::{self, Ty, Val};
 use crate::lexer::FloatLiteralPrecision;
 
 /// What checking a node produced: where lowering starts from. A constant that fits is here.
@@ -37,10 +41,45 @@ pub(in crate::sema) struct Node {
     pub(in crate::sema) len: u32,
 }
 
+/// A node's place in its frame's vector.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::sema) struct NodeId(u32);
+
+/// What a parent does to an operand's value before it uses it.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sema) enum Conversion {
+    /// Tested as a condition.
+    Test(Truth),
+}
+
+/// What a node does with its operands' values.
+#[expect(
+    dead_code,
+    reason = "lowering after the body is the reader, and is not built yet"
+)]
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sema) enum Operation {
+    /// Registers from registers.
+    Scalar(Scalar),
+    Element(Element),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sema) enum Scalar {
+    /// `-x` or `~x` on a register of this type.
+    Unary(ir::UnOp, Ty),
+    /// `!x`, of an operand that was tested.
+    Not,
+    Binary(BinaryOperation),
+}
+
 #[derive(Debug, Default)]
 pub(in crate::sema) struct Buffers {
     pub(in crate::sema) nodes: Vec<Node>,
     pub(in crate::sema) constants: Vec<Value>,
+    /// In the order they are applied, each with the operand it applies to.
+    pub(in crate::sema) conversions: Vec<(NodeId, Conversion)>,
+    pub(in crate::sema) operations: Vec<(NodeId, Operation)>,
 }
 
 /// A frame's buffers between frames. Boxed, so that a frame context stays small to move and
@@ -82,6 +121,35 @@ impl Nodes {
     /// Where the subtree of the node about to be checked starts.
     pub(in crate::sema) fn open(&mut self, pool: &Pool) -> usize {
         self.buffers(pool).nodes.len()
+    }
+
+    /// The node finished last: the operand a parent has just checked.
+    pub(in crate::sema) fn last(&self) -> NodeId {
+        let len = self
+            .0
+            .as_ref()
+            .map_or(0, |(buffers, _)| buffers.nodes.len());
+
+        NodeId((len as u32).saturating_sub(1))
+    }
+
+    /// The parent of `operand` applies `conversion` to its value.
+    pub(in crate::sema) fn convert(
+        &mut self,
+        pool: &Pool,
+        operand: NodeId,
+        conversion: Conversion,
+    ) {
+        self.buffers(pool).conversions.push((operand, conversion));
+    }
+
+    /// The node being checked does `operation`. Called when its operands are checked, so the
+    /// node is the next one finished.
+    pub(in crate::sema) fn operate(&mut self, pool: &Pool, operation: Operation) {
+        let buffers = self.buffers(pool);
+        let node = NodeId(buffers.nodes.len() as u32);
+
+        buffers.operations.push((node, operation));
     }
 
     /// Finish the node opened at `mark`: the nodes made since are its subtree.
@@ -138,6 +206,8 @@ impl Drop for Nodes {
         if let Some((mut buffers, pool)) = self.0.take() {
             buffers.nodes.clear();
             buffers.constants.clear();
+            buffers.conversions.clear();
+            buffers.operations.clear();
             pool.spares().push(Spare(buffers));
         }
     }

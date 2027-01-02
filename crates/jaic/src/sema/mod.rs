@@ -189,6 +189,7 @@ mod interfaces;
 mod interpolate;
 mod lambda;
 pub(crate) mod lower;
+mod lower_node;
 mod meta_state;
 mod modify;
 mod module_asm;

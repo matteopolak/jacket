@@ -2,7 +2,7 @@
 mod constant_paths;
 mod idents;
 mod ifx;
-mod indexing;
+pub(in crate::sema) mod indexing;
 mod outer_locals;
 mod scopes;
 pub(in crate::sema) mod unary;

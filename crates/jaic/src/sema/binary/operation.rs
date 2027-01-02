@@ -10,6 +10,7 @@ use crate::diagnostics::Code;
 use crate::ir::{Builder, CmpOp, Ty};
 use crate::sema::calls::binop_text;
 use crate::sema::lower::{FnCtx, Operand};
+use crate::sema::nodes::Scalar;
 use crate::sema::scope::Resolved;
 use crate::sema::{Compiler, Diagnostic, Result, Span, Sym, TypeId, err, ir};
 use crate::types::TypeKind;
@@ -282,13 +283,30 @@ impl Compiler {
         }
 
         let operation = self.decide(f, op, (ty, rhs_ty), span)?;
-        let val = operation.value(&mut f.b, (x, y));
+        let val = self.lower_operation(f, Scalar::Binary(operation), (x, y));
 
-        if let Operation::Scalar {
+        Ok(Operand::Value {
+            ty: if is_comparison(op) {
+                TypeId::BOOL
+            } else {
+                ty
+            },
+            val,
+        })
+    }
+}
+
+impl Operation {
+    /// Emit the operation on `x` and `y`, what the lifetime lints are told of it and the
+    /// overflow check that may follow it.
+    pub(in crate::sema) fn emit(self, f: &mut FnCtx, (x, y): (ir::Val, ir::Val)) -> ir::Val {
+        let val = self.value(&mut f.b, (x, y));
+
+        if let Self::Scalar {
             op: sum @ (ir::BinOp::Add | ir::BinOp::Sub),
             integer: true,
             ..
-        } = operation
+        } = self
             && !f.type_only
             && let Some(record) = &mut f.lifetimes
         {
@@ -305,29 +323,20 @@ impl Compiler {
             );
         }
 
-        if let Operation::Scalar {
+        if let Self::Scalar {
             op,
             at,
             overflow: Some(overflow),
             ..
-        } = operation
+        } = self
         {
             overflow.emit(&mut f.b, (op, at), (x, y));
         }
 
-        Ok(Operand::Value {
-            ty: if is_comparison(op) {
-                TypeId::BOOL
-            } else {
-                ty
-            },
-            val,
-        })
+        val
     }
-}
 
-impl Operation {
-    /// Emit the operation on `x` and `y`, without the overflow check that may follow it.
+    /// Emit the operation alone.
     fn value(self, b: &mut Builder, (x, y): (ir::Val, ir::Val)) -> ir::Val {
         match self {
             Self::Compare {

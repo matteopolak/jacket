@@ -5,7 +5,7 @@ pub(in crate::sema) use fold::division_by_zero;
 pub(in crate::sema) mod high_bit;
 mod logical;
 mod operands;
-mod operation;
+pub(in crate::sema) mod operation;
 mod pointers;
 mod typing;
 mod unify;

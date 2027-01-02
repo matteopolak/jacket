@@ -6,6 +6,7 @@ use crate::ir::{Builder, CmpOp, Ty};
 use crate::sema::binary::high_bit;
 use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
+use crate::sema::nodes::{Conversion, NodeId, Scalar};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
 use crate::source::{Applicability, Suggestion};
 use crate::types::{ArrayKind, TypeKind};
@@ -392,10 +393,11 @@ impl Compiler {
             return Ok(result);
         }
 
+        let operand = f.nodes.last();
         let inner = self.settle_untyped(inner, expected);
         let (ty, v) = self.rvalue(f, inner, span)?;
 
-        self.lower_unary(f, op, ty, v, span)
+        self.apply_unary(f, op, operand, (ty, v), span)
     }
 
     /// `-x` of an unsigned `x` (`-n` with `n: u32`): the wrapped result is never what a negation
@@ -502,22 +504,21 @@ impl Compiler {
         })
     }
 
-    /// Apply `op` to the value `v` of type `ty`.
-    fn lower_unary(
+    /// Apply `op` to the value `v` of type `ty`, that of `operand`.
+    fn apply_unary(
         &mut self,
         f: &mut FnCtx,
         op: UnOp,
-        ty: TypeId,
-        v: ir::Val,
+        operand: NodeId,
+        (ty, v): (TypeId, ir::Val),
         span: Span,
     ) -> Result<Operand> {
         if op == UnOp::Not {
-            let truth = self.truthy(f, ty, v, span)?;
-            let one = f.b.iconst(Ty::I8, 1);
+            let truth = self.test_operand(f, operand, ty, v, span)?;
 
             return Ok(Operand::Value {
                 ty: TypeId::BOOL,
-                val: f.b.bin(ir::BinOp::Xor, Ty::I8, truth, one),
+                val: self.lower_operation(f, Scalar::Not, (truth, truth)),
             });
         }
 
@@ -552,7 +553,7 @@ impl Compiler {
 
         Ok(Operand::Value {
             ty,
-            val: f.b.un(operation, t, v),
+            val: self.lower_operation(f, Scalar::Unary(operation, t), (v, v)),
         })
     }
 
@@ -626,6 +627,26 @@ impl Compiler {
         Ok(self.decide_truth(ty, span)?.emit(&mut f.b, v))
     }
 
+    /// [`Compiler::truthy`] of `operand`, which the node being checked tests.
+    pub(in crate::sema) fn test_operand(
+        &mut self,
+        f: &mut FnCtx,
+        operand: NodeId,
+        ty: TypeId,
+        v: ir::Val,
+        span: Span,
+    ) -> Result<ir::Val> {
+        if !self.is_stand_in(ty)
+            && let Some(nonzero) = self.wide_truthy(f, ty, v, span)?
+        {
+            return Ok(nonzero);
+        }
+
+        let truth = self.decide_truth(ty, span)?;
+
+        Ok(self.lower_conversion(f, operand, Conversion::Test(truth), v))
+    }
+
     /// How a value of type `ty`, not a wide number, is tested.
     fn decide_truth(&mut self, ty: TypeId, span: Span) -> Result<Truth> {
         if self.is_stand_in(ty) {
@@ -680,10 +701,11 @@ impl Compiler {
         expr: &ast::Expr,
     ) -> Result<ir::Val> {
         let op = self.check_expr(f, scope, expr, Some(TypeId::BOOL))?;
+        let operand = f.nodes.last();
         let op = self.settle_untyped(op, None);
         let (ty, v) = self.rvalue(f, op, expr.span)?;
 
-        self.truthy(f, ty, v, expr.span)
+        self.test_operand(f, operand, ty, v, expr.span)
     }
 
     /// Resolve the compiler-private native error reporter from the runtime's own
@@ -826,8 +848,8 @@ pub(in crate::sema) fn report_failed_check(
 }
 
 /// How a value is tested as a condition.
-#[derive(Clone, Copy)]
-enum Truth {
+#[derive(Clone, Copy, Debug)]
+pub(in crate::sema) enum Truth {
     Always(bool),
     /// A `bool`, which is the condition already.
     Itself,
@@ -839,7 +861,7 @@ enum Truth {
 }
 
 impl Truth {
-    fn emit(self, b: &mut Builder, v: ir::Val) -> ir::Val {
+    pub(in crate::sema) fn emit(self, b: &mut Builder, v: ir::Val) -> ir::Val {
         match self {
             Self::Always(truth) => b.iconst(Ty::I8, u64::from(truth)),
             Self::Itself => v,

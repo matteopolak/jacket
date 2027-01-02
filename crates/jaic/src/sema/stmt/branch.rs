@@ -82,6 +82,7 @@ impl Compiler {
                 return Err(e);
             }
         };
+        let condition = f.nodes.last();
 
         if let Some(t) = Self::const_truth(&c) {
             if t {
@@ -103,7 +104,7 @@ impl Compiler {
 
         let c = self.settle_untyped(c, None);
         let (ty, v) = self.rvalue(f, c, cond.span)?;
-        let c = self.truthy(f, ty, v, cond.span)?;
+        let c = self.test_operand(f, condition, ty, v, cond.span)?;
         let then_block = f.b.new_block();
         let done = f.b.new_block();
         let else_block = if else_branch.is_some() {
