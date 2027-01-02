@@ -731,6 +731,11 @@ editor_hot_reload_drops_undo_for_changed_layouts_and_keeps_the_rest :: (t: *Test
     set_field_vector(ed, component_target(entity, component_id(Transform)), position.*, .{ 3, 0, 0, 0 });
     expect_equal(ed.undo.done.count, 3);
 
+    health := hot_component("Health");
+
+    expect(copy_component(ed, entity, health));
+    expect(can_paste_component(health));
+
     write_hot_source(*project, "scripts", HOT_V2);
     ed.scripts.hot.changed[0] = true;
     hot_editor_settle(ed);
@@ -739,6 +744,9 @@ editor_hot_reload_drops_undo_for_changed_layouts_and_keeps_the_rest :: (t: *Test
 
     // The Health edit and the Transform edit before it are gone; the newest edit stays.
     expect_equal(ed.undo.done.count, 1);
+
+    // Nor can the values copied from the old layout be pasted over the new one.
+    expect(!can_paste_component(hot_component("Health")));
     expect_equal(hot_float(game, entity, "Health", "hp"), 30.0);
     expect_equal(hot_float(game, entity, "Health", "max_hp"), 150.0);
 } @Test
