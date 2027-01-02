@@ -1,12 +1,12 @@
 # Intrinsics, atomics and assembly
 
-Compiler intrinsics, atomic operations, SIMD and inline `#asm`.
+An intrinsic is a procedure whose code the compiler supplies, and `#asm` blocks hold processor instructions written inline.
 
 ## Intrinsic procedures
 
 ### Declaration
 
-A procedure is bound to an LLVM intrinsic by an `#intrinsic` clause that follows its signature and names the intrinsic in a string literal. The following declaration binds a procedure that takes and returns a `u64` to `llvm.bitreverse.i64`.[1]
+A procedure is bound to an LLVM intrinsic by an `#intrinsic` clause that follows its signature and names the intrinsic in a string literal. This declaration binds a procedure that takes and returns a `u64` to `llvm.bitreverse.i64`.[1]
 
 ```jai
 reverse :: (x: u64) -> u64 #intrinsic "llvm.bitreverse.i64";
@@ -14,7 +14,7 @@ reverse :: (x: u64) -> u64 #intrinsic "llvm.bitreverse.i64";
 
 ### Calls
 
-A procedure becomes an intrinsic only through an `#intrinsic` clause, and the compiler never replaces an ordinary procedure with an intrinsic on its own. It handles a call to an intrinsic separately from an ordinary call, with dedicated bytecode instructions. The code of an intrinsic procedure cannot be edited.[2][3][4][5][6]
+A procedure becomes an intrinsic only through an `#intrinsic` clause, and the compiler never replaces an ordinary procedure with an intrinsic on its own. A call to an intrinsic is handled separately from an ordinary call, with dedicated bytecode instructions, and the code of an intrinsic procedure cannot be edited.[2][3][4][5][6]
 
 ### Argument resolution
 
@@ -26,9 +26,7 @@ The bit procedures in the `Bit_Operations` module are polymorphic.[10]
 
 ## Memory intrinsics
 
-The compiler provides `memset`, `memcpy` and `memcmp` as intrinsics, and generates their code itself.[11][12][13]
-
-The code produced for `memset` varies with the backend in use, and `memset` is intended to have no libc dependency.[14][15]
+The compiler provides `memset`, `memcpy` and `memcmp` as intrinsics and generates their code itself.[11][12][13] The code produced for `memset` varies with the backend in use, and `memset` is intended to have no libc dependency.[14][15]
 
 `memcpy` is not defined for overlapping ranges: its result can then differ between compile-time execution and compiled code. At compile time these intrinsics rely on compiler-supplied code, which may forward to the C library.[16][17][18]
 
@@ -48,19 +46,17 @@ It works on integers, enums, booleans, floats, pointers and procedures of 1, 2, 
 
 ### Blocks
 
-Inline assembly is written in `#asm` blocks.[25][26]
-
-A `#asm` block does not create a new scope, so registers declared inside it are visible in the enclosing scope. Registers declared in one block can be spilled to the stack by the code generator before a later block uses them. For a given block, the compiler produces identical output on every compile.[27][28][29]
+Inline assembly is written in `#asm` blocks.[25][26] A `#asm` block does not create a new scope, so registers declared inside it are visible in the enclosing scope. Registers declared in one block can be spilled to the stack by the code generator before a later block uses them. For a given block, the compiler produces identical output on every compile.[27][28][29]
 
 ### Registers and constants
 
-The compiler selects machine registers, so source code does not have to name them. Naming a particular register is possible for an instruction that needs one. Constants can be used in `#asm` blocks.[30][31]
+The compiler selects machine registers, so source code does not have to name them, although it can name a particular register for an instruction that needs one. Constants can be used in `#asm` blocks.[30][31]
 
 ### Operand sizes
 
 Inside `#asm`, a `?` after a mnemonic sets the size of the operation from a value outside the block, as in `popcnt?T`. What follows the `?` may name a type, or it may be an integer literal. Its value must be known at compile time.[32][33][34]
 
-A dot followed by an integer gives an operand its size. The older letter-based suffixes are deprecated but still accepted. The following instruction applies the `.16` size to `popcnt`.[35][36][37]
+A dot followed by an integer gives an operand its size. The older letter-based suffixes are deprecated but still accepted. This instruction applies the `.16` size to `popcnt`.[35][36][37]
 
 ```jai fragment
 #asm { popcnt.16 result, value; }
@@ -68,7 +64,7 @@ A dot followed by an integer gives an operand its size. The older letter-based s
 
 ### Feature sets
 
-An `#asm` block can be given feature flags after the directive, and the compiler sizes its instructions based on that feature set. The `.z` size names a 512-bit operand and needs AVX512F in the block's feature set. The following directive gives a block the AVX and AVX2 feature flags.[38][39]
+An `#asm` block can be given feature flags after the directive, and the compiler sizes its instructions based on that feature set. The `.z` size names a 512-bit operand and needs AVX512F in the block's feature set. This directive gives a block the AVX and AVX2 feature flags.[38][39]
 
 ```jai fragment
 #asm AVX, AVX2 { }
@@ -80,7 +76,7 @@ Mnemonics written in Jai have no V prefix, which conventional assemblers attach 
 
 ### Shifts
 
-Shift operations can be expressed with `shrd` in an `#asm` block. The following block implements a shift with a `shrd` instruction.[43]
+A shift can be written with the `shrd` instruction in an `#asm` block.[43]
 
 ```jai fragment
 #asm {

@@ -66,7 +66,7 @@ impl Flavor {
 pub enum CodegenBackend {
     /// LLVM: every build; the default for optimized ones.
     Llvm,
-    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`):
+    /// jaic IR compiled by the `direct` backend, written here:
     /// the default for unoptimized builds. Named with `-backend`, a build it cannot write fails.
     Direct,
 }
@@ -312,7 +312,7 @@ pub struct Cli {
     #[arg(name = "-no_split")]
     pub no_split: bool,
     /// the code generator: direct (the default for unoptimized builds) or llvm (the default for
-    /// optimized ones); what the default cannot build goes to llvm (`crates/jaic-direct/src/lib.rs`)
+    /// optimized ones); what the default cannot build goes to llvm
     #[arg(
         name = "-backend",
         value = "name",

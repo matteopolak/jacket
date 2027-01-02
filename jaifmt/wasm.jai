@@ -1,8 +1,16 @@
-// jaifmt as a WASI command, built to jaifmt.wasm with `jaic -os wasm` (see
-// docs/tools/jaifmt.md). It formats the Jai source read from stdin and writes the result to
-// stdout, exiting 0. Options are parsed by Extensions/Args (see `HELP`): a bad command line
-// exits 2. On a config or format error it prints `jaifmt: ...` to stderr, prints nothing to
-// stdout and exits 1, like the playground driver (playground.jai).
+// jaifmt as a WASI command, built to jaifmt.wasm with `jaic -os wasm`:
+//
+//     jaic jaifmt/wasm.jai -os wasm -O2 -no_debug_info -exe jaifmt.wasm
+//     node --no-warnings tools/wasi_run.ts jaifmt.wasm --config-text $'[format]\nindent-width = 2' < in.jai
+//     node tools/browser/check_jaifmt_wasm.ts wasi jaifmt.wasm target/jaifmt   # compare with the native build
+//
+// The build needs `wasm-ld`. The module needs Memory64, so pages without it run playground.jai
+// in the wasm interpreter instead.
+//
+// It formats the Jai source read from stdin, on one thread, and writes the result to stdout,
+// exiting 0. Options are parsed by Extensions/Args (see `HELP`): a bad command line exits 2.
+// On a config or format error it prints `jaifmt: ...` to stderr, prints nothing to stdout
+// and exits 1, like the playground driver (playground.jai).
 
 main :: () {
     options, set := Args.parse(Options, HELP);

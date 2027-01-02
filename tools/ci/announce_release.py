@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post a release to Zulip (.github/workflows/zulip-release.yml, docs/tools/community-chat.md).
+"""Post a release to Zulip (.github/workflows/zulip-release.yml, docs/maintainers/tools/releases.md).
 
 Usage:
   announce_release.py --tag vX.Y.Z [--channel announcements] [--topic Releases] [--update] [--dry-run]

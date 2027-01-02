@@ -1,4 +1,4 @@
-// Spec conformance: docs/spec/macros/macro-calls.md
+// Spec conformance: docs/spec/macros/macros.md
 #import "Basic";
 
 // Declaration and calls: a macro is called with function-call syntax.

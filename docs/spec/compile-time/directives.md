@@ -1,6 +1,6 @@
-# Directives and notes
+# Alignment, assertion and declaration directives, and notes
 
-Other `#` directives and `@` notes.
+Directives that no topic page covers, and `@` notes.
 
 ## Directives
 
@@ -19,11 +19,11 @@ S :: struct {
 
 ## Assertions
 
-The `#assert` directive takes a condition. When the condition is false, the compiler rejects the build, and an assertion can appear inside a struct. An assertion can restrict a polymorphic type parameter, for example to one of two types.[9][10][11][12]
+The `#assert` directive takes a condition, and when the condition is false the compiler rejects the build. An assertion can appear inside a struct. An assertion can restrict a polymorphic type parameter, for example to one of two types.[9][10][11][12]
 
 ## Compile-time checks
 
-The `#compile_time` directive can be used as a condition that separates code running at compile time from other code. The example below runs its block only when the code is not running at compile time.[13]
+The `#compile_time` directive can be used as a condition that separates code running at compile time from other code. This block runs only when the code is not running at compile time.[13]
 
 ```jai
 if !#compile_time {
@@ -97,7 +97,7 @@ Notes go on declarations, struct members included. A note cannot be attached to 
 
 ### Struct and field notes
 
-A field may carry several notes, and introspection can examine them so that code can act on each one. A struct note is stored as a string in the struct's notes array and is available at compile time. There is no syntax at present for adding notes to a struct that belongs to another file. The example below is a struct that carries two notes.[45][46][47][48]
+A field may carry several notes, and introspection can examine them so that code can act on each one. A struct note is stored as a string in the struct's notes array and is available at compile time. There is no syntax at present for adding notes to a struct that belongs to another file. This struct carries two notes.[45][46][47][48]
 
 ```jai
 T :: struct @Gondar @Rezrov { z := 42.0; }
@@ -109,7 +109,7 @@ Notes attached to runtime type information are available at runtime when that ty
 
 ### Serialization
 
-Serialization and deserialization both skip any struct field that carries the `@NoSerialize` note. The example below marks `wave_dir`, of type `Vector3`, as excluded from serialization.[52][53][54]
+Serialization and deserialization both skip any struct field that carries the `@NoSerialize` note. Here `wave_dir`, of type `Vector3`, is excluded from serialization.[52][53][54]
 
 ```jai
 wave_dir: Vector3; @NoSerialize

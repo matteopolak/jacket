@@ -4,7 +4,7 @@
 //!
 //! Visual Studio, Windows SDK and `LIB` discovery stays in `jaic::c_runtime::discover`, on the
 //! `find-msvc-tools` crate, because the interpreter opens import libraries from `LIB` too and
-//! this crate depends on `jaic` (see `docs/maintainers/compiler/architecture.md`).
+//! this crate depends on `jaic` (see the crate docs).
 use std::path::{Path, PathBuf};
 
 use jaic::c_runtime::discover;

@@ -5,6 +5,14 @@ Checks are the `smoke` lists of corpus/upstreams.json (docs/maintainers/tools/up
 scratch copy of its project under corpus/upstream, so a build that writes into its tree never
 changes the pinned sources. Exits 1 when a check that was not skipped fails, or passes though it lists
 an `expected_failure`.
+
+A check's `setup` takes the `edit` and `append` entries of a case's (no commands), and its steps run in order.
+Step kinds are `jaic` (`outputs` must exist; `contains`, `ordered`, `not_contains`), `run` (the default;
+`stdin`, `exit`), `gui` (still running after `seconds`, with a changed screen), `serve` (a free port as
+`{port}`, then `get`) and `lsp`. `needs`, `only` and `skip` limit steps, and a check with no steps is a
+documented skip. A server, editor or game needs `serve` or `gui`, never a bare `run`. `expected_failure`
+(`reason` and `output_contains`, or a map by platform) reports a matching failure as `xfail`; a pass is then
+`XPASS` and fails until the entry is removed.
 """
 
 

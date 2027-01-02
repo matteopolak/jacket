@@ -32,9 +32,9 @@ If you already have a checkout, load it from there instead:
 
 ## Editing
 
-Highlighting covers keywords, types, constants, directives such as `#import` and `#run`, notes, polymorphic names like `$T`, numbers with separators and exponents, string escapes, declarations and here-strings. The word lists between the `GENERATED` markers in `jai-mode.el` come from `editors/lexicon.json`, which `node editors/vscode/scripts/build-grammar.ts` writes into the file.
+Highlighting covers keywords, types, constants, directives such as `#import` and `#run`, notes, polymorphic names like `$T`, numbers with separators and exponents, string escapes, declarations and here-strings.
 
-Indentation is simple on purpose: a line inside brackets goes `jai-indent-offset` columns (4) past the line that opened them, a closing bracket lines up with that line, and strings and comments are left where they are. For your project's actual style, run the formatter with `M-x eglot-format`. Comments are `//` and nesting `/* */`, with `M-;` writing `// `, and `imenu` lists types, procedures and `#import`s.
+Indentation is simple: a line inside brackets goes `jai-indent-offset` columns (4) past the line that opened them, a closing bracket lines up with that line, and strings and comments are left where they are. For your project's actual style, run the formatter with `M-x eglot-format`. Comments are `//` and nesting `/* */`, with `M-;` writing `// `, and `imenu` lists types, procedures and `#import`s.
 
 The project root is the nearest folder above the file with a `jacket.toml`, so each project gets its own server even without a Git repository. With no such file, `project.el` decides.
 

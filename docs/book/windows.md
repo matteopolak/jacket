@@ -1,6 +1,6 @@
 # Windows and drawing
 
-Three standard modules make a graphical program: `Window_Creation` opens a window, `Input` reports what the user did and `Simp` draws with OpenGL. None of it runs on this page. Each program here is a file under `docs/examples/windows/`; save one and run it with `jacket run window.jai`.
+Three standard modules make a graphical program: `Window_Creation` opens a window, `Input` reports what the user did and `Simp` draws with OpenGL. The programs open real windows, so they can't run in this page. Each one is a file under `docs/examples/windows/`, which you can save and run with a command such as `jacket run window.jai`.
 
 On Linux the programs need an X11 display (or XWayland) and an OpenGL driver. They also run on Windows and macOS. To build for the web, see [Other targets](other-targets.md). For an interface with buttons, lists and text fields, use [Extensions/UI](../extensions/ui.md), which is built on these modules.
 
@@ -156,7 +156,7 @@ The last program takes a font and a picture: `jacket run text.jai -- font.ttf pi
 
 `set_shader_for_images` chooses the texture for the quads that follow. `prepare_text` returns the width of a line, and `draw_text` draws it with its baseline starting at the given point. The text is white unless you pass `draw_text` a colour.
 
-## Where to go next
+## A complete game
 
 - [`examples/game2d`](../../examples/game2d/README.md): a complete game with these modules, with sound and an asset pack.
 - The [API reference](https://jacket.matteopolak.com), for every procedure of `Simp`, `Input` and `Window_Creation`.

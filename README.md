@@ -141,7 +141,7 @@ VS Code has the [Jacket extension](https://marketplace.visualstudio.com/items?it
 
 | Tool | What it does |
 | --- | --- |
-| `jaic` | Compiles Jai to native executables and libraries through LLVM, or runs it in its interpreter (`-interp`). |
+| `jaic` | Compiles Jai to native executables and libraries, or runs it in its interpreter (`-interp`). |
 | `jailsp` | Language server: errors and lints as you type, hover with types and layout, completion with auto-import, go to definition, rename, inlay hints, code actions. |
 | `jailint` | Reports mistakes, [memory bugs](docs/book/memory-safety.md) and performance pitfalls; `jacket lint --fix` applies the safe fixes. |
 | `jaifmt` | Formats Jai code ([rules](docs/tools/jaifmt-rules.md)). |
@@ -149,7 +149,7 @@ VS Code has the [Jacket extension](https://marketplace.visualstudio.com/items?it
 
 ### Platform support
 
-Jacket runs on macOS, Linux and Windows, on x86-64 and arm64, and builds programs for any of those as well as WebAssembly, 32-bit and big-endian Linux and boards with no operating system, down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
+Jacket runs on macOS, Linux and Windows, on x86-64 and arm64, and builds programs for any of those as well as Android, iOS, WebAssembly, 32-bit and big-endian Linux and boards with no operating system, down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
 
 ### Contributing
 

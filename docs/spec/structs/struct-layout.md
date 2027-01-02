@@ -1,6 +1,6 @@
 # Struct layout and data layout
 
-Alignment, padding, packing, size, placement, SOA and bitfields.
+Layout is how a struct's members are placed in memory: their order, alignment, padding and size.
 
 ## Field order
 
@@ -10,11 +10,11 @@ The compiler may insert padding between members but never reorders them, so the 
 
 Structs are padded so that their members are aligned, following C rules, so a new member can fit into existing padding without making the struct larger. Directives control padding and alignment.[6][7][8]
 
-A member can also sit below its type's alignment, with `#align N` on it or in a `#no_padding` struct. Reading and writing it through the struct assumes no alignment. An `Any` or a by-value argument made from it holds an aligned copy. A pointer to it, such as `*p.d` or a view of an array member, is used like any other pointer, so on a target that faults on unaligned access, copy the value out instead of passing the pointer on. The atomic operations take such a pointer too and need it aligned: some targets fault and others lose speed or atomicity, so keep a member used atomically at its natural alignment.
+A member can also sit below its type's alignment, with `#align N` on it or in a `#no_padding` struct. Reading and writing it through the struct assumes no alignment, and an `Any` or a by-value argument made from it holds an aligned copy. A pointer to it, such as `*p.d` or a view of an array member, is used like any other pointer, so on a target that faults on unaligned access, copy the value out instead of passing the pointer on. The atomic operations take such a pointer too and need it aligned: some targets fault and others lose speed or atomicity, so keep a member used atomically at its natural alignment.
 
 ## Size
 
-The size of a struct counts the storage of every member and the padding between them. A struct cannot be sized until the types of all its members are known.[9][10][11]
+The size of a struct counts the storage of every member and the padding between them, and a struct cannot be sized until the types of all its members are known.[9][10][11]
 
 ## Placement
 

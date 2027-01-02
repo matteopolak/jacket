@@ -8,7 +8,7 @@ A `#modify` block sits between the header of a procedure or struct and its body.
 
 ## Return values
 
-A modify block must return `true` or `false`. Returning `true` accepts the polymorph, and returning `false` rejects it. The block can also return an error message, which is reported when compilation of the function fails. The example below shows a procedure whose modify block returns `true` unconditionally.[6][7][8][1]
+A modify block must return `true` or `false`. Returning `true` accepts the polymorph, and returning `false` rejects it. The block can also return an error message, which is reported when compilation of the function fails. This `#modify` block returns `true` unconditionally.[6][7][8][1]
 
 ```jai
 proc :: (a: $T)
@@ -32,15 +32,28 @@ widen :: (a: $T) #modify { T = s64; return true; } {
 }
 ```
 
+`#dynamic_specialize` before a polymorphic struct's name and arguments gives the instance of the struct for values that the block computes, so a block can choose a procedure's return type.[17][18]
+
+```jai
+make :: ($T: Type) -> $R
+#modify {
+    R = #dynamic_specialize Box(T = T);
+    return true;
+} {
+    result: R;
+    return result;
+}
+```
+
 ## Structs
 
-The directive can also be applied to structs. In a polymorphic struct, the modify block is plain code whose `true` or `false` result admits or refuses the polymorph. The block runs before the struct exists, so it cannot inspect the struct it is deciding about.[17][18][19][20]
+The directive can also be applied to structs. In a polymorphic struct, the modify block is plain code whose `true` or `false` result admits or refuses the polymorph. The block runs before the struct exists, so it cannot inspect the struct it is deciding about.[19][20][21][22]
 
 A struct that `#add_context` names through a pointer, as in `#add_context buffer: *Buffer(Action);`, needs only the instance to exist during the layout of `Context`, so its `#modify` block runs once `Context` is complete. The block can reject the arguments or accept them as written; a block that changes them is an error there.
 
 ## Constraints
 
-A modify block constrains a polymorphic procedure or struct by inspecting its type parameters and deciding whether the constraints hold. Several modify checks may be chained, and they run in sequence.[21][22][23]
+A modify block constrains a polymorphic procedure or struct by inspecting its type parameters and deciding whether the constraints hold. Several modify checks may be chained, and they run in sequence.[23][24][25]
 
 [1]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 1:40:03
 [2]: @tsoding-daily-2026-06-30-my-approach-parsing-command-line-arguments 1:06:03
@@ -58,10 +71,12 @@ A modify block constrains a polymorphic procedure or struct by inspecting its ty
 [14]: @jblow-2019-10-31-livestream-metaprogramming-use-case-command-line 1:07:54
 [15]: @tsoding-daily-2022-06-22-migrating-from-zig-jai 0:49:13
 [16]: @valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as 0:28:12
-[17]: @nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language 0:29:28
-[18]: @valigo-2025-11-05-systems-programming-linux-jai-test-runner 2:23:08
-[19]: @jblow-2018-01-11-constant-modify-structs 1:31:06
-[20]: @jblow-stream-2019-01-29-compiler-debugging-maybe-optimization-1 2:09:19
-[21]: @judah-2024-04-22-jai-w-judah-003-modify 0:09:57
-[22]: @jblow-stream-2023-03-29-programming-language-q 1:02:46
-[23]: @judah-2024-04-22-jai-w-judah-003-modify 0:06:38
+[17]: @nemoinfo/tensor .old/tensor.jai:49
+[18]: @gufnz/jaimodules-units module.jai:764
+[19]: @nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language 0:29:28
+[20]: @valigo-2025-11-05-systems-programming-linux-jai-test-runner 2:23:08
+[21]: @jblow-2018-01-11-constant-modify-structs 1:31:06
+[22]: @jblow-stream-2019-01-29-compiler-debugging-maybe-optimization-1 2:09:19
+[23]: @judah-2024-04-22-jai-w-judah-003-modify 0:09:57
+[24]: @jblow-stream-2023-03-29-programming-language-q 1:02:46
+[25]: @judah-2024-04-22-jai-w-judah-003-modify 0:06:38

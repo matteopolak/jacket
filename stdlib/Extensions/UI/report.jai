@@ -1,6 +1,11 @@
 // The widget report: when `JAI_UI_REPORT` names a file, the UI writes there what can be clicked and focused, as JSON,
-// each time it settles after a change, and every few frames while it keeps changing. `tools/gui_smoke` reads it. See
-// docs/extensions/ui.md. Unset, a frame costs one null check.
+// each time it settles after a change, and every few frames while it keeps changing. The file is replaced whole.
+// `tools/gui_smoke` reads it. Unset, a frame costs one null check.
+//
+// The JSON (version 1) has `version`, `events` (input events applied since the start) and `windows`, each a
+// `Report_Window` with its `widgets`, each a `Report_Widget`. `focus` is a widget id or "". Rectangles and points are
+// in window pixels. The flags are "press", "focus", "text", "scroll", "context", "disabled", "close", "minimize" and
+// "maximize".
 
 #scope_module
 

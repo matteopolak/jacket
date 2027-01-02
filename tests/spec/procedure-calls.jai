@@ -1,4 +1,4 @@
-// Conformance checks for docs/spec/procedures/procedure-calls.md.
+// Conformance checks for docs/spec/procedures/procedures.md.
 #import "Basic";
 
 // Call syntax: a declaration `name :: ()` is distinct from the call `name()`.

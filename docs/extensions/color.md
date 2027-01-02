@@ -69,4 +69,4 @@ The linear, premultiplied and Oklab types have `+`, `-` and `* float32`, so [Eas
 
 ## Credits
 
-Oklab and Oklch are by Björn Ottosson ([A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/)), whose code is under the MIT License in `stdlib/Extensions/Color/LICENSE-oklab`. The spaces and conversions follow CSS Color Module Level 4. `tests/css-color.jai` translates cases from web-platform-tests (BSD 3-Clause, `tests/LICENSE-web-platform-tests`) and the CSS Color 4 sample code (W3C Software and Document License, `tests/LICENSE-w3c-css-color`); see [Third-party material](../third-party.md).
+Oklab and Oklch are by Björn Ottosson ([A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/)), whose code is under the MIT License in `stdlib/Extensions/Color/LICENSE-oklab`. The spaces and conversions follow CSS Color Module Level 4. Test cases are translated from web-platform-tests (BSD 3-Clause) and the CSS Color 4 sample code (W3C Software and Document License), as listed in [Third-party material](../third-party.md).

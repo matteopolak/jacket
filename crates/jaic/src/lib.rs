@@ -2,7 +2,7 @@
 //!
 //! Pipeline: `lexer` → `parser` (→ `ast`) → `sema` (demand-driven typing into
 //! the checked tree) → `ir` (lowered procedures) → `interp` (compile-time
-//! execution, scripting, browser) or the LLVM backend in `jaic-llvm`.
+//! execution, scripting, browser) or a native backend, `jaic-direct` or `jaic-llvm`.
 //!
 //! ## What keeps builds fast
 //!

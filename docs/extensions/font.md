@@ -51,4 +51,3 @@ for run.clusters if it.rtl { /* the Hebrew letters, shown right to left */ }
 
 `font_info` and `font_info_data` read a face's family, style, weight, slant and embedding permission (`fsType`) without loading it, `may_package` says whether a program may ship it and why not, `scan_system_fonts` lists installed families and `pick_face` chooses a face by weight and slant. Nothing is downloaded, and line breaking is the caller's, [`Unicode`](unicode.md) finding where a line may break.
 
-`jacket test --path stdlib/Extensions/Font` runs the tests. `memory-font.jai` loads a font from memory and draws a glyph, on wasm32 and wasm64 too, and the tests needing a real font run with `--needs test_font` and read `JAIC_TEST_FONT_PATH`.

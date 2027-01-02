@@ -1,74 +1,111 @@
-# Stdlib extensions (`stdlib/Extensions/`)
+# Standard library extensions
 
-`stdlib/Extensions/` holds the modules that only Jacket has, imported with the `Extensions/` prefix, and [organization](organization.md) says how they're laid out:
+These are the modules that only Jacket has. Import them with the `Extensions/` prefix:
 
 ```jai fragment
 #import "Extensions/Uuid";
 #import "Extensions/WebGPU";
 ```
 
-| Module | What it is for | Docs |
-| --- | --- | --- |
-| `Embedded` | The runtime, memory maps, `@Section`, volatile access, flash images and boards for programs with no OS | [embedded](embedded.md) |
-| `Time` | Civil time, exact instants, TZif zones and calendar-aware spans | [time](time.md) |
-| `Archive` | bounded ZIP/ZIP64 and TAR codecs, CRC checks and safe extraction | [archive](archive.md) |
-| `Build_Profile` | the build profile a build was started with, and `apply_build_profile` for a workspace a metaprogram creates | [build-profile](build-profile.md) |
-| `System` | environment variables, running programs with captured output and exit status, shared libraries, host and user name | [system](system.md) |
-| `Testing` | `@test` procedures, checks, subtests and a leak-checking allocator, run by `jacket test` | [testing](testing.md) |
-| `Fuzz` | deterministic argument generators and procedure fuzz runners | [fuzz](fuzz.md) |
-| `Reflect` | notes read into your own structs, checked at compile time | [reflect](reflect.md) |
-| `Args` | typed, compile-time-generated command-line parser (clap-like); `jaifmt` uses it | [args](args.md) |
-| `Regex` | Rust-`regex` syntax and semantics, linear time; `Regex.Static` patterns give typed groups | [regex](regex.md) |
-| `Toml` | TOML 1.1 values, parsing and semantic writing; formatter configuration | [toml](toml.md), [typed](toml-typed.md) |
-| `Uuid` | RFC 9562 UUID parsing, formatting, v3/v4/v5/v7 generation and Json field handlers | [uuid](uuid.md) |
-| `Gltf` | glTF/GLB typed codecs, bounded resources and core validation | [gltf](gltf.md) |
-| `Csv` | Streaming CSV records, bounded writing and typed rows | [csv](csv.md) |
-| `Json` | `to_json`/`from_json` generated from your types and `@Json` notes | [json](json.md) |
-| `Protobuf` | binary protobuf: types, encoders and decoders generated at compile time from a `.proto` schema | [protobuf](protobuf.md) |
-| `Variant` | tagged union with named cases and a `which` tag: `variant`, `set`, `get_pointer`, equality, printing; Json encodes it | [variant](variant.md) |
-| `Image` | decode PNG, JPEG, QOI, BMP, PNM, GIF and ICO entries; encode PNG, QOI, BMP and PPM; convert, resize, crop, flip, rotate | [image](image.md) |
-| `Deflate` | DEFLATE compression with zlib and gzip framing, CRC-32 and Adler-32 | [deflate](deflate.md) |
-| `Audio` | buffered audio output with pause and seek that take effect at once, an SDL3 playback device, and bounded, seekable decoding of WAV (PCM, IMA ADPCM) and Ogg Vorbis files; `@experimental` | [audio](audio.md) |
-| `Vt` | sans-IO streaming DEC ANSI parser with UTF-8, CSI, OSC and DCS callbacks | [vt](vt.md) |
-| `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
-| `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
-| `Storage` | what a program saves for its user, as bytes under names: files natively, IndexedDB in a web page | [storage](storage.md) |
-| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [grpc](grpc.md) |
-| `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
-| `Udp` | non-blocking IPv4 UDP datagram sockets for games and discovery | [udp](udp.md) |
-| `Http` | sans-IO HTTP/1.x codec, a fiber server, and a client that also runs in web pages | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
-| `SIMD` | portable fixed-width vectors | [simd](simd.md) |
-| `Color` | typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing | [color](color.md) |
-| `Ease` | easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs | [ease](ease.md) |
-| `Geometry` | shapes, ray casts, overlaps, closest points and view-frustum tests in 2D and 3D, on top of Linear | [geometry](geometry.md) |
-| `Linear` | game math after glam: `Vec3`, `Mat4`, `Quat`, affine transforms, cameras and projections, generic over size and element type | [linear](linear.md) |
-| `Spatial` | uniform grid and bounding volume tree: area, radius, ray and frustum queries over boxes | [spatial](spatial.md) |
-| `Noise` | seeded gradient, simplex, value and cellular noise in 1D to 4D, fractal layers, domain warping, tileable forms and integer hashing | [noise](noise.md) |
-| `Pack` | half floats, normalized integers, RGB10A2, R11G11B10F, RGB9E5, octahedral vectors, smallest-three quaternions and a bit packer | [pack](pack.md) |
-| `Allocators` | per-frame arenas, a stack allocator, a constant-time general allocator (`Tlsf`), object and handle pools, an offset allocator for GPU buffers, and mimalloc and rpmalloc 2.0 as a `context.allocator` | [allocators](allocators.md) |
-| `Android_App` | An Android native activity's window, assets and system log, on top of `Android` | [android-app](android-app.md) |
-| `iOS_App` | A UIKit app's entry point, Metal layer and unified log, on top of the Objective-C runtime | [ios-app](ios-app.md) |
-| `File` | files, folders and paths: whole-file I/O that replaces atomically, streams, sorted listings and walks, copy, move, remove, temp files and memory mapping | [file](file.md) |
-| `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, CRC-64, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
-| `Hash_Map` | opt-in SwissTable hash map: single-key, 16-slot SIMD group probing | [hash-map](hash-map.md) |
-| `Text` | strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing | [text](text.md) |
-| `Terminal` | a terminal emulator without a window: a screen grid and scrollback fed by a streaming VT parser, and a `Session` that runs a shell on a pseudoterminal (ConPTY on Windows) and encodes keys; `terminal_view` in `UI` paints it | [terminal](terminal.md) |
-| `Font` | font files, FreeType glyphs in an atlas, HarfBuzz shaping with bidi and fallback, measuring, scalable SDF glyphs, embedding permissions and system font lists; runs on WebAssembly | [font](font.md) |
-| `Jai_Format` | the formatter behind `jaifmt` and the playground's Format button | [jaifmt](../tools/jaifmt.md) |
-| `WebGPU` | the standard `webgpu.h` API: wgpu-native natively, the page's WebGPU in the playground | [webgpu](webgpu.md) |
-| `Unicode` | UCD 17.0.0 normalization, grapheme, word, sentence and line boundaries, bidirectional text and column widths | [unicode](unicode.md) |
-| `Text_Buffer` | piece-table text buffer with lines, undo and redo, grapheme and word movement | [text-buffer](text-buffer.md) |
-| `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [reactive](ui-reactive.md), [editor example](../../examples/editor/README.md) |
-| `Desktop` | native menus, file dialogs and IME composition for `Window_Creation` windows on macOS and Windows; `@experimental` | [desktop](desktop.md) |
-| `Io` | fibers, channels, TCP, UDP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
-| `Io_Uring` | Linux io_uring bindings and a `Ring` helper | [io-uring](io-uring.md) |
-| `Tls` | TLS 1.2/1.3 on vendored mbedTLS over any `Io.Reader`/`Io.Writer` | [tls](tls.md) |
-| `Service` | compile-time services: long-lived worker programs `#run` code asks (pending answers in the editor) | [service](service.md) |
-| `Postgres` | PostgreSQL client on fibers: TLS, SCRAM(-PLUS)/MD5 auth, extended and simple queries, text and binary codecs | [postgres](postgres.md) |
-| `Web` | static sites: compile-time HTML templates, components, a parallel page writer and link check; `jacket doc`'s theme | [web](web.md) |
-| `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
+## Files, processes and the system
 
-The [C and C++ libraries](../tools/c-libraries.md) that `jacket dep` adds are imported as `Extensions/Bindings/<Name>`, [SDL3](sdl3.md) and [raylib](raylib.md) among them. Two pages describe compiler behaviour that goes beyond the language: [float locals](float-locals.md), where untyped float constants are float64 and variables declared from one float32, and [`#from`](distinct-from.md), where distinct types take other integers as their own bits.
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `File` | read, write, list, copy and watch over files, folders and paths | [file](file.md) |
+| `System` | environment variables, run programs and capture output, shared libraries, host and user name | [system](system.md) |
+| `Archive` | read and write ZIP and TAR files safely | [archive](archive.md) |
+| `Deflate` | compress and decompress gzip, zlib and DEFLATE; CRC-32 | [deflate](deflate.md) |
+| `Assets` | load a program's files, natively or over `fetch` in a browser | [assets](assets.md) |
+| `Storage` | save a program's data for its user, in files or a browser's IndexedDB | [storage](storage.md) |
+
+## Text and data formats
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `Json` | convert your structs to JSON and back | [json](json.md) |
+| `Toml` | read and write TOML configuration | [toml](toml.md), [typed](toml-typed.md) |
+| `Csv` | read and write CSV rows | [csv](csv.md) |
+| `Protobuf` | binary Protocol Buffers from a `.proto` schema | [protobuf](protobuf.md) |
+| `Args` | command-line options and subcommands from a struct | [args](args.md) |
+| `Regex` | regular expressions with linear-time matching | [regex](regex.md) |
+| `Text` | search, split, trim, replace and parse strings; UTF-8 | [text](text.md) |
+| `Unicode` | normalization, character, word and line boundaries, right-to-left text, widths | [unicode](unicode.md) |
+| `String_Literal` | point a compile-time error at a byte inside a string literal | [string-literal](string-literal.md) |
+
+## Network and databases
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `Http` | HTTP server and client, also in web pages | [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md), [codec](http-codec.md) |
+| `WebSocket` | WebSocket clients and servers | [websocket](websocket.md) |
+| `Grpc` | gRPC clients and servers | [grpc](grpc.md) |
+| `Postgres` | PostgreSQL client | [postgres](postgres.md) |
+| `Tls` | TLS encryption over any stream | [tls](tls.md) |
+| `Udp` | UDP datagrams for games and discovery | [udp](udp.md) |
+
+## Concurrency
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `Io` | fibers, async TCP, UDP and file IO, channels, timeouts | [io-engine](io-engine.md) |
+| `Io_Uring` | raw Linux io_uring | [io-uring](io-uring.md) |
+| `Service` | long-running helper programs that compile-time code can ask | [service](service.md) |
+
+## Data structures, memory and numbers
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `Hash_Map` | a fast hash map | [hash-map](hash-map.md) |
+| `Allocators` | arenas, pools, a general-purpose allocator, mimalloc and rpmalloc | [allocators](allocators.md) |
+| `Text_Buffer` | the editable text of an editor, with undo | [text-buffer](text-buffer.md) |
+| `Variant` | tagged unions | [variant](variant.md) |
+| `Time` | dates, timestamps, time zones and calendar arithmetic | [time](time.md) |
+| `Uuid` | generate and parse UUIDs | [uuid](uuid.md) |
+| `Digest` | MD5, SHA, CRC, xxHash, HMAC and key derivation | [digest](digest.md) |
+| `SIMD` | portable vector instructions and CPU detection | [simd](simd.md) |
+
+## Games and graphics
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `Linear` | vectors, matrices, quaternions and cameras | [linear](linear.md) |
+| `Geometry` | intersections, ray casts and frustum tests | [geometry](geometry.md) |
+| `Spatial` | find what's near or under a ray: grids and bounding volume trees | [spatial](spatial.md) |
+| `Noise` | procedural noise and hashing | [noise](noise.md) |
+| `Ease` | easing curves, tweens and springs | [ease](ease.md) |
+| `Color` | colour spaces, hex codes, mixing | [color](color.md) |
+| `Pack` | pack floats and vectors into small GPU formats | [pack](pack.md) |
+| `Image` | decode, encode and resize PNG, JPEG and other images | [image](image.md) |
+| `Font` | load fonts, shape and measure text, render glyphs | [font](font.md) |
+| `Audio` | play sound and decode WAV and Ogg Vorbis | [audio](audio.md) |
+| `WebGPU` | GPU rendering and compute, natively and in a browser | [webgpu](webgpu.md) |
+| `Gltf` | load and save glTF 3D models | [gltf](gltf.md) |
+
+## User interfaces and platforms
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `UI` | desktop user interfaces: windows, widgets, layout and themes | [ui](ui.md), [widgets](ui-widgets.md), [how it updates](ui-reactive.md) |
+| `Desktop` | native menus, file dialogs and input methods | [desktop](desktop.md) |
+| `Web` | generate static websites | [web](web.md) |
+| `Terminal` | a terminal emulator and shell session | [terminal](terminal.md) |
+| `Vt` | parse terminal escape sequences | [vt](vt.md) |
+| `Android_App` | a native Android app's window, assets and log | [android-app](android-app.md) |
+| `iOS_App` | an iOS app's entry point, Metal layer and log | [ios-app](ios-app.md) |
+| `Embedded` | programs with no operating system: boards, memory maps and firmware images | [embedded](embedded.md) |
+
+## Testing and tooling
+
+| Module | Use it to | Guide |
+| --- | --- | --- |
+| `Testing` | unit tests, snapshots and property tests | [testing](testing.md) |
+| `Fuzz` | run a procedure on generated input | [fuzz](fuzz.md) |
+| `Iprof_Trace` | record profiler zones frame by frame | [iprof-trace](iprof-trace.md) |
+| `Build_Profile` | find out which build profile was chosen | [build-profile](build-profile.md) |
+| `Reflect` | read your own notes on structs at compile time | [reflect](reflect.md) |
+| `Jai_Format` | the formatter behind `jaifmt` | [jaifmt](../tools/jaifmt.md) |
+
+The [C and C++ libraries](../tools/c-libraries.md) that `jacket dep` adds are imported as `Extensions/Bindings/<Name>`, [SDL3](sdl3.md) and [raylib](raylib.md) among them. [Comparisons](comparisons.md) measures some of these modules against other libraries.
 
 ## Conventions of Io, Tls, Http and Json
 

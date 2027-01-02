@@ -1,4 +1,4 @@
-"""Writes comparison results into the extension pages, between `<!-- bench-results:NAME -->` and
+"""Writes comparison results into the pages of `docs/extensions`, between `<!-- bench-results:NAME -->` and
 `<!-- /bench-results:NAME -->`.
 
 `library_compare.py NAME --update-docs` and `http_compare.py --update-docs` call `update_docs` after a run.
@@ -6,7 +6,7 @@ Only the lines between the two markers change; the rest of the page stays byte-i
 same results twice gives the same file.
 
     from bench.doc_results import update_docs
-    update_docs('json', table, caption)   # rewrites the block in docs/extensions/json.md
+    update_docs('json', table, caption)   # rewrites the json block, in whichever page holds it
 """
 from __future__ import annotations
 

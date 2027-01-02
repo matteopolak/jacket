@@ -1,6 +1,6 @@
 # Time
 
-`Extensions/Time` keeps apart three things that are easy to confuse: an instant on the timeline (`Timestamp`), a reading of a calendar and clock (`Date`, `Time_Of_Day`, `Date_Time`), and a reading in a particular place (`Zoned_Date_Time`, an instant with its zone and offset). Nothing turns one into another without being told the zone, and nothing uses the machine's zone unless you ask with `time_zone_system`. The names follow jiff 1.0 where Jai allows, with `Snake_Case` types and free procedures that take the value first, so jiff's `a.until(b)` is `until(a, b)`.
+`Extensions/Time` keeps apart three things that are easy to confuse: an instant on the timeline (`Timestamp`), a reading of a calendar and clock (`Date`, `Time_Of_Day`, `Date_Time`), and a reading in a particular place (`Zoned_Date_Time`, an instant with its zone and offset). Nothing turns one into another without being told the zone, and nothing uses the machine's zone unless you ask with `time_zone_system`. The names follow the jiff library where Jai allows, with `Snake_Case` types and free procedures that take the value first, so jiff's `a.until(b)` is `until(a, b)`.
 
 ## Dates and spans
 
@@ -107,7 +107,7 @@ Loading rules allocates, and copies of a `Time_Zone` share the rules through a r
 - A `Zoned_Date_Time`, a transition cursor and an abbreviation slice all borrow the zone, so its owner must outlive them.
 - UTC and fixed offsets own nothing.
 
-Parsing a `Time_Zone` or `Zoned_Date_Time` also returns one reference, freed through the zone field, and a ruleset with no name can't be written as ISO text, so formatting it is `UNSUPPORTED` rather than quietly turned into a fixed offset. Up to 64 named zones are kept in a shared cache, where a hit allocates nothing, and every public handle is checked against a registry before use, so a made-up one is never dereferenced.
+Parsing a `Time_Zone` or `Zoned_Date_Time` also returns one reference, freed through the zone field, and a ruleset with no name can't be written as ISO text, so formatting it is `UNSUPPORTED` rather than quietly turned into a fixed offset. Up to 64 named zones are kept in a shared cache, so loading one again allocates nothing.
 
 ## Text
 
@@ -175,37 +175,9 @@ The `time_json_encode` and `time_json_decode` pair makes a time type a Json fiel
 
 Conversions to and from `Basic.Apollo_Time` and `Basic.Calendar_Time` refuse to lose precision: Apollo takes no sub-nanoseconds and `Calendar_Time` no sub-milliseconds. Calendar months and days count from zero there and are translated, and a civil value carries no implied zone.
 
-## Range and representation
+## Range
 
-`Timestamp` covers -9999-01-02T01:59:59Z to 9999-12-30T22:00:00Z, so that any offset maps into the civil range, and converting a civil value outside it is `OUT_OF_RANGE`. The nanoseconds of a timestamp or duration are below a billion in magnitude and share the sign of the seconds when those aren't zero, so Unix -0.001 s is `{seconds = 0, nanoseconds = -1000000}`. Calendar fields of a span are `s32` and clock fields `s64`, arithmetic widens before narrowing and checks the range, and exact clock sums go through `S128`. Public fields are plain: constructors and parsers validate and the rest assumes valid values, so a hand-made invalid literal gives unspecified results but never an out-of-bounds read, a crash or unbounded work.
-
-The module imports `Basic`, `String`, `File`, `Hash_Table`, `Atomics`, `Extensions/System` and `Extensions/Json`, and `timestamp_now` uses `Basic.current_time_consensus()`.
-
-## Compared with jai-date
-
-[rluba/jai-date](https://github.com/rluba/jai-date) is a small file of civil dates, with a `Date` of year, month and day, adding, comparing, ISO and German text and a leap-year test, and it needs the `uniform` regex module to parse. German dates, which a pattern covers here (`%d.%m.%Y`), are built in there.
-
-| Feature | Time | jai-date |
-| --- | --- | --- |
-| Value types | `Date`, `Time_Of_Day`, `Date_Time`, `Timestamp`, `Zoned_Date_Time`, `Span`, `Signed_Duration` | `Date` only |
-| Instants | `Timestamp`, nanoseconds, -9999 to 9999 | none; `date_from_unix_timestamp` keeps only the day |
-| Time zones | UTC, fixed offsets, TZif files, POSIX rules, never implicit (`time_zone_system` opts in to the machine zone) | UTC or the machine's zone, through libc `localtime_r` (POSIX only) |
-| DST gap and fold | `COMPATIBLE`, `EARLIER`, `LATER`, `REJECT` | no, no zoned times |
-| Add to a date | days, weeks, months, years, with checked range | days, months, years; month end clamps; the year is an `s16` |
-| Differences | `until`/`since` with largest and smallest unit | no, compare only (`compare` returns a subtraction, not -1/0/1) |
-| Spans | ten units, calendar-aware, relative conversions | none |
-| Rounding | `Rounding` modes and increments | none |
-| Parsing | ISO dates, times, RFC 3339, RFC 9557, ISO durations, patterns | `YYYY-MM-DD` and `DD.MM.YY` or `DD.MM.YYYY` prefixes by regex; trailing text is ignored |
-| Formatting | canonical ISO, 20 pattern directives, English names | ISO and German `DD.MM.YYYY` |
-| Weeks | ISO week number and year, weekday, nth weekday of month | none |
-| Leap years and range | `is_leap_year`, `days_in_month`; years -9999 to 9999, checked | `is_leap_year`; `s16` year, unchecked |
-| Errors | `Time_Error` with a message and byte offset | `bool` |
-| Json | `time_json` field handler | none |
-| Basic interop | `Apollo_Time`, `Calendar_Time` | `to_apollo_time`, current date from `Calendar_Time` |
-| Allocation | calculations allocate nothing | parsing builds a compiled regex once; `string_from_date` allocates |
-| First and last day of a month or year | `first_of_month`, `last_of_month`, `first_of_year`, `last_of_year` | `end_of` |
-
-The tests read generated fixtures and no system zone files, so they behave the same everywhere. `jacket test` builds the fixtures when they are missing.
+`Timestamp` covers -9999-01-02T01:59:59Z to 9999-12-30T22:00:00Z, so that any offset still gives a valid civil date, and converting a civil value outside it is `OUT_OF_RANGE`. The seconds and nanoseconds of a timestamp or duration share a sign, so Unix -0.001 s is `{seconds = 0, nanoseconds = -1000000}`. Constructors and parsers validate and the rest of the module assumes valid values, so a struct literal you fill in by hand with nonsense gives unspecified results, though never a crash.
 
 ## Credits
 

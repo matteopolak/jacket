@@ -109,7 +109,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `announce_release.py` | Post a release to Zulip (.github/workflows/zulip-release.yml, docs/tools/community-chat.md). | CI |
+| `announce_release.py` | Post a release to Zulip (.github/workflows/zulip-release.yml, docs/maintainers/tools/releases.md). | CI |
 | `check_action_pins.py` | Check the SHA-pinned GitHub Actions in `.github/workflows` and `.github/actions` and update them. | CI, tools |
 | `check_changelog.py` | Fail when CHANGELOG.md's unreleased notes are too long to read at a glance. | CI, tools |
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
@@ -440,7 +440,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `code_claims.py` | Turn the code evidence of `code_evidence.toml` into claims the spec writer reads. | tools |
 | `grammar.py` | Find claims whose code a speech transcript or OCR garbled, by asking the jaic parser. | tools |
 | `stats.py` | Print how the claims fall into the sections of the map, to tune `sections.toml`. | - |
-| `write_spec.py` | Write the language spec (docs/spec) from the extracted, cited claims. | tools |
+| `write_spec.py` | Draft pages of the language spec from the extracted, cited claims. | tools |
 
 ## `stdlib/`
 

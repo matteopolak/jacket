@@ -1,4 +1,10 @@
-# Untyped float constants and float variables
+# Float constant extensions
+
+The type `jaic` gives an untyped float constant that nothing else types.
+
+Extends [Type inference](../types/type-inference.md).
+
+## Inferred variables
 
 An untyped float constant that nothing gives a type becomes a `float32` when a `float32` holds it as written, and a `float64` otherwise. That covers variables, parameters and members whose type is inferred from one, `Any` arguments such as `print(1.5)` and `$T` arguments. A constant declared with `::` stays untyped, keeping `float64` precision until something gives it a type.
 
@@ -31,7 +37,7 @@ true
 
 A declared type wins, so `v: float64 = 0.5;` is a `float64`. A literal a `float32` can't hold as written, one with a large exponent or more than eight digits after the point (`x := 0.123456789;`), stays `float64`, and only a cast rounds it. How a variable is used afterwards doesn't change its type: `x := 1.0;` is a `float32` whether it goes to a `float64` parameter, to `floor` or nowhere, and with both `Math` and `POSIX` imported, `floor(12 * x)` calls `Math`'s `float32` one.
 
-## Rules
+## Constants in context
 
 A context that asks for `float32`, such as `v: float32 = 0.5;`, an argument of a `float32` parameter or `x * 0.5` with a `float32` `x`, gives the constant that type. Where a procedure has `float32` and `float64` overloads, a literal a `float32` holds picks the `float32` one, as in `sqrt(9.0)`, and so does an integer variable meeting such a constant (`lerp(a, n * 0.5, t)`).
 

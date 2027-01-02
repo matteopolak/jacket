@@ -1,12 +1,10 @@
 # using
 
-The `using` keyword on declarations, parameters, struct members and imports.
+`using` makes the names inside a value, a type or an import usable without naming what holds them.
 
 ## Statements
 
-Inside a procedure body, `using` can begin a statement. The operand may be a struct instance, a global variable, or a dotted path such as `gamepad.left_stick`, and after the statement the operand's names can be written without the operand as a prefix. A `using` applied to an enum brings all of its members into scope, so each member can be referred to by its bare name.[1][2][3][4][5][6]
-
-Within a function body, a `using` statement lets a value's members be written without the value's name. In the following procedure, the bare name `bar` is resolved through the parameter `foo`.[7]
+A `using` statement inside a procedure body brings an operand's names into scope, so that they can be written without the operand as a prefix. The operand may be a struct instance, a global variable, a dotted path such as `gamepad.left_stick`, or an enum, whose members can then be referred to by their bare names.[1][2][3][4][5][6] In this procedure, the bare name `bar` is resolved through the parameter `foo`.[7]
 
 ```jai
 foo_2 :: (foo: Foo) -> int {
@@ -21,7 +19,7 @@ foo_2 :: (foo: Foo) -> int {
 
 A `using` may come before a declaration or a name. Placed on a declaration, it makes the names of what is declared available directly. `using` is not an expression: it produces no code and takes effect during type checking.[8][9][10][11][12]
 
-A `using` can also sit on a declaration whose value is a cast. The line below declares `binop` and makes the members of the node it points at available.[13]
+A `using` can also sit on a declaration whose value is a cast. This line declares `binop` and makes the members of the node it points at available.[13]
 
 ```jai
 using binop := root.(*Code_Binary_Operator);
@@ -29,11 +27,11 @@ using binop := root.(*Code_Binary_Operator);
 
 ### Storage
 
-A `using` of a struct type brings in its constants, which need no instance. Its other members need an instance, such as a variable or a parameter. The names a `using` adds are not known until the struct's type has been resolved.[14][15][16][17][18][19]
+A `using` of a struct type brings in its constants, which need no instance. Its other members need one, such as a variable or a parameter. The names a `using` adds are not known until the struct's type has been resolved.[14][15][16][17][18][19]
 
 ## Struct members
 
-A struct field may be declared with `using`. Inside a struct body, the text that follows `using` is read as a declaration, and a `using` member can include a base struct. The following struct includes `Slide_Item` through `using`.[7][20][21]
+A struct field may be declared with `using`, and inside a struct body the text that follows the keyword is read as a declaration. A `using` member can in this way include a base struct.[7][20][21]
 
 ```jai
 Slide_Text :: struct {
@@ -41,9 +39,7 @@ Slide_Text :: struct {
 }
 ```
 
-The members of a `using` member can be reached directly through the containing struct, or through the member's name.[22][23][24][25][26][27]
-
-A struct body can contain several `using` members, so one struct can take in several others.[28][29][30]
+The members of a `using` member can be reached directly through the containing struct, or through the member's name.[22][23][24][25][26][27] A struct body can contain several `using` members, so one struct can take in several others.[28][29][30]
 
 A `using` of a module in a struct body brings the module's names into that body, for member defaults, constants and member procedures. It adds no members to the struct, so `S.name` does not reach them.
 
@@ -57,11 +53,11 @@ Circle :: struct {
 }
 ```
 
-A `using` member only brings its names in. For the struct to convert to the member's type, by value or through a pointer, the member needs [`#as`](../compile-time/directives.md#overlays-and-as-members) too, on either side of `using`.[31][32][33] A converted pointer points at the member. Two `#as` members of the same type make the conversion an error. Passing by value copies the member.[34]
+A `using` member only brings its names in. For the struct to convert to the member's type, by value or through a pointer, the member needs [`#as`](../compile-time/directives.md#overlays-and-as-members) too, on either side of `using`.[31][32][33] A converted pointer points at the member, passing by value copies the member, and two `#as` members of the same type make the conversion an error.[34]
 
 ## Parameters
 
-A parameter of a procedure may carry the `using` keyword ahead of its name, as in `using config: *Level_Config`, and its type may be a pointer. The fields of such a parameter are accessible inside the procedure without qualification by the parameter name. A `using` parameter can appear alongside ordinary parameters. The following procedure returns a field of its `using` parameter without the parameter name.[35][36][37][38][7]
+A procedure parameter may carry the `using` keyword ahead of its name, as in `using config: *Level_Config`, and its type may be a pointer. The fields of such a parameter are accessible inside the procedure without qualification by the parameter name, and a `using` parameter can appear alongside ordinary parameters.[35][36][37][38][7]
 
 ```jai
 foo_1 :: (using foo: Foo) -> int {
@@ -83,25 +79,25 @@ Key :: enum u32 {
 
 ## Imports
 
-A `using` declaration on a named import can carry the `,only` and `,except` modifiers. `,only` restricts the import to the listed names, and `,except` keeps the listed names from being used automatically while other names remain usable. Each kind of modifier can appear only once on one `using` declaration. The following declaration selects only `getenv` from the `POSIX` module.[41][42][43]
+A `using` declaration on a named import can carry the `,only` and `,except` modifiers. `,only` restricts the import to the listed names, and `,except` keeps the listed names from being used automatically while other names remain usable. Each kind of modifier can appear only once on one `using` declaration.[41][42][43]
 
 ```jai
 using,only(getenv) POSIX :: #import "POSIX";
 ```
 
-The `,only` and `,except` modifiers may be combined on one declaration. The `using,map(mapper)` modifier passes each imported name to `mapper`, a procedure of type `([] string) -> ()`. The mapper can replace a name with another name, or return an empty string to reject it.[43][44][45]
+The `,only` and `,except` modifiers may be combined on one declaration. The `using,map(mapper)` modifier passes each imported name to `mapper`, a procedure of type `([] string) -> ()`, which can replace a name with another or return an empty string to reject it.[43][44][45]
 
 ## Name lookup and scope
 
-The names a `using` brings in are placed in the scope that contains the `using`. Lookup in that scope finds them like other names.[46][47][48]
+The names a `using` brings in are placed in the scope that contains the `using`, and lookup in that scope finds them like other names.[46][47][48]
 
 A `using` can reach through namespaces and can name a member two levels deep, such as `gamepad.left_stick`. `using` statements in separate nested scopes may shadow each other without counting as a redeclaration.[49][50][51][52]
 
 ## Errors
 
-Inside an enum body, `using` takes only the name of another enum, so a member declaration such as `using pt: Pt;` is an error. A `using` on a value that has no members is an error. So is a `using` that brings in a name that is already declared.[53][54][55]
+Inside an enum body, `using` takes only the name of another enum, so a member declaration such as `using pt: Pt;` is an error. A `using` on a value that has no members is an error, and so is one that brings in a name that is already declared.[53][54][55]
 
-When two `using` declarations bring the same name into one scope, the compiler reports an error. Two enums named by `using` that each have a member of one name conflict in the same way. A struct's own member hides a member of that name that a `using` member brings in. At file scope, `using` must be followed by a declaration or a name.[56][57][58]
+When two `using` declarations bring the same name into one scope, the compiler reports an error, and two enums named by `using` that each have a member of one name conflict in the same way. A struct's own member hides a member of that name that a `using` member brings in. At file scope, `using` must be followed by a declaration or a name.[56][57][58]
 
 [1]: @jblow-stream-2025-03-29-buying-melania-coin 1:15:35
 [2]: @jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand 1:30:21

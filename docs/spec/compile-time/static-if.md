@@ -8,7 +8,7 @@ A static if, written `#if`, includes or excludes code based on a compile-time co
 
 ## Conditions
 
-A condition can compare `OS` with an operating-system enum member, such as `.WINDOWS`, and the code is included only when the comparison holds. Two members can be tested together with `||`, as in `OS == .MACOS || OS == .IOS`. A condition can also be a compile-time parameter named directly, as in `#if IS_SIN`. An `#if` can be followed by `else #if` branches that test `.WINDOWS`, then `.LINUX`, then `.MACOS`. The example below shows the opening line of a block that is selected only when `OS` equals `.WINDOWS`.[7][8][9][10][11]
+A condition can compare `OS` with an operating-system enum member, such as `.WINDOWS`, and the code is included only when the comparison holds. Two members can be tested together with `||`, as in `OS == .MACOS || OS == .IOS`. A condition can also be a compile-time parameter named directly, as in `#if IS_SIN`. An `#if` can be followed by `else #if` branches that test `.WINDOWS`, then `.LINUX`, then `.MACOS`. A block can be selected by the operating system, as when `OS` equals `.WINDOWS`.[7][8][9][10][11]
 
 ```jai
 #if OS == .WINDOWS {
@@ -22,7 +22,7 @@ A `#if` block opens no scope, although its braces look like one. Its declaration
 
 ## Struct members and overloads
 
-A `#if` may be placed among the members of a struct, and any declarations it includes appear in the struct at the position where the `#if` is written. The example below shows a struct field that is included only when `OS` equals `.WINDOWS`.[16][17][18]
+A `#if` may be placed among the members of a struct, and any declarations it includes appear in the struct at the position where the `#if` is written. A struct field can likewise be included only when `OS` equals `.WINDOWS`.[16][17][18]
 
 ```jai
 #if OS == .WINDOWS {

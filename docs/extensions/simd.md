@@ -1,6 +1,6 @@
 # SIMD
 
-`Extensions/SIMD` provides portable fixed-width vectors: `Vector(T, N)` is `N` lanes of an integer or float type in at most 64 bytes, with lane-wise arithmetic, comparisons that give a `Mask`, reductions, shuffles and byte table lookups. Results are identical in the interpreter and on x86-64, arm64 and wasm; big-endian 64-bit PowerPC treats `float32` lanes below the smallest normal number (about 1.2e-38) as zero; optimized native builds use vector instructions and the interpreter runs each comparison, arithmetic, bitwise and mask operation as one step on the whole vector. [Text](text.md), [Json](json.md) and the [HTTP codec](http-codec.md) use it.
+`Extensions/SIMD` has portable fixed-width vectors: `Vector(T, N)` is `N` lanes of an integer or float type in at most 64 bytes, with lane-wise arithmetic, comparisons, reductions, shuffles and byte table lookups. Use it for a vectorized loop that has to run on every target and give the same result there, including in the interpreter and in wasm. Optimized native builds use vector instructions.
 
 ```jai
 #import "Basic";
@@ -21,13 +21,15 @@ main :: () {
 [0, 1.5, 3, 4.5] 9
 ```
 
-`v[i]` is lane `i`, also through a pointer: for `p: *u32x4`, `p[1]` is lane 1 of `p.*` and `(p + 1).*` is the next vector.
+`v[i]` is lane `i`, also through a pointer: for `p: *u32x4`, `p[1]` is lane 1 of `p.*` and `(p + 1).*` is the next vector. A comparison gives a `Mask(T, N)`, one lane of all ones or zeros per vector lane.
 
-A non-numeric lane, a count that isn't a power of two or a vector over 64 bytes is rejected at compile time. A `Mask(T, N)` has a lane of all ones or zeros per vector lane, the layout SSE, NEON and wasm compares produce. `#module_parameters(VECTOR_BYTES := 16)` is the preferred width, wasm builds run scalar code unless built with `+simd128` (the direct backend refuses that, and uses `simd128` in a `#target_features "simd128"` procedure), and code outside a `#target_features` procedure targets the baseline CPU (SSE2 on x86-64).
+A lane that isn't a number, a count that isn't a power of two and a vector over 64 bytes are compile errors. The preferred width is the `VECTOR_BYTES` module parameter (16 by default). Code outside a `#target_features` procedure is built for the baseline CPU, SSE2 on x86-64. Wasm builds run scalar code unless built with `+simd128`, which only the LLVM backend accepts for a whole build; either backend uses `simd128` inside a `#target_features "simd128"` procedure. One difference in results: big-endian 64-bit PowerPC treats `float32` lanes smaller than about 1.2e-38 as zero.
 
 ## Choosing code by CPU
 
-`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; 32-bit x86 reports nothing, as `#asm` is x86-64 only; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
+`cpu_features()` says what the processor has: `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`. `best_vector_tier()` sums it up as `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. Detection happens once, and a feature the OS hasn't enabled reads as absent. 32-bit x86 and targets other than x86-64 and arm64 report nothing. To try the slower paths, call `limit_vector_tier(.AVX2)` before anything is dispatched.
+
+Calling a `#target_features` procedure on a CPU without the feature is undefined behaviour, so let `pick_target` choose among versions:
 
 ```jai fragment
 count_base :: (data: *u8, n: s64) -> s64 { return count_body(u8x16, data, n); }
@@ -41,11 +43,11 @@ count_first :: (data: *u8, n: s64) -> s64 {
 count :: (data: *u8, n: s64) -> s64 { return count_table(data, n); }
 ```
 
-The first call fills the table and later ones are one indirect call; keep `count_body` `inline` so each version is vectorized for its own features. At compile time `pick_target` returns the baseline without probing a processor, so macros that inspect the caller's `Code` stay portable when it targets another CPU. `lookup`, being `inline`, uses the features of the procedure it is written in, so in an LLVM build a version gets its own instructions, the direct backend uses AVX2 in an `avx2` version and its baseline reads a `lookup` one byte at a time on x86-64 (arm64 builds use NEON everywhere); under about 64 bytes the indirect call costs more than it saves; and to test a version, call it directly, AVX2 code only where `cpu_features().avx2`.
+The first call fills the table and later ones cost one indirect call, which isn't worth paying for inputs under about 64 bytes. Keep `count_body` `inline`, so that each version is vectorized for its own features. At compile time `pick_target` returns the baseline. On x86-64 the direct backend's baseline does `lookup` a byte at a time, so give a lookup-heavy loop an `avx2` version. To test one version, call it directly, and an AVX2 one only where `cpu_features().avx2`.
 
 ## SHA instructions
 
-The arm64 SHA-1, SHA-256 and SHA-512 instructions and the x86-64 SHA-NI ones are procedures on `u32x4` and `u64x2`. In a program for its processor each is the instruction, in an `#asm` block, so the processor must have it. Compile-time execution and programs for other processors compute the same result.
+The arm64 SHA-1, SHA-256 and SHA-512 instructions and the x86-64 SHA-NI ones are procedures on `u32x4` and `u64x2`. In a program built for its processor family each one is that instruction, so the processor must have it. Compile-time execution and programs for other processors compute the same result.
 
 | Instructions | Procedures | Target feature | Ask with |
 | --- | --- | --- | --- |
@@ -64,11 +66,9 @@ rounds :: (abcd: u32x4, efgh: u32x4, wk: u32x4) -> u32x4, u32x4 #target_features
 abcd, efgh = rounds(abcd, efgh, wk);   // only where can_call_arm_sha2()
 ```
 
-`tests/sha.jai` computes SHA-1, SHA-256 and SHA-512 digests with each set and compares every procedure on random operands with the portable code, and `jaic-cli/tests/native/sha_procedures.rs` checks that the executables hold the instructions; both skip a CPU without the feature, the SHA-NI digests running on GitHub's x86-64 runners.
-
 ## Carry-less multiply and AES round
 
-`carryless_multiply(a, b)` multiplies two `u64` values with xor in place of addition, and `aes_decrypt_round(state, key)` is one round of AES decryption on a `u8x16`. CRC folding, GCM and Meow hash are built on them. On x86-64 each runs `pclmulqdq` or `aesdec` where the processor has it, and computes the same result with ordinary operations elsewhere and at compile time, so you can call them without a check. The ordinary AES round reads a table, so its time depends on the data: don't decrypt secrets with it.
+`carryless_multiply(a, b)` multiplies two `u64` values with xor in place of addition, and `aes_decrypt_round(state, key)` is one round of AES decryption on a `u8x16`. CRC folding, GCM and Meow hash are built on them. On x86-64 each runs `pclmulqdq` or `aesdec` where the processor has it, and computes the same result with ordinary operations elsewhere and at compile time, so you can call them without a check. The portable AES round reads a table, so its time depends on the data: don't decrypt secrets with it.
 
 ```jai
 #import "Basic";
@@ -87,11 +87,3 @@ main :: () {
 ```
 
 Use these procedures, and the vectors above, when the code has to run on any target. Write `#asm` or `#asm ARM64` when you need an instruction the module has no name for: a block is for one CPU, and you check `cpu_features()` and provide the other path yourself.
-
-## Testing dispatch
-
-Run `jacket test --path stdlib/Extensions/SIMD`, also with `--interp` and with `-os wasm --runner "node --no-warnings tools/wasi_run.ts"`; interpreted and native results must agree. `tests/cpu-dispatch.jai` covers target-stage dispatch, long byte searches and resetting runtime tables after compile-time selection, and can be cross-checked on an arm64 host (a plain `#run` can execute in a separate host build and doesn't cross that boundary):
-
-```sh
-jaic -check -os linux -cpu x64 stdlib/Extensions/SIMD/tests/cpu-dispatch.jai
-```

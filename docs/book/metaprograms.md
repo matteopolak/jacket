@@ -117,7 +117,7 @@ history, newest first:
   $1 = 14
 ```
 
-The output is the same as it has been, `#assert` checks and all, but a new builtin is now one procedure with a note after it.
+The output is the same as it has been, but a new builtin is now one procedure with a note after it.
 
 ## Enforcing your own rules
 
@@ -167,4 +167,4 @@ error[metaprogram-report]: `double` is marked @builtin, so its name must start w
 
 A team might use the same loop to reject a banned procedure, to require a note on anything exported, or to collect every test and generate the `main` that runs them.
 
-A check or generator that's useful in more than one project can be packaged as a [plugin](../spec/compile-time/plugins.md), which a build program loads and passes the messages to. The full set of messages is in the reference under [messages](../spec/compile-time/messages.md).
+A check or generator that's useful in more than one project can be packaged as a [plugin](../spec/compile-time/metaprogram.md), which a build program loads and passes the messages to. The full set of messages is in the reference under [messages](../spec/compile-time/messages.md).

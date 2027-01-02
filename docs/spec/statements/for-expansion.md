@@ -1,14 +1,14 @@
 # for_expansion and iterator macros
 
-`for_expansion` macros, iterator names and loop controls.
+A `for_expansion` is the macro that a `for` loop runs to iterate over a value of a type.
 
 ## Definition
 
-A for expansion is a macro through which a `for` loop iterates over a value. A `for` loop uses the macro named `for_expansion` unless the loop names another. `for_expansion` is not a reserved word, so it can name another entity, such as a macro with different arguments.[1][2][3][4][5][6]
+A `for` loop uses the macro named `for_expansion` unless the loop names another. `for_expansion` is not a reserved word, so it can name another entity, such as a macro with different arguments.[1][2][3][4][5][6]
 
 ## Overload resolution
 
-Overload resolution for the expansion works as it does for ordinary functions, and the iterated value's type counts as the first parameter. For macro overloads, the implicit cast to `Code` and its casting distance are taken into account, so a closer match is preferred.[7][8][9]
+Overload resolution for the expansion works as it does for ordinary procedures, and the iterated value's type counts as the first parameter. For macro overloads, the implicit cast to `Code` and its casting distance are taken into account, so a closer match is preferred.[7][8][9]
 
 ## Signature
 
@@ -53,14 +53,16 @@ it_index := base_index + i;
 #insert (break = {break bucket;}, remove = {bucket.occupied[i]=false; bucket.count-=1;}) body;
 ```
 
-## Named expansions
-
-A loop can select a differently named expansion, as `for :children joint` selects `children`. An expansion that walks a list of children can advance with deferred statements, so that `continue` in the body does not skip the step.[27]
+An expansion that walks a list of children can advance with deferred statements, so that `continue` in the body does not skip the step.[27]
 
 ```jai
 defer current = current.next_sibling;
 defer it_index += 1;
 ```
+
+## Named expansions
+
+A loop can select a differently named expansion, as `for :children joint` selects `children`.[27]
 
 ## Iterator scope
 

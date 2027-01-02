@@ -1,6 +1,8 @@
 # HTTP/2
 
-The HTTP/2 (RFC 9113) and HPACK (RFC 7541) part of `Extensions/Http`, for both server and client. Ordinary requests never call it directly: a TLS connection that picks `h2` through ALPN is handed to it, and `App` handlers and `Client` calls work unchanged, with the switches and limits in [http-server](http-server.md) and [http-client](http-client.md). What's HTTP/2-only is response trailers and duplex exchanges, where both sides send and receive on one stream at once. This program serves an echo and calls it, reading its certificate and key from files:
+`Extensions/Http` speaks HTTP/2 (RFC 9113) on both the server and the client, and most programs never have to think about it: when a TLS connection picks `h2`, `App` handlers and `Client` calls work as they do over HTTP/1.1. Read this page if you need what only HTTP/2 offers here, which is response trailers and duplex exchanges, where both sides send and receive on one stream at once.
+
+HTTP/2 needs TLS with ALPN `h2`. On the server, set `app.config.tls` and list `h2` in its `alpn` ([server settings](http-server.md#https-and-http2)); the client offers it by default ([client settings](http-client.md#https-and-http2)). Cleartext h2c and server push aren't supported. This program serves an echo and calls it, reading its certificate and key from files:
 
 ```jai no_run
 #import "Basic";
@@ -80,33 +82,22 @@ true
 
 ## Trailers
 
-After reading an HTTP/2 response body to the end, `response_trailers(*response)` gives the terminal fields and whether they're complete, which tells an empty block from a read that failed or hasn't finished; HTTP/1.1 returns false. The response owns the fields until `close`, even after its stream is released, repeated names keeping wire order. Application protocols interpret their own terminal status, since 200 and end of stream don't show an RPC succeeded. Trailers with pseudo headers, connection-specific fields, uppercase names or no END_STREAM are rejected. A streaming producer can call `finish_stream(stream, fields)` after its last `send_chunk` to send a terminal block, which ends its sending so later writes fail; it returns false for HTTP/1.1, invalid names or a stream already ended or reset, and borrows the fields until it returns.
+A server handler that streams a response can end it with `finish_stream(stream, fields)` after the last `send_chunk`. On the client, read the body to the end and then call `response_trailers(*response)`, which returns the fields and whether they're complete, so you can tell an empty block from a read that failed. Both return false over HTTP/1.1. The response owns the fields until `close`, and `finish_stream` borrows yours until it returns. A 200 and the end of the stream don't show that an RPC succeeded, so a protocol with its own status in the trailers has to check it.
 
 ## Duplex exchanges
 
-`open_http2_exchange` queues POST headers and returns before sending DATA or waiting for a response, on a `Http2_Channel` that scopes HTTP/2-only pooled connections to its address and TLS configuration. It needs a running Io scheduler, HTTPS and ALPN `h2`, never redirects, retries a refused stream or falls back to HTTP/1.1, and `write_timeout` is 0 (unlimited) by default, deadlines being yours to wrap around each blocking call. Keep the channel at one address until its exchanges and `close_http2_channel` are done. A server handler calls `accept_http2_exchange(request, headers)` to send initial headers and take over the response, completes it before returning (an ordinary second response is then suppressed) and both directions share the framing, flow control and cancellation.
+On the client, make an `Http2_Channel` with a `base_url` and TLS configuration, and call `open_http2_exchange(*channel, path, headers)`. It sends the headers of a POST and returns without waiting for a response, and you then call `exchange_write`, `exchange_head`, `exchange_read` and `exchange_trailers` in whatever order the protocol needs. On the server, a handler calls `accept_http2_exchange(request, headers)` to take over the response, uses the same procedures, and ends with `exchange_finish` and its trailers before returning.
 
-`exchange_read` copies into your memory and returns window credit only as bytes are consumed, keeping one transport block and what's in the window, with no message queue; `count` 0 without an error is the end of the bytes. One reader and one writer may work at once on a scheduler, so use two fibers for large transfers in both directions, join them before `close_exchange` and don't use headers or trailers, which borrow exchange storage, after it. `exchange_finish` ends a server's output with trailers and `exchange_cancel` wakes blocked calls.
+- `exchange_read` returning 0 without an error is the end of the bytes.
+- One fiber may read while another writes. For large transfers in both directions use two, and join them before `close_exchange`.
+- Headers and trailers live in the exchange, so don't use them after `close_exchange`.
+- `exchange_cancel` wakes blocked calls.
+- Exchanges need a running Io scheduler. They never follow redirects, retry or fall back to HTTP/1.1.
+- Nothing times out by default (`write_timeout` is 0), so wrap blocking calls in `Io.with_deadline`.
+- A server may answer before it has read the whole request; the client stops uploading and keeps the response.
 
-An exchange counts against the channel's admission from connection setup until `close_exchange`. The final response HEADERS record whether they carried END_STREAM, which higher protocols must check before treating a response as trailers-only. A server that answers before reading the whole request stops the upload with NO_ERROR, and the client keeps the completed response (RFC 9113 8.1). A bounded channel opens connections up to `max_connections`, and once all matching live ones are at the peer's stream limit, new calls wait for capacity before assigning a stream or sending, within their deadline; closed or draining ones still holding TLS count against the cap. After GOAWAY, accepted calls keep their state and the client retires the connection when they finish even if the peer leaves TCP open, and channel close keeps peer-ended connections until TLS teardown finishes, so keep the TLS configuration alive until it returns. Header limits apply to each complete initial or trailer block including HPACK expansion, and an oversized one resets only its stream while the decoder still processes it so other streams' compression tables stay in step; server trailer blocks also obey the field count.
+Keep the channel at one address, and its TLS configuration alive, until `close_http2_channel` returns. A channel opens up to `max_connections` connections, and when all of them are at the server's stream limit, new calls wait for room within their deadline.
 
-## How a connection runs
+## Limits
 
-| File | Holds |
-| --- | --- |
-| `h2_frame.jai` | the frame codec, no IO |
-| `hpack.jai`, `hpack_huffman.jai` | header compression, the decoder table built with `#run` |
-| `h2.jai` | `H2_Conn` and `H2_Stream`, the reader loop, writer fiber and flow control |
-| `h2_server.jai` | `serve_h2` |
-| `h2_client.jai` | one pooled `H2_Conn` per origin, and `converse_h2` |
-| `h2_exchange.jai` | duplex exchanges |
-
-A connection's fibers run on one Io scheduler, so there are no locks: the reader (`h2_read_loop`) dispatches frames by type and calls `h2_server_headers` or `h2_client_headers` when a header block completes; the writer (`h2_writer`), the only one waiting on the socket, swaps `conn.out` with `conn.spare` and writes the batch; and request fibers are handlers on the server and callers on the client. Since only the writer blocks, a peer that stops reading can't stall the reader, and senders wait on `conn.drained` only past `H2_QUEUE_LIMIT` (256 KiB), waiting on stream state too so a reset wakes them without socket progress. Frames enter `conn.out` in the order the peer must see them because HPACK depends on it: a header block is encoded when queued, never earlier.
-
-`H2_Stream` and `H2_Conn` are reference counted: the stream table holds one, each user (handler, body reader) another, `h2_stream_release` and `h2_conn_release` free on the last, and `removed` marks a stream taken from the table. A stream closes when both sides sent END_STREAM or one reset it (`h2_check_closed`), and `h2_mark_dead` wakes every waiter and cancels handlers when a connection fails. Trailer storage follows the stream until the client's body source owns it, so changing that lifetime means updating both `h2_source_release` and `discard_source`.
-
-On receiving, padding is discarded and credited at once, data credit is earned when `h2_consumed` runs as you take body bytes, a stream `WINDOW_UPDATE` goes out after half the initial window and the connection's in `H2_UPDATE_BATCH` (16 KiB) steps. Bytes nobody has taken fill the connection's window for all of its streams, until they are taken or their stream ends. On sending, `h2_send_data` splits by the peer's frame size and waits on the stream's `changed` condition when either window runs out. The server's starting windows are `h2_window` and `h2_connection_window`; the client's are `H2_CLIENT_WINDOW` (256 KiB a stream) and `H2_CLIENT_CONNECTION_WINDOW` (1 MiB), the extra connection room sent right after the first SETTINGS (`h2_conn_start`).
-
-A connection error returns a non-`NO_ERROR` `H2_Error` from a frame handler, and the reader calls `h2_terminate` (GOAWAY, close); a stream error calls `h2_reset_stream` and keeps the connection. Header blocks larger than `H2_BLOCK_FACTOR` times the list limit, or over `H2_MAX_CONTINUATIONS` CONTINUATION frames (empty ones add no bytes), are refused before decoding with `ENHANCE_YOUR_CALM`. Graceful shutdown (`h2_shutdown`) sends GOAWAY with the last stream the peer opened and sets `draining`, refusing new ones while open ones finish, and the client marks unprocessed streams `refused` and its request loop retries them once.
-
-The module needs `Extensions/Tls` for the link and ALPN and `Io` for fibers, and reuses HTTP/1.1's `Request_Frame`, `Body` and `Stream`, so a handler can't tell which protocol carried a request.
+The server's limits are the `h2_max_streams`, `h2_window` and `h2_connection_window` fields of [`Server_Config`](http-server.md#https-and-http2). The client receives with 256 KiB windows for a stream and 1 MiB for a connection. Bytes you haven't read count against the connection's window, so a stream left unread can stall the others. A header block over the size limit resets only its own stream.

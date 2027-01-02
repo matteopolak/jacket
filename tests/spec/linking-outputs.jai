@@ -1,4 +1,4 @@
-// Spec conformance: docs/spec/modules/linking.md (library outputs and custom link commands)
+// Spec conformance: docs/spec/modules/build-system.md (library outputs and custom link commands)
 #import "Basic";
 #import "Compiler";
 #import "File";

@@ -28,7 +28,7 @@ INSIDE
 true
 ```
 
-The module's header in `stdlib/Extensions/Geometry/module.jai` has a picking example, and every procedure a doc comment with one. To search many shapes, use [Spatial](spatial.md).
+The module's header comment has a picking example, and every procedure has a doc comment with its own. To search many shapes, use [Spatial](spatial.md).
 
 ## Shapes
 

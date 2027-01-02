@@ -1,4 +1,4 @@
-// Claims of docs/spec/compile-time/compiler-interface.md, checked from compile-time code.
+// Claims of docs/spec/compile-time/metaprogram.md, checked from compile-time code.
 #import "Basic";
 #import "Compiler";
 #import "String";

@@ -1024,7 +1024,7 @@ main :: () {
 }
 ```
 
-Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, which also drive the editor's fading). A condition that depends on the target (`OS`, `CPU`, `ARCHITECTURE`, a size or alignment that differs between targets, or a constant built from them) isn't reported, and the code it guards isn't faded, because another target takes the other branch.
+Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It draws on the same facts as the editor's fading of unreachable code. A condition that depends on the target (`OS`, `CPU`, `ARCHITECTURE`, a size or alignment that differs between targets, or a constant built from them) isn't reported, and the code it guards isn't faded, because another target takes the other branch.
 
 ### defer_in_loop
 
@@ -3192,15 +3192,15 @@ main :: () {
 }
 ```
 
-Only comments directly above a declaration (or trailing a field or parameter) are read. Links resolve like the language server's. Generated files are skipped, since the comments a bindings generator copies from a C header use brackets for other things.
+Only comments directly above a declaration, or trailing a field or parameter, are read, and their links resolve as the language server resolves them. Generated files are skipped, since the comments a bindings generator copies from a C header use brackets for other things.
 
-A name declared only in another target's `#if` branch is in no scope of this compile. A link the compile cannot resolve is therefore also looked up in the module's declarations on every target. Those are read by parsing the files its entry reaches in both branches of each `#if` (`jaic::module_files::declarations`, the same files `jacket doc` reads, including those of the `internal/` modules that a facade module such as `Windows` re-exports):
+A link can name a declaration that only another target's `#if` branch has, so the module's declarations on every target count:
 
 - `[name]` and `[name.member]` resolve when the documented file's module declares `name` where that file can see it.
 - `[Module.name]` resolves when that module exports `name`.
-- Members of such a declaration are not checked.
+- Members of a declaration found only on another target are not checked.
 
-A bare `[name]` is also accepted when a module the documented file imports exports `name` (`module_files::publishing_modules`, as the doc site resolves it).
+A bare `[name]` is also accepted when a module the documented file imports exports `name`.
 
 ### context_spelling
 
@@ -3622,7 +3622,7 @@ main :: () {
 }
 ```
 
-`jaic` reports this too, from what its own compile recorded, and `jailint` runs the same check. It only looks at procedures whose every caller is in view: named, only ever called (never taken as a value), called at least once, not overloaded or exported, and without `#c_call`, `#foreign`, `#expand` or notes.
+`jaic` reports this too. It only looks at procedures whose every caller is in view: named, only ever called (never taken as a value), called at least once, not overloaded or exported, and without `#c_call`, `#foreign`, `#expand` or notes.
 
 ### unused_variable
 
@@ -3663,7 +3663,7 @@ main :: () {
 }
 ```
 
-`jaic` reports this too, from what its own compile recorded, and `jailint` runs the same check. A name that appears anywhere else in its block is never reported, which covers code excluded by `#if` and `#asm`.
+`jaic` reports this too. A name that appears anywhere else in its block is never reported, which covers code excluded by `#if` and `#asm`.
 
 ### zero_ptr
 
@@ -4862,7 +4862,7 @@ main :: () {
 }
 ```
 
-A union records nothing about which member was written last, so reading one is only as safe as the code around it. Off by default, and turned on in this repository for `stdlib/**` outside tests. A read of `v.m` counts as checked when it is:
+A union records nothing about which member was written last, so reading one is only as safe as the code around it. Off by default. A read of `v.m` counts as checked when it is:
 
 - inside an `if`, `while`, `ifx` or `switch` whose condition reads another member of `v` (the tag) or passes `v` to a call (`if is_table(v)`), or after an `&&` or `||` whose left side does;
 - after an earlier `if` or `assert(...)` on the tag in an enclosing block (`if v.kind != .TEXT return "";`);
@@ -5268,7 +5268,7 @@ It reports:
 - **The default allocator**: `alloc`, `New`, `NewArray`, `array_add` or `tprint` reached from `main`, a `#program_export` procedure or an `@Interrupt` procedure without a `push_allocator` or `push_context` naming a context around the call. Calls into your other files are followed, with the finding at the call that leads there, and calls into the standard library are not.
 - **Interrupt handlers that do too much**: in an `@Interrupt` procedure and what it calls, allocation (even with an allocator pushed), `print`, `write_string`, `log`, locks and calls that block (`sleep_milliseconds`, `wait`, `wait_for`).
 - **Unbounded stack**: a procedure in a call cycle (once per cycle, at its first member in the file), and one whose locals add up to more than `max-frame-bytes`.
-- **Work the CPU can't do**: `float64` arithmetic, or `s64` division in a loop, on a freestanding target whose CPU has no double-precision unit or 64-bit divide. AArch64 has both, so this stays quiet until 32-bit microcontroller CPUs are added.
+- **Work the CPU can't do**: `float64` arithmetic, or `s64` division in a loop, on a freestanding target whose CPU has no double-precision unit or 64-bit divide. AArch64 has both, so nothing is reported there.
 
 Turn it on with `-W freestanding` or `[lint.rules] freestanding = "warn"`, and set the frame limit, 1024 bytes by default, in `[lint.freestanding]`:
 
@@ -5418,7 +5418,7 @@ Off by default. Turn it on for a project that builds for a 32-bit or 16-bit CPU 
 - `cast(*u64)` or `cast(*s64)` of a `**T`;
 - an integer constant of 2³² or more cast to a pointer.
 
-It reads types only, so it does not depend on `--target`. It does not yet re-evaluate `size_of` constants under a 4-byte pointer, or compare `#foreign` integer widths with the C aliases.
+It reads types only, so it does not depend on `--target`. `size_of` constants are not re-evaluated for a 4-byte pointer, and `#foreign` integer widths are not compared with the C aliases.
 
 ### platform_leak
 
@@ -5447,7 +5447,7 @@ warning[platform_leak]: POSIX is not available on windows
   = note: the `#assert` at stdlib/POSIX/module.jai:9:9 fails on windows: POSIX requires its documented native platform
 ```
 
-Reports code meant to build everywhere that imports a module asserting an operating system it won't be built for, such as `#assert OS == .LINUX || OS == .MACOS` in `POSIX`. Otherwise you find out only when someone builds for that system. [Portability settings](../tools/jailint.md#portability-settings) say which code this covers.
+Reports code meant to build everywhere that imports a module asserting an operating system it won't be built for, such as `#assert OS == .LINUX || OS == .MACOS` in `POSIX`. Otherwise you find out only when someone builds for that system. [Portability](../tools/jailint.md#portability) says which code this covers.
 
 ### pointer_lifetime
 
@@ -5508,7 +5508,7 @@ main :: () {
 }
 ```
 
-@experimental. The successor to `pointer_into_resizable`, off by default (`-W pointer_lifetime`). It follows the checked control flow, so it sees every branch, loop, `defer`, labelled jump, `#if` choice and macro expansion the compiler took, for each polymorphic instance.
+An experimental successor to `pointer_into_resizable`, off by default (`-W pointer_lifetime`). It follows the checked control flow, so it sees every branch, loop, `defer`, labelled jump, `#if` choice and macro expansion the compiler took, for each polymorphic instance.
 
 It fires only when every path from `p := *xs[i]` to a use of `p` passes a call that grows `xs`. What a procedure does to its arguments is inferred from its body and those it calls, through allocators, wrappers and recursion, so `push :: (s: *Stack, v: int) { array_add(*s.items, v); }` grows `s.items` without a note. A call grows only if it does so on every path that returns, one that grows only when out of capacity being a "may" that strict mode reports, and `@GrowsArray` still works as a stated contract.
 
@@ -5530,7 +5530,7 @@ The pointer is followed through copies in other locals and struct fields, pointe
 - A `@GrowsArray` call that returns a pointer into its argument (`p := array_add(*xs);`) counts as a fresh derivation.
 - Reading `v.count` or replacing `v.data` after growth is not a use.
 
-Anything reached through a pointer the rule can't resolve is unknown and stays quiet, such as a heap field a callee could rebind, an overlapping union field, or a struct passed as another struct type with `cast(*B) *a` whose member has no twin of the same type at the same offset. A callee that keeps or writes through a pointer argument in a way that can't be followed makes only that argument unknown. `JAILINT_LIFETIME_STATS=1` prints for each file how many bodies were analysed and why others were skipped.
+Anything reached through a pointer the rule can't resolve is unknown and stays quiet, such as a heap field a callee could rebind, an overlapping union field, or a struct passed as another struct type with `cast(*B) *a` whose member has no twin of the same type at the same offset. A callee that keeps or writes through a pointer argument in a way that can't be followed makes only that argument unknown.
 
 ### print_in_module
 
@@ -5851,7 +5851,7 @@ Off by default. A note counts as read when compile-time code of the check loaded
 - the [declaration notes](../tools/jailint.md#declaration-notes);
 - the notes `jacket test` and the native library build read (`@test`, `@native`);
 - `@jailint_allow`;
-- notes in a check that did not finish or ran no compile-time code (untrusted).
+- any note, when the check did not finish or ran no compile-time code.
 
 A note in a file several programs load counts as read when any of them read it.
 

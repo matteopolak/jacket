@@ -166,9 +166,7 @@ The Noise, Ease, Color, Geometry and Pack tests compare against values generated
 
 ## Fetched for tests and builds, not committed
 
-The pins of the test data are in `tools/test-data.toml`; Test data says how they are fetched and kept current.
-
-These are downloaded from a pinned revision into `target/` or a cache, checked against a hash, and never redistributed.
+These are downloaded from a pinned revision into `target/` or a cache, checked against a hash, and never redistributed. The pins of the test data are in `tools/test-data.toml`.
 
 | What | Fetched by | Upstream | License |
 | --- | --- | --- | --- |

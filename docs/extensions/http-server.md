@@ -1,6 +1,6 @@
 # Http server and test client
 
-`Extensions/Http` serves HTTP/1.1 and HTTP/2 on fibers. A handler is an ordinary procedure whose parameter types say what it needs from the request, and the module checks those against the route while compiling and generates the code that reads the request. It sits on the [codec](http-codec.md) and [Io](io-engine.md), has the [client](http-client.md) as its other half, and isn't available on wasm. Runnable servers are in `examples/http/`.
+`Extensions/Http` serves HTTP/1.1 and HTTP/2 on fibers. A handler is an ordinary procedure whose parameter types say what it needs from the request, and the module checks those against the route while compiling and generates the code that reads the request. It sits on the [codec](http-codec.md) and [Io](io-engine.md), has the [client](http-client.md) as its other half, and isn't available on wasm. Runnable servers are in `examples/http/`, and [Comparisons](comparisons.md#http-servers) sets it beside other Jai servers.
 
 The program below is a small user API, driven by a test client so that it runs to the end without listening anywhere:
 
@@ -331,7 +331,7 @@ There is no index file: route `/` to `file_response` yourself. `folder_path` app
 
 ## Testing
 
-`test_client(*app)` is the ordinary [client](http-client.md) connected to the app through a pipe in memory. Parsing, framing, keep-alive, limits, middleware and error mapping are the same code a real connection runs, and the client and server fibers share one thread, so no test needs to sleep. The expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and carry on, and `run_tests` exits 1 if any failed.
+`test_client(*app)` is the ordinary [client](http-client.md) connected to the app through a pipe in memory. A request goes through the same parsing, limits, middleware and error mapping as on a real connection, and no test needs to sleep. The expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and carry on, and `run_tests` exits 1 if any failed.
 
 `expect`, `expect_equal`, `run_tests` and `Test_Case` are those of [`Extensions/Testing`](testing.md), so a program may import both modules. The response expectations work in its `@test` procedures, and its other checks, such as `expect_near`, count in `run_tests`.
 
@@ -372,8 +372,6 @@ Outside `Io.io_run`, each request runs a scheduler of its own, so temporary stri
 
 `serve` runs `config.threads` schedulers, each with its own `SO_REUSEPORT` listener, one fiber per connection, and handlers on a connection in order. It returns a `Serve_Error` (`.INVALID_ROUTES`, `.INVALID_TLS` or `.CANNOT_LISTEN`), or kind `.NONE` after a clean stop, and prints only the address it listens on. SIGINT, SIGTERM and `shutdown(*app)` close the listener, let requests in flight finish with `Connection: close` and cut off the rest after `shutdown_timeout`. A crashing handler isn't caught, so report problems with `Http_Error`. A [Postgres pool](postgres.md#with-the-http-server) belongs to one scheduler, so make one per thread.
 
-An idle keep-alive connection returns its read buffer to a per-scheduler pool and waits with `Io.wait_readable`, and after a request it releases the stack pages the handler touched, so don't keep pointers into the read buffer across a wait. `bench/idle_bench.jai` measures the cost of an idle connection.
-
 `app.config` is a `Server_Config`, with times in milliseconds, where 0 or less means no limit except for `shutdown_timeout`, where it means cut at once. `app.state`, `app.on_error` and `app.json_options` sit beside it.
 
 | Field | Default |
@@ -406,9 +404,11 @@ Handlers, middleware and streaming responses are the same for both protocols, an
 register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
 ```
 
-The route borrows `data`, so keep it alive while the registration stands and while any handler runs. There's no way to unregister or replace a route, so register before serving. A duplicate or invalid path records an error and leaves the first route as it was, a null callback is reported before the path is checked, errors pile up in order and server startup reports them before listening. Paths are copied, and freeing the app releases the route records but not your state.
+The route borrows `data`, so keep it alive while any handler may run. Routes can't be removed or replaced, so register them before serving. A duplicate or invalid path leaves the first route in place and is reported when the server starts.
 
-`start(*app)`, inside `Io.io_run`, returns a `Server` handle you own, which `server_url` turns into an address in temporary storage (copy it to keep it). `stop` begins shutting down, `wait` waits for connections and internal fibers to let go of the server and keeps the handle for diagnostics, and `close(*server)` does both, frees the handle and clears the pointer, so closing again is harmless but other copies of the pointer mustn't be used. Keep the `App`, route state and TLS configurations alive until `close` returns. Close can't interrupt work that never yields, so handlers should watch for cancellation. The accept, drain and watch fibers and every HTTP/2 connection count until their last reference goes. `serve` owns and closes its handles itself.
+### Starting and stopping yourself
+
+`serve` blocks until the server stops. Inside `Io.io_run`, `start(*app)` instead returns a `Server` handle at once, and `server_url` gives its address. `stop` begins shutting down, `wait` waits for the connections to finish, and `close(*server)` does both and frees the handle. Keep the `App`, route state and TLS configuration alive until `close` returns. Closing can't interrupt a handler that never yields, so long-running ones should watch for cancellation.
 
 ## Upgrades
 
@@ -418,72 +418,4 @@ The route borrows `data`, so keep it alive while the registration stands and whi
 return upgrade_response("example", run_protocol, state);
 ```
 
-The handler receives `(Link, pending_bytes, data)` on the connection's fiber, after the whole response head has been written, and middleware has had its chance to replace the response. The request must offer that protocol with HTTP/1.1 upgrade headers and no body, or it gets 400, which HTTP/2 always does. The server owns the link and closes it when the callback returns, so don't close it yourself, and it's the TLS link under HTTPS. The pending bytes are borrowed from the read buffer, so use them before reading the link, and keep `data` alive until the callback returns, across any waits. Shutdown counts the fiber as an active connection. New protocols go through this callback, `upgrade_connection` in `server.jai` being the shared ownership boundary and no protocol dispatcher; [WebSocket](websocket.md) is one.
-
-## Compared with other servers
-
-| | Http | [hyperserve](https://github.com/rluba/hyperserve) | [jai-simplehttp](https://github.com/smari/jai-simplehttp) | [Jai-HTTP-Server](https://github.com/farzher/Jai-HTTP-Server) |
-| --- | --- | --- | --- | --- |
-| Builds on macOS | yes | yes | yes | no (epoll and Windows backends only) |
-| Typed handler parameters | path, query, JSON, form | typed `path` and `query` members | no | no |
-| Path parameters | yes | yes | regex captures | yes |
-| Middleware | yes | authentication hooks only | yes | every matching handler runs in order |
-| Streaming and chunked request bodies | yes | no | no | no |
-| Body size limit | per route | no | fixed 64 MiB | the whole request fits a fixed buffer (2 KiB on Linux, 10 KiB on Windows) |
-| Streaming responses | yes | yes | no | no |
-| File responses | yes | no | no | yes, read whole |
-| Slow-client timeouts | header, body, idle | fixed 30 s | no | no |
-| HTTPS | yes ([Tls](tls.md)) | no | no | OpenSSL module |
-| WebSockets | yes ([WebSocket](websocket.md)) | no | no | yes |
-| Test client without a socket | yes | no | no | no |
-| Errors as values | yes | no | `HTTPServerError` | no |
-| Threads | schedulers | a request thread pool and an event loop | single-threaded | epoll threads |
-
-`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections in the bench sandbox. The servers take turns, and every figure is a ratio to Jacket's in the same round. The second table counts what failed over all rounds. A latency ratio covers only the requests a server answered, so read it beside the failures: `simplehttp` answers some of 1,024 connections quickly and leaves the rest to time out or be refused, until it dies. `hyperserve` does not build on Linux, where its dependency `wait_group` names `signal` instead of its callback's parameter.
-
-<!-- bench-results:http -->
-| Measure | jacket | hyperserve | simplehttp |
-| --- | --- | --- | --- |
-| requests/s, 1 connections | 1x | n/a | 0.448x (0.427 to 0.466) |
-| p50 latency, 1 connections | 1x | n/a | 2.13x (2 to 2.18) |
-| p99 latency, 1 connections | 1x | n/a | 1.88x (1.8 to 2.14) |
-| p99.9 latency, 1 connections | 1x | n/a | 1.58x (1.27 to 2.13) |
-| requests/s, 64 connections | 1x | n/a | 0.102x (0.0748 to 0.119) |
-| p50 latency, 64 connections | 1x | n/a | 0.877x (0.841 to 0.93) |
-| p99 latency, 64 connections | 1x | n/a | 0.404x (0.357 to 1.75) |
-| p99.9 latency, 64 connections | 1x | n/a | 59.2x (0.17 to 245) |
-| requests/s, 1024 connections | 1x | n/a | 0.364x (0.196 to 0.589) |
-| p50 latency, 1024 connections | 1x | n/a | 0.0112x (0.00816 to 0.0138) |
-| p99 latency, 1024 connections | 1x | n/a | 0.0175x (0.013 to 0.0862) |
-| p99.9 latency, 1024 connections | 1x | n/a | 62.8x (45.1 to 126) |
-| resident at rest | 1x | n/a | 0.628x (0.615 to 0.636) |
-| memory per idle connection | 1x | n/a | 3.18x |
-
-| Server | Connections | Failed connects | Failed requests | Timeouts |
-| --- | --- | --- | --- | --- |
-| jacket | 1 | 0 | 0 | 0 |
-| jacket | 64 | 0 | 0 | 0 |
-| jacket | 1024 | 0 | 0 | 0 |
-| hyperserve | 1 | n/a | n/a | n/a |
-| hyperserve | 64 | n/a | n/a | n/a |
-| hyperserve | 1024 | n/a | n/a | n/a |
-| simplehttp | 1 | 0 | 0 | 0 |
-| simplehttp | 64 | 0 | 0 | 282 |
-| simplehttp | 1024 | 521 | 1604 | 8822 |
-
-hyperserve does not build.
-
-simplehttp died under 1024 connections in 10 run(s): signal 13.
-
-simplehttp died with 1024 idle connections in 9 run(s): signal 13.
-
-simplehttp died under 64 connections in 2 run(s): signal 13.
-
-simplehttp at 64 connections, first failed request: read of the head after 0 bytes: TIMED_OUT
-
-simplehttp at 1024 connections, first failed connect: CONNECTION_REFUSED
-
-simplehttp at 1024 connections, first failed request: read of the head after 0 bytes: TIMED_OUT
-
-Ratios to jacket: requests/s higher is better, latency and memory lower. The median of 10 rounds of 5 s over loopback, then the lowest and highest; 4 server threads, 2 load threads. x86_64, Linux 6.18.44-fc-v5705; 2026-12-23; jacket 544781c0c; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024 --rounds 10`.
-<!-- /bench-results:http -->
+The handler receives `(Link, pending_bytes, data)` on the connection's fiber, after the whole response head has been written, and middleware has had its chance to replace the response. The request must offer that protocol with HTTP/1.1 upgrade headers and no body, or it gets 400, which HTTP/2 always does. The server owns the link and closes it when the callback returns, so don't close it yourself, and it's the TLS link under HTTPS. The pending bytes are borrowed from the read buffer, so use them before reading the link, and keep `data` alive until the callback returns, across any waits. Shutdown counts the fiber as an active connection. [WebSocket](websocket.md) is built on this.

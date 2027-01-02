@@ -23,7 +23,7 @@ main :: () {
 5 {0.6, 0.8, 0} {4, 3}
 ```
 
-The module's header in `stdlib/Extensions/Linear/module.jai` is a longer tutorial and every procedure has a doc comment with an example.
+The [API reference](https://jacket.matteopolak.com) lists every procedure, and each has an example. Use [Geometry](geometry.md) for intersections and culling on top of these types.
 
 ## Types
 
@@ -49,26 +49,21 @@ Vectors have `ZERO`, `ONE`, `MIN`, `MAX` and the axes `X Y Z W`, signed ones als
 
 ## Scalar math
 
-Linear has the scalar functions and constants games need, so it stands alone: `PI`, `TAU` (exactly `2 * PI`), `HALF_PI`, `EPSILON` and `FLOAT_MAX` as `float32` with `DPI` and friends as `float64`, `sin cos tan asin acos atan atan2`, `sqrt exp log pow`, `floor ceil round trunc fract`, `abs sign min max clamp`, and `mix(a, b, t)` and `recip` for floats. They return their argument's type, `abs`, `floor` and the others also take vectors, `is_nan` tests a float and `round` takes halves away from zero. A program that imports `Math` or `Basic` too calls them unqualified, since `PI`, `TAU`, the trigonometry, roots, `floor`, `ceil` and `abs` are the declarations `Math` exports, `min max clamp` are `Basic`'s and `round` and `trunc` are compiler intrinsics. `abs` of an unsigned integer doesn't compile, and a bare literal given to `abs` is a `float32`, so type it (`abs(cast(s32) -3)`).
+The module has the scalar functions and constants games need, such as `PI`, `TAU`, the trigonometry, `floor`, `clamp` and `mix(a, b, t)`, so you don't have to import `Math` as well, and importing it too causes no ambiguity. `abs` of an unsigned integer doesn't compile, and a bare literal given to `abs` is a `float32`, so type it (`abs(cast(s32) -3)`).
 
 ## Vectors
 
-`+ - * /` work elementwise and with a scalar on either side, `%` on integer vectors, with unary `-`, `==` and `v[i]`.
+`+ - * /` work elementwise and with a scalar on either side, alongside unary `-`, `==`, `v[i]` and, for integers, `%`. Most geometry is what you'd expect from GLSL: `dot`, `cross`, `length`, `distance`, `normalize` (and `normalize_or_zero`), `project`, `reflect`, `refract`, `angle_between`, `slerp` and `rotate_towards`, with `perp`, `perp_dot` and `rotate` in 2D. The comparisons `less`, `greater`, `equal` and friends return a `BVec` for `all`, `any` and `select`.
 
-- Geometry: `dot cross length length_squared distance distance_squared normalize normalize_or normalize_or_zero is_normalized clamp_length angle_between project reject reflect refract any_perpendicular any_orthonormal_pair project_normalized reject_normalized slerp rotate_towards`, and in 2D `perp perp_dot signed_angle from_angle to_angle rotate`.
-- Elementwise: `min max clamp abs sign floor ceil round trunc fract recip mix midpoint move_towards sqrt exp log pow sin cos rem_euclid div_euclid`.
-- Positions and reductions: `min_position max_position` give the index of the smallest or largest element, and `min_element max_element element_sum element_product` reduce.
-- Comparisons: `less less_eq greater greater_eq equal not_equal` return a `BVec`, which `all`, `any` and `select` use, and `is_finite is_nan approx_equal` check.
-
-`midpoint(a, b)` is halfway between two points, `move_towards(current, target, max_distance)` steps toward the target without passing it, `mix` is named as in GLSL so it doesn't compete with `Math`'s generic `lerp`, and `fract(v)` is `v - floor(v)`.
+`move_towards(current, target, max_distance)` steps toward the target without passing it. Interpolation is called `mix`, as in GLSL, so it doesn't clash with `Math`'s `lerp`.
 
 ## Matrices and quaternions
 
-Matrices are built with `from_cols`, `from_rows`, `diagonal`, `translation`, `scale` (a vector, or one number for a `Mat4` or `Affine`), `rotation_x/y/z`, `rotation` (2D), `from_axis_angle`, `from_quat`, `from_euler`, `from_scale_rotation_translation`, `from_rotation_translation` and, in 2D, `from_scale_angle_translation` (`Mat3`, `Affine2`) and `from_scale_angle` (`Mat2`). `row`, `transpose`, `determinant`, `inverse`, `to_euler`, `to_scale_rotation_translation` and `to_scale_angle_translation` read them, and `transform_point` applies the translation, `transform_vector` doesn't and `project_point` divides by `w`. `inverse(m)` returns the inverse and `ok`, a zero determinant or a result that isn't finite giving `ZERO` and false.
+Build a matrix from its parts (`from_cols`, `from_rows`, `diagonal`) or from a transform (`translation`, `scale`, `rotation_x`, `from_axis_angle`, `from_quat`, `from_euler`, `from_scale_rotation_translation`). `transform_point` applies the translation, `transform_vector` doesn't and `project_point` divides by `w`. `to_scale_rotation_translation` takes a transform apart again. `inverse(m)` returns the inverse and `ok`, and a matrix with no inverse gives `ZERO` and false.
 
-`Quat * Quat` composes and `Quat * Vec3` rotates, with `rotation_x/y/z`, `from_axis_angle`, `from_euler`, `from_mat`, `from_rotation_arc`, `from_rotation_arc_2d`, `from_scaled_axis`, `to_scaled_axis`, `to_axis_angle`, `to_euler`, `conjugate`, `inverse`, `normalize`, `normalize_or`, `dot`, `length`, `angle_between`, `is_near_identity`, `rotate_towards`, `slerp` and `nlerp`, the last three taking the shorter way round.
+For quaternions, `q * r` composes and `q * v` rotates. `from_rotation_arc` turns one direction into another, and `slerp`, `nlerp` and `rotate_towards` interpolate the shorter way round.
 
-`Euler_Order` names intrinsic rotation axes, `.YXZ` with angles `a, b, c` being `rotation_y(a) * rotation_x(b) * rotation_z(c)`, the yaw, pitch, roll order for Y up. `to_euler` reads them back and at gimbal lock puts the whole turn in the first.
+`Euler_Order` names intrinsic rotation axes: `.YXZ` with angles `a, b, c` is `rotation_y(a) * rotation_x(b) * rotation_z(c)`, which is yaw, pitch, roll with Y up. At gimbal lock `to_euler` puts the whole turn in the first angle.
 
 ## Cameras and projections
 
@@ -85,8 +80,8 @@ Matrices are built with `from_cols`, `from_rows`, `diagonal`, `translation`, `sc
 
 ## Things to watch
 
-`normalize` multiplies by a `float32` reciprocal of the length, as glam does, while `Math` divides each element in `float64`, so results can differ in the last bit and are compared with `approx_equal`. `scale(Mat3, 2.0)` doesn't compile because a `Mat3` can be a 3D scale or a 2D transform, so say `scale(Mat3, Vec2.{ 2, 2 })` or `scale(Mat3, Vec3.{ 2, 2, 2 })`. The code is scalar, the `SIMD` module having shown no gain for operations of 3 and 4 elements.
+`normalize` can differ from `Math`'s in the last bit, so compare results with `approx_equal`. `scale(Mat3, 2.0)` doesn't compile because a `Mat3` can hold a 3D scale or a 2D transform, so say `scale(Mat3, Vec2.{ 2, 2 })` or `scale(Mat3, Vec3.{ 2, 2, 2 })`.
 
 ## Credits
 
-The types, names and conventions follow [glam](https://github.com/bitshifter/glam-rs) (MIT OR Apache-2.0), with the license texts `LICENSE-glam-MIT` and `LICENSE-glam-APACHE` in `stdlib/Extensions/Linear/`, and the tests in `vectors.jai`, `matrices.jai`, `quaternions.jai`, `affine.jai`, `cameras.jai` and `euler.jai` are translated from glam's. See [Third-party material](../third-party.md).
+The types, names and conventions follow [glam](https://github.com/bitshifter/glam-rs) (MIT OR Apache-2.0), and the tests are translated from glam's. The licence texts are `LICENSE-glam-MIT` and `LICENSE-glam-APACHE` in `stdlib/Extensions/Linear/`. See [Third-party material](../third-party.md).

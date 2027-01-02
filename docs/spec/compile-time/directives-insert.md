@@ -1,6 +1,6 @@
 # #insert
 
-`#insert` and here strings.
+`#insert` places code into the program at the point where it appears, and that code is often text written as a here string.
 
 ## Here strings
 
@@ -22,7 +22,7 @@ The string can be built at compile time, for instance by a `#run` expression tha
 
 ### Names a metaprogram adds later
 
-An `#insert` whose operand names something not declared yet waits while compilation can still make progress; the undeclared identifier is reported when it cannot. A metaprogram can therefore add the name late: one that calls `add_build_string` on the `TYPECHECKED_ALL_WE_CAN` phase message satisfies an `#insert tag_code;`. A `#placeholder` declaration tells the compiler that a metaprogram is expected to add the name.[10][11][12]
+An `#insert` whose operand names something not declared yet waits while compilation can still make progress; the undeclared identifier is reported when it cannot. A metaprogram can therefore add the name late: one that calls `add_build_string` on the `TYPECHECKED_ALL_WE_CAN` phase message satisfies an `#insert tag_code;`, and a [`#placeholder`](messages.md#placeholder) declaration announces such a name.[10][11][12]
 
 ### Placement
 

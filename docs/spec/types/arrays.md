@@ -1,10 +1,10 @@
 # Arrays and slices
 
-Fixed, resizable and dynamic arrays, slices, bucket arrays and bounds checking.
+An array holds elements of one type, with a length that is fixed in the type, grows at run time or belongs to a view.
 
 ## Fixed-size arrays
 
-A fixed-size array type has its length between square brackets ahead of the element type, and the length must be known at compile time. The count is part of the type, so it is not stored with the elements. The declaration below declares a fixed-size array of eight elements.[1][2][3][4]
+A fixed-size array type has its length between square brackets ahead of the element type, and the length must be known at compile time. The count is part of the type, so it is not stored with the elements.[1][2][3][4]
 
 ```jai
 splashes: [8] Turbulence_Splash;
@@ -12,7 +12,7 @@ splashes: [8] Turbulence_Splash;
 
 ## Array kinds and type identity
 
-There are three kinds of array type: fixed-size (`[8] T`), resizable (`[..] T`) and view (`[] T`). Two fixed-size array types are the same only when their element types and lengths match. A multidimensional array occupies a single block of memory.[5][6][7][8]
+There are three kinds of array type: fixed-size (`[8] T`), resizable (`[..] T`) and view (`[] T`). Two fixed-size array types are the same only when their element types and lengths match, and a multidimensional array occupies a single block of memory.[5][6][7][8]
 
 ## Array count and truth value
 
@@ -20,13 +20,13 @@ The count of an array has type `s64`. An array used as an `if` or `while` condit
 
 ## Dynamically sized and unsized arrays
 
-Writing `[..]` before an element type produces a resizable array, and writing `[]` produces a view, whose length is not part of its type. A view is a struct holding a count and a pointer to the data, so reading an element goes through one level of indirection. The declaration below declares a resizable array of `Single_Move` values.[11][12][13][14][15]
+Writing `[..]` before an element type produces a resizable array, and writing `[]` produces a view, whose length is not part of its type. A view is a struct holding a count and a pointer to the data, so reading an element goes through one level of indirection.[11][12][13][14][15]
 
 ```jai
 single_moves: [..] Single_Move;
 ```
 
-A procedure parameter can use `[..]` as well, including behind a pointer. The declaration below shows a parameter that takes a pointer to a dynamically sized array, with `null` as its default.[16]
+A procedure parameter can use `[..]` as well, including behind a pointer, as this parameter with a `null` default does.[16]
 
 ```jai
 dragon_segments: *[..] Dragon_Segment = null
@@ -42,7 +42,7 @@ Adding elements can reallocate the data and move the elements, so earlier elemen
 
 ## Array views and slices
 
-A variable of type `[] int` can be initialized from an array literal, giving a view of the literal's storage. The declaration below views a literal of five integers.[25][26]
+A variable of type `[] int` can be initialized from an array literal, which gives a view of the literal's storage.[25][26]
 
 ```jai
 numbers: [] int = [1, 3, 5, 7, 9];
@@ -52,9 +52,9 @@ A resizable or fixed-size array converts to a view automatically, so it can be p
 
 ## Subscripting
 
-The subscript operator `[]` reads or writes an element, and the result has the element type of the array. The subscripted value is on the left and the index inside the brackets.[29][30]
+The subscript operator `[]` reads or writes an element, with the array on the left and the index inside the brackets, and the result has the element type of the array.[29][30]
 
-A pointer, such as the `data` of a string, can be subscripted too: the index counts elements from the pointer. The index must be an integer. Subscripting a value that is not an array, string or pointer is an error, as below.[31][32][33][34]
+A pointer, such as the `data` of a string, can be subscripted too, and the index then counts elements from the pointer. The index must be an integer, and subscripting a value that is not an array, string or pointer is an error.[31][32][33][34]
 
 ```jai
 x := 5;
@@ -67,25 +67,23 @@ A constant index into a constant array gives the element itself, which the compi
 
 ## Value semantics
 
-Assigning a fixed-size array copies its elements. A procedure cannot assign to the elements of a fixed-size array parameter. A fixed-size array passed to a view parameter is not copied: the view reads and writes the caller's elements.[37][38][39]
+Assigning a fixed-size array copies its elements, and a procedure cannot assign to the elements of a fixed-size array parameter. A fixed-size array passed to a view parameter is not copied: the view reads and writes the caller's elements.[37][38][39]
 
 ## Bucket arrays
 
 The `Bucket_Array` module stores items in fixed-size buckets that are allocated one at a time, so element pointers stay valid while items are added. `Bucket_Array(T, 20)` holds 20 items in each bucket, and a bucket never grows.[40][41]
 
-A new item goes into a bucket that has a free slot, at that bucket's lowest free slot, and a full bucket leaves the list of buckets with room. When every bucket is full, a new one is allocated. The allocator is the context's unless the array's `allocator` field is set first.[42][43][44][45]
+A new item goes into a bucket that has a free slot, at that bucket's lowest free slot, and a full bucket leaves the list of buckets with room. When every bucket is full, a new one is allocated, with the context's allocator unless the array's `allocator` field is set first.[42][43][44][45]
 
 ## Relative arrays
 
-Relative pointer types were removed from the language.[46] The `Relative_Pointers` module provides relative pointers and strings. The removed relative modifier could not be applied to a fixed-size or resizable array, since there is no suitable pointer to replace, while array views had relative forms.[47][48][49][50][51]
+Relative pointer types were removed from the language, and the `Relative_Pointers` module provides relative pointers and strings.[46] The removed relative modifier could not be applied to a fixed-size or resizable array, since there is no suitable pointer to replace, while array views had relative forms.[47][48][49][50][51]
 
 ## Bounds checking
 
-Bounds checking is on by default, on all platforms. A constant index outside a fixed-size array is a compile-time error. Otherwise an index outside the array stops the program at run time.[52][53][54][55][56]
+Bounds checking is on by default, on all platforms. A constant index outside a fixed-size array is a compile-time error, and any other index outside the array stops the program at run time.[52][53][54][55][56] The checks can be disabled, or made to report a fatal error.[57]
 
-The checks can be disabled, or made to report a fatal error.[57]
-
-The `#no_abc` directive switches off array bounds checking. Its scope is either a single expression, placed ahead of a subscript, or a whole block. The effect is fixed by source position rather than at run time, so the directive adds no run-time cost.[58][59]
+The `#no_abc` directive switches off array bounds checking for either a single expression, when placed ahead of a subscript, or a whole block. The effect is fixed by source position rather than at run time, so the directive adds no run-time cost.[58][59]
 
 [1]: @jblow-stream-2024-10-05-vrholio 0:27:46
 [2]: @jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long 4:43:33

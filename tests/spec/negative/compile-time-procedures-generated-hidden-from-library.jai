@@ -1,4 +1,4 @@
-// compile-time-procedures.md, "Generated functions": they are placed at application scope, which a
+// compile-time-execution.md, "Generated functions": they are placed at application scope, which a
 // library cannot see.
 Library :: #import,file "../modules/Spec_Generated_User.jai";
 

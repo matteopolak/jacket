@@ -1,6 +1,12 @@
-# Distinct types that take other integers: `#from`
+# Distinct type extensions
 
-`#from` after a `#type,distinct` or `#type,isa` integer type lists types whose values it takes as its own bits: a value of a listed type goes wherever the distinct type is expected, with no cast and no conversion, because only the type changes.
+`#from`, which lets a distinct integer type take other integers as its own bits.
+
+Extends [Types](../types/types.md).
+
+## `#from`
+
+`#from` after a `#type,distinct` or `#type,isa` integer type lists types whose values it takes: a value of a listed type goes wherever the distinct type is expected, with no cast and no conversion, because only the type changes.
 
 ```jai
 #import "Basic";

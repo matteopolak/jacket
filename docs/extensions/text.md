@@ -1,6 +1,6 @@
 # Text
 
-`Extensions/Text` is one module for UTF-8, searching and everyday string work, replacing `Utf8` and `Byte_Search`.
+`Extensions/Text` covers UTF-8, searching and everyday string work such as trimming, splitting and parsing whole numbers. It replaces `Utf8` and `Byte_Search`, searches with [vector instructions](simd.md) and runs on every target.
 
 ```jai
 #import "Basic";
@@ -38,12 +38,14 @@ name = Ada, city = Paris
 1 3 
 ```
 
-`decode`, `encode`, `is_valid`, `is_ascii` and `is_scalar` handle UTF-8 strictly without allocating. `find`, `find_last`, `find_any`, `find_last_any`, `find_not`, `find_last_not`, `find_not_any`, `find_last_not_any` (the first or last byte that is not one of those given), `count`, `make_finder` and `make_byte_set` with `Finder` and `Byte_Set`, `find_pair` and `find_triple` search. `trim`, `trim_start`, `trim_end`, `is_space`, `starts_with`, `ends_with`, `contains` and `equal_fold` trim and test, `split`, `split_lines`, `free_parts` and `join` split and join, `replace`, `repeat`, `lower` and `upper` (ASCII) build, and `parse_int`, `parse_uint`, `format_int` and `format_uint` convert whole numbers in bases 2 to 36, strictly. Results that are pieces of the input are slices of it, new text is allocated with `context.allocator` for the caller to free and `split` and `split_lines` return an array of slices to free with `free_parts`. `enum_from_name(Color, "GREEN")` gives the member of an enum with that name, and takes another spelling per member as its third argument. Unicode case mapping and normalization are in [Unicode](unicode.md), and floating-point parsing and formatting aren't here yet.
+## What to expect
 
-## How searching works
+`find` and its relatives return a position in the whole text, or -1, and stay linear on hostile input. To look for the same needle many times, make a `Finder` once with `make_finder`, and for the same set of bytes a `Byte_Set` with `make_byte_set`.
 
-Searching does the job of `memchr` and `memmem` on [SIMD](simd.md), is linear in the text even with adversarial needles and returns a position in the whole text or -1; [Regex](regex.md) uses it to skip ahead. Two macros (`forward_search` and `backward_search`) take a mask expression and a scalar test as constant strings, ORing four 16-byte chunks per iteration, picking the hitting one without branching and finishing with single chunks and an overlapping reread; texts of 8 to 15 bytes take two overlapping 8-byte chunks. `Byte_Set` tests a chunk with nibble tables (two lookups and an AND per table pair). Searching backwards, searching for a byte outside the set and sets with more than 8 distinct high nibbles take two pairs, and such sets a scalar loop in `find_pair` and `find_triple`. `make_finder` picks a needle's two rarest bytes (`rarity`), checks both in the vector loop and verifies with `memcmp`, switching to Two-Way, linear in time and constant in space, when candidates keep failing. Byte searches come 16 and 32 bytes wide (the latter compiled with `#target_features "avx2"`), and `Byte_Set` searches come for SSE4.2 and AVX2, with a bit test per byte on an x86 CPU that has neither, since it lacks the table lookup. The first call chooses with `pick_target` ([choosing code by CPU](simd.md#choosing-code-by-cpu)). Compile-time calls use the portable 16-byte code without probing a CPU, so macros inspecting another target's caller `Code` don't reach its feature instructions.
+Results that are pieces of the input are slices of it. New text, such as the result of `replace`, `join` or `lower`, is allocated with `context.allocator` for you to free. `split` and `split_lines` return an array of slices, which `free_parts` frees.
+
+UTF-8 is handled strictly: `decode`, `encode`, `is_valid`, `is_ascii` and `is_scalar` allocate nothing. `lower` and `upper` change ASCII only, so use [Unicode](unicode.md) for full case mapping and normalization. `parse_int`, `parse_uint`, `format_int` and `format_uint` handle bases 2 to 36 and reject anything that isn't exactly a number. There's no floating-point parsing here. `enum_from_name(Color, "GREEN")` gives the member of an enum with that name.
 
 ## Credits
 
-The searches do the job of the [memchr](https://github.com/BurntSushi/memchr) crate (Unlicense OR MIT), with Crochemore and Perrin's Two-Way as the substring fallback. See [Third-party material](../third-party.md).
+The searches follow the [memchr](https://github.com/BurntSushi/memchr) crate (Unlicense OR MIT). See [Third-party material](../third-party.md).

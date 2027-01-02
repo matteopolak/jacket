@@ -35,7 +35,7 @@ hello
 
 ## Reading
 
-`read_archive` takes a byte view or an `Archive_Source`, a read-at callback over a source of known size (short reads are fine), and works out whether it has ZIP, gzip or TAR from the first bytes unless you say. It indexes names and metadata separately from payloads, and `read_entry` and `copy_entry` then take an entry's index or name (`find_entry` returns the index of a name, or -1), with `read_entry` verifying the ZIP CRC and exact decoded size. The source has to stay unchanged and alive until you release the index and every borrowed view: stored entries read from a byte view borrow it, and those read from a seekable source allocate only their payload. `copy_entry` streams stored data to an `Archive_Writer` in 64 KiB pieces, but a DEFLATE entry buffers its compressed and decoded bytes, and a gzipped TAR the whole decoded container, since Deflate has no incremental codec. `free` releases indexes and entries, while an `Archive_Error` owns nothing (a static message and an entry name in temporary storage) and `error_text` renders it.
+`read_archive` takes a byte view or an `Archive_Source`, a read-at callback over a source of known size (short reads are fine), and works out whether it has ZIP, gzip or TAR from the first bytes unless you say. It indexes names and metadata separately from payloads, and `read_entry` and `copy_entry` then take an entry's index or name (`find_entry` returns the index of a name, or -1), with `read_entry` verifying the ZIP CRC and exact decoded size. The source has to stay unchanged and alive until you release the index and every borrowed view: stored entries read from a byte view borrow it, and those read from a seekable source allocate only their payload. `copy_entry` streams stored data to an `Archive_Writer` in 64 KiB pieces, but a DEFLATE entry buffers its compressed and decoded bytes, and a gzipped TAR the whole decoded container, since Deflate has no incremental codec. `free` releases indexes and entries, while an `Archive_Error` owns nothing (a static message and an entry name in temporary storage) and `error_text` renders it. The module also has `free_package`, which releases what `Simple_Package` allocated when it read a package.
 
 ZIP is read from the central directory, checking local names, sizes, CRCs and data descriptors, with ZIP64 (a header with two ZIP64 extra records is `INVALID`), stored and raw DEFLATE entries, and names in UTF-8 when bit 11 is set and CP437 otherwise. Overlapping local records are rejected before anything is expanded, encryption, other methods and multi-disk archives return `UNSUPPORTED`, and timestamps aren't decoded. A symlink in a ZIP made on Unix has its target in `link`; ZIP links are never written.
 
@@ -72,12 +72,3 @@ Gzip decoding bounds the decoded TAR by the archive and total limits.
 
 `extract` also refuses, with `LIMIT`, a path longer than 65,535 bytes or of more than 2,048 names, and a symlink target longer than 65,535 bytes. `Archive_Limits` doesn't change these.
 
-## Simple_Package
-
-`free_package(*pack)` releases what reading a package with `Simple_Package` allocated, since a `Load_Package` has no deinitializer: the entries, the lookup table and, for a package read by `init_from_file`, the file's bytes in `package.data`. Bytes you passed to `init_from_memory` stay yours, which the reader records in `owns_data`, and a new reader that allocates `data` has to set it. Entry names and payload views point into `package.data` and dangle afterwards.
-
-```jai fragment
-pack: Load_Package;
-assert(init_from_file(*pack, "assets.pack"));
-free_package(*pack);
-```

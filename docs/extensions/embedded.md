@@ -7,7 +7,7 @@
 
 ## A program on a board
 
-A board under `Extensions/Embedded/Boards/<Name>` holds a memory map and startup code. This is a whole program for QEMU's AArch64 `virt` machine, the program first:
+A board under `Extensions/Embedded/Boards/<Name>` holds a memory map and startup code. This is a whole program for QEMU's AArch64 `virt` machine, saved as `prog.jai`:
 
 ```jai fragment
 #import "Basic";
@@ -25,36 +25,18 @@ reset :: () #c_call #no_context {
 }
 ```
 
-and the build program that compiles it, as `build.jai` beside `prog.jai`:
-
-```jai fragment
-#import "Compiler";
-Board :: #import "Extensions/Embedded/Boards/Qemu_Virt_Aarch64";
-Embedded :: #import "Extensions/Embedded";
-
-#run {
-    set_build_options_dc(.{ do_output = false });
-    w := compiler_create_workspace("qemu-virt");
-    options := get_build_options(w);
-    options.output_executable_name = "prog.elf";
-    Board.configure(*options);
-    Embedded.link_for(*options, Board.memory_map);
-    set_build_options(options, w);
-    add_build_file("prog.jai", w);
-}
-```
+The program exports `jai_start`, which the board's reset code calls. `start(program)` then sets up the runtime, a heap, a semihosting console and a panic handler, runs `program` and exits with status 0, or 1 on a panic. Build it and run it in QEMU with:
 
 ```sh
 jacket toolchain add aarch64-none-elf     # once: the compiler-rt builtins
-jaic build.jai
-qemu-system-aarch64 -M virt -cpu cortex-a53 -nographic -semihosting -kernel prog.elf
+jacket run prog.jai --target Qemu_Virt_Aarch64
 ```
 
 ```text
 hello from 50 cells, last 2500
 ```
 
-`configure(*options)` sets the target and runtime and `link_for` writes the linker script, which the board's plugin adds to the link line and writes at `PRE_WRITE_EXECUTABLE`, so `jaic -check` writes none. The program exports `jai_start`, which the board's reset code calls, and `start(program)` sets up the runtime, a heap, a semihosting console and a panic handler, runs `program` and exits with status 0, or 1 on a panic.
+To write the build program yourself, see [Embedded targets](../targets/embedded.md#a-build-program).
 
 | Board | Core | Runs on |
 | --- | --- | --- |

@@ -40,8 +40,8 @@ The `defer` keyword is followed by one statement.[1][2]
   that may name `jaic`; the page a topic extends links to it from its last section, "Extensions".
 - A link out of the spec is relative to the page's folder (`../../extensions/x.md`) and is rewritten to its file on
   GitHub on the site. Every heading has the anchor GitHub gives it; a repeated heading gets `-1`, `-2`.
-- `tools/spec/write_spec.py` writes the pages from the extracted claims; the model writes `[@key, place]` after each
-  sentence and the pages are stored in the numbered form. `tools/spec/check.py` checks either against the claims.
+- The pages are edited by hand. `tools/spec/write_spec.py` drafts sections from the extracted claims to take rules from;
+  the model writes `[@key, place]` after each sentence and the drafts are stored in the numbered form. `tools/spec/check.py` checks either against the claims.
 
 ## `tools/spec/index.toml`
 

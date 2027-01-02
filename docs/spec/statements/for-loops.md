@@ -1,6 +1,8 @@
 # for loops
 
-The `for` statement over ranges, arrays and custom iterators. [`for_expansion`](for-expansion.md) macros define how a type is iterated.
+A `for` loop visits the integers of a range, the elements of an array or whatever a type's `for_expansion` macro produces.
+
+[`for_expansion` and iterator macros](for-expansion.md) define how a type is iterated.
 
 ## Loop form
 
@@ -28,7 +30,7 @@ A `for` loop over an array or collection takes the form `for item: collection`, 
 
 ### Iterating by value
 
-Iterating by value binds a copy of each element, so assigning to that name does not change the array. When the element is a large value such as a struct, the compiler rejects the assignment. The example squares each element of `my_list` by writing through `my_list[i]`.[18][19][20]
+Iterating by value binds a copy of each element, so assigning to that name does not change the array, and when the element is a large value such as a struct the compiler rejects the assignment. The array is changed through the index instead, as here, where each element of `my_list` is squared.[18][19][20]
 
 ```jai
 for val, i : my_list {
@@ -67,7 +69,7 @@ A `for` loop over a type that is not a range or an array invokes that type's `fo
 
 ### Control flow
 
-In a custom expansion, `break` and `continue` in the loop body act on the loops inside the macro unless the `#insert` replaces them.[31][32]
+In a custom expansion, `break` and `continue` in the loop body act on the loops inside the macro unless the `#insert` replaces them.[31][32] [Loop controls](for-expansion.md#loop-controls) describes these and `remove`.
 
 ## Limits
 

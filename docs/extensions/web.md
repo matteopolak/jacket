@@ -44,14 +44,33 @@ index.html: link `missing` leads to no written file
 
 ## Templates
 
-`html(out, $t)` is a macro that parses its constant template once with `#run compile_template` and inserts plain appends in the caller's scope, so holes see the caller's locals. Literal bytes are copied as written, and a mistake is a compile error pointing at the byte in the template (through [String_Literal](string-literal.md)).
+`html(out, template)` is a macro that parses a constant template at compile time and inserts plain appends into your procedure, so the holes in it see your local variables. Text outside the holes is copied as written, and a mistake in the template is a compile error that points at the byte.
 
-A `{expr}` hole is escaped for where it sits, text or quoted attribute, taking strings, integers and floats, with `bool` and structs being compile errors. An `Html` value (`cast(Html) s`) is inserted raw, for markup you made or checked yourself, and it's the only kind of hole allowed inside `<script>` and `<style>`. Attributes the browser reads again after decoding them take numbers and `Html`, never a string: event handlers (`onclick="…"`), `style`, `srcdoc`, the `content` of a `<meta http-equiv>`, and `to`, `from`, `by` and `values` of an SVG `<set>` or `<animate>`. An `Html` value in `srcdoc` is escaped for the attribute, so the frame gets exactly that markup. `{Name(args)}` with a capital first letter calls a component with `out` first; components are ordinary procedures, so overloads work as slots, a polymorphic layout calling `{Main(page)}` and each page type supplying its own. `{if c}`, `{else if c}`, `{else}`, `{for xs}` (with `it` and `it_index`) and `{end}` control output, and branches must end in the same HTML state: text, tag or attribute.
+| In a template | What it does |
+| --- | --- |
+| `{expr}` | writes the value, escaped for where it sits |
+| `{Name(args)}` | calls the component `Name` with `out` first; the capital letter marks it |
+| `{if c}`, `{else if c}`, `{else}`, `{end}` | conditional output |
+| `{for xs}`, `{end}` | a loop, with `it` and `it_index` |
 
-A hole in an attribute that holds a URL (`href`, `src`, `action`, `formaction`, `data`, `poster`, `cite`, `background`, `ping`, `manifest`, `icon`, `codebase`, `xlink:href`) is also checked when the page is written. A value that would make a `javascript:`, `vbscript:` or `data:` URL is replaced by `about:invalid` and logged; `data:` pictures (not SVG), sound, video and fonts pass, as does an `Html` value.
+Components are ordinary procedures, so overloading works as a slot: a polymorphic layout can call `{Main(page)}` and each page type supplies its own. The branches of an `if` must all end in the same place in the HTML, whether that is text, a tag or an attribute.
+
+## Escaping
+
+A `{expr}` hole in text or in a quoted attribute takes strings, integers and floats. A `bool` or a struct is a compile error. To insert markup you made or checked yourself, cast it: `cast(Html) s` goes in raw, and it is the only kind of value allowed inside `<script>` and `<style>`.
+
+Some attributes are interpreted again after the browser has decoded them, so they take numbers and `Html` and never a string. These are the event handlers (`onclick="…"`), `style`, `srcdoc`, the `content` of a `<meta http-equiv>`, and `to`, `from`, `by` and `values` of an SVG `<set>` or `<animate>`. An `Html` value in `srcdoc` is escaped for the attribute, so the frame gets exactly that markup.
+
+A hole in an attribute that holds a URL, such as `href`, `src` or `action`, is also checked when the page is written. A value that would make a `javascript:`, `vbscript:` or `data:` URL is replaced by `about:invalid` and logged. `data:` URLs of pictures other than SVG, sound, video and fonts are allowed, and so is any `Html` value.
 
 ## Writing pages
 
-`Out` is a growable byte buffer that `as_string` and `bytes` borrow until the next append, `free` releases and `reset` empties keeping capacity, so one per thread serves every page. Each `href` and `src` is recorded as a link while writing, unless `record_links = false`. `write_page(w, "api/x", out)` writes `api/x.html` and keeps its links, the empty path being `index.html`, and `write_file` writes any other file; both are thread safe and report failures by adding to `w.errors`. `init(*w, dir, base, dry_run = true)` writes nothing but still records paths and links, which is how `jacket doc --check` works, and `render_parallel(jobs, render, data)` runs `render(out, *job, data)` on a `Thread_Group`, each worker reusing one `Out` and resetting temporary storage after each job.
+`Out` is a growable byte buffer. `as_string` and `bytes` borrow its contents until the next append, `reset` empties it and keeps the capacity, and `free` releases it, so one `Out` per thread serves every page.
 
-`check_links(*w)` reports internal links to nothing written and links ending in `.html` or `/`, in temporary storage, a link resolving to the file or the file plus `.html` with `#fragment` and `?query` ignored, a relative one from its page's folder; a link with a scheme (`mailto:`) or starting with `//` leaves the site and isn't checked. `check_links(*w, .SHAPE)` skips the existence check. Links in `Html` holes count, since the whole page is scanned when written. `content_stamp(bytes)` is 8 hex digits, the top half of FNV-1a 64, for `?v=` cache busting, and `compact_css` and `compact_js` drop comments and blank or edge whitespace without minifying. The module depends on `Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Hash_Map` and `Extensions/String_Literal`.
+`write_page(w, "api/x", out)` writes `api/x.html`, the empty path being `index.html`, and `write_file` writes any other file. Both are safe to call from several threads and record failures in `w.errors`. `render_parallel(jobs, render, data)` calls `render(out, *job, data)` for each job on a thread group, reusing one `Out` per worker and resetting temporary storage after each job. With `init(*w, dir, base, dry_run = true)` nothing is written, but paths and links are still recorded, which is how `jacket doc --check` works.
+
+## Checking links
+
+Every `href` and `src` is recorded as pages are written, including those inside `Html` values, unless the `Out` has `record_links = false`. `check_links(*w)` returns, in temporary storage, the internal links that lead to no written file and those that end in `.html` or `/`. A link may name a file with or without its `.html`, `#fragment` and `?query` are ignored, and a relative link starts from its page's folder. Links with a scheme, such as `mailto:`, and links starting with `//` leave the site and aren't checked. `check_links(*w, .SHAPE)` checks only the form of each link, not whether the target exists.
+
+`content_stamp(bytes)` returns 8 hex digits for `?v=` cache busting. `compact_css` and `compact_js` remove comments and blank lines and trim line edges, without minifying further.

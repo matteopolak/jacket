@@ -33,4 +33,4 @@ true true
 10.0.0.2:7000
 ```
 
-`Udp_Address` is an endpoint with `ip` in host order, which `udp_parse_address("a.b.c.d:port", default_port)` and `udp_format_address` convert from and to text. `udp_send` returns false when the system didn't take the datagram, a full buffer being a drop that UDP allows, and `Udp_Socket` keeps datagram and byte counters for network panels. There are no sockets on wasm, so `udp_open` returns false there, and IPv6 isn't supported. `stdlib/Extensions/Udp/tests/udp.jai` exchanges datagrams over 127.0.0.1 with bounded polling loops.
+`Udp_Address` is an endpoint with `ip` in host order, which `udp_parse_address("a.b.c.d:port", default_port)` and `udp_format_address` convert from and to text. `udp_send` returns false when the system didn't take the datagram, a full buffer being a drop that UDP allows, and `Udp_Socket` keeps datagram and byte counters for network panels. There are no sockets on wasm, so `udp_open` returns false there, and IPv6 isn't supported.

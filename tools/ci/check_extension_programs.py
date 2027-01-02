@@ -19,11 +19,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.host import host_os
 from toolkit.repo import ROOT, cargo_binary, stdlib_env
 
 FENCE = re.compile(r"^```jai([^\n]*)\n(.*?)^```\n(?:\n```text\n(.*?)^```)?", re.M | re.S)
-# Pages of modules that build for one system only, which their programs are type-checked for.
-PAGE_OS = {"android-app.md": "android", "ios-app.md": "ios"}
+# Pages of modules that build for one system only: on another system their programs are type-checked for it.
+PAGE_OS = {"android-app.md": "android", "io-uring.md": "linux", "ios-app.md": "ios"}
 # Pages whose programs need a WebGPU adapter to run; without one (`JACKET_GPU` unset) they are type-checked.
 GPU_PAGES = {"webgpu.md"}
 TIMEOUT = 600  # seconds for one build or run
@@ -45,6 +46,8 @@ def check_block(jaic, name, line, words, program, expected, gpu):
     if words not in ("", "no_run"):
         return f"{where}: unknown fence `jai {words}` (use `jai`, `jai no_run`, `jai fragment` or `jai,skip_on(wasm)`)"
     target = PAGE_OS.get(name)
+    if target == host_os():
+        target = None
     run = words == "" and target is None and (gpu or name not in GPU_PAGES)
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "page.jai").write_text(program, encoding="utf-8")

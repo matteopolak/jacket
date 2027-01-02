@@ -28,8 +28,6 @@ A cross build in a terminal says which linker, sysroot and builtins it used. `-v
 
 On a Mac, the linker, SDK and libclang all come from the one developer folder that `xcode-select` selects (`DEVELOPER_DIR` overrides it). If that folder lacks a piece you're told so, and it isn't taken from another installation.
 
-Apple's `ld` can write different bytes for two links of the same objects when a program both calls `objc_msgSend` directly and links code that uses selector stubs, because it makes two slots for the symbol and either stub may take either; `-objc_stubs_small`, passed to the linker, makes one slot.
-
 ## What `jacket toolchain add` fetches
 
 Every download is a fixed version checked against its SHA-256, goes only into jacket's cache (`XDG_CACHE_HOME` moves it), and happens only for this command: a build never touches the network. `jacket toolchain list` shows the cache and `jacket toolchain remove` deletes from it.
@@ -39,7 +37,7 @@ Every download is a fixed version checked against its SHA-256, goes only into ja
 
 ## Targets in `jacket.toml`
 
-`jacket.toml` can name a target of your own. It says what to build and how to run it, never where a tool is:
+A [`[target.NAME]` table](../tools/jacket.md#targets) names a target of your own. It says what to build and how to run it, never where a tool is:
 
 ```toml
 [target.pi]
@@ -51,12 +49,4 @@ gc-sections = true
 
 With that, `jacket run --target pi` builds the program and runs it under QEMU. In `runner`, `{exe}` is the program, `{args}` the arguments for tests and `{sysroot}` whichever C library was found, which is only looked for when something runs.
 
-The last two keys say what you want from the linker, and there is a third, `entry`, which names the symbol a program starts at. That one is for bare boards: a program with a C library has to start at the library's own entry point, and crashes if it is moved. jacket spells all three for whichever linker is in use:
-
-| Key | `ld.lld` | MSVC and `lld-link` | Apple's `ld` | GNU compiler |
-| --- | --- | --- | --- | --- |
-| `gc-sections` | `--gc-sections` | `/OPT:REF` | `-Wl,-dead_strip` | `-Wl,--gc-sections` |
-| `entry = S` | `--entry=S` | `/ENTRY:S` | `-Wl,-e,S` | `-Wl,--entry=S` |
-| `stack-size = N` | `-z stack-size=N` | `/STACK:N` | `-Wl,-stack_size,0xN` | `-Wl,-z,stack-size=N` (`--stack,N` for MinGW) |
-
-Arguments you pass with `-link_arg` or `additional_linker_arguments` are written the way `ld.lld` spells them and translated the same way. `JAIC_AR` names the archiver for static libraries.
+`gc-sections`, `stack-size` and `entry` (the symbol a program starts at) are passed to whichever linker is in use, spelled the way it wants. Use `entry` only on bare boards, since a program with a C library crashes if it doesn't start at the library's entry point. Arguments you pass with `-link_arg` or `additional_linker_arguments` are written the way `ld.lld` spells them and translated the same way. `JAIC_AR` names the archiver for static libraries.

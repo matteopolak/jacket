@@ -2,7 +2,7 @@
 
 jacket compiles a program to a WebAssembly module in one of three shapes: a WASI command that a runtime such as wasmtime or node can start, a web page, or a bare module whose host calls its functions. Unoptimized builds come from `direct`, jacket's own code generator, and optimized ones (or `-backend llvm`) from LLVM. `wasm-ld` links both, so you need LLD installed (`brew install lld`, or `lld-23` on Debian and Ubuntu). jacket takes the `wasm-ld` next to its LLVM, then Homebrew's, then the one on `PATH`, unless `JAIC_LINKER` or `-linker` names one.
 
-This is a different thing from the [browser compiler](../maintainers/README.md), which is jacket itself built for WebAssembly and interprets the programs you give it.
+This is a different thing from the [playground](../tools/playground.md), which is jacket itself built for WebAssembly and interprets the programs you give it.
 
 ## A WASI command
 
@@ -29,7 +29,7 @@ args: ["hello.wasm", "a", "b"]
 64-bit pointers
 ```
 
-The runtime has to support Memory64, which means Node.js 24, Chrome or Edge 133, Firefox 134, Deno 2.2, Wasmtime 30, Safari Technology Preview 251, or anything later. For runtimes that don't, the triple `wasm32-wasi` builds a 32-bit module; [Other targets](../book/other-targets.md#webassembly) sets one up to run with `jacket run`.
+The runtime has to support Memory64, as Node.js 24, Chrome 133, Firefox 134 and Wasmtime 30 and later do. For runtimes that don't, the triple `wasm32-wasi` builds a 32-bit module; [Other targets](../book/other-targets.md#webassembly) sets one up to run with `jacket run`.
 
 ## Web builds
 
@@ -79,4 +79,4 @@ The debug information is DWARF inside the module, with no source map, so a brows
 
 ## C libraries
 
-A WebAssembly program links C libraries built for its pointer width, which `tools/native_libs/build_native_libs.py --platform wasm-wasm32` (or `wasm-wasm64`) puts in `target/native-libs`. Their C code gets its memory, string, `qsort`, `strtol`, `strtoul` and `getenv` functions from the runtime. FreeType and HarfBuzz are the libraries that have such a build, and a release ships both for both widths. A program that uses another library jacket builds from source (stb, pl_mpeg, meshoptimizer and the like) does not link for wasm, and neither does one that uses FreeType or HarfBuzz when its archive is missing. FreeType uses `setjmp` and `longjmp`, which become WebAssembly exceptions, so a runtime without exception handling refuses to load a module that links it.
+A WebAssembly program links C libraries built for its pointer width, which `tools/native_libs/build_native_libs.py --platform wasm-wasm32` (or `wasm-wasm64`) puts in `target/native-libs`. Only FreeType and HarfBuzz have such a build, and a release ships both. A program that uses another library jacket builds from source (stb, pl_mpeg, meshoptimizer and the like) does not link for wasm. FreeType needs a runtime with WebAssembly exception handling.

@@ -227,8 +227,8 @@ fn every_rule_has_cases() {
 fn every_rule_is_documented() {
     // Each rule has its own section, which becomes the page `jailint::rule_url` links findings
     // and editor diagnostics to (through the generated docs/reference/lint-rules.md).
-    let doc = std::fs::read_to_string(repo().join("docs/tools/jailint.md"))
-        .expect("docs/tools/jailint.md is readable");
+    let doc = std::fs::read_to_string(repo().join("docs/tools/jailint-rules.md"))
+        .expect("docs/tools/jailint-rules.md is readable");
 
     for (name, _) in every_rule() {
         let r = Named {
@@ -237,7 +237,7 @@ fn every_rule_is_documented() {
 
         assert!(
             doc.contains(&format!("\n### {}\n", r.name)),
-            "docs/tools/jailint.md needs a `### {}` section",
+            "docs/tools/jailint-rules.md needs a `### {}` section",
             r.name
         );
         assert!(

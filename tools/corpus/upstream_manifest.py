@@ -1,6 +1,21 @@
 """The upstream corpus manifest, `corpus/upstreams.json`: one entry per pinned repository with its
 revision, its sweep `cases` and its run/screenshot `smoke` checks (docs/maintainers/tools/upstream-corpus.md).
 
+A case is listed under the repository it reads, and its `path` starts with that repository's folder
+(`owner--repo`). A driver case writes its own `files` (a short program under tools/corpus/upstream-drivers/,
+for a module with `#module_parameters`), and the first `link` names the repository. Besides `id`, `path` and
+`mode` (`run` or `check`), a case may hold:
+
+- `expect`: output the run must print, always taken from the project, never from jaic's output;
+- `only` and `only_reason`: the platforms it runs on, reported as unavailable elsewhere;
+- `setup`: steps run once in the scratch copy, an `edit`/`replace`/`with` or `append` entry (paths from the
+  entry point's folder, the replaced text must be there) or a command list with `{jaic}` or `{jacket}`;
+- `interpreter_only` or `disabled`, each with a reason; `--include-disabled` runs disabled cases to check
+  the reasons still hold (`unpinned-dependency`, `needs-platform`, `needs-native-lib`, `needs-data`,
+  `needs-build-script`, `not-standalone`, `jaic-gap`, `upstream-broken`, `needs-older-version`);
+- `why_check`: why a `check` case is not a `run` case;
+- `review: "pending"`: nobody has read the code it reaches, so it only runs inside the sandbox.
+
     >>> manifest = {"projects": [{"repository": "o/r", "cases": [{"id": "a", "path": "o--r/x.jai", "mode": "run"}],
     ...                           "smoke": [{"id": "s", "steps": []}]}]}
     >>> [c["id"] for c in cases(manifest)]

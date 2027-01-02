@@ -16,7 +16,7 @@ reserved = [
 
 # Names that start with `#` in the pages but are not directives of the compiler.
 not-directives = [
-    "#bake", "#body_text", "#constructor", "#context", "#destructor", "#file_scope", "#initializer_of", "#insert_internal", "#no_link",
+    "#bake", "#body_text", "#constructor", "#context", "#destructor", "#file_scope", "#from", "#initializer_of", "#insert_internal", "#no_link",
     "#run_and_insert", "#scope", "#type_info",
 ]
 
@@ -26,7 +26,7 @@ not-operators = ["++", "--"]
 [[group]]
 dir = "basics"
 title = "Basic concepts"
-pages = ["lexical", "declarations", "constants", "initialization", "scopes", "scope-export", "using", "errors"]
+pages = ["lexical", "declarations", "constants", "scopes", "using", "errors"]
 
 [[group]]
 dir = "types"
@@ -36,7 +36,7 @@ pages = ["types", "pointers", "arrays", "strings", "enums", "unions", "casts", "
 [[group]]
 dir = "structs"
 title = "Structs"
-pages = ["structs", "struct-members", "struct-initialization", "struct-layout", "constructors"]
+pages = ["structs", "struct-initialization", "struct-layout", "constructors"]
 
 [[group]]
 dir = "expressions"
@@ -52,8 +52,8 @@ pages = ["control-flow", "for-loops", "for-expansion", "defer"]
 dir = "procedures"
 title = "Procedures"
 pages = [
-    "procedures", "procedure-declarations", "procedure-calls", "procedure-types", "arguments", "default-arguments",
-    "varargs", "returns", "lambdas", "inlining", "overloading", "entry-point",
+    "procedures", "procedure-declarations", "procedure-types", "arguments", 
+    "returns", "lambdas", "inlining", "overloading", "entry-point",
 ]
 
 [[group]]
@@ -65,27 +65,27 @@ pages = ["context", "allocators"]
 dir = "polymorphism"
 title = "Polymorphism"
 pages = [
-    "polymorphism", "polymorphic-types", "polymorphic-parameters", "polymorphic-functions", "polymorphic-structs",
+    "polymorphism", "polymorphic-types", "polymorphic-parameters", "polymorphic-structs",
     "polymorph-solving", "modify", "baking",
 ]
 
 [[group]]
 dir = "macros"
 title = "Macros and code"
-pages = ["macros", "macro-calls", "macro-scope", "scope-values", "backticks", "code-values", "syntax-trees"]
+pages = ["macros", "macro-scope", "scope-values", "backticks", "code-values", "syntax-trees"]
 
 [[group]]
 dir = "compile-time"
 title = "Compile-time execution and metaprogramming"
 pages = [
-    "compile-time-execution", "compile-time-procedures", "directives", "directives-run", "directives-insert", "static-if",
-    "metaprogram", "compilation-model", "compiler-interface", "plugins", "messages", "workspaces",
+    "compile-time-execution", "directives", "directives-run", "directives-insert", "static-if",
+    "metaprogram", "messages", "workspaces",
 ]
 
 [[group]]
 dir = "modules"
 title = "Modules and building"
-pages = ["imports", "build-system", "targets", "linking"]
+pages = ["imports", "build-system", "targets"]
 
 [[group]]
 dir = "foreign"
@@ -95,7 +95,7 @@ pages = ["foreign", "intrinsics"]
 [[group]]
 dir = "extensions"
 title = "Extensions"
-pages = ["intrinsics-extensions", "struct-layout-extensions", "targets-extensions", "build-system-extensions", "metaprogram-extensions", "errors-extensions"]
+pages = ["intrinsics-extensions", "struct-layout-extensions", "targets-extensions", "build-system-extensions", "metaprogram-extensions", "errors-extensions", "float-constant-extensions", "distinct-type-extensions"]
 
 # Where each keyword is defined.
 [keywords]
@@ -126,7 +126,7 @@ size_of = "types#Built-in types"
 type_of = "type-info#type_of"
 is_constant = "constants#is_constant"
 code_of = "code-values#Compile-time access"
-initializer_of = "initialization#Initializers"
+initializer_of = "declarations#Initializers"
 true = "types#Booleans"
 false = "types#Booleans"
 null = "pointers#Null"
@@ -146,12 +146,14 @@ context = "context#The context keyword"
 "#bytes" = "directives#Literal and byte directives"
 "#c_call" = "foreign#Calling convention"
 "#caller_code" = "directives-insert#Scope"
-"#caller_location" = "procedures#Parameters"
+"#caller_location" = "arguments#Default values"
 "#char" = "lexical#Character literals"
 "#code" = "code-values#Code directive"
 "#compile_time" = "directives#Compile-time checks"
 "#compiler" = "metaprogram##compiler"
 "#complete" = "directives#Enum completeness"
+"#deprecated" = "procedure-declarations#Deprecation"
+"#dynamic_specialize" = "modify#Polymorph variables"
 "#exists" = "metaprogram-extensions#Record members"
 "#expand" = "macros#Declaration"
 "#foreign" = "foreign#Declaring foreign procedures"
@@ -165,7 +167,7 @@ context = "context#The context keyword"
 "#library" = "foreign#Library directives"
 "#load" = "imports#Load directive"
 "#modify" = "modify"
-"#module_parameters" = "arguments#Program parameters"
+"#module_parameters" = "imports#Module parameters"
 "#must" = "returns##must"
 "#no_abc" = "arrays#Bounds checking"
 "#no_context" = "metaprogram##compiler"
@@ -173,9 +175,9 @@ context = "context#The context keyword"
 "#no_reset" = "directives#Storage directives"
 "#overlay" = "directives#Overlays and #as members"
 "#place" = "struct-layout#Placement"
-"#placeholder" = "messages#Between messages and compilation"
+"#placeholder" = "messages##placeholder"
 "#poke_name" = "directives##poke_name"
-"#procedure_of_call" = "procedure-calls#The #procedure_of_call directive"
+"#procedure_of_call" = "procedures#The #procedure_of_call directive"
 "#program_export" = "directives#Export and visibility"
 "#run" = "directives-run#Form"
 "#scope_bind" = "scope-values#Scope directives"
@@ -188,12 +190,12 @@ context = "context#The context keyword"
 "#scope_module" = "imports#Scope directives"
 "#scope_parent" = "scope-values#Scope directives"
 "#string" = "directives-insert#Here strings"
-"#symmetric" = "operators#Operator overloading"
+"#symmetric" = "operator-overloading#Declaring an overload"
 "#system_library" = "foreign#Library directives"
 "#through" = "control-flow#case"
-"#this" = "procedure-declarations#Header restrictions"
+"#this" = "polymorphic-structs#Parameters"
 "#type" = "procedure-declarations#Declaration syntax"
-"#type_info_procedures_are_void_pointers" = "procedures#Notes and type information"
+"#type_info_procedures_are_void_pointers" = "procedure-declarations#Type information"
 "#type_info_no_size_complaint" = "type-info#Embedding and storage"
 "#type_info_none" = "type-info#Embedding and storage"
 
@@ -214,8 +216,8 @@ context = "context#The context keyword"
 ">=" = "comparison#Ordering"
 
 [operators.Logical]
-"&&" = "operators#Precedence and associativity"
-"||" = "operators#Precedence and associativity"
+"&&" = "operators#Logical operators"
+"||" = "operators#Logical operators"
 "!" = "operators#Logical operators"
 "!!" = "casts#Boolean conversions"
 
@@ -262,7 +264,11 @@ context = "context#The context keyword"
 "::" = "constants"
 ":=" = "declarations"
 "->" = "procedure-declarations"
-"---" = "initialization#Uninitialized declarations"
+"---" = "declarations#Uninitialized declarations"
+",," = "operators#Context modifier"
+"0h" = "type-inference"
+".{" = "struct-initialization#Struct literals"
+".[" = "struct-initialization#Array literals"
 "@" = "directives#Syntax"
 "?" = "intrinsics#Operand sizes"
 "===" = "intrinsics-extensions#arm64 blocks"

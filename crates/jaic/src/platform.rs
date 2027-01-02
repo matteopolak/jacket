@@ -2,7 +2,12 @@
 //!
 //! Code that behaves differently on wasm asks [`HAS_CLOCK`] or uses [`Stopwatch`] rather than
 //! writing its own `cfg(target_arch = "wasm32")`. Larger native-only subsystems (processes,
-//! threads, the sandbox) remain separate modules selected where they are declared.
+//! threads, the sandbox) remain separate modules selected where they are declared: `parse_ahead`,
+//! `service`, the interpreter's `threads` versus `threads_inline`, `progress::start_ticker` and the
+//! per-CPU assembly of `fiber`. The OS and CPU that `#run` code sees come from `compiler_host` in `sema`.
+//!
+//! A new difference is a constant or small wrapper here. A native-only subsystem is a module with a wasm
+//! stub, and a new CPU for fibers is its `.s` file and one arm in `fiber.rs`.
 use std::time::Duration;
 
 /// Whether the host has a monotonic clock. The browser build does not.

@@ -1,6 +1,6 @@
 # Library recipes
 
-To use a library that has a recipe, start with [C and C++ libraries](c-libraries.md). This page is about the recipes themselves.
+To use a library that has a recipe, start with [C and C++ libraries](c-libraries.md), which lists them. This page covers building them for other targets and writing your own.
 
 A recipe describes a C library as data: where its source is, what Bindings_Generator reads from it and how its C files are compiled. [`jacket dep`](dependencies.md#libraries-jacket-builds) uses it to fetch any version of the library, write its declarations and build it on your machine. A built module is a folder `Extensions/Bindings/<Name>` holding `module.jai`, `declarations.jai`, the static and shared libraries and the licenses. It is generated and built for one [target](#other-targets): this machine, or one it can read the headers of and compile for.
 
@@ -11,8 +11,6 @@ A recipe describes a C library as data: where its source is, what Bindings_Gener
 | Windows | `cl.exe`, `lib.exe`, `link.exe` of the Visual Studio build tools | `lib<name>.lib`, `lib<name>.dll`, its import library `import/lib<name>.lib` |
 
 A library that finds its configuration with checks of its own (SDL3) is built by CMake 3.18 or newer instead; on Windows the one the Visual Studio build tools install is used when there is none on `PATH`. Generating also needs [libclang](#libclang). A program links the static library; code that runs at compile time and `jacket run -interp` load the shared one. On Windows a library exports from its DLL only what its source marks, so the recipe defines the macro that turns the marks on (`LZ4_DLL_EXPORT=1`, `BUILD_LIBTYPE_SHARED`).
-
-[C and C++ libraries](c-libraries.md) lists the libraries that have a recipe, with what some of them need or leave out.
 
 ## Other targets
 
@@ -56,7 +54,7 @@ jaic game.jai -target aarch64-unknown-linux-gnu
 
 For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). [The table of libraries](c-libraries.md#the-libraries) says what each shipped recipe builds for.
 
-WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. When an option also removes functions from the headers, set it in `[bindings.wasm]` too. `setjmp` and `longjmp` work.
+WebAssembly has no C or C++ library, so a build for it has only the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. When an option also removes functions from the headers, set it in `[bindings.wasm]` too. `setjmp` and `longjmp` work.
 
 ## libclang
 
@@ -81,7 +79,7 @@ It is loaded when a header is first read, by the generator and by any program th
 
 ## The file
 
-The recipes are in `tools/bindings/recipes/` and are compiled into jacket. This is lz4's:
+The shipped recipes are built into jacket. To add your own, or replace a shipped one, put `<name>.toml` files in a folder and name it in `JACKET_RECIPES`. A recipe with files of its own beside it can keep them in a folder `<name>/` next to its `.toml`. This is lz4's:
 
 ```toml
 description = "Fast block and frame compression"
@@ -111,12 +109,12 @@ An unknown key is an error.
 
 | Table | Keys |
 | --- | --- |
-| top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for. After a change to one of these, `python3 tools/generators/generate_library_docs.py` writes [the table of libraries](c-libraries.md#the-libraries) again |
-| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright, or else name an `SPDX-License-Identifier` (an XML file's `<copyright>`), are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; finding none at all fails the build; `patches`, [changes to the source](#patches); `configured`, [headers the project's configure step writes](#configured-headers); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
+| top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
+| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright, or else name an `SPDX-License-Identifier` (an XML file's `<copyright>`), are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; finding none at all fails the build; `patches`, [changes to the source](#patches); `configured`, [headers the project's configure step writes](#configured-headers); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) or [a list of files](#single-files) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` (or `files`) and `license`, and `notices` |
 | `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
-| `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
+| `bindings` | `headers`, `library` (the `#library` constant) and the options of the bindings generator that `Bindings_Generator` takes, written with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines` (which can write `{version}` and `{tag}`), `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `minimum-macos`, the oldest macOS the library runs on, which a lower `MACOSX_DEPLOYMENT_TARGET` is raised to; `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
 | `build.prebuilt` | takes [the library its project publishes](#a-library-its-project-publishes) instead of compiling one |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `folder`, the one of the source that holds the `CMakeLists.txt`, when it is not the source itself; `prelude` and `script`, CMake files beside the recipe, included before and after the source's own, the first for what its configure step looks for |
@@ -187,49 +185,6 @@ includes = ["@vulkan-headers/include"]
 
 Its `license` files are copied beside the library as `<name>-<file>`. A source whose license is only in comments of its files has `notices` instead. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`.
 
-### Declarations a program can leave out
-
-C headers have macros that leave declarations out, such as `VK_NO_PROTOTYPES`. A generated module has no parameters, so a recipe makes a second module instead. Each `[[bindings.groups]]` selects declarations by `functions` (every function), `names` or `paths` (parts of the header's path), and names the module `without` them:
-
-```toml
-[[bindings.groups]]
-name = "prototypes"
-without = "No_Prototypes"
-functions = true
-```
-
-`Extensions/Bindings/Vulkan` then has everything, and `Extensions/Bindings/Vulkan/No_Prototypes` everything but the functions. A module with a parameter chooses between the two. The two declare types of their own, so a program should use one of them.
-
-`dependencies` names the recipes of `[dependencies]` that only the group's declarations use: the other files do not import them, and the module without the group does not link them. `Extensions/Bindings/HarfBuzz/Core` has no `hb-ft.h`, so a program that imports it needs no FreeType.
-
-A group needs a name that is not another's, a `without`, and something to select. `exported`, `record-aliases`, `record-constants` and `wrapper-prefix` do not work with groups.
-
-### Functions a program looks up
-
-OpenGL's functions past version 1.1 are not in a library that programs link: a program asks the driver for the address of each. `[[bindings.procedure-tables]]` writes the functions as members of a struct instead of as foreign procedures:
-
-```toml
-[[bindings.procedure-tables]]
-name = "Core_Procedures"
-sections = ["GL_VERSION_*", "GL_KHR_debug"]
-```
-
-The headers' sections decide what is in it. A section is `#ifndef GL_KHR_debug`, `#define GL_KHR_debug 1` and what follows until the `#endif`. For each section the table takes, the struct has a `bool` with its name, which says whether the driver has it, and a procedure pointer for each function in it. A `*` stands for any text, `!` before a name leaves the section out, and a table that names no section to take takes all the others. A function outside the sections is a pointer too when the headers have a `PFN<NAME>PROC` type for it. Any other function is in every library, so it stays a foreign procedure, in the struct.
-
-The program, or a module over the generated one, makes a variable of the struct and sets its members. A recipe can have several tables. They do not work with `cplusplus`, `groups` or `wrapper-prefix`.
-
-A large table costs every program that imports the module. `without = "Core"` puts the table in a file of its own, `<name in lowercase>.jai`, and adds the module `Extensions/Bindings/<Name>/Core`, which has everything else.
-
-### Interfaces of Windows
-
-A C++ header gives an interface its identifier with `__declspec(uuid("..."))`. The module has it as the `GUID` constant `<interface>_UID`, for `QueryInterface` and the functions that create objects. Only the MSVC target reads the attribute by default. Set `microsoft-extensions` so that the MinGW target reads it too:
-
-```toml
-[bindings]
-cplusplus = true
-microsoft-extensions = true
-```
-
 ### Libraries that need another
 
 A library that calls one with a recipe of its own names that recipe, and the versions it works with, in `[dependencies]`:
@@ -251,10 +206,6 @@ include = ["include", "@sdl3/include"]
 `jacket dep add` adds an entry for each library that a recipe needs: the version jacket ships when it is in the range, otherwise the newest tested one that is. A `[[when]]` table can change the ranges.
 
 These are errors: a name that is no recipe, a recipe that needs itself (also through others), a range that is not one, a name that is also a source's, and `[dependencies]` in a recipe that builds with CMake.
-
-The raylib recipe compiles a GLFW of its own, with other symbol names, so a program can link it and the glfw recipe.
-A raylib window cannot be driven through the GLFW module. On Windows, initialize only one of the two at a time:
-both register a window class of the same name.
 
 ### Headers beside the recipe
 
@@ -313,6 +264,49 @@ omit-functions = ["dtNavMesh.reserved", "scene.Node.Constructor"]
 ```
 
 A virtual method stays in the vtable, and so does a pure virtual one, which has no symbol.
+
+### Declarations a program can leave out
+
+C headers have macros that leave declarations out, such as `VK_NO_PROTOTYPES`. A generated module has no parameters, so a recipe makes a second module instead. Each `[[bindings.groups]]` selects declarations by `functions` (every function), `names` or `paths` (parts of the header's path), and names the module `without` them:
+
+```toml
+[[bindings.groups]]
+name = "prototypes"
+without = "No_Prototypes"
+functions = true
+```
+
+`Extensions/Bindings/Vulkan` then has everything, and `Extensions/Bindings/Vulkan/No_Prototypes` everything but the functions. A module with a parameter chooses between the two. The two declare types of their own, so a program should use one of them.
+
+`dependencies` names the recipes of `[dependencies]` that only the group's declarations use: the other files do not import them, and the module without the group does not link them. `Extensions/Bindings/HarfBuzz/Core` has no `hb-ft.h`, so a program that imports it needs no FreeType.
+
+A group needs a name that is not another's, a `without`, and something to select. `exported`, `record-aliases`, `record-constants` and `wrapper-prefix` do not work with groups.
+
+### Functions a program looks up
+
+OpenGL's functions past version 1.1 are not in a library that programs link: a program asks the driver for the address of each. `[[bindings.procedure-tables]]` writes the functions as members of a struct instead of as foreign procedures:
+
+```toml
+[[bindings.procedure-tables]]
+name = "Core_Procedures"
+sections = ["GL_VERSION_*", "GL_KHR_debug"]
+```
+
+The headers' sections decide what is in it. A section is `#ifndef GL_KHR_debug`, `#define GL_KHR_debug 1` and what follows until the `#endif`. For each section the table takes, the struct has a `bool` with its name, which says whether the driver has it, and a procedure pointer for each function in it. A `*` stands for any text, `!` before a name leaves the section out, and a table that names no section to take takes all the others. A function outside the sections is a pointer too when the headers have a `PFN<NAME>PROC` type for it. Any other function is in every library, so it stays a foreign procedure, in the struct.
+
+The program, or a module over the generated one, makes a variable of the struct and sets its members. A recipe can have several tables. They do not work with `cplusplus`, `groups` or `wrapper-prefix`.
+
+A large table costs every program that imports the module. `without = "Core"` puts the table in a file of its own, `<name in lowercase>.jai`, and adds the module `Extensions/Bindings/<Name>/Core`, which has everything else.
+
+### Interfaces of Windows
+
+A C++ header gives an interface its identifier with `__declspec(uuid("..."))`. The module has it as the `GUID` constant `<interface>_UID`, for `QueryInterface` and the functions that create objects. Only the MSVC target reads the attribute by default. Set `microsoft-extensions` so that the MinGW target reads it too:
+
+```toml
+[bindings]
+cplusplus = true
+microsoft-extensions = true
+```
 
 ### A library its project publishes
 
@@ -379,89 +373,29 @@ jacket dep sync --target aarch64-apple-macosx11.0
 
 Some APIs are a header of types: the program gets the functions while it runs, as RenderDoc's application API gives them. Such a recipe has no `build` table, `system-library` or `bindings.library`, needs no C compiler and links nothing. A header that declares a function or a variable is an error.
 
-To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
-
-`JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them. A recipe with several such files can keep them in a folder `<name>/` next to its `.toml`. It then reads all of them there, and none beside the `.toml`.
-
-## The generator
-
-`tools/bindings/generator/jaibindgen.jai` is the generator as a program. It reads one request file, which holds the resolved `bindings` table as data, so no Jai is compiled per library, and needs no stdlib when it runs. jacket tells it the target and the include folders, so one generator serves every target.
-
-A release holds it beside `jacket`, with `libgenerator_platform`; it loads this machine's [libclang](#libclang). A checkout builds it with its own `jaic` and a C compiler (on Windows, the LLVM [`just setup`](../building.md) downloads):
-
-```sh
-python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/debug
-```
-
-`jacket dep sync` uses the `jaibindgen` beside `jacket`, or the one `JACKET_BINDGEN` names.
-
-## The cache
-
-Sources and builds are under `jacket/recipes` in the user's cache folder and are shared by every project. A build's folder name is a hash of the resolved recipe, the source's sha256, the generator executable, the target, what the compilers and libclang's `clang` report as their versions, and the headers' folders; the same inputs reuse it.
-
-`python3 tools/ci/recipe_licences.py` reads every file a default version can compile and fails when one asks for a notice that `license` and `notices` do not carry; `tools/ci/test_recipe_licences.py` runs it with the other tool tests. `--all-versions` checks each pinned version. `--fill DIR --jacket JACKET` builds them as a release does and checks the files the compilers really read, on the system it runs on; `package_release.sh` fills every platform this way, so a release fails on a notice nobody ships. The fill builds one library at a time, printing each name and its time, and stops one that takes over 20 minutes.
-
 ## Test a version
 
-Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. A standard library module that imports the library has its programs in `tools/bindings/recipes/<name>-<module>/tests/`; the stdlib coverage run includes them. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. On Linux it also checks that the library has a symbol for every function the module names; `omit-functions` in `[bindings]` leaves out the ones a header declares and the library lacks. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
+Each shipped recipe has a program that calls its library. In a checkout of jacket, the runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library and runs the program both built and interpreted:
 
 ```sh
 cargo build -p jaic-cli -p jacket
 python3 tools/bindings/recipe_tests.py lz4@1.9.4   # one version
 python3 tools/bindings/recipe_tests.py lz4         # every listed version
-python3 tools/bindings/recipe_tests.py --new       # each upstream's newest release, when not listed
+python3 tools/bindings/recipe_tests.py --new       # each newest release that is not listed
 ```
 
-Two static libraries must not define one symbol, or a program cannot link both. `--filled` builds every default version and, on Linux, fails for a symbol two of them define. A recipe whose library carries a copy of another gives the copy names of its own with `defines`. When a program calls the renamed functions, as with `rpmalloc2`, `strip-prefix` in `[bindings]` takes the prefix off their Jai names: `rpmalloc` in Jai links to the symbol `rp2_rpmalloc`. SDL2 and SDL3 have the same function names, so a program links one of them.
-
-It compiles the generator first, unless `JACKET_BINDGEN` names one. On Windows, set `LLVM_PREFIX` to the folder of an LLVM install.
-
-The `library recipes` workflow runs it on Linux and Windows (x64 and arm64) and macOS arm64. A pull request tests every listed version of the recipes whose files changed, or of all recipes when the generator or the build code changed, then fills an installation and uses its libraries without the generator. A push that edits a recipe or the build code only fills an installation and uses it, on Linux. Each day the workflow tests every version of every recipe, on Intel macOS too, and each upstream's newest release that is not listed, within major version 2 for SDL2 and 3 for mbedTLS; a pass appears in the job summary as ready to add, with the line for `versions`.
-
-## Tests of the build code
-
-```sh
-cargo nextest run -p jacket recipe dep_bindings
-```
-
-The tests that generate and compile a library need a generator:
-
-```sh
-JACKET_TEST_BINDGEN=path/to/jaibindgen cargo nextest run -p jacket recipe dep_bindings --run-ignored all
-```
+Then add the version to `versions` with the sha256 of its archive, and run `python3 tools/generators/generate_library_docs.py` to update [the table of libraries](c-libraries.md#the-libraries). Two static libraries must not define the same symbol, or a program cannot link both; `--filled` builds every default version and reports such symbols on Linux.
 
 ## Libraries a release ships built
 
-A release holds the default version of every recipe, built, in `bindings/<os>-<cpu>/` beside `stdlib/`. A program imports `Extensions/Bindings/<Name>` and builds with no `jacket.toml` entry, bindings generator, libclang, CMake or download; `jacket dep sync` lists such a library as `shipped`. A version named by an entry is built in the user's cache and used instead.
+A release holds the default version of every recipe, already built, so a program that imports `Extensions/Bindings/<Name>` needs no `jacket.toml` entry, libclang, CMake or download, and `jacket dep sync` lists the library as `shipped`. A project that asks for another version builds that one in your cache and uses it instead. A library of the system, such as Metal, has nothing to compile, so every release holds its declarations for all its platforms.
 
-A library that jacket compiles is in the releases for its own platform. A library of the system has nothing to compile, so every release holds its declarations for each of the library's platforms. A program that uses `Metal` can be checked for macOS and iOS from any of them.
+## The generator
 
-An import of `Extensions/Bindings/<Name>` that no import folder answers is looked for in this order:
-
-1. the project's build for the target
-2. `bindings/<os>-<cpu>/` of the installation
-3. `bindings/any/` of the installation, which holds declarations that serve every target
-
-The modules of the standard library that wrap a library (`xxHash`) import it this way, so an added version is the one they use too.
-
-When the project asks for a version of the library, only its own build is used, and an import without one is an error that names the command that builds it.
-
-The license files a recipe names are beside each module. The runner fails when one is missing.
-
-`bindings/any/` is in the repository, so a checkout, a compile for another platform and the browser compiler read a wrapped library with nothing built. Its text is what the recipe of the default version gives, except that the library is the one in `native-libs/<os>-<cpu>/`. Write it again after a change to the generator or to one of those recipes; `--check` compares, as the `library recipes` workflow does on each system:
+A release holds the bindings generator, `jaibindgen`, beside `jacket`; it loads this machine's [libclang](#libclang). In a checkout, build it once:
 
 ```sh
-python3 tools/bindings/default_declarations.py
-python3 tools/bindings/default_declarations.py --check
+python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/debug
 ```
 
-A library whose types differ on a system, such as an enum that is `s32` with Microsoft's compiler, has `declarations/<os>.jai` for it beside the `declarations.jai` of the others. An enum of flags does not differ that way: `enum_flags` always has an unsigned type of the size the compiler gave the enum. The command writes and checks the files of the system it runs on. When the check fails, the workflow run holds the new text as an artifact.
-
-A checkout fills the rest of its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:
-
-```sh
-jacket dep fill --out bindings
-jacket dep fill metal --out bindings
-```
-
-`--declarations <TRIPLE>` writes the declarations alone, as that target reads them, and compiles nothing. Give it once per target. It is how the text for a CPU that no release builds for is read; its C library headers come from `JAIC_SYSROOT`.
+`jacket dep sync` uses the `jaibindgen` beside `jacket`, or the one `JACKET_BINDGEN` names. Sources and builds are kept under `jacket/recipes` in your cache folder and are shared by every project.

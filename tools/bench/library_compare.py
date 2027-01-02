@@ -14,9 +14,9 @@ results by workload, one column per library.
     python3 tools/bench/library_compare.py regex --bench-arguments 'log_'
     python3 tools/bench/library_compare.py csv --libraries jacket,jaicsv --runs 10 --update-docs
 
-`--update-docs` rewrites the results block of the comparison's page (see `bench/doc_results.py`).
+`--update-docs` rewrites the comparison's results block (see `bench/doc_results.py`).
 
-The programs live in `benchmarks/compare/<name>/` (`csv`, `hash-map`, `json`, `postgres`, `protobuf`, `regex`; `http` is run by `tools/bench/http_compare.py`). Each module's page in `docs/extensions` holds the latest results between markers.
+The programs live in `benchmarks/compare/<name>/` (`csv`, `hash-map`, `json`, `postgres`, `protobuf`, `regex`; `http` is run by `tools/bench/http_compare.py`). Pages in `docs/extensions` (mostly `comparisons.md`) hold the latest results between markers.
 
 ## Updating the results on a page
 
@@ -63,7 +63,7 @@ psql -h 127.0.0.1 -p 54329 -U postgres bench -f benchmarks/compare/postgres/setu
 
 - Add `benchmarks/compare/<name>/benches/<name>.jai` with `WORKLOAD__LIBRARY` benchmarks. List a library in `LOOPBACK` only when it talks to a local server. A shim only the scratch copy needs goes through `write_shims`.
 - Check that every library gives the same answer before trusting a number.
-- Put a features table and the `bench-results:<name>` markers at the top of the module's page, then run with `--update-docs`.
+- Put a section with a features table and the `bench-results:<name>` markers in `docs/extensions/comparisons.md`, then run with `--update-docs`.
 
 ## Options and environment
 
@@ -401,7 +401,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--bench-arguments', default='', help='more arguments for jacket bench, as one quoted string (a filter, --samples)')
     parser.add_argument('--compiler-flags', default='', help='more flags for jaic, as one quoted string')
     parser.add_argument('--update-docs', action='store_true',
-                        help='write the table between the `<!-- bench-results:NAME -->` markers of its docs/extensions page')
+                        help='write the table between the `<!-- bench-results:NAME -->` markers of its page in docs/extensions')
     args = parser.parse_args(argv)
     args.bench_arguments = shlex.split(args.bench_arguments)
     args.compiler_flags = shlex.split(args.compiler_flags)

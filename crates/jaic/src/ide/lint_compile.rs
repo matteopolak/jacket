@@ -18,6 +18,7 @@ pub struct CheckLimits {
     /// Steps (loop back-edges, calls and `switch` jumps) one top-level compile-time evaluation may take: a `#run` may loop forever.
     pub eval_steps: u64,
     /// Seconds the whole check may take before it stops with partial results; `None`: no limit.
+    /// Polled by the interpreter and between units of checking, so it does not bound latency exactly.
     pub seconds: Option<f64>,
     /// Evaluations that ran at least this many steps are worth showing the cost of.
     pub hint_steps: u64,

@@ -1,14 +1,14 @@
 # Polymorphic types and variables
 
-Polymorphic type parameters, `$` variables, autopoly and size polymorphism.
+A polymorph variable, written with `$`, stands for a type or value that each use of a struct or procedure fills in.
 
 ## Polymorph variables
 
-A name prefixed by `$` introduces a polymorph variable, and the `$` marker is accepted only in a procedure or struct header. An inner procedure may return a polymorph variable that belongs to an outer procedure.[1][2][3]
+A name prefixed by `$` introduces a polymorph variable, and the marker is accepted only in a procedure or struct header. An inner procedure may return a polymorph variable that belongs to an outer procedure.[1][2][3]
 
 ## Type variables
 
-`$T` introduces a polymorphic type parameter, and the plain name `T` refers to it. A parameter whose type is written with `$` is a type variable, and the type it takes is fixed when the procedure is called. A `$T` type parameter takes its type from the argument where `$T` is written, and that type is used to check the other parameters and the return type. The declaration below places `$T` on `p`, which determines the type checked for `q` and the return type.[4][5][6][7]
+`$T` introduces a polymorphic type parameter, and the plain name `T` refers to it. A parameter whose type is written with `$` is a type variable, and the type it takes is fixed when the procedure is called: it comes from the argument where `$T` is written, and is used to check the other parameters and the return type. Here `$T` is on `p`, which determines the type checked for `q` and the return type.[4][5][6][7]
 
 ```jai
 add :: (p: $T, q: T) -> T { return p + q; }
@@ -24,7 +24,7 @@ Only structs and procedures can be polymorphic. A procedure call can instantiate
 
 ### Matching and type checking
 
-Matching a procedure that has polymorphic variables follows the regular type-matching rules. Array dimensions take part in the matching of polymorph variables. During type checking, a polymorphic value receives a special type that marks its type as unknown. When polymorphic variables in a signature are solved, constants may be baked into the resulting procedure.[13][14][15][16]
+Matching a procedure that has polymorphic variables follows the regular type-matching rules, and array dimensions take part in it. During type checking, a polymorphic value receives a special type that marks its type as unknown. When polymorphic variables in a signature are solved, constants may be baked into the resulting procedure.[13][14][15][16]
 
 ## Autopoly
 
@@ -32,7 +32,7 @@ With autopoly, a parameter is declared with the name of a polymorphic struct and
 
 ## Errors
 
-Referring to a polymorph variable outside a procedure is an error. Illegal polymorph variable declarations are errors, whether they come from parsing or are added to a syntax tree directly. Storing polymorphic values in global data is an error. Matching against `$T/interface Poly` is an error when `Poly` is a polymorphic type.[21][22][23][24]
+Referring to a polymorph variable outside a procedure is an error, and so are illegal polymorph variable declarations, whether they come from parsing or are added to a syntax tree directly. Storing polymorphic values in global data is an error, and so is matching against `$T/interface Poly` when `Poly` is a polymorphic type.[21][22][23][24]
 
 [1]: @jblow-stream-2020-06-22-morning-compiler-improvement 1:09:07
 [2]: @jblow-stream-2020-06-22-game-programming-animation-related-stuff-7 1:56:24

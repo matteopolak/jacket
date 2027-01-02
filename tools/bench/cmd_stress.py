@@ -1,4 +1,15 @@
-"""`stress`: a long seeded editing session against a language server, watching its memory and latency."""
+"""`stress`: a long seeded editing session against a language server, watching its memory and latency.
+
+The session mixes opening and closing files, one-character edits, every request the server advertises, edits
+inside `#if OS` blocks, changes to files on disk and idle gaps (`--actions` limits the mix, and the same seed
+gives the same session). The `large` action opens each file over 100 KB, asks about it and usually closes it,
+so per-file retention shows as growth. `--minutes 30` or more is for leak hunting.
+
+The run exits 1 on a crash, a panic on stderr, a protocol error (cancelled and content-modified answers are
+only counted), a request unanswered after `--timeout`, or `--max-peak` or `--max-slope` being passed.
+
+A new action is a method on `Run` and a weight in `Run.run`; it must keep the model of each open document
+(`Doc`) in step with the edits it sends, or later positions drift."""
 from __future__ import annotations
 
 import argparse

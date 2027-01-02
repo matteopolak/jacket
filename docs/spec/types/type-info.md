@@ -1,14 +1,14 @@
 # Type information and reflection
 
-`Type_Info`, `type_of`, runtime type information and reflection.
+`Type_Info` describes a type to the program, both at compile time and while it runs.
 
 ## Type info
 
 ### Definition and records
 
-Type info is a reduced form of the compiler's description of a type, made available to the program, with the compiler's internal details left out. A type info value is a struct that describes one type. A program can declare and fill in such a struct itself, but that does not create a type.[1][2][3][4]
+Type info is a reduced form of the compiler's description of a type, made available to the program with the compiler's internal details left out. A type info value is a struct that describes one type. A program can declare and fill in such a struct itself, but that does not create a type.[1][2][3][4]
 
-`Type_Info.type` is a `Type_Info_Tag` that gives the general category of a type but does not fully describe it. The compiler keeps one record for each type, so equal types share the same type info pointer. A pointer that user code builds need not match any type the program has.[5][6][7][8]
+`Type_Info.type` is a `Type_Info_Tag` that gives the general category of a type but does not fully describe it. The compiler keeps one record for each type, so equal types share the same type info pointer, while a pointer that user code builds need not match any type the program has.[5][6][7][8]
 
 The type info for a struct refers, recursively, to the types of its members and what those point to, including its procedure members. Other records refer onward in the same way, such as to the argument types of a procedure type.[9][10][11][12]
 
@@ -20,7 +20,7 @@ The type info for a struct refers, recursively, to the types of its members and 
 ti := type_info(T);
 ```
 
-`type_info(type_of(x))` gives the type info of the type of a value `x`. `type_info` also accepts an enum type. A constant type can instead be cast to `*Type_Info`, and the result cast to the variant.[16][17][18][19]
+`type_info(type_of(x))` gives the type info of the type of a value `x`, and `type_info` also accepts an enum type. A constant type can instead be cast to `*Type_Info`, and the result cast to the variant.[16][17][18][19]
 
 ```jai
 ti := T.(*Type_Info);
@@ -28,7 +28,7 @@ ti := T.(*Type_Info);
 
 ### Fields and substructs
 
-`type_info` returns the most specific variant of `Type_Info` for the type, so a pointer type gives `Type_Info_Pointer`. Types such as `Type` and `void` have no variant of their own and give a plain `Type_Info` holding the tag. Integer type info records whether the integer is signed. The info for a distinct type is a `Type_Info_Variant`, whose `variant_of` points at the base type.[20][21][22][23]
+`type_info` returns the most specific variant of `Type_Info` for the type, so a pointer type gives `Type_Info_Pointer`. Types such as `Type` and `void` have no variant of their own and give a plain `Type_Info` holding the tag. Integer type info records whether the integer is signed, and the info for a distinct type is a `Type_Info_Variant`, whose `variant_of` points at the base type.[20][21][22][23]
 
 Each type info record gives the kind of the type and its size at run time. The info for a struct describes each of its members in `members`.[24][25][26]
 
@@ -36,7 +36,7 @@ Each type info record gives the kind of the type and its size at run time. The i
 
 Type information can be used both at compile time and at run time, and anything a run-time query can do, a compile-time query can do too. All types are known to the compiler, and part of their information remains available in the running program.[27][28][29]
 
-While compilation is unfinished, a struct's size may not be filled in yet. Not every compile-time value can be reached through `Type_Info`.[30][31]
+While compilation is unfinished, a struct's size may not be filled in yet, and not every compile-time value can be reached through `Type_Info`.[30][31]
 
 ### Runtime type creation
 
@@ -44,13 +44,11 @@ A running program cannot create new types: every type is fixed at compile time.[
 
 ### Embedding and storage
 
-Type info is embedded in the executable for use at run time, and can be left out of it; at compile time it always exists. One set serves both.[34][35][36]
-
-A build can also turn type info off; the data segment then holds none, and types still work.[37][38][39]
+Type info is embedded in the executable for use at run time, and can be left out of it; at compile time it always exists. One set serves both.[34][35][36] A build can also turn type info off, and the data segment then holds none while types still work.[37][38][39]
 
 With `Build_Options.runtime_storageless_type_info` set, a `Type` value is a number rather than a pointer to type info, and features that read type info at run time cannot be used. An `Any` still carries its type as an opaque handle that cannot be followed.[40][41][42]
 
-On a struct, written before or after its braces, the directive `#type_info_none` leaves the member records out of the struct's type info. On a variable or a member it is an error. A warning is issued when a struct produces a large volume of `Type_Info` data. The directive `#type_info_no_size_complaint` turns that warning off.[43][44][45][46][47]
+The directive `#type_info_none`, written before or after a struct's braces, leaves the member records out of the struct's type info, and on a variable or a member it is an error. A warning is issued when a struct produces a large volume of `Type_Info` data, and `#type_info_no_size_complaint` turns that warning off.[43][44][45][46][47]
 
 ```jai
 #type_info_no_size_complaint
@@ -60,7 +58,7 @@ On a struct, written before or after its braces, the directive `#type_info_none`
 
 Type info is written into the binary after compilation, apart from the machine code. Pointers inside it are resolved at link time and are valid when the program starts.[48][49][50][51]
 
-The binary holds info for the types the program refers to and those reachable from them. It adds to the size of the program.[52][53][54]
+The binary holds info for the types the program refers to and those reachable from them, which adds to the size of the program.[52][53][54]
 
 ## type_of
 
@@ -68,7 +66,7 @@ The binary holds info for the types the program refers to and those reachable fr
 
 ## Reflection and metaprogramming
 
-Reflection works through type info structs, at run time and at compile time. A type's info carries its name and, for structs and enums, the names of its members. Metaprograms can also examine types and generate code from them.[58][59][60][61]
+Reflection works through type info structs, at run time and at compile time. A type's info carries its name and, for structs and enums, the names of its members, and metaprograms can examine types and generate code from them.[58][59][60][61]
 
 A program can walk a struct's type info at run time to list its members. Run-time type information also describes the values passed to variadic procedures.[62][63][64][65]
 

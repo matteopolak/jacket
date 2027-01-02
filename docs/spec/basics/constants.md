@@ -1,16 +1,16 @@
 # Constants
 
-Constant declarations, compile-time constants and `is_constant`.
+A constant is a name declared with `::`, whose value is known at compile time and cannot change.
 
 ## Declaration syntax
 
-A declaration written with `::` defines a named constant: the name comes first, then `::`, then the value. The value may refer to other constants. The block below declares `NUM_COLUMNS` as 4.[1][2]
+A declaration written with `::` defines a named constant: the name comes first, then `::`, then the value, which may refer to other constants.[1][2]
 
 ```jai
 NUM_COLUMNS :: 4;
 ```
 
-The value may be a parenthesized expression. The block below declares `ASPECT` as the quotient of 224.0 and 288.0.[3]
+The value may be a parenthesized expression.[3]
 
 ```jai
 ASPECT :: (224.0 / 288.0);
@@ -18,13 +18,13 @@ ASPECT :: (224.0 / 288.0);
 
 ### Explicit type
 
-A constant with an explicit type is written as `NAME : type : value`, where the second colon separates the type from the value. The block below declares `MARGIN_X` as a constant of type `s32` with the value 7.[4][5][6]
+A constant with an explicit type is written as `NAME : type : value`, where the second colon separates the type from the value.[4][5][6]
 
 ```jai
 MARGIN_X : s32 : 7;
 ```
 
-A `::` constant takes its type from its value, which may be a struct literal. The block below declares `HEIGHT_OFFSET` as a `Vector3` constant whose field `Z` is 1.1.[7]
+Without one, a `::` constant takes its type from its value, which may be a struct literal.[7]
 
 ```jai
 HEIGHT_OFFSET :: Vector3.{Z=1.1};
@@ -32,27 +32,25 @@ HEIGHT_OFFSET :: Vector3.{Z=1.1};
 
 ## Kinds and types
 
-A constant can name a value, an enum, a struct or a procedure.[8][9]
-
-When the value of a constant declaration is a new type, the type of the constant is `Type`.[10]
+A constant can name a value, an enum, a struct or a procedure.[8][9] When the value of a constant declaration is a new type, the type of the constant is `Type`.[10]
 
 ## Placement and use before declaration
 
-In imperative code, a constant declaration may appear at the end of the scope or at any other point in it. Statement order does not apply to constants, so inside a procedure a constant can be used before the line that declares it.[11][12]
+Statement order does not apply to constants. In imperative code, a constant declaration may appear at the end of the scope or at any other point in it, so inside a procedure a constant can be used before the line that declares it.[11][12]
 
 ## Substitution and folding
 
-At compile time, every use of a constant's name is replaced by the constant's value. A constant's value cannot be changed.[13][14]
+At compile time, every use of a constant's name is replaced by the constant's value, and that value cannot be changed.[13][14]
 
-Arithmetic on constants is folded by the compiler, so a constant multiplication inside a procedure is computed at compile time instead of at run time. String and array values are folded too. A member read from a constant struct literal is constant.[15][16][17]
+Arithmetic on constants is folded by the compiler, so a constant multiplication inside a procedure is computed at compile time instead of at run time. String and array values are folded too, and a member read from a constant struct literal is constant.[15][16][17]
 
 ## Scope and compile-time parameters
 
-Constants and global variables declared in a file are in scope across the whole file, including in the files it loads. A procedure can read them without taking them as parameters. A procedure can also require that a parameter be known at compile time, and then use it in a constant expression.[18][19][20]
+Constants and global variables declared in a file are in scope across the whole file, including in the files it loads, so a procedure can read them without taking them as parameters. A procedure can also require that a parameter be known at compile time, and then use it in a constant expression.[18][19][20]
 
 ## `is_constant`
 
-The built-in `is_constant(expression)` is true when the expression is a compile-time constant and false otherwise. A cast of a fixed-size array to `bool` is a constant, since its length is; a cast of a resizable array variable is not.[21][22]
+The built-in `is_constant(expression)` is true when the expression is a compile-time constant and false otherwise. A cast of a fixed-size array to `bool` is a constant, since its length is, while a cast of a resizable array variable is not.[21][22]
 
 ## Errors
 

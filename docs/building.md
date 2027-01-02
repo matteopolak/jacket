@@ -134,6 +134,6 @@ just test
 
 ## Problems
 
-- **`just setup` or `just build` names something missing:** run the command it prints, open a new terminal and try again.
-- **A Windows build says to run `just setup`:** a plain `cargo` command was used. Use `just build` or `just cargo`.
-- **Anything else:** [open an issue](https://github.com/matteopolak/jacket/issues/new/choose) with the command and its output.
+- If `just setup` or `just build` names something missing, run the command it prints, open a new terminal and try again.
+- If a Windows build says to run `just setup`, a plain `cargo` command was used. Use `just build` or `just cargo`.
+- For anything else, [open an issue](https://github.com/matteopolak/jacket/issues/new/choose) with the command and its output.

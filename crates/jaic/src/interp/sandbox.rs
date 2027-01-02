@@ -6,6 +6,13 @@
 //! read-only [`FileSystem`](crate::sema::FileSystem) (the playground's workspace and bundled stdlib), a working directory,
 //! `FILE*`/descriptor/`DIR*` handles, and the number parsing and `localtime` helpers the standard
 //! library calls. Thread primitives are not here: they need the interpreter (`threads_inline.rs`).
+//!
+//! The editor and linter run compile-time code on this host, which links nothing native, so the step
+//! budget is enough to stop a runaway `#run` and no watchdog is needed for foreign calls. A host with
+//! native calls would be bounded only by the budget: run it in a helper process rather than abandon a
+//! thread, which leaves interpreter and C library state unknown. Keep the `sysconf` numbers in step with
+//! `stdlib/internal/bindings/posix`, since a failed page-size query can recurse through a program's
+//! allocating assert handler until the budget stops it.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;

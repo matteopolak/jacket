@@ -1,10 +1,10 @@
 # Procedure types and values
 
-Procedure types, pointers and values.
+A procedure type is written as a signature, and a value of it refers to a procedure.
 
 ## Procedure type syntax
 
-A procedure type is written as a parameter list, then `->`, then the return types. Parameters may be named or consist only of a type. The return list can be dropped, so `(int, int)` is a procedure type with two `int` parameters and no return value.[1] The following type has a parameter `self` of type `*Invader` and returns `void`.[2][3]
+A procedure type is written as a parameter list, then `->`, then the return types. Parameters may be named or consist only of a type, and the return list can be dropped, so `(int, int)` is a procedure type with two `int` parameters and no return value.[1] This type has a parameter `self` of type `*Invader` and returns `void`.[2][3]
 
 ```jai
 (self: *Invader) -> void
@@ -12,7 +12,7 @@ A procedure type is written as a parameter list, then `->`, then the return type
 
 ## Procedure type declarations
 
-A `#type` declaration can name a procedure type. In the declaration below, `ident11` is a procedure type with one `int` argument and an `int` return type.[4]
+A `#type` declaration can name a procedure type. Here `ident11` is a procedure type with one `int` argument and an `int` return type.[4]
 
 ```jai
 ident11 :: #type (int) -> int;
@@ -22,7 +22,7 @@ ident11 :: #type (int) -> int;
 
 Two procedures whose signatures agree share one procedure type. Default values are not part of a procedure type, so procedures that differ only in defaults share a type and can be assigned to the same variable.[5][6][7]
 
-The return type is part of a procedure type, so two procedure types that differ only in their results are different types. A call is matched by its arguments alone: declaring two procedures that differ only in their results is an error. Procedure type information records each argument's type and each return type.[8][9]
+The return type is part of a procedure type, so two procedure types that differ only in their results are different types. A call is matched by its arguments alone, so declaring two procedures that differ only in their results is an error. Procedure type information records each argument's type and each return type.[8][9]
 
 ## Procedure values and pointers
 

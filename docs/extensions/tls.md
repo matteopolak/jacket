@@ -1,6 +1,6 @@
 # Tls
 
-`Extensions/Tls` provides TLS 1.2 and 1.3 for fibers on a vendored mbedTLS (LTS). It wraps any `Io.Reader` and `Io.Writer` pair, such as a TCP stream, in a client or server connection whose reader and writer are again an `Io.Reader` and `Io.Writer`, so the [HTTP client and server](http-client.md) run over it unchanged. It isn't available on wasm, and the rules it shares with Io, Http and Json are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Extensions/Tls` gives fibers TLS 1.2 and 1.3, using mbedTLS. It wraps any `Io.Reader` and `Io.Writer` pair, such as a TCP stream, in a client or server connection that is again a reader and writer. You need it directly for protocols of your own, since the [HTTP client and server](http-client.md) already use it. It isn't available on wasm.
 
 ```jai no_run
 #import "Basic";
@@ -29,24 +29,28 @@ main :: () {
 }
 ```
 
-`tls_config_init` parses PEM and builds the mbedTLS configs once, which threads then share read-only. `tls_connect` checks the server name (SNI and certificate name) and `tls_accept` serves a connection, both returning `*Tls_Stream, Tls_Error`; on error the caller closes the connection. `Tls_Error.kind` is `IO`, `CONFIG`, `HANDSHAKE`, `VERIFY`, `PROTOCOL`, `TRUNCATED` or `CLOSED`, with `alert` holding a fatal alert the peer sent. No mbedTLS type or `WANT_READ` reaches you: a handshake is an ordinary blocking call that `Io.with_deadline` bounds and `Io.cancel` ends.
+A native program links the mbedTLS library, which release archives ship; in a checkout, build it with `python3 tools/native_libs/build_native_libs.py mbedtls`.
 
-`close` sends close_notify and frees the stream, once. `read` returns 0 only after the peer's close_notify, and a connection ending without it gives `.CONNECTION_RESET` with `last_error(stream).kind == .TRUNCATED`, which Http interprets for a message. One fiber can read while another writes, and writes batch up to 64 KiB and reads look ahead by as much, about 15 times fewer system calls, so the cipher is the limit (`benches/bench.jai`).
+## Connections
+
+Call `tls_config_init` once, and share the configuration between connections and threads; don't change it afterwards. `tls_connect` is the client side and checks the server name, `tls_accept` is the server side, and both return `*Tls_Stream, Tls_Error`. On error you still own the underlying connection and close it. A handshake is an ordinary blocking call, so bound it with `Io.with_deadline` or end it with `Io.cancel`.
+
+`close` sends close_notify and frees the stream; call it once. `read` returns 0 only after the peer's close_notify. A connection that ends without one gives `.CONNECTION_RESET`, with `last_error(stream).kind == .TRUNCATED`. One fiber may read while another writes.
+
+`Tls_Error.kind` is `IO`, `CONFIG`, `HANDSHAKE`, `VERIFY`, `PROTOCOL`, `TRUNCATED` or `CLOSED`, and `alert` holds a fatal alert the peer sent. `error_text` gives one line for a log.
 
 ## Trust and certificates
 
-With `roots_pem` set, mbedTLS checks the chain and name against exactly those roots on every system. Otherwise the system's roots are used: on Unix the first readable bundle among `$SSL_CERT_FILE` and the usual `/etc/ssl` and `/etc/pki` paths, plus `$SSL_CERT_DIR`; on macOS `Security.framework` judges the chain after the handshake; and on Windows CryptoAPI does, without a revocation check. Those stores aren't read into mbedTLS because they don't expose what the system trusts, and the check runs on the scheduler thread and may block briefly.
+A client trusts the system's root certificates. On Linux and other Unixes that's the usual bundle files, `SSL_CERT_FILE` and `SSL_CERT_DIR`; on macOS and Windows the system itself judges the chain, and Windows does so without checking revocation. Setting `roots_pem` trusts exactly those roots on every system.
 
-`verify_proc` hooks your own chain check and `verify = false` skips every check. Names match DNS and IP subject alternative names, never the CN alone, host names only against DNS entries and addresses only against IP ones, a final dot being dropped and an address not sent as SNI (RFC 6066); `verify_name = false` still checks the chain. `crl_pem` supplies revocation lists for the server's certificate, or on a server with `client_auth` for the clients', and that certificate then needs one from its issuer, while `root_must_be_self_signed` makes the chain end in a self-signed root. `peer_certificate_der(stream)` gives the leaf's DER, `peer_certificate_signature_hash(stream)` its signature hash name (SCRAM-PLUS in [Postgres](postgres.md) uses it) and `certificate_names` the SANs and CN for callers matching names themselves.
+- Names are matched against subject alternative names only, never the common name.
+- `verify_name = false` skips the name check but still checks the chain, and `verify = false` skips every check.
+- `verify_proc` adds a check of your own.
+- `crl_pem` supplies revocation lists, and `client_auth` makes a server ask clients for certificates.
+- `peer_certificate_der(stream)` and `certificate_names` let you inspect the peer.
 
-Private keys can be PEM or DER: PKCS#8, RSA, EC, encrypted PKCS#8 or OpenSSL-style encrypted PEM, a wrong or missing password being `.CONFIG` with `wrong_key_password`. A client offering protocols fails the handshake against a server whose ALPN list shares none, and the HTTP server accepts none, `http/1.1` or `h2`, which must be in its `alpn`.
+Private keys can be PEM or DER, encrypted or not; a wrong or missing password is a `.CONFIG` error with `wrong_key_password`. For ALPN, list protocols in `alpn`. The handshake fails if both sides list protocols and share none.
 
 ## Limits
 
-There's no renegotiation, session resumption, OCSP, RSASSA-PSS-keyed certificate, more than one certificate per config or version other than 1.2 and 1.3, and a certificate chain over about 8 KiB can't be served because `MBEDTLS_SSL_OUT_CONTENT_LEN` (8192) bounds the largest handshake message. `key_log_proc` emits NSS key log lines for decrypting captures. Each stream uses about 34 KiB, a 16 KiB input buffer, an 8 KiB output buffer and the contexts. Each connection's context is used only by its scheduler thread, all share one immutable `Tls_Config`, and mbedTLS is built with `MBEDTLS_THREADING_C` because TLS 1.3, PSA key slots and the RNG are global.
-
-The library never waits for the network while holding its lock: the receive callback makes the fiber wait outside it (`Io.wait_readable`), the send callback only appends ciphertext to the stream's `out` buffer and `flush` writes it under a separate `Fiber_Mutex` after each call, so both ends can write a megabyte into small socket buffers and still read each other. Parking inside the send callback deadlocked on IOCP, which `test_duplex_with_small_socket_buffers` covers.
-
-## Build and benchmarks
-
-`tools/bindings/sources.json` pins the tarball, which builds into one `mbedtls` library with `tools/bindings/recipes/mbedtls/jai_mbedtls_config.h`. `libmbedtls.a` must be in the native libraries directory (release archives ship it; `python3 tools/native_libs/build_native_libs.py mbedtls` builds it in a checkout), and Windows links `bcrypt`. `jacket bench --path stdlib/Extensions/Tls` runs the cases in `benches/`, the TCP, TLS upload, download and handshake ones starting a loopback peer with the committed test certificates.
+There's no renegotiation, session resumption or OCSP, no certificates with RSASSA-PSS keys and only one certificate per configuration. A server can't send a certificate chain over about 8 KiB. Each connection uses about 34 KiB. `key_log_proc` receives NSS key log lines for decrypting captures.

@@ -35,7 +35,7 @@ with_default :: (opacity := 1.0) -> float32 {
     return opacity;
 }
 
-// Inference phase: a declaration whose type depends on a name that is resolved later waits for it.
+// When types are inferred: a declaration whose type depends on a name that is resolved later waits for it.
 doubled_later :: later_seed * 2;
 later_seed :: #run compute_seed();
 
@@ -120,7 +120,7 @@ main :: () {
 
     assert(deep[0].x == 5, "a typed array literal infers its elements");
 
-    // Inference phase: the dependent global took its type from the later declaration.
+    // When types are inferred: the dependent global took its type from the later declaration.
     #assert type_of(doubled_later) == s16;
     assert(doubled_later == 42, "inference waits for a name that is still being resolved");
 

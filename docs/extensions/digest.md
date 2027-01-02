@@ -71,8 +71,8 @@ main :: () {
 
 `fx_hash`, `xxh3`, `xxh64`, `fnv1a` and `meow` take a key (an integer, enum, `bool`, pointer, `string` or `[] u8`) and return a `u64`, so they can be passed where a hash is wanted, as in `hash = fx_hash`, and `combine(a, b)` mixes two for a key with several parts. `xxh3` is the 64-bit form with seed 0 over whole bytes. `meow_lanes(bytes, seed)` gives the two published 64-bit lanes of Meow hash 0.5, following its zlib-licensed scalar algorithm (`LICENSE-meow_hash` in the module).
 
-## Coming from `Md5` and `Meow_Portable`
+## What's missing
 
-`md5_begin`, `md5_update`, `md5_finish`, `md5_digest` and `md5_hex` are now `begin(.MD5)`, `update`, `finish`, `digest(.MD5, ...)` and `to_hex`, and `Meow_Portable.hash_bytes` is `meow_lanes`.
+There is no streaming HMAC or XXH3 and no BLAKE2 or BLAKE3, and the digests don't use the processor's SHA instructions ([SIMD](simd.md) exposes those).
 
-There's no streaming HMAC or XXH3, no SHA-NI or Arm SHA path and no BLAKE2 or BLAKE3. The area map is in [organization](organization.md).
+Code that used `Md5` calls `begin(.MD5)`, `update`, `finish`, `digest(.MD5, data)` and `to_hex` instead, and `Meow_Portable.hash_bytes` is now `meow_lanes`.

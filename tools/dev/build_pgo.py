@@ -16,6 +16,12 @@ With `--llvm lazy` (release archives) code generation is a second artefact, the 
 BOLTed and shipped beside `jaic`, which opens it when a build writes native code
 (crates/jaic-backend/src/lib.rs).
 
+Only our Rust code is profiled. Any failed training step (a non-zero exit or a timeout) stops the build before
+the optimised rebuild, so a broken workload cannot ship a profile that misses code. BOLT trains on a subset
+(`--bolt-stride`); compare the resulting `jaic` and `jailint` by instruction count and wall time with a full
+BOLT run before changing the stride. Each pass keeps its logs and a `summary.json` of the commands in
+<target-dir>/pgo/training/.
+
 Usage: tools/dev/build_pgo.py [--llvm dynamic|static|lazy|none] [--bolt] [--jobs N] [--out DIR]
 """
 

@@ -1,34 +1,34 @@
 # Pointers
 
-Pointers, dereferencing, relative pointers and null.
+A pointer holds the address of a value.
 
 ## Pointer types
 
-A pointer type puts `*` in front of the type it points to. The star belongs to the type rather than to the variable name, unlike in C. The example below declares a variable whose type is a pointer to `Entity_Manager`.[1][2]
+A pointer type puts `*` in front of the type it points to. Unlike in C, the star belongs to the type rather than to the variable name.[1][2]
 
 ```jai
 manager: *Entity_Manager
 ```
 
-Declaring a pointer type does not require the size of the type it points to. A pointer occupies 8 bytes on 64-bit targets. Any pointer converts implicitly to `*void`.[3][4][5][6]
+Declaring a pointer type does not require the size of the type it points to. A pointer occupies 8 bytes on 64-bit targets, and any pointer converts implicitly to `*void`.[3][4][5][6]
 
 ## Dereference
 
-A pointer is dereferenced with a postfix `.*`, and a prefix `*` takes the address of a value. After a pointer is cast to `*u32`, dereferencing it gives an integer rather than a float.[7][8][9][10]
+A pointer is dereferenced with a postfix `.*`, and a prefix `*` takes the address of a value. The result has the pointed-to type, so dereferencing a pointer that was cast to `*u32` gives an integer rather than a float.[7][8][9][10]
 
-As an operand, `p.*` is the value stored at the target. The example below copies the value behind `sp` into a new variable `s`.[11]
+As an operand, `p.*` is the value stored at the target.[11]
 
 ```jai
 s := sp.*;
 ```
 
-When `.*` stands on the left side of an assignment, the assignment stores through the pointer. The example below writes `pair_index` into the location that `val` refers to.[12]
+When `.*` stands on the left side of an assignment, the assignment stores through the pointer.[12]
 
 ```jai
 val.* = pair_index;
 ```
 
-The example below reads the value at `value_pointer`, sets it to zero when it is negative and writes it back. The older prefix form `<<p` still works but is deprecated.[13]
+Reading and writing combine in the ordinary way. The older prefix form `<<p` still works but is deprecated.[13]
 
 ```jai
 value := value_pointer.*;
@@ -42,7 +42,7 @@ Member access through a pointer to a struct dereferences it automatically, so `p
 
 ## Pointer arithmetic and constant pointers
 
-Subtracting one pointer from another gives an integer difference. A pointer is constant if its value is settled during compilation, or if the linker fills it in. Adding a constant to a constant pointer, or casting it to another pointer type, keeps it constant. Reading the value behind a constant pointer gives a non-constant result, and so does subtracting two pointers.[16][17][18][19][20]
+Subtracting one pointer from another gives an integer difference. A pointer is constant if its value is settled during compilation, or if the linker fills it in, and adding a constant to a constant pointer, or casting it to another pointer type, keeps it constant. Reading the value behind a constant pointer gives a non-constant result, and so does subtracting two pointers.[16][17][18][19][20]
 
 ## Null
 
@@ -56,19 +56,19 @@ n = null;
 
 A pointer is compared with `null` using `==` or `!=`, as in an `if` condition or an `assert`.[22][23]
 
-A struct declared without a value and without default values has its pointer members set to `null`. An empty array literal has count 0 and a null data pointer.[24][25]
+A struct declared without a value and without default values has its pointer members set to `null`, and an empty array literal has count 0 and a null data pointer.[24][25]
 
 ## Pointer parameters
 
-Passing a pointer lets a procedure modify the value it points to, while passing a value does not. A parameter of pointer type needs a pointer argument: the address is not taken for you.[26][27][28]
+Passing a pointer lets a procedure modify the value it points to, while passing a value does not. A parameter of pointer type needs a pointer argument, since the address is not taken for you.[26][27][28]
 
 ## Relative pointers
 
-Relative pointer types (`*~`) were removed from the language.[29] The `Relative_Pointers` module provides relative pointers and strings as library types. The rest of this section describes the removed syntax, which older programs use.
+Relative pointer types (`*~`) were removed from the language, and the `Relative_Pointers` module provides relative pointers and strings as library types.[29] The rest of this section describes the removed syntax, which older programs use.
 
 ### Declaration
 
-A relative pointer type uses the `*~` modifier, followed by the offset type and then the pointed-to type, as in `*~s16 s64`. With `*~$32`, the offset is a signed 32-bit integer. Relative pointers cannot be used with fixed-size arrays. The example below declares a relative pointer to `float`.[30][31][32]
+A relative pointer type uses the `*~` modifier, followed by the offset type and then the pointed-to type, as in `*~s16 s64`. With `*~$32`, the offset is a signed 32-bit integer. Relative pointers cannot be used with fixed-size arrays.[30][31][32]
 
 ```jai
 p: *~$32 float;
@@ -80,7 +80,7 @@ A relative pointer stores a signed integer offset counted from its own storage a
 
 ### Range
 
-A relative pointer with a signed 32-bit offset can address targets up to 2GB away in either direction from its storage location. A signed 16-bit offset limits the target to 32767 bytes before or after the storage location.[31][33]
+A relative pointer with a signed 32-bit offset can address targets up to 2GB away in either direction from its storage location, and a signed 16-bit offset limits the target to 32767 bytes before or after it.[31][33]
 
 ### Targets, null and printing
 
@@ -88,21 +88,21 @@ A value with no memory location cannot be the target of a relative pointer. A re
 
 ### Reading and casting
 
-Dereferencing a relative pointer yields the value it refers to. Dereferencing a relative pointer that is stored inside a struct yields a non-relative pointer. The example below declares `pint` as a relative pointer to `s64` and initializes it from `*my_int`.[30][39]
+Dereferencing a relative pointer yields the value it refers to, and dereferencing one that is stored inside a struct yields a non-relative pointer.[30][39]
 
 ```jai
 pint : *~s16 s64 = *my_int;
 ```
 
-A relative pointer's stored integer can be read by casting the address of the pointer to `*s32`. Converting a relative pointer to a `float` pointer yields the same value that a full-size pointer would give. The example below casts `*p` to `*s32` and assigns the result to `spy`.[34][40]
+A relative pointer's stored integer can be read by casting the address of the pointer to `*s32`. Converting a relative pointer to a `float` pointer yields the same value that a full-size pointer would give.[34][40]
 
 ```jai
 spy := cast(*s32) *p;
 ```
 
-## Relative strings
+### Relative strings
 
-A string or array, which contains a pointer, can use a relative representation. Conversions exist both ways between a full-size string and a relative one, and a relative string converts implicitly to a full-size one. The example below assigns `holder.names[2]` to a `string` variable.[41][42][43][44]
+A string or array, which contains a pointer, can use a relative representation. Conversions exist both ways between a full-size string and a relative one, and a relative string converts implicitly to a full-size one.[41][42][43][44]
 
 ```jai
 s: string = holder.names[2];

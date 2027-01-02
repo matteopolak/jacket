@@ -128,7 +128,7 @@ Module :: struct @Json(default, deny_unknown_fields) {
     // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
     typedef_overrides: [][2] string;
     // Typedefs declared as distinct integer types that take other integers as their own bits, as {C name, types}:
-    // `.{"GLsizei", .["s32", "u32"]}` writes `GLsizei :: #type,isa s32 #from(s32, u32);` (docs/extensions/distinct-from.md).
+    // `.{"GLsizei", .["s32", "u32"]}` writes `GLsizei :: #type,isa s32 #from(s32, u32);` (docs/spec/extensions/distinct-type-extensions.md).
     typedef_from: [] Typedef_From;
     // The system types that the bound declarations name are bound too, from whichever header declares them.
     bind_referenced_types: bool;

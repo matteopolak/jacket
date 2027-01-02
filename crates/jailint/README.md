@@ -84,7 +84,7 @@ shout :: (s: string) -> string {
 } @UseResult
 ```
 
-The standard library's procedures already carry these notes. Add one to your own procedures to get the same checks. The [reference](../../docs/tools/jailint.md#declaration-notes) lists all five.
+The standard library's procedures already carry these notes. Add one to your own procedures to get the same checks. [jailint](../../docs/tools/jailint.md#declaration-notes) lists them all.
 
 ## Other platforms
 
@@ -94,4 +94,4 @@ The exit status is 0 when nothing at level `deny` was found, 1 when something wa
 
 ## More
 
-- [jailint reference](../../docs/tools/jailint.md): every rule in detail, target checking, and how to add a rule
+- [jailint](../../docs/tools/jailint.md) and the [lint rules](../../docs/reference/lint-rules.md): configuration, target checking and every rule in detail

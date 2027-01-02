@@ -43,6 +43,13 @@ For an install made from the archives, `jacket upgrade` replaces it with the new
 
 ## Building from source
 
-With LLVM 23 installed, `cargo build -p jaic-cli -p jacket -p jai-language-server -p jailint --release --locked` builds the compiler and tools, without the formatter `jaifmt`, which `jaic` builds with `jaic jaifmt/main.jai -O2 -exe jaifmt`. The [development guide](../maintainers/tools/development.md) covers the rest.
+With LLVM 23 installed:
+
+```sh
+cargo build -p jaic-cli -p jacket -p jai-language-server -p jailint --release --locked
+target/release/jaic jaifmt/main.jai -O2 -exe jaifmt      # the formatter
+```
+
+The [development guide](../maintainers/tools/development.md) covers the rest.
 
 Native builds of your own programs also need a linker and the system's libraries, which a development machine usually has. [Prerequisites](prerequisites.md) says what each command needs.

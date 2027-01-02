@@ -1,6 +1,6 @@
 # Jacket
 
-A compiler, standard library, language server, formatter and linter for the Jai programming language. Programs build for macOS, Linux, Windows and WebAssembly. Jacket is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project.
+A compiler, standard library, language server, formatter and linter for the Jai programming language. Programs build for macOS, Linux, Windows, WebAssembly, Android, iOS and bare-metal boards. Jacket is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project.
 
 ## Install
 

@@ -1,4 +1,12 @@
-"""`compare`: a fair head-to-head of two jaic builds (baseline vs candidate)."""
+"""`compare`: a fair head-to-head of two jaic builds (baseline vs candidate).
+
+Generated programs and corpus projects are built in check, build and optimized modes. Both builds must succeed
+and agree (the built programs' exit codes and output, or for a check what compile-time code printed) before
+anything is timed. Warm rounds alternate which binary goes first; cold rounds use fresh output folders, an empty
+`JAIC_CACHE_DIR` and, on macOS where `sudo -n /usr/sbin/purge` is allowed, a purged file cache. The ratio is
+candidate over baseline for each round with a bootstrap 95% interval, and there is a verdict only when the
+interval excludes 1. `--linker` links both builds with one linker, so only the compiling binary differs. Results
+go to playground/bench/<timestamp>/."""
 from __future__ import annotations
 
 import argparse

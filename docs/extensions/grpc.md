@@ -1,6 +1,10 @@
 # gRPC
 
-`Extensions/Grpc` runs gRPC clients and servers over TLS HTTP/2: unary and server, client and bidirectional streaming methods share one call lifecycle, with length-prefixed messages (identity or bounded gzip), metadata, canonical status and owned [Protobuf](protobuf.md) message helpers. `Extensions/Protobuf/Schema` generates typed adapters with `GRPC = true`.
+`Extensions/Grpc` runs gRPC clients and servers over HTTP/2 with TLS, with all four method shapes: unary, server streaming, client streaming and bidirectional. Messages are [Protobuf](protobuf.md), and importing a schema with `GRPC = true` generates typed clients and handlers. Calls need Linux, macOS or Windows; there's no wasm transport.
+
+## Getting started
+
+A server registers its methods on an [Http server](http-server.md) `App`. A client keeps a `Grpc.Channel` and makes calls inside `Io.io_run`. Both need a TLS configuration with `h2` in its ALPN list.
 
 ```jai no_run
 #import "Basic";
@@ -50,11 +54,17 @@ main :: () {
 }
 ```
 
-A server registers its methods on an [Http server](http-server.md) `App`, and a client keeps a `Grpc.Channel` at one address inside an `Io.io_run` scheduler. The TLS configuration needs trusted roots and ALPN `h2`, and it and the channel have to outlive every call and `close_channel`. There's no HTTP/1.1 fallback, plaintext transport, redirect, automatic retry, or replay after REFUSED_STREAM or GOAWAY.
+Keep the channel at one address, and it and the TLS configuration alive, until `close_channel` returns.
 
-## Calls
+## Generated services
 
-Without a generated adapter, or for streaming, you drive the call yourself:
+For each service in the schema you get, per method, a descriptor, a `<Method>_Client` and `<Method>_Server` context and `<Method>_open`, plus a `Handlers` struct and `register`. Unary methods also get `<Method>_call`, which does the whole exchange. A missing handler answers UNIMPLEMENTED.
+
+The server borrows the `Handlers` struct and your state, so keep them alive while it runs. `Handlers.options` sets the server's limits and deadlines. Routes can't be unregistered while serving. The strings in a status your handler returns are borrowed until the response is written, so use literals, long-lived state or temporary storage.
+
+## Streaming calls
+
+Without a generated context, or for streaming, drive the call yourself:
 
 ```jai fragment
 method := Grpc.Method.{ path = "/example.Echo/Unary" };
@@ -68,47 +78,39 @@ status := Grpc.finish(*call);
 defer Grpc.free_status(*status);
 ```
 
-Check each status. `receive` returns MESSAGE, END or ERROR, and a valid message can arrive before a non-OK end: only `finish`, which discards unread messages, gives the RPC's status, and a decoded message, an HTTP 200 or an end of stream don't show success. A status owns its message, rich details and trailing metadata, and `finish` again gives an independent copy. `close` releases an unfinished call and does nothing on a cleared handle.
+`receive` returns `.MESSAGE`, `.END` or `.ERROR`. A good message can be followed by a failing status, and only `finish` tells you how the RPC went, so always call it. It discards unread messages and returns a status that owns its message, details and trailing metadata; free it with `free_status`. `close` releases the call, finished or not.
 
-`send` borrows its value until it returns and `receive` decodes into owned memory, so release a MESSAGE with `Proto.free_protobuf`. `send_bytes` and `receive_bytes` let you use your own codec, received arrays being freed with `free(data)`. Framing takes any HTTP/2 fragmentation and coalescing, rejects oversized lengths before allocating and never collects a whole stream. One sender and one receiver may work at once on a scheduler, so use two fibers for large sends and receives in both directions and join them before closing (sending forever without reading can deadlock against a peer doing the same). More readers or writers are rejected and threads can't share a call.
+`send` borrows its value until it returns. A received message is yours, to release with `Proto.free_protobuf`. To use a codec of your own, call `send_bytes` and `receive_bytes`, and `free` what you receive.
 
-When the peer answers before taking the whole upload, a blocked send returns FAILED_PRECONDITION and closes only the send direction, so go on to `finish` for the real status. A reader and a sender see the end in either order, and the generated `<Method>_call` helpers do the same, keeping a successful early response's payload, a remote error's code, message and trailing metadata, and a local failure's recorded result.
-
-## Compression and initial metadata
-
-`Call_Options.compression = .GZIP` compresses outgoing messages. Clients advertise `identity,gzip`, a server set to gzip falls back to identity for a peer that doesn't, `Send_Options.{ compress = false }` sends one message uncompressed (generated context send methods take the same option) and `received_compressed` reports the last message's wire flag. The encoded and decompressed bounds apply separately, and gzip is decoded as a whole payload: every concatenated member and checksum must validate, trailing garbage is rejected and the decompressed limit stops expansion past the message bound, with bounded temporary buffers and never a whole stream.
-
-A handler may call `set_initial_metadata(call, entries)` before its first send to replace the response metadata, having seen the request; generated server contexts offer it too. Entries are copied, the first send or the handler's return commits the initial HEADERS, invalid metadata leaves the earlier block and a later call returns FAILED_PRECONDITION without cancelling.
-
-## Generated services
-
-Each service in the schema gets method descriptors, `<Method>_Client`, `<Method>_Server` and `<Method>_open`, a `Handlers` record and `register`, unary methods `<Method>_call` too. Client contexts send, receive, half-close, finish, cancel, close and give the context; server contexts receive, send and read metadata, cancellation and the deadline. Wire paths keep the original package, service and method names however the Jai identifiers are escaped, and all wrappers share one message graph and runtime.
-
-Registration goes through Http's router and middleware. Each route borrows its handlers record and state, so keep them alive through registration and every running handler; services have independent state; routes can't be unregistered or replaced while serving, duplicates record startup errors and a missing handler answers UNIMPLEMENTED. `Handlers.options` sets the server's message, metadata and deadline limits, its metadata being the initial response metadata. Status fields a handler returns borrow your storage until `serve_call` returns, so use literals, persistent state or the request fiber's temporary allocator.
+One fiber may send while another receives. For large streams in both directions use both and join them before `close`, since a side that only sends can deadlock against a peer doing the same. Threads can't share a call. If the server answers before it has read everything, a blocked `send` returns FAILED_PRECONDITION, and `finish` gives the real status.
 
 ## Deadlines and cancellation
 
-`Call_Options.deadline_ms` is an absolute monotonic deadline in milliseconds, 0 for none, covering connect and admission, writes, reads and the end, and not restarting between messages. The remainder goes out as `grpc-timeout`, servers parsing all six units and rounding sub-millisecond budgets up, and an incoming one also scopes a handler's waits on conditions, channels and wait groups. Pass `call_deadline(parent)` to child calls. `initial_metadata` borrows call-owned metadata until close, on a client once the initial headers arrive.
+`Call_Options.deadline_ms` is an absolute monotonic time in milliseconds, 0 for none, that covers the whole call, connecting included. It's sent to the server, where it also limits the handler's waits. Pass `call_deadline(parent)` to calls made on behalf of another.
 
-`cancel` records CANCELLED and wakes blocked transport work, expiry records DEADLINE_EXCEEDED, the first terminal result seen locally wins (so client and server needn't agree) and a peer reset cancels the request fiber. Nothing preempts your code, so CPU work must yield and poll `cancelled`. Shielded cleanup may outlast the shutdown grace: server close joins it before releasing handler or TLS state, and client channel close shields its last TLS join from the caller's cancellation and deadlines.
+`cancel` ends a call with CANCELLED and wakes whatever is blocked on it, and an expired deadline ends it with DEADLINE_EXCEEDED. Nothing interrupts code that doesn't wait, so long computations in a handler should check `cancelled`.
 
-A call deadline doesn't override the shared transport's write timeout: the channel's `transport.write_timeout` is 0 by default, Http's server writer times out after 30 seconds (set `app.config.write_timeout = 0` before starting for long stalls), and HTTP/2 calls don't inherit the request-body or idle timeouts.
+A server gives up on a client that doesn't read after 30 seconds, whatever the deadline; set `app.config.write_timeout = 0` before starting if long stalls are normal.
 
-## Metadata, status and limits
+## Metadata and compression
 
-Metadata is an ordered list keeping repeats. Application names are lowercase letters, digits and `_-.`, `grpc-*` being reserved. `-bin` values are raw bytes, written as unpadded Base64 and read padded, unpadded or comma-joined. Status messages use UTF-8 percent encoding, and `status_details` keeps `google.rpc.Status` bytes and checks an embedded code against the status. The HTTP status mapping applies only when `grpc-status` is missing, while reset and GOAWAY details keep the HTTP/2 code and the peer's `not_processed` claim, which doesn't authorize a replay.
+Metadata is an ordered list that keeps repeats. Names are lowercase letters, digits and `_-.`, and `grpc-` is reserved. Values of names ending `-bin` are raw bytes. A handler can call `set_initial_metadata` before its first send, and `initial_metadata` reads what arrived.
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `Call_Options.max_message` | 4 MiB | Per uncompressed Protobuf message |
-| `Call_Options.max_wire_message` | 4 MiB | Per encoded envelope payload, checked before allocation |
-| `Call_Options.compression` | IDENTITY | Outgoing algorithm; GZIP permits per-message identity overrides |
-| `Call_Options.max_metadata` | 64 KiB | Each initial or terminal metadata block |
-| `Channel.max_active_calls` | 128 | Admission fails RESOURCE_EXHAUSTED at the limit |
-| `channel.transport.max_connections` | 8 | Bounded connection scope; must be positive |
-| `channel.transport.write_timeout` | 0 | Physical write budget, milliseconds |
-| `app.config.h2_window`, `h2_connection_window`, `h2_max_streams` | Http defaults | Inbound flow control and active server streams |
+`Call_Options.compression = .GZIP` compresses outgoing messages, and `Send_Options.{ compress = false }` skips it for one. A server set to gzip falls back to identity for a client that doesn't accept it.
 
-Connection admission counts connects in progress, and peer-ended connections until their writer and TLS teardown finish, a second call to a connecting origin sharing its attempt and another resource scope being rejected at the channel's limit. A call holds one partial message and a fixed input buffer, decoded messages move to you with no background queue, typed sending holds the encoded message and envelope for a moment, and HTTP/2 backpressure counts queued and writer-owned bytes, one frame or header block possibly crossing the threshold. What your application holds is outside these limits.
+## Limits
 
-Only identity and gzip compression are accepted, and reflection, health services, interceptors, automatic credentials, balancing, retries and hedging, transcoding and gRPC-Web are outside this API. The transport uses Io and Tls (IOCP sockets and the certificate store on Windows) and rejects wasm, where the framing, status and metadata codecs still work, and message-only Protobuf generation doesn't depend on Http or Tls with `GRPC` false. Windows runtime support is established by the Windows job that runs the Io, Tls, HTTP/2 and RPC tests and peers; source and cross-target type checks don't establish it.
+| Setting | Default |
+| --- | --- |
+| `Call_Options.max_message`, a decompressed message | 4 MiB |
+| `Call_Options.max_wire_message`, as encoded | 4 MiB |
+| `Call_Options.max_metadata` | 64 KiB |
+| `Channel.max_active_calls`, over which calls fail RESOURCE_EXHAUSTED | 128 |
+| `channel.transport.max_connections` | 8 |
+| `channel.transport.write_timeout` | none |
+
+Server flow control and stream limits are the [HTTP/2 settings](http2.md#limits) of the app.
+
+## Not supported
+
+There's no plaintext or HTTP/1.1 transport, redirect or automatic retry, and no compression other than gzip. Reflection, health checks, interceptors, automatic credentials, load balancing, hedging, transcoding and gRPC-Web aren't provided. The framing, status and metadata codecs work on wasm, but calls don't.

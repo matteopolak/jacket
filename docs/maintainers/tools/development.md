@@ -11,7 +11,7 @@ The `Justfile` names each command, and the logic is in `tools/dev/*.py`, which r
 | `just setup` | Checks the prerequisites and installs what can be installed without administrator rights |
 | `just build` | Builds the tools, `target/jaifmt`, the native libraries and the `Bindings_Generator` helpers (`--release true`, `--native false`) |
 | `just jaic <args>` | Builds `jaic` and runs it in the folder you are in |
-| `just cargo <args>` | Runs cargo with the build variables set, in a [build slot](../../../tools/dev/build_slot.py) |
+| `just cargo <args>` | Runs cargo with the build variables set, in a [build slot](#build-slot) |
 | `just fmt` | Formats Jai and Rust (`--check true`, `--lang jai\|rust`, `--staged true`, paths) |
 | `just lint` | `jailint -D warnings` and clippy (`--fix true`, `--lang jai\|rust`, paths) |
 | `just test` | The cargo tests, doctests and the tools' Python tests ([testing](testing.md)) |
@@ -23,6 +23,10 @@ The `Justfile` names each command, and the logic is in `tools/dev/*.py`, which r
 | `just vscode`, `just vscode-try` | Builds the VS Code extension; opens it in a throwaway profile (needs pnpm) |
 
 Scripts also run directly, from any folder: `python3 tools/<folder>/<script>.py` (`python` on Windows). To add a recipe, give it a comment and a `[group(...)]`, keep its body to one command and put the logic in Python.
+
+## Build slot
+
+Heavy cargo jobs share a machine-wide limit, so that several checkouts don't build at once. `tools/dev/cargo-slot <cargo arguments>` and `just cargo` wait for a free slot, print who holds it while waiting, and release it when the command exits. Give each job its own `CARGO_TARGET_DIR`.
 
 ## Build variables
 
@@ -112,6 +116,25 @@ Then search for `LLVM_SYS_`, `llvm@` and `llvm-[0-9]` for the rest.
 ## Fixing reported bugs
 
 A fix is done when a test fails without it and passes with it, on a system CI has. Explain every line of the reporter's output from the cause you name; a line that does not fit means the cause is wrong. Before adding an error that rejects code `jaic` used to accept, run the [upstream corpus](upstream-corpus.md) smoke tests.
+
+## VS Code extension
+
+From `editors/vscode/`:
+
+```sh
+corepack enable && pnpm install
+pnpm run build && pnpm run lint && pnpm test
+JAILSP=../../target/debug/jailsp JAIC=../../target/debug/jaic pnpm run test:e2e
+pnpm run package        # the .vsix
+```
+
+`just vscode-try` opens VS Code with a throwaway profile that uses the tools and standard library of this checkout. `pnpm run test:latency`, with `JAILSP` naming a release build, opens a generated project, types in it and reports how long hints, completion and diagnostics take to update. Don't run it beside a build.
+
+The `vscode` job of `release.yml` packages the extension, attaches it to the release and publishes it to both extension stores, skipping the stores when their tokens are missing.
+
+## Compile timings
+
+`jaic -timings_raw` prints where a compile went, one record a line: `jaic-timing` for phases, `jaic-codegen-input` and `jaic-codegen-stage` for code generation (`span` is wall time across parallel units, `summed` adds every unit's), `jaic-alloc` for Rust allocations, `jaic-stat` for counts of repeated front-end work and, for `direct` builds, `jaic-slow-function`. The `jaic-stat` counts are the same on every run, so they compare well across changes.
 
 ## Continuous integration
 

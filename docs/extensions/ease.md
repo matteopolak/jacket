@@ -39,4 +39,4 @@ A curve carries no state, so a `Tween` holds a plain procedure. To get one from 
 
 ## Credits
 
-The standard curves are Robert Penner's easing equations (MIT and 3-Clause BSD, Copyright (c) 2001 Robert Penner), with the license in `stdlib/Extensions/Ease/LICENSE-penner`. `cubic_bezier` and `steps` follow CSS Easing Functions, and `tests/css-easing.jai` translates cases from web-platform-tests (BSD 3-Clause, `tests/LICENSE-web-platform-tests`); see [Third-party material](../third-party.md).
+The standard curves are Robert Penner's easing equations (MIT and 3-Clause BSD, Copyright (c) 2001 Robert Penner), with the license in `stdlib/Extensions/Ease/LICENSE-penner`. `cubic_bezier` and `steps` follow CSS Easing Functions, and their test cases are translated from web-platform-tests (BSD 3-Clause), as listed in [Third-party material](../third-party.md).

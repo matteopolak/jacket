@@ -2,7 +2,7 @@
 
 How `jaic` starts a build, runs plugins, orders its messages, fills syntax nodes, reads quotes in notes, treats unknown `#compiler` procedures and debugs compile-time code.
 
-Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](../compile-time/messages.md), [Directives and notes](../compile-time/directives.md), [Compilation model and the default metaprogram](../compile-time/compilation-model.md), [Compile-time procedures](../compile-time/compile-time-procedures.md), [Code values](../macros/code-values.md) and [Plugins and test runners](../compile-time/plugins.md).
+Extends [The metaprogram](../compile-time/metaprogram.md), [Compiler messages](../compile-time/messages.md), [Directives and notes](../compile-time/directives.md), [Compile-time execution](../compile-time/compile-time-execution.md) and [Code values](../macros/code-values.md).
 
 ## No default metaprogram
 

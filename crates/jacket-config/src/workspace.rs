@@ -3,7 +3,7 @@
 //! A root `jacket.toml` lists its members (`[workspace] members = ["modules/*"]`). Loading a
 //! member's file lays the root's `[workspace.*]` tables under the member's own, key by key, so a
 //! member overrides what it sets and inherits the rest. Dependencies are the exception: a member
-//! opts in per entry with `name = { workspace = true }`. See `docs/tools/dependencies.md`.
+//! opts in per entry with `name = { workspace = true }`. See `docs/tools/workspaces.md`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

@@ -9,7 +9,7 @@
 //   string_insert   as insert, with string keys that live in one buffer
 //   string_hit      lookups of string keys in a shuffled order
 //
-// 666rayen999--hash_map is not measured: it does not give correct answers (see docs/extensions/hash-map.md).
+// 666rayen999--hash_map is not measured: it does not give correct answers.
 #import "Basic";
 #import "String";
 #import "Extensions/Testing";

@@ -2,7 +2,7 @@
 
 How `jaic` picks a code generator, and its command-line options.
 
-Extends [The build system](../modules/build-system.md) and [Compilation model and the default metaprogram](../compile-time/compilation-model.md).
+Extends [The build system](../modules/build-system.md) and [Compile-time execution](../compile-time/compile-time-execution.md).
 
 ## Code generators
 

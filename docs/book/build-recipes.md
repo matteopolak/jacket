@@ -62,8 +62,6 @@ With several programs, `jacket run` asks which one: `jacket run --bin server`.
 
 Data that the program reads at run time has to end up beside it. `copy_next_to_output` takes a file or a whole folder:
 
-Make a build program a `#run,host`. A plain `#run` describes the target, so in a cross build it has only what jaic can answer for the target ([which is not everything](other-targets.md)), and paths take the target's form.
-
 ```jai fragment program=../examples/build-recipes/assets/build.jai
     if !build_program(.["main.jai"], options) return;
 
@@ -204,7 +202,9 @@ Notarizing it with Apple is left to you.
 
 ## Another operating system
 
-Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. In a `#run,host`, `OS` is that machine's, so check `options.os_target` for the program's. `-os` on the build itself, which `jacket build --target web` and `android` pass, makes it describe that system instead.
+Setting `os_target` and `cpu_target` cross-compiles, while the build program itself keeps running on your machine. A build program that does more than that, such as reading files or running tools, is better written as a `#run,host`. A plain `#run` describes the target, so in a cross build it can use only what your machine can [answer for that target](other-targets.md#compile-time-code-in-a-cross-build), and paths take the target's form. In a `#run,host`, `OS` is your machine's, so the program's system is the one in `options.os_target`.
+
+Passing `-os` to the build itself changes this, because the build program then describes the named system too. `jacket build --target web` and `jacket build --target android` pass it, and [Android apps](../extensions/android-app.md) covers the second.
 
 The options name the program's target:
 

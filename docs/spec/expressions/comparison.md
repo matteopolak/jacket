@@ -1,12 +1,12 @@
 # Comparison and assignment
 
-Comparison, equality and assignment operators.
+Comparison operators produce booleans, and assignment operators copy a value into a variable.
 
 ## Assignment
 
 ### Statement form
 
-`:=` declares a variable with a value, and `=` assigns to an existing one. An assignment does not return a value. `=` is accepted only at statement level, so the compiler rejects the chained assignment below.[1][2][3] An assignment that a `#code` holds runs where it is inserted as a statement.
+`:=` declares a variable with a value, and `=` assigns to an existing one. An assignment does not return a value: `=` is accepted only at statement level, so the compiler rejects a chained assignment like this one.[1][2][3] An assignment that a `#code` holds runs where it is inserted as a statement.
 
 ```jai
 d[dp + 55] = d[dp + 41] = -t04;
@@ -14,17 +14,17 @@ d[dp + 55] = d[dp + 41] = -t04;
 
 ### Meaning of assignment
 
-An assignment copies memory from the source to the destination. Assigning a pointer to a struct to a destination of that struct type copies the struct it points to.[4] An overload of a compound assignment such as `operator +=` receives a pointer to the value it sets.[5][6]
+An assignment copies memory from the source to the destination, so assigning a pointer to a struct to a destination of that struct type copies the struct it points to.[4] An overload of a compound assignment such as `operator +=` receives a pointer to the value it sets.[5][6]
 
 ### Comma-separated assignment
 
 Existing variables can be listed in a comma-separated assignment with no colon and no type. The form is only syntax and creates no tuple or other run-time value. One declaration may bind two variables to the two results of a single call.[7][8][9]
 
-When the right-hand side is a single value, every listed variable receives it. A compound operator applies to each listed variable. Every right-hand value is read before any variable is written, so `x, y = y, x` swaps two variables.[10][11][12][13]
+When the right-hand side is a single value, every listed variable receives it, and a compound operator applies to each listed variable. Every right-hand value is read before any variable is written, so `x, y = y, x` swaps two variables.[10][11][12][13]
 
 ### Compound assignment operators
 
-Each compound assignment operator is the compound form of a binary operator. The result is stored back into the left operand.[14][15][16]
+Each compound assignment operator is the compound form of a binary operator, and it stores the result back into the left operand.[14][15][16]
 
 - `+=` adds its right operand to the left operand and stores the sum there.[17]
 - `-=` subtracts the right operand from the variable, so `x -= 1` turns 5 into 4.[14]
@@ -43,7 +43,7 @@ Each compound assignment operator is the compound form of a binary operator. The
 
 Comparison operators produce a boolean result. The `==` operator yields true if its two operands are equal, and `!=` yields true if they differ.[24][25]
 
-A comparison between values of unlike types is reported as a type mismatch error. Number types form the exception, so an integer may be compared with a float. The integer 1 and the float 1.0 compare equal, as the following shows.[26][27]
+A comparison between values of unlike types is reported as a type mismatch error. Number types form the exception, so an integer may be compared with a float, and the integer 1 and the float 1.0 compare equal.[26][27]
 
 ```jai
 print("Are 1 and 1.0 equal? %\n", 1 == 1.0); // => Are 1 and 1.0 equal? true
@@ -51,21 +51,25 @@ print("Are 1 and 1.0 equal? %\n", 1 == 1.0); // => Are 1 and 1.0 equal? true
 
 ### Ordering
 
-The `<` operator gives true when its left operand is below its right operand, and `>` gives true when the left operand is above the right. Equal operands satisfy neither operator. The `<=` operator gives true when the left operand is below the right one or equal to it. The `>=` operator holds when the left operand is not less than the right one.[28][29][30]
+The `<` operator gives true when its left operand is below its right operand, and `>` gives true when the left operand is above the right, so equal operands satisfy neither. The `<=` operator gives true when the left operand is below the right one or equal to it, and `>=` holds when the left operand is not less than the right one.[28][29][30]
 
-Comparisons are evaluated before the `&&` that joins them. With M equal to 5, the condition `i >= 0 && i < M && j >= 0 && j < M` holds for i = 0 with j = 2, and fails for i = -1 with j = 2 or for i = 5 with j = 0.[30]
+Comparisons are evaluated before the `&&` that joins them. With `M` equal to 5, the condition `i >= 0 && i < M && j >= 0 && j < M` holds for `i = 0` with `j = 2`, and fails for `i = -1` with `j = 2` or for `i = 5` with `j = 0`.[30]
 
 ### Strings and arrays
 
-The `==` and `!=` operators apply to strings. Two strings are equal when they have the same length and the same bytes. The compiler rejects an `==` comparison between arrays.[31][32][33]
+The `==` and `!=` operators apply to strings, and two strings are equal when they have the same length and the same bytes. The compiler rejects an `==` comparison between arrays.[31][32][33]
+
+### Structs
+
+`==` is not generated for structs, so comparing two structs needs an `operator ==`, and arrays cannot be compared with `==` either.[34][35]
 
 ### Types
 
-Two `Type` values, such as two struct types, are equal exactly when they are the same type.[34]
+Two `Type` values, such as two struct types, are equal exactly when they are the same type.[36]
 
 ## Errors
 
-Assigning to a constant, or to anything else that is not a variable, is an error.[35][36]
+Assigning to a constant, or to anything else that is not a variable, is an error.[37][38]
 
 [1]: @jblow-2023-05-15-treemap-viewer-part-3 1:50:47
 [2]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 3:20:52
@@ -100,6 +104,8 @@ Assigning to a constant, or to anything else that is not a variable, is an error
 [31]: @jblow-stream-2021-03-25-re-gains-day 1:10:18
 [32]: @jblow-stream-2021-03-25-re-gains-day 2:57:04
 [33]: @reddit-2025-05-19-why-dont-jai-users-share-their-mt38wxd
-[34]: @jblow-stream-2020-06-22-game-programming-animation-related-stuff-7 1:47:08
-[35]: @valigo-2026-05-19-world-not-ready-jai 0:02:49
-[36]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays 0:12:48
+[34]: @jblow-2023-05-15-treemap-viewer-part-5 0:01:25
+[35]: @jblow-stream-2021-11-13-late-night-compiler-fixprovements 2:07:57
+[36]: @jblow-stream-2020-06-22-game-programming-animation-related-stuff-7 1:47:08
+[37]: @valigo-2026-05-19-world-not-ready-jai 0:02:49
+[38]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays 0:12:48

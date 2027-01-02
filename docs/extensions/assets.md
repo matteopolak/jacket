@@ -33,4 +33,6 @@ The bytes come from `context.allocator`. Only relative paths are accepted, with 
 
 ## In the browser
 
-The page configures it with `createEngine(bytes, { assets: { base, limit } })`, and the module then calls the host procedure `jai_asset_fetch`, which suspends the program while the page fetches the file and so needs JSPI. `engine.mjs` resolves the path under `assets.base`, refusing results outside it, fetches with `credentials: "same-origin"` and `redirect: "follow"`, so a host that authenticates by cookie or redirects (GitHub Codespaces port forwarding) still works, refuses a response whose final URL is on another origin or outside the base, and caps the size at `assets.limit`, 16 MiB by default. Playground bundles list an example's `assets/` folder in the `"assets"` key of its `<name>.json` index.
+A page turns assets on with `createEngine(bytes, { assets: { base, limit } })`. `load_asset` then suspends the program while the page fetches the file, so the browser needs JSPI. The path is resolved under `assets.base`, and a file larger than `assets.limit` (16 MiB by default) is refused.
+
+The request is made with `credentials: "same-origin"` and follows redirects, so a server that authenticates by cookie or redirects, such as GitHub Codespaces port forwarding, still works. A response that ends up on another origin, or outside the base, is refused.

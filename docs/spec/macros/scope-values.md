@@ -1,6 +1,6 @@
 # Scope values and #scope_* directives
 
-The `Scope` type, `#scope_caller`, `#scope_bind`, `#scope_make`, `#insert,scope` and member lookup on a scope value.
+A `Scope` is a value that stands for a code scope, so that a macro can look names up in it or insert code into it.
 
 ## Scope values
 
@@ -9,10 +9,6 @@ Code scopes are first-class values of the built-in type `Scope`, alongside `Code
 ## Scope directives
 
 `#scope_ident(x)` yields a `Scope` for the scope in which the identifier `x` is declared, and that value can be given to `defer,scope(...)` to defer a statement into that scope. `#scope_make(parent)` creates a new `Scope` value whose parent is `parent`. `#scope_parent(body)` yields the scope in which a `Code` value was written. `#scope_bind(scope)(a, b)` makes the named local variables visible in `scope`.[5][6]
-
-## Scope directives in code nodes
-
-A metaprogram reads `#scope_bind(scope)(a, b)` as a `Code_Directive_Bind_Scope` node (`scope_argument` and `idents`), and `#scope_current`, `#scope_caller`, `#scope_ident(x)`, `#scope_parent(x)` and `#scope_make(parent)` as `Code_Directive_Get_Scope` nodes (`get_scope_type` and `argument`). `#scope_file`, `#scope_export` and `#scope_module` are `Code_Directive_Set_Scope` nodes, also named `Code_Directive_Scope`. Code built from these nodes compiles back to the same directives.
 
 ## Caller scope
 
@@ -24,7 +20,7 @@ A `Scope` value can be given as an argument to another macro whose parameter has
 
 ## Inserting code
 
-`#insert,scope(S) body;` inserts the `Code` value `body` so that its identifiers resolve in the scope `S`. The `(remove=...)` argument list follows the scope argument. In a `for_expansion`, the loop body is run with `#insert,scope(body_scope) body;`, which follows `#scope_bind(iterators)(it, it_index);`, where `body_scope` is the scope of the loop body. A `Code` parameter can also serve as the target scope: `#insert,scope(filter_code) #code ...` inserts the following code block into the scope from which the `filter_code` argument came.[5][6][10]
+`#insert,scope(S) body;` inserts the `Code` value `body` so that its identifiers resolve in the scope `S`, and the `(remove=...)` argument list follows the scope argument. In a `for_expansion`, the loop body is run with `#insert,scope(body_scope) body;`, which follows `#scope_bind(iterators)(it, it_index);`, where `body_scope` is the scope of the loop body. A `Code` parameter can also serve as the target scope: `#insert,scope(filter_code) #code ...` inserts the following code block into the scope from which the `filter_code` argument came.[5][6][10]
 
 ## Lookups through a scope
 
@@ -43,6 +39,10 @@ Code inserted with `#insert,scope(S)` sees `S` and its enclosing scopes, never t
 An insertion into a scope ends like a block: a `defer` in the inserted code runs when that insertion ends, once per insertion, and names that a braced `#code` declares are not visible afterwards. A `Code` without braces that declares a name declares it in the scope it is inserted into, so inserting it twice into one scope, or inserting it where the name is already declared, is an error that points at the second insertion.
 
 An error in text produced by `#insert` on a string is reported against `<#insert at file>`, with a note at the `#insert` that produced it. Two inserted strings that declare the same name in one scope are an error in the second, and a procedure name may repeat only when the parameter types differ.
+
+## Scope directives in code nodes
+
+A metaprogram reads `#scope_bind(scope)(a, b)` as a `Code_Directive_Bind_Scope` node (`scope_argument` and `idents`), and `#scope_current`, `#scope_caller`, `#scope_ident(x)`, `#scope_parent(x)` and `#scope_make(parent)` as `Code_Directive_Get_Scope` nodes (`get_scope_type` and `argument`). `#scope_file`, `#scope_export` and `#scope_module` are `Code_Directive_Set_Scope` nodes, also named `Code_Directive_Scope`. Code built from these nodes compiles back to the same directives.
 
 [1]: @x-2026-12-04-2128815100828217607
 [2]: @corpus-commits-2026-12-04-update-jai-syntax-highlighting-version-version-focus-editor

@@ -13,6 +13,9 @@
 //!
 //! The modules of `crates/jaic/src/sema` cover module loading, declarations, calls and polymorphism, macros, and the end-of-compile checks.
 //!
+//! Bodies are checked on one thread. Checking them in parallel was measured and not adopted, since the
+//! expected gain was 1.1x to 1.3x on type checking; the module cache is the lever for compile time.
+//!
 //! ## Checker structure
 //!
 //! ### Compiler state
@@ -377,7 +380,7 @@ pub fn compiler_host() -> (TargetOs, TargetCpu) {
 
 /// `Build_Options.dead_code_elimination`: which declarations that nothing the program reaches
 /// still get type-checked. Only checking changes; compiled output keeps just what is reachable.
-/// See `docs/spec/compile-time/compilation-model.md`.
+/// See `docs/spec/compile-time/compile-time-execution.md`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum DeadCode {
     /// `.NONE` (`-no_dce`): every declaration and every non-polymorphic body, modules included.

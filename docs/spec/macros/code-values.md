@@ -1,6 +1,6 @@
 # Code values and #code
 
-`#code` values, code parameters, `code_of` and inserting code into a macro.
+A `Code` value holds a piece of program as a syntax tree, which compile-time code can pass around and insert.
 
 ## Code values
 
@@ -8,13 +8,11 @@ Applying `#code` to source text produces a value of type `Code`, which holds a s
 
 ## Code directive
 
-A braced block after `#code` is code with its own scope, in which local variables may appear.[5][6]
+`#code` turns an expression into data where the compiler would otherwise evaluate it, for example to pass it into a macro.[5][6] A braced block after `#code` is code with its own scope, in which local variables may appear.[7][8]
 
 ```jai
 #code { ... }
 ```
-
-`#code` turns an expression into data where the compiler would otherwise evaluate it, for example to pass it into a macro.[7][8]
 
 ## Typechecking
 
@@ -30,7 +28,7 @@ Each constant of type `Code` exposes a `type` member, which gives the type of th
 
 ### Arguments
 
-A macro or a procedure that runs at compile time can take code as data. The `#code` prefix passes an expression as an argument, so the callee receives the code.[11][12]
+A macro or a procedure that runs at compile time can take code as data, and the `#code` prefix passes an expression as an argument, so the callee receives the code.[11][12]
 
 ```jai
 status1 := h(#code f(3+4+5));
@@ -42,7 +40,7 @@ An implicitly generated `Code` argument takes its enclosing scopes from the plac
 
 ## Compile-time access
 
-After parsing and type checking, the compiler makes code visible to the program, which may inspect or alter it during compilation. Code counts as known at compile time once the compiler knows what it is, even when the result of running it is not known. `code_of` returns the code that matches its argument, with constants substituted.[16][17][18][19]
+`code_of` returns the code that matches its argument, with constants substituted. After parsing and type checking, the compiler makes code visible to the program, which may inspect or alter it during compilation, and code counts as known at compile time once the compiler knows what it is, even when the result of running it is not known.[16][17][18][19]
 
 ## Insertion
 
@@ -52,7 +50,7 @@ Code supplied by `#code` enters the program at an early compilation stage, ahead
 
 ### Representation
 
-Code to be inserted may be a `Code` value, syntax tree nodes from the `Compiler` module, or a string. A string is lexed, parsed and type checked during compilation before it is inserted.[22][23][24]
+Code to be inserted may be a `Code` value, syntax tree nodes from the `Compiler` module, or a string, which is lexed, parsed and type checked during compilation before it is inserted.[22][23][24]
 
 ### Source locations
 
@@ -78,10 +76,10 @@ Generated code is parsed and type checked before insertion, and problems in it a
 [2]: @jblow-stream-2019-10-01-compiler-demo-macros-iteration 0:51:58
 [3]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 2:33:04
 [4]: @reddit-2023-02-10-transcript-december-2022-qa-10yion6-l1 289
-[5]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 2:28:10
-[6]: @jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso 3:13:52
-[7]: @valigo-2025-10-28-even-amazon-cant-lay-me-off 2:11:30
-[8]: @jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs 2:02:26
+[5]: @valigo-2025-10-28-even-amazon-cant-lay-me-off 2:11:30
+[6]: @jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs 2:02:26
+[7]: @valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai 2:28:10
+[8]: @jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso 3:13:52
 [9]: @jblow-stream-2022-03-12-ui-situation 2:30:02
 [10]: @jblow-stream-2022-03-10-twitch-partner-swag-unboxing 1:27:31
 [11]: @valigo-2026-05-19-world-not-ready-jai 0:10:36

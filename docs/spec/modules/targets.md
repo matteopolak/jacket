@@ -1,6 +1,8 @@
 # Targets and platforms
 
-Targets, cross-compilation and platform selection.
+A target is the operating system and processor a program is compiled for, which can differ from the machine that compiles it.
+
+[The build system](build-system.md) sets the target in a workspace's options.
 
 ## Compile targets
 

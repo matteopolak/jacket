@@ -132,59 +132,44 @@ The first command needs `clang` and `llvm-ar` from LLVM besides libclang, and th
 
 ## Notes on some of them
 
-GLFW is built with CMake on Linux, with both its X11 and Wayland backends; a program picks one when it starts. Building it needs `pkg-config`, `wayland-scanner` and the development files of X11 and Wayland (on Debian and Ubuntu: `libwayland-dev`, `libxkbcommon-dev`, `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libxext-dev`). The module declares `glfw3native.h`'s window and display handles. It leaves out the three functions `glfw3.h` declares only beside the Vulkan headers, and the OpenGL context handles.
+Building on Linux needs development packages (Debian and Ubuntu names):
 
-Building raylib on Linux needs the X11 and OpenGL development files (on Debian and Ubuntu: `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libgl1-mesa-dev`).
+| Library | Packages |
+| --- | --- |
+| `glfw` | `pkg-config`, `wayland-scanner`, `libwayland-dev`, `libxkbcommon-dev`, `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev`, `libxext-dev` |
+| `raylib` | `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev`, `libgl1-mesa-dev` |
+| `sokol` | `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev`, `libasound2-dev` |
+| `gamenetworkingsockets` | `libssl-dev`, also needed by programs that use it |
+| `sdl3`, `sdl2` | those of [SDL's list](https://wiki.libsdl.org/SDL3/README-linux); SDL supports only what is installed when it is built |
 
-SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again. SDL2 is the same, with `sdl2` for the folder.
+To add a window or audio system to SDL later, delete `jacket/recipes/builds/sdl3` (or `sdl2`) in your cache folder and sync again.
 
-SDL3_image's module reads PNG and JPEG with the decoders in its source and WebP with libwebp, beside the formats SDL_image handles itself. AVIF, JPEG XL and TIFF need other libraries, which the recipe does not build, so loading them fails with an error. It uses the `SDL3` module's types.
+What some modules leave out or need:
 
-SDL3_ttf's module draws text with the `freetype` recipe and shapes it with the `harfbuzz` recipe. Color emoji that a font stores as SVG are drawn by plutosvg, which the library includes.
+- **Assimp** is the C API. Material keys that are macros of three values, such as `AI_MATKEY_COLOR_DIFFUSE`, are not bound, so pass the three (`"$clr.diffuse", 0, 0`). The importers Assimp turns off by default (M3D, USD, VRML) are off.
+- **Box2D** on WebAssembly runs on one thread with scalar math, `b2Profile` times are zero, its log goes nowhere until you call `b2SetLogCallback`, and the three functions that open files are left out.
+- **Jolt** is [joltc](https://github.com/amerkoleci/joltc), a C interface. Call `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes` first.
+- **Ozz** is a small C interface that comes with the recipe. It loads `.ozz` files, samples and blends them and gives model-space matrices; inverse kinematics, tracks, skinning and asset building are not covered.
+- **GLFW** leaves out the OpenGL context handles and the three functions declared only beside the Vulkan headers.
+- **SDL3_image** reads PNG, JPEG, WebP and SDL_image's own formats; AVIF, JPEG XL and TIFF fail with an error. **SDL3_mixer** reads WAV, AIFF, VOC, AU, FLAC, MP3, Ogg Vorbis, Opus, WavPack, MIDI (which needs TiMidity instrument files) and tracker modules, but no game console formats.
+- **HarfBuzz** includes `hb-ft.h` and so builds with FreeType; `Extensions/Bindings/HarfBuzz/Core` leaves it out.
+- **Lua** has the C API's macros as procedures, except a few such as `lua_register` and `luaL_newlib`.
+- **KTX** has no ETC software decoder, whose licence is not open source, so an upload to a GPU without ETC fails. Free memory it returns with the C library's `free` (`HeapFree` on Windows).
+- **Basis Universal** is the project's C API: `bu_` compresses, `bt_` transcodes, and the data they read must come from `bu_alloc` or `bt_alloc`.
+- **OpenXR** binds the loader's API and its Vulkan structures. You still need a runtime and a headset to run.
+- **RenderDoc** is types only: load `RENDERDOC_GetAPI` from the RenderDoc the program runs under.
+- **Tracy** has profiling on, so a program that imports it listens on the network and broadcasts itself; set `TRACY_ONLY_LOCALHOST=1` to stay on localhost. The `TracyCZone` macros are not bound.
+- **Recast** is the C++ API of Recast and Detour, without `dtQueryFilter.passFilter` and `getCost`.
+- **gamenetworkingsockets** is the open-source library only, without Steam's relay network, and not on macOS.
+- **steam-audio** is the core C interface, without Intel's and AMD's ray tracers or the FMOD, Wwise, Unity and Unreal plugins.
+- **Stb** and **Sokol** have no releases, so their versions are commits. Sokol draws with OpenGL, Direct3D 11 or Metal on desktop systems only, and you call `sapp_run` from your `main`.
 
-HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe. `Extensions/Bindings/HarfBuzz/Core`, which the standard library's `harfbuzz` module is, leaves `hb-ft.h` out and needs no FreeType.
+## Libraries already in the install
 
-SDL3_mixer's module decodes WAV, AIFF, VOC, AU, FLAC, MP3, Ogg Vorbis, Opus, WavPack, MIDI and MOD, S3M, XM and IT modules. MIDI needs TiMidity instrument files, which the library does not include. Game console formats need libgme, which is under the LGPL, so loading them fails.
+Some standard library modules use C libraries most systems lack, so releases carry them built, and a program that imports such a module needs nothing installed: stb (images and Vorbis), pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS (for `Extensions/Tls`), xxHash, mimalloc and rpmalloc. Their licences are in `licenses/`. System libraries such as libcurl, Vulkan, OpenGL, Metal, X11 and SDL2 on most platforms come from your system, and wgpu-native is [downloaded](../extensions/webgpu.md).
 
-Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
-
-OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.
-
-RenderDoc's module is the types of its application API, with no library to build: a program loads `RENDERDOC_GetAPI` from the RenderDoc it runs under. The C++ helpers that build annotation values are left out.
-
-Tracy's module is its C API with profiling on. A program that imports it listens on the network for a profiler and broadcasts that it is there; with `TRACY_ONLY_LOCALHOST=1` in its environment it listens on localhost only. TracyC.h's `TracyCZone` macros are not bound, so a zone's record is a global, which Tracy keeps a pointer to:
-
-```jai fragment
-update_zone := ___tracy_source_location_data.{function = "update", file = "main.jai", line = 1};
-
-update :: () {
-    zone := ___tracy_emit_zone_begin(*update_zone, 1);
-    defer ___tracy_emit_zone_end(zone);
-}
-```
-
-Box2D runs on one thread on WebAssembly: a world has one worker whatever `workerCount` asks for, and the solver uses scalar math, not SIMD. The times in `b2Profile` are zero. Box2D's log goes nowhere until the program calls `b2SetLogCallback`. The three functions that open files, `b2Recording_SaveToFile`, `b2CreateRecordingFromFile` and `b2World_DumpMemoryStats`, are left out; a recording can still be made and replayed in memory.
-
-KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compression, and the OpenGL and Vulkan uploads. Its ETC software decoder is left out, because its licence is not open source, so an upload to a GPU without ETC fails. Memory the library returns, as `ktxTexture_WriteToMemory` does, is freed with the C library's `free`; on Windows with `HeapFree` on the process heap.
-
-Basis Universal's module is the C API the project ships over its C++ encoder and transcoder: `bu_` compresses and `bt_` transcodes. Its addresses are `u64`, and the data it reads is in memory from `bu_alloc` or `bt_alloc`.
-
-Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion, HexWave, a font of quads and herringbone Wang tiles. stb publishes no releases, so its versions are commits.
-
-Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS, and plays audio through ALSA on Linux. Building it there needs the X11, OpenGL and ALSA development files (on Debian and Ubuntu: `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev` and `libasound2-dev`). The program calls `sapp_run` from its own `main`. sokol publishes no releases, so its versions are commits. Android, iOS and the web are not built.
-
-Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
-
-Assimp's module is its C API, and it is built with CMake. A material key that the headers give as a macro of three values, such as `AI_MATKEY_COLOR_DIFFUSE`, is not bound: pass the three, here `"$clr.diffuse", 0, 0`, as `material.h` gives them. The importers that Assimp leaves off by default (M3D, USD, VRML) are off.
-
-Jolt's module is [joltc](https://github.com/amerkoleci/joltc), a C interface to it, not Jolt's C++ classes. A program calls `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes` first. It is built for SSE2 and NEON, without the GPU compute backends, and its module names no version.
-
-ozz-animation's module, `Ozz`, is a small C interface that comes with the recipe, since ozz's own is C++ templates and SIMD types. It loads the `.ozz` files that ozz's tools write, samples and blends them, and gives each joint's model-space matrix. Inverse kinematics, tracks, skinning and building assets are not covered.
-
-gamenetworkingsockets is Valve's library for sending messages over UDP. It encrypts with Windows' own cryptography there and with OpenSSL on Linux, which building the library or a program that uses it needs (`libssl-dev` on Debian and Ubuntu). Only the open-source library is bound: Steam's relay network and dedicated-server functions are not in it. macOS is not covered, since it has no OpenSSL of its own.
-
-steam-audio is Steam Audio's core with its C interface, `phonon.h`. It is built with PFFFT for its transforms. Intel's IPP and Embree, and AMD's Radeon Rays and TrueAudio Next, are left out, since they come as binaries under their own terms. So ray tracing runs on Steam Audio's own tracer or on yours, on the CPU. The FMOD, Wwise, Unity and Unreal plugins are not included.
+They are loaded and linked from the install's `native-libs/<os>-<arch>/` folder. Set `JAIC_NATIVE_LIBS` to use another folder, which must exist.
 
 ## A library that isn't here
 
-You can write a recipe for it. [Library recipes](recipes.md#the-file) describes the file, and `JACKET_RECIPES` names a folder of your own recipes, which `jacket dep` then treats like the ones above. For a library you already have built, [generate bindings from its headers](native-libraries.md#bindings-of-your-own). If you'd like one to come with Jacket, [open an issue](https://github.com/matteopolak/jacket/issues/new/choose).
+You can write a recipe for it. [Library recipes](recipes.md#the-file) describes the file, and `JACKET_RECIPES` names a folder of your own recipes, which `jacket dep` then treats like the ones above. For a library you already have built, write a module from its headers with `Bindings_Generator`, which reads C, C++ and Objective-C and keeps the [comments](doc-comments.md#header-comments-in-generated-bindings). If you'd like one to come with Jacket, [open an issue](https://github.com/matteopolak/jacket/issues/new/choose).

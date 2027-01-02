@@ -1,5 +1,13 @@
 //! The rules. Each lives in its own module, documented with why it exists; [`RULES`] lists
 //! them with their default levels.
+//!
+//! A new rule is a file here with module docs (what `--explain` prints) and an `INFO` entry, a line
+//! in the `rules!` list, and good and bad programs in `tests/lint/<rule>/`. A rule that reads the file
+//! as a whole (tokens, comments, text) is a function. One that looks at code implements `walk::Rule`,
+//! names the node kinds it wants in `ON`, and says through `Code` which bodies it may see, from
+//! everything written to only what was checked to the end; `walk.rs` alone acts on that, and all such
+//! rules share one walk per file. A question about every path from a point implements `paths::Follow`
+//! instead of recursing over statements. Files a tool generated skip the style and pedantic rules.
 use jaic::ast::walk::Node;
 use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::ide::Found;

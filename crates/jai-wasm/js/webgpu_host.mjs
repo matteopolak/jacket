@@ -1,6 +1,11 @@
 // The browser side of stdlib/Extensions/WebGPU: host functions for engine.mjs that run a Jai program's
 // wgpu* calls on the page's WebGPU (navigator.gpu), plus its canvas and input.
 //
+// The program runs in the interpreter inside the wasm module, in a worker that owns an
+// OffscreenCanvas, and a foreign procedure the sandbox lacks is offered to this host by name. A
+// promise suspends the module through JSPI until it settles. JavaScript cannot call Jai, so
+// callbacks are queued and dispatched by wgpuInstanceProcessEvents and WaitAny.
+//
 // Most calls need no code here: webgpu_bindings.generated.mjs (tools/bindings/webgpu_gen.py, from
 // webgpu.yml) describes every function's arguments and every struct's layout, and `call` below
 // reads them from the module's memory into the dictionaries the JS API takes, calls the method of

@@ -1,6 +1,6 @@
 # Constructors and destructors
 
-Structs have no constructors or destructors, and this is what takes their place.
+Structs have no constructors or destructors, so default values, ordinary procedures and `defer` take their place.
 
 ## Initialization
 
@@ -21,7 +21,7 @@ init :: (b: *Buffer) {
 
 The language has no destructors either: a `#destructor` does not compile, and nothing runs on its own when a variable goes out of scope. Release resources with a procedure, usually in a [`defer`](../statements/defer.md). `new` and `delete` are not keywords; `New` and `free` are ordinary procedures.
 
-## Earlier design
+## Constructors in early talks
 
 Early talks showed constructors and destructors: procedures declared by the user, kept apart from the initializers that the compiler generates, with a destructor running at the end of its object's scope.[1][2][3][4] They are not part of the language.
 

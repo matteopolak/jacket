@@ -62,7 +62,7 @@ brace-style = "same_line"   # or "preserve"
 ignore = ["generated/**"]
 ```
 
-A few more options add blank lines in specific places (between `case`s, before a `return`, ...). They are all off by default. The [full reference](../docs/tools/jaifmt.md#settings) lists them. An unknown key is an error, so a typo can't go unnoticed.
+A few more options add blank lines in specific places (between `case`s, before a `return`, ...). They are all off by default. [jaifmt](../docs/tools/jaifmt.md#settings) lists them. An unknown key is an error, so a typo can't go unnoticed.
 
 ## Building from source
 
@@ -77,4 +77,4 @@ The formatting itself lives in the `Extensions/Jai_Format` module, which works o
 
 ## More
 
-- [jaifmt reference](../docs/tools/jaifmt.md): every rule, the module API, the browser build, and how to change a rule
+- [jaifmt](../docs/tools/jaifmt.md) and the [format rules](../docs/tools/jaifmt-rules.md): running it, its settings and every rule

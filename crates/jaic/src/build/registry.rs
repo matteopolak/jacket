@@ -488,7 +488,7 @@ impl Workspaces {
 /// The source jaic compiles before the main file of a build without `+Plugin`: it writes the
 /// build's settings into the main file's workspace with `write_build_settings`
 /// (`internal/build-settings`), before the program's own compile-time code runs
-/// (`docs/tools/build-profiles.md#where-the-settings-go`).
+/// (`docs/tools/build-profiles.md#settings-and-workspaces`).
 pub const SETTINGS_PRELUDE: &str = "#scope_file
 __jaic_compiler :: #import \"Compiler\";
 __jaic_settings :: #import \"internal/build-settings\";

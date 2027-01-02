@@ -644,7 +644,7 @@
           "type": "integer",
           "minimum": 0,
           "default": 1000000,
-          "markdownDescription": "Show what a compile-time evaluation costs above it when it ran at least this many steps. `Jai: Show Compile-Time Costs` lists them all."
+          "markdownDescription": "Show what a compile-time evaluation costs above it when it ran at least this many steps."
         },
         "jacket.run.arguments": {
           "type": "array",

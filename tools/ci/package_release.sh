@@ -15,8 +15,7 @@ esac
 dir="jacket-$NAME"
 mkdir -p "$dir"
 out="target/pgo/dist"
-# Symbol tables are about a tenth of the macOS binary (docs/maintainers/tools/releases.md,
-# "Binary size"). Stripped after PGO and BOLT, which need them. macOS: local symbols
+# Symbol tables are about a tenth of the macOS binary. Stripped after PGO and BOLT, which need them. macOS: local symbols
 # only, then the ad-hoc signature arm64 requires is made again. Windows: the
 # symbols are in the .pdb, which the archive does not ship.
 case "$RUNNER_OS" in

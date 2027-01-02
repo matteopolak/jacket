@@ -1,6 +1,11 @@
 # Targets and native builds
 
-jacket builds for the machine it runs on unless you ask for something else, with `-os` and `-cpu`, a `-target` triple, or `jacket build --target NAME`.
+jacket builds for the machine it runs on unless you ask for something else, with `-os` and `-cpu`, a `-target` triple, or `jacket build --target NAME`:
+
+```sh
+jacket build main.jai -os windows
+jacket build --target web main.jai
+```
 
 | Target | Pages |
 | --- | --- |
@@ -9,6 +14,7 @@ jacket builds for the machine it runs on unless you ask for something else, with
 | Android on arm64 and x86-64 | [Android](android.md) |
 | iPhone, iPad and the iOS simulator | [iOS](ios.md) |
 | WebAssembly: WASI, wasm64 and wasm32 | [WebAssembly](wasm-target.md) |
+| Web pages, with `--target web` or `web64` | [Web builds](wasm-target.md#web-builds) |
 | 32-bit x86 and ARM Linux, s390x and PowerPC64 Linux (experimental) | [Other targets](../book/other-targets.md) |
 | Boards with no operating system: Cortex-M, AArch64, 8-bit AVR (experimental) | [Embedded](embedded.md) |
 | The browser, running programs in the interpreter | [The playground](../tools/playground.md) |
@@ -33,7 +39,7 @@ The install command is the one for the package manager of the machine; without o
 
 ## Code generators
 
-LLVM writes optimized builds, and any build you ask it for with `-backend llvm`. Unoptimized builds come from `direct`, jacket's own code generator, which is quicker and hands over to LLVM [what it can't write](../tools/build-profiles.md#what-direct-leaves-to-llvm). A build that names it with `-backend direct` and that it can't write fails instead of being handed over. Both carry debug information and keep frame pointers.
+LLVM writes optimized builds, and any build you ask it for with `-backend llvm`. Unoptimized builds come from `direct`, jacket's own code generator, which is quicker and hands over to LLVM [what it can't write](../maintainers/compiler/direct-backend.md#what-direct-leaves-to-llvm). A build that names it with `-backend direct` and that it can't write fails instead of being handed over. Both carry debug information and keep frame pointers.
 
 ## Finding bugs in a native program
 

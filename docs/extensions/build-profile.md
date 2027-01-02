@@ -41,7 +41,9 @@ out/assets/tiles.png
 | `strip = true` | `strip_symbols(options)`, after `debug_info` |
 | `output_path`, `intermediate_path` | the same, when the settings name them |
 
-Fields you set after the call win, and compile-time code keeps every runtime check ([why](../tools/build-profiles.md#runtime-checks-at-compile-time)). The settings are the ones jaic holds, never the calling workspace's options, and since the backend and `jaic_flags` hold for the whole build, `Build_Options.backend` isn't touched. How a workspace receives settings, and the `unapplied-build-profile` warning for one that doesn't, is in [build profiles](../tools/build-profiles.md#where-the-settings-go). `jacket new` writes a `build.jai` that calls `apply_build_profile`.
+Fields you set after the call win. Compile-time code keeps every runtime check ([why](../tools/build-profiles.md#runtime-checks-at-compile-time)).
+
+The settings come from the build's command line and profile, not from the options of the workspace that calls. The backend and `jaic_flags` apply to the whole build, so `Build_Options.backend` isn't touched. [Build profiles](../tools/build-profiles.md#settings-and-workspaces) explains how a workspace receives settings, and the `unapplied-build-profile` warning you get when one doesn't. The `build.jai` that `jacket new` writes already calls `apply_build_profile`.
 
 ## Procedures
 
@@ -55,5 +57,3 @@ Fields you set after the call win, and compile-time code keeps every runtime che
 | `copy_next_to_output(options, source, into = "")` | copies a file or folder into the output folder, creating folders, and reports an error and returns false on failure |
 | `build_program(files, options, hooks = .{})` | creates a workspace, sets `options`, adds `files` and calls `wait_for_build` |
 | `wait_for_build(w, hooks = .{})` | passes the workspace's import, typechecked, phase and complete messages to `Build_Hooks`, ends the interception and returns whether it built |
-
-The module needs `Compiler`, jaic's `-build_settings` and `jacket-config`.

@@ -10,13 +10,15 @@ Diagnostics are the compiler's errors and warnings, with their notes and suggest
 
 Completion offers the names in scope and the members of a value, ranked by how well their type fits where you are. It also offers names from modules you haven't imported and adds the `#import` when you accept one, and in clients with snippet support there are call snippets and postfix ones such as `.if`, `.not` and `.ref`. Hover and signature help show types, [doc comments](../tools/doc-comments.md) written in Markdown, the scope a declaration lives in and which parameter you're typing.
 
-For getting around there's go to definition, declaration and implementation, find references, and call and type hierarchies. Rename changes a declaration and every use of it in your project, and refuses anything declared outside the project's files. Linked editing changes a local, a parameter or a loop name along with its uses.
+For getting around there's go to definition, declaration and implementation, find references, highlighting of the other uses of the name under the cursor, workspace symbol search, expanding a selection to the enclosing syntax, clickable `#import` and `#load` paths, and call and type hierarchies. Rename changes a declaration and every use of it in your project, and refuses anything declared outside the project's files. Linked editing changes a local, a parameter or a loop name along with its uses.
+
+Inside `#asm` blocks, completion, hover and signature help cover instructions, operands and registers.
 
 Inlay hints show inferred types, argument names, the results of `#run`, the names and types of loop values and, after the closing brace of a long procedure, its name. Semantic highlighting colours a name by what it refers to, format strings in `print` calls included.
 
 Code actions include the fixes from the compiler and the lint rules, *Add missing cases* and *Add missing fields* with tab stops, and `source.fixAll.jailint` to apply every safe fix at once. The compiler offers a fix when a single edit is clearly right: a misspelled name, member, named argument or module path with one close match, a missing `#import`, `;` or `}`, `and` or `or` for `&&` or `||`, `=` for `==` in a condition, `x++` for `x += 1`, braces for the statement after a `push_context`, `#place a;` rewritten as `#overlay(a)`, a misspelled `#load` path, the older spellings of `#library`, `.*` and `#type`, or `,trunc` or `,force` on a cast. A lint fix can delete or export an unused private declaration and remove an unused variable, parameter, import, note or suppression. A fix that would change what the program means is offered but never marked as preferred.
 
-Above a `@test` procedure there are *Run test* and *Debug test* lenses, and above a program's `main`, *Run* and *Debug*. Above each `#insert` is a lens that shows the code it generated (`jai.showExpansion`, or `jai.showExpansionBeside` to open it alongside), and the same command shows what a `#run` or a macro produced. Formatting a file, a range or as you type goes through [`jaifmt`](../tools/jaifmt.md) with the project's `[format]` settings. In `jacket.toml` there are [checks, completion and hover](jacket-toml-in-the-editor.md).
+Above a `@test` procedure there are *Run test* and *Debug test* lenses, and above a program's `main`, *Run* and *Debug*. VS Code cannot debug a single test yet, so there *Debug test* only says so. Above each `#insert` is a lens that shows the code it generated (`jai.showExpansion`, or `jai.showExpansionBeside` to open it alongside), and the same command shows what a `#run` or a macro produced. A polymorphic procedure has a lens listing the versions your program made of it (`jai.showPolymorphs`), and an expensive compile-time evaluation one with its steps and time, which `jai.showCompileTimeCosts` lists for the whole project ([costs](../tools/compile-time-limits.md#finding-slow-compile-time-code)). Formatting a file, a range or as you type goes through [`jaifmt`](../tools/jaifmt.md) with the project's `[format]` settings. In `jacket.toml` there are [checks, completion and hover](jacket-toml-in-the-editor.md).
 
 ## Finding your project
 
@@ -24,7 +26,7 @@ The project is the nearest folder above the open file with a [`jacket.toml`](../
 
 A file in a module folder, one with a `module.jai`, is checked as part of a program that imports it, so it sees what that program gives it, and when several do, the smallest one answers. A module no program imports is checked by itself, as is any other file that no program reaches, and both still know the built-in types. Edits to `jacket.toml` take effect when you save.
 
-Your project's compile-time code runs under a step budget and a time limit, so a `#run` that loops forever stops with an error on its own line ([limits](../tools/compile-time-limits.md)). In an [untrusted workspace](workspace-trust.md) it doesn't run at all.
+Your project's compile-time code runs under a step budget, and an optional time limit, so a `#run` that loops forever stops with an error on its own line ([limits](../tools/compile-time-limits.md)). In an [untrusted workspace](workspace-trust.md) it doesn't run at all.
 
 ## Settings
 

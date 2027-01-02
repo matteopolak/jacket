@@ -1,16 +1,18 @@
 # The build system
 
-Build options, targets, cross-compilation, linking, output files and compiler command-line options.
+A Jai program is built by Jai code that runs at compile time and sets the options, files and link step of the build.
+
+[Targets and platforms](targets.md) covers cross-compilation.
 
 ## Build files
 
-A build file is ordinary Jai source that the compiler executes during compilation, and it configures and builds the program. The build file is written in Jai and may import `Compiler` and `Basic`. The build language is strongly typed and imperative, and it provides data structures alongside polymorphism and namespacing.[1][2][3][4]
+A build file is ordinary Jai source that the compiler executes during compilation, and it configures and builds the program. It may import `Compiler` and `Basic`. The build language is strongly typed and imperative, and it provides data structures alongside polymorphism and namespacing.[1][2][3][4]
 
 The build file and the main program are written in the same language, and code can be shared between them. Misspelled identifiers in the build language are reported at compile time. A file added to a workspace is compiled while the build file carries on.[5][6][7]
 
 ## Building a program
 
-A build procedure is conventionally named `build` and run with `#run`; the name is only a convention. A program is built by passing its build file to the compiler.[8][9]
+A build procedure is conventionally named `build` and run with `#run`, although the name is only a convention. A program is built by passing its build file to the compiler.[8][9]
 
 ```jai
 jai build.jai
@@ -22,25 +24,25 @@ A build file may use relative paths with `add_build_file`, provided the working 
 
 ## Build procedure
 
-Within the build procedure, the build options can be set so that no executable is produced, and a further workspace can be created. Compile-time code may change the build options so that the compiler produces no output. A program can also run its code during compilation and produce no executable.[16][17][18]
+Within the build procedure, the build options can be set so that no executable is produced, and a further workspace can be created. Compile-time code may change the build options so that the compiler produces no output, and a program can run its code during compilation and produce no executable.[16][17][18]
 
-The build system is an API that a function running at compile time calls to set compiler settings and choose the files to compile. A build script can take part in compilation and extend the compiler while it runs. The build system can inspect the program while it is being compiled.[19][20][21]
+The build system is an API that a procedure running at compile time calls to set compiler settings and choose the files to compile. A build script can take part in compilation and extend the compiler while it runs, and it can inspect the program while that program is being compiled.[19][20][21]
 
 ## Build options
 
 Build configuration is represented by `Build_Options`, which is defined in the `Compiler` module. Each compilation option is a field of that structure, and a workspace is used to adjust those fields. The current build options of a workspace can be read back and then assigned to that same workspace.[22][23][24]
 
-Build options include a `backend` field, `.LLVM` or `.X64`, and settings that determine which optimizations the LLVM backend runs.[25][26][27][28][29] Build options also determine whether arithmetic overflow checks are performed.[30]
+Build options include a `backend` field, `.LLVM` or `.X64`, and settings that determine which optimizations the LLVM backend runs.[25][26][27][28][29] They also determine whether arithmetic overflow checks are performed.[30]
 
-Build options are set in ordinary code. A program can choose its output settings while it compiles, without a separate metaprogram, and a metaprogram sets options in the same way.[31][32][33][34]
+Build options are set in ordinary code, so a program can choose its output settings while it compiles, without a separate metaprogram, and a metaprogram sets options in the same way.[31][32][33][34]
 
 The `Compiler` module supplies settings that would otherwise be given as command-line arguments. `Build_Options.Commonly_Propagated` holds the settings that `copy_commonly_propagated_fields` copies from one options value to another.[35]
 
 ## Setting build options
 
-`set_build_options` applies a `Build_Options` value to a workspace, and that value controls how compilation in the workspace proceeds. Options must be settled before any source is added to a workspace, and before any call to `compiler_begin_intercept`. Adding source starts compilation asynchronously, so changing options afterward would leave the compilation inconsistent.[36][37][38][39]
+`set_build_options` applies a `Build_Options` value to a [workspace](../compile-time/workspaces.md), and that value controls how compilation in the workspace proceeds. Options must be settled before any source is added to a workspace, and before any call to `compiler_begin_intercept`. Adding source starts compilation asynchronously, so changing options afterward would leave the compilation inconsistent.[36][37][38][39]
 
-A build metaprogram that watches a workspace calls `compiler_begin_intercept` before it adds the source, and then waits for messages from the compiler.[40] `set_build_options` cannot be called on a workspace that already has source.[41]
+A build metaprogram that watches a workspace calls `compiler_begin_intercept` before it adds the source, and then waits for [messages](../compile-time/messages.md) from the compiler.[40] `set_build_options` cannot be called on a workspace that already has source.[41]
 
 For the workspace that is being compiled, `set_build_options_dc` changes the few options that can still change.[42]
 
@@ -50,9 +52,9 @@ When a single file is passed on the command line, the compiler creates one works
 
 ## Output
 
-The `output_type` build option selects the kind of output. Selecting `Build_Options.output_type.STATIC_LIBRARY` makes the compiler produce a static library. Selecting `Build_Options.output_type.OBJECT_FILE` makes the compiler build object files and stop before creating a library or executable, and it sends those object files to the metaprogram as messages. The compiler does not produce C output directly. C output can be created through a metaprogram.[45][46][47]
+The `output_type` build option selects the kind of output. `Build_Options.output_type.STATIC_LIBRARY` makes the compiler produce a static library. `Build_Options.output_type.OBJECT_FILE` makes it build object files and stop before creating a library or executable, and it sends those object files to the metaprogram as messages. The compiler does not produce C output directly, although C output can be created through a metaprogram.[45][46][47]
 
-The `output_executable_name` build option gives the name of the executable. The compiler refuses a name that includes directory separators; the directory is given through `output_path` instead. When no name is given, the compiler writes its output under the filename `output`.[48][49][50][51][52]
+The `output_executable_name` build option gives the name of the executable. The compiler refuses a name that includes directory separators, and the directory is given through `output_path` instead. When no name is given, the compiler writes its output under the filename `output`.[48][49][50][51][52]
 
 ```jai fragment
 options.output_path = "run";
@@ -71,7 +73,9 @@ set_build_options(options, workspace);
 
 ## Linking
 
-Workspace build options expose the linker options and permit a callback that performs the link step. The `use_custom_link_command` field defaults to `false`. `set_build_options_dc` accepts `append_linker_arguments`, which appends linker arguments.[57][58][59]
+The compiler links the program itself, and calls into an external library need declarations of its procedures. To do the linking yourself, use a custom link command.[57][58][59]
+
+Workspace build options expose the linker options and permit a callback that performs the link step. The `use_custom_link_command` field defaults to `false`. `set_build_options_dc` accepts `append_linker_arguments`, which appends linker arguments.[60][61][62]
 
 Fields a `set_build_options_dc` call leaves out keep the defaults of the workspace's own options: output is written and the executable gets its platform extension.
 
@@ -79,9 +83,25 @@ Fields a `set_build_options_dc` call leaves out keep the defaults of the workspa
 set_build_options_dc(.{append_linker_arguments = .["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"]});
 ```
 
+### Custom link commands
+
+A custom link command takes over from the default linking and fully controls the link step, and setting one up takes a metaprogram.[63][64]
+
+When no custom link command is given, default linking is used, and on Windows it finds an installed Visual Studio and its library folders itself. With a custom link command providing the linking, programs compile without needing Visual Studio folders.[65][66]
+
+A custom link step can place binary data into a chosen section, after which the program can look up the symbol at runtime. A metaprogram tells the compiler that its link command is done with `compiler_custom_link_command_is_complete`.[67][68]
+
+## Executables and libraries
+
+By default the compiler produces a dynamically linked executable.[69][70]
+
+Libraries and DLLs can be produced by the compiler, and a Jai library may be invoked from C code. A program can load dynamic link libraries while it runs.[71][72]
+
+While compiling, the compiler can load a DLL, invoke one of its procedures and use the returned value to initialize a constant. Invoking a library routine during compilation requires a dynamic build of that library.[73][74]
+
 ## Diagnostics
 
-`Build_Options.use_natvis_compatible_types` changes formatted debug output so that natvis can process it. The Visual Studio message format includes column information. The compiler reports statistics for each workspace build, including the number of lexer lines processed, the front-end time and the compiler time. A `Build_Options` value has a `shorten_filenames_in_error_messages` field that can be set to `true`.[60][61][56]
+`Build_Options.use_natvis_compatible_types` changes formatted debug output so that natvis can process it. The Visual Studio message format includes column information. The compiler reports statistics for each workspace build, including the number of lexer lines processed, the front-end time and the compiler time. A `Build_Options` value has a `shorten_filenames_in_error_messages` field that can be set to `true`.[75][76][56]
 
 ```jai
 options.shorten_filenames_in_error_messages = true;
@@ -89,7 +109,7 @@ options.shorten_filenames_in_error_messages = true;
 
 ## Module search paths
 
-`get_build_options().import_path` lists the folders `#import` searches, in order: the `modules` folder next to the main file, the `-import_dir` folders, then the standard library. Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`.[62][63][64][65]
+`get_build_options().import_path` lists the folders `#import` searches, in order: the `modules` folder next to the main file, the `-import_dir` folders, then the standard library. Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`.[77][78][79][80]
 
 ```jai
 jai server/sokoban.jai -import_dir Local_Modules
@@ -97,9 +117,9 @@ jai server/sokoban.jai -import_dir Local_Modules
 
 ## Debug and release builds
 
-The kind of output (executable or library) and the build mode (debug or release) are both chosen through build options. A debug build can use either the x64 backend or LLVM. A debug build performs no optimizations.[66][67][68]
+The kind of output (executable or library) and the build mode (debug or release) are both chosen through build options. A debug build can use either the x64 backend or LLVM, and it performs no optimizations.[81][82][83]
 
-Debug and release builds may behave differently, because release mode leaves out checks such as the ones that test array bounds. Arguments written after a lone `-` on the command line go to the build file, which reads them from `compile_time_command_line` in the build options, so a build file can choose a release build from an argument such as `release`. The options `-o` and `-od` select optimized builds directly.[69][70][71]
+Debug and release builds may behave differently, because release mode leaves out checks such as the ones that test array bounds. Arguments written after a lone `-` on the command line go to the build file, which reads them from `compile_time_command_line` in the build options, so a build file can choose a release build from an argument such as `release`. The options `-o` and `-od` select optimized builds directly.[84][85][86]
 
 ```jai
 jai first.jai - release
@@ -107,7 +127,7 @@ jai first.jai - release
 
 ## Command-line options
 
-Options may come before or after the source file, and `-help` lists them. An option the compiler does not know is an error.[72][73] The `-verbose` option says what the compiler is doing.[74][75] The `-add` option takes a string and compiles it into the target program as code, and `-output_path` takes the directory the executable is written to.[76][77]
+Options may come before or after the source file, and `-help` lists them. An option the compiler does not know is an error.[87][88] The `-verbose` option says what the compiler is doing.[89][90] The `-add` option takes a string and compiles it into the target program as code, and `-output_path` takes the directory the executable is written to.[91][92]
 
 ```sh
 jai main.jai -output_path out
@@ -173,24 +193,39 @@ jai main.jai -output_path out
 [54]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 0:45:39
 [55]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec 0:50:52
 [56]: @gist-jai-compile-run-md-7bfa11a287
-[57]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 2:36:04
-[58]: @jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link 1:16:21
-[59]: @jblow-stream-2022-01-01-making-value-people 0:04:26
-[60]: @jblow-stream-2022-07-28-pressing-keys-computer-keyboard 3:21:54
-[61]: @jblow-stream-2025-04-19-ball-passing-oepzid4shum 0:12:19
-[62]: @valigo-2026-06-16-power-simplicity-jai 0:10:42
-[63]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 5:50:08
-[64]: @jblow-stream-2021-04-17-do-things-document-ship 1:40:10
-[65]: @reddit-2023-09-05-jai-really-not-going-have-package-jz70ynq
-[66]: @jblow-stream-2019-01-29-libraries-discussion 1:00:14
-[67]: @jblow-stream-2023-03-30-highlight-programming-language-q 0:38:12
-[68]: @jblow-stream-2019-01-29-game-engine-programming-miqxnuvbz9i 3:14:51
-[69]: @jblow-stream-2021-03-22-making-gains 1:49:51
-[70]: @jblow-2020-11-30-making-big-change-without-breaking-program 2:02:55
-[71]: @jblow-stream-cutting-down-trees 2:05:46
-[72]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:08:05
-[73]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:08:38
-[74]: @jblow-clips-2026-11-25-jonathan-blow-why-c-javascript-get 0:13:34
-[75]: @compiler-options-memory-2026-11-19-learning-jai-programming-episode-2 1:00:20
-[76]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:10:40
-[77]: @gist-tasks-json-7cb1413b21
+[57]: @jblow-stream-2019-01-29-christmastream-compiler-programming-1 4:34:41
+[58]: @jblow-stream-2021-10-05-compiler-go-brrrrrrrr 3:25:10
+[59]: @jblow-stream-2021-11-16-perf 2:28:01
+[60]: @jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one 2:36:04
+[61]: @jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link 1:16:21
+[62]: @jblow-stream-2022-01-01-making-value-people 0:04:26
+[63]: @jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer 0:38:41
+[64]: @jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer 0:40:04
+[65]: @jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead 0:10:10
+[66]: @jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead 0:10:03
+[67]: @jblow-stream-modern-c 4:36:25
+[68]: @jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link 0:35:51
+[69]: @valigo-2025-02-27-opengl-loader-library-jai-from-scratch 0:40:10
+[70]: @valigo-2025-02-27-opengl-loader-library-jai-from-scratch 0:41:40
+[71]: @reddit-2019-07-27-compiler-progress-report-july-2019-ev5dseo
+[72]: @jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1 2:23:09
+[73]: @tsoding-daily-2026-04-04-raylib-from-jai 2:10:32
+[74]: @tsoding-daily-2026-04-04-raylib-from-jai 0:28:40
+[75]: @jblow-stream-2022-07-28-pressing-keys-computer-keyboard 3:21:54
+[76]: @jblow-stream-2025-04-19-ball-passing-oepzid4shum 0:12:19
+[77]: @valigo-2026-06-16-power-simplicity-jai 0:10:42
+[78]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 5:50:08
+[79]: @jblow-stream-2021-04-17-do-things-document-ship 1:40:10
+[80]: @reddit-2023-09-05-jai-really-not-going-have-package-jz70ynq
+[81]: @jblow-stream-2019-01-29-libraries-discussion 1:00:14
+[82]: @jblow-stream-2023-03-30-highlight-programming-language-q 0:38:12
+[83]: @jblow-stream-2019-01-29-game-engine-programming-miqxnuvbz9i 3:14:51
+[84]: @jblow-stream-2021-03-22-making-gains 1:49:51
+[85]: @jblow-2020-11-30-making-big-change-without-breaking-program 2:02:55
+[86]: @jblow-stream-cutting-down-trees 2:05:46
+[87]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:08:05
+[88]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:08:38
+[89]: @jblow-clips-2026-11-25-jonathan-blow-why-c-javascript-get 0:13:34
+[90]: @compiler-options-memory-2026-11-19-learning-jai-programming-episode-2 1:00:20
+[91]: @writing-my-first-2026-11-18-learning-jai-programming-episode-1 1:10:40
+[92]: @gist-tasks-json-7cb1413b21

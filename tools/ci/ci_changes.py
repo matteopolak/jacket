@@ -416,7 +416,7 @@ def direct_default_matrix():
 PROSE = ["docs/**", "*.md", ".github/*.md"]
 # Checkout attributes can change the bytes of any file, so they are code even under `docs/`.
 CHECKOUT = [".gitattributes", "**/.gitattributes"]
-READ_BY_TESTS = ["docs/tools/jailint.md", "docs/extensions/*.md"]
+READ_BY_TESTS = ["docs/tools/jailint.md", "docs/tools/jailint-rules.md", "docs/extensions/*.md"]
 # The extension pages' programs are run by one leg's policy tests (tools/ci/check_extension_programs.py).
 PAGES = ["docs/extensions/*.md"]
 

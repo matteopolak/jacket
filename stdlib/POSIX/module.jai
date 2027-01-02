@@ -3,6 +3,8 @@
 //
 // On Linux, [stat], [lstat] and [fstat] fill the same `stat_t` record on every architecture.
 //
+// A record that shares its name with a function has `_t` added to it: `stat_t`, `sigaction_t` and `wait_t`.
+//
 // The descriptors of `socket`, `accept` and `socketpair` are not passed on to a program started later, as in `Socket`;
 // `fcntl(fd, F_SETFD, 0)` passes one on. `pipe` and `accept4` behave as the C library's do.
 

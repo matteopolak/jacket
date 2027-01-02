@@ -36,4 +36,4 @@ The window belongs to the system and can be taken away at any time, for example 
 
 The system destroys the activity and makes a new one in the same process when a setting such as the font scale or dark mode changes, and by itself shortly after a device's first boot. `current_window` turns null, so end your loop then. `MAIN` runs again for the new activity, and your globals keep what the last run left in them.
 
-CI runs [`examples/android-hello`](../../examples/android-hello), which waits for a window, draws to it and writes to the log, on an x86-64 emulator. `read_asset` has only been type-checked, and nothing has been run on a real device.
+[`examples/android-hello`](../../examples/android-hello) waits for a window, draws to it and writes to the log. The module has been run on an x86-64 emulator and not on a real device, and `read_asset` hasn't been run at all.

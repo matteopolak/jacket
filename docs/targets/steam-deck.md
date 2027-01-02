@@ -1,8 +1,8 @@
 # Games for the Steam Deck
 
-A Steam Deck is an x86-64 Linux machine, so there is no Deck target: you ship a Linux build. What takes care is the set of libraries it runs against, and what a player holding one expects of a game.
+A Steam Deck is an x86-64 Linux machine, so there is no Deck target: you ship a Linux build. The things to get right are the libraries it runs against and how it behaves in game mode.
 
-None of this has been tried on a real Deck. It is checked in a stand-in made of the runtime container Valve publishes, gamescope at 1280x800, software Vulkan, a PulseAudio null sink and a virtual controller.
+None of this has been tried on a real Deck. It is checked against Valve's runtime container with gamescope at 1280x800, so the GPU driver, frame rate, Steam Input, the on-screen keyboard, suspend and resume and battery use are untested.
 
 ## Building
 
@@ -26,13 +26,3 @@ The engine reads the first [controller](../../examples/engine/README.md#controll
 Valve asks for text at least 9 pixels high at 1280x800, and recommends 12. The engine's text is 16 by default. The small labels of the engine editor are under the minimum, since it is meant for a desktop.
 
 The engine reopens the sound output if the device goes away and comes back.
-
-## Checking a build
-
-```sh
-python3 tools/deck/run.py --jacket target/debug/jacket --jaic target/debug/jaic
-```
-
-This needs Docker. It builds the engine and UI examples, runs them in the stand-in and takes a screenshot of each, checking that every library they load is in the runtime and that controller input, resizes, focus changes, `SIGTERM` and a restarted sound server reach them. The `Steam Deck` workflow runs it weekly and when what it covers changes.
-
-The controller is a virtual SDL device inside the program, so `uinput` and Steam Input are not covered, and the gamescope used is patched to run without a GPU. On a real Deck there is still the GPU driver and frame rate to check, along with Steam's controller layout, button glyphs, rumble and trackpads, the gyro (which nothing here reads), the on-screen keyboard, suspend and resume (above all whether sound and graphics come back) and battery use.

@@ -81,7 +81,7 @@ pub enum Backend {
     #[default]
     Auto,
     Llvm,
-    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
+    /// jaic IR compiled by the `direct` backend, written here.
     /// What `auto` picks for an unoptimized build.
     Direct,
 }

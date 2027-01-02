@@ -7,6 +7,10 @@
 //!
 //! `jaic` compiles to object files with `jaic-llvm` and links them with the system `cc` on macOS and Linux, or a Windows toolchain. It adds the libraries named by `#library` and `#system_library` that foreign symbols actually use.
 //!
+//! Paths and linker arguments are OS strings all the way to the command line: `-link_arg`, `-linker`,
+//! `-sysroot` and `-compiler_rt` are passed through as given, and only the ASCII spellings known here are
+//! rewritten.
+//!
 //! ## Linking a program
 //!
 //! `NativeBackend` in `crates/jaic-cli/src/backend/native.rs` picks the output path (`-output_path` plus `-exe`, else the metaprogram's `output_path`, else the source stem), apply `-O0..-O3` over the metaprogram's setting, and calls code generation and `link`. A metaprogram can also ask for a shared or static library, an object file, or no output (`jaic::build::OutputType`).

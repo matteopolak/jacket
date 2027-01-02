@@ -5,7 +5,7 @@
 
 Reads the headers `tools/bindings/sources.py fetch` put in `.work/bindings` (and the Debian sysroot for the POSIX
 and Linux modules), splits each into its comments and prints, per library, how many comments there are and how many
-of them use each style or tag. The catalogue in docs/tools/bindings-comments.md is read from this output.
+of them use each style or tag. It shows which styles the comment converter needs to handle.
 """
 
 from __future__ import annotations

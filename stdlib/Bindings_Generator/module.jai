@@ -13,6 +13,18 @@
 // if !generate_bindings(options, "mylib.jai") exit(1);
 // ```
 //
+// ## How C declarations are written
+//
+// - A parameter declared as an array with a length, `int fds[2]`, is a pointer to the array, `*[2] s32`, so `*fds` of a `[2] s32` type-checks. Struct members keep their arrays.
+// - A parameter of a union marked `transparent_union` takes the type of the union's first member.
+// - An integer macro is an untyped constant. One whose C type is unsigned and whose top bit is set is written with its type, as `cast(u32) (0xffffffff)`, since its value means that only at that width.
+// - A macro that is infinity or NaN is written as the bits of its float. A macro that reads `__LINE__`, `__FILE__` or `__func__` is not bound.
+// - A macro that names a path of members, such as `#define sa_handler __sigaction_u.__sa_handler`, becomes a member of the record, laid over that path.
+//
+// Options of [Generate_Bindings_Options] decide the rest, such as enum inference, function-like macros and `static` functions.
+//
+// ## Targets
+//
 // `Bindings_Generator` hands one target triple to clang, and clang decides everything about it.
 //
 // ## Choosing the triple

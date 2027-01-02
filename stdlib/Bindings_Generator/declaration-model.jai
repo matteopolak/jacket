@@ -92,7 +92,7 @@ Typedef :: struct {
     // names are not in the model at all.
     unwrap: bool;
     // Types whose values the alias takes as its own bits, written as `#from(...)` after the type
-    // (docs/extensions/distinct-from.md). Only an `ISA` or `DISTINCT` alias has them.
+    // (docs/spec/extensions/distinct-type-extensions.md). Only an `ISA` or `DISTINCT` alias has them.
     from: [] string;
 
     Flags :: enum_flags u8 {

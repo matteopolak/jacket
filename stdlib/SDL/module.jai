@@ -4,6 +4,9 @@
 // finish with `SDL_Quit`.
 //
 // `Extensions/SDL3` binds SDL 3, which also has the GPU API. This module stays on SDL 2.
+//
+// The C enums are Jai types, and flag sets such as `SDL_WindowFlags` are `enum_flags`. A `u32` variable needs a cast
+// to pass as one or to compare with `event.type`.
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "SDL requires its documented native platform";
 

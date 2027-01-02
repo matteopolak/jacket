@@ -1,12 +1,12 @@
 # Foreign procedures and C calls
 
-`#foreign` procedures, `#c_call` and calling conventions.
+A `#foreign` procedure is implemented in a library outside the program, and a `#c_call` procedure uses the C calling convention.
 
 ## Foreign libraries
 
 ### Library directives
 
-The `#library` directive names a library shipped with the code, while `#system_library` names a library installed separately on the system. A system library is declared by writing `#system_library` followed by the library name in quotes.[1][2][3]
+The `#library` directive names a library shipped with the code, while `#system_library` names a library installed separately on the system, with the library name in quotes.[1][2][3]
 
 ```jai
 dsound :: #system_library "dsound";
@@ -22,13 +22,13 @@ A library directive cannot appear inside a struct.[4]
 
 ### Declaring foreign procedures
 
-A procedure declaration can end with `#foreign` followed by a foreign library name, and such a procedure is foreign. A procedure declared with `#foreign` can be implemented in C. A procedure can name a library declared with `#system_library` as its foreign library. When a call to a foreign procedure fails, the compiler identifies the call as a foreign procedure call and reports the procedure involved.[5][6][7][8] A foreign procedure cannot be polymorphic: the library has one procedure of the name, with one signature.
+A procedure declaration that ends with `#foreign` and the name of a foreign library declares a foreign procedure, which can be implemented in C. The library named may be one declared with `#system_library`. When a call to a foreign procedure fails, the compiler identifies the call as a foreign procedure call and reports the procedure involved.[5][6][7][8] A foreign procedure cannot be polymorphic: the library has one procedure of the name, with one signature.
 
 ## C calls
 
 ### Calling convention
 
-A function declaration sets the calling convention, and that convention determines how the function is called. A Jai procedure can be declared callable with the C calling convention so that languages supporting it can call it. In error messages that print a procedure type, the compiler shows `#c_call` for such a procedure. The `#c_call` notation follows the return type in a procedure declaration.[9][10][11][12][13]
+A procedure declaration sets the calling convention, and that convention determines how the procedure is called. A Jai procedure can be declared callable with the C calling convention, so that languages supporting it can call it. The `#c_call` notation follows the return type in a procedure declaration, and an error message that prints the type of such a procedure shows `#c_call`.[9][10][11][12][13]
 
 ```jai fragment
 mapping_setting_hook_proc :: (n_code: s32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_call {
@@ -38,19 +38,19 @@ mapping_setting_hook_proc :: (n_code: s32, wparam: WPARAM, lparam: LPARAM) -> s6
 
 ### Passing and returning values
 
-Between Jai procedures, a non-struct value of eight bytes or less is passed by value in registers, and a struct or a larger value is passed as a pointer to it. A `#c_call` procedure passes arguments as the platform's C ABI does. On Windows, the compiler aligns the copy it makes of a struct argument to a `#c_call` function to 16 bytes. On System V, the compiler does not create an extra stack copy of such a struct argument. The C calling convention supports only one return value, so a foreign procedure cannot return multiple values. A `#c_call` procedure and a `#c_call` procedure type cannot either.[14][15][16][17]
+Between Jai procedures, a non-struct value of eight bytes or less is passed by value in registers, and a struct or a larger value is passed as a pointer to it. A `#c_call` procedure passes arguments as the platform's C ABI does. On Windows, the compiler aligns the copy it makes of a struct argument to a `#c_call` procedure to 16 bytes, while on System V it creates no extra stack copy of such an argument. The C calling convention supports only one return value, so a foreign procedure, a `#c_call` procedure and a `#c_call` procedure type cannot return multiple values.[14][15][16][17]
 
 ### Procedure arguments
 
-C varargs can only be the last argument of a foreign procedure. When a procedure argument must be native, supplying a procedure that uses the C calling convention is a type mismatch.[18][19]
+C varargs can only be the last argument of a foreign procedure. Where a procedure argument must be native, supplying a procedure that uses the C calling convention is a type mismatch.[18][19]
 
 ### Context
 
-A `#c_call` procedure does not accept the hidden context pointer that Jai procedures require, and neither does a foreign procedure. A callback entered through the C calling convention has no context, so a context must be pushed before calling a function that does not use that convention. A `#c_call` procedure cannot call a native procedure without using `push_context`.[20][21][22][23]
+Neither a `#c_call` procedure nor a foreign procedure accepts the hidden context pointer that Jai procedures require. A callback entered through the C calling convention therefore has no context, and a `#c_call` procedure has to push one with `push_context` before it calls a native procedure.[20][21][22][23]
 
 ## Compile-time calls
 
-The compiler supports compile-time calls to `#c_call` functions that are not `#foreign` and take or return structs. The compiler reports an error for a compile-time call to a foreign procedure imported through `#library` when no dynamic library is provided.[24][25][16]
+The compiler supports compile-time calls to `#c_call` procedures that are not `#foreign` and take or return structs. It reports an error for a compile-time call to a foreign procedure imported through `#library` when no dynamic library is provided.[24][25][16]
 
 [1]: @jblow-stream-2019-01-29-compiler-programming-7 2:06:59
 [2]: @jblow-stream-2019-01-29-compiler-programming-7 2:07:25

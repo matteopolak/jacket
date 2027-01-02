@@ -1,6 +1,6 @@
 # Deflate
 
-`Extensions/Deflate` compresses and decompresses DEFLATE (RFC 1951) with zlib and gzip framing. It's plain Jai with no `#foreign`, so it runs natively, under `jaic -interp`, in wasm and in the playground, and [`Image`](image.md) uses it for PNG.
+`Extensions/Deflate` compresses and decompresses DEFLATE (RFC 1951) with zlib and gzip framing. It's written in Jai with no foreign library, so it runs everywhere, wasm and the playground included, and [`Image`](image.md) uses it for PNG.
 
 ```jai
 #import "Basic";
@@ -49,9 +49,3 @@ plain, error := inflate(packed, .MESSAGE, .{ dictionary = history, max_output = 
 ```
 
 The dictionary is borrowed: the encoder uses its last 32 KiB and the decoder requires it to fit the window, and the output budget doesn't count it. Matches beyond the negotiated window of 8 to 15 bits are rejected. To keep context between messages, keep only the tail of earlier decompressed ones, and pass an empty dictionary to reset. A failure returns nothing allocated. This is a decoder for whole messages, not for arbitrary chunks of a stream.
-
-## Algorithms
-
-Inflate (`inflate.jai`, `stream.jai`) reads through a 64-bit bit buffer and one-level tables with sub-tables for long codes, using a `#no_abc` fast loop while there are 8 bytes of input and 274 bytes of output room, and a fully checked loop near either end, so truncated input and exact-size buffers are safe. Over-subscribed and incomplete codes are rejected.
-
-Deflate (`deflate.jai`, `huffman.jai`) keeps hash chains over a 32 KiB window, matches lazily from level 4 with per-level tuning in `settings_for`, and writes each block as whichever of stored, fixed or dynamic Huffman is smallest. Inputs over 1 GiB are compressed in independent segments. Checksums are slicing-by-8 CRC-32 over a table built at compile time and Adler-32 in groups of 32 bytes. `jacket bench --path stdlib/Extensions/Deflate` measures it.

@@ -1,4 +1,4 @@
-# cargo-nextest settings (docs/maintainers/tools/development.md#tests). `just test` and CI's `test` job run
+# cargo-nextest settings (docs/maintainers/tools/testing.md). `just test` and CI's `test` job run
 # `cargo nextest run --profile ci`; nextest does not run doctests, so they run with `cargo test --doc`.
 
 [profile.default]

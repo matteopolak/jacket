@@ -14,6 +14,10 @@ For a checkout that [builds](../../building.md). The Python commands say `python
 
 `just test` with no argument runs all the cargo tests, doctests and `tools/run_tests.py`, and takes long. A narrowed run, `just test --crate jaic-syntax <filter>`, skips the Python tests.
 
+A fresh checkout lacks the published test vectors and generated expectations. The root `jacket.toml` has a `[[test.setup]]` entry for each, so `jacket test` makes what the selected tests need first. The glTF sample models are fetched with `tools/conformance/gltf/fetch.py --samples`, and native libraries come from `tools/native_libs/ci_native_deps.sh full`.
+
+The VS Code extension and `jailsp` read `jacket test --format json`, so add fields freely and announce a changed or removed one in the changelog.
+
 ## Writing Rust tests
 
 `crates/test-support` has the shared helpers; its module docs list them. Snapshot tests use `insta`: rerun with `INSTA_UPDATE=always` to accept new output, and read the diff.
@@ -76,11 +80,29 @@ Two related scripts: `jaic_rebuild.py SEED COUNT` checks that clean and cached b
 
 `.github/workflows/differential.yml` runs generated programs every night, with new seeds each day. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`. The run summary gives the command that reproduces each difference.
 
+## Sanitizers and coverage
+
+CI builds the test programs and the standard library's tests with AddressSanitizer and the undefined behaviour checks on Linux and macOS, unoptimized (where every value stays in memory and each access is seen) and with `-O2` (where undefined behaviour gets acted on). `jaic_sweep.py --sanitize address,undefined` runs the same sweep. AddressSanitizer roughly doubles a test's memory, so keep `--jobs` low on a small machine.
+
+`tools/ci/stdlib_coverage.sh` compares the standard library's coverage with `tools/ci/coverage-baseline.json`, and `--record` rewrites the baseline. CI splits its test jobs by the times of an earlier complete run on main (`tools/ci/test_times.py`).
+
+## Checking a Steam Deck build
+
+```sh
+python3 tools/deck/run.py --jacket target/debug/jacket --jaic target/debug/jaic
+```
+
+This needs Docker. It runs the engine and UI examples in a stand-in for the Deck (Valve's runtime container, gamescope at 1280x800, software Vulkan and a virtual controller) and checks their libraries, input, resizing and audio. The `Steam Deck` workflow runs it weekly. Nothing has been tried on a real Deck: the GPU driver, Steam Input, suspend and resume and battery use are unchecked.
+
 ## Standard library target check
 
 `cargo test -p jaic-cli --test stdlib_targets` (through `just cargo`) type-checks every standard library module for every target, including code nothing calls. The first error of each failure must equal `tests/compiler/stdlib-targets.txt`. Edit that file only after confirming the restriction is real.
 
 A second check, `--test objc_selectors`, compares the `sel_registerName` calls of the standard library with their argument counts and, on macOS, with the Objective-C runtime. Its exceptions are in `tests/compiler/objc-selectors.txt`.
+
+## WebSocket conformance
+
+`jacket test --path stdlib/Extensions/WebSocket` needs no external service. Interoperability with Python's `websockets` (`tests/support/conformance.jai` in the module) and the Autobahn testsuite (`python3 tools/conformance/websocket/autobahn.py`, which needs no Docker) run in the `websocket interop` workflow.
 
 ## Extension page programs
 

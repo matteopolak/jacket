@@ -2,30 +2,26 @@
 
 Jacket is a toolchain for the Jai language: the compiler `jaic`, the build tool `jacket`, the language server `jailsp`, the formatter `jaifmt`, the linter `jailint`, and a standard library written in Jai. The API reference is at https://jacket.matteopolak.com.
 
-New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read [the book](book/README.md), which teaches the language and the tools with programs you can run on the page. [Features](features.md) lists everything Jacket supports, with a link to each feature's page.
+New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read [the book](book/README.md), which teaches the language and the tools with programs you can run on the page. [Features](features.md) is the overview of what Jacket does and what is missing.
 
 To change jacket itself, [build it from source](building.md).
-
-## Learn
-
-- [The book](book/README.md): from a first program to metaprogramming, testing, benchmarking, dependencies and other targets.
 
 ## The language
 
 - [Language reference](spec/): one page per topic, each citing the public source of its rules.
-- [Compile-time execution](spec/compile-time/compile-time-execution.md), [the compiler interface](spec/compile-time/compiler-interface.md) and [build programs](spec/modules/build-system.md).
-- Additions of `jaic`: [float constants](extensions/float-locals.md) and [distinct integer types](extensions/distinct-from.md).
+- [Compile-time execution](spec/compile-time/compile-time-execution.md), [metaprograms](spec/compile-time/metaprogram.md) and [build programs](spec/modules/build-system.md).
+- Additions of `jaic`: [float constants](spec/extensions/float-constant-extensions.md) and [distinct integer types](spec/extensions/distinct-type-extensions.md).
 - [Code, video and post sources](sources/README.md) that the reference cites.
 
 ## Tools
 
-- [`jacket`](tools/jacket.md) and its [`jacket.toml`](tools/jacket.md#jackettoml), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), the [output folder](tools/output-folder.md), [dependencies](tools/dependencies.md), [C and C++ libraries](tools/c-libraries.md), [library recipes](tools/recipes.md) and the [update notice](tools/update-notice.md).
+- [`jacket`](tools/jacket.md) and its [`jacket.toml`](tools/jacket.md#jackettoml), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), the [output folder](tools/output-folder.md), [dependencies](tools/dependencies.md), [workspaces](tools/workspaces.md), [C and C++ libraries](tools/c-libraries.md), [library recipes](tools/recipes.md) and the [update notice](tools/update-notice.md).
 - [`jaic` command line](tools/cli.md), [diagnostics](tools/diagnostics.md), [stack traces](tools/stack-traces.md), [debugging compile-time code](tools/debugging-compile-time-code.md), [compile-time limits](tools/compile-time-limits.md) and [doc comments](tools/doc-comments.md).
 - [`jacket test`](tools/jacket-test.md), [`jacket bench`](tools/jacket-bench.md), [`jacket doc`](tools/jacket-doc.md) and [`jacket migrate`](tools/jacket-migrate.md).
-- [`jaifmt`](tools/jaifmt.md) ([settings](tools/jaifmt-rules.md)) and [`jailint`](tools/jailint.md).
+- [`jaifmt`](tools/jaifmt.md) ([settings](tools/jaifmt-rules.md)) and [`jailint`](tools/jailint.md) ([rule notes](tools/jailint-rules.md)).
 - [The playground](tools/playground.md).
 - [Install](tools/install.md), [prerequisites](tools/prerequisites.md), [environment variables](tools/environment.md) and [community chat](tools/community-chat.md).
-- [Bindings from C headers](tools/bindings-comments.md) and [bundled native libraries](tools/native-libraries.md).
+- [Doc comments in generated bindings](tools/doc-comments.md#header-comments-in-generated-bindings) and [the libraries releases ship](tools/c-libraries.md#libraries-already-in-the-install).
 
 The [command-line reference](reference/tools.md) lists every flag and environment variable, and the [lint rules](reference/lint-rules.md) list every rule. Both are generated from the code by `tools/generators/generate_reference_docs.py`. The docs site's [front page](reference/home.md) is in the same folder.
 
@@ -40,7 +36,7 @@ The [command-line reference](reference/tools.md) lists every flag and environmen
 ## Standard library and extensions
 
 - The [API reference](https://jacket.matteopolak.com) documents every module of `stdlib/`.
-- [Extensions](extensions/README.md): one page per module that only Jacket has, and [how they are organized](extensions/organization.md).
+- [Extensions](extensions/README.md): one page per module that only Jacket has, and [how they are organized](maintainers/stdlib/organization.md).
 - [PostgreSQL](postgres/README.md): the client, typed queries, the ORM, schemas and migrations.
 
 ## Contributing

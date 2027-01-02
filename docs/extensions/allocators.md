@@ -1,8 +1,18 @@
 # Allocators
 
-`Extensions/Allocators` has allocators for memory you size yourself (per-frame arenas, a stack, a constant-time general allocator, pools for game objects and one for ranges such as a GPU buffer) and bindings to mimalloc and rpmalloc 2.0. Keep `Default_Allocator`, which is what `context.allocator` starts as, unless a measurement of your program says otherwise.
+`Extensions/Allocators` has allocators for memory you size yourself, such as per-frame arenas and pools for game objects, and bindings to mimalloc and rpmalloc 2.0. `context.allocator` starts as `Default_Allocator`; keep it unless a measurement of your program says otherwise.
 
-The ones you size are set up with `init`, taking memory from a backing allocator (`context.allocator` by default), or `init_in_memory` for memory you own, report their use with `statistics` and give back what `init` took with `free`. Those that hand out memory go into `context.allocator` through `as_allocator`. Their capacity is fixed, so a full one returns null rather than growing, and none of them locks, apart from a `Tlsf` made thread safe, so give each thread its own.
+| You want | Use |
+| --- | --- |
+| data that lives for one frame or one pass of a loop | `Frame_Arena`, `Double_Frame_Arena` |
+| temporary data freed in reverse order | `Stack_Allocator` |
+| freeable blocks of any size from a fixed region, in constant time | `Tlsf` |
+| a fixed number of objects of one type that keep their addresses | `Object_Pool(T)` |
+| objects referred to by handles, stored next to each other | `Handle_Pool(T)` |
+| sub-ranges of a GPU buffer or other memory the CPU can't address | `Offset_Allocator` |
+| another general-purpose allocator | `mimalloc_allocator`, `rpmalloc2_allocator` |
+
+The allocators you size share one shape. `init` takes memory from a backing allocator (`context.allocator` by default) and `init_in_memory` uses memory you own. `statistics` reports use, `free` gives back what `init` took, and the ones that hand out memory become an `Allocator` through `as_allocator`. Their capacity is fixed, so a full one returns null rather than growing. None of them locks, except a `Tlsf` you make thread safe, so give each thread its own.
 
 ```jai
 #import "Basic";
@@ -54,15 +64,21 @@ false again
 
 ## Frame arenas
 
-`Frame_Arena` and `Double_Frame_Arena` hand out a fixed block by moving a cursor, for data that lives for one iteration of a loop. `allocate` aligns the cursor (16 bytes by default, or any power of two), `reset` rewinds it and counts a frame, and freeing a block does nothing. A double arena keeps the previous frame's data valid for the whole current one: `next_frame` makes the other arena current and resets it, `previous` reaches the last frame's, and resizing a block of the previous frame copies it into the current one. `resize` grows the latest allocation in place and copies any other to the end, whose old space stays used until `reset`. With `poison_on_reset` used bytes become `0xcc`, which makes a stale pointer obvious, and a `Frame_Arena`'s `statistics` gives `high_water`, the most it ever held, for sizing. `Pool` and `Flat_Pool` are bump allocators too, but they grow, or assert when the address range runs out, and have no frame lifetime.
+A `Frame_Arena` hands out a fixed block by moving a cursor. `allocate` aligns to 16 bytes, or to any power of two you ask for, freeing a single block does nothing and `reset` frees them all. Resizing the latest allocation grows it in place, while resizing any other copies it to the end and leaves the old space in use until `reset`.
+
+A `Double_Frame_Arena` keeps the previous frame's data valid for the whole current one. `next_frame` switches to the other arena and resets it, and `previous` reaches last frame's. Resizing a block from the previous frame copies it into the current one.
+
+Set `poison_on_reset` to fill used bytes with `0xcc`, which makes a stale pointer obvious. A `Frame_Arena`'s `statistics` include `high_water`, the most it has held, which helps you size it. `Pool` and `Flat_Pool` are also bump allocators, but they grow and have no notion of a frame.
 
 ## Stack allocator
 
-`allocate` moves a cursor and a full stack returns null. `free` of the newest block moves the cursor back and keeps popping blocks that were freed out of order earlier, while freeing any other block only marks it dead, its space returning when the blocks above pop or a `rewind` or `reset` covers it; `free` returns whether the cursor moved. So generic code may free in any order through `context.allocator`, but only last in, first out gives memory back at once. `resize` of the newest block is in place and of an older one moves it to the top. `mark` records the cursor and `rewind(mark)` frees everything after it, freed or not, so rewind in reverse order of marking. `statistics` includes headers and padding and counts live blocks.
+`mark` records the cursor and `rewind(mark)` frees everything allocated since, so rewind in the reverse order of marking.
+
+You can also free single blocks in any order, which is what lets generic code use it through `context.allocator`, but memory comes back only from the top. Freeing the newest block moves the cursor back, past any blocks below it that were already freed. Freeing an older block marks it dead until the ones above it go. `free` returns whether the cursor moved. Resizing the newest block happens in place, and resizing an older one moves it to the top.
 
 ## Tlsf
 
-A two-level segregated fit allocator in Jai, for when allocation time mustn't vary or a fixed region (a static buffer, a file mapping) has to become freeable blocks. `allocate` and `free` take constant time over memory you give it, with a 16-byte header per block, and the time is steady rather than the lowest possible, which the benchmark compares with the default allocator.
+`Tlsf` is a two-level segregated fit allocator, for when allocation time must not vary, or a fixed region such as a static buffer or a file mapping has to hand out blocks you can free. `allocate` and `free` take constant time, and each block has a 16-byte header. The time is steady rather than the lowest possible.
 
 ```jai
 #import "Basic";
@@ -84,25 +100,31 @@ main :: () {
 true
 ```
 
-`init(tlsf, bytes, thread_safe, backing)` takes its pool from `backing`, and `add_pool` allows up to 8 pools. Exhaustion returns null and never asserts. A request is rounded up to the next size class before the search, so near exhaustion it can fail while a free block up to a sixteenth larger exists (never under 256 bytes). `resize` grows into a free neighbour and shrinks by returning the tail, and otherwise allocates, copies and frees, leaving the old block valid on failure. `allocate_aligned` over-allocates, splits the leading gap off as a free block and trims the tail, and every block is freed with `free(tlsf, block)`. `check` validates every block and table entry, for tests, and `statistics` walks the pools.
+`init(tlsf, bytes, thread_safe, backing)` takes its pool from `backing`, and `add_pool` adds more, up to 8 in all. A full allocator returns null. Because a request is rounded up to a size class before the search, it can fail near exhaustion while a free block up to a sixteenth larger (at least 256 bytes) still exists. `resize` grows into a free neighbour or gives back the tail where it can, and otherwise allocates, copies and frees, leaving the old block valid if that fails. Use `allocate_aligned` for stricter alignments; `free` releases those blocks too.
 
-Without `thread_safe` there is no lock. With it, calls through `tlsf_proc` (and so `context.allocator`) take a spin lock and report `MULTIPLE_THREADS`, while direct `allocate`, `free` and `resize` never lock, and a preempted holder stalls the others. Inside, free blocks are filed by size in 32 first-level rows of 16 slots, the rows being powers of two from 256 and smaller sizes getting exact slots, two bitmaps finding a fitting slot with two bit scans. A block is `[previous, size|free, payload...]`, which gives both physical neighbours so that `free` merges at once, and a used block of size zero ends each pool, so no bounds checks are needed. The design is Masmano, Ripoll, Crespo and Real's ("TLSF: a New Dynamic Memory Allocator for Real-Time Systems", 2004); see [Third-party material](../third-party.md).
+With `thread_safe`, calls through `context.allocator` take a spin lock. Direct calls to `allocate`, `free` and `resize` never do. `check` validates every block, for tests. The design is Masmano, Ripoll, Crespo and Real's ("TLSF: a New Dynamic Memory Allocator for Real-Time Systems", 2004); see [Third-party material](../third-party.md).
 
 ## Object pool
 
-`Object_Pool(T)` is a fixed number of same-size slots on a free list, for entities, particles or audio voices. `allocate` sets the object to `T`'s defaults and returns null when every slot is in use, `free(pool, object)` returns the slot as the next one handed out, both in constant time, and an object keeps its address while it lives. `init` doesn't touch unused slots, so a large pool sets up as fast as a small one. A slot is `size_of(T)` rounded up to 8 bytes, the first one 16-byte aligned, and a stricter alignment isn't supported. A bitmap records the live slots, so `free` of anything else, or twice, returns false and changes nothing, and `owns` asks. `as_allocator` serves one size class to `context.allocator`, giving null for a larger request and keeping a block that's resized within its slot. `reset` frees everything at once and `init_in_memory` returns how many objects fit, bitmap included.
+`Object_Pool(T)` is a fixed number of slots on a free list, for things like particles or audio voices. `allocate` returns an object set to `T`'s defaults, or null when every slot is taken, and `free(pool, object)` makes that slot the next one handed out. An object keeps its address while it lives. Unused slots aren't touched by `init`, so a large pool sets up as quickly as a small one.
+
+A slot is `size_of(T)` rounded up to 8 bytes, the first is 16-byte aligned, and stricter alignments aren't supported. Freeing something that isn't a live object, including freeing twice, returns false and changes nothing, and `owns` asks in advance. `as_allocator` serves this one size to `context.allocator`, returning null for larger requests. `reset` frees everything.
 
 ## Handle pool
 
-`Handle_Pool(T)` keeps items next to each other and refers to them by `Handle(T)`, an index and a generation, so that a stale handle is rejected instead of dangling. `add` returns a handle and a pointer, or a null handle when full (`is_null`), and `get` returns null for a null or released handle. A handle belongs to the pool that made it: another pool cannot tell it apart from its own. A zeroed handle is never valid. The items are one dense array, so a loop over `items(pool)` visits only live ones in memory order, and `handle_at(pool, position)` gives the handle of each. `release` moves the last item into the freed place, which keeps the array dense and means pointers from `add` or `get` can then point at another item: keep handles and use pointers within a frame, and release from the end inside a loop over `items`. A slot that would pass `generation_limit` generations (more than two billion by default) is retired and never reused, so a count can't wrap around into validity; `statistics(pool).retired` counts them, and `reset` releases everything and makes every handle stale.
+`Handle_Pool(T)` keeps its items in one dense array and refers to them by `Handle(T)`, an index and a generation, so a stale handle is rejected instead of pointing at freed memory. `add` returns a handle and a pointer, or a null handle when the pool is full, and `get` returns null for a null or released handle. A zeroed handle is never valid. Use a handle only with the pool that made it, since another pool can't tell it apart from its own.
+
+A loop over `items(pool)` visits the live items in memory order, and `handle_at(pool, position)` gives the handle of each. `release` moves the last item into the gap, so a pointer from `add` or `get` can then point at a different item. Keep handles, use pointers only within a frame, and iterate from the end if you release inside the loop. A slot that reaches `generation_limit` generations (over two billion by default) is retired, so a handle can never become valid again, and `reset` makes every handle stale.
 
 ## Offset allocator
 
-`Offset_Allocator` manages a range of numbers rather than memory, never reading or writing it, so it can carve a vertex, uniform or staging buffer the CPU can't address, on WebGPU, Metal or D3D12. `allocate` returns an `Offset_Range` with an offset that is a multiple of the alignment you ask for (1 by default) and a size, or false. The bookkeeping is a table of blocks outside the range, `max_blocks` (4096 by default) long, one per allocated or free stretch, and since an allocation can need two, size it for twice the live allocations you expect; `init_in_memory(heap, size, memory, bytes)` takes it from your memory. It's two-level segregated fit again, over offsets, in 64 × 16 classes, so both operations are constant time; the first block of a request's own class is tried first, which lets you ask for the whole of an empty range, and near exhaustion a request can fail when the only block that fits is less than a sixteenth larger (plus the alignment). `free(heap, range)` checks the range against its block's use count, so freeing twice or from before a `reset` returns false. A range belongs to the allocator that made it: another allocator cannot tell it apart from its own. `statistics` walks the free blocks, `check` validates the bookkeeping for tests, and sizes up to 2^60 are supported.
+`Offset_Allocator` divides a range of numbers and never touches the memory they stand for, so it can carve up a vertex, uniform or staging buffer. `allocate` returns an `Offset_Range`, with an offset that is a multiple of the alignment you ask for (1 by default), or false. `free(heap, range)` returns false for a range already freed or from before a `reset`. As with handles, a range belongs to the allocator that made it.
+
+Its bookkeeping is a separate table of `max_blocks` entries (4096 by default), one per allocated or free stretch. An allocation can need two, so size it for twice the live allocations you expect. It supports sizes up to 2^60. Near exhaustion, a request can fail when the only block that fits is less than a sixteenth larger than it (plus the alignment), though asking for the whole of an empty range always works.
 
 ## mimalloc
 
-[mimalloc](https://github.com/microsoft/mimalloc) 2.2.4 (MIT) as an `Allocator`, on macOS and Linux; elsewhere the names aren't there.
+[mimalloc](https://github.com/microsoft/mimalloc) 2.2.4 (MIT) is available as an `Allocator` on macOS and Linux. Release archives ship the library.
 
 ```jai
 #import "Basic";
@@ -124,11 +146,11 @@ main :: () {
 scratch
 ```
 
-`mimalloc_allocator` uses the calling thread's heap, is safe from every thread and lets a block be freed on another. Blocks are 16-byte aligned and `allocate_aligned(size, alignment)` takes any power of two. A `make_heap` heap is allocated from only on the thread that made it, and its `IS_THIS_YOURS` answers by address range, so it's true for any mimalloc block. `usable_size` is at least the requested size, `collect` returns unused pages to the system now, `THREAD_STOP` calls `mi_thread_done` and `MIMALLOC_*` environment variables such as `MIMALLOC_VERBOSE=1` are read at startup. The library is built into `target/native-libs/<os>-<arch>/`, where `jaic` finds it, from `tools/bindings/sources.json`, and release archives ship it.
+`mimalloc_allocator` is safe to use from every thread, and a block may be freed on a different one. Blocks are 16-byte aligned and `allocate_aligned(size, alignment)` takes any power of two. Only the thread that made a `make_heap` heap allocates from it. `collect` returns unused pages to the system, a thread that is finishing can pass `THREAD_STOP`, and `MIMALLOC_*` environment variables such as `MIMALLOC_VERBOSE=1` are read at startup.
 
 ## rpmalloc 2.0
 
-[rpmalloc](https://github.com/mjansson/rpmalloc) 2.0.1 (public domain or MIT) as an `Allocator`, on Linux, macOS and Windows (MSVC) on x64 and ARM64. It isn't the `rpmalloc` module, which binds the older, patched 1.4 behind `Default_Allocator`; all its names carry a `2`, a program can use both and links 2.0 only when it uses one.
+[rpmalloc](https://github.com/mjansson/rpmalloc) 2.0.1 (public domain or MIT) is available on Linux, macOS and Windows (MSVC), on x64 and ARM64. It is separate from the `rpmalloc` module, which binds the older 1.4 that `Default_Allocator` uses. All its names carry a `2`, so a program can use both.
 
 ```jai
 #import "Basic";
@@ -151,8 +173,8 @@ main :: () {
 scratch
 ```
 
-`rpmalloc2_allocator` is safe from every thread, any thread may free or resize any block, and a thread needs no setup: its heap is made at the first allocation and handed back when it exits, its blocks living on. An `Rpmalloc2_Heap` belongs to the thread that `init`ed it, only that thread allocating through `as_allocator(*heap)` (anything else asserts), and `free(*heap)` releases every block, so no other thread may still be using them; once its thread has exited any thread may. Other threads free its blocks through `rpmalloc2_allocator`, and a block such a resize moves leaves the heap and is freed on its own. Blocks are 16-byte aligned, `rpmalloc2_allocate_aligned(size, alignment, heap)` takes a power of two under 256 KiB (a resize keeps only 16), a negative or unsatisfiable size returns null and leaves the old block, `rpmalloc2_usable_size` is at least the request and `free` of a pointer it didn't give is undefined. `rpmalloc2_statistics()` counts heaps in use, mapped address space and blocks over 2 MiB for the whole process; committed memory isn't reported because the library's count is wrong after a heap is released. The library is built with fixes without which releasing a private heap can crash, cross-thread frees race and exiting threads leak heaps (`tools/bindings/recipes/rpmalloc2/first-class-heaps.patch`).
+Any thread may allocate, free or resize through `rpmalloc2_allocator` without setting anything up. Allocating through an `Rpmalloc2_Heap` is only for the thread that `init`ed it. `free(*heap)` releases all its blocks, so no other thread may still be using them, and once the owning thread has exited any thread may call it. Blocks are 16-byte aligned, and `rpmalloc2_allocate_aligned` takes a power of two under 256 KiB, though resizing keeps only 16. `free` of a pointer it didn't give out is undefined. `rpmalloc2_statistics()` counts heaps in use, mapped address space and large blocks for the whole process.
 
-## Choosing between them
+## mimalloc or rpmalloc 2.0
 
-rpmalloc 2.0 and mimalloc are both general allocators with private heaps and cross-thread frees, and which is faster depends on the program, so measure both. Only rpmalloc 2.0 runs on Windows here, and it counts heaps and mapped bytes. mimalloc has `collect` and its settings, and is the one when address space is limited (`ulimit -v`, a container capping virtual memory), since rpmalloc 2.0 reserves 256 MiB at a time though it commits only what it uses. `jacket bench --path stdlib/Extensions/Allocators` measures the module.
+Both are general allocators with private heaps that accept frees from any thread, and which is faster depends on your program, so measure. Only rpmalloc 2.0 runs on Windows here. Choose mimalloc when address space is limited, for example under `ulimit -v` or in a container that caps virtual memory, because rpmalloc 2.0 reserves 256 MiB at a time even though it commits only what it uses.

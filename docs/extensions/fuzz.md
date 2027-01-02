@@ -39,4 +39,4 @@ DONE 2
 
 `run_cases` reads `--seed N` and `--count N` for the first seed and the seeds per case, `--only NAME` to run one case, `--list` to list them and `--max-len N` to bound generated strings and arrays. It prints `CASE <name> <seed> <max_len>` before each call, so when the process dies the last line names the culprit and the seed that reproduces it. `Case.pointers` gives pointer arguments fresh allocations and `Case.nullable` lets them be null too.
 
-`run_engine` hands the same cases to libFuzzer: build the program with `-sanitize address,fuzzer` ([sanitizers](../targets/sanitizers.md)) and it starts the engine itself. The standard library is fuzzed with a driver that writes the case table for every exported procedure of a module; see [testing](../maintainers/tools/testing.md).
+`run_engine` hands the same cases to libFuzzer: build the program with `-sanitize address,fuzzer` ([sanitizers](../targets/sanitizers.md)) and it starts the engine itself.

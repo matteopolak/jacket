@@ -4,7 +4,7 @@
 
 ## Declaring inline procedures
 
-A procedure is declared inline by writing `inline` after `::` in its declaration, so the keyword sits between the procedure name and its parameter list. The example below shows an inline procedure with one `float` parameter and a `float` return type.[1][2]
+A procedure is declared inline by writing `inline` after `::` in its declaration, so the keyword sits between the procedure name and its parameter list. This inline procedure has one `float` parameter and a `float` return type.[1][2]
 
 ```jai
 wrap_degrees :: inline (theta: float) -> float {
@@ -12,7 +12,7 @@ wrap_degrees :: inline (theta: float) -> float {
 
 ## Inlining call sites
 
-The `inline` keyword can be written before a procedure call, which marks that call for inlining. It can also be applied to a call inside a larger expression, where the call is parenthesized and a field is read from its result. The example below shows an inline call inside such an expression, with the `mat4x3` field read from the result.[3][4]
+The `inline` keyword can be written before a procedure call, which marks that call for inlining. It can also be applied to a call inside a larger expression, where the call is parenthesized and a field is read from its result. Here an inline call sits inside such an expression, and the `mat4x3` field is read from the result.[3][4]
 
 ```jai
 object_to_world_matrix := (inline get_worldspace_transform(spawner.position + world_offset, e.scale, e.orientation)).mat4x3;
@@ -20,7 +20,7 @@ object_to_world_matrix := (inline get_worldspace_transform(spawner.position + wo
 
 ## Suppressing inlining
 
-In a declaration, `no_inline` appears after `::` and before the parameter list, and the procedure it declares is not inlined. The example below shows a `no_inline` procedure that returns `true` when its first `float64` argument is less than its second.[5]
+In a declaration, `no_inline` appears after `::` and before the parameter list, and the procedure it declares is not inlined. This `no_inline` procedure returns `true` when its first `float64` argument is less than its second.[5]
 
 ```jai
 row_if_lt  :: no_inline (t: float64, x: float64) -> bool { if t <  x return true; return false; }
@@ -28,7 +28,7 @@ row_if_lt  :: no_inline (t: float64, x: float64) -> bool { if t <  x return true
 
 ### Suppressing a single call
 
-The `no_inline` keyword written before a single call keeps that call from being inlined, while the procedure remains declared `inline` and its other calls are still inlined. The example below calls one inline procedure with and without `no_inline`, and shows that only the marked call is not inlined.[6]
+The `no_inline` keyword written before a single call keeps that call from being inlined, while the procedure remains declared `inline` and its other calls are still inlined. Of these two calls to one inline procedure, only the one marked `no_inline` is not inlined.[6]
 
 ```jai
 test_local_inline :: inline (x: int) { /*...*/ }

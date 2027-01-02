@@ -66,7 +66,7 @@ tagged :: (x: int) -> int {
     return x;
 } @tagged
 
-// Procedure headers and bodies: headers come first, so mutually recursive procedures compile.
+// Headers and bodies: headers come first, so mutually recursive procedures compile.
 is_even :: (n: int) -> bool {
     if n == 0 return true;
 

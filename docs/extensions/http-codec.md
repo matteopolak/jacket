@@ -49,7 +49,7 @@ error CONTENT_LENGTH_WITH_TRANSFER_ENCODING 400
 
 `parse(*parser, data)` returns how much it consumed and an event. After `HEAD`, `BODY` and `END` call it again with the rest, and stop at `NEED_MORE`; `HEAD` and `END` can consume nothing, so loop on the event. The head is copied into a buffer the parser owns and stays valid until the next message's first byte, while body bytes are slices of your input, never copied.
 
-Set `parser.response_to` to the request's method when parsing the answer to a HEAD or CONNECT. After a message with `keep_alive = false` the parser takes no more bytes. Every refusal has a `Parse_Error_Kind`, which `error_status` turns into 400, 413, 414, 431, 417, 501 or 505, and `Limits`, passed to `init`, cap the line, head, header count, trailer, chunk extension and body, the body defaulting to 16 MiB. Known headers are a `Header_Name` enum, as in `find_header(head.headers, .CONTENT_TYPE)`. Lines are found with a vector scan for CR and LF (`scan.jai`, with scalar twins that `Limits.scalar_scan` selects), so feeding one byte at a time costs the same as whole messages.
+Set `parser.response_to` to the request's method when parsing the answer to a HEAD or CONNECT. After a message with `keep_alive = false` the parser takes no more bytes. Every refusal has a `Parse_Error_Kind`, which `error_status` turns into 400, 413, 414, 431, 417, 501 or 505, and `Limits`, passed to `init`, cap the line, head, header count, trailer, chunk extension and body, the body defaulting to 16 MiB. Known headers are a `Header_Name` enum, as in `find_header(head.headers, .CONTENT_TYPE)`. Input can arrive in pieces of any size, down to one byte at a time.
 
 ## Transfer codings
 

@@ -1,5 +1,5 @@
 //! Ours: every reason `direct` leaves a build to another code generator is a [`Rule`], with a
-//! row in docs/tools/build-profiles.md. Each rule here has a build that meets it, refused by the
+//! row in docs/maintainers/compiler/direct-backend.md. Each rule here has a build that meets it, refused by the
 //! check, which runs before any code is made.
 use jaic::ir::{
     AggLayout, Builder, CAbi, Callee, Conv, Foreign, ForeignId, Intrinsic, Program, Sig, Ty,
@@ -171,7 +171,7 @@ fn each_rule_has_a_build_the_check_refuses() {
 
 #[test]
 fn the_documented_table_lists_the_rules() {
-    let page = test_support::repo::root().join("docs/tools/build-profiles.md");
+    let page = test_support::repo::root().join("docs/maintainers/compiler/direct-backend.md");
     // A Windows checkout ends its lines with CRLF.
     let page = std::fs::read_to_string(&page)
         .expect("the page")

@@ -1,6 +1,6 @@
 # Lexical structure
 
-Tokens, statement terminators, identifiers and literals.
+The lexical structure covers tokens, statement terminators, identifiers and literals.
 
 Reserved words are listed in the [keyword index](../index-keywords.md).
 
@@ -26,13 +26,13 @@ An identifier can be written with backslashes inside it, which aligns names in c
 
 A binary integer literal begins with `0b`, and a hexadecimal one with `0x`.[7]
 
-An integer literal may be as large as 18446744073709551615, the largest `u64`; a larger one is an error. A literal that does not fit the type it is given is an error too, so `x: u8 = 256;` is rejected.[8][9][10]
+An integer literal may be as large as 18446744073709551615, which is the largest `u64`. A larger literal is an error. A literal that does not fit the type it is given is an error too, so `x: u8 = 256;` is rejected.[8][9][10]
 
 An integer literal has a type of its own, which a cast can change.[11]
 
 ## Character literals
 
-A character literal is written as `#char` followed by a quoted character. It behaves as a numeric literal, and the context in which it appears fixes its concrete type; where nothing fixes it, as in `x := #char "1";`, it is a `u8`. The example below applies `cast,no_check` to a `#char` literal, converting it to `Key_Code` before it is passed to `is_key_down`.[12][13]
+A character literal is written as `#char` followed by a quoted character. It behaves as a numeric literal, and the context in which it appears fixes its concrete type; where nothing fixes it, as in `x := #char "1";`, it is a `u8`. A `cast` can convert it like any other number, here to `Key_Code` before it is passed to `is_key_down`.[12][13]
 
 ```jai
 is_key_down(cast,no_check(Key_Code) #char "D")
@@ -40,11 +40,11 @@ is_key_down(cast,no_check(Key_Code) #char "D")
 
 ## String literals
 
-Double quotes delimit a string literal. Two string literals written next to each other are not joined.[14][15]
+Double quotes delimit a string literal, and two string literals written next to each other are not joined.[14][15]
 
 Every string literal is followed by a zero byte. The characters of a string literal cannot be modified, including one used at compile time.[16][17][18][19][20]
 
-## Pointer literals
+## Pointers made at compile time
 
 A pointer produced by compile-time execution may not be stored in a global variable. Such a pointer can be used during compilation but not at run time, where using it is likely to crash.[21][22]
 

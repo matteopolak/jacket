@@ -12,7 +12,7 @@ jacket install, the stdlib and the upstream sources, and writes to a scratch fol
 
     python3 tools/bench/http_compare.py --out target/compare/http.md
     python3 tools/bench/http_compare.py --servers jacket --connections 1,64
-    python3 tools/bench/http_compare.py --rounds 10 --update-docs   # rewrites the block in docs/extensions/http-server.md
+    python3 tools/bench/http_compare.py --rounds 10 --update-docs   # rewrites the block in docs/extensions/comparisons.md
 """
 from __future__ import annotations
 
@@ -328,7 +328,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--json')
     parser.add_argument('--out')
     parser.add_argument('--update-docs', action='store_true',
-                        help='write the tables between the `<!-- bench-results:http -->` markers of docs/extensions/http-server.md')
+                        help='write the tables between the `<!-- bench-results:http -->` markers of docs/extensions/comparisons.md')
     args = parser.parse_args(argv)
     args.connections = [int(c) for c in args.connections.split(',')]
     if args.update_docs and args.rounds < DOC_RUNS:

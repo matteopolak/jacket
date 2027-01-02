@@ -1,18 +1,16 @@
 # Errors and diagnostics
 
-What the compiler reports as an error, how programs report errors, and the error-return idiom.
+The compiler reports mistakes as errors and warnings, and a program reports its own failures by returning values.
 
 ## Compile-time errors and warnings
 
-A compile-time error stops compilation, and no executable is produced. A warning does not stop compilation. The language leaves most warnings to libraries that use metaprogramming. Metaprograms can add checks of their own.[1][2][3][4]
+A compile-time error stops compilation, and no executable is produced, while a warning does not stop it. The language leaves most warnings to libraries that use metaprogramming, and metaprograms can add checks of their own.[1][2][3][4]
 
-The compiler warns when a path through a procedure does not return a value. It also warns when a struct generates a large amount of `Type_Info` data, and reports the size in bytes. That size is the runtime type information, not the struct itself. The warning suggests `#type_info_none`, which leaves out most of the data when member information is not needed.[5][6][7][8][9]
+The compiler warns when a path through a procedure does not return a value. It also warns when a struct generates a large amount of `Type_Info` data, and reports the size in bytes, which is the size of the runtime type information and not of the struct itself. The warning suggests `#type_info_none`, which leaves out most of the data when member information is not needed.[5][6][7][8][9]
 
 ## Error messages
 
-A diagnostic gives the file path, line and column. The reported position is not always the place where the mistake was made.[10][11][12]
-
-An error message can be followed by notes that point at related code, such as the declaration of a struct or procedure.[13][14][15]
+A diagnostic gives the file path, line and column, though the reported position is not always the place where the mistake was made.[10][11][12] An error message can be followed by notes that point at related code, such as the declaration of a struct or procedure.[13][14][15]
 
 ## Error ranges
 
@@ -22,11 +20,11 @@ For a unary or binary operator, the error position is on the operator token. An 
 
 `compiler_report` reports an error and stops compilation. It takes a message and a source location, or a file name, line number, character number and message.[18][19]
 
-Metaprograms can check for errors beyond the compiler's own, such as lint rules, and abort compilation with `compiler_report`. An error raised at compile time by a metaprogram points at the line and column of the call. A metaprogram cannot rescue a type error by inserting code that would make it compile.[20][21][22][23][24]
+With it, a metaprogram can check for errors beyond the compiler's own, such as lint rules, and abort compilation. An error raised at compile time by a metaprogram points at the line and column of the call. A metaprogram cannot rescue a type error by inserting code that would make it compile.[20][21][22][23][24]
 
 ## Undeclared identifiers
 
-Using a name that has no declaration in scope is a compile-time error. In the example below, nothing declares the name, so the compiler reports it.[25][26][27][28][29][30]
+Using a name that has no declaration in scope is a compile-time error.[25][26][27][28][29][30] Nothing declares this name, so the compiler reports it:
 
 ```jai
 ship_v_shot_target_angle
@@ -34,7 +32,7 @@ ship_v_shot_target_angle
 
 When a name is not found, the message suggests a similar name if there is one. For a file-scope placeholder that nothing filled in, the compiler looks for near-miss declarations and includes them in the report.[31][32]
 
-A name that is not yet declared postpones compilation of the code that uses it. When no further progress is possible, the compiler reports the names that are still undeclared.[33][34]
+A name that is not yet declared postpones compilation of the code that uses it, and when no further progress is possible, the compiler reports the names that are still undeclared.[33][34]
 
 ## Declaration order
 
@@ -44,25 +42,21 @@ In imperative code, the compiler detects a use that precedes its declaration. De
 
 Parse errors are reported for each file separately. Within a file, only the first parse error is reported, and the compiler then stops parsing that file.[37][38][39]
 
-A missing closing parenthesis is reported when the parser finds different syntax where it expects that parenthesis. A declaration without a semicolon is reported as a missing semicolon. When the position is known, the highlighted range ends at the declaration's last token.[40][41][42]
+A missing closing parenthesis is reported when the parser finds different syntax where it expects that parenthesis. A declaration without a semicolon is reported as a missing semicolon, and when the position is known, the highlighted range ends at the declaration's last token.[40][41][42]
 
 When an expression occupies the type position of a declaration where a constant `Type` is required, the compiler reports that a constant `Type` is needed and states the type of the expression. A missing colon or equals sign in a declaration commonly causes this error.[43][44]
 
 ## Macro expansion errors
 
-Macros are expanded after parsing, so an error that depends on expansion is not a parse error. A syntax error in code given to a macro is reported where the parser expected the syntax, while an undeclared name appears only after expansion.[45][46]
-
-An error in code expanded from a macro is reported with the location of the macro call.[47][48][49]
+Macros are expanded after parsing, so an error that depends on expansion is not a parse error. A syntax error in code given to a macro is reported where the parser expected the syntax, while an undeclared name appears only after expansion.[45][46] An error in code expanded from a macro is reported with the location of the macro call.[47][48][49]
 
 ## Procedure call arguments
 
-A call that leaves out a required argument is an error, and the message names the missing parameter. A call with more arguments than the procedure declares is an error. The message can show the declaration of the procedure.[50][51][52][53]
+A call that leaves out a required argument is an error whose message names the missing parameter. A call with more arguments than the procedure declares is an error too, and the message can show the declaration of the procedure.[50][51][52][53]
 
 ## Type errors
 
-Type mistakes are reported at compile time.[54]
-
-An argument of the wrong type is a type mismatch error. In a comma-separated assignment, a mismatch is reported at the value that caused it.[55][56][57]
+Type mistakes are reported at compile time.[54] An argument of the wrong type is a type mismatch error, and in a comma-separated assignment a mismatch is reported at the value that caused it.[55][56][57]
 
 Accessing a member that a type does not have is an error, and so is calling a value that is not a procedure. An enum value too big for the enum's type is an error that states the value and the limit.[58][59][60][61]
 
@@ -70,19 +64,15 @@ Naming a polymorphic struct without its required arguments, where a type is need
 
 ## Overload resolution
 
-The compiler tries each overload without reporting errors, including polymorphic ones, and reports a mismatch only when every candidate fails.[64][65][66][67][68]
-
-A failed call to an overloaded procedure lists the candidate overloads with the location of each.[69][70][71][72][73]
+Trying an overload reports nothing, polymorphic overloads included, and a mismatch is reported only when every candidate fails.[64][65][66][67][68] A failed call to an overloaded procedure lists the candidate overloads with the location of each.[69][70][71][72][73]
 
 ## Polymorphic procedure errors
 
-When an error arises inside a polymorphic procedure, the compiler adds a note naming the instantiation and the types it was solved with.[74][75]
-
-An error from solving a polymorph's parameters points at the call that asked for it.[76][77]
+When an error arises inside a polymorphic procedure, the compiler adds a note naming the instantiation and the types it was solved with.[74][75] An error from solving a polymorph's parameters points at the call that asked for it.[76][77]
 
 ## Runtime errors
 
-At run time, a failure such as an out-of-bounds index or an integer division by zero stops the program with an error. A division by a constant zero is a compile-time error instead.[78][79]
+At run time, a failure such as an out-of-bounds index or an integer division by zero stops the program with an error, whereas a division by a constant zero is a compile-time error.[78][79]
 
 ## Internal compiler errors
 

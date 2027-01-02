@@ -1,6 +1,7 @@
 //! Prints `docs/reference/lint-rules.md` from the rule table (`jailint::RULES`) and each rule's
-//! `### <rule>` section of `docs/tools/jailint.md`. `tools/generators/generate_reference_docs.py`
-//! runs it. `jacket doc` turns each `###` into a page of its own.
+//! `### <rule>` section of `docs/tools/jailint-rules.md`. `tools/generators/generate_reference_docs.py`
+//! runs it. `jacket doc` turns each `###` into a page of its own, and `jailint::rule_url` links
+//! every finding to it. A rule's `### ` section holds only what the summary and example do not say.
 use std::fmt::Write;
 
 use jaic::fxhash::HashMap;
@@ -97,8 +98,8 @@ fn example(rule: &LintInfo) -> String {
     out
 }
 
-/// Links in `docs/tools/jailint.md` text, made to work from `docs/reference/`: an anchor of
-/// another rule stays on this page, any other anchor goes to the tools page.
+/// Links in `docs/tools/jailint-rules.md` text, made to work from `docs/reference/`: an anchor of
+/// another rule stays on this page, any other anchor goes to `docs/tools/jailint.md`.
 fn relink(text: &str, rules: &[&str]) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -138,9 +139,9 @@ fn title(word: &str) -> String {
 fn main() {
     let guide = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/tools/jailint.md"
+        "/../../docs/tools/jailint-rules.md"
     ))
-    .expect("docs/tools/jailint.md");
+    .expect("docs/tools/jailint-rules.md");
     let prose = sections(&guide);
     let rules: Vec<&LintInfo> = lints().iter().filter(|r| !r.compiler).collect();
     let names: Vec<&str> = rules.iter().map(|r| r.name).collect();

@@ -197,89 +197,39 @@ There is no public suffix list. A `Domain` of one label, such as `com`, is refus
 
 `SameSite` is a rule for browsers, so the jar ignores it. In a web page the browser keeps the cookies and there is no `cookie_jar`.
 
-## The pool
+## Connections
 
-The pool belongs to a scheduler. A request takes the newest idle connection with the same scheme, host, port and TLS configuration. A pooled connection that turns out to be dead is retried once, only for idempotent methods and only if no byte of the answer had arrived.
+Connections are pooled per scheduler, and a request reuses an idle one with the same scheme, host, port and TLS configuration. A pooled connection that turns out to be dead is retried once, only for an idempotent method and only if none of the answer had arrived.
 
 ## HTTPS and HTTP/2
 
-`https://` runs TLS over whatever link the transport returns. By default the system's root certificates are used, the host name is checked and `h2` and `http/1.1` are offered through ALPN. Point `client.tls` at your own `Tls_Config` to change that, in which case HTTP/2 is offered only if its `alpn` lists `h2`, and `client.http2 = false` stops it being offered at all. `Client_Response.http2` says which protocol answered. A peer that closes without close_notify ends a body that is read until close normally, while a body cut off short of its stated size is `.TRANSPORT`. Linking a program natively needs the mbedTLS library, which release archives ship (see [Tls](tls.md)).
+By default `https://` checks the host name against the system's root certificates and offers `h2` and `http/1.1`. Point `client.tls` at your own `Tls_Config` to change that; HTTP/2 is then offered only if its `alpn` lists `h2`. `client.http2 = false` turns it off, and `Client_Response.http2` says which protocol answered. A body cut off short of its stated size is a `.TRANSPORT` error. A native program needs the mbedTLS library, which release archives ship (see [Tls](tls.md)).
 
-When the server picks `h2`, requests to one origin share a connection as concurrent streams, and another opens when the server's `MAX_CONCURRENT_STREAMS` is reached. The API, redirects, timeouts and streaming are the same as with HTTP/1.1. `send` retries once a stream the server refused (`REFUSED_STREAM` or GOAWAY), but `open_http2_exchange`, which gRPC uses, never replays and reports the refusal through `exchange_terminal`. Cleartext h2c and server push aren't supported, and the client sends `ENABLE_PUSH=0`.
+Over HTTP/2, requests to one origin share a connection as streams, and the API behaves as it does over HTTP/1.1. A stream the server refused is retried once by `send`. Cleartext h2c and server push aren't supported.
 
-Free a `client.tls` configuration of your own with `release_tls_config(*config)`, not `Tls.tls_config_free`, since the former first closes the idle pooled connections that were made with it. Close or read every response first and let requests using it finish on every scheduler. It may be called from any thread: the running scheduler's pool is cleared at once, others close theirs the next time they make or finish a request or when the scheduler ends, and the TLS setup is freed after the last of them. Pooled connections are keyed by the configuration's address and `Tls.tls_config_generation`, so after switching `client.tls` the old configuration's idle connections stay until they time out or it is released.
+Free a `client.tls` configuration with `release_tls_config(*config)` rather than `Tls.tls_config_free`, because it also closes the pooled connections made with it. Read or close every response first.
 
 ## Protocol upgrades
 
-`client_upgrade(*client, absolute_http_url, headers)` performs one GET that switches protocols, on the calling Io fiber, offering only HTTP/1.1, without redirects or replay:
+`client_upgrade(*client, url, headers)` sends one GET that switches protocols, over HTTP/1.1, without redirects or retries:
 
 ```jai fragment
 upgrade, error := client_upgrade(*api, url, headers);
 ```
 
-You supply the `Upgrade` and `Connection` headers, and a successful response must choose one of the offered protocols and contain `Connection: upgrade`. The connection leaves HTTP at once, with any bytes that arrived with the response head, and never goes back to the pool. `close(*upgrade)` releases the reply, closes the link and frees `pending` (zero a field you've taken out). On failure no link is returned and `upgrade.response` holds the reply. Wrap the call in `Io.with_deadline` to bound the handshake, and have the protocol check its own response headers, as [WebSocket](websocket.md) does.
+You supply the `Upgrade` and `Connection` headers. On success the connection belongs to you and never returns to the pool, along with any bytes that arrived after the response head in `pending`, and `close(*upgrade)` releases it all. On failure there's no link and `upgrade.response` holds the reply. Wrap the call in `Io.with_deadline` to bound the handshake. [WebSocket](websocket.md) is built on this.
 
 ## In a web page
 
-A program built for the web, or run in the playground, calls the same procedures with the same result types, and each request is a `fetch`. A call suspends the program until the browser answers, so one request is in flight at a time, and `close` cancels what is left of a response. `read_some` takes the body as the browser receives it, `timeout` covers the whole exchange, and `max_response_size` counts decoded bytes. The other server must allow the page's origin (CORS), by sending `Access-Control-Allow-Origin` (and for a preflight `Access-Control-Allow-Methods` and `-Headers`), and a refusal looks like a network failure: `.TRANSPORT`, with the reason only in the browser's console. The server stays native.
+A program built for the web, or run in the playground, calls the same procedures, and each request is a `fetch`. A call suspends the program until the browser answers, so only one request is in flight at a time, and the browser needs JSPI. The server you call stays native and must allow the page's origin through CORS. A CORS refusal looks like any network failure, `.TRANSPORT`, with the reason only in the browser's console.
 
-A page that `jacket build --target web` writes offers HTTP, as do the playground and the examples in these docs, and none of them sends cookies, HTTP authentication or a referrer. A page you write yourself passes `http: {}` or `http: { credentials: "same-origin" }` to the [host](../../crates/jai-wasm/js/README.md). Without it, without a browser with JSPI, or under WASI, every request is `.UNSUPPORTED`.
+Pages written by `jacket build --target web`, the playground and the examples in these docs allow HTTP, without cookies, authentication or a referrer. A page of your own passes `http: {}` or `http: { credentials: "same-origin" }` to the [host](../../crates/jai-wasm/js/README.md). Without that, and under WASI, every request is `.UNSUPPORTED`.
 
-What a browser cannot do is a `.UNSUPPORTED` error whose message names it, or doesn't compile, and is never ignored:
+What a browser can't do is reported, never ignored. Most of it is an `.UNSUPPORTED` error whose message names the problem:
 
-| Asked for | In a web page |
-| --- | --- |
-| A header the browser owns: `Accept-Charset`, `Accept-Encoding`, `Access-Control-Request-*`, `Connection`, `Content-Length`, `Cookie`, `Cookie2`, `Date`, `DNT`, `Expect`, `Host`, `Keep-Alive`, `Origin`, `Referer`, `Set-Cookie`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `User-Agent`, `Via`, `Proxy-*`, `Sec-*`, or a method override naming `CONNECT`, `TRACE` or `TRACK` | `.UNSUPPORTED` |
-| `client.user_agent`, `http2 = false`, `max_idle_per_host`, `idle_timeout`, `max_open_responses` | `.UNSUPPORTED` when not left as they are |
-| `client.tls`, `client.transport`, `release_tls_config`, `http_statistics`, `test_client` | not declared, so the program doesn't compile |
-| `client_upgrade` | `.UNSUPPORTED` |
-| `max_redirects` other than 0 or the default 10 | `.UNSUPPORTED`; the browser follows redirects itself, up to 20 |
-| `max_redirects = 0` and the server redirects | `.UNSUPPORTED`, since a page can't read a redirect |
-| A body with `GET` or `HEAD` | `.UNSUPPORTED` |
-| Trailers | `response_trailers` reports none, and `complete` is false |
-| Response headers | another origin shows only those CORS allows, repeated names are joined with `, ` and `Set-Cookie` is never shown |
-| `reason` and `http2` | the reason may be empty and `http2` is false |
+- setting a header the browser owns, such as `Host`, `Cookie`, `User-Agent`, `Referer`, `Origin`, `Content-Length` or anything starting `Sec-` or `Proxy-`;
+- changing `client.user_agent`, `http2`, `max_idle_per_host`, `idle_timeout` or `max_open_responses`;
+- `client_upgrade`, or a body on a `GET` or `HEAD`;
+- a `max_redirects` other than 0 or 10. The browser follows redirects itself, up to 20, and with 0 a redirect is `.UNSUPPORTED` because a page can't read it.
 
-A level editor covers both sides with one program: natively it writes the scene into the project with [File](file.md), in a browser it posts the scene to the server that does, and [Storage](storage.md) remembers what was open in either:
-
-```jai
-#import "Basic";
-#import "Extensions/Http";
-#import "Extensions/Json";
-Files :: #import "Extensions/File";
-Storage :: #import "Extensions/Storage"(NAME = "level-editor");
-
-Scene :: struct {
-    name: string;
-    tiles: int;
-}
-
-save_scene :: (scene: Scene) -> bool {
-    #if OS == .WASM {
-        api: Client;
-        api.base_url = "http://localhost:8000";
-        response, error := post(*api, "/scenes", scene);
-        defer close(*response);
-        return error.kind == .NONE && error_for_status(*response).kind == .NONE;
-    } else {
-        return !Files.failed(Files.write_all("scene.json", cast([] u8) to_json(scene)));
-    }
-}
-
-main :: () {
-    scene := Scene.{ "cave", 64 };
-    print("saved %\n", save_scene(scene));
-
-    error := Storage.save("last-scene", cast([] u8) scene.name);
-    name, loaded := Storage.load("last-scene");
-    print("% % %\n", error, loaded, cast(string) name);
-
-    Storage.delete("last-scene");
-    #if OS != .WASM Files.remove_tree("scene.json");
-}
-```
-
-```text
-saved true
-NONE NONE cave
-```
+`client.tls`, `client.transport`, `release_tls_config`, `http_statistics` and `test_client` don't exist there, so a program using them doesn't compile. Trailers aren't reported, `reason` may be empty, `http2` is false, and CORS decides which response headers you see, never `Set-Cookie`.

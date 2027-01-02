@@ -1,44 +1,44 @@
 # The context
 
-The implicit `context`, `push_context` and `#add_context`.
+The `context` is a structure that every procedure receives implicitly, and it carries the allocator, the logger and temporary storage.
 
 ## The implicit context
 
-The context is passed to every procedure as a hidden argument, and it is the first parameter in the parameter list. A caller does not name the context when it calls a procedure. A `#c_call` procedure receives no context and has to push one before it calls a Jai procedure.[1][2][3][4][5]
+The context is passed to every procedure as a hidden argument, and it is the first parameter in the parameter list, though a caller does not name it. A `#c_call` procedure receives no context and has to push one before it calls a Jai procedure.[1][2][3][4][5]
 
-Callers pass the context by reference, so its data is not copied at each call, and a change a callee makes to the context can be seen by the caller. A context may be stored at any location, and the code using it holds only a pointer.[6][7]
+Callers pass the context by reference, so its data is not copied at each call, and the caller can see a change a callee makes to it. A context may be stored at any location, and the code using it holds only a pointer.[6][7]
 
-A procedure changes the context by writing to one of its members or by pushing a new context. A member change is visible to procedures called afterward and persists after the procedure returns. A callee may place information in the context for its caller to read.[8][9][10][11]
+A procedure changes the context by writing to one of its members or by pushing a new context. A member change is visible to procedures called afterward and persists after the procedure returns, so a callee may place information in the context for its caller to read.[8][9][10][11]
 
 ## Representation
 
-The context itself is a structure held in memory, and code handles it through a pointer. The pointer is not kept in thread-local storage, and no register such as R15 is reserved for it. Which register carries the context pointer is implementation-defined and differs by architecture.[12][13][14][15][16]
+The context is a structure held in memory, and code handles it through a pointer. The pointer is not kept in thread-local storage, and no register such as R15 is reserved for it. Which register carries the context pointer is implementation-defined and differs by architecture.[12][13][14][15][16]
 
 ## Context members
 
 The context begins with the members of `Context_Base`, and procedures may append further members to it. The compiler implements `context` itself, and the standard library does not. The base struct is available throughout the whole program.[17][18][19][20]
 
-The base context holds a stack trace, a thread identifier, the allocation procedures, the logging and assertion procedures, and temporary storage. Some of these fields determine how allocation and logging behave. `Context_Base` holds a pointer to `Temporary_Storage`, and that pointer can be redirected to another storage object of the same kind.[21][22][23][24]
+The base context holds a stack trace, a thread identifier, the allocation procedures, the logging and assertion procedures, and temporary storage. Some of these fields determine how allocation and logging behave. `Context_Base` holds a pointer to `Temporary_Storage`, which can be redirected to another storage object of the same kind.[21][22][23][24]
 
-Every function that accepts a context knows the context type at compile time. Two pushed contexts can hold different values in their fields while sharing one type and one set of fields.[25][26]
+Every procedure that accepts a context knows the context type at compile time. Two pushed contexts can hold different values in their fields while sharing one type and one set of fields.[25][26]
 
 ## Adding members with `#add_context`
 
-The directive takes a declaration, and that declaration enters the context unchanged. The following adds a member named `epic_fail` of type `Test_Report` to the context.[27][28][29]
+`#add_context` takes a declaration, and that declaration enters the context unchanged. This adds a member named `epic_fail` of type `Test_Report`.[27][28][29]
 
 ```jai
 #add_context epic_fail: Test_Report;
 ```
 
-A declaration that carries an initial value makes the member hold that value from the start. The following adds a member `value` initialized to 42.[30]
+A declaration that carries an initial value makes the member hold that value from the start.[30]
 
 ```jai
 #add_context value := 42;
 ```
 
-Declarations from `#add_context` are processed before any function is compiled. Once the compiler has settled what the context contains, the context is locked and no member can be inserted into it.[31][32]
+Declarations from `#add_context` are processed before any procedure is compiled. Once the compiler has settled what the context contains, the context is locked and no member can be inserted into it.[31][32]
 
-The main program and every module it uses may add members to the context. The base context is added first, before any `#add_context`.[33][34]
+The main program and every module it uses may add members to the context, after the base context, which is added first.[33][34]
 
 The members `#add_context` adds follow the base ones in alphabetical order of their names, so the layout of `Context` depends only on which members exist, not on the order modules are imported or loaded. A host program and a dynamic library built in a separate compile that add the same members agree on every offset, and can pass `context` across the boundary. A member declared after compile-time code has already used the context goes after the others, so the offsets of the earlier members hold; in that case the layout also depends on when the member loaded.
 
@@ -48,15 +48,15 @@ Code that the compiler runs when the program begins sets the context up. Setup o
 
 ## The `context` keyword
 
-`context` is a keyword that denotes the current context and cannot be used as an ordinary identifier. The compiler rejects a struct literal that assigns a value to `context`. At global scope the keyword has no meaning.[38][39]
+`context` is a keyword that denotes the current context and cannot be used as an ordinary identifier. The compiler rejects a struct literal that assigns a value to `context`, and at global scope the keyword has no meaning.[38][39]
 
 Using `context` in a construct that has no context is a compile error, as is taking the address of something reached through `context` at global scope.[40][41]
 
 ## Pushing a context
 
-`push_context` makes the given context current. A context passed to it is taken by value, so what the block changes is not written back; a pointer to a context is used as it is. The pushed context is in effect inside the braces that follow, and when that scope closes, the prior context becomes current again.[42][43][44]
+`push_context` makes the given context current for the braces that follow, and when that scope closes, the prior context becomes current again. A context passed to it is taken by value, so what the block changes is not written back, while a pointer to a context is used as it is.[42][43][44]
 
-A pushed context applies only to the thread that pushes it. A custom context may hold members that are set before it is pushed. Code in the pushed scope can read such a member through the context rather than through a global variable. The following sets `current_level_set` on `new_context` and then pushes it.[45][46]
+A pushed context applies only to the thread that pushes it. A custom context may hold members that are set before it is pushed, and code in the pushed scope can read such a member through the context rather than through a global variable.[45][46]
 
 ```jai fragment
 new_context.current_level_set = editor_level_set;
@@ -71,9 +71,9 @@ Copying the context, modifying the copy and then pushing the copy leaves subsequ
 
 ## Allocators
 
-Procedures use `context.allocator` as their default allocator, and that allocator may be overridden while the program runs. The standard memory allocator obtains memory by calling `context.allocator`, and programs may request memory from `context.allocator` directly.[50][51][52]
+Procedures use `context.allocator` as their default allocator, and that allocator may be overridden while the program runs. The standard memory allocator obtains memory by calling `context.allocator`, and programs may request memory from it directly.[50][51][52]
 
-The compiler accepts `context.allocator` as the default value of a function argument, as a special case. Arrays whose size is dynamic draw their memory from `context.allocator`, and so do string allocations. The allocator field of the context determines which allocator external libraries employ for dynamic memory.[53][54][55][56][57]
+The compiler accepts `context.allocator` as the default value of a procedure argument, as a special case. Arrays whose size is dynamic draw their memory from `context.allocator`, and so do string allocations. The allocator field of the context also determines which allocator external libraries employ for dynamic memory.[53][54][55][56][57]
 
 If no allocator is named explicitly, allocation uses the context's allocator when one is set, and otherwise the default allocator.[58][59]
 
@@ -81,9 +81,9 @@ An allocator placed in the context reaches every procedure called beneath it, li
 
 ## Threads
 
-Each thread owns a separate context, and a context is not designed to be shared between threads. A thread receives its context as a pointer. Reading context data is thread-safe.[68][69][70][71][72]
+Each thread owns a separate context, which is not designed to be shared between threads. A thread receives its context as a pointer, and reading context data is thread-safe.[68][69][70][71][72]
 
-The context behaves as thread-local without using operating-system thread-local storage. The temporary allocator keeps its per-thread data in the context.[73][74]
+The context behaves as thread-local without using operating-system thread-local storage, and the temporary allocator keeps its per-thread data in it.[73][74]
 
 [1]: @valentin-ignatev-2026-04-16-ai-jai-future-programming 0:23:00
 [2]: @reddit-2025-10-16-do-you-know-how-implicit-context-njtvsry

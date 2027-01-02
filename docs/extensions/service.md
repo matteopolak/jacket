@@ -40,14 +40,21 @@ main :: () {
 | `.UNAVAILABLE` | no service here (no `jaic`, a sandbox, or the service said so): `Service.unknown(reply)` |
 | `.FAILED` | it crashed, timed out, ran out of memory or errored: report `reply` as an error |
 
-`Service.unknown(message)` ends the compile-time call, which in a build is an error carrying the message and in the editor reports nothing while checking continues, as the `unknown-result` diagnostic at the `#run` that, like `Untrusted`, drops the error and checks the rest of the file. Outside compile-time execution, in the playground and in untrusted workspaces, `Service.call` answers `.UNAVAILABLE`.
+`Service.unknown(message)` ends the compile-time call. In a build that is an error carrying the message. In the editor nothing is reported for it beyond the `unknown-result` diagnostic at the `#run`, and the rest of the file is still checked. Outside compile-time execution, in the playground and in [untrusted workspaces](../editors/workspace-trust.md), `Service.call` answers `.UNAVAILABLE`.
 
 ## Limits and restarts
 
-The service runs as `jaic <file> -interp` in the file's folder, using the `jaic` next to the executable (following symlinks), and without one the call says none was found. Each request has 30 seconds, each worker gets `JAIC_MEMORY_LIMIT=1G` (exit code 120 reports "used more than 1024 MiB"), idle workers stop after 10 minutes and after a crash or timeout there's a 1 second wait before restarting, doubling to 60 seconds and reset by a good answer. Failure messages include the last 4 KiB of the service's stderr. A fingerprint of the `.jai` files up to two folders below the service, with `jaic` itself, is checked at most once a second, and a change restarts the worker. wasm32 has no processes, so no services.
+The service runs as `jaic <file> -interp` in the file's folder, using the `jaic` next to the running executable, and a call without one says that none was found. It is restarted when a `.jai` file up to two folders below the service changes, or when `jaic` does. A handler may print: its output goes to standard error, and the last 4 KiB of that is included in failure messages.
 
-In the editor only trusted compiles get answers, which are cached by service and request text. A new request waits 50 ms then answers `.PENDING`, failed and unavailable ones are asked again after 10 seconds, the message loop polls every 25 ms while anything is pending and an arriving answer drops the cached compiles and republishes open files.
+| Limit | Value |
+| --- | --- |
+| Time for a request | 30 seconds |
+| Memory for a worker | 1 GiB, past which it exits with code 120 |
+| Idle time before a worker stops | 10 minutes |
+| Wait before restarting after a crash or timeout | 1 second, doubling to 60 until an answer succeeds |
 
-## How calls are routed
+There are no services on wasm32, which has no processes.
 
-`Service.call` runs the `#compiler` hook `compile_time_service` (`interp/calls.rs`), which passes the request to `Host::service` and copies the reply into interpreter memory. Native builds use the process-wide `Services::global()` (`crates/jaic/src/service.rs`), one manager thread per service file starting its worker on the first job, and the language server's sandbox host answers through an optional `ServiceProvider`, `EditorServices` (`crates/jai-language-server/src/services.rs`). Frames on the wire are an 8-byte little-endian length and bytes, an answer starting with a status byte. `serve` moves answers to a copy of stdout and points stdout at stderr, so a handler's output can't corrupt a frame and ends up in the stderr tail kept for crash messages, and `unknown` traps with `TrapKind::Unknown`.
+## In the editor
+
+Only [trusted](../editors/workspace-trust.md) workspaces get answers, which are cached by service and request text. A new request waits 50 ms and then answers `.PENDING`, and the file is checked again when the answer arrives. A failed or unavailable request is asked again after 10 seconds.

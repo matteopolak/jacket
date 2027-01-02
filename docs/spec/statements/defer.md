@@ -12,7 +12,7 @@ A deferred statement can be an expression, an assignment such as the one below, 
 defer doing_level_init = false;
 ```
 
-A deferred statement can also be an `if` statement. The example below calls `reset` at the end of the scope when `do_reset` holds.[8][9]
+A deferred statement can also be an `if` statement. Here `reset` is called at the end of the scope when `do_reset` holds.[8][9]
 
 ```jai
 defer if do_reset reset(builder);
@@ -56,7 +56,7 @@ The older form `` `defer `` places the statement in the scope of the macro call.
 
 ## Context
 
-`push_context,defer_pop c;` pushes the context `c` and pops it when the enclosing scope ends, which restores the previous context. `push_context,defer_pop(caller) c;` pops it when the `Scope` named `caller` closes. The example below pushes a copy of the current context.[37][33]
+`push_context,defer_pop c;` pushes the context `c` and pops it when the enclosing scope ends, which restores the previous context. `push_context,defer_pop(caller) c;` pops it when the `Scope` named `caller` closes. This pushes a copy of the current context.[37][33]
 
 ```jai
 c := context;

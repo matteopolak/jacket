@@ -1,10 +1,10 @@
 # Procedure overloading
 
-Overloaded procedures, overload sets and how a call picks one.
+Procedures can share a name, and each call picks the one whose parameters match its arguments.
 
 ## Overloaded procedures
 
-Procedures can share a name, and a name shared this way is overloaded. The input parameters tell one overload from another, so overloads differ by their argument types. An overloaded name denotes a set of procedure values rather than a single value.[1][2][3][4]
+A name that procedures share is overloaded. The input parameters tell one overload from another, so overloads differ by their argument types, and an overloaded name denotes a set of procedure values rather than a single value.[1][2][3][4]
 
 ## Where overloads may be declared
 
@@ -12,9 +12,7 @@ Overloads are permitted in every scope, but only procedures may be overloads, so
 
 ## Overload lists
 
-Declarations with the same name in one scope form an overload set.[10][11]
-
-A declaration added to global scope under the name of an existing declaration overloads it when the value can be overloaded. Otherwise, it is a redeclaration error. An overload head that holds something other than a procedure is also reported as a redeclaration.[12][13]
+Declarations with the same name in one scope form an overload set.[10][11] A declaration added to global scope under the name of an existing declaration overloads it when the value can be overloaded, and otherwise it is a redeclaration error, which is also reported for an overload head that holds something other than a procedure.[12][13]
 
 Two overloads with identical parameter types are an error, and so is a non-procedure declaration in an overload set.[14][15][16]
 
@@ -22,7 +20,7 @@ When several imported modules define procedures under one name, those procedures
 
 ### Adding overloads, locking and export
 
-Once a call has selected an overload from a set, the compiler locks the set and rejects further additions to it. A metaprogram may add overloads to a set only before a use has locked that set. Importing a module ahead of a call lets its overloads be added before that call. Code generated after the initial setup may be unable to add an overload to a set that is already in use. Exporting an overloaded declaration exports every entry of its overload list.[20][21][22][23][24][25]
+Once a call has selected an overload from a set, the compiler locks the set and rejects further additions to it. A metaprogram may therefore add overloads only before a use has locked the set, and code generated after the initial setup may be unable to add one to a set that is already in use. Importing a module ahead of a call lets its overloads be added before that call. Exporting an overloaded declaration exports every entry of its overload list.[20][21][22][23][24][25]
 
 ## Overload sets
 
@@ -30,7 +28,7 @@ An overloaded name has no single procedure type. Using it where no type is expec
 
 ## Overload resolution
 
-A call is resolved by trying each candidate and choosing the candidate that matches its arguments. Selection is static: a value that changes while the program runs does not alter which overload a call binds to.[33][34][35]
+A call is resolved by trying each candidate and choosing the one that matches its arguments. Selection is static: a value that changes while the program runs does not alter which overload a call binds to.[33][34][35]
 
 ### Candidate collection
 
@@ -54,11 +52,15 @@ assert(bar(10) == 3);
 assert(bar(68000) == 10);
 ```
 
+An argument made of integer literals and constant names (`SCALE * 2`) stays an integer when one candidate takes a float and another takes integers, so the integer candidate can match it. An argument with a float literal in it (`n * 14.0`) still asks for the float type.
+
+A `#code` literal fits only a `Code` parameter, so a candidate that takes a procedure type at that position is skipped, wherever it is declared among the overloads.
+
 ### Scoring
 
 A candidate's score depends on how many polymorphs and how many implicit casts it involves, and the compiler selects the candidate with the best score. Polymorph resolution is run at each call site to measure how well an overload fits. When two candidates are equally close, resolution cannot choose between them.[51][52][53][54]
 
-Two polymorphic procedures with equal scores produce an ambiguous overload error. When a polymorphic procedure and a non-polymorphic overload both apply, the non-polymorphic one is chosen. A procedure whose parameter gives a polymorphic type a shape, such as `*Signal($T)`, ranks by conversion cost like a non-polymorphic one: an argument that matches it without a conversion beats a candidate that needs one, such as `*void`, and it loses only a tie to a non-polymorphic overload. A bare `$T` parameter loses to a non-polymorphic overload that needs only a mild conversion, such as widening.[55][56]
+Two polymorphic procedures with equal scores produce an ambiguous overload error, and when a polymorphic procedure and a non-polymorphic overload both apply, the non-polymorphic one is chosen. A procedure whose parameter gives a polymorphic type a shape, such as `*Signal($T)`, ranks by conversion cost like a non-polymorphic one: an argument that matches it without a conversion beats a candidate that needs one, such as `*void`, and it loses only a tie to a non-polymorphic overload. A bare `$T` parameter loses to a non-polymorphic overload that needs only a mild conversion, such as widening.[55][56]
 
 ### Polymorphic overloads
 
@@ -67,14 +69,6 @@ Overload resolution returns the polymorphed procedure so that the actual call ca
 ### Failure
 
 If no overload matches a call, the compiler reports an error. If more than one matches equally well, it reports an ambiguity that identifies the matched overloads. When an overloaded operator cannot be resolved, the compiler lists the candidates with their source locations.[61][62][63][64][65][66]
-
-## Integer constants next to a float overload
-
-An argument made of integer literals and constant names (`SCALE * 2`) stays an integer when one candidate takes a float and another takes integers, so the integer candidate can match it. An argument with a float literal in it (`n * 14.0`) still asks for the float type.
-
-## `#code` arguments and procedure-typed candidates
-
-A `#code` literal fits only a `Code` parameter. A candidate that takes a procedure type at that position is skipped, wherever it is declared among the overloads.
 
 [1]: @jblow-stream-2021-06-07-editing-text-files-2 0:51:55
 [2]: @jblow-stream-2019-01-29-game-engine-programming-undo-system-rewrite 0:23:17

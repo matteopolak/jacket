@@ -1,5 +1,8 @@
 // Bindings to the Win32 API: kernel32, user32, gdi32 and other system libraries, with their types and
 // constants.
+//
+// A C enum is a Jai enum whose values are also constants under their C names, and `BOOL` is an enum with `FALSE` and
+// `TRUE`, so `GetStdHandle(.STD_OUTPUT_HANDLE)` works. A pointer parameter that Windows marks optional defaults to `null`.
 
 #assert OS == .WINDOWS, "Windows requires its documented native platform";
 

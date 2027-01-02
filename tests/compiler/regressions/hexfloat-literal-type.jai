@@ -38,4 +38,4 @@ main :: () {
     assert(small > 0);
     print("ok\n");
 }
-// Ours: jaic's rules for untyped float constants (docs/extensions/float-locals.md)
+// Ours: jaic's rules for untyped float constants (docs/spec/extensions/float-constant-extensions.md)

@@ -1,12 +1,12 @@
 # Struct literals and initialization
 
-Struct and array literals, initializers and default values.
+Literals build struct and array values, and default values fill in what a declaration leaves out.
 
 ## Struct literals
 
 ### Forms
 
-A struct literal that names its type has the form `Type.{...}`, and the braces hold the member values. Evaluating it produces a new struct value. `.{...}` leaves the type to the context. A typed literal with positional values, one of them a cast, is shown below.[1][2][3]
+A struct literal that names its type has the form `Type.{...}`, where the braces hold the member values, and evaluating it produces a new struct value. A literal that starts with `.{` leaves the type to the context.[1][2][3] Here is a typed literal with positional values, one of them a cast.
 
 ```jai
 KEYBDINPUT.{0, cast(u16)bind_scan, flags, 0, null}
@@ -16,7 +16,7 @@ When a declaration fixes the type, the braces need no leading dot, as in `v: Vec
 
 ### Fields
 
-A struct literal may omit the member names, and its values then go to the members in order. Alternatively, a member can be named, as in `.{y = 2, x = 1}`, and named members can appear in any order. After a named value, a value without a name is an error.[5] A literal may name only some members. A nested struct member can itself be set by a struct literal.[6][7][8][9][10][11]
+A struct literal may omit the member names, and its values then go to the members in order. A member can also be named, as in `.{y = 2, x = 1}`, and named members can appear in any order, but a value without a name after a named one is an error.[5] A literal may name only some members, and a nested struct member can itself be set by a struct literal.[6][7][8][9][10][11]
 
 ### Types
 
@@ -24,43 +24,43 @@ A `.{...}` literal takes its type from where it is used, and is checked against 
 
 ### Constant values
 
-When every value in a struct literal is constant, the literal is a compile-time constant. A literal with non-constant values is valid only in imperative code. The type named before the braces must be a constant type whose members are known.[17][18][19]
+When every value in a struct literal is constant, the literal is a compile-time constant, and a literal with non-constant values is valid only in imperative code. The type named before the braces must be a constant type whose members are known.[17][18][19]
 
 ## Array literals
 
 ### Forms
 
-An untyped array literal takes the form `[a, b, c]`, with no leading dot. An untyped literal can initialise a typed constant. The older form `.[a, b, c]` with a leading dot is dropped from newer Jai.[20][21]
-
-An array literal can be an element of a typed struct literal, and an array of struct literals keeps its type prefix while the literals inside it need no type name. A typed array literal writes its element type before the dot, as in this declaration.[4][20][22]
+`.[` follows the element type in a typed array literal, as in this declaration. An array of struct literals keeps its type prefix while the literals inside it need no type name, and an array literal can be an element of a typed struct literal.[4][20][21]
 
 ```jai
 typelist := string.["url/url", "text/uri-list", "text/plain", "application/octet-stream"];
 ```
 
+An untyped array literal takes the form `[a, b, c]`, with no leading dot, and can initialise a typed constant. The older form `.[a, b, c]` with a leading dot is dropped from newer Jai.[20][22]
+
 ### Elements
 
-Array literals are flat, so they cannot describe a recursive tree. The compiler derives an array literal's type from its elements. In imperative code the elements need not be constant. A literal with fewer elements than a fixed-size array type needs is an error.[23][24][25][26][27]
+Array literals are flat, so they cannot describe a recursive tree. The compiler derives an array literal's type from its elements, which need not be constant in imperative code. A literal with fewer elements than a fixed-size array type needs is an error.[23][24][25][26][27]
 
 ### Overloads
 
-If several overloads accept arrays and the literal does not tell them apart, the call is ambiguous and the literal needs a type. An array literal whose elements are procedures is allowed. An array literal can stay unresolved until the compiler knows its type.[15][28][29]
+If several overloads accept arrays and the literal does not tell them apart, the call is ambiguous and the literal needs a type. An array literal whose elements are procedures is allowed, and an array literal can stay unresolved until the compiler knows its type.[15][28][29]
 
 ## Storage of literals
 
-A struct literal whose address is taken, as in `*Vector4.{}`, gives a pointer to writable storage. Each evaluation of the expression builds a new literal, so a write through the pointer never shows in a later evaluation, and two such expressions never share storage. Array literals are allocated in writable global data, with the compiler setting their base address. They are not kept in the read-only data section.[30][31][32]
+A struct literal whose address is taken, as in `*Vector4.{}`, gives a pointer to writable storage. Each evaluation of the expression builds a new literal, so a write through the pointer never shows in a later evaluation, and two such expressions never share storage. Array literals are allocated in writable global data, not in the read-only data section, with the compiler setting their base address.[30][31][32]
 
 ## Default values
 
 ### Member defaults
 
-Any member of a struct can have a default value, written `name := value` or `name: Type = value`. The defaults apply whenever the struct is initialized, without a separate step.[33][34][35][36]
+Any member of a struct can have a default value, written `name := value` or `name: Type = value`, and the defaults apply whenever the struct is initialized, without a separate step.[33][34][35][36]
 
 ### Initialization
 
-A member without a default is zeroed, unless it is marked uninitialized with `---`. The initializer the compiler generates sets the declared defaults.[37][38][39][40][41]
+A member without a default is zeroed, unless it is marked uninitialized with `---`, and the initializer the compiler generates sets the declared defaults.[37][38][39][40][41]
 
-A value declared with `= ---` is left uninitialized, and no default applies to it, as in this declaration.[42][43]
+A value declared with `= ---` is left uninitialized, and no default applies to it.[42][43]
 
 ```jai
 component: [2] float = ---;
@@ -88,8 +88,8 @@ Default values are constants, so an initializer can copy them as a block of stat
 [18]: @jblow-2024-01-26-discussion-casey-muratori-about-how-easy 2:25:43
 [19]: @jblow-2019-08-13-refactoring-portions-code-generator 0:29:32
 [20]: @corpus-commits-2026-12-01-array-syntax-yanchith-editor
-[21]: @jblow-stream-value 2:37:57
-[22]: @jblow-stream-2022-07-07-bananas-resurrections 3:21:13
+[21]: @jblow-stream-2022-07-07-bananas-resurrections 3:21:13
+[22]: @jblow-stream-value 2:37:57
 [23]: @reddit-2023-02-10-transcript-december-2022-qa-j7yhgr7
 [24]: @jblow-stream-2023-08-23-compiler-short-stream 0:17:49
 [25]: @jblow-stream-2021-11-01-delivering-value-people-also-tea 1:07:30

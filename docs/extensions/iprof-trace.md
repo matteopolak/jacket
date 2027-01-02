@@ -36,6 +36,6 @@ true work 2 2
 
 `start_capture` attaches a recorder before zones are opened, copies zone names and records spans in preorder, each with a parent index and a start and duration relative to its frame, and `I.update(true)` closes a frame. Recursive calls stay separate spans, a zone still open at a frame boundary is split across both frames, capture begins at the first sample and paused updates and `update(false)` end no frame. `stop_capture`, with every zone closed, drops the unfinished frame.
 
-`format.jai` writes and validates the file: a magic with the version, then names and frames as little-endian 64-bit fields. `decode_trace` rejects truncated input, bad trees and overflowing durations, and files are capped at 64 MiB.
+The file starts with a magic number that includes the format version, followed by names and frames as little-endian 64-bit fields. `decode_trace` rejects truncated input, bad trees and overflowing durations, and files are capped at 64 MiB.
 
 Use one Iprof instance, one profiling thread and one recorder at a time, keep the `Recorder` at one address while it's attached and keep captures bounded, since storage grows until you stop. Recording and Iprof's reports need its native monotonic clock, which wasm lacks, though reading and validating files works there, including ones recorded natively.

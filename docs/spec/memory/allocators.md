@@ -1,20 +1,18 @@
 # Allocators and temporary storage
 
-Allocators, `New`, `alloc`, heap and temporary storage.
+An allocator is a procedure that hands out memory, and temporary storage is a region for data with brief lifetimes.
 
 ## Allocator model
 
-Jai never allocates implicitly and has no automatic memory management. Allocation and initialization are separate operations. An allocator's behaviour is one procedure pointer, not a bundle of individual function pointers. Types are not intended to own allocators.[1][2][3][4][5]
-
-An `Allocator` value pairs that procedure with a data pointer that the procedure receives.[6]
+Jai never allocates implicitly and has no automatic memory management, and allocation and initialization are separate operations. An allocator's behaviour is one procedure pointer, not a bundle of individual function pointers, and types are not intended to own allocators.[1][2][3][4][5] An `Allocator` value pairs that procedure with a data pointer that the procedure receives.[6]
 
 `New(T)` allocates a value of `T`, initializes it and returns a pointer to it. It is a library procedure, not part of the language, and `alloc` returns raw memory from the heap. The caller frees both.[7][8][9]
 
-Allocators come in several kinds, and the caller picks the allocator, so the allocation behaviour of a string varies with that choice.[10][11]
+Allocators come in several kinds, and the caller picks one, so the allocation behaviour of a string varies with that choice.[10][11]
 
 ## Allocator lifetime
 
-An allocator may be shut down and started again. Calls to it are not allowed while it is shut down.[12][13]
+An allocator may be shut down and started again, and calls to it are not allowed while it is shut down.[12][13]
 
 ## Freeing
 
@@ -24,21 +22,21 @@ Freeing memory through an allocator other than the one that allocated it is a bu
 
 A heap can be released as a whole once it is no longer required. Heap memory allocated ahead of time is handled by the allocator that is in effect at that moment. A program may use the temporary allocator as its main allocator, which is not the usual arrangement, and a pooled allocator may serve as the heap's main allocator.[16][17][18][19]
 
-A pool allocator draws blocks from a slower allocator and then portions them out rapidly. Releasing every allocation in a pool returns the pool to its initial state. Resetting a pool allocator releases everything allocated within it.[20][21][22]
+A pool allocator draws blocks from a slower allocator and then portions them out rapidly. Releasing every allocation in a pool returns the pool to its initial state, and resetting a pool allocator releases everything allocated within it.[20][21][22]
 
 ## Temporary storage
 
 ### Structure
 
-Temporary storage is a regional memory area for data with brief lifetimes, such as intermediate results. The context refers to the default temporary storage through a pointer. Its core is a fixed-size buffer that serves as an arena, with overflow pages for what does not fit. A program may create temporary storages in any quantity.[23][24][25][26][27][28]
+Temporary storage is a regional memory area for data with brief lifetimes, such as intermediate results, and the context refers to the default one through a pointer. Its core is a fixed-size buffer that serves as an arena, with overflow pages for what does not fit. A program may create temporary storages in any quantity.[23][24][25][26][27][28]
 
-Temporary storage lies outside the stack. Requesting n bytes moves the cursor n bytes forward and returns the block that begins at the earlier position. The temporary allocator uses a linear strategy, advancing its pointer while free memory is available.[29][30][31]
+Temporary storage lies outside the stack. The temporary allocator uses a linear strategy: requesting n bytes moves the cursor n bytes forward, while free memory is available, and returns the block that begins at the earlier position.[29][30][31]
 
-Being part of the context makes temporary storage available to the standard library and to third-party code. The temporary allocator and its infrastructure are implemented entirely in user space. Temporary storage may be used at any point.[32][33][34]
+Being part of the context makes temporary storage available to the standard library and to third-party code, and it may be used at any point. The temporary allocator and its infrastructure are implemented entirely in user space.[32][33][34]
 
 ### Lifetime and reset
 
-Unlike stack-frame memory, which ends when its procedure returns, a temporary storage allocation may be returned from the procedure that made it. Temporary storage is also unsuitable for data that must outlive the current frame or be observed by another thread.[35][36][37]
+Unlike stack-frame memory, which ends when its procedure returns, a temporary storage allocation may be returned from the procedure that made it. Temporary storage is unsuitable for data that must outlive the current frame or be observed by another thread.[35][36][37]
 
 Temporary storage keeps its state from one frame to the next unless it is reset, and resetting it wrongly can introduce a bug. The caller must reset it, because temporary storage cannot detect the end of the main loop. Using a saved mark and a deferred reset with temporary storage inside a procedure gives that procedure the effect of a secondary stack.[38][39][40][41][42]
 
@@ -46,11 +44,11 @@ The temporary allocator does not free memory on its own; the program decides whe
 
 ### Overflow and fallback
 
-Once temporary storage is exhausted, allocation falls to its overflow allocator. The behavior when a temporary allocator page fills up can be configured, and by default another page is obtained and linked into a list. A context that is created without its own temporary storage makes the temporary allocator fall back to the default allocator, which is the general heap allocator.[44][45][46][47]
+Once temporary storage is exhausted, allocation falls to its overflow allocator. What happens when a temporary allocator page fills up can be configured, and by default another page is obtained and linked into a list. A context that is created without its own temporary storage makes the temporary allocator fall back to the default allocator, which is the general heap allocator.[44][45][46][47]
 
 ### Threads
 
-A thread's temporary storage starts out as a copy of the storage it began from, so modifying it leaves the original storage's fields untouched. Each thread keeps its own temporary storage, and the thread that is executing is the only one that should alter it. Pointers into temporary storage should not be passed to another thread. A thread may replace the allocator of its temporary storage, and cleanup then releases only the initial data and overflow pages owned by the earlier allocator.[48][49][50][51][52]
+A thread's temporary storage starts out as a copy of the storage it began from, so modifying it leaves the original storage's fields untouched. Each thread keeps its own temporary storage, which only the executing thread should alter, and pointers into it should not be passed to another thread. A thread may replace the allocator of its temporary storage, and cleanup then releases only the initial data and overflow pages owned by the earlier allocator.[48][49][50][51][52]
 
 ## Compile-time allocation
 

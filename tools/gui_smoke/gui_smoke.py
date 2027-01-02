@@ -38,7 +38,7 @@ The same seed and budget give the same plan on every OS, so a failure replays: `
 ## Widgets
 
 With `JAI_UI_REPORT` set, `Extensions/UI` writes what can be clicked and focused each time it settles (format:
-docs/extensions/ui.md). The harness maximises the window, then within the app's action budget (`--actions`
+stdlib/Extensions/UI/report.jai). The harness maximises the window, then within the app's action budget (`--actions`
 overrides it): clicks each widget it has not clicked, tabs after the rest of a view and controls that close or
 delete last, right-clicks those with a context menu, types into text fields, walks the focus with Tab, turns the
 wheel of scroll areas, opens menus again for rows not yet used, and sends a random step every fifth action

@@ -1,12 +1,12 @@
 # Enums
 
-Enum declarations, values and flags.
+An enum is a strict integer type with a set of named constant values.
 
 ## Declaration
 
 ### Form and members
 
-An enum takes the form of a name, `::`, the keyword `enum`, and a braced list of members. Each member ends with a semicolon, and members are written with the syntax of constant declarations. A member without an explicit value is numbered from the value of the preceding member, and the first member of an enum with no assigned values is zero. An enum variable with no initial value is zero, whether or not a member has that value. The following declaration has three members without explicit values, so they take the values 0, 1 and 2.[1][2][3][4][5][6]
+An enum takes the form of a name, `::`, the keyword `enum`, and a braced list of members, each written like a constant declaration and ended with a semicolon. A member without an explicit value is numbered from the value of the preceding member, and the first member of an enum with no assigned values is zero. An enum variable with no initial value is zero, whether or not a member has that value.[1][2][3][4][5][6] These three members take the values 0, 1 and 2.
 
 ```jai
 Draw_Emitter_Mode :: enum {
@@ -18,7 +18,7 @@ Draw_Emitter_Mode :: enum {
 
 ### Underlying type
 
-An underlying integer type may be written right after the `enum` keyword, as in `enum u8`. An enum's size and type are not determined by its members. An enum declared with a specific size checks whether each member value fits in that many bits. The following declaration sets the underlying type to `u8` and gives two members explicit values.[7][8][9][10][11]
+An underlying integer type may be written right after the `enum` keyword, as in `enum u8`. An enum's size and type are not determined by its members, and an enum declared with a specific size checks whether each member value fits in that many bits.[7][8][9][10][11]
 
 ```jai
 Invader_Action :: enum u8 {
@@ -35,7 +35,7 @@ A member may be given an explicit integer value with `::`, which can be written 
 
 ### Flag declaration
 
-An enum declared with `enum_flags` is a flags enum, and its members can be joined with the bitwise OR operator. The keyword may be followed by an underlying integer type, as in `enum_flags u16`, and members are assigned with `::` in the same way as in an enum. Members may be given hexadecimal values, and a member may omit its value. The following declaration defines `All` as the bitwise OR of five members.[17][12][18][19][20][21]
+An enum declared with `enum_flags` is a flags enum, whose members can be joined with the bitwise OR operator. The keyword may be followed by an underlying integer type, as in `enum_flags u16`, and members are assigned with `::` as in an enum. Members may be given hexadecimal values, and a member may omit its value.[17][12][18][19][20][21]
 
 ```jai
 Shading_Flag :: enum_flags s32 {
@@ -50,25 +50,25 @@ Shading_Flag :: enum_flags s32 {
 
 ### Automatic values
 
-When values are assigned automatically in an `enum_flags` declaration, each value is double the one before, so the values are powers of two. The compiler reports an error when automatic assignment follows a value that is not a single flag. An integer constant converts implicitly to every enum type, whereas an integer variable needs an explicit cast.[22][23][24][25]
+When values are assigned automatically in an `enum_flags` declaration, each value is double the one before, so the values are powers of two, and the compiler reports an error when automatic assignment follows a value that is not a single flag. An integer constant converts implicitly to every enum type, whereas an integer variable needs an explicit cast.[22][23][24][25]
 
 ### Printing and tests
 
-Declaring an enum as flags changes how its values are printed. A flags value is printed as the set flags' names separated by `|`. Testing a flags value yields `true` or `false`, so it works as a boolean.[26][27][28]
+Declaring an enum as flags changes how its values are printed: a flags value is printed as the set flags' names separated by `|`. Testing a flags value yields `true` or `false`, so it works as a boolean.[26][27][28]
 
 ## Anonymous enums
 
-An enum type may be written without a name, for a single variable or member. The members of an anonymous enum declared inside a struct or a procedure can be used by their bare names there, without `using`.[29][30][31][32]
+An enum type may be written without a name, for a single variable or member. The members of an anonymous enum declared inside a struct or a procedure can be used there by their bare names, without `using`.[29][30][31][32]
 
 ## Member access
 
 ### Member references
 
-A member is written with a dot in front of its name, as in `.OFFSCREEN`, when the context fixes the enum type; otherwise it is written with the type, as in `Draw_Emitter_Mode.OFFSCREEN`. The body of an enum is a scope in which every declaration is a constant of the enum type.[33][34][35][36][37]
+A member is written with a dot in front of its name, as in `.OFFSCREEN`, when the context fixes the enum type, and otherwise with the type, as in `Draw_Emitter_Mode.OFFSCREEN`. The body of an enum is a scope in which every declaration is a constant of the enum type.[33][34][35][36][37]
 
 ### Unary dot
 
-The context can fix the type through a declaration, an assignment or a comparison with a value of the enum, as in the condition below.[38][39][40][41][42]
+The context can fix the type through a declaration, an assignment or a comparison with a value of the enum.[38][39][40][41][42]
 
 ```jai
 if x == .INTEGER { }
@@ -76,7 +76,7 @@ if x == .INTEGER { }
 
 ### Bare member names
 
-Where the context fixes the enum type, a member can also be written without the dot. A bare name is a member only when nothing in scope has that name: a local, parameter, global, constant or import of the same spelling keeps its meaning. It works wherever `.NAME` does with a known enum type, including flag enums:
+Where the context fixes the enum type, a member can also be written without the dot. A bare name is a member only when nothing in scope has that name: a local, parameter, global, constant or import of the same spelling keeps its meaning. It works wherever `.NAME` does with a known enum type, including flag enums.
 
 ```jai
 Cursor :: enum { ARROW; IBEAM; WAIT; }
@@ -104,11 +104,11 @@ An enum value can index an array when written with its type, as in `a[Draw_Emitt
 
 ### Strictness
 
-An enum has an underlying integer type, and its values can be cast to it. A named enum is a strict type that never converts implicitly to another type. Assigning an integer variable to it is a type mismatch, while an integer constant such as `10` converts. Using one enum's value where another enum is expected is an error. The values of an unnamed enum are typed loosely enough to be stored in other integer places.[46][47][48][49][50]
+An enum has an underlying integer type, and its values can be cast to it. A named enum is a strict type that never converts implicitly to another type: assigning an integer variable to it is a type mismatch, while an integer constant such as `10` converts, and using one enum's value where another enum is expected is an error. The values of an unnamed enum are typed loosely enough to be stored in other integer places.[46][47][48][49][50]
 
 ### Arithmetic and bool
 
-An integer constant added to or subtracted from an enum value gives a value of the enum. An enum value does not convert to `bool` when it is assigned or passed. It can still be a condition, where it is true when its value is not zero, so `if E.B` holds for a member other than zero.[51][52][53]
+An integer constant added to or subtracted from an enum value gives a value of the enum. An enum value does not convert to `bool` when it is assigned or passed, though it can still be a condition, where it is true when its value is not zero, so `if E.B` holds for a member other than zero.[51][52][53]
 
 ## Iteration
 
@@ -126,7 +126,7 @@ A member value that does not fit the enum's integer type is an error. Zero is in
 
 ### Invalid values and names
 
-Referring to a member that the enum does not declare is reported as an error. An enum-typed value may hold a number that is not one of its declared members. A value of an enum type that is passed to code can fall outside the declared members.[40][61][62]
+Referring to a member that the enum does not declare is reported as an error. An enum-typed value may still hold a number that is not one of its declared members, so a value passed to code can fall outside them.[40][61][62]
 
 ### Restrictions
 

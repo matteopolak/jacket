@@ -1,4 +1,4 @@
-// Conformance for docs/spec/basics/scope-export.md.
+// Conformance for docs/spec/basics/scopes.md.
 #import "Basic";
 E :: #import "Export_Pack";
 

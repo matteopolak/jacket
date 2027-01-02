@@ -254,15 +254,6 @@ Generate_Bindings_Options :: struct #type_info_none {
     // array_add(*options.procedure_tables, .{ name = "GL_Core", sections = .["GL_VERSION_*", "GL_KHR_debug"] });
     // ```
     procedure_tables: [..] Procedure_Table;
-    // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
-    // each is bound to a wrapper symbol named `<prefix><name>` instead, and `generate_static_wrappers` writes the C source
-    // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
-    // specifiers before its return type (`SDL_DECLSPEC` exports it) and the calling convention before its name (`SDLCALL`).
-    //
-    // ```jai,only(linux, macos, windows) no_run
-    // options: Generate_Bindings_Options;
-    // options.static_wrapper_prefix = "JAI_"; // `static inline int clamp(int v)` is `clamp :: (v: s32) -> s32 #foreign lib "JAI_clamp"`
-    // ```
     // Gives the members of a record the values a header's initializer macro for it sets, as the defaults of the Jai
     // record. A macro whose value is a record, as `#define POINT_INIT ((Point) { 1, 2 })` is, gives each member its
     // initializer in order; a member a macro leaves zero gets no default, and a record member a macro initializes
@@ -273,6 +264,15 @@ Generate_Bindings_Options :: struct #type_info_none {
     // options.member_defaults_from_initializer_macros = true; // `Point :: struct { x: s32 = 1; y: s32 = 2; }`
     // ```
     member_defaults_from_initializer_macros := false;
+    // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
+    // each is bound to a wrapper symbol named `<prefix><name>` instead, and `generate_static_wrappers` writes the C source
+    // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
+    // specifiers before its return type (`SDL_DECLSPEC` exports it) and the calling convention before its name (`SDLCALL`).
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.static_wrapper_prefix = "JAI_"; // `static inline int clamp(int v)` is `clamp :: (v: s32) -> s32 #foreign lib "JAI_clamp"`
+    // ```
     static_wrapper_prefix: string;
     static_wrapper_specifiers: string;
     static_wrapper_convention: string;

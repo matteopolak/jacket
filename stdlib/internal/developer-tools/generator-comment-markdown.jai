@@ -5,7 +5,7 @@
 // One transform serves every header style. A line that starts with a Doxygen or docmaker tag (`\param`, `@return:`)
 // becomes a list item, a `Returns` line or a labelled paragraph; the rest is prose. Inside prose, `\c word`, HTML tags
 // and identifiers such as `SDL_Quit()` become Markdown, and a name the output binds becomes a doc link. The tables
-// and examples are in docs/tools/bindings-comments.md.
+// and examples are in docs/tools/doc-comments.md.
 //
 // The tag a comment line starts with.
 Comment_Tag :: enum u8 {

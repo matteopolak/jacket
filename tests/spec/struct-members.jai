@@ -1,4 +1,4 @@
-// Conformance for docs/spec/structs/struct-members.md.
+// Conformance for docs/spec/structs/structs.md.
 #import "Basic";
 
 // Declaration: a member is a name, a colon and a type; members may be structs.

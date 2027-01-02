@@ -1,10 +1,10 @@
 # Types
 
-Built-in and user-defined types: integers, floats, bool, `Any`, aliases and `size_of`.
+Types are values of the type `Type`, and every constant, variable and expression has one that is fixed during compilation.
 
 ## Types as values
 
-Every type is itself a value of type `Type`, including `Type`. A procedure can take a type as an argument, an array can hold types, and a variable can store one, such as `s32`.[1][2][3][4]
+Every type is itself a value of type `Type`, including `Type`, so a procedure can take a type as an argument, an array can hold types, and a variable can store one, such as `s32`.[1][2][3][4]
 
 A value's type fixes its representation and the operations allowed on it. The language is statically typed: the type of every constant, variable and expression is fixed during compilation. Code that runs at compile time can compute a type, and a declaration can then use it.[5][6][7][8][9]
 
@@ -12,13 +12,13 @@ While the program runs, a `Type` value identifies one of the types the compiler 
 
 ## Type declarations
 
-A name is given to a type with `::`, as below. The type position of a declaration must hold a constant type.[15][16]
+A name is given to a type with `::`, so that with `int` on the right the name is bound to that type. The type position of a declaration must hold a constant type.[15][16][17][18][19]
 
 ```jai
 Pid :: u32;
 ```
 
-`::` with `int` on the right binds the name to the type. Struct types are written with `struct` and braces around the members. A variable initialized with a struct value takes that struct as its type.[17][18][19]
+Struct types are written with `struct` and braces around the members, and a variable initialized with a struct value takes that struct as its type.[17][18][19]
 
 ```jai
 Lily_Move_Info :: struct {
@@ -29,11 +29,11 @@ Lily_Move_Info :: struct {
 
 ## Anonymous types
 
-A type need not have a name. Anonymous struct and enum types can be passed around as type values.[2][20][21]
+A type need not have a name: anonymous struct and enum types can be passed around as type values.[2][20][21]
 
 ## Type identity
 
-Type checking compares types, not names: two types that happen to share a name are not compatible. An alias is the same type as what it names. There are no type classes.[22][23][24][25]
+Type checking compares types, not names, so two types that happen to share a name are not compatible, while an alias is the same type as what it names. There are no type classes.[22][23][24][25]
 
 ## Type expressions
 
@@ -41,19 +41,15 @@ The compiler knows from where an expression appears whether it is a type, even w
 
 ## Built-in types
 
-Integers, floating-point numbers, procedures, arrays and pointers are types, as structs are. The operand of `size_of` is a type.[29][30] `size_of(x)` of a variable is an error.
+Integers, floating-point numbers, procedures, arrays and pointers are types, as structs are. The operand of `size_of` is a type, so `size_of(x)` of a variable is an error.[29][30]
 
 ## Integer types
 
-The name `int` is an alias for `s64`. An integer widens implicitly to a type that can hold all its values, so integers of different types can be combined when one converts to the other. An integer, literal or variable, combined with a floating-point value in a binary operator is converted to the floating-point type.[31][32][33]
+The name `int` is an alias for `s64`. An integer widens implicitly to a type that can hold all its values, so integers of different types can be combined when one converts to the other. An integer, literal or variable, combined with a floating-point value in a binary operator is converted to the floating-point type.[31][32][33] A float literal takes no `F` suffix.[34]
 
 ### Signedness
 
-Arithmetic between signed and unsigned integers is checked strictly. Values of an unsigned type are never below zero.[34][35]
-
-## Literals and floating-point constants
-
-A float literal takes no `F` suffix.[36]
+Arithmetic between signed and unsigned integers is checked strictly, and values of an unsigned type are never below zero.[35][36]
 
 ## Overflow
 
@@ -61,13 +57,13 @@ Arithmetic overflow checks are off unless a build turns them on, and a result th
 
 ## Booleans
 
-An integer literal does not initialize a `bool`, so the declaration below is an error.[39]
+The `bool` values are `true` and `false`, and the operators `!`, `&&` and `||` work on them. Adding a `bool` to an integer is an error.[39][40][41][42]
+
+An integer literal does not initialize a `bool`, so this declaration is an error.[43]
 
 ```jai
 value: bool = 0;  // error: type mismatch
 ```
-
-The `bool` values are `true` and `false`, and the operators `!`, `&&` and `||` work on them. Adding a `bool` to an integer is an error.[40][41][42][43]
 
 ## The `Any` type
 
@@ -95,6 +91,10 @@ A type declared `#type,isa T` converts implicitly to `T`, but `T` does not conve
 ## Type restrictions
 
 If an argument's type does not satisfy a parameter's type restriction, the compiler reports an error.[53]
+
+## Extensions
+
+[Distinct type extensions](../extensions/distinct-type-extensions.md): `#from` on a distinct integer type.
 
 [1]: @steven-mccauley-2026-11-22-learning-jai-programming-episode-5 0:31:25
 [2]: @jblow-stream-2019-01-29-compiler-progress-report-demo 0:55:42
@@ -129,16 +129,16 @@ If an argument's type does not satisfy a parameter's type restriction, the compi
 [31]: @jblow-stream-2020-06-22-programming-discussion-making-programming 4:43:59
 [32]: @reddit-2025-05-19-why-dont-jai-users-share-their-mt38mp3
 [33]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:29:35
-[34]: @jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk 1:49:50
-[35]: @jblow-stream-2025-03-28-late-night-overhead-map-club 1:05:00
-[36]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 1:54:36
+[34]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 1:54:36
+[35]: @jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk 1:49:50
+[36]: @jblow-stream-2025-03-28-late-night-overhead-map-club 1:05:00
 [37]: @jblow-stream-2023-09-16-nightpiler 1:31:03
 [38]: @x-2023-08-26-1695482639350907300
-[39]: @jblow-stream-2021-03-25-crank-session-lets-make-bytecode-debugger 2:22:47
-[40]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:05:01
-[41]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:05:11
-[42]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:05:16
-[43]: @jblow-2019-10-31-livestream-metaprogramming-use-case-command-line 1:43:24
+[39]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:05:01
+[40]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:05:11
+[41]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:05:16
+[42]: @jblow-2019-10-31-livestream-metaprogramming-use-case-command-line 1:43:24
+[43]: @jblow-stream-2021-03-25-crank-session-lets-make-bytecode-debugger 2:22:47
 [44]: @jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info 0:24:54
 [45]: @tsoding-daily-2026-06-11-stealing-ideas-from-nixos 0:10:22
 [46]: @jblow-2015-02-12-demo-run-time-compile-time-type 0:12:34

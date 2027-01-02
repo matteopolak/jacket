@@ -34,7 +34,7 @@ name = "calc"
 version = "0.1.0"
 ```
 
-Moving the calculator in is a matter of putting its four files in this folder. `module.jai` keeps what it had, the public types, `calculate` and the `#assert` checks, and loads the other three. Checking a library type checks it without producing anything:
+Moving the calculator in is a matter of putting its four files in this folder. `module.jai` keeps what it had, the public types, `calculate` and the `#assert` checks, and loads the other three. Checking a library type-checks it and produces nothing:
 
 ```console cwd=../examples/calc-library/calc
 $ jacket check

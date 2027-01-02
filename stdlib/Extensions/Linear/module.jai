@@ -113,7 +113,7 @@
 //
 // Swizzles are [swizzle] (`swizzle(v, "zyx")`, checked at compile time). Componentwise
 // comparisons such as [less] give a `BVec`, reduced by [all] and [any] or used by [select]. The
-// guide in `docs/extensions/linear.md` lists every procedure by topic.
+// guide is `docs/extensions/linear.md`.
 //
 // Credits: the types, names and conventions follow the glam crate (MIT OR Apache-2.0,
 // https://github.com/bitshifter/glam-rs). Its license texts, from commit

@@ -4,7 +4,7 @@
 
 ## Argument baking
 
-Applying `#bake_arguments` to a call yields a procedure in which the specified arguments are fixed, so it takes fewer arguments than the original. This is essentially currying. The declaration below sets `x` to 33 in `proc`.[1][2][3][4][5]
+Applying `#bake_arguments` to a call yields a procedure in which the specified arguments are fixed, so it takes fewer arguments than the original. This is essentially currying. This declaration sets `x` to 33 in `proc`.[1][2][3][4][5]
 
 ```jai
 proc2 :: #bake_arguments proc(x = 33);
@@ -12,7 +12,7 @@ proc2 :: #bake_arguments proc(x = 33);
 
 ### Named arguments
 
-Named arguments may be passed to `#bake_arguments` when it bakes a polymorphic procedure, and they may be written in any order, as in a regular procedure call. The declaration below passes `N` and `T` by name.[6][7]
+Named arguments may be passed to `#bake_arguments` when it bakes a polymorphic procedure, and they may be written in any order, as in a regular procedure call. `N` and `T` can be passed by name.[6][7]
 
 ```jai
 bar := #bake_arguments foo(N = 4, T = float);
@@ -20,7 +20,7 @@ bar := #bake_arguments foo(N = 4, T = float);
 
 ## Value baking
 
-A value bake gives a value to a named parameter, and the caller of the resulting procedure no longer supplies it. Parameters that are not named stay parameters. The declaration below gives the `b` parameter of `multiplier` the value `-9`.[8][9][10][11]
+A value bake gives a value to a named parameter, and the caller of the resulting procedure no longer supplies it. Parameters that are not named stay parameters. This declaration gives the `b` parameter of `multiplier` the value `-9`.[8][9][10][11]
 
 ```jai
 muller :: #bake_arguments multiplier(b = -9);
@@ -44,7 +44,7 @@ Argument baking applies to structs. `#bake_constants` may partly bake a struct, 
 
 Arguments given to `#bake_arguments` have to be constants, an expression that evaluates to a constant qualifies, and a non-constant argument is rejected with an error. Applying a bake to something that is neither a procedure nor a struct is an error. A baked procedure takes arguments whose types agree with those fixed at bake time, and an argument of a non-matching type is an error.[26][27][28][29]
 
-The compiler checks named value-bake arguments during type checking, and a mismatch between an argument's type and its parameter's type is reported at that argument. The declaration below passes a string to the `b` parameter, which has type `float`.[30][31]
+The compiler checks named value-bake arguments during type checking, and a mismatch between an argument's type and its parameter's type is reported at that argument. This declaration passes a string to the `b` parameter, which has type `float`.[30][31]
 
 ```jai
 multiplier :: (a: float, b: float) -> float { return a * b; }

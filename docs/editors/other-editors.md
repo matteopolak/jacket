@@ -1,4 +1,4 @@
-# Helix and Zed
+# Helix and other editors
 
 [`jailsp`](language-server.md) speaks standard LSP, so an editor with no Jai package of its own can still use it. It has to be on `PATH`, which a [normal install](../tools/install.md) takes care of.
 
