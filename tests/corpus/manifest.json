@@ -4859,6 +4859,20 @@
       }
     },
     {
+      "id": "caller-code-outside-parameter-default",
+      "source": "negative/caller-code-outside-parameter-default.jai",
+      "sha256": "749286277e6c3f0625cbc32f4394a6481c3f4b910999254780b8551f477b0487",
+      "suite": "negative",
+      "feature": "caller code",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "#caller_code is only valid as a parameter default",
+        "code": "caller-code"
+      }
+    },
+    {
       "id": "code-typed-takes-expression",
       "source": "negative/code-typed-takes-expression.jai",
       "sha256": "f846417dddd61840fb1836b81f8c2b365d8f3abbda79e43983928ee4b1786d62",
