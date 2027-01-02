@@ -211,7 +211,7 @@ def failure(s):
         s.finish()
 
 
-for args in ([], ["-backend", "llvm", "-O0"], ["--release"]):
+for args in ([], ["-backend", "llvm", "-O0"], ["-backend", "llvm", "-O0", "-codegen_units", "1"], ["--release"]):
     scenario("values", "main.jai", args, [12], values)
     scenario("stepping", "main.jai", args, [29], stepping)
     scenario("set", "main.jai", args, [12], setting)

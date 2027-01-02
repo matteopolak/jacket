@@ -1,8 +1,17 @@
 #import "Basic";
 
-Colour :: enum u8 { RED; GREEN; BLUE; }
+Colour :: enum u8 {
+    RED;
+    GREEN;
+    BLUE;
+}
 
-Shape :: struct { name: string; size: int; colour: Colour; scale: float; }
+Shape :: struct {
+    name: string;
+    size: int;
+    colour: Colour;
+    scale: float;
+}
 
 origin := 7;
 
@@ -20,10 +29,11 @@ total :: (s: Shape, n: int) -> int {
 
 main :: () {
     numbers: [..] int;
+
     array_add(*numbers, 4);
     array_add(*numbers, 5);
     fixed: [3] int = .[1, 2, 3];
-    shape := Shape.{"box", 3, .GREEN, 2.5};
+    shape := Shape.{ "box", 3, .GREEN, 2.5 };
 
     for i: 0..2 {
         result := total(shape, i);
