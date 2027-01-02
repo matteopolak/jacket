@@ -298,6 +298,9 @@ impl Gen<'_> {
         let node = self.tree.add("Code_Return", parts);
         self.tree
             .field(node, "arguments_unsorted", Expect::Nodes(arguments));
+        // The values are written in the order of the results.
+        self.tree
+            .field(node, "arguments_sorted", Expect::Nodes(values.to_vec()));
         node
     }
 

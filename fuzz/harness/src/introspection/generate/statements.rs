@@ -72,6 +72,8 @@ impl Gen<'_> {
             self.tree.nodes[argument].fields[0].1 = Expect::Node(value.node);
             self.tree
                 .field(node, "arguments_unsorted", Expect::Nodes(vec![argument]));
+            self.tree
+                .field(node, "arguments_sorted", Expect::Nodes(vec![value.node]));
             parts.extend([pad.into(), node.into(), ";\n".into()]);
             statements.push(node);
         }

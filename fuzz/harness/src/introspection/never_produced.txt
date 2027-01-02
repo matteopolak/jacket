@@ -35,8 +35,6 @@ Code_Pointer_Literal_Info.offset_from_symbol 0 for `null`, the only pointer lite
 Code_Procedure_Body.body_flags set only on a body a metaprogram has changed, which no message here reports
 Code_Procedure_Call.context_modification jaic keeps `,,` changes in a syntax attribute instead
 Code_Procedure_Call.flags jaic keeps `inline` and `no_inline` in a syntax attribute instead
-Code_Procedure_Header.constants_block jaic never writes it
 Code_Struct.constants_block jaic never writes it
-Code_Return.arguments_sorted jaic never writes it
 Code_Type_Instantiation.must_implement jaic never writes it
 Code_Using.no_parameters jaic never writes it

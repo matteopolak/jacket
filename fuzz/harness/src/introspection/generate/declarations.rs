@@ -251,6 +251,8 @@ impl Gen<'_> {
             "arguments_unsorted",
             Expect::Nodes(vec![argument]),
         );
+        self.tree
+            .field(statement, "arguments_sorted", Expect::Nodes(vec![value]));
         let body = self.tree.add(
             "Code_Block",
             vec!["{ ".into(), statement.into(), "; }".into()],
