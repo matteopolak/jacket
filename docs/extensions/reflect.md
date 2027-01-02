@@ -110,10 +110,10 @@ A compile error names the note, the struct and the member:
 error: `@Slider` on Settings.volume: unknown field `stp`, did you mean `step`?
 ```
 
-From type information, the error points at the struct. From a metaprogram, it points at the note. A note whose name is one letter away from the one read, such as `@Slidr`, gets a warning. Other notes are left alone.
+From type information, the error points at the struct. From a metaprogram, it points at the note. A note whose name is one letter away from the one read, such as `@Slidr`, gets a warning from the procedures that report errors. Other notes are left alone.
+
+A note one letter away from the one `read_note` asks for, such as `Slidr` for `Slider`, is not read; `reading.similar` holds its name, for you to warn about.
 
 ## Memory
-
-A note one letter away from the one asked for, such as `Slidr` for `Slider`, is not read; `reading.similar` holds its name, for you to warn about.
 
 Lists, strings with escapes, `given` and problems are allocated with `context.allocator`. Read with `,, temp` to keep them in temporary storage. A string with no escape is a slice of the note's text.
