@@ -2,12 +2,9 @@
 //! it is done once per change of what it reads, not once per message, per progress check or
 //! per request. These are call counts, not timings.
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, settle, uri_of};
-
-fn send(json: &mut JsonSession, message: &Value) {
-    json.handle_json(&message.to_string()).unwrap();
-}
 
 const MAIN: &str = "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n";
 
@@ -17,12 +14,12 @@ fn started(files: &[(&str, &str)]) -> (JsonSession, test_support::TempDir) {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {}, "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     (json, dir)
 }
@@ -53,7 +50,7 @@ fn idle_checks_do_not_walk_the_entries_again() {
     std::fs::write(&a, format!("{MAIN}// edited\n")).unwrap();
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "workspace/didChangeWatchedFiles", "params": {
+        json!({"jsonrpc": "2.0", "method": "workspace/didChangeWatchedFiles", "params": {
             "changes": [{"uri": uri_of(&a).as_str(), "type": 2}]}}),
     );
 

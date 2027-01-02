@@ -1,12 +1,9 @@
 //! What a pull does for the other open files does not grow with each of them: collecting what
 //! they `#load` once per open file made a project of 150 files take minutes to open.
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, uri_of};
-
-fn send(json: &mut JsonSession, message: &Value) {
-    json.handle_json(&message.to_string()).unwrap();
-}
 
 /// How many times the loads were collected for one pull of every file of a program of `parts`
 /// loaded files, all open.
@@ -26,13 +23,13 @@ fn walks_per_pull(parts: usize) -> usize {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"textDocument": {"diagnostic": {"relatedDocumentSupport": true}}},
             "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
     let uris: Vec<String> = files
@@ -42,7 +39,7 @@ fn walks_per_pull(parts: usize) -> usize {
 
             send(
                 &mut json,
-                &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+                json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
                     "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
             );
 
@@ -52,7 +49,7 @@ fn walks_per_pull(parts: usize) -> usize {
     let mut pull = |id: usize, uri: &str| {
         send(
             &mut json,
-            &json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/diagnostic", "params": {
+            json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/diagnostic", "params": {
                 "textDocument": {"uri": uri}}}),
         );
         json.session().load_walks()

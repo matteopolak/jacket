@@ -2,6 +2,7 @@
 //!
 //! Needs the `lsp` feature.
 
+use std::borrow::Borrow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -79,6 +80,21 @@ pub fn modules_environment(os: Option<TargetOs>) -> Environment {
             options
         }),
     }
+}
+
+/// Gives `json` one message and returns what it sends back, the response and any notifications.
+///
+/// # Panics
+/// Panics when the session refuses the message or answers with something that is not JSON.
+pub fn send(
+    json: &mut jai_language_server::JsonSession,
+    message: impl Borrow<serde_json::Value>,
+) -> Vec<serde_json::Value> {
+    json.handle_json(&message.borrow().to_string())
+        .unwrap()
+        .iter()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
 }
 
 /// An environment without the runtime support or stack traces, so no stdlib is needed.

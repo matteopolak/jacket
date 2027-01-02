@@ -10,7 +10,8 @@ use std::alloc::System;
 
 use jai_language_server::region::{RegionAlloc, stats};
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, settle, uri_of};
 
 #[global_allocator]
@@ -31,10 +32,6 @@ result, output := run_command(\"/bin/sh\", \"-c\", \"echo hi\", capture_and_retu
 if result.type == .EXITED return trim(output);\n    return \"failed\";\n}\n\
 S :: struct { x: int; }\nbad :: () { s: S; t := s + 1; }\nmain :: () {}\n";
 
-fn send(json: &mut JsonSession, message: &Value) {
-    json.handle_json(&message.to_string()).unwrap();
-}
-
 #[test]
 fn indexing_a_program_with_runs_and_a_build_leaves_no_block_behind() {
     let dir = project(
@@ -50,14 +47,14 @@ fn indexing_a_program_with_runs_and_a_build_leaves_no_block_behind() {
     json.set_trusted(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {},
             "initializationOptions": {"indexing": "all"},
             "workspaceFolders": [{"uri": uri_of(&dir).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
     settle::indexed(&mut json);

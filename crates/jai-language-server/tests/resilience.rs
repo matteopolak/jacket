@@ -2,16 +2,8 @@
 //! reported to the client once.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::server::{Diagnostic, Doc, Server, Setup};
-
-fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
-    session
-        .handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|s| serde_json::from_str(s).unwrap())
-        .collect()
-}
 
 fn open(session: &mut JsonSession, uri: &str, text: &str) -> Vec<Value> {
     send(

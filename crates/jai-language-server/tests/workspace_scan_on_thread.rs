@@ -4,16 +4,9 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use jai_language_server::{DocumentUri, JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::lsp::lean_environment;
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
+use test_support::lsp::send;
 
 #[test]
 fn a_hover_asked_while_the_workspace_is_scanned_is_answered_once_it_is() {
@@ -37,21 +30,21 @@ fn a_hover_asked_while_the_workspace_is_scanned_is_answered_once_it_is() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {}, "workspaceFolders": [{"uri": folder, "name": "scan"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
     let mut messages = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
             "textDocument": {"uri": uri}, "position": {"line": 1, "character": 18}}}),
     );
 

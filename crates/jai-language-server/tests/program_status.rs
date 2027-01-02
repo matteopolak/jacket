@@ -2,11 +2,8 @@
 //! does.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, settle, uri_of};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    parse(json.handle_json(&message.to_string()).unwrap())
-}
 
 fn parse(out: Vec<String>) -> Vec<Value> {
     out.iter()
@@ -20,14 +17,14 @@ fn start(dir: &std::path::Path) -> JsonSession {
     json.set_progress_delay(std::time::Duration::ZERO);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {},
             "initializationOptions": {"programStatus": true},
             "workspaceFolders": [{"uri": uri_of(dir).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     json
 }
@@ -159,7 +156,7 @@ fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
     let (compiles, _) = json.compile_counts();
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
+        json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
     );
 
     out.extend(settle::with_status(&mut json, assert_busy_while_work_waits));
@@ -177,7 +174,7 @@ fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
 
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
+        json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
     );
 
     out.extend(settle::with_status(&mut json, assert_busy_while_work_waits));
@@ -200,7 +197,7 @@ fn reloading_all_reads_files_changed_without_a_notification() {
 
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {}}),
     );
 
     out.extend(settle::with_status(&mut json, assert_busy_while_work_waits));
@@ -214,7 +211,7 @@ fn a_reload_needs_a_file_uri() {
     let mut json = start(dir.path());
     let out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {}}),
     );
 
     assert!(
@@ -247,7 +244,7 @@ fn an_unloaded_program_no_longer_checks_an_open_file_it_shares() {
     settle::with_status(&mut json, assert_busy_while_work_waits);
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
             "uri": shared.as_str(), "languageId": "jai", "version": 1,
             "text": "f :: () { g(); }\n"}}}),
     );
@@ -262,7 +259,7 @@ fn an_unloaded_program_no_longer_checks_an_open_file_it_shares() {
 
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
+        json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
     );
 
     out.extend(parse(json.flush_publications().unwrap()));
@@ -460,14 +457,14 @@ fn several_programs_check_as_one_busy_state() {
 
         send(
             &mut json,
-            &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
                 "capabilities": {},
                 "initializationOptions": {"programStatus": true},
                 "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
         );
         send(
             &mut json,
-            &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+            json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
         );
         let settled = |json: &mut JsonSession| {
             if workers {
@@ -479,7 +476,7 @@ fn several_programs_check_as_one_busy_state() {
         let set = |json: &mut JsonSession, choice: &str| {
             send(
                 json,
-                &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": choice}}),
+                json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": choice}}),
             );
         };
 
@@ -558,20 +555,20 @@ fn the_status_is_made_while_an_opened_file_is_still_parsing() {
     json.defer_publications(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {},
             "initializationOptions": {"programStatus": true},
             "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = uri_of(&dir.path().join("main.jai")).as_str().to_string();
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1,
                 "text": "main :: () {}\n"}}}),
     );

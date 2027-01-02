@@ -10,7 +10,8 @@ use std::alloc::System;
 
 use jai_language_server::region::{RegionAlloc, stats};
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, session, settle, uri_of};
 
 #[global_allocator]
@@ -37,10 +38,6 @@ fn program(n: usize) -> String {
     text.push_str("S :: struct { x: int; }\nbad :: () { s: S; t := s + 1; }\n");
 
     text
-}
-
-fn send(json: &mut JsonSession, message: &Value) {
-    json.handle_json(&message.to_string()).unwrap();
 }
 
 #[test]
@@ -72,14 +69,14 @@ fn indexing_compiles_leave_no_block_behind_and_an_open_document_makes_none() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {},
             "initializationOptions": {"indexing": "all"},
             "workspaceFolders": [{"uri": uri_of(&dir).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
     settle::indexed(&mut json);

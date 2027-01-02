@@ -8,15 +8,8 @@ use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 /// The answer to request `id`, once the compile it waits on has landed.
 fn answer(json: &mut JsonSession, landed: &Receiver<()>, id: u64) -> Value {
@@ -57,11 +50,11 @@ fn an_inlay_hint_swaps_to_the_type_of_the_text_as_it_is_now() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/hints/main.jai").as_str().to_string();
     let before = "f :: () -> int { return 1; }\nmain :: () { x := f(); }\n";
@@ -74,10 +67,10 @@ fn an_inlay_hint_swaps_to_the_type_of_the_text_as_it_is_now() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": before}}}),
     );
-    assert!(send(&mut json, &hints(2)).iter().all(|m| m["id"] != 2));
+    assert!(send(&mut json, hints(2)).iter().all(|m| m["id"] != 2));
     let first = labels(&answer(&mut json, &landed, 2));
 
     assert!(
@@ -86,15 +79,13 @@ fn an_inlay_hint_swaps_to_the_type_of_the_text_as_it_is_now() {
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": after}]}}),
     );
 
     // Not answered from the check of the old text, whose type is wrong now: from the kept compile
     // with the declaration replaced in it, or from the compile that lands.
-    let early = send(&mut json, &hints(3))
-        .into_iter()
-        .find(|m| m["id"] == 3);
+    let early = send(&mut json, hints(3)).into_iter().find(|m| m["id"] == 3);
     let second = labels(&early.unwrap_or_else(|| answer(&mut json, &landed, 3)));
 
     assert!(second.iter().any(|l| l.contains("bool")), "{second:?}");
@@ -119,11 +110,11 @@ fn an_edit_inside_a_body_answers_its_hints_at_once() {
     json.defer_publications(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/hints/main.jai").as_str().to_string();
     let before = "main :: () {\n    x := 1;\n    y := 2;\n}\n";
@@ -136,10 +127,10 @@ fn an_edit_inside_a_body_answers_its_hints_at_once() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": before}}}),
     );
-    assert!(send(&mut json, &hints(2)).iter().all(|m| m["id"] != 2));
+    assert!(send(&mut json, hints(2)).iter().all(|m| m["id"] != 2));
     let first = labels(&answer(&mut json, &landed, 2));
 
     assert!(
@@ -148,12 +139,12 @@ fn an_edit_inside_a_body_answers_its_hints_at_once() {
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": after}]}}),
     );
 
     // It waits for the document's parse only: no worker settles the compile first.
-    assert!(send(&mut json, &hints(3)).iter().all(|m| m["id"] != 3));
+    assert!(send(&mut json, hints(3)).iter().all(|m| m["id"] != 3));
     let started = std::time::Instant::now();
     let reply = loop {
         let messages = json.compiles_landed().unwrap();

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment};
 
 fn parsed(messages: Vec<String>) -> Vec<Value> {
@@ -14,10 +15,6 @@ fn parsed(messages: Vec<String>) -> Vec<Value> {
         .iter()
         .map(|m| serde_json::from_str(m).unwrap())
         .collect()
-}
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    parsed(json.handle_json(&message.to_string()).unwrap())
 }
 
 /// The answer to request `id`, once a worker has said it is done.
@@ -46,11 +43,11 @@ fn a_request_waiting_for_a_compile_that_panics_gets_an_error() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/panic/main.jai").as_str().to_string();
     let text = "f :: () -> int { return 1; }\nmain :: () { x := f(); }\n";
@@ -63,10 +60,10 @@ fn a_request_waiting_for_a_compile_that_panics_gets_an_error() {
     json.debug_panic_in_next_background_job();
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
-    assert!(send(&mut json, &hints(2)).iter().all(|m| m["id"] != 2));
+    assert!(send(&mut json, hints(2)).iter().all(|m| m["id"] != 2));
 
     let failed = answer(&mut json, &landed, 2);
 
@@ -74,11 +71,11 @@ fn a_request_waiting_for_a_compile_that_panics_gets_an_error() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2},
             "contentChanges": [{"text": text.replace("return 1", "return 2")}]}}),
     );
-    let mut now = send(&mut json, &hints(3));
+    let mut now = send(&mut json, hints(3));
 
     now.retain(|m| m["id"] == 3);
     let now = now.pop().unwrap_or_else(|| answer(&mut json, &landed, 3));

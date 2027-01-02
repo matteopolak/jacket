@@ -1,5 +1,6 @@
 use jai_language_server::{JsonSession, Limits, RequestId};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 
 /// Hover text of `answer` after
 /// initializing with `capabilities`.
@@ -75,15 +76,6 @@ fn hovers_are_markdown_when_the_client_renders_it() {
             "{value}"
         );
     }
-}
-
-fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
-    session
-        .handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|s| serde_json::from_str(s).unwrap())
-        .collect()
 }
 
 fn initialize(session: &mut JsonSession) {

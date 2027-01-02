@@ -1,14 +1,6 @@
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
-
-fn send(session: &mut JsonSession, message: Value) -> Vec<Value> {
-    session
-        .handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|s| serde_json::from_str(s).unwrap())
-        .collect()
-}
+use test_support::lsp::send;
 
 fn started() -> JsonSession {
     let mut session = JsonSession::new(Limits::default(), test_support::lsp::lean_environment());

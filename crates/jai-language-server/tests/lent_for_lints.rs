@@ -6,15 +6,8 @@ use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 fn parse(messages: Vec<String>) -> Vec<Value> {
     messages
@@ -34,30 +27,30 @@ fn a_request_for_the_same_text_waits_for_the_lints() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"textDocument": {"diagnostic": {}}}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/lent/main.jai").as_str().to_string();
     let text = "f :: () -> int { return 1; }\nmain :: () { x := f(); }\n";
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
     // A hover answered without a compile leaves one to make, as the editor's loop then does.
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
             "textDocument": {"uri": uri}, "position": {"line": 1, "character": 13}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/diagnostic", "params": {
+        json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/diagnostic", "params": {
             "textDocument": {"uri": uri}}}),
     );
     let mut answered = parse(json.warm_pending().unwrap())
@@ -82,7 +75,7 @@ fn a_request_for_the_same_text_waits_for_the_lints() {
     assert!(answered, "the diagnostics never came");
     let stats = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 4, "method": "jai/stats", "params": {}}),
+        json!({"jsonrpc": "2.0", "id": 4, "method": "jai/stats", "params": {}}),
     );
 
     assert_eq!(stats[0]["result"]["compiles"], 1, "{stats:?}");
@@ -104,11 +97,11 @@ fn a_struct_literal_completion_needs_no_background_step() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/lent/literal.jai").as_str().to_string();
     let text = "Dog :: struct { name: string; good: bool; }\n\
@@ -116,7 +109,7 @@ fn a_struct_literal_completion_needs_no_background_step() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
     json.flush_publications().unwrap();
@@ -130,7 +123,7 @@ fn a_struct_literal_completion_needs_no_background_step() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2},
             "contentChanges": [{"text": text.replace("\"Rex\"", "\"Rex\", ")}]}}),
     );
@@ -138,7 +131,7 @@ fn a_struct_literal_completion_needs_no_background_step() {
     json.flush_publications().unwrap();
     let mut messages = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {
             "textDocument": {"uri": uri}, "position": {"line": 2, "character": 31},
             "context": {"triggerKind": 1}}}),
     );

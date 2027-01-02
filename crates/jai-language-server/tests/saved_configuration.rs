@@ -1,6 +1,7 @@
 //! Saved settings stay active through unfinished and discarded edits.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::server::{Diagnostic, Setup};
 
 /// The severity of the `unused_variable` diagnostic (1 an error, 2 a warning).
@@ -41,14 +42,6 @@ fn valid_changes_wait_for_save_and_unsaved_edits_are_discarded() {
     assert_eq!(unused(&server.diagnostics(&main)), None);
     server.close(config);
     assert_eq!(unused(&server.diagnostics(&main)), None);
-}
-
-fn send(s: &mut JsonSession, value: Value) -> Vec<Value> {
-    s.handle_json(&value.to_string())
-        .unwrap()
-        .iter()
-        .map(|t| serde_json::from_str(t).unwrap())
-        .collect()
 }
 
 fn warnings(messages: &[Value]) -> usize {

@@ -3,16 +3,9 @@
 use std::sync::mpsc::{Receiver, channel};
 
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment, settle};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 #[test]
 fn a_pull_parked_for_the_parse_is_answered_when_a_later_message_takes_the_parse_in() {
@@ -24,25 +17,25 @@ fn a_pull_parked_for_the_parse_is_answered_when_a_later_message_takes_the_parse_
     }));
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"textDocument": {"diagnostic": {}}}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/parked/main.jai").as_str().to_string();
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1,
                 "text": "main :: () { missing_name; }\n"}}}),
     );
     assert!(json.parsing(), "the parse is on a thread");
     let asked = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/diagnostic", "params": {
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/diagnostic", "params": {
             "textDocument": {"uri": uri}}}),
     );
 
@@ -50,7 +43,7 @@ fn a_pull_parked_for_the_parse_is_answered_when_a_later_message_takes_the_parse_
     // Any message that reads the documents takes the parse in before the transport does.
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "workspace/didChangeConfiguration", "params": {
+        json!({"jsonrpc": "2.0", "method": "workspace/didChangeConfiguration", "params": {
             "settings": {}}}),
     );
     let answers = settle::landed(&mut json, &landed);
@@ -77,12 +70,12 @@ fn a_change_to_the_same_text_keeps_the_parse_that_is_waited_for() {
     }));
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"textDocument": {"diagnostic": {}}}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/parked/same.jai").as_str().to_string();
     // Long enough to be on the thread still when the change comes.
@@ -90,12 +83,12 @@ fn a_change_to_the_same_text_keeps_the_parse_that_is_waited_for() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": text}]}}),
     );
     settle::landed(&mut json, &landed);

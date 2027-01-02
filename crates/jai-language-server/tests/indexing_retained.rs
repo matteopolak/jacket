@@ -3,16 +3,13 @@
 use std::sync::mpsc::channel;
 
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, settle, uri_of};
 
 /// More than the size under which a compile counts as small, so each program's is kept like a
 /// large program's.
 const PADDING: usize = (1 << 20) + (1 << 16);
-
-fn send(json: &mut JsonSession, message: &Value) {
-    json.handle_json(&message.to_string()).unwrap();
-}
 
 fn kept_after_indexing(programs: usize, workers: bool) -> (usize, usize) {
     let shared = format!(
@@ -43,14 +40,14 @@ fn kept_after_indexing(programs: usize, workers: bool) -> (usize, usize) {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"textDocument": {"diagnostic": {}}},
             "initializationOptions": {"indexing": "programs"},
             "workspaceFolders": [{"uri": uri_of(&dir).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
     // Indexing is over when the scan is done, every program is checked and linted, and no

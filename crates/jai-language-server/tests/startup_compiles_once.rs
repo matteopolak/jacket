@@ -4,7 +4,8 @@
 //!
 //! Its own test binary: compiles are counted per server.
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
@@ -42,10 +43,6 @@ fn files() -> Vec<(String, String)> {
     files
 }
 
-fn send(json: &mut JsonSession, message: &Value) {
-    json.handle_json(&message.to_string()).unwrap();
-}
-
 /// Starts a server on `dir` with `open` open, runs the transport's idle loop until indexing ends
 /// and returns the roots of the compiles it started, in order.
 fn compiled_by_indexing(dir: &std::path::Path, store: &TempDir, open: &str) -> Vec<String> {
@@ -55,20 +52,20 @@ fn compiled_by_indexing(dir: &std::path::Path, store: &TempDir, open: &str) -> V
     json.record_compile_log(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {},
             "initializationOptions": {"indexing": "all"},
             "workspaceFolders": [{"uri": uri_of(dir).as_str(), "name": "w"}]}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let path = dir.join(open);
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
             "uri": uri_of(&path).as_str(), "languageId": "jai", "version": 1,
             "text": std::fs::read_to_string(&path).unwrap()}}}),
     );

@@ -4,21 +4,14 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
-use serde_json::{Value, json};
+use serde_json::json;
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 fn lens_titles(json: &mut JsonSession, uri: &str, id: u64) -> Vec<String> {
     let answer = send(
         json,
-        &json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/codeLens", "params": {
+        json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/codeLens", "params": {
             "textDocument": {"uri": uri}}}),
     );
 
@@ -41,12 +34,12 @@ fn the_summary_a_request_left_waits_for_the_compile_a_worker_has() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"workspace": {"codeLens": {"refreshSupport": true}}}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/poly/main.jai").as_str().to_string();
     let text =
@@ -54,7 +47,7 @@ fn the_summary_a_request_left_waits_for_the_compile_a_worker_has() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
 

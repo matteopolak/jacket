@@ -6,15 +6,8 @@ use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment};
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 /// Every message the session sends until request `id` is answered, with that answer in it.
 fn until_answered(json: &mut JsonSession, landed: &Receiver<()>, id: u64) -> Vec<Value> {
@@ -76,12 +69,12 @@ fn a_hint_survives_a_syntax_error_and_swaps_once_the_text_checks() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"workspace": {"inlayHint": {"refreshSupport": true}}}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/hints_through/main.jai").as_str().to_string();
     let good = "main :: () {\n    n := 1;\n    m := n;\n    k := 2.5;\n}\n";
@@ -98,20 +91,20 @@ fn a_hint_survives_a_syntax_error_and_swaps_once_the_text_checks() {
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": good}}}),
     );
     let first = labels(&ask(&mut json, &landed, &hints(2)), 2);
 
     assert_eq!(first.len(), 3, "{first:?}");
 
-    send(&mut json, &change(2, broken));
+    send(&mut json, change(2, broken));
     let during = labels(&ask(&mut json, &landed, &hints(3)), 3);
 
     // Every hint keeps its last good type while the text does not parse.
     assert_eq!(during, first);
 
-    send(&mut json, &change(3, good));
+    send(&mut json, change(3, good));
     let back = ask(&mut json, &landed, &hints(4));
 
     assert_eq!(labels(&back, 4), first);

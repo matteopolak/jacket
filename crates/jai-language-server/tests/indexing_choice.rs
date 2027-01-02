@@ -4,6 +4,7 @@
 //! `indexing` setting, which is then not asked.
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
@@ -13,16 +14,6 @@ const FILES: &[(&str, &str)] = &[
     ("b.jai", "main :: () { x: int = \"no\"; }\n"),
     ("tests/t.jai", "main :: () { y: int = \"no\"; }\n"),
 ];
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    parse(json.handle_json(&message.to_string()).unwrap())
-}
-
-fn parse(out: Vec<String>) -> Vec<Value> {
-    out.iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 /// A session on `dir` keeping its choices in `store`, initialized with `options`: it and what
 /// the `initialized` notification sent.
@@ -34,14 +25,14 @@ fn start(dir: &std::path::Path, store: &TempDir, options: Value) -> (JsonSession
     json.set_index_store(Some(store.path().to_path_buf()));
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {},
             "initializationOptions": options,
             "workspaceFolders": [{"uri": uri_of(dir).as_str(), "name": "w"}]}}),
     );
     let out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
     (json, out)
@@ -56,7 +47,7 @@ fn question(messages: &[Value]) -> Option<&Value> {
 fn answer(json: &mut JsonSession, title: &str) -> Vec<Value> {
     send(
         json,
-        &json!({"jsonrpc": "2.0", "id": "jai-indexing", "result": {"title": title}}),
+        json!({"jsonrpc": "2.0", "id": "jai-indexing", "result": {"title": title}}),
     )
 }
 
@@ -127,7 +118,7 @@ fn the_first_open_asks_and_checks_only_open_files_until_the_answer() {
     let b = uri_of(&dir.path().join("b.jai"));
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
+        json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
     );
 
     out.extend(settle::with_status(&mut json, |_| {}));
@@ -170,7 +161,7 @@ fn set_indexing_changes_the_choice_and_keeps_it() {
     settle::with_status(&mut json, |_| {});
     let mut out = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
+        json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
     );
 
     out.extend(settle::with_status(&mut json, |_| {}));
@@ -209,7 +200,7 @@ fn an_unchanged_setting_leaves_a_later_choice_and_a_removed_one_returns_to_it() 
     let configure = |json: &mut JsonSession, indexing: &str| {
         let mut out = send(
             json,
-            &json!({"jsonrpc": "2.0", "method": "workspace/didChangeConfiguration",
+            json!({"jsonrpc": "2.0", "method": "workspace/didChangeConfiguration",
                 "params": {"settings": {"jai": {"indexing": indexing}}}}),
         );
 
@@ -222,7 +213,7 @@ fn an_unchanged_setting_leaves_a_later_choice_and_a_removed_one_returns_to_it() 
 
     out.extend(send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
+        json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
     ));
     out.extend(settle::with_status(&mut json, |_| {}));
     out.extend(configure(&mut json, "open"));

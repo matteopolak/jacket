@@ -6,17 +6,10 @@ use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::{file_uri, lean_environment};
 
 const INLAY_REFRESH: &str = "workspace/inlayHint/refresh";
-
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
 
 fn parse(messages: Vec<String>) -> Vec<Value> {
     messages
@@ -38,7 +31,7 @@ fn answer_counting(json: &mut JsonSession, messages: &[Value], method: &str) -> 
         asked += usize::from(message["method"] == method);
         let again = send(
             json,
-            &json!({"jsonrpc": "2.0", "id": message["id"], "result": null}),
+            json!({"jsonrpc": "2.0", "id": message["id"], "result": null}),
         );
 
         asked += answer_counting(json, &again, method);
@@ -93,26 +86,26 @@ fn a_check_on_a_worker_is_asked_about_once_it_lands() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"workspace": {"inlayHint": {"refreshSupport": true}}}}}),
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/refresh_after/main.jai").as_str().to_string();
     let text = "f :: () -> int { return 1; }\nmain :: () { x := f(); }\n";
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
     publish_until_landed(&mut json, &landed);
     // A new return type: the program is checked again on a worker.
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2},
             "contentChanges": [{"text": text.replace("int { return 1;", "float { return 1.5;")}]}}),
     );
@@ -132,7 +125,7 @@ fn a_pulling_client_is_asked_to_pull_again_once_the_check_lands() {
     json.defer_compiles(true);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "capabilities": {
             "textDocument": {"diagnostic": {}},
             "workspace": {
@@ -143,27 +136,27 @@ fn a_pulling_client_is_asked_to_pull_again_once_the_check_lands() {
     );
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
     let uri = file_uri("/pull_again/main.jai").as_str().to_string();
     let text = "f :: () -> int { return 1; }\nmain :: () { x := f(); }\n";
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
     );
     publish_until_landed(&mut json, &landed);
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri, "version": 2},
             "contentChanges": [{"text": text.replace("int { return 1;", "float { return 1.5;")}]}}),
     );
     // Hints asked for during the check are answered from the older one.
     let hints = send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/diagnostic", "params": {
+        json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/diagnostic", "params": {
             "textDocument": {"uri": uri}}}),
     );
 

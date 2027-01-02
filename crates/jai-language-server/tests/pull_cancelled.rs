@@ -4,6 +4,7 @@
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
+use test_support::lsp::send;
 use test_support::lsp::server::Setup;
 use test_support::lsp::{environment, file_uri};
 
@@ -18,27 +19,19 @@ main :: () {
 }
 ";
 
-fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
-    json.handle_json(&message.to_string())
-        .unwrap()
-        .iter()
-        .map(|m| serde_json::from_str(m).unwrap())
-        .collect()
-}
-
 fn session() -> (JsonSession, String) {
     let mut json = JsonSession::new(Limits::default(), environment());
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "capabilities": {"textDocument": {"diagnostic": {}}}}}),
     );
     let uri = file_uri("/pull/cancelled.jai").as_str().to_string();
 
     send(
         &mut json,
-        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": SOURCE}}}),
     );
     (json, uri)
@@ -47,7 +40,7 @@ fn session() -> (JsonSession, String) {
 fn pull(json: &mut JsonSession, uri: &str) -> Value {
     send(
         json,
-        &json!({"jsonrpc": "2.0", "id": 7, "method": "textDocument/diagnostic",
+        json!({"jsonrpc": "2.0", "id": 7, "method": "textDocument/diagnostic",
             "params": {"textDocument": {"uri": uri}}}),
     )
     .remove(0)
