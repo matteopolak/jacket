@@ -184,6 +184,7 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf
 #scope_module
 
 Json :: #import "Extensions/Json";
+Compiler :: #import "Compiler";
 Reflect :: #import "Extensions/Reflect";
 
 // The first required field missing from a message read as JSON or text, or no error.
@@ -1822,6 +1823,18 @@ Proto_Json_Note :: struct {
     rename: string;
 } @Note("Json")
 
+// What the JSON mapping can't read from a field's type, as `Schema` writes it.
+Proto_Note :: struct {
+    name: string; // in the .proto file, where Jai renamed the field
+    at: int; // where a oneof member goes among the fields
+    group: string;
+    values: [] string; // an enum's names as the .proto file spells them
+    closed: bool;
+    null_value: bool;
+    raw: bool;
+    deprecated: bool;
+} @Note("Proto")
+
 json_plan_member :: (plan: *[..] Json_Plan, member: *Type_Info_Struct_Member, access: string) {
     p: Json_Plan;
     p.access = access;
@@ -1832,26 +1845,32 @@ json_plan_member :: (plan: *[..] Json_Plan, member: *Type_Info_Struct_Member, ac
     rename := "";
     flags: [..] string;
 
-    for member.notes {
-        if begins_with(it, "proto_name=") p.proto = slice(it, 11, it.count - 11);
-        else if begins_with(it, "proto_at_") p.at = string_to_int(slice(it, 9, it.count - 9));
-        else if it == "proto_closed" array_add(*flags, ".CLOSED");
-        else if it == "proto_null" array_add(*flags, ".NULL");
-        else if it == "proto_raw" array_add(*flags, ".RAW");
-        else if begins_with(it, "proto_group=") p.group = slice(it, 12, it.count - 12);
-        else if begins_with(it, "proto_enum=") {
-            b: String_Builder;
+    note := Reflect.read_note(member.notes, Proto_Note,, temp);
 
-            append(*b, "string.[");
+    for note.problems Compiler.compiler_report(tprint("%: `@Proto`: %", member.name, it.message));
 
-            for part, index: split(slice(it, 11, it.count - 11), ",") {
-                if index append(*b, ", ");
-                print(*b, "\"%\"", part);
-            }
+    for note.given {
+        if it == "name" p.proto = note.value.name;
+        if it == "at" p.at = note.value.at;
+        if it == "group" p.group = note.value.group;
+    }
 
-            append(*b, "]");
-            p.names = builder_to_string(*b);
+    if note.value.closed array_add(*flags, ".CLOSED");
+    if note.value.null_value array_add(*flags, ".NULL");
+    if note.value.raw array_add(*flags, ".RAW");
+
+    if note.value.values.count {
+        b: String_Builder;
+
+        append(*b, "string.[");
+
+        for note.value.values {
+            if it_index append(*b, ", ");
+            print(*b, "\"%\"", it);
         }
+
+        append(*b, "]");
+        p.names = builder_to_string(*b);
     }
 
     // A schema's `json_name` arrives as `@Json(rename="...")`.

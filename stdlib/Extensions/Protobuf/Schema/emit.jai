@@ -149,8 +149,7 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
 
         for node.fields if it.oneof == name {
             proto_emit(b, "%: %;", it.jai, proto_field_type(it));
-            if it_index < last_plain proto_emit(b, " @proto_at_%", it_index);
-            proto_emit_field_notes(b, it);
+            proto_emit_field_notes(b, it, ifx it_index < last_plain then it_index else -1);
             append(b, "\n");
         }
 
@@ -635,10 +634,9 @@ proto_quote :: (text: string, json := false) -> string {
     return builder_to_string(*b);
 }
 
-proto_emit_field_notes :: (b: *String_Builder, f: *proto_Field) {
-    if f.deprecated append(b, " @proto_deprecated");
-
-    proto_emit_json_notes(b, f);
+// `at` is where a oneof member declared before a plain field goes in JSON, or -1.
+proto_emit_field_notes :: (b: *String_Builder, f: *proto_Field, at := -1) {
+    proto_emit_json_notes(b, f, at);
 
     if f.has_json_name {
         // Quote the whole note so arbitrary json_name text cannot become Jai source.
@@ -722,10 +720,15 @@ proto_emit_check :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
     append(b, "return true;\n}\n");
 }
 
-// What the JSON mapping can't read from a field's Jai type: its .proto name when Jai renamed
-// it, and for enums whether they are closed, NullValue, or have renamed values.
-proto_emit_json_notes :: (b: *String_Builder, f: *proto_Field) {
-    if f.jai != f.name proto_emit(b, " @%", proto_quote(proto_schema_format("proto_name=%", f.name)));
+// What the JSON mapping can't read from a field's Jai type, as one `@Proto` note: its .proto
+// name when Jai renamed it, and for enums whether they are closed, NullValue, or have renamed
+// values.
+proto_emit_json_notes :: (b: *String_Builder, f: *proto_Field, at: s64) {
+    arguments: [..] string;
+
+    if f.deprecated array_add(*arguments, "deprecated");
+    if at >= 0 array_add(*arguments, proto_schema_format("at=%", at));
+    if f.jai != f.name array_add(*arguments, proto_schema_format("name=%", proto_quote(f.name, true)));
 
     // Text format writes a group-like field (a delimited message named after its field) under
     // its message's name, and reads either name.
@@ -734,32 +737,37 @@ proto_emit_json_notes :: (b: *String_Builder, f: *proto_Field) {
 
         defer free(lowered);
 
-        if lowered == f.name proto_emit(b, " @%", proto_quote(proto_schema_format("proto_group=%", f.target.name)));
+        if lowered == f.name array_add(*arguments, proto_schema_format("group=%", proto_quote(f.target.name, true)));
     }
 
-    if !f.map_entry && proto_field_kind(f) == "RAW_STRING" append(b, " @proto_raw");
+    if !f.map_entry && proto_field_kind(f) == "RAW_STRING" array_add(*arguments, "raw");
 
     target := f.target;
     if f.map_entry target = f.map_entry.fields[1].target;
-    if !target || target.kind != .ENUM return;
 
-    if target.full == "google.protobuf.NullValue" append(b, " @proto_null");
-    if target.features.enums == "CLOSED" append(b, " @proto_closed");
+    if target && target.kind == .ENUM {
+        if target.full == "google.protobuf.NullValue" array_add(*arguments, "null_value");
+        if target.features.enums == "CLOSED" array_add(*arguments, "closed");
 
-    renamed := false;
-    for target.values if it.token.text != it.name renamed = true;
-    if !renamed return;
+        renamed := false;
+        for target.values if it.token.text != it.name renamed = true;
 
-    names: String_Builder;
+        if renamed {
+            names: [..] string;
 
-    append(*names, "proto_enum=");
+            for target.values array_add(*names, proto_quote(it.token.text, true));
 
-    for target.values {
-        if it_index append(*names, ",");
-        append(*names, it.token.text);
+            array_add(*arguments, proto_schema_format("values(%)", join(..names, ", ")));
+        }
     }
 
-    proto_emit(b, " @%", proto_quote(builder_to_string(*names)));
+    if !arguments.count return;
+
+    note := proto_schema_format("Proto(%)", join(..arguments, ", "));
+
+    // A note with strings in it is written as a string, as `@Json(rename=...)` is.
+    if find_index_from_left(note, #char "\"") < 0 proto_emit(b, " @%", note);
+    else proto_emit(b, " @%", proto_quote(note));
 }
 
 // Well-known types are marked for their special JSON forms; a CUSTOM map gets an insert the

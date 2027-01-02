@@ -49,6 +49,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - **Breaking:** `Json`, `Toml` and `Csv` notes quote strings and nest lists, as in `@Json(alias("id"))`.
 - Quoted text in a note is now read as in a string literal.
 - **Breaking:** `Postgres` notes are `@PgTable("public.users")`, `@PgBelongsTo(...)`, `@PgDefault` and the like.
+- **Breaking:** regenerate `Protobuf` code: its `proto_*` field notes are one `@Proto(...)` note.
 
 #### Tools and editors
 
