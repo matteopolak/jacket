@@ -1,13 +1,14 @@
 //! Binary operators: operand checking and typing, constant folding, pointer arithmetic and
 //! the lowered operation.
-mod emit;
 mod fold;
 pub(in crate::sema) use fold::division_by_zero;
 pub(in crate::sema) mod high_bit;
 mod logical;
 mod operands;
+mod operation;
 mod pointers;
 mod typing;
+mod unify;
 
 use super::calls::Overloaded;
 use super::lower::{FnCtx, Operand};
