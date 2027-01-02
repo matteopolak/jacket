@@ -790,11 +790,7 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         self.note_check_handler(span)?;
-        f.b.repeat_loc();
-        let reason = f.b.iconst(Ty::I64, reason as u64);
-        let fatal = f.b.iconst(Ty::I8, u64::from(fatal));
-
-        f.b.intrinsic(ir::Intrinsic::CheckFailed, vec![reason, a, b, fatal], &[]);
+        report_failed_check(&mut f.b, reason, (a, b), fatal);
         Ok(())
     }
 
@@ -812,6 +808,21 @@ impl Compiler {
         f.b.terminate(ir::Term::Unreachable);
         Ok(())
     }
+}
+
+/// The report of a failed check ([`Compiler::emit_check_failed`]), once
+/// [`Compiler::note_check_handler`] has found the reporter.
+pub(in crate::sema) fn report_failed_check(
+    b: &mut Builder,
+    reason: ir::CheckReason,
+    (x, y): (ir::Val, ir::Val),
+    fatal: bool,
+) {
+    b.repeat_loc();
+    let reason = b.iconst(Ty::I64, reason as u64);
+    let fatal = b.iconst(Ty::I8, u64::from(fatal));
+
+    b.intrinsic(ir::Intrinsic::CheckFailed, vec![reason, x, y, fatal], &[]);
 }
 
 /// How a value is tested as a condition.

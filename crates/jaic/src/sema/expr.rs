@@ -5,7 +5,7 @@ mod ifx;
 mod indexing;
 mod outer_locals;
 mod scopes;
-mod unary;
+pub(in crate::sema) mod unary;
 pub(in crate::sema) use unary::float_literal_type;
 
 use self::constant_paths::names_variable_path;

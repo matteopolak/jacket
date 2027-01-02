@@ -2,13 +2,84 @@
 use super::wrap::Site;
 use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::Code;
-use crate::ir::{ConvOp, Ty};
+use crate::ir::{Builder, ConvOp, Ty};
 use crate::sema::binary::high_bit;
 use crate::sema::calls::Wanted;
+use crate::sema::expr::unary::report_failed_check;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, ast, ir};
 use crate::source::{Applicability, Suggestion};
 use crate::types::{ArrayKind, TypeKind};
+
+/// A range check of an integer about to be cast.
+#[derive(Clone, Copy)]
+struct CastCheck {
+    /// The register type of the value.
+    t: Ty,
+    /// The bits, in the value's type, of the target's least and greatest values, where the
+    /// value can be beyond them.
+    low: Option<u64>,
+    high: Option<u64>,
+    /// Whether the value is signed.
+    signed: bool,
+    /// What the report says the cast was (`ir::cast_check_code`).
+    code: u64,
+    fatal: bool,
+}
+
+impl CastCheck {
+    fn emit(self, b: &mut Builder, x: ir::Val) {
+        let t = self.t;
+        let low = self.low.map(|min| {
+            let min = b.iconst(t, min);
+
+            b.cmp(ir::CmpOp::SLt, t, x, min)
+        });
+        let high = self.high.map(|max| {
+            let max = b.iconst(t, max);
+            let over = if self.signed {
+                ir::CmpOp::SGt
+            } else {
+                ir::CmpOp::UGt
+            };
+
+            b.cmp(over, t, x, max)
+        });
+        let bad = match (low, high) {
+            (Some(low), Some(high)) => b.bin(ir::BinOp::Or, Ty::I8, low, high),
+            (Some(bad), None) | (None, Some(bad)) => bad,
+            (None, None) => return,
+        };
+        let fail = b.new_block();
+        let cont = b.new_block();
+
+        b.check_branch(bad, fail, cont, ir::CheckKind::Cast);
+        b.switch_to(fail);
+        let value = if t == Ty::I64 {
+            x
+        } else {
+            let widen = if self.signed {
+                ConvOp::SExt
+            } else {
+                ConvOp::ZExt
+            };
+
+            b.conv(widen, t, Ty::I64, x)
+        };
+        let code = b.iconst(Ty::I64, self.code);
+
+        report_failed_check(b, ir::CheckReason::CastOverflow, (value, code), self.fatal);
+
+        // A warning goes on; a fatal failure stops here.
+        if self.fatal {
+            b.terminate(ir::Term::Unreachable);
+        } else {
+            b.jump(cont);
+        }
+
+        b.switch_to(cont);
+    }
+}
 
 impl Compiler {
     /// `Build_Options.cast_bounds_check`: before `cast(T) x` (or `xx x`) of a runtime integer,
@@ -27,8 +98,32 @@ impl Compiler {
             Ok(checked) => return Ok(checked),
             Err(op) => op,
         };
+
+        if f.type_only || op.is_const() {
+            return Ok(op);
+        }
+
+        let Some(check) = self.decide_cast_check((op.ty(), to), of_shift, span)? else {
+            return Ok(op);
+        };
+        let (ty, x) = self.rvalue(f, op, span)?;
+
+        check.emit(&mut f.b, x);
+
+        Ok(Operand::Value {
+            ty,
+            val: x,
+        })
+    }
+
+    /// The range check a runtime cast of an integer of type `from` to `to` needs, if any.
+    fn decide_cast_check(
+        &mut self,
+        (from, to): (TypeId, TypeId),
+        of_shift: bool,
+        span: Span,
+    ) -> Result<Option<CastCheck>> {
         let mode = self.options.cast_bounds_check();
-        let from = op.ty();
         let plain_int = |s: &Self, t: TypeId| {
             !matches!(s.ty.types.kind(t), TypeKind::Enum(_))
                 && !matches!(s.ty.types.kind(s.ty.types.repr(t)), TypeKind::Enum(_))
@@ -36,18 +131,11 @@ impl Compiler {
         let (Some((sbits, ssigned)), Some((tbits, tsigned))) =
             (self.ty.types.int_info(from), self.ty.types.int_info(to))
         else {
-            return Ok(op);
+            return Ok(None);
         };
 
-        if mode == 0
-            || f.type_only
-            || op.is_const()
-            || !plain_int(self, from)
-            || !plain_int(self, to)
-            || sbits > 64
-            || tbits > 64
-        {
-            return Ok(op);
+        if mode == 0 || !plain_int(self, from) || !plain_int(self, to) || sbits > 64 || tbits > 64 {
+            return Ok(None);
         }
 
         let range = |bits: u8, signed: bool| -> (i128, i128) {
@@ -61,80 +149,32 @@ impl Compiler {
         let (tmin, tmax) = range(tbits, tsigned);
 
         if tmin <= smin && smax <= tmax {
-            return Ok(op);
+            return Ok(None);
         }
 
         let Some(t) = self.ir_ty(from) else {
-            return Ok(op);
+            return Ok(None);
         };
-        let (ty, x) = self.rvalue(f, op, span)?;
         // Constants are the bits of the source type.
         let bits = |v: i128| (v as u64) & (u64::MAX >> (64 - u32::from(sbits)));
-        let mut bad = None;
+        let code = ir::cast_check_code(u64::from(tbits / 8), tsigned, ssigned)
+            | if of_shift {
+                ir::CAST_OF_SHIFT
+            } else {
+                0
+            };
 
-        if tmin > smin {
+        self.note_check_handler(span)?;
+
+        Ok(Some(CastCheck {
+            t,
             // Only a signed value can be below the target's minimum.
-            let min = f.b.iconst(t, bits(tmin));
-
-            bad = Some(f.b.cmp(ir::CmpOp::SLt, t, x, min));
-        }
-
-        if tmax < smax {
-            let max = f.b.iconst(t, bits(tmax));
-            let over = if ssigned {
-                ir::CmpOp::SGt
-            } else {
-                ir::CmpOp::UGt
-            };
-            let high = f.b.cmp(over, t, x, max);
-
-            bad = Some(match bad {
-                Some(low) => f.b.bin(ir::BinOp::Or, Ty::I8, low, high),
-                None => high,
-            });
-        }
-
-        if let Some(bad) = bad {
-            let fail = f.b.new_block();
-            let cont = f.b.new_block();
-
-            f.b.check_branch(bad, fail, cont, ir::CheckKind::Cast);
-            f.b.switch_to(fail);
-            let value = if t == Ty::I64 {
-                x
-            } else {
-                let widen = if ssigned {
-                    ConvOp::SExt
-                } else {
-                    ConvOp::ZExt
-                };
-                f.b.conv(widen, t, Ty::I64, x)
-            };
-            let code = ir::cast_check_code(u64::from(tbits / 8), tsigned, ssigned)
-                | if of_shift {
-                    ir::CAST_OF_SHIFT
-                } else {
-                    0
-                };
-            let code = f.b.iconst(Ty::I64, code);
-            let fatal = mode == 2;
-
-            self.emit_check_failed(f, ir::CheckReason::CastOverflow, value, code, fatal, span)?;
-
-            // A warning goes on; a fatal failure stops here.
-            if fatal {
-                f.b.terminate(ir::Term::Unreachable);
-            } else {
-                f.b.jump(cont);
-            }
-
-            f.b.switch_to(cont);
-        }
-
-        Ok(Operand::Value {
-            ty,
-            val: x,
-        })
+            low: (tmin > smin).then(|| bits(tmin)),
+            high: (tmax < smax).then(|| bits(tmax)),
+            signed: ssigned,
+            code,
+            fatal: mode == 2,
+        }))
     }
 
     /// `cast(T) k` of an integer constant `k` checks the range at compile time, as a runtime
