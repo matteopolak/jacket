@@ -106,24 +106,26 @@ Reading :: struct(Note_Type: Type) {
 // - notes: note texts without their `@`.
 read_note :: (notes: [] string, $N: Type) -> Reading(N) {
     SCHEMA :: #run schema_of(cast(*Type_Info_Struct) type_info(N));
+    RULES :: #run struct_rules(cast(*Type_Info_Struct) type_info(N));
 
     reading: Reading(N);
     info := cast(*Type_Info_Struct) type_info(N);
     given: [..] string;
     problems: [..] Problem;
-    schema := struct_rules(info, *problems);
+
+    for RULES.problems add_problem(*problems, "", "%", it);
 
     for notes {
         head := note_head(it);
 
-        if !same_name(head, schema.note.name) {
-            if misspells(head, schema.note.name) reading.similar = head;
+        if !same_name(head, RULES.note.name) {
+            if misspells(head, RULES.note.name) reading.similar = head;
 
             continue;
         }
 
         if reading.found {
-            if !schema.repeatable add_problem(*problems, "", "the note is given twice");
+            if !RULES.repeatable add_problem(*problems, "", "the note is given twice");
 
             break;
         }
@@ -153,21 +155,19 @@ read_note :: (notes: [] string, $N: Type) -> Reading(N) {
 // ```
 read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
     SCHEMA :: #run schema_of(cast(*Type_Info_Struct) type_info(N));
+    RULES :: #run struct_rules(cast(*Type_Info_Struct) type_info(N));
 
     readings: [..] Reading(N);
     info := cast(*Type_Info_Struct) type_info(N);
-    schema_problems: [..] Problem;
-    schema_problems.allocator = temp;
-    schema := struct_rules(info, *schema_problems,, temp);
 
     for notes {
-        if !same_name(note_head(it), schema.note.name) continue;
+        if !same_name(note_head(it), RULES.note.name) continue;
 
         reading: Reading(N);
         reading.found = true;
         problems: [..] Problem;
         // Each reading owns its problems, so each gets its own copy.
-        for schema_problems add_problem(*problems, it.field, "%", it.message);
+        for RULES.problems add_problem(*problems, "", "%", it);
 
         given := read_into(it, info, SCHEMA, cast(*u8) *reading.value, *problems);
 
@@ -187,23 +187,29 @@ read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
 
 #scope_module
 
-// The rules on the note struct itself, with `note.name` filled in.
-struct_rules :: (info: *Type_Info_Struct, problems: *[..] Problem) -> Struct_Rules {
-    rules: Struct_Rules;
+// What a note struct's own notes say, with `note.name` filled in, and what is wrong with them.
+Checked_Rules :: struct {
+    using rules: Struct_Rules;
+    problems: [] string;
+}
+
+// Reading the rules reads the struct as a note itself, so a caller that knows the type keeps the
+// result as a constant.
+struct_rules :: (info: *Type_Info_Struct) -> Checked_Rules {
+    checked: Checked_Rules;
 
     if info.notes.count {
-        schema: [..] string;
-        schema.allocator = temp;
-        read := rules_of(info.notes, Struct_Rules, *schema,, temp);
+        problems: [..] string;
+        problems.allocator = temp;
+        read := rules_of(info.notes, Struct_Rules, *problems,, temp);
 
-        rules = read;
-
-        for schema add_problem(problems, "", "%", it);
+        checked.rules = read;
+        checked.problems = problems;
     }
 
-    if !rules.note.name rules.note.name = info.name;
+    if !checked.note.name checked.note.name = info.name;
 
-    return rules;
+    return checked;
 }
 
 // Whether `head` is one letter away from `name`, long enough for that to mean a slip.

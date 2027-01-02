@@ -148,10 +148,7 @@ member_notes :: ($S: Type, $N: Type) -> [(cast(*Type_Info_Struct) type_info(S)).
 
 // The name notes of the note struct `info` go by.
 note_name :: (info: *Type_Info) -> string {
-    problems: [..] Problem;
-    problems.allocator = temp;
-
-    return struct_rules(cast(*Type_Info_Struct) info, *problems).note.name;
+    return struct_rules(cast(*Type_Info_Struct) info).note.name;
 }
 
 #scope_file
@@ -190,9 +187,7 @@ report_notes :: (notes: [] string, info: *Type_Info, where: string, problems: []
 
 // Reports a note struct with `@On` that is written on something else.
 check_target :: (note: *Type_Info, on: *Type_Info, where: string, location: Source_Code_Location) {
-    problems: [..] Problem;
-    problems.allocator = temp;
-    rules := struct_rules(cast(*Type_Info_Struct) note, *problems);
+    rules := struct_rules(cast(*Type_Info_Struct) note);
 
     if !rules.on return;
 
