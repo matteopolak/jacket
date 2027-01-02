@@ -56,4 +56,4 @@ editor_navigation_creates_bakes_and_sends_agents :: (t: *Test) {
 
     draw_navigation_overlay(ed);
     expect(game.debug.lines.count > lines);
-} @test
+} @Test

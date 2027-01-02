@@ -147,7 +147,7 @@ ring_wraps_and_counts_whole_frames :: () {
     Out.ring_clear(*ring);
     expect_equal(Out.ring_readable(*ring), 0);
     expect_equal(Out.ring_writable(*ring), 4);
-} @test
+} @Test
 
 ring_ignores_a_trailing_partial_frame :: () {
     ring := Out.make_ring(8, 2);
@@ -161,7 +161,7 @@ ring_ignores_a_trailing_partial_frame :: () {
     out: [3] s16;
 
     expect_equal(Out.ring_read(*ring, out), 1);
-} @test
+} @Test
 
 frames_reach_the_sink_in_order_without_gaps :: () {
     sink: Fake_Sink;
@@ -183,7 +183,7 @@ frames_reach_the_sink_in_order_without_gaps :: () {
     expect(sink.queue.count <= Out.queued_limit(*output));
     array_free(sink.queue);
     array_free(sink.heard);
-} @test
+} @Test
 
 position_counts_frames_played_not_frames_queued :: () {
     sink: Fake_Sink;
@@ -200,7 +200,7 @@ position_counts_frames_played_not_frames_queued :: () {
     expect_equal(Out.position(*output), 100);
     play(*sink, 25);
     expect_equal(Out.position(*output), 125);
-} @test
+} @Test
 
 pause_stops_the_sink_at_once_and_resume_continues_exactly :: () {
     sink: Fake_Sink;
@@ -239,7 +239,7 @@ pause_stops_the_sink_at_once_and_resume_continues_exactly :: () {
     for sink.heard expect_equal(it, cast,trunc(s16) it_index);
 
     expect(sink.heard.count > heard);
-} @test
+} @Test
 
 seek_drops_what_was_buffered_and_the_next_frame_is_the_target :: () {
     sink: Fake_Sink;
@@ -272,7 +272,7 @@ seek_drops_what_was_buffered_and_the_next_frame_is_the_target :: () {
     play(*sink, 500);
 
     for i: 40..sink.heard.count - 1 expect_equal(sink.heard[i], cast,trunc(s16) (5000 + i - 40));
-} @test
+} @Test
 
 seek_while_paused_applies_after_resume :: () {
     sink: Fake_Sink;
@@ -297,7 +297,7 @@ seek_while_paused_applies_after_resume :: () {
     play(*sink, 20);
     expect_equal(sink.heard[10], 300);
     expect_equal(sink.heard[29], 319);
-} @test
+} @Test
 
 seek_clamps_and_a_refused_seek_changes_nothing :: () {
     sink: Fake_Sink;
@@ -322,7 +322,7 @@ seek_clamps_and_a_refused_seek_changes_nothing :: () {
     expect(Out.seek(*output, -50));
     expect_equal(Out.position(*output), 0);
     expect_equal(sink.queue[0], 0);
-} @test
+} @Test
 
 end_of_stream_finishes_only_after_the_sink_drains :: () {
     sink: Fake_Sink;
@@ -352,7 +352,7 @@ end_of_stream_finishes_only_after_the_sink_drains :: () {
     // Seeking back revives the stream.
     expect(Out.seek(*output, 100));
     expect(!Out.is_finished(*output));
-} @test
+} @Test
 
 a_failing_sink_is_reported_and_stops_the_output :: () {
     sink: Fake_Sink;
@@ -370,7 +370,7 @@ a_failing_sink_is_reported_and_stops_the_output :: () {
 
     Out.feed(*output);
     expect_equal(ramp.next, before);
-} @test
+} @Test
 
 push_mode_plays_what_the_caller_writes :: () {
     sink: Fake_Sink;
@@ -395,7 +395,7 @@ push_mode_plays_what_the_caller_writes :: () {
     expect_equal(Out.position(*output), 1000);
     Out.feed(*output);
     expect_equal(sink.queue.count, 0);
-} @test
+} @Test
 
 stereo_frames_stay_together :: () {
     sink: Fake_Sink;
@@ -422,7 +422,7 @@ stereo_frames_stay_together :: () {
         expect_equal(sink.heard[i * 2], cast,trunc(s16) i);
         expect_equal(sink.heard[i * 2 + 1], cast,trunc(s16) i);
     }
-} @test
+} @Test
 
 // A sink that holds at most eight pieces, each until it has played whole, as a macOS audio queue does.
 Slot_Sink :: struct {
@@ -484,7 +484,7 @@ a_slowly_draining_sink_is_given_whole_chunks :: () {
 
     expect_equal(sink.smallest, 480);
     expect(slot_queued(*sink) >= 1440);
-} @test
+} @Test
 
 fake_clear_nothing :: (data: *void) {}
 

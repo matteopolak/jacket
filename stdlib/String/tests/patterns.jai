@@ -2,7 +2,7 @@
 
 module_self_tests_pass :: () {
     string_tests();
-} @test
+} @Test
 
 wildcards_match_whole_strings :: () {
     expect(wildcard_match("abcdef", "a*[c-e]?f"));
@@ -11,7 +11,7 @@ wildcards_match_whole_strings :: () {
     expect(!wildcard_match("ab", "a?b"));
     expect(!wildcard_match("a", "[b-d]"));
     expect(wildcard_match("zzabac", "*ab?c"));
-} @test
+} @Test
 
 scan2_rejects_values_that_do_not_fit_or_have_no_target :: () {
     small: u8 = 11;
@@ -24,7 +24,7 @@ scan2_rejects_values_that_do_not_fit_or_have_no_target :: () {
     empty: Any;
 
     expect(!scan2("1", "%d", empty));
-} @test
+} @Test
 
 scan2_reads_the_type_of_an_argument_for_a_bare_percent :: () {
     major, minor: s32;
@@ -34,7 +34,7 @@ scan2_reads_the_type_of_an_argument_for_a_bare_percent :: () {
     expect(scan2("GL_VERSION_3_3", "GL_VERSION_%_%", *major, *minor) && major == 3 && minor == 3);
     expect(!scan2("4.5 (Core Profile) Mesa", "%.%", *major, *minor) && major == 4 && minor == 5);
     expect(scan2("1.5 true", "% %", *ratio, *flag) && ratio == 1.5 && flag);
-} @test
+} @Test
 
 scan_returns_the_values_it_read :: () {
     ok, values := scan("%d %s", "-8 \"yes\"");
@@ -48,7 +48,7 @@ scan_returns_the_values_it_read :: () {
     percent, unused := scan("%%", "%");
 
     expect(percent && unused.count == 0);
-} @test
+} @Test
 
 #scope_file
 

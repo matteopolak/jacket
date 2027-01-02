@@ -48,7 +48,7 @@ the_thread_count_does_not_change_the_output :: (t: *Test) {
         expect_equal(report.output, one.output, tprint("-j %", jobs));
         free_report(*report);
     }
-} @test
+} @Test
 
 output_comes_out_in_path_order :: (t: *Test) {
     root := a_big_tree(t);
@@ -68,7 +68,7 @@ output_comes_out_in_path_order :: (t: *Test) {
     for 1..59 {
         expect(compare_strings(names[it - 1], names[it]) < 0, tprint("% comes before %", names[it - 1], names[it]));
     }
-} @test
+} @Test
 
 counts_agree_across_thread_counts :: (t: *Test) {
     root := a_big_tree(t);
@@ -87,7 +87,7 @@ counts_agree_across_thread_counts :: (t: *Test) {
         expect(contains(report.output, "alpha/f0.txt:2\n"));
         free_report(*report);
     }
-} @test
+} @Test
 
 more_threads_than_files_is_fine :: (t: *Test) {
     root := a_small_tree(t);
@@ -100,7 +100,7 @@ more_threads_than_files_is_fine :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "a.txt:2:5: Two needle\nb.md:1:1: needle first\nsub/c.txt:1:6: deep needle\n");
-} @test
+} @Test
 
 an_empty_tree_has_no_matches :: (t: *Test) {
     root := tree(t);
@@ -117,7 +117,7 @@ an_empty_tree_has_no_matches :: (t: *Test) {
 
     expect_equal(report.output, "");
     expect_equal(exit_code(report), 1);
-} @test
+} @Test
 
 binary_files_are_skipped :: (t: *Test) {
     root := tree(t);
@@ -137,7 +137,7 @@ binary_files_are_skipped :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "late.txt\ntext.txt\n");
-} @test
+} @Test
 
 hidden_folders_are_skipped_at_any_depth :: (t: *Test) {
     root := tree(t);
@@ -157,7 +157,7 @@ hidden_folders_are_skipped_at_any_depth :: (t: *Test) {
 
     // Hidden folders are left out; a hidden file in a folder that is searched is not.
     expect_equal(shown(report, root), ".dotfile\na/b/y.txt\n");
-} @test
+} @Test
 
 repeat_pad :: (count: int) -> [] string {
     pieces := NewArray(count, string,, temp);
@@ -174,7 +174,7 @@ a_folder_named_twice_is_searched_once :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "a.txt:2:5: Two needle\nb.md:1:1: needle first\nsub/c.txt:1:6: deep needle\n");
-} @test
+} @Test
 
 a_double_star_folder_also_matches_no_folder :: (t: *Test) {
     root := a_small_tree(t);
@@ -186,7 +186,7 @@ a_double_star_folder_also_matches_no_folder :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "a.txt:2:5: Two needle\nsub/c.txt:1:6: deep needle\n");
-} @test
+} @Test
 
 pipes_are_not_opened :: (t: *Test) {
     #if OS == .WINDOWS {
@@ -209,4 +209,4 @@ pipes_are_not_opened :: (t: *Test) {
         expect_equal(complaints(named, root), "pipe: not a regular file");
         free_report(*named);
     }
-} @test
+} @Test

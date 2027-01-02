@@ -9,28 +9,28 @@ freed_memory_passes :: () {
     text := copy_string("kept briefly");
 
     free(text);
-} @test
+} @Test
 
 a_leak_fails :: () {
     alloc(32);
-} @test @should_fail(leaked)
+} @Test @ShouldFail(leaked)
 
 a_leak_may_be_allowed :: () {
     alloc(32);
-} @test @allow_leaks
+} @Test @AllowLeaks
 
 a_double_free_fails :: () {
     memory := alloc(16);
     free(memory);
     free(memory); // jailint: allow(double_free) the bad free under test
-} @test @should_fail(twice)
+} @Test @ShouldFail(twice)
 
 other_allocators_are_not_tracked :: () {
     _ := alloc(16,, temp);
     array: [..] int;
     array.allocator = temp;
     array_add(*array, 1);
-} @test
+} @Test
 
 heaps_are_not_offered :: () {
     // The tracker owns the allocator data, so it cannot hand out a heap: asking for one would
@@ -39,24 +39,24 @@ heaps_are_not_offered :: () {
 
     expect((caps & .CREATE_HEAP) == 0);
     expect((caps & .FREE) != 0);
-} @test
+} @Test
 
 caps_without_a_name_slot :: () {
     // A capability query may pass no slot for the allocator's name.
     caps := cast(Allocator_Caps) cast(u64) context.allocator.proc(.CAPS, 0, 0, null, context.allocator.data);
 
     expect((caps & .FREE) != 0);
-} @test
+} @Test
 
 temporary_storage_starts_empty :: () {
     expect_equal(context.temporary_storage.total_bytes_occupied, 0);
     used := tprint("%", 1);
     expect(used == "1");
-} @test
+} @Test
 
 temporary_storage_starts_empty_again :: () {
     expect_equal(context.temporary_storage.total_bytes_occupied, 0);
-} @test
+} @Test
 
 #scope_file
 
@@ -74,7 +74,7 @@ an_allocator_the_body_installs_does_not_reach_the_cleanups :: (t: *Test) {
     }, null);
 
     context.allocator = .{ unused_allocator, null };
-} @test
+} @Test
 
 REFUSED_SIZE :: 4321;
 
@@ -102,4 +102,4 @@ a_failed_resize_keeps_the_block :: () {
     push_context new_context {
         run_tests(.[.{ "resize and free", resize_and_free }]);
     }
-} @test
+} @Test

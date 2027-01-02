@@ -40,7 +40,7 @@ parses_requests :: (line: string, verb: Verb, key: string, value: string) {
     expect_equal(request.verb, verb);
     expect_equal(request.key, key);
     expect_equal(request.value, value);
-} @test @cases(PARSES)
+} @Test @Cases(PARSES)
 
 Bad_Request :: struct {
     line: string;
@@ -60,7 +60,7 @@ rejects_bad_requests :: (line: string, problem: string) {
     _, got := parse_request(line);
 
     expect_equal(got, problem);
-} @test @cases(BAD_REQUESTS)
+} @Test @Cases(BAD_REQUESTS)
 
 // Runs one request line against `store` and returns the reply text.
 ask :: (store: *Store, line: string) -> string {
@@ -93,7 +93,7 @@ commands_answer_as_documented :: (t: *Test) {
     expect_equal(ask(*store, "SCAN user:"), "ROW user:2 Grace Hopper\nEND\n");
     expect_equal(ask(*store, "STATS"), tprint("STATS keys=2 records=4 log_bytes=% live_bytes=%\n", store.log_size, store.live_bytes));
     expect_equal(ask(*store, "QUIT"), "OK\n");
-} @test
+} @Test
 
 compact_reports_both_sizes :: (t: *Test) {
     store: Store;
@@ -109,7 +109,7 @@ compact_reports_both_sizes :: (t: *Test) {
 
     expect_equal(reply, tprint("OK % %\n", before, store.log_size));
     expect(store.log_size < before);
-} @test
+} @Test
 
 // A value with a line break would break the framing, so it travels as Base64.
 binary_values_use_base64 :: (t: *Test) {
@@ -128,7 +128,7 @@ binary_values_use_base64 :: (t: *Test) {
     value, _ := store_get(*store, "note");
 
     expect_equal(value, "two\nlines");
-} @test
+} @Test
 
 Session :: struct {
     store: *Store;
@@ -263,7 +263,7 @@ the_server_answers_many_clients_over_tcp :: (t: *Test) {
     value, found := store_get(*store, "client3-19");
 
     expect(found && value == "value 57");
-} @test
+} @Test
 
 // What the server acknowledged is in the log: a second store opened on the same file sees it.
 acknowledged_writes_survive_a_restart :: (t: *Test) {
@@ -286,7 +286,7 @@ acknowledged_writes_survive_a_restart :: (t: *Test) {
 
     expect(found && value == "blue");
     expect_equal(store.index.count, 1 + 6 * 20);
-} @test
+} @Test
 
 Bulk :: struct {
     store: *Store;
@@ -387,7 +387,7 @@ large_replies_and_requests_work :: (t: *Test) {
     value, found := store_get(*store, "big");
 
     expect(found && value.count == MAX_VALUE_SIZE);
-} @test
+} @Test
 
 cut_off_session :: (bulk: *Bulk) {
     error: Io.Io_Error;
@@ -448,4 +448,4 @@ an_unfinished_request_is_ignored :: (t: *Test) {
     _, found := store_get(*store, "partial");
 
     expect(!found, "the cut request left nothing in the store");
-} @test
+} @Test

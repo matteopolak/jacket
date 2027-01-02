@@ -12,7 +12,7 @@ COUNT :: 3 * 4;
 NAME :: "jacket";
 RATIO : float : 1.5;
 Color :: enum u8 { RED; GREEN :: 5; BLUE; } @palette
-Point :: struct @serial @"two words" {
+Point :: struct @Serial @"two words" {
     x: int; @skip
     y: int = 2; @a @b
 }

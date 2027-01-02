@@ -26,7 +26,7 @@ borrowed_payloads :: () {
     empty, failure := Proto.decode(Api.M, broken, .{ borrow = true });
 
     expect(failure.kind == .TRUNCATED && empty.text.count == 0);
-} @test
+} @Test
 
 // An empty payload at the end of a borrowed input views nothing; free must not take the end
 // address for an allocation.
@@ -38,7 +38,7 @@ borrowed_empty_payloads :: () {
     require(error.kind == .NONE);
     expect(value.text.count == 0 && value.data.count == 0);
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 Tree :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message Node { string name=1; Node child=2; repeated Node kids=3; }");
 
@@ -109,7 +109,7 @@ borrowed_messages_share_the_arena :: () {
 
     expect(state.live == 0, tprint("% live allocations", state.live));
     expect(state.input_frees == 0, tprint("% frees of borrowed input", state.input_frees));
-} @test
+} @Test
 
 skip_utf8_accepts_any_bytes :: () {
     bytes := u8.[10, 2, 0xc0, 0x80];
@@ -129,4 +129,4 @@ skip_utf8_accepts_any_bytes :: () {
     defer Proto.free_protobuf(*borrowed);
     require(borrow_error.kind == .NONE);
     expect(borrowed.text.data == bytes.data + 2);
-} @test
+} @Test

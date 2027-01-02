@@ -26,7 +26,7 @@ two_segments_that_cross_are_found_after_rounding_moves_them :: () {
 
     expect(!overlaps(a, lifted), "exactly, they miss");
     expect(!overlaps(a, lifted, 1.0e-4) && overlaps(a, lifted, 0.01), "tolerance between the gap and its tenth");
-} @test
+} @Test
 
 near_parallel_segments_are_told_apart_by_their_gap :: () {
     a := Segment3.{ Vec3.{ -5, 0, 0 }, Vec3.{ 5, 0, 0 } };
@@ -50,7 +50,7 @@ near_parallel_segments_are_told_apart_by_their_gap :: () {
     e := Segment3.{ Vec3.{ 5.000001, 0, 0 }, Vec3.{ 9, 0, 0 } };
 
     expect(!overlaps(a, e) && overlaps(a, e, 1.0e-5), "collinear, end to end with a hair between");
-} @test
+} @Test
 
 segments_touching_at_an_end_count_within_any_tolerance :: () {
     a := Segment3.{ Vec3.ZERO, Vec3.X };
@@ -63,7 +63,7 @@ segments_touching_at_an_end_count_within_any_tolerance :: () {
 
     expect(overlaps(a, p) && overlaps(p, a, 0), "a point on a segment");
     expect(!overlaps(Segment3.{ Vec3.{ 0.5, 0.001, 0 }, Vec3.{ 0.5, 0.001, 0 } }, a, 1.0e-4), "a point near a segment");
-} @test
+} @Test
 
 a_segment_resting_on_a_plane_or_a_face_is_found_within_a_tolerance :: () {
     ground := from_point_normal(Tolerance_Geometry.Plane3, Vec3.ZERO, Vec3.Y);
@@ -100,7 +100,7 @@ a_segment_resting_on_a_plane_or_a_face_is_found_within_a_tolerance :: () {
     short := Segment3.{ Vec3.{ 1, 1, -1 }, Vec3.{ 1, 1, -1.0e-6 } };
 
     expect(!overlaps(short, triangle) && overlaps(short, triangle, 1.0e-5), "stopping a hair short of a triangle");
-} @test
+} @Test
 
 touching_boxes_and_triangles_are_found_within_a_tolerance :: () {
     a := Aabb3.{ Vec3.ZERO, Vec3.ONE };
@@ -129,7 +129,7 @@ touching_boxes_and_triangles_are_found_within_a_tolerance :: () {
     t3 := Triangle3.{ Vec3.{ 3, 0.5, 0.5 }, Vec3.{ 3, 2, 0.5 }, Vec3.{ 3, 0.5, 2 } };
 
     expect(!overlaps(a, t3) && overlaps(a, t3, 2.001) && !overlaps(t3, a, 1.999), "a triangle and a box, 2 apart");
-} @test
+} @Test
 
 a_negative_tolerance_matches_nothing_and_an_empty_shape_stays_empty :: () {
     a := Segment3.{ Vec3.ZERO, Vec3.X };
@@ -137,7 +137,7 @@ a_negative_tolerance_matches_nothing_and_an_empty_shape_stays_empty :: () {
     expect(!overlaps(a, a, -0.001), "a negative tolerance");
     expect(!overlaps(Aabb3.{}, Aabb3.{ Vec3.ZERO, Vec3.ONE }, 100) && !overlaps(Sphere3.{ Vec3.ZERO, -1 }, a, 100), "empty shapes");
     expect(!overlaps(Capsule3.{ Vec3.ZERO, Vec3.X, -0.5 }, Segment3.{ Vec3.Y, Vec3.Y }, 100), "a negative radius");
-} @test
+} @Test
 
 two_dimensional_shapes_take_a_tolerance_too :: () {
     a := Segment2.{ Vec2.ZERO, Vec2.{ 2, 0 } };
@@ -146,7 +146,7 @@ two_dimensional_shapes_take_a_tolerance_too :: () {
     expect(!overlaps(a, b) && overlaps(a, b, 0.002), "segments");
     expect(overlaps(Aabb2.{ Vec2.ZERO, Vec2.ONE }, Triangle2.{ Vec2.{ 1.001, 0 }, Vec2.{ 3, 0 }, Vec2.{ 1.001, 2 } }, 0.01), "a box and a triangle");
     expect(!overlaps(Aabb2.{ Vec2.ZERO, Vec2.ONE }, Triangle2.{ Vec2.{ 1.001, 0 }, Vec2.{ 3, 0 }, Vec2.{ 1.001, 2 } }, 0.0001), "a box and a triangle, within too little");
-} @test
+} @Test
 
 // Ours: segments an angle of about 3e-4 radians apart that cross at their midpoints, after a rotation. The
 // square of that angle is under the rounding of `float32`, so the meeting point cannot be taken from it.
@@ -159,7 +159,7 @@ nearly_parallel_segments_that_cross_are_found :: () {
 
     expect(overlaps(spun_a, spun_b, 1.0e-3), "after the rotation");
     expect(distance_between(spun_a, spun_b) < 1.0e-4, "the nearest points meet");
-} @test
+} @Test
 
 // ---- Properties ----
 
@@ -189,7 +189,7 @@ segments_that_cross_are_always_within_a_small_tolerance :: (crossing: Crossing, 
 
     expect(overlaps(spun_a, spun_b, 1.0e-3), tprint("crossing segments % and % lost after a rotation", crossing.a, crossing.b));
     expect(overlaps(crossing.a, crossing.b, 1.0e-3), "before the rotation");
-} @test @property(500) @generate(any_crossing) @generate(any_quat)
+} @Test @Property(500) @Generate(any_crossing) @Generate(any_quat)
 
 // The distance from a segment to a convex shape by ternary search on the segment's parameter, which
 // is convex because the distance from a point to a convex shape is.
@@ -227,34 +227,34 @@ agrees_with_the_search :: (s: Segment3, shape: $S, tolerance: float32) {
 
 a_segment_is_within_a_tolerance_of_a_triangle_when_the_search_says :: (s: Segment3, t: Triangle3, tolerance: float32) {
     agrees_with_the_search(s, t, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_triangle3) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_triangle3) @Generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_a_box_when_the_search_says :: (s: Segment3, box: Aabb3, tolerance: float32) {
     agrees_with_the_search(s, box, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_aabb3) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_aabb3) @Generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_an_oriented_box_when_the_search_says :: (s: Segment3, box: Obb3, tolerance: float32) {
     agrees_with_the_search(s, box, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_obb3) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_obb3) @Generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_a_segment_when_the_search_says :: (s: Segment3, other: Segment3, tolerance: float32) {
     agrees_with_the_search(s, other, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_segment3) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_segment3) @Generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_a_capsule_when_the_search_says :: (s: Segment3, c: Capsule3, tolerance: float32) {
     agrees_with_the_search(s, c, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_capsule3) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_capsule3) @Generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_a_sphere_when_the_search_says :: (s: Segment3, ball: Sphere3, tolerance: float32) {
     agrees_with_the_search(s, ball, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_sphere3) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_sphere3) @Generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_a_plane_when_the_search_says :: (s: Segment3, where: Vec3, facing: Vec3, tolerance: float32) {
     plane := from_point_normal(Tolerance_Geometry.Plane3, where, facing);
 
     assume(length(plane.normal) > 0.5);
     agrees_with_the_search(s, plane, tolerance);
-} @test @property(400) @generate(any_segment3) @generate(any_vec3) @generate(any_direction) @generate(any_tolerance)
+} @Test @Property(400) @Generate(any_segment3) @Generate(any_vec3) @Generate(any_direction) @Generate(any_tolerance)
 
 // Two boxes whose gap is known: `b` starts `gap` past the corner of `a` on each axis.
 boxes_apart_by_a_known_gap_overlap_within_exactly_that_tolerance :: (a: Aabb3, gap: Vec3, size: Vec3) {
@@ -268,7 +268,7 @@ boxes_apart_by_a_known_gap_overlap_within_exactly_that_tolerance :: (a: Aabb3, g
     expect(!overlaps(a, b, separation * 0.99 - 1.0e-4), tprint("a gap of % seen within %", separation, separation * 0.99));
     expect(overlaps(a, b, separation * 1.01 + 1.0e-4), tprint("a gap of % missed at %", separation, separation * 1.01));
     expect(overlaps(b, a, separation * 1.01 + 1.0e-4) && !overlaps(b, a, separation * 0.99 - 1.0e-4), "in the other order");
-} @test @property(400) @generate(any_aabb3) @generate(any_vec3) @generate(any_vec3)
+} @Test @Property(400) @Generate(any_aabb3) @Generate(any_vec3) @Generate(any_vec3)
 
 // A rigid motion of both shapes leaves the gap alone, so the answer cannot change except within the
 // rounding of the motion.
@@ -283,7 +283,7 @@ a_rigid_motion_of_two_polytopes_does_not_change_their_tolerance_answer :: (a: Ob
     } else {
         expect(!overlaps(a2, t2, max(tolerance - slack, 0)), tprint("gained after a motion: % % at %", a, t, tolerance));
     }
-} @test @property(500) @generate(any_obb3) @generate(any_triangle3) @generate(any_quat) @generate(any_vec3) @generate(any_tolerance)
+} @Test @Property(500) @Generate(any_obb3) @Generate(any_triangle3) @Generate(any_quat) @Generate(any_vec3) @Generate(any_tolerance)
 
 a_larger_tolerance_never_loses_an_overlap :: (a: Obb3, t: Triangle3, s: Segment3, tolerance: float32) {
     larger := tolerance * 1.5 + 0.01;
@@ -293,4 +293,4 @@ a_larger_tolerance_never_loses_an_overlap :: (a: Obb3, t: Triangle3, s: Segment3
     expect(!overlaps(s, t, tolerance) || overlaps(s, t, larger), "segment and triangle");
     expect(!overlaps(s, a, tolerance) || overlaps(s, a, larger), "segment and box");
     expect(overlaps(a, t, 0) == overlaps(a, t) && overlaps(s, t, 0) == overlaps(s, t), "a tolerance of 0");
-} @test @property(500) @generate(any_obb3) @generate(any_triangle3) @generate(any_segment3) @generate(any_tolerance)
+} @Test @Property(500) @Generate(any_obb3) @Generate(any_triangle3) @Generate(any_segment3) @Generate(any_tolerance)

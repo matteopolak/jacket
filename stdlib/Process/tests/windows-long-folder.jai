@@ -31,4 +31,4 @@ a_working_folder_past_the_limit_of_windows_is_refused_with_the_reason :: (t: *Te
     }
 
     expect(contains(logged, "longer than 258 characters"), "the log says why: %", logged);
-} @test
+} @Test

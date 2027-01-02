@@ -20,4 +20,4 @@ both_bounds :: () {
     expect(read("-20", -20, -10));
     expect(!read("-5", -20, -10));
     expect(!read("-21", -20, -10));
-} @test
+} @Test

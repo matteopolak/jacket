@@ -44,7 +44,7 @@ physics_stack_of_ten_boxes_stands :: (t: *Test) {
 
     expect(asleep == 10, tprint("% of 10 boxes asleep", asleep));
     expect_equal(world.stats.bodies_awake, 0);
-} @test
+} @Test
 
 physics_stack_has_no_allocations_when_steady :: (t: *Test) {
     settings := Physics_Settings.{ sleeping_enabled = false };
@@ -64,7 +64,7 @@ physics_stack_has_no_allocations_when_steady :: (t: *Test) {
 
     expect(world.stats.contacts > 0);
     expect(world.stats.pairs_overlapping > 0);
-} @test
+} @Test
 
 physics_ball_without_bounce_loses_energy :: (t: *Test) {
     world := floor_world();
@@ -91,7 +91,7 @@ physics_ball_without_bounce_loses_energy :: (t: *Test) {
     expect(worst < 0.02 * e0, tprint("energy rose by %", worst));
     expect(abs(get_position(world, ball).y - 0.5) < 0.02);
     expect(energy(world, ball, mass) < 0.3 * e0);
-} @test
+} @Test
 
 physics_bouncing_ball_never_gains_energy :: (t: *Test) {
     world := floor_world();
@@ -117,7 +117,7 @@ physics_bouncing_ball_never_gains_energy :: (t: *Test) {
 
     expect(worst < 0.05 * e0, tprint("energy rose by % of %", worst, e0));
     expect(bounces >= 3, tprint("only % bounces", bounces));
-} @test
+} @Test
 
 physics_closed_box_of_spheres_never_gains_energy :: (t: *Test) {
     settings := Physics_Settings.{ gravity = .{ 0, 0, 0 }, sleeping_enabled = false };
@@ -176,4 +176,4 @@ physics_closed_box_of_spheres_never_gains_energy :: (t: *Test) {
         p := get_position(world, id);
         expect(abs(p.x) < 2.6 && abs(p.y) < 2.6 && abs(p.z) < 2.6, tprint("escaped to %", p));
     }
-} @test
+} @Test

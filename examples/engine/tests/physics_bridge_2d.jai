@@ -34,7 +34,7 @@ physics_bridge_2d_ball_falls_and_rests :: (t: *Test) {
     expect(is_sleeping_2d(game, ball), "the ball did not sleep");
     expect_equal(physics_2d_stats(game).bodies, 3);
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_2d_despawn_events_and_raycast :: (t: *Test) {
     game, floor := game_2d();
@@ -69,7 +69,7 @@ physics_bridge_2d_despawn_events_and_raycast :: (t: *Test) {
     despawn(*game.world, ball);
     tick(game, 1.0 / 60);
     expect_equal(physics_2d_stats(game).bodies, 1);
-} @test
+} @Test
 
 physics_bridge_2d_games_agree_and_roll_back :: (t: *Test) {
     a, _ := game_2d();
@@ -114,7 +114,7 @@ physics_bridge_2d_games_agree_and_roll_back :: (t: *Test) {
         tick(a, 1.0 / 60);
         expect(physics_hash_2d(a) == first[it], tprint("replay differs at step %", it));
     }
-} @test
+} @Test
 
 physics_bridge_2d_steady_state_does_not_allocate :: (t: *Test) {
     game, floor := game_2d();
@@ -135,7 +135,7 @@ physics_bridge_2d_steady_state_does_not_allocate :: (t: *Test) {
     }
 
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_2d_kinematic_and_teleport :: (t: *Test) {
     game, floor := game_2d();
@@ -163,7 +163,7 @@ physics_bridge_2d_kinematic_and_teleport :: (t: *Test) {
 
     expect(abs(p.x - 10) < 0.1 && p.y > 4.5, tprint("body at %", p)); // velocity is kept
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_2d_bodies_that_go_together_end_each_contact_once :: (t: *Test) {
     game, floor := game_2d();
@@ -190,4 +190,4 @@ physics_bridge_2d_bodies_that_go_together_end_each_contact_once :: (t: *Test) {
     for ends expect_equal(it, ifx it_index < 3 then 1 else 0);
 
     _ = floor;
-} @test
+} @Test

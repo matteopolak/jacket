@@ -27,7 +27,7 @@ physics_body_slot_retires_before_its_generation_wraps :: (t: *Test) {
     expect(third.index != second.index, "a retired slot is not reused");
     expect(!is_valid(world, first) && !is_valid(world, second), "stale handles stay stale");
     expect(is_valid(world, third));
-} @test
+} @Test
 
 physics_joint_slot_retires_before_its_generation_wraps :: (t: *Test) {
     world := create_world();
@@ -53,4 +53,4 @@ physics_joint_slot_retires_before_its_generation_wraps :: (t: *Test) {
     expect(joint_count(world) == 1);
     expect_near(get_joint_value(world, first), 0, 0.0001);
     expect_near(get_joint_value(world, second), 0, 0.0001);
-} @test
+} @Test

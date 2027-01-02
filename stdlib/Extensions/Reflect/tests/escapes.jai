@@ -31,4 +31,4 @@ note_escapes :: () {
         reading := Reflect.read_note(.[tprint("Holder(%)", it)], Holder,, temp);
         assert(reading.problems.count == 1);
     }
-} @test
+} @Test

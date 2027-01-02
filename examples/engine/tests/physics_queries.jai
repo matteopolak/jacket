@@ -40,7 +40,7 @@ physics_ray_hits_sphere_at_the_analytic_distance :: (t: *Test) {
     expect(!shoot(world, .{ 1.1, 0, 0 }, .{ 0, 0, 1 }).hit);
     expect(!shoot(world, .{ 0, 0, 0 }, .{ 0, 0, 1 }, 3.9).hit);
     expect(!shoot(world, .{ 0, 0, 0 }, .{ 0, 0, -1 }).hit);
-} @test
+} @Test
 
 physics_ray_hits_box_faces :: (t: *Test) {
     world := query_world();
@@ -69,7 +69,7 @@ physics_ray_hits_box_faces :: (t: *Test) {
     // From inside the box the hit is at distance zero.
     hit = shoot(world2, .{ 0, 0, 0 }, .{ 1, 0, 0 });
     expect(hit.hit && hit.distance == 0);
-} @test
+} @Test
 
 physics_ray_hits_capsule_side_and_cap :: (t: *Test) {
     world := query_world();
@@ -92,7 +92,7 @@ physics_ray_hits_capsule_side_and_cap :: (t: *Test) {
     hit = shoot(world, .{ 0, 5, 0 }, .{ 0, -1, 0 });
     expect_near(hit.distance, 5 - 1.5, 0.0001);
     expect(!shoot(world, .{ -5, 2.1, 0 }, .{ 1, 0, 0 }).hit);
-} @test
+} @Test
 
 physics_ray_hits_hull_faces :: (t: *Test) {
     world := query_world();
@@ -119,7 +119,7 @@ physics_ray_hits_hull_faces :: (t: *Test) {
 
     expect(shoot(world, .{ -5, 0.9, 0 }, .{ 1, 0, 0 }).hit);
     expect(!shoot(world, .{ -5, 1.1, 0 }, .{ 1, 0, 0 }).hit);
-} @test
+} @Test
 
 physics_hull_mass_matches_a_box :: (t: *Test) {
     world := query_world();
@@ -144,7 +144,7 @@ physics_hull_mass_matches_a_box :: (t: *Test) {
     expect_near(get_mass(world, a), get_mass(world, b), 0.001);
     expect_near(get_mass(world, a), 96, 0.001);
     expect(approx_equal(get_center_of_mass(world, a), .{ 0, 0, 0 }, 0.0001));
-} @test
+} @Test
 
 physics_ray_hits_triangle_mesh :: (t: *Test) {
     world := query_world();
@@ -175,7 +175,7 @@ physics_ray_hits_triangle_mesh :: (t: *Test) {
     expect(hit.normal.y < -0.99);
 
     expect(!shoot(world, .{ 6, 10, 0 }, .{ 0, -1, 0 }).hit);
-} @test
+} @Test
 
 physics_ray_hits_heightfield :: (t: *Test) {
     world := query_world();
@@ -204,7 +204,7 @@ physics_ray_hits_heightfield :: (t: *Test) {
     expect_near(hit.point.x, 8.0 / 3.0, 0.001);
 
     expect(!shoot(world, .{ 7, 5, 1 }, .{ 0, -1, 0 }).hit);
-} @test
+} @Test
 
 physics_ray_filters_and_raycast_all :: (t: *Test) {
     world := query_world();
@@ -230,7 +230,7 @@ physics_ray_filters_and_raycast_all :: (t: *Test) {
     expect_equal(hits.count, 3);
     expect(hits[0].body == a && hits[1].body == b && hits[2].body == c);
     expect(hits[0].distance < hits[1].distance && hits[1].distance < hits[2].distance);
-} @test
+} @Test
 
 physics_shape_cast_and_overlap :: (t: *Test) {
     world := query_world();
@@ -288,7 +288,7 @@ physics_shape_cast_and_overlap :: (t: *Test) {
     overlap(world, ball, .{ position = .{ 0, 20, 0 } }, .{}, *found);
     expect_equal(found.count, 0);
     expect(raycast(world, .{ origin = .{ 3, 30, 0 }, direction = .{ 0, -1, 0 } }, 100, .{}).body == comp);
-} @test
+} @Test
 
 physics_ray_normals_of_turned_compound_children :: (t: *Test) {
     world := query_world();
@@ -313,4 +313,4 @@ physics_ray_normals_of_turned_compound_children :: (t: *Test) {
         expect_near(a.distance, b.distance, 0.0001);
         expect(approx_equal(a.normal, b.normal, 0.0001), tprint("normal % as a part, % alone", a.normal, b.normal));
     }
-} @test
+} @Test

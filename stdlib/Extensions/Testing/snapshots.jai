@@ -18,7 +18,7 @@
 // prints_a_point :: (t: *Test) {
 //     expect_snapshot(t, Point.{ 1, 2 });
 //     expect_snapshot(t, "a block of text\nwith two lines", "text");
-// } @test
+// } @Test
 // ```
 //
 // - t: the running test.
@@ -34,7 +34,7 @@ expect_snapshot :: (t: *Test, value: Any, name := "", loc := #caller_location) -
 // ```jai,no_run
 // shows_the_report :: (t: *Test) {
 //     expect_snapshot(t, "total: 3\nfailed: 0");
-// } @test
+// } @Test
 // ```
 //
 // - t: the running test.

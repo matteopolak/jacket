@@ -10,7 +10,7 @@ decode_and_encode_agree_on_every_byte :: () {
         expect_equal(srgb_encode_u8(linear), byte, tprint("byte %", it));
         expect_equal(linear, srgb_decode(cast(float32) it / 255), tprint("table entry %", it));
     }
-} @test
+} @Test
 
 colors_round_trip_through_linear_light :: () {
     for 0..255 {
@@ -18,7 +18,7 @@ colors_round_trip_through_linear_light :: () {
         expect(to_srgba8(to_linear(c)) == c, tprint("color %", it));
         expect(to_srgb8(to_linear(without_alpha(c))) == without_alpha(c), tprint("rgb %", it));
     }
-} @test
+} @Test
 
 known_decode_values :: () {
     // IEC 61966-2-1 values, also tabulated in CSS Color 4.
@@ -29,7 +29,7 @@ known_decode_values :: () {
     expect_near(srgb_decode(cast(float32) 188 / 255), 0.5028865, 1.0e-6);
     expect_near(srgb_encode(0.5), 0.7353569, 1.0e-6);
     expect_near(srgb_encode(0.0031308), 0.040449936, 1.0e-6);
-} @test
+} @Test
 
 encode_rounds_to_nearest_and_saturates :: () {
     expect_equal(srgb_encode_u8(0.5), 188);
@@ -47,4 +47,4 @@ encode_rounds_to_nearest_and_saturates :: () {
 
     expect_equal(srgb_encode_u8(below), 127);
     expect_equal(srgb_encode_u8(above), 128);
-} @test
+} @Test

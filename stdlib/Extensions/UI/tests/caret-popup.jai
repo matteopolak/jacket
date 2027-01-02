@@ -39,7 +39,7 @@
         expect(second.y > first.y);
         expect(second.x > first.x);
         expect_equal(second.y - first.y, first.h);
-    } @test
+    } @Test
 
     a_popup_opens_under_the_caret_and_flips_above_near_the_bottom :: () {
         ui := headless(.{ width = 400, height = 120, system_fonts = true });
@@ -87,5 +87,5 @@
         expect(above != null);
         expect(above.rect.y + above.rect.h <= hint.edit.caret_rect.y + 1);
         close_popup(low);
-    } @test
+    } @Test
 }

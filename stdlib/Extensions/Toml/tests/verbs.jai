@@ -28,7 +28,7 @@ free_overloads_resolve_to_the_toml_ones :: () {
     free(text);
     free_toml(*doc);
     expect(doc.root == null);
-} @test
+} @Test
 
 an_error_renders_on_one_line :: () {
     _, error := parse_toml("enabled = yes\n");
@@ -40,4 +40,4 @@ an_error_renders_on_one_line :: () {
 
     expect(typed.kind == .TYPE);
     expect(error_text(typed).count > 0);
-} @test
+} @Test

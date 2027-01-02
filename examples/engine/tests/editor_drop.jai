@@ -128,7 +128,7 @@ editor_drop_an_entity_from_the_hierarchy_sets_an_entity_field :: (t: *Test) {
     expect_equal(undo_label(rig.ed), "Drop_Probe.target");
     expect(undo(rig.ed));
     expect(!is_valid(get(world, sun, Drop_Probe).target));
-} @test
+} @Test
 
 editor_drop_a_component_reference_takes_only_entities_with_the_component :: (t: *Test) {
     rig: Editor_Rig;
@@ -168,7 +168,7 @@ editor_drop_a_component_reference_takes_only_entities_with_the_component :: (t: 
 
     undo(rig.ed);
     expect(!is_valid(get(world, sun, Drop_Probe).body.entity));
-} @test
+} @Test
 
 editor_drop_an_asset_from_the_browser_sets_a_handle_and_wrong_kinds_are_refused :: (t: *Test) {
     rig: Editor_Rig;
@@ -223,7 +223,7 @@ editor_drop_an_asset_from_the_browser_sets_a_handle_and_wrong_kinds_are_refused 
     undo(rig.ed);
     expect(!is_valid(get(world, sun, Drop_Probe).skin));
     expect(!is_valid(get(world, sun, Drop_Probe).model));
-} @test
+} @Test
 
 editor_drop_a_colour_copies_onto_another_colour_field :: (t: *Test) {
     rig: Editor_Rig;
@@ -266,7 +266,7 @@ editor_drop_a_colour_copies_onto_another_colour_field :: (t: *Test) {
     expect(drop_refused_under_pointer(*rig.ui) == inspector_field_node(*rig, "note"));
     drop_release(*rig);
     expect_equal(get(world, sun, Drop_Probe).note, "");
-} @test
+} @Test
 
 editor_drop_text_sets_a_string_field :: (t: *Test) {
     rig: Editor_Rig;
@@ -301,7 +301,7 @@ editor_drop_text_sets_a_string_field :: (t: *Test) {
     expect(drop_refused_under_pointer(*rig.ui) == inspector_field_node(*rig, "tint"));
     drop_release(*rig);
     expect(get(world, sun, Drop_Probe).tint == Color.{ 1, 0, 0, 1 });
-} @test
+} @Test
 
 editor_drop_reaches_every_selected_entity_in_one_step :: (t: *Test) {
     rig: Editor_Rig;
@@ -329,7 +329,7 @@ editor_drop_reaches_every_selected_entity_in_one_step :: (t: *Test) {
     undo(rig.ed);
     expect(!is_valid(get(world, sun, Drop_Probe).skin));
     expect(!is_valid(get(world, lamp, Drop_Probe).skin));
-} @test
+} @Test
 
 editor_drop_colours_and_component_references_are_described_by_type :: (t: *Test) {
     for c: Color.[.{ 0, 0, 0, 0 }, .{ 1, 1, 1, 1 }, .{ 0.5, 0.25, 0.125, 0.75 }, .{ 4, 8, 15.5, 1 }] {
@@ -346,4 +346,4 @@ editor_drop_colours_and_component_references_are_described_by_type :: (t: *Test)
     expect(component_ref_target(type_info(Entity)) == null);
     expect(component_ref_target(type_info(Component_Handle(Light))) == type_info(Light));
     expect(component_ref_target(type_info(Component_Handle(Rigid_Body))) == type_info(Rigid_Body));
-} @test
+} @Test

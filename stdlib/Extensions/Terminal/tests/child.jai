@@ -73,7 +73,7 @@ closed_child_takes_nothing :: (child: *Child) {
 
         defer free(output);
         expect_equal(output, "\x1b[31mraw\x1b[0mend");
-    } @test
+    } @Test
 
     a_write_takes_what_fits_and_the_rest_can_follow :: () {
         count :: 1 << 20;
@@ -120,7 +120,7 @@ closed_child_takes_nothing :: (child: *Child) {
         for rest array_add(*output, it);
 
         expect(contains(.{ output.count, output.data }, "1048576"), "every byte arrived");
-    } @test
+    } @Test
 
     a_child_sees_its_new_size :: () {
         child, ok := open_child("/bin/sh", "stty -echo; stty size; read line; stty size", 37, 9);
@@ -132,7 +132,7 @@ closed_child_takes_nothing :: (child: *Child) {
         require(resize_child(*child, 61, 13));
         write_child(*child, "\n");
         expect(says(*child, "13 61"));
-    } @test
+    } @Test
 
     the_exit_status_is_the_childs :: () {
         child, ok := open_child("/bin/sh", "exit 7");
@@ -143,7 +143,7 @@ closed_child_takes_nothing :: (child: *Child) {
         expect(child.exited);
         expect_equal(child.status >> 8, 7);
         expect(poll_exit(*child), "it stays exited");
-    } @test
+    } @Test
 
     closing_ends_a_running_child :: () {
         child, ok := open_child("/bin/sh", "sleep 60");
@@ -154,7 +154,7 @@ closed_child_takes_nothing :: (child: *Child) {
         close_child(*child);
         expect(child.pid == -1 && !child.exited);
         closed_child_takes_nothing(*child);
-    } @test
+    } @Test
 }
 
 #if OS == .WINDOWS {
@@ -169,7 +169,7 @@ closed_child_takes_nothing :: (child: *Child) {
         defer free(output);
         expect(contains(output, "raw-ok"));
         expect(contains(output, "\x1b["), "the console draws with escape sequences");
-    } @test
+    } @Test
 
     windows_the_last_output_arrives_before_the_end :: () {
         // The console host draws after the child has ended, so one run would pass by luck.
@@ -197,7 +197,7 @@ closed_child_takes_nothing :: (child: *Child) {
 
             expect(contains(.{ output.count, output.data }, "last-words"));
         }
-    } @test
+    } @Test
 
     windows_a_write_takes_part_of_a_long_text :: () {
         child, ok := open_child("cmd.exe", "ping -n 30 127.0.0.1 > nul");
@@ -214,7 +214,7 @@ closed_child_takes_nothing :: (child: *Child) {
 
         expect(open);
         expect(accepted > 0 && accepted < text.count);
-    } @test
+    } @Test
 
     windows_a_child_sees_its_new_size :: () {
         child, ok := open_child("cmd.exe", "", 50, 12);
@@ -224,7 +224,7 @@ closed_child_takes_nothing :: (child: *Child) {
         require(resize_child(*child, 61, 13));
         write_child(*child, "mode con\r\n");
         expect(says(*child, "61"));
-    } @test
+    } @Test
 
     windows_the_exit_status_and_closing :: () {
         child, ok := open_child("cmd.exe", "exit 7");
@@ -242,7 +242,7 @@ closed_child_takes_nothing :: (child: *Child) {
         expect(!poll_exit(*running));
         close_child(*running);
         expect(running.windows.process == null);
-    } @test
+    } @Test
 }
 
 #if OS == .WINDOWS {
@@ -271,7 +271,7 @@ closed_child_takes_nothing :: (child: *Child) {
         }
 
         expect(contains(logged, "longer than 258 characters"), "the log says why: %", logged);
-    } @test
+    } @Test
 }
 
 #if OS == .MACOS || OS == .LINUX {
@@ -291,5 +291,5 @@ closed_child_takes_nothing :: (child: *Child) {
 
         defer free(written);
         expect(found && written == "bye\n");
-    } @test
+    } @Test
 }

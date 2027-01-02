@@ -188,7 +188,7 @@ scene_round_trips_every_builtin_component :: (t: *Test) {
 
     defer Basic.free(again.data);
     assert(again == text);
-} @test
+} @Test
 
 scene_output_is_stable :: (t: *Test) {
     game := scene_game();
@@ -213,7 +213,7 @@ scene_output_is_stable :: (t: *Test) {
 
     // Floats print as the shortest text that reads back exactly.
     assert(contains(first, "0.1") && !contains(first, "0.100000"));
-} @test
+} @Test
 
 scene_custom_components_round_trip :: (t: *Test) {
     source := scene_game();
@@ -261,7 +261,7 @@ scene_custom_components_round_trip :: (t: *Test) {
     assert(got.history.count == 3 && got.history[0] == 5 && got.history[1] == -6 && got.history[2] == 7);
     assert(got.secret == 7 && got.cache == 9); // not saved: defaults
     assert(has(b, loaded, Marker) && !has(b, loaded, Scratch));
-} @test
+} @Test
 
 // A component reference to a component of another entity.
 Follower :: struct {
@@ -293,7 +293,7 @@ scene_component_handles_round_trip_and_follow_their_entity :: (t: *Test) {
 
     assert(got != null && got.leader.entity == find_entity(b, "leader") && got.leader.entity != leader);
     assert(resolve(b, got.leader) == get(b, find_entity(b, "leader"), Light));
-} @test
+} @Test
 
 scene_loads_with_different_registration_order :: (t: *Test) {
     source := scene_game();
@@ -326,7 +326,7 @@ scene_loads_with_different_registration_order :: (t: *Test) {
     assert(get(w, root, Transform).position == Vec3.{ 1, 2, 3 } && get(w, root, Spin).speed == 0.25);
     assert(parent_of(w, find_entity(w, "camera")) == root);
 
-} @test
+} @Test
 
 scene_colours_are_hex_and_old_floats_still_load :: (t: *Test) {
     game := scene_headless();
@@ -364,7 +364,7 @@ END;
     plain: Light;
 
     expect(get(*other.world, result.entities[3], Light).color == plain.color, "a bad colour keeps the default");
-} @test
+} @Test
 
 scene_skips_unknown_and_keeps_defaults :: (t: *Test) {
     game := scene_headless();
@@ -400,7 +400,7 @@ END;
     assert(!has(*game.world, a, Parent));
     assert(get(*game.world, b, Transform).scale == Vec3.{ 1, 1, 1 });
     assert(get(*game.world, b, Camera).fov == 60);
-} @test
+} @Test
 
 scene_rejects_bad_documents :: (t: *Test) {
     game := scene_headless();
@@ -426,7 +426,7 @@ END);
     tick(game, 1.0 / 60);
     assert(entity_count(*game.world) == 2);
     assert(!(has(*game.world, looped.entities[0], Parent) && has(*game.world, looped.entities[1], Parent)));
-} @test
+} @Test
 
 scene_entity_copy_paste :: (t: *Test) {
     game := scene_game();
@@ -479,7 +479,7 @@ scene_entity_copy_paste :: (t: *Test) {
     get(w, duplicate, Transform).position = Vec3.{ 5, 5, 5 };
     assert(get(w, a, Transform).position == Vec3.{ 1, 0, 0 });
     assert(!is_valid(copy_entity(w, NO_ENTITY)));
-} @test
+} @Test
 
 scene_files_round_trip :: (t: *Test) {
     path := scratch_path(tprint("jacket-engine-scene-test-%.scene.json", Scratch_System.process_id()));
@@ -499,7 +499,7 @@ scene_files_round_trip :: (t: *Test) {
 
     assert(result.ok && result.entities.count == 5);
     assert(!load_scene_file(target, tprint("%.missing", path)).ok);
-} @test
+} @Test
 
 // A scene with hand-made values for the TOML tests.
 build_scene_for_toml :: (game: *Game) {
@@ -552,7 +552,7 @@ scene_toml_round_trips :: (t: *Test) {
 
     assert(hero.level == 18446744073709551615 && hero.stats.mood == .ANGRY && hero.stats.perks == (Perk.FAST | .LUCKY));
     assert(!load_scene_toml(fresh, "this is = = not toml").ok);
-} @test
+} @Test
 
 scene_toml_is_hand_editable :: (t: *Test) {
     game := scene_headless();
@@ -587,7 +587,7 @@ END;
     assert(get(*game.world, box, Transform).position == Vec3.{ 1.5, 2, -3 });
     assert(get(*game.world, box, Light).kind == .POINT && get(*game.world, box, Light).intensity == 4.25);
     assert(parent_of(*game.world, result.entities[1]) == box);
-} @test
+} @Test
 
 builtin_components_include_the_physics_character_2d_bodies_and_animation :: (t: *Test) {
     register_builtin_components();
@@ -595,7 +595,7 @@ builtin_components_include_the_physics_character_2d_bodies_and_animation :: (t: 
     for name: string.["Character_Controller", "Rigid_Body_2D", "Collider_2D", "Property_Animator"] {
         expect(find_component(name) != null, tprint("% is not registered for scenes", name));
     }
-} @test
+} @Test
 
 Route_Leg :: struct {
     samples: [..] s32;
@@ -645,7 +645,7 @@ scene_copy_gives_resizable_arrays_their_own_storage :: (t: *Test) {
     expect_equal(original.legs.count, 1);
     expect_equal(original.legs[0].samples[0], 1);
     expect_equal(original.gates[1].samples[0], 2);
-} @test
+} @Test
 
 free_route :: (route: *Route) {
     for route.legs array_free(it.samples);
@@ -669,7 +669,7 @@ scene_copy_of_an_entity_in_a_full_table_keeps_its_values :: (t: *Test) {
     expect(get(*world, copy, Spin).speed == 15);
     expect(get(*world, copy, Stats).armor == 7);
     expect(get(*world, copy, Stats).health == 50);
-} @test
+} @Test
 
 Turret_Aim :: struct {
     lead: float;
@@ -711,7 +711,7 @@ scene_warns_once_for_each_member_it_cannot_write :: (t: *Test) {
         for warnings if contains(it, tprint("'%'", member)) named += 1;
         expect(named == 1, tprint("% is named % times in %", member, named, warnings));
     }
-} @test
+} @Test
 
 // A second name for a file shows how it was saved over: a file written in place changes under both names, a
 // replaced one keeps the old content under the other name, so there is always one whole file.
@@ -748,7 +748,7 @@ saving_replaces_the_old_file :: (t: *Test) {
     expect_equal(entries.count, 2);
     expect(!save_scene(*game.world, *game.assets, Scene_Fs.join(folder.path, "missing", "level.scene")));
     expect(!is_valid(save_prefab(game, e, "missing/thing.prefab")));
-} @test
+} @Test
 
 // Saves the world as a scene, or `e` as a prefab, by the name of the file.
 scene_save_as :: (game: *Game, e: Entity, name: string, path: string) -> bool {
@@ -789,4 +789,4 @@ scene_vectors_that_are_not_finite_still_load :: (t: *Test) {
         expect(place.position == Vec3.{ 0, 0, 3 }, tprint("position %", place.position));
         expect(place.scale == Vec3.{ 2, 0, 2 }, tprint("scale %", place.scale));
     }
-} @test
+} @Test

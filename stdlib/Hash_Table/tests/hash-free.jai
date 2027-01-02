@@ -14,7 +14,7 @@ freeing_goes_to_the_current_allocator :: () {
 
         free(text);
     }
-} @test @serial
+} @Test @Serial
 
 deinit_uses_the_allocator_the_table_was_built_with :: () {
     owner = .{};
@@ -40,7 +40,7 @@ deinit_uses_the_allocator_the_table_was_built_with :: () {
     expect_equal(H.table_find_pointer(*custom, Key.{ 11 }).*, 71);
     H.deinit(*custom);
     expect(owner.allocated > 0 && owner.allocated == owner.freed);
-} @test @serial
+} @Test @Serial
 
 #scope_file
 

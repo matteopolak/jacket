@@ -29,7 +29,7 @@
         }
 
         expect(count >= 100);
-    } @test
+    } @Test
 
     icons_stay_inside_their_square :: () {
         for size: float.[16, 24, 40] {
@@ -55,7 +55,7 @@
                 }
             }
         }
-    } @test
+    } @Test
 
     jai_files_get_the_jai_logo :: () {
         expect(file_icon("a.jai") == .JAI_FILE);
@@ -70,7 +70,7 @@
 
         expect(file_tint("a.jai") == icon_tint(.JAI_FILE));
         expect(file_tint("a.jai") != icon_tint(.SCRIPT));
-    } @test
+    } @Test
 
     the_jai_logo_fills_its_box_at_every_size :: () {
         for scale: float.[1, 2, 3] {
@@ -105,7 +105,7 @@
                 expect(right - left > size * 0.4);
             }
         }
-    } @test
+    } @Test
 
     strokes_are_whole_device_pixels :: () {
         for scale: float.[1, 1.5, 2, 3] {
@@ -123,7 +123,7 @@
                 expect(device >= 1);
             }
         }
-    } @test
+    } @Test
 
     straight_lines_sit_on_pixel_centres :: () {
         ui := headless();
@@ -140,7 +140,7 @@
         top := line.uv.y - line.radius;
 
         expect(abs(top - floor(top + 0.5)) < 0.001);
-    } @test
+    } @Test
 
     a_mark_inside_a_frame_stays_centred :: () {
         for scale: float.[1, 1.5, 2, 3] {
@@ -166,7 +166,7 @@
                 expect(abs(right - floor(right + 0.5)) < 0.001);
             }
         }
-    } @test
+    } @Test
 
     the_icon_widget_sizes_itself_and_follows_the_theme :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -197,7 +197,7 @@
         set_theme(*ui, default_theme(.LIGHT));
         frame(*ui);
         expect(first.cmds[0].color != before);
-    } @test
+    } @Test
 
     redo_is_undo_mirrored :: () {
         ui := headless();
@@ -209,7 +209,7 @@
 
         draw_icon(*ui, .REDO, .{ 0, 0, 16, 16 }, rgb(255, 255, 255));
         expect_equal(ui.draw.cmds.count, undo_count * 2);
-    } @test
+    } @Test
 
     icon_buttons_click_and_show_their_icon :: () {
         ui := headless(.{ width = 300, height = 100 });
@@ -246,7 +246,7 @@
 
         // An icon button is square-ish; with a caption it is wider.
         expect(find_label(*ui, "Save").rect.w > play.rect.w);
-    } @test
+    } @Test
 
     icon_buttons_draw_their_icon_in_the_button_colour :: () {
         ui := headless(.{ width = 300, height = 100 });
@@ -269,7 +269,7 @@
         expect(normal != disabled);
         expect(normal != primary);
         expect_equal(primary, default_theme().accent_text);
-    } @test
+    } @Test
 
     tabs_can_carry_an_icon :: () {
         ui := headless(.{ width = 300, height = 100 });
@@ -287,7 +287,7 @@
         // The icon is one more child before the caption.
         expect_equal(find_label(*ui, "Scene").children.count, find_label(*ui, "Plain").children.count + 1);
         expect(find_label(*ui, "Scene").children[0].role == .ICON);
-    } @test
+    } @Test
 
     list_items_can_carry_an_icon_and_a_chevron :: () {
         ui := headless(.{ width = 300, height = 100 });
@@ -318,7 +318,7 @@
 
         expect(find_label(*ui, "CHEVRON_DOWN") != null);
         expect(find_label(*ui, "FOLDER_OPEN") != null);
-    } @test
+    } @Test
 
     file_icons_follow_the_extension :: () {
         expect(file_icon("main.jai") == .JAI_FILE);
@@ -333,5 +333,5 @@
         expect(file_icon("") == .FILE_BLANK);
         expect(file_icon("src", true) == .FOLDER);
         expect(file_icon("src", true, true) == .FOLDER_OPEN);
-    } @test
+    } @Test
 }

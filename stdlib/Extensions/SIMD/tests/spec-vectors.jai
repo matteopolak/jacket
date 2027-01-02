@@ -504,46 +504,46 @@ known_bit_counts :: () {
 // A procedure per topic, so a failure names it.
 saturation_of_bytes :: () {
     saturation_bytes();
-} @test
+} @Test
 saturation_of_every_byte_pair :: () {
     saturation_every_byte_pair();
-} @test
+} @Test
 saturation_of_wider_lanes :: () {
     saturation_wider_lanes();
-} @test
+} @Test
 min_max_of_special_values :: () {
     min_max_special_values();
-} @test
+} @Test
 abs_of_special_values :: () {
     abs_special_values();
-} @test
+} @Test
 sqrt_of_special_values :: () {
     sqrt_special_values();
-} @test
+} @Test
 comparisons_of_special_values :: () {
     comparison_special_values();
-} @test
+} @Test
 masks_to_bytes_and_bits :: () {
     mask_bytes_and_bits();
-} @test
+} @Test
 masks_at_every_position :: () {
     mask_reductions_at_every_position();
-} @test
+} @Test
 lookup_of_out_of_range_indices :: () {
     lookup_out_of_range();
-} @test
+} @Test
 lookup_hex_classification :: () {
     hex_digit_class();
-} @test
+} @Test
 shuffles_like_instructions :: () {
     shuffle_like_instructions();
-} @test
+} @Test
 conversions_of_known_values :: () {
     conversion_values();
-} @test
+} @Test
 bit_patterns_of_floats :: () {
     bit_patterns();
-} @test
+} @Test
 bit_counts_of_known_values :: () {
     known_bit_counts();
-} @test
+} @Test

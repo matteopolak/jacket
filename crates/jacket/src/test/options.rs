@@ -1,8 +1,8 @@
-//! Per-test options: the notes on a `@test` procedure (`@timeout(5)`, `@only(.LINUX)`), and the
+//! Per-test options: the notes on a `@test` procedure (`@Timeout(5)`, `@Only(.LINUX)`), and the
 //! same options in a `// test: timeout(5) only(.LINUX)` comment at the top of a file, which sets
 //! them for every test the file holds.
 
-pub(crate) use jaic::test_notes::{RunMode, Target, TargetNotes, header_notes, text};
+pub(crate) use jaic::test_notes::{RunMode, Target, TargetNotes, header_notes, note_key, text};
 
 /// What a test asks for. `None` and empty lists leave the run-wide setting in charge.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -66,7 +66,7 @@ impl TestOptions {
         };
 
         // A note added here goes in `jailint::TOOL_NOTES` too, so `unused_note` skips it.
-        match name {
+        match note_key(name).as_str() {
             "timeout" => self.timeout = Some(number("seconds")?),
             "retries" => {
                 self.retries = Some(
@@ -78,16 +78,16 @@ impl TestOptions {
                 let code = args.and_then(|a| a.trim().parse().ok());
 
                 self.exit =
-                    Some(code.ok_or("`@exit` takes the expected status, as in `@exit(3)`")?);
+                    Some(code.ok_or("`@Exit` takes the expected status, as in `@Exit(3)`")?);
             }
             "slow" => self.slow = true,
             "serial" => self.serial = true,
-            "allow_leaks" => self.allow_leaks = true,
-            "only" | "skip_on" | "interp_only" | "native_only" => {
+            "allowleaks" => self.allow_leaks = true,
+            "only" | "skipon" | "interponly" | "nativeonly" => {
                 self.target.apply(note)?;
             }
             "needs" => self.needs = list(),
-            "should_fail" => {
+            "shouldfail" => {
                 self.should_fail = Some(match args {
                     Some(args) if args.trim_start().starts_with('"') => quoted_list(args),
                     _ => Some(text(args))
@@ -102,7 +102,7 @@ impl TestOptions {
 
                 if want.is_empty() {
                     return Err(
-                        "`@warns` needs the warning text, as in `@warns(\"not in scope\")`".into(),
+                        "`@Warns` needs the warning text, as in `@Warns(\"not in scope\")`".into(),
                     );
                 }
 
@@ -124,8 +124,8 @@ impl TestOptions {
                     );
                 }
             }
-            "check_only" => self.check_only = true,
-            "compile_fail" => {
+            "checkonly" => self.check_only = true,
+            "compilefail" => {
                 let want = text(args);
 
                 if args.is_some() && want.is_empty() {
@@ -137,13 +137,13 @@ impl TestOptions {
                 self.diagnostic_contains = (!want.is_empty()).then_some(want);
             }
             // Discovery's own notes.
-            "test" | "bench" | "cases" | "compile_time" | "generate" => {}
+            "test" | "bench" | "cases" | "compiletime" | "generate" => {}
             // A bench's own notes; Discovery checks them and the program reads them.
-            "samples" | "min_time" => {}
+            "samples" | "mintime" => {}
             "property" => {
                 if args.is_some_and(|a| a.trim().parse::<u32>().unwrap_or(0) == 0) {
                     return Err(
-                        "`@property` takes a number of trials, as in `@property(500)`, or none"
+                        "`@Property` takes a number of trials, as in `@Property(500)`, or none"
                             .into(),
                     );
                 }
@@ -166,9 +166,11 @@ impl TestOptions {
             .filter_map(|n| {
                 let call = n.split('(').next().unwrap_or("");
 
+                let call = note_key(call);
+
                 if call == "only" && !std::mem::replace(&mut only, true) {
                     options.target.only.clear();
-                } else if call == "skip_on" && !std::mem::replace(&mut skip_on, true) {
+                } else if call == "skipon" && !std::mem::replace(&mut skip_on, true) {
                     options.target.skip_on.clear();
                 }
 
@@ -302,6 +304,25 @@ mod tests {
 
         assert!(warnings.is_empty(), "{warnings:?}");
         assert_eq!(options.xfail.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn note_names_are_compared_without_case_and_underscores() {
+        let notes = [
+            "Timeout(5)",
+            "AllowLeaks",
+            "SkipOn(.WASM)",
+            "should_fail",
+            "Test",
+        ]
+        .map(str::to_string);
+        let (options, warnings) = TestOptions::default().with_notes(&notes);
+
+        assert_eq!(warnings, [] as [String; 0]);
+        assert_eq!(options.timeout, Some(5));
+        assert!(options.allow_leaks);
+        assert_eq!(options.target.skip_on.len(), 1);
+        assert_eq!(options.should_fail, Some(vec![]));
     }
 
     #[test]

@@ -64,7 +64,7 @@ the_list_follows_the_server_order_and_shows_the_highlighted_docs :: (t: *Test) {
     expect_equal(suggest_selected(ed.completion.popup), 0);
     expect(find_label(*ui, "Opens the prompt.") != null);
     expect(find_label(*ui, "Closes it.") == null);
-} @test
+} @Test
 
 typing_narrows_the_list_and_leaving_the_word_closes_it :: (t: *Test) {
     root := copy_string(temp_dir(t));
@@ -93,7 +93,7 @@ typing_narrows_the_list_and_leaving_the_word_closes_it :: (t: *Test) {
     expect(!is_open(ed.completion.popup));
 
     expect(contents(*doc.edit) == "first\nrequx\n");
-} @test
+} @Test
 
 accepting_replaces_the_word_and_adds_the_extra_edits_as_one_step :: (t: *Test) {
     root := copy_string(temp_dir(t));
@@ -124,4 +124,4 @@ accepting_replaces_the_word_and_adds_the_extra_edits_as_one_step :: (t: *Test) {
 
     expect(undo_edit(*doc.edit));
     expect_equal(contents(*doc.edit), "first\nrequ\n");
-} @test
+} @Test

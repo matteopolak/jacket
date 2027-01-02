@@ -178,7 +178,7 @@
 
         expect_equal(widget_named(with_popup, "Inside").state, "visible");
         expect_equal(widget_named(with_popup, "Add").state, "covered");
-    } @test
+    } @Test
 
     // A hover that never finishes, as the clock stands still: the UI has something to do on every frame.
     a_program_that_never_settles_is_still_reported :: () {
@@ -204,7 +204,7 @@
 
         expect(animating(*ui));
         expect(read_report().events > before.events);
-    } @test
+    } @Test
 
     without_the_variable_nothing_is_written :: () {
         set_variable("JAI_UI_REPORT", "");
@@ -221,5 +221,5 @@
         _, found := read_entire_file(REPORT, log_errors = false);
 
         expect(!found);
-    } @test
+    } @Test
 }

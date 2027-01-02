@@ -90,4 +90,4 @@ time_text_conformance :: () {
     }
 
     expect(cases == 123, "the cases are all there");
-} @test
+} @Test

@@ -141,7 +141,7 @@ unicode_escapes :: () {
         expect(output.count == 0 && contains(error.message, "invalid unicode escape"), escape);
         free(error.message);
     }
-} @test
+} @Test
 
 negative_nan_default :: () {
     value: Signed.M;
@@ -149,7 +149,7 @@ negative_nan_default :: () {
     expect(value.a.value != value.a.value && value.b.value != value.b.value && value.c.value != value.c.value);
     expect((cast(*u64) *value.a.value).* >> 63 == 1 && (cast(*u32) *value.b.value).* >> 31 == 1);
     expect((cast(*u64) *value.c.value).* >> 63 == 0);
-} @test
+} @Test
 
 float_defaults_with_a_bare_point :: () {
     value: Points.M;
@@ -158,7 +158,7 @@ float_defaults_with_a_bare_point :: () {
     expect_equal(value.b.value, 5.0);
     expect_equal(value.c.value, -0.5);
     expect_equal(value.d.value, 500.0);
-} @test
+} @Test
 
 message_named_map :: () {
     value, error := Proto.decode(MapNamed.M, u8.[10, 2, 8, 5, 18, 0]);
@@ -167,7 +167,7 @@ message_named_map :: () {
     defer Proto.free_protobuf(*value);
     expect(value.one.a.value == 5 && value.many.count == 1 && value.keyed.count == 0);
     expect(!Proto.has(*value, MapNamed.extra));
-} @test
+} @Test
 
 reserved_word_names :: () {
     text := "{\"ifx\":{\"codeOf\":1},\"interface\":{\"isConstant\":2},\"codeOf\":\"initializer_of\"}";
@@ -181,7 +181,7 @@ reserved_word_names :: () {
 
     defer free(written);
     expect_equal(written, text);
-} @test
+} @Test
 
 types_named_like_generated_locals :: () {
     text := "{\"f1\":{\"x\":1},\"f5\":{\"x\":5},\"keyed\":{\"k\":{\"x\":2}},\"many\":[{\"x\":3}],\"either\":{\"x\":4},\"needed\":{}}";
@@ -211,7 +211,7 @@ types_named_like_generated_locals :: () {
     require(packaged_error.kind == .NONE);
     defer Proto.free_protobuf(*packaged);
     expect(packaged.n.x == 7 && packaged.more.count == 1);
-} @test
+} @Test
 
 numeric_defaults :: () {
     value: Octal.M;
@@ -230,7 +230,7 @@ numeric_defaults :: () {
         expect(output.count == 0 && contains(error.message, "invalid numeric default"));
         free(error.message);
     }
-} @test
+} @Test
 
 shadowed_type_names :: () {
     text := "{\"inner\":{\"b\":\"x\"},\"outer\":{\"a\":7},\"nested\":{\"inner\":{\"b\":\"y\"}},\"choice\":\"ONE\",\"many\":[{\"a\":1}],\"keyed\":{\"2\":{\"a\":3}},\"either\":{\"a\":4}}";
@@ -260,7 +260,7 @@ shadowed_type_names :: () {
     require(named_error.kind == .NONE, named_error.message);
     defer Proto.free_protobuf(*named);
     expect_equal(named.value.a, 2);
-} @test
+} @Test
 
 // An octal escape can name more than a byte holds, which is an error at its literal.
 octal_escape_past_a_byte :: () {
@@ -268,7 +268,7 @@ octal_escape_past_a_byte :: () {
 
     expect(output.count == 0 && contains(error.message, "octal escape exceeds one byte"));
     free(error.message);
-} @test
+} @Test
 
 schema_api_and_names :: () {
     source :: #string END
@@ -304,7 +304,7 @@ END;
     expect_equal(invalid.line, 3);
     expect_equal(invalid.column, 2);
     expect_equal(invalid.path, "example.proto");
-} @test
+} @Test
 
 schema_parser_failures :: () {
     inputs := string.[
@@ -324,7 +324,7 @@ schema_parser_failures :: () {
         expect(error.message.count > 0);
         free(error.message);
     }
-} @test
+} @Test
 
 namespace_collisions :: () {
     value: Collisions.Node;
@@ -359,7 +359,7 @@ namespace_collisions :: () {
 
     defer free(encoded_choice.data);
     expect(encoded_choice.count == 2 && encoded_choice[0] == 24);
-} @test
+} @Test
 
 strip_prefix_keeps_names_aliases_use :: () {
     source :: "syntax='proto3'; enum Mode { option allow_alias = true; MODE_UNSPECIFIED = 0; UNSPECIFIED = 0; MODE_FAST = 1; FAST = 1; MODE_SLOW = 2; }";
@@ -372,7 +372,7 @@ strip_prefix_keeps_names_aliases_use :: () {
     expect(contains(output, "MODE_FAST :: 1"));
     expect(contains(output, "SLOW :: 2"));
     expect(!contains(output, "MODE_SLOW"));
-} @test
+} @Test
 
 built_in_option_and_type_schemas :: () {
     source :: #string END
@@ -392,4 +392,4 @@ END;
     expect(contains(output, "FieldOptions :: struct"));
     expect(contains(output, "Api :: struct"));
     expect(contains(output, "SourceContext :: struct"));
-} @test
+} @Test

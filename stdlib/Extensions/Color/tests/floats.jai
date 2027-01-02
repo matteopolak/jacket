@@ -24,7 +24,7 @@ hex_constants_hold_the_bytes :: () {
     expect(PALETTE.ground == Srgba8.{ 0x33, 0x44, 0x55, 255 } && PALETTE.sky == SKY, "inside a struct constant");
     expect(hex(0x00000000) == TRANSPARENT && hex(0xffffffff) == WHITE, "the named constants");
     expect(hex("#abc") == from_hex(0xaabbccff) && hex("FF8800") == ORANGE, "agrees with from_hex, either case, # optional");
-} @test
+} @Test
 
 encoded_floats_are_bytes_over_255 :: (r: u8, g: u8, b: u8, a: u8) {
     v := to_encoded_floats(Srgba8.{ r, g, b, a });
@@ -32,7 +32,7 @@ encoded_floats_are_bytes_over_255 :: (r: u8, g: u8, b: u8, a: u8) {
 
     w := to_encoded_floats(Srgb8.{ r, g, b });
     expect(w.x == v.x && w.y == v.y && w.z == v.z, "opaque form");
-} @test @property(300)
+} @Test @Property(300)
 
 encoded_floats_round_trip_every_byte :: () {
     for 0..255 {
@@ -42,14 +42,14 @@ encoded_floats_round_trip_every_byte :: () {
         o := Srgb8.{ c.r, c.g, c.b };
         expect(from_encoded_floats(to_encoded_floats(o)) == o, tprint("opaque round trip of %", o));
     }
-} @test
+} @Test
 
 encoded_floats_known_values :: () {
     v := to_encoded_floats(Srgba8.{ 255, 0, 51, 255 });
     expect(v == Vec4.{ 1, 0, 0.2, 1 }, "255 0 51 255");
     expect(to_encoded_floats(Srgba8.{ 0, 0, 0, 0 }) == Vec4.ZERO && to_encoded_floats(WHITE) == Vec4.ONE, "ends");
     expect(to_encoded_floats(Srgb8.{ 0, 255, 0 }) == Vec3.Y, "opaque");
-} @test
+} @Test
 
 encoded_floats_back_to_bytes_round_and_clip :: () {
     expect(from_encoded_floats(Vec4.{ 1, 0, 0.2, 2 }) == Srgba8.{ 255, 0, 51, 255 }, "clips above 1");
@@ -59,7 +59,7 @@ encoded_floats_back_to_bytes_round_and_clip :: () {
     nan := Vec4.ZERO;
     nan.x /= nan.y;
     expect(from_encoded_floats(nan).r == 0, "NaN gives 0");
-} @test
+} @Test
 
 linear_floats_are_decoded_light :: (r: u8, g: u8, b: u8, a: u8) {
     c := Srgba8.{ r, g, b, a };
@@ -71,20 +71,20 @@ linear_floats_are_decoded_light :: (r: u8, g: u8, b: u8, a: u8) {
     w := to_linear_floats(Srgb8.{ r, g, b });
 
     expect(w.x == v.x && w.y == v.y && w.z == v.z, "opaque form");
-} @test @property(300)
+} @Test @Property(300)
 
 linear_floats_differ_from_encoded_ones :: () {
     mid := Srgba8.{ 128, 128, 128, 128 };
     expect(to_encoded_floats(mid).x > 0.5 && to_linear_floats(mid).x < 0.22, "half of the bytes is about a fifth of the light");
     expect(to_encoded_floats(mid).w == to_linear_floats(mid).w, "alpha is never encoded");
-} @test
+} @Test
 
 color_is_linear_rgba :: () {
     expect(type_info(Color) == type_info(Linear_Rgba), "one type, two names");
     c: Color = to_linear(hex("#336699"));
     expect(to_srgba8(c) == hex("#336699"), "bytes survive the trip through Color");
     expect(c == Linear_Rgba.{ c.r, c.g, c.b, 1 } && !(c == LINEAR_BLACK), "== compares every channel");
-} @test
+} @Test
 
 linear_colors_encode_as_floats_without_rounding :: (r: u8, g: u8, b: u8, a: u8) {
     c := to_linear(Srgba8.{ r, g, b, a });
@@ -101,4 +101,4 @@ linear_colors_encode_as_floats_without_rounding :: (r: u8, g: u8, b: u8, a: u8) 
     w := to_linear_floats(c);
 
     expect(w.x == c.r && w.y == c.g && w.z == c.b && w.w == c.a, "linear floats are the channels");
-} @test @property(300)
+} @Test @Property(300)

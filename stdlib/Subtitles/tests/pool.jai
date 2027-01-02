@@ -21,4 +21,4 @@ releasing_the_pool_frees_a_script :: () {
 
     require(ok);
     expect_equal(subtitles.all_sections.count, 2);
-} @test
+} @Test

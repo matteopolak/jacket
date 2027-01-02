@@ -44,7 +44,7 @@ two_bone_reaches_targets :: (t: *Test) {
         assert(approx_equal(length(rig.model[1].position - rig.model[0].position), 1, 0.001));
         assert(approx_equal(length(rig.model[2].position - rig.model[1].position), 1, 0.001));
     }
-} @test
+} @Test
 
 two_bone_clamps_unreachable_targets :: (t: *Test) {
     rig := ik_rig();
@@ -61,7 +61,7 @@ two_bone_clamps_unreachable_targets :: (t: *Test) {
 
     assert(approx_equal(length(tip), 2, 0.01)); // fully stretched
     assert(approx_equal(normalize_or_zero(tip), normalize_or_zero(target), 0.001)); // pointing at the target
-} @test
+} @Test
 
 two_bone_pole_picks_the_bend_side :: (t: *Test) {
     target := Vec3.{ 1, 1, 0 };
@@ -81,7 +81,7 @@ two_bone_pole_picks_the_bend_side :: (t: *Test) {
     assert(solve_two_bone(*away.skeleton, away.pose, away.model, *c));
     assert(away.model[1].position.z < -0.1);
     assert(length(away.model[2].position - target) < 0.001);
-} @test
+} @Test
 
 two_bone_weight_blends :: (t: *Test) {
     target := Vec3.{ 1, 1, 0.5 };
@@ -110,7 +110,7 @@ two_bone_weight_blends :: (t: *Test) {
 
     assert(d_half > 0.05 && d_half < d_full);
     assert(length(none.model[2].position - bound) < 0.001);
-} @test
+} @Test
 
 // A straight chain of `n` joints, 0.5 apart going up.
 ik_chain :: (n: s64) -> Skeleton {
@@ -152,7 +152,7 @@ fabrik_converges :: (t: *Test) {
     // Already at the target: no sweeps needed.
     c.target = model[5].position;
     assert(solve_fabrik(*skeleton, pose, model, *c) == 0 && c.reached);
-} @test
+} @Test
 
 fabrik_stretches_toward_unreachable_targets :: (t: *Test) {
     skeleton := ik_chain(4);
@@ -176,7 +176,7 @@ fabrik_stretches_toward_unreachable_targets :: (t: *Test) {
 
     assert(!c.reached);
     assert(approx_equal(model[3].position, Vec3.{ 0, 0, 1.5 }, 0.01));
-} @test
+} @Test
 
 fabrik_partial_chain_leaves_the_rest :: (t: *Test) {
     skeleton := ik_chain(6);
@@ -201,7 +201,7 @@ fabrik_partial_chain_leaves_the_rest :: (t: *Test) {
     assert(c.reached);
     assert(approx_equal(model[3].position, Vec3.{ 0, 1.5, 0 }, 0.001));
     assert(pose[0].rotation == Quat.{} && pose[1].rotation == Quat.{});
-} @test
+} @Test
 
 ik_game :: () -> *Game {
     game := create_game(.{ window = false, threads = 0 });
@@ -251,7 +251,7 @@ animator_applies_ik_before_skinning :: (t: *Test) {
     model = joint_matrices(game, e);
     hand_position = Vec3.{ model[hand].cols[3].x, model[hand].cols[3].y, model[hand].cols[3].z };
     assert(length(hand_position - arm_target) > 0.05);
-} @test
+} @Test
 
 // The skinned position of a point rigidly attached to `joint`, computed from transforms only.
 reference_skin :: (skeleton: *Skeleton, pose: [] Transform, joint: s64, bind_point: Vec3) -> Vec3 {
@@ -325,7 +325,7 @@ skinning_with_bind_pose_reproduces_the_mesh :: (t: *Test) {
         assert(approx_equal(positions[it_index], it.position, 0.0005));
         assert(approx_equal(normals[it_index], it.normal, 0.0005));
     }
-} @test
+} @Test
 
 skinning_follows_the_animated_pose :: (t: *Test) {
     game := ik_game();
@@ -382,7 +382,7 @@ skinning_follows_the_animated_pose :: (t: *Test) {
 
     // Normals rotate with their joint and stay unit length.
     for normals assert(approx_equal(length(it), 1, 0.001));
-} @test
+} @Test
 
 palette_uploads_column_major :: (t: *Test) {
     palette := Mat4.[Mat4.IDENTITY, transform_matrix(.{ position = Vec3.{ 1, 2, 3 }, rotation = quat_axis_angle(Vec3.{ 0, 0, 1 }, 0.5) })];
@@ -396,4 +396,4 @@ palette_uploads_column_major :: (t: *Test) {
     assert(out[16 + 12] == 1 && out[16 + 13] == 2 && out[16 + 14] == 3 && out[16 + 15] == 1);
     // Column-major: the first column is the rotated x axis.
     assert(approx_equal(out[16], dcos(0.5), 0.001) && approx_equal(out[17], dsin(0.5), 0.001));
-} @test
+} @Test

@@ -25,9 +25,9 @@ previous_code_point_agrees_with_decoding_malformed_text :: () {
             expect(at == it, tprint("text % stepped back to % but the character starts at %", it_index, at, it));
         }
     }
-} @test
+} @Test
 
 previous_word_stops_before_a_stray_byte :: () {
     expect_equal(previous_word("ab \x80", 4), 3);
     expect_equal(next_word("ab \x80", 2), 4);
-} @test
+} @Test

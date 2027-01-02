@@ -42,4 +42,4 @@ ownership :: (t: *Test) {
 
         expect(tally.outstanding == 0);
     }
-} @test
+} @Test

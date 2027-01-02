@@ -90,7 +90,7 @@ In the new folder `jacket run` builds the program and starts it:
 
 ![Output of jacket run: Hello from hello!](docs/assets/readme/run.svg)
 
-A test is a procedure marked `@test` in a file under `tests/`, which `jacket test` finds and runs:
+A test is a procedure marked `@Test` in a file under `tests/`, which `jacket test` finds and runs:
 
 ```jai
 // hello/tests/greeting.jai
@@ -100,7 +100,7 @@ A test is a procedure marked `@test` in a file under `tests/`, which `jacket tes
 greets_by_name :: () {
     greeting := tprint("Hello from %!", "hello");
     expect_equal(greeting, "Hello from hello!");
-} @test
+} @Test
 ```
 
 ![Output of jacket test: 1 test run, 1 passed](docs/assets/readme/test.svg)

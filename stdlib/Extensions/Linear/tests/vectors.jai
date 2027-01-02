@@ -72,7 +72,7 @@ numeric_basics :: () {
     numeric_basics(DVec3);
     numeric_basics(IVec3);
     numeric_basics(UVec3);
-} @test
+} @Test
 
 float_basics :: ($V: Type) {
     T :: V.T;
@@ -139,7 +139,7 @@ float_basics :: () {
     float_basics(Vec3);
     float_basics(Vec3A);
     float_basics(DVec3);
-} @test
+} @Test
 
 two_dimensional_angles :: () {
     expect(perp(Vec2.X) == Vec2.Y && perp_dot(Vec2.X, Vec2.Y) == 1, "perp");
@@ -147,7 +147,7 @@ two_dimensional_angles :: () {
     expect(approx_equal(rotate(Vec2.{ 1, 1 }, PI / 2), Vec2.{ -1, 1 }, VEC_EPS), "rotate");
     expect(approx_equal(signed_angle(Vec2.X, Vec2.Y), PI / 2, VEC_EPS) && approx_equal(signed_angle(Vec2.Y, Vec2.X), -PI / 2, VEC_EPS), "signed_angle");
     expect(approx_equal(angle_between(Vec2.{ 1, 0 }, Vec2.{ 1, 1 }), PI / 4, VEC_EPS), "angle_between");
-} @test
+} @Test
 
 masks :: () {
     expect(!any(BVec3.{ false, false, false }) && any(BVec3.{ true, false, false }) && any(BVec3.{ false, false, true }), "any");
@@ -159,7 +159,7 @@ masks :: () {
 
     expect(select(BVec4.{ true, false, true, false }, a, b) == Vec4.{ 1, 3, 3, 1 }, "select");
     expect(less_eq(a, b) == BVec4.{ true, true, false, false } && greater(a, b) == BVec4.{ false, false, true, true }, "comparisons");
-} @test
+} @Test
 
 constants_and_layout :: () {
     expect(Vec3.ZERO == .{ 0, 0, 0 } && Vec3.ONE == .{ 1, 1, 1 } && Vec3.NEG_ONE == .{ -1, -1, -1 }, "zero one");
@@ -175,7 +175,7 @@ constants_and_layout :: () {
     a: Vec3A;
     a = convert(Vec3A, Vec3.{ 1, 2, 3 });
     expect(convert(Vec3, a) == Vec3.{ 1, 2, 3 }, "Vec3A round trip");
-} @test
+} @Test
 
 conversions_and_swizzles :: () {
     expect(convert(IVec3, Vec3.{ 1.9, -1.9, 0.5 }) == IVec3.{ 1, -1, 0 }, "float to int");
@@ -190,12 +190,12 @@ conversions_and_swizzles :: () {
     expect(swizzle(Vec2.{ 5, 6 }, "yxyx") == Vec4.{ 6, 5, 6, 5 }, "longer");
     expect(swizzle(v, "rgb") == Vec3.{ 1, 2, 3 } && swizzle(v, "abgr") == Vec4.{ 4, 3, 2, 1 }, "colour letters");
     expect(swizzle(IVec3.{ 7, 8, 9 }, "zx") == IVec2.{ 9, 7 }, "integers");
-} @test
+} @Test
 
 printing :: () {
     expect(tprint("%", Vec3.{ 1, 2, 3 }) == "{1, 2, 3}", tprint("Vec3 prints as %", Vec3.{ 1, 2, 3 }));
     expect(tprint("%", IVec2.{ -1, 4 }) == "{-1, 4}", "IVec2");
-} @test
+} @Test
 
 angles_of_very_long_and_very_short_vectors :: () {
     for scale: float32.[1.0e-30, 1.0e-23, 1, 1.0e10, 1.0e30] {
@@ -212,7 +212,7 @@ angles_of_very_long_and_very_short_vectors :: () {
 
     expect(approx_equal(angle_between(DVec3.X * 1.0e200, DVec3.Y * 1.0e-200), cast(float64) PI / 2, 1.0e-6), "float64");
     expect(signed_angle(Vec2.ZERO, Vec2.X) == 0, "a zero vector");
-} @test
+} @Test
 
 turning_short_and_float64_vectors_keeps_to_their_plane :: () {
     for scale: float32.[1.0e-30, 1.0e-4, 1, 1.0e10] {
@@ -226,4 +226,4 @@ turning_short_and_float64_vectors_keeps_to_their_plane :: () {
     turned := rotate_towards(a, b, 1);
 
     expect(approx_equal(turned, b, 1.0e-12), tprint("float64: %", turned));
-} @test
+} @Test

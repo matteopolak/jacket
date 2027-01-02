@@ -22,23 +22,23 @@ subtests_pass :: (t: *Test) {
             expect_equal(c.input.count, c.length);
         }, *it);
     }
-} @test
+} @Test
 
 a_failed_subtest_fails_its_test :: (t: *Test) {
     passed := run(t, "inner", (t: *Test) {
         expect(false, "inner_failed");
     });
     expect(!passed);
-} @test @should_fail(inner_failed)
+} @Test @ShouldFail(inner_failed)
 
 skipping :: (t: *Test) {
     skip(t, "not here");
     expect(false, "went on after skip");
-} @test
+} @Test
 
 failing_by_hand :: (t: *Test) {
     fail(t, "by_hand");
-} @test @should_fail(by_hand)
+} @Test @ShouldFail(by_hand)
 
 cleanups_run_last_first :: (t: *Test) {
     order: [..] int;
@@ -54,7 +54,7 @@ cleanups_run_last_first :: (t: *Test) {
         expect_equal(order.count, 0);
     }, *order);
     expect_equal(order, int.[2, 1]);
-} @test
+} @Test
 
 each_test_gets_a_temporary_directory :: (t: *Test) {
     dir := temp_dir(t);
@@ -67,11 +67,11 @@ each_test_gets_a_temporary_directory :: (t: *Test) {
 
     expect(ok);
     expect_equal(text, "hello");
-} @test
+} @Test
 
 logging :: (t: *Test) {
     log(t, "value is %", 42);
-} @test
+} @Test
 
 // The inner list's records are the runner's own: they are not leaks of the test that runs it.
 a_test_runs_a_list_of_its_own :: (t: *Test) {
@@ -91,4 +91,4 @@ a_test_runs_a_list_of_its_own :: (t: *Test) {
     expect(run(t, "after", (t: *Test) {
         expect(true);
     }));
-} @test
+} @Test

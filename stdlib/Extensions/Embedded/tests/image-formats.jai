@@ -113,7 +113,7 @@
         hex := Images.intel_hex(segments, 0,, temp);
 
         expect(contains(hex, ":10010000214601360121470136007EFE09D2190140\n"));
-    } @test
+    } @Test
 
     intel_hex_splits_long_segments_into_sixteen_byte_records :: (t: *Test) {
         data: [40] u8;
@@ -127,7 +127,7 @@
         // Checksums computed independently in Python.
         expect(starts_with(hex, ":020000040000FA\n:10000000303132333435363738393A3B3C3D3E3F78\n:10001000404142434445464748494A4B4C4D4E4F68\n:0800200050515253545556573C\n"));
         expect(records_sum_to_zero(hex));
-    } @test
+    } @Test
 
     intel_hex_starts_a_new_extended_address_at_each_64_kib_window :: (t: *Test) {
         data: [16] u8;
@@ -139,7 +139,7 @@
         hex := Images.intel_hex(segments, 0,, temp);
 
         expect_equal(hex, ":020000040000FA\n:08FFF8000102030405060708DD\n:020000040001F9\n:08000000090A0B0C0D0E0F1094\n:0400000500000000F7\n:00000001FF\n");
-    } @test
+    } @Test
 
     intel_hex_extended_address_of_the_top_window :: (t: *Test) {
         data: [1] u8 = .[0xAA];
@@ -150,13 +150,13 @@
 
         expect(starts_with(hex, ":02000004FFFFFC\n:01000000AA55\n"));
         expect(contains(hex, ":04000005DEADBEEFBF\n:00000001FF\n"));
-    } @test
+    } @Test
 
     intel_hex_of_nothing_is_the_start_and_end_records :: (t: *Test) {
         none: [] Images.Segment;
 
         expect_equal(Images.intel_hex(none, 0x1234,, temp), ":0400000500001234B1\n:00000001FF\n");
-    } @test
+    } @Test
 
     intel_hex_round_trips_through_a_reader :: (t: *Test) {
         data: [100] u8;
@@ -171,7 +171,7 @@
         expect(records_sum_to_zero(hex));
         expect_equal(back.count, 100);
         for 0..99 if back[it] != data[it] expect(false, tprint("byte % differs", it));
-    } @test
+    } @Test
 
     uf2_spreads_a_segment_over_blocks :: (t: *Test) {
         // Constants and layout from the UF2 specification (github.com/microsoft/uf2): magic words
@@ -207,7 +207,7 @@
         // The last block is padded with zeros after its 88 bytes, up to the end magic.
         expect_equal(image[1024 + 32 + 88], 0);
         expect_equal(image[1024 + 507], 0);
-    } @test
+    } @Test
 
     uf2_numbers_blocks_across_segments :: (t: *Test) {
         a: [300] u8;
@@ -231,13 +231,13 @@
         expect_equal(image[512 + 32 + 43], 1);
         expect_equal(image[512 + 32 + 44], 0);
         expect_equal(image[1024 + 32 + 9], 2);
-    } @test
+    } @Test
 
     uf2_of_nothing_is_empty :: (t: *Test) {
         none: [] Images.Segment;
 
         expect_equal(Images.uf2_image(none, 0xe48bff56,, temp).count, 0);
-    } @test
+    } @Test
 
     elf32_segments_use_the_physical_address :: (t: *Test) {
         data: [4] u8 = .[1, 2, 3, 4];
@@ -249,7 +249,7 @@
         expect_equal(segments[0].bytes.count, 4);
         expect_equal(segments[0].bytes[3], 4);
         expect_equal(entry, 0x0800_0101);
-    } @test
+    } @Test
 
     elf_segments_skip_headers_that_are_not_loadable :: (t: *Test) {
         data: [4] u8 = .[1, 2, 3, 4];
@@ -257,7 +257,7 @@
 
         expect_equal(reason, "");
         expect_equal(segments.count, 0);
-    } @test
+    } @Test
 
     elf_segments_refuse_malformed_files :: (t: *Test) {
         data: [4] u8 = .[1, 2, 3, 4];
@@ -287,7 +287,7 @@
         _, _, reason = Images.elf_segments(cut_segment,, temp);
         expect(contains(reason, "past the end"));
 
-    } @test
+    } @Test
 
     binary_image_orders_segments_by_address :: (t: *Test) {
         low: [2] u8 = .[0x11, 0x22];
@@ -304,13 +304,13 @@
         expect_equal(image[2], 0);
         expect_equal(image[0x0f], 0);
         expect_equal(image[0x10], 0x33);
-    } @test
+    } @Test
 
     binary_image_of_nothing_is_empty :: (t: *Test) {
         none: [] Images.Segment;
 
         expect_equal(Images.binary_image(none,, temp).count, 0);
-    } @test
+    } @Test
 
     linker_script_puts_everything_in_ram_without_flash :: (t: *Test) {
         script := Images.linker_script(.{ ram = .{ 0x100, 0x200 } },, temp);
@@ -323,7 +323,7 @@
         expect(contains(script, "ORIGIN = 0x100"));
         expect(contains(script, "__heap_end = __stack_top - 0x2000;"));
         expect_equal(count_of(script, "FLASH"), 0);
-    } @test
+    } @Test
 
     linker_script_with_flash_keeps_code_and_constants_there :: (t: *Test) {
         script := Images.linker_script(.{ flash = .{ 0x0, 0x8000 }, ram = .{ 0x800100, 0x800 }, stack_size = 0x100 },, temp);
@@ -335,7 +335,7 @@
         expect(contains(script, "__heap_end = __stack_top - 0x100;"));
         expect(contains(script, "  .bss (NOLOAD) : { __bss_start = .; *(.bss .bss.* COMMON) __bss_end = .; } > RAM\n"));
         expect(contains(script, "/DISCARD/"));
-    } @test
+    } @Test
 
     linker_script_can_put_constants_in_ram_with_the_data :: (t: *Test) {
         // AVR: the flash is another address space, so constants are copied to RAM at startup.
@@ -349,7 +349,7 @@
 
         expect(contains(without_flash, ".data : { __data_start = .; *(.rodata .rodata.*) *(.data .data.*) __data_end = .; } > RAM\n"));
         expect(!contains(without_flash, "  .rodata :"));
-    } @test
+    } @Test
 
     linker_script_names_the_symbols_the_runtime_reads :: (t: *Test) {
         script := Images.linker_script(.{ ram = .{ 0x100, 0x200 } },, temp);
@@ -357,7 +357,7 @@
         for string.["__data_start", "__data_end", "__data_load", "__bss_start", "__bss_end", "__heap_start", "__heap_end", "__stack_top"] {
             expect(contains(script, tprint("% =", it)), tprint("% is defined", it));
         }
-    } @test
+    } @Test
 
     append_hex_writes_upper_case_digits_with_leading_zeros :: (t: *Test) {
         builder: String_Builder;
@@ -369,7 +369,7 @@
         Images.append_hex(*builder, 0xabc, 0); // no digits, nothing written
 
         expect_equal(builder_to_string(*builder,, temp), "BEEF000AFFDEADBEEFCAFEF00D");
-    } @test
+    } @Test
 
     put_le_writes_four_bytes_little_endian_and_nothing_else :: (t: *Test) {
         bytes: [8] u8;
@@ -388,5 +388,5 @@
         expect_equal(read_u32(bytes, 4), 0xffffffff);
         Images.put_le(bytes, 4, 0);
         expect_equal(read_u32(bytes, 4), 0);
-    } @test
+    } @Test
 }

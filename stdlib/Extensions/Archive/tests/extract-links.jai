@@ -66,7 +66,7 @@
         defer free(text);
 
         expect(!Links_Fs.failed(read_failure) && text == "hichanged");
-    } @test
+    } @Test
 
     symlinks_inside_the_folder :: (t: *Test) {
         if !links_can_be_made(t) skip(t, "this user may not create symlinks");
@@ -97,7 +97,7 @@
 
             expect(!Links_Fs.failed(read_failure) && text == "hi", path);
         }
-    } @test
+    } @Test
 
     links_that_escape_write_nothing :: (t: *Test) {
         cases := Archive_Item.[
@@ -128,7 +128,7 @@
             expect(error.kind == .PATH, tprint("case % (%)", it_index, it.link));
             expect(links_dest_is_empty(dest), tprint("case % wrote something", it_index));
         }
-    } @test
+    } @Test
 
     links_refused :: (t: *Test, items: [] Archive_Item, label: string) {
         dest := tprint("%/%", temp_dir(t), label);
@@ -161,14 +161,14 @@
         defer free(bytes.data);
         defer free(*archive);
         expect(extract(*archive, temp_dir(t)).kind == .NONE);
-    } @test
+    } @Test
 
     links_are_never_parents_and_hard_links_need_files :: (t: *Test) {
         links_refused(t, .[.{ name = "ln", kind = .SYMLINK, link = "." }, .{ name = "ln/file", data = cast([] u8) "x" }], "below-a-link");
         links_refused(t, .[.{ name = "d/", kind = .DIRECTORY }, .{ name = "ln", kind = .HARDLINK, link = "d" }], "hard-link-to-a-folder");
         links_refused(t, .[.{ name = "s", kind = .SYMLINK, link = "." }, .{ name = "h", kind = .HARDLINK, link = "s" }], "hard-link-to-a-link");
         links_refused(t, .[.{ name = "h", kind = .HARDLINK, link = "f" }, .{ name = "f", data = cast([] u8) "x" }], "hard-link-before-its-file");
-    } @test
+    } @Test
 
     links_in_the_way_are_not_followed :: (t: *Test) {
         outside := tprint("%/outside", temp_dir(t));
@@ -187,7 +187,7 @@
 
         expect(error.kind == .IO);
         expect(links_dest_is_empty(outside));
-    } @test
+    } @Test
 
     // `levels` folders called "a", each ending in `/`.
     links_folders :: (levels: int) -> string {
@@ -211,7 +211,7 @@
         }
 
         expect(deep < shallow * 48, tprint("% s, and % s for sixteen times the depth", shallow, deep));
-    } @test
+    } @Test
 
     // The time `extract` takes to refuse files and links in `levels` folders for the last link, which leaves.
     seconds_to_refuse :: (t: *Test, levels: int) -> float64 {
@@ -282,7 +282,7 @@
                 expect(links_dest_is_empty(dest));
             }
         }
-    } @test
+    } @Test
 
     links_modes_and_stripped_folders :: (t: *Test) {
         dest := temp_dir(t);
@@ -312,7 +312,7 @@
         defer free(text);
 
         expect(!Links_Fs.failed(hard_failure) && text == "lib");
-    } @test
+    } @Test
 
     dot_folder_entries_are_the_destination :: (t: *Test) {
         // What `tar -cf x.tar -C folder .` writes.
@@ -333,7 +333,7 @@
         expect(!Links_Fs.failed(read_failure) && text == "hi");
         links_refused(t, .[.{ name = ".", data = cast([] u8) "x" }], "file-named-as-the-destination");
         links_refused(t, .[.{ name = ".", kind = .SYMLINK, link = "a" }], "link-named-as-the-destination");
-    } @test
+    } @Test
 
     // A ZIP made on Unix holds a link's target as the entry's data, and marks the link by its mode.
     zip_links :: (items: [] Archive_Item) -> Archive, [] u8 {
@@ -395,7 +395,7 @@
 
             expect(!Links_Fs.failed(read_failure) && text == "hi", path);
         }
-    } @test
+    } @Test
 
     // As `tar --strip-components` does: a hard link's target names an entry and is stripped, a symlink's is text in the
     // link and is not.
@@ -421,7 +421,7 @@
 
             expect(!Links_Fs.failed(failure) && text == expected[1], tprint("%: %", expected[0], text));
         }
-    } @test
+    } @Test
 
     links_in_a_stripped_package :: (t: *Test) {
         if !links_can_be_made(t) skip(t, "this user may not create symlinks");
@@ -442,5 +442,5 @@
         defer free(text);
 
         expect(!Links_Fs.failed(read_failure) && text == "lib");
-    } @test
+    } @Test
 }

@@ -23,7 +23,7 @@
 
             expect(colours >= 50);
         }
-    } @test
+    } @Test
 
     the_type_scale_steps_up_from_caption_to_title :: () {
         for mode: Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST] {
@@ -37,7 +37,7 @@
 
         expect_equal(scaled.caption_size, 2 * default_theme().caption_size);
         expect_equal(scaled.title_size, 2 * default_theme().title_size);
-    } @test
+    } @Test
 
     emphasis_roles_derive_from_the_text_and_accent :: () {
         t := default_theme(.MIDNIGHT);
@@ -50,7 +50,7 @@
         light := default_theme(.LIGHT);
 
         expect(luminance(light.text_strong) < luminance(light.text));
-    } @test
+    } @Test
 
     the_jacket_accent_is_restrained :: () {
         for mode: Theme_Mode.[.DARK, .LIGHT] {
@@ -68,7 +68,7 @@
             expect(t.accent.a > 0 && t.selection.a < 0.5, tprint("%", mode));
             expect_equal(t.selection.b, t.accent.b);
         }
-    } @test
+    } @Test
 
     unset_roles_follow_the_colours_they_derive_from :: () {
         t := default_theme(.DARK);
@@ -86,7 +86,7 @@
         light := default_theme(.LIGHT);
 
         expect(light.syntax_comment != t.syntax_comment);
-    } @test
+    } @Test
 
     code_roles_read_from_the_theme :: () {
         t := default_theme();
@@ -96,7 +96,7 @@
         expect_equal(syntax_color(*t, .KEYWORD), rgb(1, 2, 3));
         expect_equal(syntax_color(*t, .FORMAT_SPECIFIER), rgb(4, 5, 6));
         expect_equal(syntax_color(*t, .NUMBER), t.syntax_number);
-    } @test
+    } @Test
 
     semantic_tokens_map_to_roles :: () {
         types := string.["keyword", "string", "number", "variable", "function", "type", "property", "parameter", "macro", "operator", "namespace", "typeParameter", "enumMember", "decorator", "formatSpecifier"];
@@ -127,7 +127,7 @@
 
         _, known = syntax_role("lifetime");
         expect(!known);
-    } @test
+    } @Test
 
     roles_survive_json_and_scaling :: () {
         t := default_theme();
@@ -152,7 +152,7 @@
 
         expect_equal(bigger.panel_radius, 2 * t.panel_radius);
         expect_equal(bigger.panel_gap, 2 * t.panel_gap);
-    } @test
+    } @Test
 
     terminal_cells_use_the_ansi_roles :: () {
         session: Session;
@@ -191,7 +191,7 @@
         expect_equal(panel, 0);
         expect(blue == 1);
         expect(red >= 1);
-    } @test
+    } @Test
 
     text_editors_sit_on_the_editor_surface :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -217,7 +217,7 @@
         for ui.draw.cmds if it.kind == .RECT && it.color == t.editor_surface found = true;
 
         expect(found);
-    } @test
+    } @Test
 
     surfaces_follow_the_window_the_editor_shares :: () {
         t := default_theme();
@@ -235,7 +235,7 @@
             expect_equal(theme.editor_surface, theme.background);
             expect(theme.panel == theme.sidebar && theme.sidebar != theme.background);
         }
-    } @test
+    } @Test
 
     luminance_of :: (c: Color) -> float {
         return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;

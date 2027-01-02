@@ -19,7 +19,7 @@ round_trips_a_record :: () {
     expect_equal(record.key, "key");
     expect_equal(record.value, "value");
     expect_equal(record.size, bytes.count);
-} @test
+} @Test
 
 a_delete_record_has_no_value :: () {
     bytes := encode_record(.DELETE, "key", "");
@@ -31,7 +31,7 @@ a_delete_record_has_no_value :: () {
     expect_equal(status, Decode_Status.OK);
     expect_equal(record.kind, Record_Kind.DELETE);
     expect_equal(record.value, "");
-} @test
+} @Test
 
 decodes_from_an_offset :: () {
     first := encode_record(.PUT, "a", "1");
@@ -46,7 +46,7 @@ decodes_from_an_offset :: () {
     expect_equal(status, Decode_Status.OK);
     expect_equal(record.key, "b");
     expect_equal(record.value, "22");
-} @test
+} @Test
 
 // Every single-bit change to a record is caught: either the checksum no longer matches, or the
 // header no longer describes a record of ours.
@@ -67,7 +67,7 @@ any_flipped_bit_is_detected :: () {
             expect(status != .OK, tprint("bit % of byte %", bit, byte));
         }
     }
-} @test
+} @Test
 
 every_prefix_of_a_record_is_torn :: () {
     bytes := encode_record(.PUT, "key", "value");
@@ -79,7 +79,7 @@ every_prefix_of_a_record_is_torn :: () {
 
         expect_equal(status, Decode_Status.TORN);
     }
-} @test
+} @Test
 
 integers_are_little_endian :: () {
     bytes := encode_record(.PUT, "k", "vvv");
@@ -90,10 +90,10 @@ integers_are_little_endian :: () {
     expect_equal(bytes[5], 1);
     expect_equal(bytes[6], 0);
     expect_equal(bytes[9], 3);
-} @test
+} @Test
 
 the_checksum_is_the_start_of_the_md5_digest :: () {
     // md5("abc") = 900150983cd24fb0d6963f7d28e17f72
     expect_equal(checksum("abc"), 0x90015098);
     expect_equal(checksum(""), 0xd41d8cd9);
-} @test
+} @Test

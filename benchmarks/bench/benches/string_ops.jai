@@ -137,7 +137,7 @@ string_ops_round :: (b: *Bench) {
         free(replaced);
         array_free(lines);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // Byte, any-of and substring search from both ends and compare over a long text, 40 shifted
 // starts per iteration.
@@ -168,7 +168,7 @@ string_scan_long :: (b: *Bench) {
 
         black_box(checksum);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // Short strings, where the vector searches must not cost more than the loop.
 string_scan_short :: (b: *Bench) {
@@ -185,7 +185,7 @@ string_scan_short :: (b: *Bench) {
     }
 
     black_box(checksum);
-} @bench
+} @Bench
 
 // Path helpers: file names, directories and extensions of five paths in turn.
 path_helpers :: (b: *Bench) {
@@ -209,4 +209,4 @@ path_helpers :: (b: *Bench) {
     }
 
     black_box(checksum);
-} @bench
+} @Bench

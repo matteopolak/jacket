@@ -30,19 +30,19 @@ physics_bullet_does_not_tunnel_with_ccd :: (t: *Test) {
     x, sweeps := shoot_at_wall(true, 0);
     expect(x < 5.0, tprint("ball ended at x = %", x));
     expect(sweeps > 0);
-} @test
+} @Test
 
 physics_bullet_tunnels_without_ccd :: (t: *Test) {
     // The same shot with continuous collision off passes through, so the test above means something.
     x, sweeps := shoot_at_wall(false, 0);
     expect(x > 5.2, tprint("ball ended at x = %", x));
     expect_equal(sweeps, 0);
-} @test
+} @Test
 
 physics_bullet_bounces_off_the_wall_with_ccd :: (t: *Test) {
     x, _ := shoot_at_wall(true, 1);
     expect(x < 5.0, tprint("ball ended at x = %", x));
-} @test
+} @Test
 
 physics_global_ccd_switch_turns_sweeps_off :: (t: *Test) {
     world := create_world(.{ gravity = .{ 0, 0, 0 }, ccd_enabled = false });
@@ -54,7 +54,7 @@ physics_global_ccd_switch_turns_sweeps_off :: (t: *Test) {
     for 1..30 step(world, 1.0 / 60);
 
     expect(get_position(world, ball).x > 5.2);
-} @test
+} @Test
 
 physics_fast_box_does_not_tunnel_through_a_floor :: (t: *Test) {
     world := create_world();
@@ -67,4 +67,4 @@ physics_fast_box_does_not_tunnel_through_a_floor :: (t: *Test) {
     for 1..60 step(world, 1.0 / 60);
 
     expect(get_position(world, box).y > -0.05, tprint("box fell to y = %", get_position(world, box).y));
-} @test
+} @Test

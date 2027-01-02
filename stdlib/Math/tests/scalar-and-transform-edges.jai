@@ -24,7 +24,7 @@ frac_and_fmod_cycling_stay_below_their_end :: () {
     expect(M.fmod_cycling(cast(float64) -1.0e-20, 3.0) > 2.9999);
     expect(M.fmod_cycling(cast(float64) -1, 3.0) == 2);
     expect(M.fmod_cycling(cast(float64) 1, -3.0) == -2);
-} @test
+} @Test
 
 frexp_and_ldexp_are_inverses_across_the_range :: () {
     values := float64.[1, -1, 0.1, 3.5, 1.0e300, -1.0e-300, 4.9e-324, 2.2250738585072014e-308, 1.7976931348623157e308];
@@ -38,7 +38,7 @@ frexp_and_ldexp_are_inverses_across_the_range :: () {
     fraction, power := M.frexp(cast(float64) 4.9e-324);
 
     expect(fraction == 0.5 && power == -1073);
-} @test
+} @Test
 
 frexp_and_ldexp_pass_special_values_through :: () {
     zero, zero_power := M.frexp(cast(float64) 0);
@@ -53,7 +53,7 @@ frexp_and_ldexp_pass_special_values_through :: () {
     expect(M.ldexp(cast(float64) 1, 0) == 1);
     expect(M.ldexp(cast(float64) 1, -1074) == 4.9e-324);
     expect(M.ldexp(cast(float64) 1, 1023) == 8.98846567431158e307);
-} @test
+} @Test
 
 // The wanted values come from exact rational arithmetic rounded once.
 ldexp_rounds_a_subnormal_result_once :: () {
@@ -73,14 +73,14 @@ ldexp_rounds_a_subnormal_result_once :: () {
     // Far past both ends, in several steps.
     expect(M.ldexp(cast(float64) 1.0e308, -2100) == 0);
     expect(M.ldexp(cast(float64) 4.9e-324, 2097) == M.ldexp(cast(float64) 1, 1023));
-} @test
+} @Test
 
 signbit_sees_negative_zero_and_nan_sign :: () {
     expect(M.signbit(cast(float64) 0.0) == 0);
     expect(M.signbit(cast(float64) -0.0) == 1);
     expect(M.signbit(-M.FLOAT64_INFINITY) == 1);
     expect(M.signbit(M.FLOAT64_INFINITY) == 0);
-} @test
+} @Test
 
 nan_and_infinity_classification :: () {
     nan_float: float32 = M.FLOAT32_NAN;
@@ -97,7 +97,7 @@ nan_and_infinity_classification :: () {
     expect(!isnan && isinf);
     isnan, isinf = M.is_nan_is_inf(cast(float64) 5.0e-324);
     expect(!isnan && !isinf);
-} @test
+} @Test
 
 tan_and_cot_are_reciprocal_away_from_the_poles :: () {
     for angle: float64.[0.3, 1.0, -0.7, 2.5] {
@@ -108,7 +108,7 @@ tan_and_cot_are_reciprocal_away_from_the_poles :: () {
     expect(M.abs(M.tan(M.PI64 / 2)) > 1.0e10);
     expect(M.abs(M.cot(cast(float64) 0)) > 1.0e10 || M.isinf(M.cot(cast(float64) 0)));
     expect(M.isnan(M.tan(M.FLOAT64_INFINITY)));
-} @test
+} @Test
 
 clamping_in_place :: () {
     x := -5;
@@ -133,7 +133,7 @@ clamping_in_place :: () {
 
     M.Clamp(*nan, 0, 1);
     expect(M.isnan(nan));
-} @test
+} @Test
 
 cross_product_follows_the_right_hand_rule :: () {
     x := M.xyz(1, 0, 0);
@@ -152,7 +152,7 @@ cross_product_follows_the_right_hand_rule :: () {
 
     expect(M.dot(c, a) == 0 && M.dot(c, b) == 0);
     expect(M.cross_product(a, a * 2) == M.xyz(0, 0, 0));
-} @test
+} @Test
 
 distances_and_squared_lengths :: () {
     expect(M.distance(M.xy(1, 1), M.xy(4, 5)) == 5);
@@ -162,7 +162,7 @@ distances_and_squared_lengths :: () {
     expect(M.length_squared(M.xyz(-1, -2, -2)) == 9);
     expect(M.length_squared(M.xyzw(1, 1, 1, 1)) == 4);
     expect(M.length_squared(M.xyz(0, 0, 0)) == 0);
-} @test
+} @Test
 
 wide_lengths_survive_values_that_overflow_float :: () {
     big := M.xyz(cast(float) 1.5e38, cast(float) 2.0e38, 0);
@@ -172,14 +172,14 @@ wide_lengths_survive_values_that_overflow_float :: () {
 
     expect(M.abs(unit.x - 0.6) < 0.00001 && M.abs(unit.y - 0.8) < 0.00001);
     expect(M.unit_vector_wide(M.xyz(0, 0, 0)) == M.xyz(0, 0, 0));
-} @test
+} @Test
 
 make_vectors_from_parts :: () {
     expect(M.make_vector2(2) == M.xy(2, 2));
     expect(M.make_vector3(M.xy(1, 2), 3) == M.xyz(1, 2, 3));
     expect(M.make_vector3(float.[4, 5, 6]) == M.xyz(4, 5, 6));
     expect(M.make_vector4(M.xyz(1, 2, 3), 4) == M.xyzw(1, 2, 3, 4));
-} @test
+} @Test
 
 quaternion_rotation_roundtrips_through_a_matrix :: () {
     axis := M.unit_vector(M.xyz(1, 2, -0.5));
@@ -206,7 +206,7 @@ quaternion_rotation_roundtrips_through_a_matrix :: () {
     m4 := M.rotation_matrix(M.Matrix4, q);
 
     expect(M.abs(M.determinant(m4) - 1) < 0.0001);
-} @test
+} @Test
 
 axis_and_angle_of_the_identity_and_of_a_flipped_quaternion :: () {
     x, y, z, angle := M.get_axis_and_angle(M.Quaternion.{});
@@ -221,7 +221,7 @@ axis_and_angle_of_the_identity_and_of_a_flipped_quaternion :: () {
     x, y, z, angle = M.get_axis_and_angle(negated);
     expect(M.abs(angle - (2 * M.PI64 - 0.5)) < 0.0001);
     expect(M.abs(z + 1) < 0.0001);
-} @test
+} @Test
 
 slerp_takes_the_short_way_and_hits_both_ends :: () {
     a: M.Quaternion;
@@ -254,7 +254,7 @@ slerp_takes_the_short_way_and_hits_both_ends :: () {
     _, _, _, doubled := M.get_axis_and_angle(beyond);
 
     expect(M.abs(doubled - 2.0) < 0.001 || M.abs(doubled - (2 * M.PI64 - 2.0)) < 0.001 || M.abs(doubled - 4.0) < 0.001);
-} @test
+} @Test
 
 nlerp_endpoints_and_unit_length :: () {
     a: M.Quaternion;
@@ -264,7 +264,7 @@ nlerp_endpoints_and_unit_length :: () {
     expect(M.nlerp(a, b, 0) == a);
     expect(M.abs(M.dot_product(M.nlerp(a, b, 1), b) - 1) < 0.0001);
     expect(M.abs(M.length(M.nlerp(a, b, 0.25)) - 1) < 0.0001);
-} @test
+} @Test
 
 determinant_and_inverse_of_known_matrices :: () {
     expect(M.determinant(M.Matrix4_Identity) == 1);
@@ -296,7 +296,7 @@ determinant_and_inverse_of_known_matrices :: () {
         wanted: float = ifx it % 5 == 0 then 1 else 0;
         expect(M.abs(product.floats[it] - wanted) < 0.0001);
     }
-} @test
+} @Test
 
 transposing_twice_restores_a_matrix :: () {
     m := M.Matrix3.{ 1, 2, 3, 4, 5, 6, 7, 8, 9 };
@@ -319,7 +319,7 @@ transposing_twice_restores_a_matrix :: () {
     expect(in_place == t);
     expect(M.identity_of(M.Matrix3) == M.Matrix3_Identity);
     expect(M.identity_of(M.Matrix4) == M.Matrix4_Identity);
-} @test
+} @Test
 
 view_and_projection_matrices_map_known_points :: () {
     view := M.make_look_at_matrix(M.xyz(3, 2, 1), M.xyz(3, 2, -4), M.xyz(0, 1, 0), x_is_forward = false);
@@ -341,7 +341,7 @@ view_and_projection_matrices_map_known_points :: () {
 
     expect(M.abs(near.x + 1) < 0.0001 && M.abs(near.y + 1) < 0.0001 && M.abs(near.z) < 0.0001);
     expect(M.abs(far.x - 1) < 0.0001 && M.abs(far.y - 1) < 0.0001 && M.abs(far.z - 1) < 0.0001);
-} @test
+} @Test
 
 polar_decomposition_of_a_singular_matrix_stays_orthogonal :: () {
     singular := M.Matrix3.{ 1, 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -363,7 +363,7 @@ polar_decomposition_of_a_singular_matrix_stays_orthogonal :: () {
 
     q, s, det = M.polar_decomp(mirror);
     expect(M.abs(det + 1) < 0.0001);
-} @test
+} @Test
 
 polar_decomposition_is_orthogonal_for_flat_and_nearly_flat_matrices :: () {
     check :: (name: string, m: M.Matrix3) {
@@ -399,7 +399,7 @@ polar_decomposition_is_orthogonal_for_flat_and_nearly_flat_matrices :: () {
         stretch._33 = thin;
         check(tprint("thin %", thin), M.rotation_matrix(M.Matrix3, left) * stretch * M.rotation_matrix(M.Matrix3, right));
     }
-} @test
+} @Test
 
 a_tiny_rotation_still_gives_a_unit_axis :: () {
     axis := M.unit_vector(M.xyz(1, 2, 3));
@@ -413,7 +413,7 @@ a_tiny_rotation_still_gives_a_unit_axis :: () {
         expect(M.abs(x * x + y * y + z * z - 1) < 0.000001, tprint("% about %: axis % % %", angle, axis, x, y, z));
         expect(M.abs(theta - angle) <= angle * 0.001, tprint("angle % read back as %", angle, theta));
     }
-} @test
+} @Test
 
 planes_from_points_and_normals :: () {
     plane := M.normalized_plane_from_points(M.xyz(0, 0, 2), M.xyz(1, 0, 2), M.xyz(0, 1, 2));
@@ -431,7 +431,7 @@ planes_from_points_and_normals :: () {
 
     expect(other.d == -2);
     expect(M.plane_dot(M.xyz(9, 1, 9), other) == 0);
-} @test
+} @Test
 
 #scope_file
 

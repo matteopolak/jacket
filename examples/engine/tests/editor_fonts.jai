@@ -116,7 +116,7 @@ editor_fonts_list_the_default_then_project_then_installed_fonts :: () {
     expect(pick_matches(request.items[1], "project"));
 
     for request.items expect(pick_matches(it, ""));
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 editor_fonts_the_inspector_picks_a_family_and_a_face :: (t: *Test) {
     source_folder, family := test_font_folder();
@@ -181,4 +181,4 @@ editor_fonts_the_inspector_picks_a_family_and_a_face :: (t: *Test) {
     undo(rig.ed);
     chrome_settle(*rig);
     expect_equal(get(*rig.game.world, e, Text).font, "");
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)

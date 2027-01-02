@@ -30,28 +30,28 @@ rust_patterns: Native_Patterns;
 
 log_parse__rust :: (b: *Bench) {
     native_log_parse(b, *rust_engine, *rust_patterns);
-} @bench
+} @Bench
 
 log_filter__rust :: (b: *Bench) {
     native_log_filter(b, *rust_engine, *rust_patterns);
-} @bench
+} @Bench
 
 extract_emails__rust :: (b: *Bench) {
     native_find(b, *rust_engine, *rust_patterns, EMAIL);
-} @bench
+} @Bench
 
 extract_urls__rust :: (b: *Bench) {
     native_find(b, *rust_engine, *rust_patterns, URL);
-} @bench
+} @Bench
 
 search_names__rust :: (b: *Bench) {
     native_find(b, *rust_engine, *rust_patterns, NAMES);
-} @bench
+} @Bench
 
 search_ing__rust :: (b: *Bench) {
     native_find(b, *rust_engine, *rust_patterns, ING);
-} @bench
+} @Bench
 
 compile_email__rust :: (b: *Bench) {
     native_compile(b, *rust_engine);
-} @bench
+} @Bench

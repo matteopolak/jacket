@@ -35,7 +35,7 @@ exact_normalization :: () {
     diff := Exact.duration_between(t, plus);
 
     assert(diff.seconds == 1 && diff.nanoseconds == 1);
-} @test
+} @Test
 
 exact_text :: () {
     t, e := Exact.parse(Exact.Timestamp, "1985-04-12t23:20:50.52+02:30");
@@ -77,7 +77,7 @@ exact_text :: () {
     now, ne := Exact.timestamp_now();
 
     assert(ne.kind == .NONE && now.seconds >= 1600000000);
-} @test
+} @Test
 
 exact_extreme_duration :: () {
     for v: Exact.Signed_Duration.[.{ -9223372036854775808, -999999999 }, .{ 9223372036854775807, 999999999 }, .{ 0, -1 }] {
@@ -94,7 +94,7 @@ exact_extreme_duration :: () {
 
         assert(ce.kind == .NONE && Exact.equal(v, copy), text);
     }
-} @test
+} @Test
 
 // Every offset an `Offset` holds, up to 25:59:59 either way, is read back from the text written for it.
 offsets_past_a_day_read_back :: () {
@@ -139,4 +139,4 @@ offsets_past_a_day_read_back :: () {
         _, e := Exact.parse(Exact.Offset, text);
         assert(e.kind != .NONE, text);
     }
-} @test
+} @Test

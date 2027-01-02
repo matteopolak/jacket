@@ -19,4 +19,4 @@ only_committed_composition_marks_a_document_dirty :: () {
     expect_equal(contents(*doc.edit), "saved仮名");
     expect(undo_edit(*doc.edit));
     expect_equal(contents(*doc.edit), "saved");
-} @test
+} @Test

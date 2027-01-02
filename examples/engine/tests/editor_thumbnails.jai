@@ -65,7 +65,7 @@ thumbnails_show_textures_without_a_gpu :: (t: *Test) {
     // A removed asset has no picture.
     remove_asset(*game.assets.textures, handle);
     expect(thumbnail_for(ed, asset_type(Texture), handle.index, handle.generation) == null);
-} @test
+} @Test
 
 thumbnails_render_meshes_and_materials :: (t: *Test) {
     gpu := create_gpu();
@@ -111,4 +111,4 @@ thumbnails_render_meshes_and_materials :: (t: *Test) {
     // The preview scene keeps only its lights between pictures.
     expect_equal(ed.thumbnails.game.assets.meshes.live, 0);
     expect_equal(ed.thumbnails.game.assets.materials.live, 0);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)

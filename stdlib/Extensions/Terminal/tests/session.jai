@@ -56,7 +56,7 @@ pasted_control_characters_are_dropped :: () {
     feed(*session.grid, "\x1b[?2004h");
     paste_text(*session, "x\x1b[201~\ny");
     expect_equal(string.{ session.pending.count, session.pending.data }, "\x1b[200~x[201~\ny\x1b[201~");
-} @test
+} @Test
 
 // Ours: there is no screen below one cell.
 a_size_below_one_cell_is_refused :: () {
@@ -68,7 +68,7 @@ a_size_below_one_cell_is_refused :: () {
     expect(!resize(*session, 10, 0));
     expect(!resize(*session, -1, -1));
     expect(session.grid.cols == 10 && session.grid.rows == 3);
-} @test
+} @Test
 
 // Ours: a view left scrolled back over a cleared scrollback reads the screen.
 a_view_over_a_cleared_scrollback_shows_the_screen :: () {
@@ -83,7 +83,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
     feed(*session.grid, "\x1b[3J");
     expect_equal(visible_cell(*session, 0).code, cast(u32) #char "a");
     expect_equal(visible_cell(*session, 20).code, cast(u32) #char "z");
-} @test
+} @Test
 
 #if OS == .MACOS || OS == .LINUX {
     output_and_resize_reach_the_grid :: () {
@@ -102,7 +102,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         expect(begins_with(output, "pty-ok"), output);
         expect_equal(session.grid.cells[37].attr.fg, palette(1));
         expect(session.child.exited && session.child.status == 0);
-    } @test
+    } @Test
 
     the_child_starts_in_the_directory_it_was_given :: () {
         session: Session;
@@ -115,7 +115,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
 
         defer free(first);
         expect(begins_with(first, "/ "), first);
-    } @test
+    } @Test
 
     input_and_foreground_resize_signal :: () {
         session: Session;
@@ -131,7 +131,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         // The child hears the resize as a signal and prints the size it now sees.
         require(resize(*session, 61, 13));
         expect(wait_for(*session, "13 61"));
-    } @test
+    } @Test
 
     // Ours: replies to a child that asks and never reads are bounded, like the grid's reply queue.
     queries_nobody_reads_do_not_pile_up :: () {
@@ -151,7 +151,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         }
 
         expect(most > 0 && most <= 8192, tprint("% bytes waiting", most));
-    } @test
+    } @Test
 
     // Ours: only the user's input returns a scrolled view to the live screen, not the terminal's replies.
     a_query_reply_leaves_the_view_scrolled_back :: () {
@@ -167,7 +167,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         pump(*session);
         pump(*session);
         expect_equal(session.view_back, 10);
-    } @test
+    } @Test
 
     rejects_bad_sizes_without_starting_a_child :: () {
         session: Session;
@@ -178,7 +178,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         // Closing what never started, twice, is safe.
         close_session(*session);
         close_session(*session);
-    } @test
+    } @Test
 }
 
 #if OS == .WINDOWS {
@@ -192,7 +192,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         expect(screen_has(*session, "pty-ok"));
         expect(session.child.exited);
         expect_equal(session.child.status, 3);
-    } @test
+    } @Test
 
     windows_input_and_resize :: () {
         session: Session;
@@ -206,7 +206,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         send_input(*session, "exit\r\n");
         run_to_the_end(*session);
         expect(session.child.exited);
-    } @test
+    } @Test
 
     windows_close_ends_a_running_child :: () {
         session: Session;
@@ -217,7 +217,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         close_session(*session);
         close_session(*session);
         expect(session.child.windows.process == null);
-    } @test
+    } @Test
 
     windows_rejects_bad_sizes_and_missing_programs :: () {
         session: Session;
@@ -227,7 +227,7 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
 
         expect(!start_session(*session, "C:\\no-such-folder\\no-such-program.exe", "", 40, 9));
         close_session(*session);
-    } @test
+    } @Test
 }
 
 // Ours: function keys and Shift+Tab send what `xterm-256color` says they do.
@@ -242,7 +242,7 @@ function_keys_and_back_tab_send_their_sequences :: () {
     expect(send_key(*session, .F12));
     expect(send_key(*session, .TAB, shift = true));
     expect_equal(string.{ session.pending.count, session.pending.data }, "\x1bOP\x1b[15~\x1b[24~\x1b[Z");
-} @test
+} @Test
 #if OS == .MACOS || OS == .LINUX {
     // Ours: a query answered for the child is not typing, so it leaves a scrolled-back view where it is, and rows
     // that arrive do not move what that view shows.
@@ -260,5 +260,5 @@ function_keys_and_back_tab_send_their_sequences :: () {
         require(wait_for(*session, "last"));
         expect(session.view_back > 1);
         expect_equal(visible_cell(*session, 0).code, shown);
-    } @test
+    } @Test
 }

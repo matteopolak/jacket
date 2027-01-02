@@ -90,7 +90,7 @@
         expect(popup_node(probe.menu).rect.y >= 40);
         // Rows of one menu share its width.
         expect_equal(find_label(*probe.ui, "New").rect.w, find_label(*probe.ui, "Open").rect.w);
-    } @test
+    } @Test
 
     clicking_an_item_runs_it_after_closing_the_menu :: () {
         probe: Menu_Probe;
@@ -107,7 +107,7 @@
         expect(!is_open(probe.menu));
         expect_equal(probe.closes, 1);
         expect(find_label(*probe.ui, "Open") == null);
-    } @test
+    } @Test
 
     disabled_items_and_separators_cannot_be_picked :: () {
         probe: Menu_Probe;
@@ -122,7 +122,7 @@
         expect(is_open(probe.menu));
         hover(*probe.ui, "Locked");
         expect(!highlighted(*probe.ui, "Locked"));
-    } @test
+    } @Test
 
     hovering_highlights_an_item :: () {
         probe: Menu_Probe;
@@ -138,7 +138,7 @@
         hover(*probe.ui, "New");
         expect(highlighted(*probe.ui, "New"));
         expect(!highlighted(*probe.ui, "Open"));
-    } @test
+    } @Test
 
     arrow_keys_move_skipping_disabled_items_and_wrap :: () {
         probe: Menu_Probe;
@@ -173,7 +173,7 @@
         send_key(*probe.ui, .END);
         frame(*probe.ui);
         expect(highlighted(*probe.ui, "Recent"));
-    } @test
+    } @Test
 
     enter_picks_the_highlighted_item :: () {
         probe: Menu_Probe;
@@ -189,7 +189,7 @@
         expect_equal(probe.picked.count, 1);
         expect_equal(probe.picked[0], "open");
         expect(!is_open(probe.menu));
-    } @test
+    } @Test
 
     escape_closes_the_menu_without_picking :: () {
         probe: Menu_Probe;
@@ -203,7 +203,7 @@
         expect(!is_open(probe.menu));
         expect_equal(probe.picked.count, 0);
         expect_equal(probe.closes, 1);
-    } @test
+    } @Test
 
     a_click_outside_closes_the_menu :: () {
         probe: Menu_Probe;
@@ -216,7 +216,7 @@
         frame(*probe.ui);
         expect(!is_open(probe.menu));
         expect_equal(probe.picked.count, 0);
-    } @test
+    } @Test
 
     submenus_open_on_hover_and_close_when_another_item_is_hovered :: () {
         probe: Menu_Probe;
@@ -240,7 +240,7 @@
         frame(*probe.ui);
         expect(find_label(*probe.ui, "Scene A") == null);
         expect(is_open(probe.menu));
-    } @test
+    } @Test
 
     picking_in_a_submenu_closes_everything :: () {
         probe: Menu_Probe;
@@ -262,7 +262,7 @@
         expect_equal(probe.picked[0], "scene b");
         expect(!is_open(probe.menu));
         expect_equal(open_popup_count(*probe.ui), 0);
-    } @test
+    } @Test
 
     right_opens_a_submenu_and_left_and_escape_close_it :: () {
         probe: Menu_Probe;
@@ -301,7 +301,7 @@
         expect_equal(probe.picked.count, 1);
         expect_equal(probe.picked[0], "scene b");
         expect_equal(open_popup_count(*probe.ui), 0);
-    } @test
+    } @Test
 
     context_menus_open_at_the_pointer :: () {
         probe: Menu_Probe;
@@ -328,7 +328,7 @@
         click(*probe.ui, find_label(*probe.ui, "Delete"));
         frame(*probe.ui);
         expect_equal(probe.picked[0], "delete");
-    } @test
+    } @Test
 
     context_menus_near_the_edge_stay_inside_the_window :: () {
         probe: Menu_Probe;
@@ -349,7 +349,7 @@
 
         expect(node.rect.x + node.rect.w <= 400);
         expect(node.rect.y + node.rect.h <= 300);
-    } @test
+    } @Test
 
     // ---- the menu bar ----
 
@@ -422,7 +422,7 @@
         expect(find_label(ui, "New Scene") == null);
         expect(find_label(ui, "Undo") != null);
         expect_equal(open_popup_count(ui), 1);
-    } @test
+    } @Test
 
     clicking_the_open_title_or_outside_closes_the_bar_menu :: () {
         probe: Bar_Probe;
@@ -453,7 +453,7 @@
         click_at(ui, 350, 250);
         frame(ui);
         expect_equal(open_popup_count(ui), 0);
-    } @test
+    } @Test
 
     clicking_another_title_switches_the_open_bar_menu :: () {
         probe: Bar_Probe;
@@ -500,7 +500,7 @@
         click_at(ui, bar.rect.x + bar.rect.w - 4, bar.rect.y + bar.rect.h / 2);
         frame(ui);
         expect_equal(open_popup_count(ui), 0);
-    } @test
+    } @Test
 
     left_and_right_switch_menus_in_the_bar :: () {
         probe: Bar_Probe;
@@ -530,7 +530,7 @@
         send_key(ui, .ESCAPE);
         frame(ui);
         expect_equal(open_popup_count(ui), 0);
-    } @test
+    } @Test
 
     bar_menus_can_be_filled_when_they_open :: () {
         probe: Bar_Probe;
@@ -552,7 +552,7 @@
         frame(ui);
         frame(ui);
         expect_equal(find_label(ui, "Show Grid").value, "checked");
-    } @test
+    } @Test
 
     bar_item_picks_run_their_handler :: () {
         probe: Bar_Probe;
@@ -570,7 +570,7 @@
         expect_equal(probe.picked.count, 1);
         expect_equal(probe.picked[0], "new scene");
         expect_equal(open_popup_count(ui), 0);
-    } @test
+    } @Test
 
     // ---- the drop-down ----
 
@@ -628,7 +628,7 @@
         expect_equal(probe.changes, 1);
         expect_equal(find_role(ui, .COMBO_BOX).value, "High");
         expect_equal(open_popup_count(ui), 0);
-    } @test
+    } @Test
 
     dropdowns_work_from_the_keyboard :: () {
         probe: Combo_Probe;
@@ -655,7 +655,7 @@
         frame(ui);
         frame(ui);
         expect_equal(peek(probe.index), 0);
-    } @test
+    } @Test
 
     clicking_an_open_dropdown_closes_it :: () {
         probe: Combo_Probe;
@@ -675,7 +675,7 @@
         expect_equal(open_popup_count(ui), 0);
         expect_equal(peek(probe.index), 1);
         expect_equal(probe.changes, 0);
-    } @test
+    } @Test
 
     a_dropdown_keeps_the_layout_its_caller_sets :: () {
         ui := headless(.{ width = 400, height = 300 });
@@ -712,7 +712,7 @@
         expect(interaction_of(combo).hovered);
         expect_equal(combo.style.grow, 1.0);
         expect_equal(combo.rect.h, 30.0);
-    } @test
+    } @Test
 
     menus_left_open_are_freed_with_the_ui :: () {
         probe: Menu_Probe;
@@ -722,7 +722,7 @@
         hover(*probe.ui, "Recent");
         frame(*probe.ui);
         menu_probe_free(*probe);
-    } @test
+    } @Test
 
     Removable :: struct {
         show: *Signal(bool);
@@ -759,7 +759,7 @@
 
         expect_equal(open_popup_count(*ui), 0);
         expect(find_label(*ui, "High") == null);
-    } @test
+    } @Test
 
     removing_a_menu_bar_closes_its_menu :: () {
         form: Removable;
@@ -795,5 +795,5 @@
         send_key(*ui, .ESCAPE);
         frame(*ui);
         expect(find_label(*ui, "New") == null);
-    } @test
+    } @Test
 }

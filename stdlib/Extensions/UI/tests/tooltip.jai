@@ -47,7 +47,7 @@
 
         expect(tip != null);
         expect(tip.rect.y > find_label(*ui, "Play").rect.y);
-    } @test
+    } @Test
 
     a_tooltip_goes_with_the_widget_it_names :: () {
         app: Passing;
@@ -76,7 +76,7 @@
         frame(*ui);
         frame(*ui);
         expect(find_label(*ui, "Start the game") == null);
-    } @test
+    } @Test
 
     the_platform_loop_is_woken_when_a_tooltip_is_due :: () {
         ui: UI_State;
@@ -90,7 +90,7 @@
 
         ui.now = next_wake(*ui);
         expect(needs_frame(*ui));
-    } @test
+    } @Test
 
     moving_away_or_pressing_hides_it :: () {
         ui: UI_State;
@@ -123,7 +123,7 @@
         frame(*ui);
         expect(find_label(*ui, "Start the game") == null);
         expect_equal(next_wake(*ui), 0.0);
-    } @test
+    } @Test
 
     nodes_without_a_tooltip_show_none :: () {
         ui: UI_State;
@@ -136,7 +136,7 @@
         frame(*ui);
         expect_equal(ui.overlays.count, 0);
         expect_equal(next_wake(*ui), 0.0);
-    } @test
+    } @Test
 
     tooltips_do_not_block_the_pointer :: () {
         ui: UI_State;
@@ -150,7 +150,7 @@
         frame(*ui);
         expect(find_label(*ui, "Start the game") != null);
         expect(hit_pointer(*ui) == find_label(*ui, "Play"));
-    } @test
+    } @Test
 
     show_tip :: (ui: *UI_State, text: string) {
         ui.* = headless(.{ width = 400, height = 300 });
@@ -181,7 +181,7 @@
         expect(second != null);
         expect(second.rect.y >= first.rect.y + first.rect.h);
         expect_equal(second.rect.x, first.rect.x);
-    } @test
+    } @Test
 
     long_lines_wrap_at_the_tooltip_width :: () {
         ui: UI_State;
@@ -201,7 +201,7 @@
         expect(second.rect.w <= TOOLTIP_MAX_WIDTH + 0.5);
         expect(first.text.count < text.count);
         expect(begins_with(text, first.text));
-    } @test
+    } @Test
 
     hit_pointer :: (ui: *UI_State) -> *Node {
         return ui.hover;

@@ -46,7 +46,7 @@ curve_interpolation_modes :: (t: *Test) {
     assert(approx_equal(evaluate(*smooth, 0.5), 0.5, 0.0001));
     assert(approx_equal(evaluate(*smooth, 0.25), 0.15625, 0.0001));
     assert(approx_equal(evaluate(*smooth, 0.75), 0.84375, 0.0001));
-} @test
+} @Test
 
 curve_editing :: (t: *Test) {
     curve: Curve;
@@ -76,7 +76,7 @@ curve_editing :: (t: *Test) {
     empty: Curve;
 
     assert(curve_bounds(*empty).max_time == 0);
-} @test
+} @Test
 
 curve_bounds_include_bezier_overshoot :: (t: *Test) {
     curve: Curve;
@@ -101,7 +101,7 @@ curve_bounds_include_bezier_overshoot :: (t: *Test) {
     smooth_curve(*smooth);
     assert(smooth.keys[1].in_tangent == 0 && smooth.keys[1].interpolation == .BEZIER);
     assert(evaluate(*smooth, 1) == 5);
-} @test
+} @Test
 
 property_paths_resolve :: (t: *Test) {
     game := property_game();
@@ -124,7 +124,7 @@ property_paths_resolve :: (t: *Test) {
     assert(!resolve_property("Light").valid);
     assert(!resolve_property("Transform.position").valid); // a vector is not a number
     assert(!resolve_property("Transform.position.q").valid);
-} @test
+} @Test
 
 property_animator_drives_components :: (t: *Test) {
     game := property_game();
@@ -185,7 +185,7 @@ property_animator_drives_components :: (t: *Test) {
     _, yaw_now, _ = quat_to_euler(transform(game, e).rotation);
     assert(approx_equal(yaw_now, PI / 2, 0.001));
     assert(lib.stats.property_values_written > 0);
-} @test
+} @Test
 
 property_animator_loops_and_scrubs :: (t: *Test) {
     game := property_game();
@@ -219,7 +219,7 @@ property_animator_loops_and_scrubs :: (t: *Test) {
     bare := spawn_with(*game.world, Name.{ intern("bare") });
 
     assert(apply_property_clip(*game.world, bare, get(*lib.assets.property_clips, handle), 0.5) == 0);
-} @test
+} @Test
 
 // ---- glTF -----------------------------------------------------------------------------------
 
@@ -325,7 +325,7 @@ gltf_skins_and_animations_import :: (t: *Test) {
 
     remap_skin_joints(skin, imported.skins[0].joint_remap);
     assert(skin[0].joints[0] == 1 && skin[0].joints[1] == 0);
-} @test
+} @Test
 
 gltf_without_validation_is_refused :: (t: *Test) {
     game := property_game();
@@ -336,7 +336,7 @@ gltf_without_validation_is_refused :: (t: *Test) {
 
     defer release_import(*imported);
     assert(imported.skins.count == 0 && imported.clips.count == 0);
-} @test
+} @Test
 
 load_gltf_remaps_skinned_meshes :: (t: *Test) {
     game := property_game();
@@ -367,7 +367,7 @@ load_gltf_remaps_skinned_meshes :: (t: *Test) {
     assert(skinned.skin[0].joints[0] == 1 && skinned.skin[0].joints[1] == 0);
     assert(skinned.skin[0].weights.x == 0.75);
     assert(model.nodes[3].skin == 0);
-} @test
+} @Test
 
 Gauge_Mood :: enum s8 {
     LOW :: -1;
@@ -431,4 +431,4 @@ property_integers_stop_at_the_ends_of_their_type :: (t: *Test) {
     expect(get(*game.world, e, Gauge).mood == .HIGH && get(*game.world, e, Gauge).s32_ == 1);
     write_property(*game.world, e, resolve_property("Gauge.mood"), -1);
     expect(get(*game.world, e, Gauge).mood == .LOW);
-} @test
+} @Test

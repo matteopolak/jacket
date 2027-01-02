@@ -48,7 +48,7 @@ tokens_decode_to_byte_offsets_and_roles :: (t: *Test) {
     expect_equal(doc.tokens[1].start, 13);
     expect_equal(doc.tokens[1].end, 16);
     expect(doc.tokens[1].role == .FUNCTION);
-} @test
+} @Test
 
 tokens_move_with_edits_and_drop_when_edited :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -91,7 +91,7 @@ tokens_move_with_edits_and_drop_when_edited :: (t: *Test) {
     runs = current_runs(doc);
     expect_equal(runs.count, 1);
     expect_equal(runs[0].start, 5);
-} @test
+} @Test
 
 semantic_colours_win_over_the_lexical_ones :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -136,7 +136,7 @@ semantic_colours_win_over_the_lexical_ones :: (t: *Test) {
     for spans if it.start == 10 found_number = true;
 
     expect(found_number);
-} @test
+} @Test
 
 // `numbers` with `removed` of them at `start` replaced by `inserted`: what one delta edit means.
 spliced :: (numbers: [] int, start: int, removed: int, inserted: [] int) -> [..] int {
@@ -216,7 +216,7 @@ delta_edits_give_what_a_full_answer_would :: (t: *Test) {
     expect(!apply_token_edits(*kept, *bad));
     expect_equal(kept.count, before.count);
     free_json(*bad);
-} @test
+} @Test
 
 // The answer to a token request, as the server would send it.
 answer :: (ed: *Editor, method: string, doc: *Document, version: int, body: string) {
@@ -273,7 +273,7 @@ full_then_delta_answers_keep_the_result_id_and_the_runs :: (t: *Test) {
     answer(*ed, "textDocument/semanticTokens/full/delta", doc, 7, "{\"resultId\":\"r3\",\"edits\":[{\"start\":40,\"deleteCount\":1,\"data\":[]}]}");
     expect_equal(doc.token_result_id, "");
     expect_equal(doc.token_data.count, 0);
-} @test
+} @Test
 
 queued :: (ed: *Editor, text: string) -> bool {
     for ed.language.outgoing if Str.contains(it, text) return true;
@@ -329,7 +329,7 @@ refresh_asks_again_and_is_answered :: (t: *Test) {
     expect(!queued(*ed, "semanticTokens/range"));
     expect(!queued(*ed, "semanticTokens/full\""));
 
-} @test
+} @Test
 
 the_ready_status_names_the_server_and_lists_no_shortcuts :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -358,4 +358,4 @@ the_ready_status_names_the_server_and_lists_no_shortcuts :: (t: *Test) {
 
     expect(ed.language.ready);
     expect_equal(peek(ed.status), "jailsp ready");
-} @test
+} @Test

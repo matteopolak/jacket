@@ -47,7 +47,7 @@
                 expect(on_whole_pixels(it.rect.x, scale), tprint("scale %: a glyph's left is a whole device pixel", scale));
             }
         }
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_glyph_between_pixels_uses_the_shifted_bitmap :: () {
         // Whole, quarter, half and a whole pixel on; three glyphs each.
@@ -68,7 +68,7 @@
         expect_equal(next.uv.x, whole.uv.x);
         expect_equal(next.uv.y, whole.uv.y);
         expect(abs(next.rect.x - whole.rect.x - 1) < 0.001);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_glyph_near_the_next_pixel_rounds_up_to_it :: () {
         glyphs := shown_glyphs(1, .[11, 10.9], 20);
@@ -78,5 +78,5 @@
         expect_equal(glyphs[3].uv.x, glyphs[0].uv.x);
         expect_equal(glyphs[3].uv.y, glyphs[0].uv.y);
         expect(abs(glyphs[3].rect.x - glyphs[0].rect.x) < 0.001);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 }

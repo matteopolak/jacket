@@ -16,14 +16,14 @@ next_character_steps_over_one_to_four_bytes :: () {
     }
 
     expect(position == text.data + text.count);
-} @test
+} @Test
 
 next_character_trusts_the_lead_byte_only :: () {
     // A stray continuation byte steps by one; a lead byte promises its full length even when cut short.
     bytes: [4] u8 = .[0x80, 0xE2, 0x82, 0x00];
     expect(U.unicode_next_character(bytes.data) == bytes.data + 1);
     expect(U.unicode_next_character(bytes.data + 1) == bytes.data + 4);
-} @test
+} @Test
 
 #scope_file
 

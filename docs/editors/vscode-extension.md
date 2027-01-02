@@ -4,7 +4,7 @@ The Visual Studio Code extension, `matteopolak.jacket`, is the fullest of the ed
 
 ## Writing code
 
-The grammar colours the file at once, and the server's semantic tokens refine it once it has compiled. A few details come from that split. `@test` and `@bench` notes carry the `test` modifier, so a theme can style them as `decorator.test`, and hovering one says which command runs it. A here-string whose terminator names a language (`#string WGSL ... WGSL`, and likewise GLSL, SQL, JSON, HTML and others) is highlighted as that language if you have its grammar. The exception is a terminator written on a later line, after comments, which TextMate can't see because it reads a line at a time, so that body shows as code. Jai in a comment's ```` ```jai ```` block is highlighted too, but dimmed so that it doesn't read as live code; turn that off with `jacket.comments.dimCode`.
+The grammar colours the file at once, and the server's semantic tokens refine it once it has compiled. A few details come from that split. `@Test` and `@Bench` notes carry the `test` modifier, so a theme can style them as `decorator.test`, and hovering one says which command runs it. A here-string whose terminator names a language (`#string WGSL ... WGSL`, and likewise GLSL, SQL, JSON, HTML and others) is highlighted as that language if you have its grammar. The exception is a terminator written on a later line, after comments, which TextMate can't see because it reads a line at a time, so that body shows as code. Jai in a comment's ```` ```jai ```` block is highlighted too, but dimmed so that it doesn't read as live code; turn that off with `jacket.comments.dimCode`.
 
 Format Document, Format Selection, format on save and format on type (`editor.formatOnType`, off by default, triggered by `}` or `;`) all go to the server, which runs `jaifmt`. A format that fails is logged in the *jacket Language Server* output rather than popping up. Files of the installed standard library open read-only, so a stray save can't change every program that uses it (`jacket.stdlib.readOnly`).
 
@@ -18,7 +18,7 @@ Above each `#insert` are *Show generated code (N lines)* and *Open to the side*,
 
 *Run* and *Debug* also appear above the `main` of a file that is a program's entry (not in modules or loaded files, and `jacket.codeLens.run` turns them off). An entry named in `jacket.toml` is built by `jacket`, so the project's settings apply, and a file that a build script adds runs through that script. A file that nothing else builds is run with `jacket run` and debugged with `jaic -O0`.
 
-The test explorer lists what `jacket test --list` finds, relisting when you save, and runs tests with `jacket test`, putting each failed check at its file and line. It needs a trusted workspace. The server also puts *Run test* and *Debug test* above each `@test`; debugging a single test is not available, so *Debug test* only says so.
+The test explorer lists what `jacket test --list` finds, relisting when you save, and runs tests with `jacket test`, putting each failed check at its file and line. It needs a trusted workspace. The server also puts *Run test* and *Debug test* above each `@Test`; debugging a single test is not available, so *Debug test* only says so.
 
 The status bar's *jacket* item shows the memory `jailsp` uses, and its tooltip the memory limit when there is one.
 

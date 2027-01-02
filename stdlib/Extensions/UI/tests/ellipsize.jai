@@ -33,5 +33,5 @@
                 expect_equal(ellipsize(*ui, text, style, room), longest_start(*ui, text, style, room));
             }
         }
-    } @test
+    } @Test
 }

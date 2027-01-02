@@ -30,7 +30,7 @@ The default raster cap of `Extensions/Image` is `DEFAULT_MAX_PIXELS` (`1 << 26`)
 ```sh
 jacket bench --path stdlib/Extensions/Image jpeg_
 ```
-Each decoder/input pair is a separate `@bench`; filter by name to select a shape.
+Each decoder/input pair is a separate `@Bench`; filter by name to select a shape.
 """
 import sys
 from pathlib import Path

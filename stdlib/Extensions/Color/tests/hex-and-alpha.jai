@@ -10,7 +10,7 @@ rejects_malformed_hex_text :: () {
         expect(!ok, tprint("`%` is not a color", it));
         expect(c == Srgba8.{}, tprint("`%` gives the zero color", it));
     }
-} @test
+} @Test
 
 reads_every_length_and_case :: () {
     c, ok := from_hex("#ABCDEF");
@@ -24,7 +24,7 @@ reads_every_length_and_case :: () {
     expect(ok && c == WHITE, "no # needed");
     c, ok = from_hex("#00000000");
     expect(ok && c == TRANSPARENT, "all zero");
-} @test
+} @Test
 
 hex_text_round_trips :: () {
     for 0..255 {
@@ -49,7 +49,7 @@ hex_text_round_trips :: () {
         expect(from_hex(to_hex_value(c)) == c, "packed round trip");
         expect(from_hex_rgb(to_hex_value(with_alpha(opaque, 0)) >> 8) == opaque, "rgb unpack");
     }
-} @test
+} @Test
 
 writes_lowercase_zero_padded_digits :: () {
     text := to_hex(Srgba8.{ 0, 1, 15, 16 });
@@ -60,19 +60,19 @@ writes_lowercase_zero_padded_digits :: () {
 
     defer free(short);
     expect_equal(short, "#abcdef");
-} @test
+} @Test
 
 to_hex_uses_the_given_allocator :: () {
     text := to_hex(RED, temp);
     expect_equal(text, "#ff0000ff");
-} @test
+} @Test
 
 packed_values_use_the_top_byte_for_red :: () {
     expect_equal(to_hex_value(Srgba8.{ 1, 2, 3, 4 }), 0x01020304);
     expect_equal(to_hex_value(WHITE), 0xffffffff);
     expect(from_hex(0x01020304) == Srgba8.{ 1, 2, 3, 4 }, "unpack");
     expect(from_hex_rgb(0xff000001) == Srgb8.{ 0, 0, 1 }, "from_hex_rgb ignores the high byte");
-} @test
+} @Test
 
 premultiply_and_back :: () {
     c := Linear_Rgba.{ 0.8, 0.4, 0.2, 0.25 };
@@ -94,7 +94,7 @@ premultiply_and_back :: () {
     negative := unpremultiply(Premultiplied_Rgba.{ 0.5, 0.5, 0.5, -1 });
 
     expect(negative.a == 0, "negative alpha counts as none");
-} @test
+} @Test
 
 over_with_extreme_alpha :: () {
     backdrop := Linear_Rgba.{ 0.1, 0.2, 0.3, 1 };
@@ -117,7 +117,7 @@ over_with_extreme_alpha :: () {
     expect_near(dim.a, 0.75, 1.0e-7);
     expect_near(dim.r, 0.5 / 0.75, 1.0e-6);
     expect_near(dim.b, 0.25 / 0.75, 1.0e-6);
-} @test
+} @Test
 
 over_is_associative :: () {
     a := premultiply(Linear_Rgba.{ 1, 0.2, 0, 0.3 });
@@ -130,7 +130,7 @@ over_is_associative :: () {
     expect_near(left.g, right.g, 1.0e-6);
     expect_near(left.b, right.b, 1.0e-6);
     expect_near(left.a, right.a, 1.0e-6);
-} @test
+} @Test
 
 over_agrees_across_forms :: () {
     source := Linear_Rgba.{ 0.6, 0.3, 0.9, 0.4 };
@@ -141,13 +141,13 @@ over_agrees_across_forms :: () {
     expect_near(direct.r, general.r, 1.0e-6);
     expect_near(direct.g, general.g, 1.0e-6);
     expect_near(direct.b, general.b, 1.0e-6);
-} @test
+} @Test
 
 over_bytes_edges :: () {
     expect(over(Srgba8.{ 10, 20, 30, 255 }, WHITE) == Srgba8.{ 10, 20, 30, 255 }, "opaque source");
     expect(over(Srgba8.{ 10, 20, 30, 0 }, Srgba8.{ 40, 50, 60, 255 }) == Srgba8.{ 40, 50, 60, 255 }, "clear source");
     expect(over(TRANSPARENT, TRANSPARENT) == TRANSPARENT, "nothing over nothing");
-} @test
+} @Test
 
 hsl_and_hsv_known_values :: () {
     green := to_hsl(Srgb8.{ 0, 128, 0 });
@@ -173,7 +173,7 @@ hsl_and_hsv_known_values :: () {
     expect(to_srgb8(Hsv.{ 60, 1, 1 }) == Srgb8.{ 255, 255, 0 }, "yellow");
     expect(to_srgb8(Hsv.{ 180, 0.5, 1 }) == Srgb8.{ 128, 255, 255 }, "pale cyan");
     expect(to_srgb8(Hsv.{ 300, 1, 0 }) == Srgb8.{ 0, 0, 0 }, "zero value is black");
-} @test
+} @Test
 
 hsl_hsv_conversion_between_them :: () {
     hsv := to_hsv(Hsl.{ 200, 0.6, 0.0 });
@@ -194,7 +194,7 @@ hsl_hsv_conversion_between_them :: () {
         expect_near(round.s, a.s, 1.0e-5);
         expect_near(round.l, a.l, 1.0e-5);
     }
-} @test
+} @Test
 
 lighten_and_darken_extremes :: () {
     c := Srgb8.{ 200, 40, 40 };
@@ -212,7 +212,7 @@ lighten_and_darken_extremes :: () {
         expect(now >= previous - 0.01, tprint("lighten step % not monotonic", it));
         previous = now;
     }
-} @test
+} @Test
 
 gamut_map_keeps_lightness_and_hue :: () {
     for hue: 0..35 {
@@ -242,7 +242,7 @@ gamut_map_keeps_lightness_and_hue :: () {
 
     expect_near(gray.r, gray.g, 1.0e-5);
     expect_near(gray.g, gray.b, 1.0e-5);
-} @test
+} @Test
 
 gamut_checks :: () {
     expect(in_gamut(Linear_Rgb.{ 0, 1, 0.5 }), "bounds are inside");
@@ -258,7 +258,7 @@ gamut_checks :: () {
     n := clamp_rgb(Linear_Rgb.{ nan, 0, 0 });
 
     expect(n.r == 0, "NaN clamps to 0");
-} @test
+} @Test
 
 contrast_ratio_is_symmetric_and_bounded :: () {
     expect_equal(contrast_ratio(BLACK, WHITE), 21.0);
@@ -268,4 +268,4 @@ contrast_ratio_is_symmetric_and_bounded :: () {
     expect(contrast_ratio(hex("#767676"), WHITE) >= 4.5, "767676 passes");
     expect(contrast_ratio(hex("#777777"), WHITE) < 4.5, "777777 fails");
     expect_equal(contrast_ratio(hex("#123456"), hex("#fedcba")), contrast_ratio(hex("#fedcba"), hex("#123456")));
-} @test
+} @Test

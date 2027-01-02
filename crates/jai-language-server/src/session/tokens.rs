@@ -452,7 +452,11 @@ impl Session {
                 deprecated: kind != SemanticTokenKind::Operator && deprecated.contains(&span.start),
                 documentation: fenced.contains(&span.start),
                 test: kind == SemanticTokenKind::Decorator
-                    && matches!(text.get(span.start..span.end), Some("@test" | "@bench")),
+                    && text
+                        .get(span.start..span.end)
+                        .and_then(|note| note.strip_prefix('@'))
+                        .and_then(jaic::test_notes::test_or_bench)
+                        .is_some(),
             })
             .collect())
     }

@@ -415,7 +415,7 @@ encode_mixed__jacket :: (b: *Bench) {
         black_box(bytes);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_mixed__jacket :: (b: *Bench) {
     prepare();
@@ -424,7 +424,7 @@ decode_mixed__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 encode_packed__jacket :: (b: *Bench) {
     prepare();
@@ -433,7 +433,7 @@ encode_packed__jacket :: (b: *Bench) {
         black_box(bytes);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_packed__jacket :: (b: *Bench) {
     prepare();
@@ -442,7 +442,7 @@ decode_packed__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 encode_deep__jacket :: (b: *Bench) {
     prepare();
@@ -451,7 +451,7 @@ encode_deep__jacket :: (b: *Bench) {
         black_box(bytes);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_deep__jacket :: (b: *Bench) {
     prepare();
@@ -460,7 +460,7 @@ decode_deep__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 encode_logs__jacket :: (b: *Bench) {
     prepare();
@@ -469,7 +469,7 @@ encode_logs__jacket :: (b: *Bench) {
         black_box(bytes);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_logs__jacket :: (b: *Bench) {
     prepare();
@@ -478,7 +478,7 @@ decode_logs__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 encode_spans__jacket :: (b: *Bench) {
     prepare();
@@ -487,7 +487,7 @@ encode_spans__jacket :: (b: *Bench) {
         black_box(bytes);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_spans__jacket :: (b: *Bench) {
     prepare();
@@ -496,7 +496,7 @@ decode_spans__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 // ---------------------------------------------------------------------------------- jacket, borrow
 // The decodes with `borrow`: strings and bytes are slices of the input, as in jai-protobuf. The encoders
@@ -509,7 +509,7 @@ decode_mixed__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_packed__borrow :: (b: *Bench) {
     prepare();
@@ -518,7 +518,7 @@ decode_packed__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_deep__borrow :: (b: *Bench) {
     prepare();
@@ -527,7 +527,7 @@ decode_deep__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_logs__borrow :: (b: *Bench) {
     prepare();
@@ -536,7 +536,7 @@ decode_logs__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_spans__borrow :: (b: *Bench) {
     prepare();
@@ -545,7 +545,7 @@ decode_spans__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 // ---------------------------------------------------------------------------------- jacket, unchecked
 // `borrow` without the UTF-8 check of string fields: the closest Jacket decode to jai-protobuf's,
@@ -558,7 +558,7 @@ decode_mixed__unchecked :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_deep__unchecked :: (b: *Bench) {
     prepare();
@@ -567,7 +567,7 @@ decode_deep__unchecked :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_logs__unchecked :: (b: *Bench) {
     prepare();
@@ -576,7 +576,7 @@ decode_logs__unchecked :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_spans__unchecked :: (b: *Bench) {
     prepare();
@@ -585,7 +585,7 @@ decode_spans__unchecked :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 // ---------------------------------------------------------------------------------- jai-protobuf
 // Deep is missing: a message that contains itself does not compile (fields are stored by value).
@@ -595,7 +595,7 @@ encode_mixed__jai_protobuf :: (b: *Bench) {
     looped(b, "encode_mixed__jai_protobuf", jp_mixed_bytes.count, () {
         black_box(jp.Serialize(black_box(jp_mixed)));
     });
-} @bench
+} @Bench
 
 decode_mixed__jai_protobuf :: (b: *Bench) {
     prepare();
@@ -605,14 +605,14 @@ decode_mixed__jai_protobuf :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 encode_packed__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "encode_packed__jai_protobuf", jp_packed_bytes.count, () {
         black_box(jp.Serialize(black_box(jp_packed)));
     });
-} @bench
+} @Bench
 
 decode_packed__jai_protobuf :: (b: *Bench) {
     prepare();
@@ -622,14 +622,14 @@ decode_packed__jai_protobuf :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 encode_logs__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "encode_logs__jai_protobuf", jp_logs_bytes.count, () {
         black_box(jp.Serialize(black_box(jp_logs)));
     });
-} @bench
+} @Bench
 
 decode_logs__jai_protobuf :: (b: *Bench) {
     prepare();
@@ -639,14 +639,14 @@ decode_logs__jai_protobuf :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 encode_spans__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "encode_spans__jai_protobuf", jp_spans_bytes.count, () {
         black_box(jp.Serialize(black_box(jp_spans)));
     });
-} @bench
+} @Bench
 
 decode_spans__jai_protobuf :: (b: *Bench) {
     prepare();
@@ -656,4 +656,4 @@ decode_spans__jai_protobuf :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench

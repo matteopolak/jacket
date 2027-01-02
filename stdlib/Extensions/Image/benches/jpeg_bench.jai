@@ -184,128 +184,128 @@ jpeg_case :: (b: *Bench, width: s32, height: s32, variant: int, stb: bool) {
 #scope_export
 jpeg_baseline_q75_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 0, false);
-} @bench
+} @Bench
 
 jpeg_baseline_q75_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 0, true);
-} @bench
+} @Bench
 
 jpeg_baseline_q95_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 1, false);
-} @bench
+} @Bench
 
 jpeg_baseline_q95_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 1, true);
-} @bench
+} @Bench
 
 jpeg_baseline_422_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 2, false);
-} @bench
+} @Bench
 
 jpeg_baseline_422_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 2, true);
-} @bench
+} @Bench
 
 jpeg_optimized_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 3, false);
-} @bench
+} @Bench
 
 jpeg_optimized_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 3, true);
-} @bench
+} @Bench
 
 jpeg_restarts_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 4, false);
-} @bench
+} @Bench
 
 jpeg_restarts_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 4, true);
-} @bench
+} @Bench
 
 jpeg_progressive_420_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 5, false);
-} @bench
+} @Bench
 
 jpeg_progressive_420_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 5, true);
-} @bench
+} @Bench
 
 jpeg_progressive_444_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 6, false);
-} @bench
+} @Bench
 
 jpeg_progressive_444_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 6, true);
-} @bench
+} @Bench
 
 jpeg_gray_our_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 7, false);
-} @bench
+} @Bench
 
 jpeg_gray_stb_1mp :: (b: *Bench) {
     jpeg_case(b, 1280, 800, 7, true);
-} @bench
+} @Bench
 
 jpeg_baseline_q75_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 0, false);
-} @bench
+} @Bench
 
 jpeg_baseline_q75_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 0, true);
-} @bench
+} @Bench
 
 jpeg_baseline_q95_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 1, false);
-} @bench
+} @Bench
 
 jpeg_baseline_q95_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 1, true);
-} @bench
+} @Bench
 
 jpeg_baseline_422_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 2, false);
-} @bench
+} @Bench
 
 jpeg_baseline_422_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 2, true);
-} @bench
+} @Bench
 
 jpeg_optimized_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 3, false);
-} @bench
+} @Bench
 
 jpeg_optimized_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 3, true);
-} @bench
+} @Bench
 
 jpeg_restarts_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 4, false);
-} @bench
+} @Bench
 
 jpeg_restarts_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 4, true);
-} @bench
+} @Bench
 
 jpeg_progressive_420_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 5, false);
-} @bench
+} @Bench
 
 jpeg_progressive_420_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 5, true);
-} @bench
+} @Bench
 
 jpeg_progressive_444_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 6, false);
-} @bench
+} @Bench
 
 jpeg_progressive_444_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 6, true);
-} @bench
+} @Bench
 
 jpeg_gray_our_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 7, false);
-} @bench
+} @Bench
 
 jpeg_gray_stb_12mp :: (b: *Bench) {
     jpeg_case(b, 4000, 3000, 7, true);
-} @bench
+} @Bench

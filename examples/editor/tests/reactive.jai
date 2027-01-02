@@ -64,7 +64,7 @@ opening_a_file_shows_its_tab_text_and_status :: (t: *Test) {
     expect_equal(find_role(*ui, .TEXT_EDITOR).value, "");
     expect(find_label(*ui, "Ln 1, Col 1") != null);
     expect(find_label(*ui, "modified") == null);
-} @test
+} @Test
 
 typing_updates_bindings_and_builds_no_widgets :: (t: *Test) {
     root := temp_dir(t);
@@ -96,7 +96,7 @@ typing_updates_bindings_and_builds_no_widgets :: (t: *Test) {
     expect(find_label(*ui, "Ln 1, Col 8") != null);
     expect_equal(ui.stats.nodes_created, 0);
     expect_equal(ui.stats.nodes_destroyed, 0);
-} @test
+} @Test
 
 a_frame_with_no_change_does_no_work :: (t: *Test) {
     root := temp_dir(t);
@@ -120,7 +120,7 @@ a_frame_with_no_change_does_no_work :: (t: *Test) {
     expect_equal(ui.stats.computations, 0);
     expect_equal(ui.stats.nodes_measured, 0);
     expect_equal(ui.stats.nodes_painted, 0);
-} @test
+} @Test
 
 closing_a_tab_frees_its_document_after_the_frame :: (t: *Test) {
     root := temp_dir(t);
@@ -157,7 +157,7 @@ closing_a_tab_frees_its_document_after_the_frame :: (t: *Test) {
 
     reap_documents(*ed);
     expect_equal(ed.retired.count, 0);
-} @test
+} @Test
 
 search_marks_follow_the_query_and_the_text :: (t: *Test) {
     root := temp_dir(t);
@@ -190,7 +190,7 @@ search_marks_follow_the_query_and_the_text :: (t: *Test) {
     set(ed.search_open, false);
     frame(*ui);
     expect_equal(ed.search_marks.count, 0);
-} @test
+} @Test
 
 a_folder_of_thousands_of_files_builds_only_the_rows_in_view :: (t: *Test) {
     root := temp_dir(t);
@@ -223,7 +223,7 @@ a_folder_of_thousands_of_files_builds_only_the_rows_in_view :: (t: *Test) {
     expect(find_label(*ui, "file f11999.txt") != null);
     expect(find_label(*ui, "file f10000.txt") == null);
     expect(ui.stats.nodes_created - ui.stats.nodes_destroyed < 600);
-} @test
+} @Test
 
 // Right-click a node.
 right_click :: (ui: *UI_State, node: *Node) {
@@ -265,7 +265,7 @@ right_clicking_a_tree_row_opens_its_menu :: (t: *Test) {
     expect(!peek(ed.quick_open_open));
     expect_equal(contents(*ed.entry_name), "a.txt");
     expect_equal(selected_text(*ed.entry_name), "a");
-} @test
+} @Test
 
 creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) {
     root := temp_dir(t);
@@ -336,7 +336,7 @@ creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) 
     expect(!file_exists(tprint("%/a.txt", root)));
     expect(find_label(*ui, "file a.txt") == null);
     expect(Str.contains(peek(ed.status), "trash"));
-} @test
+} @Test
 
 renaming_a_file_the_target_spells_another_way_renames_its_tab :: (t: *Test) {
     root := temp_dir(t);
@@ -361,7 +361,7 @@ renaming_a_file_the_target_spells_another_way_renames_its_tab :: (t: *Test) {
     expect(file_exists(tprint("%/b.txt", root)));
     expect_equal(ed.docs.count, 1);
     expect_equal(active_document(*ed).name, "b.txt");
-} @test
+} @Test
 
 the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
     root := temp_dir(t);
@@ -418,7 +418,7 @@ the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
 
     expect(peek(ed.line_numbers) != before);
     expect(find_label(*ui, "Toggle Line Numbers") == null);
-} @test
+} @Test
 
 the_problems_pane_lists_diagnostics_and_a_click_moves_the_caret :: (t: *Test) {
     root := temp_dir(t);
@@ -463,7 +463,7 @@ the_problems_pane_lists_diagnostics_and_a_click_moves_the_caret :: (t: *Test) {
     frame(*ui);
 
     expect_equal(doc.edit.cursor, 8);
-} @test
+} @Test
 
 tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
     root := temp_dir(t);
@@ -502,7 +502,7 @@ tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
     expect_equal(ed.docs[0].name, "b.txt");
     expect_equal(ed.docs[1].name, "c.txt");
     expect_equal(active_document(*ed).name, "c.txt");
-} @test
+} @Test
 
 #if OS == .MACOS || OS == .LINUX {
     open_in_terminal_starts_a_shell_in_the_folder_and_shows_its_output :: (t: *Test) {
@@ -557,7 +557,7 @@ tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
         set_target(*ed, root, true);
         open_terminal_here(*ed);
         expect_equal(ed.terminal.child.pid, shell);
-    } @test
+    } @Test
 }
 
 hover_text_is_a_popup_under_the_caret_and_goes_with_the_caret :: (t: *Test) {
@@ -607,7 +607,7 @@ hover_text_is_a_popup_under_the_caret_and_goes_with_the_caret :: (t: *Test) {
 
     expect(find_label(*ui, "identity :: (value: int) -> int") == null);
     expect(!is_open(ed.hover_popup));
-} @test
+} @Test
 
 a_workspace_edit_changes_open_and_unopened_files_with_one_undo_each :: (t: *Test) {
     root := temp_dir(t);
@@ -649,7 +649,7 @@ a_workspace_edit_changes_open_and_unopened_files_with_one_undo_each :: (t: *Test
     expect(undo_edit(*ed.docs[0].edit));
     expect_equal(contents(*ed.docs[0].edit), "old and old\nold\n");
     expect_equal(contents(*ed.docs[1].edit), "x fresh y\n");
-} @test
+} @Test
 
 read_text_of :: (path: string) -> string {
     text, ok := read_entire_file(path);
@@ -699,7 +699,7 @@ the_rename_prompt_opens_at_the_caret_and_closes_on_escape :: (t: *Test) {
 
     expect(!ed.rename_open);
     expect(!is_open(ed.rename_popup));
-} @test
+} @Test
 
 polling_the_watcher_repaints_nothing :: (t: *Test) {
     root := temp_dir(t);
@@ -731,7 +731,7 @@ polling_the_watcher_repaints_nothing :: (t: *Test) {
         expect(!frame(*ui), "a poll that finds nothing draws nothing");
         expect(ui.timers.count > 0, "the next poll is armed");
     }
-} @test
+} @Test
 
 resting_the_mouse_on_a_word_shows_its_diagnostics_and_moving_off_hides_them :: (t: *Test) {
     root := temp_dir(t);
@@ -800,7 +800,7 @@ resting_the_mouse_on_a_word_shows_its_diagnostics_and_moving_off_hides_them :: (
 
     expect(find_label(*ui, "no such name") == null);
     expect(!is_open(ed.mouse_hover.popup));
-} @test
+} @Test
 
 the_servers_answer_opens_the_popup_for_a_word_with_no_diagnostics :: (t: *Test) {
     root := temp_dir(t);
@@ -855,7 +855,7 @@ the_servers_answer_opens_the_popup_for_a_word_with_no_diagnostics :: (t: *Test) 
     }
 
     expect(!is_open(ed.mouse_hover.popup));
-} @test
+} @Test
 
 an_answer_for_a_word_the_pointer_left_opens_nothing :: (t: *Test) {
     root := temp_dir(t);
@@ -897,7 +897,7 @@ an_answer_for_a_word_the_pointer_left_opens_nothing :: (t: *Test) {
     frame(*ui);
 
     expect(!is_open(ed.mouse_hover.popup));
-} @test
+} @Test
 
 splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_click :: (t: *Test) {
     root := temp_dir(t);
@@ -997,7 +997,7 @@ splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_cli
     expect_equal(split_count(*ed.groups), 1);
     expect_equal(peek(ed.focus_group), 0);
     expect_equal(ed.docs.count, 1);
-} @test
+} @Test
 
 // Press on a tab and drag it to a point, then release.
 drag_tab_to :: (ui: *UI_State, tab: *Node, x: float, y: float) {
@@ -1082,7 +1082,7 @@ dragging_tabs_reorders_them_and_moves_them_between_the_sides :: (t: *Test) {
     expect_equal(split_count(*ed.groups), 1);
     expect_equal(ed.docs.count, 4);
     expect_equal(documents_in(*ed, 0), 4);
-} @test
+} @Test
 
 find_document_named :: (ed: *Editor, name: string) -> *Document {
     for ed.docs if it.name == name return it;
@@ -1140,7 +1140,7 @@ the_zoom_keys_zoom_the_editor_and_are_kept_in_the_configuration :: (t: *Test) {
     expect_equal(ui_zoom(*ui), 1.25);
     zoom_reset(*ed);
     expect_equal(ui_zoom(*ui), 1.0);
-} @test
+} @Test
 
 // Make the files a.txt to e.txt in `root`.
 write_files :: (root: string) {
@@ -1228,7 +1228,7 @@ tabs_dropped_on_edges_split_the_editor_as_often_as_wanted :: (t: *Test) {
             expect(apart, tprint("groups % and % overlap", it, other));
         }
     }
-} @test
+} @Test
 
 dropping_a_tab_in_the_middle_moves_it_into_the_group :: (t: *Test) {
     root := temp_dir(t);
@@ -1251,7 +1251,7 @@ dropping_a_tab_in_the_middle_moves_it_into_the_group :: (t: *Test) {
     expect_equal(split_count(*ed.groups), 2);
     expect(in_group(find_document_named(*ed, "d.txt"), 1) && !in_group(find_document_named(*ed, "d.txt"), 0));
     expect_equal(documents_in(*ed, 1), 2);
-} @test
+} @Test
 
 the_only_tab_of_a_group_dropped_on_its_own_edge_changes_nothing :: (t: *Test) {
     root := temp_dir(t);
@@ -1271,7 +1271,7 @@ the_only_tab_of_a_group_dropped_on_its_own_edge_changes_nothing :: (t: *Test) {
 
     expect_equal(group_order(*ed), "0 1");
     expect_equal(documents_in(*ed, 1), 1);
-} @test
+} @Test
 
 splitting_down_and_right_nests_the_groups :: (t: *Test) {
     root := temp_dir(t);
@@ -1311,7 +1311,7 @@ splitting_down_and_right_nests_the_groups :: (t: *Test) {
     for items if it.label == "Split Editor Down" found = true;
 
     expect(found);
-} @test
+} @Test
 
 closing_the_last_tab_of_a_group_removes_it_and_collapses_the_split :: (t: *Test) {
     root := temp_dir(t);
@@ -1358,7 +1358,7 @@ closing_the_last_tab_of_a_group_removes_it_and_collapses_the_split :: (t: *Test)
     expect_equal(group_order(*ed), "0");
     expect_near(group_text(*ui, 0).rect.w, wide * 2, wide * 0.1); // alone, it has the whole width again
     expect_equal(peek(ed.focus_group), 0);
-} @test
+} @Test
 
 editor_groups_keep_their_ratio_when_the_window_resizes :: (t: *Test) {
     root := temp_dir(t);
@@ -1433,7 +1433,7 @@ editor_groups_keep_their_ratio_when_the_window_resizes :: (t: *Test) {
     left = group_text(*ui, 0).rect;
     right = group_text(*ui, 1).rect;
     expect_near(left.w / (left.w + right.w), kept, 0.01);
-} @test
+} @Test
 
 the_side_panels_of_the_dock_keep_their_width_when_the_window_resizes :: (t: *Test) {
     root := temp_dir(t);
@@ -1456,7 +1456,7 @@ the_side_panels_of_the_dock_keep_their_width_when_the_window_resizes :: (t: *Tes
     frame(*ui);
 
     expect_near(group_text(*ui, 0).rect.x, before, 1);
-} @test
+} @Test
 
 the_layout_round_trips_through_the_configuration :: (t: *Test) {
     root := temp_dir(t);
@@ -1531,7 +1531,7 @@ the_layout_round_trips_through_the_configuration :: (t: *Test) {
         expect_near(got.rect.w, it.w, 2);
         expect_near(got.rect.h, it.h, 2);
     }
-} @test
+} @Test
 
 a_layout_saved_before_editor_groups_had_their_own_tree_still_loads :: (t: *Test) {
     ui := headless(.{ width = 1100, height = 600, system_fonts = true });
@@ -1552,7 +1552,7 @@ a_layout_saved_before_editor_groups_had_their_own_tree_still_loads :: (t: *Test)
     expect_equal(split_count(*ed.groups), 1);
     expect(dock_is_open(ed.dock, "files") && dock_is_open(ed.dock, "editor"));
     expect(find_label(*ui, "No file open") != null);
-} @test
+} @Test
 
 an_unusable_saved_shape_leaves_one_group :: (t: *Test) {
     ui := headless(.{ width = 1100, height = 600, system_fonts = true });
@@ -1567,7 +1567,7 @@ an_unusable_saved_shape_leaves_one_group :: (t: *Test) {
     mounted(*ui, *ed, root, "", "{\"leaf\":99}");
 
     expect_equal(group_order(*ed), "0");
-} @test
+} @Test
 
 closing_an_editor_group_hands_its_tabs_to_the_group_beside_it :: (t: *Test) {
     root := temp_dir(t);
@@ -1596,7 +1596,7 @@ closing_an_editor_group_hands_its_tabs_to_the_group_beside_it :: (t: *Test) {
     expect(!split_has(*ed.groups, 1));
 
     for ed.docs expect(it.sides != 0, tprint("% has a group", it.name));
-} @test
+} @Test
 
 // The configuration `ed` saves, read back from a file as the next run reads it.
 saved_config :: (t: *Test, ed: *Editor) -> Config {
@@ -1677,7 +1677,7 @@ split_groups_come_back_with_their_open_files :: (t: *Test) {
     expect_equal(find_document(*ed, peek(ed.shown[0])).name, "b.txt");
     expect_equal(find_document(*ed, peek(ed.shown[1])).name, "c.txt");
     expect(find_label(*ui, "No file open") == null);
-} @test
+} @Test
 
 a_file_deleted_between_runs_is_not_reopened :: (t: *Test) {
     root := temp_dir(t);
@@ -1698,7 +1698,7 @@ a_file_deleted_between_runs_is_not_reopened :: (t: *Test) {
 
     expect_equal(group_tabs(*ed, 0), "a.txt b.txt");
     expect_equal(group_tabs(*ed, 1), "e.txt c.txt");
-} @test
+} @Test
 
 a_group_left_with_no_file_is_dropped :: (t: *Test) {
     root := temp_dir(t);
@@ -1720,7 +1720,7 @@ a_group_left_with_no_file_is_dropped :: (t: *Test) {
 
     expect_equal(split_count(*ed.groups), 1);
     expect_equal(group_tabs(*ed, 0), "a.txt b.txt d.txt");
-} @test
+} @Test
 
 a_split_saved_without_files_loads_as_one_group :: (t: *Test) {
     root := temp_dir(t);
@@ -1744,7 +1744,7 @@ a_split_saved_without_files_loads_as_one_group :: (t: *Test) {
 
     expect_equal(split_count(*ed.groups), 1);
     expect(find_label(*ui, "No file open") != null);
-} @test
+} @Test
 
 files_saved_for_another_folder_are_not_opened :: (t: *Test) {
     root := temp_dir(t);
@@ -1767,7 +1767,7 @@ files_saved_for_another_folder_are_not_opened :: (t: *Test) {
 
     expect_equal(ed.docs.count, 0);
     expect_equal(split_count(*ed.groups), 1);
-} @test
+} @Test
 
 // The rounded panel around `node`: its nearest ancestor with an outline.
 panel_around :: (node: *Node) -> *Node {
@@ -1835,7 +1835,7 @@ a_file_in_the_editor_has_an_outlined_panel :: (t: *Test) {
     frame(*ui);
 
     expect_outlined_panel(*ui, panel_around(find_role(*ui, .TEXT_EDITOR)));
-} @test
+} @Test
 
 an_empty_editor_has_an_outlined_panel :: (t: *Test) {
     root := temp_dir(t);
@@ -1853,7 +1853,7 @@ an_empty_editor_has_an_outlined_panel :: (t: *Test) {
     frame(*ui);
 
     expect_outlined_panel(*ui, panel_around(find_label(*ui, "No file open")));
-} @test
+} @Test
 
 each_editor_group_has_an_outlined_panel :: (t: *Test) {
     root := temp_dir(t);
@@ -1880,4 +1880,4 @@ each_editor_group_has_an_outlined_panel :: (t: *Test) {
     expect(first != second, "each group is its own panel");
     expect_outlined_panel(*ui, first);
     expect_outlined_panel(*ui, second);
-} @test
+} @Test

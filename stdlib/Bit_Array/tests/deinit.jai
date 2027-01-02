@@ -17,7 +17,7 @@ deinit_leaves_an_empty_array :: () {
     for bits visited += 1;
 
     expect_equal(visited, 0);
-} @test
+} @Test
 
 an_array_can_be_set_up_again_after_deinit :: () {
     bits := Bits.make_bit_array(70);
@@ -27,7 +27,7 @@ an_array_can_be_set_up_again_after_deinit :: () {
     Bits.set_bit(*bits, 9);
     expect(bits.count == 10 && bits.slots.count == 1 && bits.slots[0] == 1 << 9);
     Bits.deinit(*bits);
-} @test
+} @Test
 
 #scope_file
 

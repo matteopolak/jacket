@@ -16,7 +16,7 @@ format_item :: (b: *Bench) {
 
     black_box(builder_string_length(*builder));
     free_buffers(*builder);
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // Three integers in decimal, one in hexadecimal and one padded to eight digits per iteration, and a
 // tprint every 64th.
@@ -48,4 +48,4 @@ format_integers :: (b: *Bench) {
     black_box(total);
     black_box(builder_string_length(*builder));
     free_buffers(*builder);
-} @bench @samples(20)
+} @Bench @Samples(20)

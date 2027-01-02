@@ -296,17 +296,17 @@ typed_jaicsv :: (b: *Bench, text: string) {
 
 records__jacket :: (b: *Bench) {
     records_jacket(b, quoted_text);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 typed__jacket :: (b: *Bench) {
     typed_jacket(b, quoted_text, false);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // The same rows with `borrow`: strings that need no unquoting are slices of the input. Run with
 // `--libraries jacket,jaicsv,jacket_borrow` to see it beside the others.
 typed__jacket_borrow :: (b: *Bench) {
     typed_jacket(b, quoted_text, true);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 write__jacket :: (b: *Bench) {
     prepare();
@@ -320,15 +320,15 @@ write__jacket :: (b: *Bench) {
         black_box(builder_to_string(*builder));
         reset(*pool);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 records__jaicsv :: (b: *Bench) {
     records_jaicsv(b, quoted_text);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 typed__jaicsv :: (b: *Bench) {
     typed_jaicsv(b, quoted_text);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 write__jaicsv :: (b: *Bench) {
     prepare();
@@ -342,26 +342,26 @@ write__jaicsv :: (b: *Bench) {
         black_box(builder_to_string(*builder));
         reset(*pool);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // ---------------------------------------------------------------------------------- Plain rows
 
 records_plain__jacket :: (b: *Bench) {
     records_jacket(b, plain_text);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 typed_plain__jacket :: (b: *Bench) {
     typed_jacket(b, plain_text, false);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 typed_plain__jacket_borrow :: (b: *Bench) {
     typed_jacket(b, plain_text, true);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 records_plain__jaicsv :: (b: *Bench) {
     records_jaicsv(b, plain_text);
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 typed_plain__jaicsv :: (b: *Bench) {
     typed_jaicsv(b, plain_text);
-} @bench @samples(10)
+} @Bench @Samples(10)

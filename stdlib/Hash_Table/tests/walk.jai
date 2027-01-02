@@ -31,7 +31,7 @@ walk_table_binds_the_caller_names_and_skips_tombstones :: () {
     expect(visits == 3 && tombstones == 1 && live == 2);
     expect(hash >= H.FIRST_VALID_HASH && index < table.entries.count);
     expect_equal(table.entries[index].hash, H.NEVER_OCCUPIED_HASH);
-} @test
+} @Test
 
 walk_table_can_break_out_and_run_again :: () {
     table: H.Table(s64, s64, collide);
@@ -61,7 +61,7 @@ walk_table_can_break_out_and_run_again :: () {
     }
 
     expect_equal(repeats, 2);
-} @test
+} @Test
 
 walk_table_visits_nothing_in_a_table_with_no_slots :: () {
     table: H.Table(s64, s64);
@@ -87,7 +87,7 @@ walk_table_visits_nothing_in_a_table_with_no_slots :: () {
     }
 
     expect_equal(visits, 0);
-} @test
+} @Test
 
 #scope_file
 

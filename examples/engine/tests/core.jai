@@ -23,7 +23,7 @@ jobs_cover_every_item_once :: (t: *Test) {
     for hits assert(it == 20);
 
     assert(jobs.stats.jobs == 20 && jobs.stats.batches == 20 * ((10_000 + 96) / 97));
-} @test
+} @Test
 
 counting_allocator_counts :: (t: *Test) {
     counting: Counting_Allocator;
@@ -37,7 +37,7 @@ counting_allocator_counts :: (t: *Test) {
     }
 
     assert(counting.counters.allocations >= 1 && counting.counters.frees >= 1);
-} @test
+} @Test
 
 frame_arena_reuses_memory :: (t: *Test) {
     memory: Engine_Memory;
@@ -55,7 +55,7 @@ frame_arena_reuses_memory :: (t: *Test) {
     _, high := frame_usage(*memory);
 
     assert(memory.overflowed == 0 && high > 0);
-} @test
+} @Test
 
 profiler_records_history :: (t: *Test) {
     p: Profiler;
@@ -85,4 +85,4 @@ profiler_records_history :: (t: *Test) {
 
     assert(low == 290 && high == 299);
     assert(counter_label(.PHYSICS_PAIRS_TESTED) == "physics pairs tested");
-} @test
+} @Test

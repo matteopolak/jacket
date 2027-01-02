@@ -251,168 +251,168 @@ hit_string :: ($T: Type, b: *Bench, data: *Data) {
 
 insert_1k__hash_table :: (b: *Bench) {
     insert_int(Linear.Table(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 insert_1k__hash_map :: (b: *Bench) {
     insert_int(Fast.Map(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 insert_100k__hash_table :: (b: *Bench) {
     insert_int(Linear.Table(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 insert_100k__hash_map :: (b: *Bench) {
     insert_int(Fast.Map(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 insert_1m__hash_table :: (b: *Bench) {
     insert_int(Linear.Table(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 insert_1m__hash_map :: (b: *Bench) {
     insert_int(Fast.Map(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 hit_1k__hash_table :: (b: *Bench) {
     hit_int(Linear.Table(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 hit_1k__hash_map :: (b: *Bench) {
     hit_int(Fast.Map(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 hit_100k__hash_table :: (b: *Bench) {
     hit_int(Linear.Table(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 hit_100k__hash_map :: (b: *Bench) {
     hit_int(Fast.Map(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 hit_1m__hash_table :: (b: *Bench) {
     hit_int(Linear.Table(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 hit_1m__hash_map :: (b: *Bench) {
     hit_int(Fast.Map(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 miss_1k__hash_table :: (b: *Bench) {
     miss_int(Linear.Table(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 miss_1k__hash_map :: (b: *Bench) {
     miss_int(Fast.Map(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 miss_100k__hash_table :: (b: *Bench) {
     miss_int(Linear.Table(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 miss_100k__hash_map :: (b: *Bench) {
     miss_int(Fast.Map(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 miss_1m__hash_table :: (b: *Bench) {
     miss_int(Linear.Table(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 miss_1m__hash_map :: (b: *Bench) {
     miss_int(Fast.Map(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 churn_1k__hash_table :: (b: *Bench) {
     churn_int(Linear.Table(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 churn_1k__hash_map :: (b: *Bench) {
     churn_int(Fast.Map(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 churn_100k__hash_table :: (b: *Bench) {
     churn_int(Linear.Table(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 churn_100k__hash_map :: (b: *Bench) {
     churn_int(Fast.Map(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 churn_1m__hash_table :: (b: *Bench) {
     churn_int(Linear.Table(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 churn_1m__hash_map :: (b: *Bench) {
     churn_int(Fast.Map(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 iterate_1k__hash_table :: (b: *Bench) {
     iterate_int(Linear.Table(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 iterate_1k__hash_map :: (b: *Bench) {
     iterate_int(Fast.Map(s64, s64), b, dataset(0));
-} @bench
+} @Bench
 
 iterate_100k__hash_table :: (b: *Bench) {
     iterate_int(Linear.Table(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 iterate_100k__hash_map :: (b: *Bench) {
     iterate_int(Fast.Map(s64, s64), b, dataset(1));
-} @bench
+} @Bench
 
 iterate_1m__hash_table :: (b: *Bench) {
     iterate_int(Linear.Table(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 iterate_1m__hash_map :: (b: *Bench) {
     iterate_int(Fast.Map(s64, s64), b, dataset(2));
-} @bench
+} @Bench
 
 string_insert_1k__hash_table :: (b: *Bench) {
     insert_string(Linear.Table(string, s64), b, dataset(0));
-} @bench
+} @Bench
 
 string_insert_1k__hash_map :: (b: *Bench) {
     insert_string(Fast.Map(string, s64), b, dataset(0));
-} @bench
+} @Bench
 
 string_insert_100k__hash_table :: (b: *Bench) {
     insert_string(Linear.Table(string, s64), b, dataset(1));
-} @bench
+} @Bench
 
 string_insert_100k__hash_map :: (b: *Bench) {
     insert_string(Fast.Map(string, s64), b, dataset(1));
-} @bench
+} @Bench
 
 string_insert_1m__hash_table :: (b: *Bench) {
     insert_string(Linear.Table(string, s64), b, dataset(2));
-} @bench
+} @Bench
 
 string_insert_1m__hash_map :: (b: *Bench) {
     insert_string(Fast.Map(string, s64), b, dataset(2));
-} @bench
+} @Bench
 
 string_hit_1k__hash_table :: (b: *Bench) {
     hit_string(Linear.Table(string, s64), b, dataset(0));
-} @bench
+} @Bench
 
 string_hit_1k__hash_map :: (b: *Bench) {
     hit_string(Fast.Map(string, s64), b, dataset(0));
-} @bench
+} @Bench
 
 string_hit_100k__hash_table :: (b: *Bench) {
     hit_string(Linear.Table(string, s64), b, dataset(1));
-} @bench
+} @Bench
 
 string_hit_100k__hash_map :: (b: *Bench) {
     hit_string(Fast.Map(string, s64), b, dataset(1));
-} @bench
+} @Bench
 
 string_hit_1m__hash_table :: (b: *Bench) {
     hit_string(Linear.Table(string, s64), b, dataset(2));
-} @bench
+} @Bench
 
 string_hit_1m__hash_map :: (b: *Bench) {
     hit_string(Fast.Map(string, s64), b, dataset(2));
-} @bench
+} @Bench

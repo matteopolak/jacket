@@ -13,7 +13,7 @@ integer_vectors_take_remainders :: () {
     cell := IVec2.{ 13, 29 };
 
     expect(cell % 8 == IVec2.{ 5, 5 } && cell / 8 * 8 + cell % 8 == cell, "a cell splits into block and offset");
-} @test
+} @Test
 
 reciprocals :: () {
     expect(recip(Vec3.{ 2, 4, 0.5 }) == Vec3.{ 0.5, 0.25, 2 }, "Vec3");
@@ -21,7 +21,7 @@ reciprocals :: () {
 
     r := recip(Vec2.{ 0, 1 });
     expect(r.y == 1 && !is_finite(r), "a zero element gives infinity");
-} @test
+} @Test
 
 midpoints_and_steps_toward_a_target :: () {
     expect(midpoint(Vec2.{ 0, 4 }, Vec2.{ 2, 8 }) == Vec2.{ 1, 6 }, "midpoint");
@@ -35,7 +35,7 @@ midpoints_and_steps_toward_a_target :: () {
     p := move_towards(Vec3.ZERO, Vec3.{ 3, 4, 0 }, 2.5);
 
     expect(approx_equal(p, Vec3.{ 1.5, 2, 0 }, 1.0e-6), tprint("diagonal step: %", p));
-} @test
+} @Test
 
 matrices_divide_by_a_scalar :: () {
     m := Mat3.{ cols = .[.{ 2, 4, 6 }, .{ 8, 10, 12 }, .{ 14, 16, 18 }] };
@@ -44,7 +44,7 @@ matrices_divide_by_a_scalar :: () {
     expect(h.cols[0] == Vec3.{ 1, 2, 3 } && h.cols[2] == Vec3.{ 7, 8, 9 }, "Mat3 / scalar");
     expect(h * 2 == m, "times the scalar again");
     expect(diagonal(DMat4, DVec4.{ 4, 4, 4, 4 }) / 4 == DMat4.IDENTITY, "DMat4");
-} @test
+} @Test
 
 one_number_scales :: () {
     p := Vec3.{ 1, 2, 3 };
@@ -56,7 +56,7 @@ one_number_scales :: () {
     expect(transform_point(scale(Affine2, 3.0), Vec2.{ 1, 2 }) == Vec2.{ 3, 6 }, "Affine2");
     expect(transform_point(scale(DMat4, 0.5), DVec3.{ 2, 4, 6 }) == DVec3.{ 1, 2, 3 }, "DMat4");
     expect(scale(Mat4, 2) == scale(Mat4, 2.0), "an integer literal");
-} @test
+} @Test
 
 uniform_scale_in_a_placement :: () {
     q := rotation_y(Quat, 0.5);
@@ -81,7 +81,7 @@ uniform_scale_in_a_placement :: () {
     literal := from_scale_rotation_translation(Mat4, .{ 2, 2, 2 }, Quat.IDENTITY, .{ 0, 1, 0 });
 
     expect(transform_point(literal, Vec3.X) == Vec3.{ 2, 1, 0 }, "untyped literals still give the vector form");
-} @test
+} @Test
 
 quaternion_normalize_or :: () {
     expect(normalize_or(Quat.{ 0, 0, 0, 0 }, Quat.IDENTITY) == Quat.IDENTITY, "the zero quaternion gives the fallback");
@@ -95,7 +95,7 @@ quaternion_normalize_or :: () {
 
     expect(is_normalized(q) && q == normalize(Quat.{ 1, 2, 3, 4 }), "it agrees with normalize");
     expect(normalize_or(DQuat.{ 0, 0, 0, 0 }, DQuat.IDENTITY) == DQuat.IDENTITY, "DQuat");
-} @test
+} @Test
 
 look_at_for_rotations_matches_the_view_matrix :: () {
     eye := Vec3.{ 3, 2, 5 };
@@ -118,7 +118,7 @@ look_at_for_rotations_matches_the_view_matrix :: () {
 
     expect(approx_equal(look_at_lh(Mat3, eye, target, Vec3.Y), convert(Mat3, view_lh), 1.0e-6), "left-handed Mat3");
     expect(approx_equal(look_at_lh(Quat, eye, target, Vec3.Y) * ahead, Vec3.Z, 1.0e-5), "left-handed Quat");
-} @test
+} @Test
 
 look_to_for_rotations :: () {
     d := Vec3.{ 0, 0, -3 };
@@ -131,7 +131,7 @@ look_to_for_rotations :: () {
 
     expect(approx_equal(q * DVec3.X, DVec3.NEG_Z, 1.0e-12), "DQuat");
     expect(is_normalized(look_to_rh(Quat, Vec3.{ 1, 1, 1 }, Vec3.Y)), "a unit quaternion");
-} @test
+} @Test
 
 untyped_literals_take_the_vector_type_of_the_matrix_or_quaternion :: () {
     m := translation(Mat4, Vec3.{ 1, 2, 3 });
@@ -156,4 +156,4 @@ untyped_literals_take_the_vector_type_of_the_matrix_or_quaternion :: () {
     expect(transform_point(translation(Mat3, Vec2.{ 1, 2 }), .{ 1, 1 }) == Vec2.{ 2, 3 }, "2D matrix points");
     expect(approx_equal(project_point(perspective_rh_zo(Mat4, HALF_PI, 1, 1, 10), .{ 0, 0, -10 }).z, 1, 1.0e-6), "project_point");
     expect(transform_point(translation(DAffine3, DVec3.{ 1, 2, 3 }), .{ 1, 1, 1 }) == DVec3.{ 2, 3, 4 }, "float64 affine points");
-} @test
+} @Test

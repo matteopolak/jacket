@@ -18,7 +18,7 @@ join_path_skips_empty_parts_and_double_separators :: (t: *Test) {
     expect_equal(join_path("a\\", "b"), "a\\b");
     expect_equal(join_path("", "", "b", ""), "b");
     expect_equal(join_path("/", "usr"), "/usr");
-} @test
+} @Test
 
 output_file_name_adds_the_extension_the_target_expects :: (t: *Test) {
     push_allocator(temp);
@@ -47,7 +47,7 @@ output_file_name_adds_the_extension_the_target_expects :: (t: *Test) {
     expect_equal(output_file_name(options), "game");
     options.output_type = .NO_OUTPUT;
     expect_equal(output_file_name(options), "game");
-} @test
+} @Test
 
 output_file_name_keeps_a_name_that_has_an_extension_or_is_not_asked_to_add_one :: (t: *Test) {
     push_allocator(temp);
@@ -67,7 +67,7 @@ output_file_name_keeps_a_name_that_has_an_extension_or_is_not_asked_to_add_one :
     options.output_executable_name = "game";
     options.append_executable_filename_extension = false;
     expect_equal(output_file_name(options), "game");
-} @test
+} @Test
 
 output_file_joins_the_output_folder_and_the_name :: (t: *Test) {
     push_allocator(temp);
@@ -82,7 +82,7 @@ output_file_joins_the_output_folder_and_the_name :: (t: *Test) {
     expect_equal(output_file(options), "target/out/game.exe");
     options.output_path = "";
     expect_equal(output_file(options), "game.exe");
-} @test
+} @Test
 
 strip_symbols_turns_debug_information_off_for_the_target :: (t: *Test) {
     push_allocator(temp);
@@ -108,7 +108,7 @@ strip_symbols_turns_debug_information_off_for_the_target :: (t: *Test) {
     strip_symbols(*windows);
     expect(windows.emit_debug_info == .NONE);
     expect_equal(windows.additional_linker_arguments.count, 0);
-} @test
+} @Test
 
 add_linker_arguments_appends_in_order :: (t: *Test) {
     push_allocator(temp);
@@ -124,7 +124,7 @@ add_linker_arguments_appends_in_order :: (t: *Test) {
     expect_equal(options.additional_linker_arguments[0], "-lm");
     expect_equal(options.additional_linker_arguments[1], "-lz");
     expect_equal(options.additional_linker_arguments[2], "-lpthread");
-} @test
+} @Test
 
 apply_build_profile_leaves_the_fields_it_does_not_own :: (t: *Test) {
     push_allocator(temp);
@@ -144,7 +144,7 @@ apply_build_profile_leaves_the_fields_it_does_not_own :: (t: *Test) {
     level :: #run build_settings().opt_level;
 
     expect(level >= 0 && level <= 3);
-} @test
+} @Test
 
 copy_next_to_output_copies_a_file_and_a_folder_with_what_is_in_it :: (t: *Test) {
     push_allocator(temp);
@@ -176,4 +176,4 @@ copy_next_to_output_copies_a_file_and_a_folder_with_what_is_in_it :: (t: *Test) 
     expect_equal(read(tprint("%/assets/deep/b.txt", output)), "beta");
 
     delete_directory(root);
-} @test
+} @Test

@@ -168,7 +168,7 @@ point_select__jacket :: (b: *Bench) {
             Pg.free(*result);
         }
     });
-} @bench
+} @Bench
 
 point_select_prepared__jacket :: (b: *Bench) {
     run_fiber(b, false, (b: *Bench, db: *Pg.Connection) {
@@ -190,7 +190,7 @@ point_select_prepared__jacket :: (b: *Bench) {
             Pg.free(*result);
         }
     });
-} @bench
+} @Bench
 
 point_select_tls__jacket :: (b: *Bench) {
     run_fiber(b, true, (b: *Bench, db: *Pg.Connection) {
@@ -207,7 +207,7 @@ point_select_tls__jacket :: (b: *Bench) {
             Pg.free(*result);
         }
     });
-} @bench
+} @Bench
 
 point_select__libpq :: (b: *Bench) {
     run_libpq(b, false, (b: *Bench, conn: *libpq.PGconn) {
@@ -222,7 +222,7 @@ point_select__libpq :: (b: *Bench) {
             reset(*pool);
         }
     });
-} @bench
+} @Bench
 
 point_select_tls__libpq :: (b: *Bench) {
     run_libpq(b, true, (b: *Bench, conn: *libpq.PGconn) {
@@ -237,7 +237,7 @@ point_select_tls__libpq :: (b: *Bench) {
             reset(*pool);
         }
     });
-} @bench
+} @Bench
 
 // ----------------------------------------------------------------------------- bulk insert
 
@@ -264,7 +264,7 @@ bulk_insert__jacket :: (b: *Bench) {
             require_pg(Pg.execute_script(db, "commit"));
         }
     });
-} @bench
+} @Bench
 
 bulk_insert_pipeline__jacket :: (b: *Bench) {
     run_fiber(b, false, (b: *Bench, db: *Pg.Connection) {
@@ -292,7 +292,7 @@ bulk_insert_pipeline__jacket :: (b: *Bench) {
             require_pg(Pg.end_pipeline(p));
         }
     });
-} @bench
+} @Bench
 
 drain :: (p: *Pg.Pipeline) {
     while p.queued > 0 {
@@ -328,7 +328,7 @@ bulk_insert_copy__jacket :: (b: *Bench) {
             require_ok(stored == ROWS, "copy_in");
         }
     });
-} @bench
+} @Bench
 
 bulk_rows: [ROWS] Sink;
 
@@ -355,7 +355,7 @@ bulk_insert__libpq :: (b: *Bench) {
             require_ok(ok, "libpq commit");
         }
     });
-} @bench
+} @Bench
 
 // ----------------------------------------------------------------------------- wide rows
 
@@ -410,7 +410,7 @@ wide_fetch__jacket :: (b: *Bench) {
             reset_temporary_storage();
         }
     });
-} @bench
+} @Bench
 
 wide_fetch__libpq :: (b: *Bench) {
     run_libpq(b, false, (b: *Bench, conn: *libpq.PGconn) {
@@ -425,4 +425,4 @@ wide_fetch__libpq :: (b: *Bench) {
             reset(*pool);
         }
     });
-} @bench
+} @Bench

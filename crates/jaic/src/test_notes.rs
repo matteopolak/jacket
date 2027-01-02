@@ -5,6 +5,52 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+/// A note's name as names are compared: without case and `_`, so `@SkipOn`, `@skip_on` and
+/// `@skipOn` are one note.
+///
+/// ```
+/// use jaic::test_notes::note_key;
+/// assert_eq!(note_key("SkipOn"), note_key("skip_on"));
+/// ```
+pub fn note_key(name: &str) -> String {
+    name.chars()
+        .filter(|&c| c != '_')
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// Whether `note`, a note's text, is a `@Test` or a `@Bench` (`Some(false)` and `Some(true)`),
+/// with or without arguments.
+///
+/// ```
+/// use jaic::test_notes::test_or_bench;
+/// assert_eq!(test_or_bench("Test"), Some(false));
+/// assert_eq!(test_or_bench("bench(1)"), Some(true));
+/// assert_eq!(test_or_bench("Tested"), None);
+/// ```
+pub fn test_or_bench(note: &str) -> Option<bool> {
+    let name = note.split('(').next().unwrap_or_default().trim();
+
+    match note_key(name).as_str() {
+        "test" => Some(false),
+        "bench" => Some(true),
+        _ => None,
+    }
+}
+
+/// Whether `text`, a source file, holds `@Test` or `@Bench` anywhere: what to ask before parsing
+/// it to look for tests.
+pub fn mentions_test_notes(text: &str) -> bool {
+    text.match_indices('@').any(|(at, _)| {
+        let rest = &text[at + 1..];
+        let end = rest
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .unwrap_or(rest.len());
+
+        test_or_bench(&rest[..end]).is_some()
+    })
+}
+
 /// The folder below `tests/` whose `.jai` files must fail to compile, notes or not.
 pub const COMPILE_FAIL_DIR: &str = "compile_fail";
 
@@ -79,9 +125,10 @@ pub fn test_program_root(file: &Path, has_expectations: impl Fn(&Path) -> bool) 
 /// ```
 pub fn is_golden(source: &str) -> bool {
     crate::test_expectations::Expectations::is_present(source)
-        || header_notes(source)
-            .iter()
-            .any(|n| n.starts_with("compile_fail("))
+        || header_notes(source).iter().any(|n| {
+            n.split_once('(')
+                .is_some_and(|(name, _)| note_key(name) == "compilefail")
+        })
 }
 
 /// Why the file holding `source` does not run on `target`, if it does not, going by the notes of
@@ -326,7 +373,7 @@ impl TargetNotes {
         let (call, args) = match note.split_once('(') {
             Some((call, rest)) => match rest.strip_suffix(')') {
                 Some(args) => (call, args),
-                None if matches!(call, "only" | "skip_on") => {
+                None if matches!(note_key(call).as_str(), "only" | "skipon") => {
                     return Err(format!("`@{note}` has no closing `)`"));
                 }
                 None => (call, rest),
@@ -334,11 +381,11 @@ impl TargetNotes {
             None => (note, ""),
         };
 
-        match call {
+        match note_key(call).as_str() {
             "only" => self.only.push(TargetFilter::parse(call, args)?),
-            "skip_on" => self.skip_on.push(TargetFilter::parse(call, args)?),
-            "interp_only" => self.interp_only = true,
-            "native_only" => self.native_only = true,
+            "skipon" => self.skip_on.push(TargetFilter::parse(call, args)?),
+            "interponly" => self.interp_only = true,
+            "nativeonly" => self.native_only = true,
             _ => return Ok(false),
         }
 

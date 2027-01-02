@@ -33,7 +33,7 @@ adds_gets_and_removes :: () {
     expect(!contains(*pool, a));
     expect_equal(get(*pool, b).health, 20);
     expect_equal(statistics(*pool).count, 1);
-} @test
+} @Test
 
 null_and_foreign_handles_are_rejected :: () {
     pool: Handle_Pool(s64);
@@ -55,7 +55,7 @@ null_and_foreign_handles_are_rejected :: () {
     expect(get(*pool, .{ handle.index, handle.generation + 1 }) == null, "the wrong generation");
     expect(get(*pool, .{ handle.index, handle.generation - 1 }) == null, "an earlier generation");
     expect(get(*other, handle) == null, "another pool that never used the slot");
-} @test
+} @Test
 
 slot_reuse_changes_the_generation :: () {
     pool: Handle_Pool(s64);
@@ -83,7 +83,7 @@ slot_reuse_changes_the_generation :: () {
         expect(get(*pool, previous) == null);
         expect(get(*pool, second) != null);
     }
-} @test
+} @Test
 
 fills_up_and_recovers :: () {
     pool: Handle_Pool(s64);
@@ -110,7 +110,7 @@ fills_up_and_recovers :: () {
     expect_equal(item.*, 77);
     expect_equal(again.index, handles[1].index);
     expect_equal(statistics(*pool).high_water, 3);
-} @test
+} @Test
 
 removal_keeps_items_dense_and_handles_valid :: () {
     pool: Handle_Pool(s64);
@@ -142,7 +142,7 @@ removal_keeps_items_dense_and_handles_valid :: () {
         if i == 1 || i == 4 continue;
         expect_equal(get(*pool, handles[i]).*, 100 + i);
     }
-} @test
+} @Test
 
 removing_while_looping_from_the_end :: () {
     pool: Handle_Pool(s64);
@@ -159,7 +159,7 @@ removing_while_looping_from_the_end :: () {
 
     expect_equal(statistics(*pool).count, 5);
     for items(*pool) expect(it % 2 == 1);
-} @test
+} @Test
 
 slots_retire_before_the_generation_wraps :: () {
     pool: Handle_Pool(s64);
@@ -211,7 +211,7 @@ slots_retire_before_the_generation_wraps :: () {
     for stale expect(get(*pool, it) == null, tprint("handle % never becomes valid again", it_index));
 
     expect(get(*pool, .{}) == null);
-} @test
+} @Test
 
 an_even_or_zero_limit_is_rounded_down :: () {
     pool: Handle_Pool(s64);
@@ -239,7 +239,7 @@ an_even_or_zero_limit_is_rounded_down :: () {
 
     release(*zero, first);
     expect_equal(statistics(*zero).retired, 1);
-} @test
+} @Test
 
 reset_makes_every_handle_stale :: () {
     pool: Handle_Pool(s64);
@@ -264,7 +264,7 @@ reset_makes_every_handle_stale :: () {
         require(item != null);
         expect(handle != handles[0] && handle != handles[1] && handle != handles[2], "new handles differ from the old ones");
     }
-} @test
+} @Test
 
 init_in_memory_and_limits :: () {
     storage: [1024] u8;
@@ -308,7 +308,7 @@ init_in_memory_and_limits :: () {
     free(*unusable);
     expect(init(*unusable, 1), "free leaves the pool ready for init again");
     free(*unusable);
-} @test
+} @Test
 
 zero_sized_items :: () {
     Marker :: struct {}
@@ -323,7 +323,7 @@ zero_sized_items :: () {
 
     expect(a != b);
     expect(release(*pool, a) && contains(*pool, b));
-} @test
+} @Test
 
 init_gives_exactly_the_capacity_asked_for :: () {
     for capacity: s64.[1, 2, 3, 7, 100] {
@@ -339,4 +339,4 @@ init_gives_exactly_the_capacity_asked_for :: () {
         free(*odd);
         free(*bytes);
     }
-} @test
+} @Test

@@ -8,7 +8,7 @@ lowering_changes_the_bytes_in_place :: () {
     mutable.count = letters.count;
     String.to_lower_in_place(mutable);
     expect_equal(mutable, "mixed");
-} @test
+} @Test
 
 #scope_file
 

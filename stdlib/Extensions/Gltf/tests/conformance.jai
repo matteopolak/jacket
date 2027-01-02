@@ -22,7 +22,7 @@
         expect_equal(run.skipped, 2);
         expect_equal(run.count, 274);
         expect_equal(run.failures, 0);
-    } @test @slow @only(.NATIVE) @needs(.GLTF_SAMPLES) // Reads 1 GB of models, fetched on request: too much for the interpreter; the focused tests cover it.
+    } @Test @Slow @Only(.NATIVE) @Needs(.GLTF_SAMPLES) // Reads 1 GB of models, fetched on request: too much for the interpreter; the focused tests cover it.
 
     #scope_file
     #import "Extensions/Json";
@@ -85,5 +85,5 @@
         print("validator core: % invalid checked, % accepted\n", run.checked, run.accepted);
         expect_equal(run.checked, 190);
         expect_equal(run.accepted, 0);
-    } @test
+    } @Test
 }

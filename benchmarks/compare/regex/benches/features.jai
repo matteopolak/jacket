@@ -100,61 +100,61 @@ search_dates__jacket_static :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_static_find_all(Date_Static, feature_text), feature_expected[FEATURE_DATE]);
-} @bench
+} @Bench
 
 search_dates__jacket :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_find_all(*feature_re[FEATURE_DATE], feature_text), feature_expected[FEATURE_DATE]);
-} @bench
+} @Bench
 
 search_greek__jacket_static :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_static_find_all(Greek_Static, feature_text), feature_expected[FEATURE_GREEK]);
-} @bench
+} @Bench
 
 search_greek__jacket :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_find_all(*feature_re[FEATURE_GREEK], feature_text), feature_expected[FEATURE_GREEK]);
-} @bench
+} @Bench
 
 search_words__jacket_static :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_static_find_all(Word_Static, feature_text), feature_expected[FEATURE_WORD]);
-} @bench
+} @Bench
 
 search_words__jacket :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_find_all(*feature_re[FEATURE_WORD], feature_text), feature_expected[FEATURE_WORD]);
-} @bench
+} @Bench
 
 search_nocase__jacket_static :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_static_find_all(Nocase_Static, feature_text), feature_expected[FEATURE_NOCASE]);
-} @bench
+} @Bench
 
 search_nocase__jacket :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_find_all(*feature_re[FEATURE_NOCASE], feature_text), feature_expected[FEATURE_NOCASE]);
-} @bench
+} @Bench
 
 search_literal__jacket_static :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_static_find_all(Literal_Static, feature_text), feature_expected[FEATURE_LITERAL]);
-} @bench
+} @Bench
 
 search_literal__jacket :: (b: *Bench) {
     feature_prepare();
     set_bytes(b, feature_text.count);
     for b feature_require(feature_find_all(*feature_re[FEATURE_LITERAL], feature_text), feature_expected[FEATURE_LITERAL]);
-} @bench
+} @Bench
 
 // ----------------------------------------------------------------------------- typed captures
 
@@ -172,7 +172,7 @@ capture_dates__jacket_static :: (b: *Bench) {
         feature_require(all.count, feature_expected[FEATURE_TYPED]);
         array_free(all);
     }
-} @bench
+} @Bench
 
 capture_dates__jacket :: (b: *Bench) {
     feature_prepare();
@@ -191,4 +191,4 @@ capture_dates__jacket :: (b: *Bench) {
         feature_require(all.count, feature_expected[FEATURE_TYPED]);
         array_free(all);
     }
-} @bench
+} @Bench

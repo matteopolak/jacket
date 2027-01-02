@@ -18,14 +18,14 @@ the_user_has_a_name_and_a_home_directory :: () {
             expect(account_ok && to_string(account.pw_name) == user);
         }
     }
-} @test
+} @Test
 
 machine_queries_return_something :: () {
     #if OS != .WASM {
         expect(S.get_machinename().count > 0);
         expect(S.get_path_of_running_executable().count > 0);
     }
-} @test
+} @Test
 
 processor_counts_are_positive_and_ordered :: () {
     #if OS != .WASM {
@@ -36,7 +36,7 @@ processor_counts_are_positive_and_ordered :: () {
         expect(S.get_number_of_processors(.ALL_PHYSICAL) <= S.get_number_of_processors(.ALL_LOGICAL));
         expect(S.get_number_of_processors(.PERFORMANCE_LOGICAL) <= S.get_number_of_processors(.ALL_LOGICAL));
     }
-} @test
+} @Test
 
 error_values_and_strings_follow_errno :: () {
     #if OS != .WASM {
@@ -49,7 +49,7 @@ error_values_and_strings_follow_errno :: () {
             expect(S.get_error_string(P.ENOENT).count > 0);
         }
     }
-} @test
+} @Test
 
 // System does not build for wasm: there the tests are skipped and their bodies left out.
 #scope_file

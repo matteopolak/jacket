@@ -9,7 +9,7 @@
 
 joins :: () {
     expect_equal(tprint("%-%", "a", "b"), "a-b");
-} @test
+} @Test
 ```
 
 ```sh
@@ -23,7 +23,7 @@ You write unit tests with the [`Testing` module](../extensions/testing.md); gold
 
 | Status | Exit | Meaning |
 | --- | --- | --- |
-| success | 0 | every test passed, was skipped, or failed under `@xfail` |
+| success | 0 | every test passed, was skipped, or failed under `@Xfail` |
 | failure | 1 | a test failed |
 | error | 2 | nothing matched, the tests did not compile, or the command line or `jacket.toml` was wrong |
 
@@ -36,15 +36,15 @@ A test root is a folder with a `tests/` directory or a `module.jai`.
 | `tests/name.jai` ending in expected output (`//= stdout`, `//= stderr` or `//= exit`) | golden: built and run alone, output compared |
 | `tests/compile_fail/name.jai` ending in `//= stderr` | compile-fail: must fail to type-check with those diagnostics |
 | a file in a folder below `tests/` ending in expected output | golden (`folder/name`), or compile-fail with `// test: compile_fail` on top |
-| every other `tests/*.jai` | unit test file: all are loaded into one program, whose `@test` procedures are the tests |
+| every other `tests/*.jai` | unit test file: all are loaded into one program, whose `@Test` procedures are the tests |
 | a ```` ```jai ```` block in a library's doc comment | doc test |
-| any other `.jai` file in the root with a `@test` or `@bench` procedure | tests beside the code |
+| any other `.jai` file in the root with a `@Test` or `@Bench` procedure | tests beside the code |
 
 Anything else below `tests/` is there for the tests to `#load` or `#import`.
 
 ### Tests beside the code
 
-A `@test` or `@bench` procedure can sit in any `.jai` file of the project, and they are never compiled into the program `jacket build` writes.
+A `@Test` or `@Bench` procedure can sit in any `.jai` file of the project, and they are never compiled into the program `jacket build` writes.
 
 - A file inside a library (below a `module.jai`) is tested as part of that module, so its tests see what the library's own files see. The procedure must not be under `#scope_file`.
 - Any other file is loaded into the unit program like the files of `tests/`, and has to import what it uses.
@@ -72,7 +72,7 @@ A `[test] paths` entry is a folder or a [path pattern](jailint.md#path-patterns)
 
 ## Writing tests
 
-Notes after a unit test's body set its options, and a note's brackets close on the line they open. A golden or compile-fail file takes them from `// test:` lines at the top, as does a unit file that wants one for every test in it:
+Notes after a unit test's body set its options, and a note's brackets close on the line they open. Names are compared ignoring case and `_`, so `@SkipOn` and `@skip_on` are one note. A golden or compile-fail file takes them from `// test:` lines at the top, as does a unit file that wants one for every test in it:
 
 ```jai fragment
 // test: only(.LINUX,.MACOS) timeout(10)
@@ -80,28 +80,28 @@ Notes after a unit test's body set its options, and a note's brackets close on t
 
 | Note | Effect |
 | --- | --- |
-| `@timeout(N)` | kill after N seconds (0 for no limit); the default is `--timeout`, then `[test] timeout`, then 120 |
-| `@slow` | started first, and gets no `SLOW` line |
-| `@serial` | runs while no other test does |
-| `@cases(LIST)` | runs once per entry, each a subtest ([checks and cases](../extensions/testing.md#checks-cases-snapshots-and-the-test-program)) |
-| `@property`, `@property(N)` | runs once per generated input, 100 by default; `@generate(NAME)` supplies the values |
-| `@compile_time` | runs inside the compiler, once per build |
-| `@retries(N)` | retries for this test |
-| `@only(...)` | runs only on these targets |
-| `@skip_on(...)` | skips on any of these targets; `reason = "..."` says why |
-| `@needs(.NETWORK)` | skips unless the run has the capability |
-| `optional(NAME)` | skips, instead of failing, when an `args` entry uses `${NAME}` and it is unset |
-| `@interp_only`, `@native_only` | runs only with, or without, `--interp` |
-| `@exit(N)` | the program must exit with status N |
-| `@should_fail`, `@should_fail("text")` | must fail; the failure message or stderr must contain the text (any one of several) |
-| `@xfail`, `@xfail(reason)` | a known failure; passing is an error |
-| `@allow_leaks` | the tracking allocator reports no leaks |
-| `@args("a", "b $TEMP/x")` | golden: program arguments, where `$TEMP` is a fresh folder, `$DIR` the test's folder and `${NAME}` an environment variable that must be set |
-| `@warns("text")` | golden: the compiler must warn with this text |
-| `@check_only` | golden: type-check only, so another target needs no runner |
-| `@compile_fail` | file header only: a compile-fail test |
+| `@Timeout(N)` | kill after N seconds (0 for no limit); the default is `--timeout`, then `[test] timeout`, then 120 |
+| `@Slow` | started first, and gets no `SLOW` line |
+| `@Serial` | runs while no other test does |
+| `@Cases(LIST)` | runs once per entry, each a subtest ([checks and cases](../extensions/testing.md#checks-cases-snapshots-and-the-test-program)) |
+| `@Property`, `@Property(N)` | runs once per generated input, 100 by default; `@Generate(NAME)` supplies the values |
+| `@CompileTime` | runs inside the compiler, once per build |
+| `@Retries(N)` | retries for this test |
+| `@Only(...)` | runs only on these targets |
+| `@SkipOn(...)` | skips on any of these targets; `reason = "..."` says why |
+| `@Needs(.NETWORK)` | skips unless the run has the capability |
+| `@Optional(NAME)` | skips, instead of failing, when an `args` entry uses `${NAME}` and it is unset |
+| `@InterpOnly`, `@NativeOnly` | runs only with, or without, `--interp` |
+| `@Exit(N)` | the program must exit with status N |
+| `@ShouldFail`, `@ShouldFail("text")` | must fail; the failure message or stderr must contain the text (any one of several) |
+| `@Xfail`, `@Xfail(reason)` | a known failure; passing is an error |
+| `@AllowLeaks` | the tracking allocator reports no leaks |
+| `@Args("a", "b $TEMP/x")` | golden: program arguments, where `$TEMP` is a fresh folder, `$DIR` the test's folder and `${NAME}` an environment variable that must be set |
+| `@Warns("text")` | golden: the compiler must warn with this text |
+| `@CheckOnly` | golden: type-check only, so another target needs no runner |
+| `@CompileFail` | file header only: a compile-fail test |
 
-The targets `only` and `skip_on` take are `.LINUX`, `.MACOS`, `.WINDOWS`, `.WASM`, `.ANDROID`, `.X64`, `.ARM64`, `.INTERP`, `.NATIVE` and `.CHECK` (a `--check-only` run), and every kind you name must match. `mode`, `cpu` and `host` narrow a call, as in `skip_on(.WINDOWS, cpu = .ARM64)`; `host` is the CPU `jaic` runs on, for tests whose `#run` code uses that CPU's instructions. Several `only(...)` calls must all pass. An unknown note is a warning and ignored.
+The targets `@Only` and `@SkipOn` take are `.LINUX`, `.MACOS`, `.WINDOWS`, `.WASM`, `.ANDROID`, `.X64`, `.ARM64`, `.INTERP`, `.NATIVE` and `.CHECK` (a `--check-only` run), and every kind you name must match. `mode`, `cpu` and `host` narrow a call, as in `@SkipOn(.WINDOWS, cpu = .ARM64)`; `host` is the CPU `jaic` runs on, for tests whose `#run` code uses that CPU's instructions. Several `@Only(...)` calls must all pass. An unknown note is a warning and ignored.
 
 A run has the capabilities of `--needs` and `JACKET_NEEDS` (comma-separated), or of `[test] needs` when neither is given. Every program the run starts gets the list in `JACKET_NEEDS`, so it can ask `needs_declared("gpu")` from `Extensions/System` and fail when a device the run promised is missing.
 
@@ -160,14 +160,14 @@ jacket test --check-only --os windows
 
 ## Running
 
-Each unit test runs in its own process, `-j` at a time (all threads by default), `@slow` ones first and `@serial` ones last. With `--interp` or `--no-isolation`, tests share processes, and a crash fails one test while a new process takes the rest. Output is captured and shown with a failure (`--no-capture` streams it, `--quiet` prints only failures), and each test gets a fresh `temp_dir`, kept if it fails (`--keep-temp` keeps all). `--fail-fast` starts nothing new after the first failure. `--seed N` fixes the seed of property tests, which a failure reports.
+Each unit test runs in its own process, `-j` at a time (all threads by default), `@Slow` ones first and `@Serial` ones last. With `--interp` or `--no-isolation`, tests share processes, and a crash fails one test while a new process takes the rest. Output is captured and shown with a failure (`--no-capture` streams it, `--quiet` prints only failures), and each test gets a fresh `temp_dir`, kept if it fails (`--keep-temp` keeps all). `--fail-fast` starts nothing new after the first failure. `--seed N` fixes the seed of property tests, which a failure reports.
 
 | Status | Meaning |
 | --- | --- |
 | `PASS`, `FAIL`, `SKIP` | passed, failed or skipped |
 | `TIMEOUT` | ran past its timeout and was killed with its process group |
 | `XFAIL` | a known failure |
-| `XPASS` | passed under `@xfail`, which fails the run so that you remove the note |
+| `XPASS` | passed under `@Xfail`, which fails the run so that you remove the note |
 | `FLAKY` | failed and then passed on a retry; counts as a pass unless `flaky-fails` |
 
 A test that dies of a signal or a Windows exception shows the last 64 lines of its output, and native builds add a stack trace. Stopping `jacket` with Ctrl+C or a signal also stops the programs it started.

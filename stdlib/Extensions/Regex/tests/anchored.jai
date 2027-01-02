@@ -28,24 +28,24 @@ captures_come_back_from_the_last_stop :: () {
     }
 
     assert(failures == 0, "% comparisons failed", failures);
-} @test
+} @Test
 
 // Four tests, each with patterns of its own, so that they run side by side.
 anchored_patterns_match_as_unanchored_ones_1 :: () {
     compare_random_patterns(0x2545F4914F6CDD1D);
-} @test
+} @Test
 
 anchored_patterns_match_as_unanchored_ones_2 :: () {
     compare_random_patterns(0x9E3779B97F4A7C15);
-} @test
+} @Test
 
 anchored_patterns_match_as_unanchored_ones_3 :: () {
     compare_random_patterns(0x5851F42D4C957F2D);
-} @test
+} @Test
 
 anchored_patterns_match_as_unanchored_ones_4 :: () {
     compare_random_patterns(0x14057B7EF767814F);
-} @test
+} @Test
 
 #scope_file
 

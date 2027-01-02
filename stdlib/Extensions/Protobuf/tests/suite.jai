@@ -70,7 +70,7 @@ wire_primitives :: () {
     r := Proto.Reader.{ bytes = .{ 8, storage.data } };
 
     expect_equal(Proto.read_fixed(*r, 8), 0x0807060504030201);
-} @test
+} @Test
 
 scalar_fixtures :: () {
     // Every scalar kind, written directly from field tags and the wire format.
@@ -120,7 +120,7 @@ scalar_fixtures :: () {
     require(we.kind == .NONE);
     defer Proto.free_protobuf(*wide);
     expect(wide.s32_ == 0 && wide.packed.count == 1 && wide.packed[0] == 0);
-} @test
+} @Test
 
 presence_unknown_groups :: () {
     value, error := from_hex(M, "8801009201001007a80607");
@@ -150,7 +150,7 @@ presence_unknown_groups :: () {
     require(de.kind == .NONE);
     defer Proto.free_protobuf(*discarded);
     expect_equal(Proto.unknown_fields(*discarded).count, 0);
-} @test
+} @Test
 
 repeated_and_merge :: () {
     value, error := from_hex(M, "9a01020102980103a00101a201020101aa010161aa010162b20102080192010208019201022002");
@@ -173,7 +173,7 @@ repeated_and_merge :: () {
     expect_equal(value.packed.count, 4);
     Proto.free_protobuf(*value);
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 oneof_ownership :: () {
     value, error := from_hex(M, "ca0103616461d20103353535da01020801da01022002");
@@ -193,7 +193,7 @@ oneof_ownership :: () {
     defer free(encoded.data);
     expect(Proto.bytes_equal(encoded, bytes));
     expect_equal(M.proto_via_numbers[cast(s64) value.via.which], 28);
-} @test
+} @Test
 
 maps_all_modes :: () {
     text :: "ba01070a016112020801ba01070a016112022002c2010408011001c2010408011002c20100";
@@ -242,7 +242,7 @@ maps_all_modes :: () {
     defer Proto.free_protobuf(*t2);
     expect(Proto.equal(table, t2));
     expect_equal(Flat.sample.api.All.Status.ACTIVE, cast(Flat.sample.api.All.Status) 1);
-} @test
+} @Test
 
 wire_errors :: () {
     inputs := string.["0001", "808080801000", "0e", "0f", "0c", "0b", "0b14", "7201ff", "8080808080808080808000", "80808080808080808002", "720500", "ba0103080112", "88808080800000"];
@@ -266,7 +266,7 @@ wire_errors :: () {
     require(e.kind == .NONE);
     defer Proto.free_protobuf(*bad);
     expect_equal(bad.data[0], 255);
-} @test
+} @Test
 
 truncation_and_random_bytes :: () {
     // One string nested inside one message means every proper prefix after the first tag truncates.
@@ -294,7 +294,7 @@ truncation_and_random_bytes :: () {
 
         Proto.free_protobuf(*value);
     }
-} @test
+} @Test
 
 round_trip_properties :: () {
     rng: Fuzz.Rng;
@@ -324,7 +324,7 @@ round_trip_properties :: () {
         Proto.free_protobuf(*original);
         Proto.free_protobuf(*value);
     }
-} @test
+} @Test
 
 append_and_optional_payloads :: () {
     Small :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M { optional string name=1; optional bytes data=2; optional bool flag=3; repeated bytes blobs=4; }");
@@ -358,7 +358,7 @@ append_and_optional_payloads :: () {
     require(ae.kind == .NONE);
     defer Proto.free_protobuf(*again);
     expect(Proto.equal(value, again));
-} @test
+} @Test
 
 default_depth_limit :: () {
     Chain :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message Node { Node next=1; }");
@@ -382,7 +382,7 @@ default_depth_limit :: () {
     require(se.kind == .NONE);
     defer Proto.free_protobuf(*success);
     expect(Proto.equal(root, success));
-} @test
+} @Test
 
 utf8_boundaries :: () {
     valid := string.["", "ascii", "é", "€", "😀"];
@@ -429,7 +429,7 @@ utf8_boundaries :: () {
         _, error := from_hex(M, it);
         expect(error.kind == .BAD_UTF8);
     }
-} @test
+} @Test
 
 mutation_ownership :: () {
     bytes := hex("72036162639201051203616263aa010161b201051203616263ba010a0a016112051203616263ca0103616263a80607");
@@ -454,7 +454,7 @@ mutation_ownership :: () {
 
         slot.* = original;
     }
-} @test
+} @Test
 
 other_schema_properties :: () {
     Scalars :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message Numbers { int32 signed=1; uint64 unsigned=2; optional bool present=3; }");
@@ -491,7 +491,7 @@ other_schema_properties :: () {
         defer Proto.free_protobuf(*decoded);
         expect(Proto.equal(list, decoded));
     }
-} @test
+} @Test
 
 payload_decode_ownership :: () {
     bytes := hex("72036162637a020102aa0103646566b2010512036b6964f80101");
@@ -506,7 +506,7 @@ payload_decode_ownership :: () {
     expect_equal(Proto.unknown_fields(*value).count, 0); // Field 31 is a known field.
     Proto.free_protobuf(*value);
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_merge_keeps_backing :: () {
     value, error := from_hex(M, "7203666f6f");
@@ -523,7 +523,7 @@ payload_merge_keeps_backing :: () {
     expect_equal(old, "foo"); // Replaced block slices remain valid until owner free.
     expect_equal(value.labels[0], "x");
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_redecode_existing :: () {
     value, error := from_hex(M, "aa010178");
@@ -541,7 +541,7 @@ payload_redecode_existing :: () {
     expect_equal(value.labels.count, 9);
     expect_equal(value.text, "z");
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_hand_replacements :: () {
     value, error := from_hex(M, "72036162637a020102");
@@ -550,7 +550,7 @@ payload_hand_replacements :: () {
     value.text = copy_string("assigned");
     value.data = NewArray(3, u8);
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_setters_copy_other_decode :: () {
     value, error := from_hex(M, "72036162637a020102");
@@ -567,7 +567,7 @@ payload_setters_copy_other_decode :: () {
     Proto.set_string(*value, *value.text, value.text);
     Proto.set_bytes(*value, *value.data, value.data);
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_hand_built_free :: () {
     value: M;
@@ -581,7 +581,7 @@ payload_hand_built_free :: () {
     array_add(Proto.unknown_bytes(*value), 1);
     Proto.free_protobuf(*value);
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_independent_child_merge :: () {
     child, ce := from_hex(C, "12036f6c64");
@@ -599,7 +599,7 @@ payload_independent_child_merge :: () {
     require(merged.kind == .NONE);
     expect_equal(value.child.label, "new");
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 payload_unknown_storage :: () {
     // Unknown field 100, then a known string; repeat merge grows unknown storage.
@@ -626,7 +626,7 @@ payload_unknown_storage :: () {
     expect(Proto.equal(value, again));
     Proto.free_protobuf(*value);
     Proto.free_protobuf(*again);
-} @test
+} @Test
 
 // Interleaved repeated fields force in-place growth, block resizing and scrap reuse.
 arena_growth_roundtrip :: () {
@@ -661,4 +661,4 @@ arena_growth_roundtrip :: () {
     }
 
     Proto.free_protobuf(*source);
-} @test
+} @Test

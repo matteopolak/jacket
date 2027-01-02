@@ -98,7 +98,7 @@
 
         expect(find_label(*ui, "CHEVRON_DOWN") != null);
         expect(find_label(*ui, "FOLDER_OPEN") != null);
-    } @test
+    } @Test
 
     a_click_on_the_chevron_says_so :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -126,7 +126,7 @@
         frame(*ui);
 
         expect(!files.on_chevron);
-    } @test
+    } @Test
 
     theme_padding :: () -> float {
         return default_theme().padding;
@@ -150,7 +150,7 @@
         frame(*ui);
 
         expect_equal(files.menu, 4);
-    } @test
+    } @Test
 
     Docs :: struct {
         names: [3] string = .["a.txt", "b.jai", "c.md"];
@@ -224,7 +224,7 @@
         expect(name.text_style.font == other.text_style.font);
         expect_equal(name.text_style.color, other.text_style.color);
         expect_equal(name.text_style.color, default_theme().text);
-    } @test
+    } @Test
 
     the_active_tab_has_a_pill_and_no_accent_rule :: () {
         ui := headless(.{ width = 400, height = 100 });
@@ -242,7 +242,7 @@
 
         expect_equal(active.style.highlight.a, 0.0);
         expect(active.style.background.a > other.style.background.a);
-    } @test
+    } @Test
 
     tab_icons_take_the_tint_of_their_file :: () {
         ui := headless(.{ width = 400, height = 100 });
@@ -268,7 +268,7 @@
         expect(found_jai);
         expect(found_md);
         expect(file_tint("b.jai") != file_tint("c.md"));
-    } @test
+    } @Test
 
     tabs_select_close_and_report_right_clicks :: () {
         ui := headless(.{ width = 400, height = 100 });
@@ -300,7 +300,7 @@
         send_mouse_up(*ui, .RIGHT);
         frame(*ui);
         expect_equal(docs.menu, 3);
-    } @test
+    } @Test
 
     // The middle of a row's letters, halfway between capital and lowercase height, from the baseline the draw puts them on.
     text_middle :: (ui: *UI_State, node: *Node) -> float {
@@ -382,7 +382,7 @@
 
         // The field sits inside the folder: right of the folder's own icon.
         expect(field.rect.x > folder.rect.x + 14);
-    } @test
+    } @Test
 
     enter_submits_and_escape_cancels_an_editing_row :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -409,7 +409,7 @@
         send_key(*ui, .ESCAPE);
         frame(*ui);
         expect(naming.submitted == 1 && naming.cancelled == 1);
-    } @test
+    } @Test
 
     clicking_away_cancels_an_editing_row :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -429,7 +429,7 @@
 
         expect(naming.cancelled == 1 && naming.submitted == 0);
         expect(naming.clicked == 1);
-    } @test
+    } @Test
 
     an_editing_rows_error_shows_under_its_field_in_the_error_colour :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -451,7 +451,7 @@
         expect(message != null);
         expect(message.rect.y >= field.rect.y + field.rect.h - 1);
         expect(message.text_style.color == ui.theme_cell.value.error);
-    } @test
+    } @Test
 
     text_is_centred_on_its_row_and_its_icon :: () {
         ui := headless(.{ width = 300, height = 200, system_fonts = true });
@@ -488,5 +488,5 @@
         tab_caption := tab.children[1];
 
         expect(abs(text_middle(*tabs, tab_caption) - (tab.rect.y + tab.rect.h / 2)) <= 1);
-    } @test
+    } @Test
 }

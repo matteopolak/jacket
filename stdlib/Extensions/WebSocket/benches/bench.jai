@@ -91,7 +91,7 @@ websocket_benches :: () -> string {
 
     for compression: 0..1 for secure : 0..1 for input : 0..5 {
         name := string.["hello", "unicode", "empty", "repeat", "binary", "ping"][input];
-        print(*out, "%_%_% :: (b: *Bench) { websocket_case(b, %, %, %); } @bench\n", name,
+        print(*out, "%_%_% :: (b: *Bench) { websocket_case(b, %, %, %); } @Bench\n", name,
             ifx compression == 1 then "deflate" else "plain", ifx secure == 1 then "tls" else "tcp", compression == 1, secure == 1, input);
     }
 

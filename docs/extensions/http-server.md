@@ -333,7 +333,7 @@ There is no index file: route `/` to `file_response` yourself. `folder_path` app
 
 `test_client(*app)` is the ordinary [client](http-client.md) connected to the app through a pipe in memory. A request goes through the same parsing, limits, middleware and error mapping as on a real connection, and no test needs to sleep. The expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and carry on, and `run_tests` exits 1 if any failed.
 
-`expect`, `expect_equal`, `run_tests` and `Test_Case` are those of [`Extensions/Testing`](testing.md), so a program may import both modules. The response expectations work in its `@test` procedures, and its other checks, such as `expect_near`, count in `run_tests`.
+`expect`, `expect_equal`, `run_tests` and `Test_Case` are those of [`Extensions/Testing`](testing.md), so a program may import both modules. The response expectations work in its `@Test` procedures, and its other checks, such as `expect_near`, count in `run_tests`.
 
 ```jai
 #import "Basic";

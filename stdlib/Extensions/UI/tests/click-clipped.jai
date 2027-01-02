@@ -39,7 +39,7 @@
         expect(contains(caught, "clipped away or off-screen"));
         expect(contains(caught, "row 29"));
         free(caught.data);
-    } @test
+    } @Test
 
     contains :: (text: string, needle: string) -> bool {
         if needle.count > text.count return false;

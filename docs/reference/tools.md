@@ -123,7 +123,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-doc_comments <dir>` | print the doc comments of the library in &lt;dir&gt; as records, for `jacket test`; -import_dir folders are searched for the modules it imports |
 | `-doc_gaps <dir>` | print which public declarations of the library in &lt;dir&gt; have docs and an example; -import_dir folders are searched for the modules it imports |
 | `-doc_model <dir>` | print the documentation of the library in &lt;dir&gt; (items, signatures, docs) as JSON, with what its public top-level `#insert`s declare (compiled once with default module parameters), for `jacket doc` |
-| `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, and the line ranges of their `@test` and `@bench` procedures, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
+| `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, and the line ranges of their `@Test` and `@Bench` procedures, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
 | `--color <when>` | colour in diagnostics: auto, always or never |
 | `-profile` | count what the interpreter runs per procedure and print the busiest |
 | `-profile_runs` | print the compile-time runs (#run, constants, metaprograms) by the work they did |
@@ -438,7 +438,7 @@ jacket dep <COMMAND>
 
 ### Testing
 
-`jacket test` builds the `@test` procedures once and runs each in its own process. [jacket test](../tools/jacket-test.md) covers filters, coverage and the test library.
+`jacket test` builds the `@Test` procedures once and runs each in its own process. [jacket test](../tools/jacket-test.md) covers filters, coverage and the test library.
 
 Build the tests once, then run each in its own process (`-os`/`-cpu` as in jaic; flags after `--` go to jaic)
 
@@ -475,7 +475,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--coverage-include <DIR>` | Also report the code below this folder (repeatable); by default the test roots and the folders of `-import_dir` |
 | `--watch` | Run again whenever a `.jai` file of the tests or the code they import changes |
 | `-j, --jobs <N>` | Tests run at once, as jaic's -j [default: the machine's threads] |
-| `--timeout <SECONDS>` | Seconds before a test without `@timeout` is killed; 0 for no limit [default: 120] |
+| `--timeout <SECONDS>` | Seconds before a test without `@Timeout` is killed; 0 for no limit [default: 120] |
 | `--retries <N>` | Run a failed test again up to N times; one that then passes is FLAKY |
 | `--fail-fast` | Start no more tests after the first failure |
 | `--no-fail-fast` | Run every test even when a profile sets `fail-fast` |
@@ -493,7 +493,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
-| `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`); `JACKET_NEEDS` adds to it |
+| `--needs <LIST>` | Capabilities this machine has, for tests with `@Needs` (`network,gpu`); `JACKET_NEEDS` adds to it |
 | `--profile <NAME>` | Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket bench`] |
 | `--release` | Build with the `release` profile: `--profile release` |
 | `--print-profile` | Print the build profile's settings and the jaic flags they become, and run nothing |
@@ -510,9 +510,9 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 
 ### Benchmarking
 
-`jacket bench` builds the `@bench` procedures optimized and measures them. [jacket bench](../tools/jacket-bench.md) covers baselines and comparisons.
+`jacket bench` builds the `@Bench` procedures optimized and measures them. [jacket bench](../tools/jacket-bench.md) covers baselines and comparisons.
 
-Build and measure the `@bench` procedures (optimized by default; the options of `test` select and build them)
+Build and measure the `@Bench` procedures (optimized by default; the options of `test` select and build them)
 
 ```text
 jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
@@ -547,7 +547,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--coverage-include <DIR>` | Also report the code below this folder (repeatable); by default the test roots and the folders of `-import_dir` |
 | `--watch` | Run again whenever a `.jai` file of the tests or the code they import changes |
 | `-j, --jobs <N>` | Tests run at once, as jaic's -j [default: the machine's threads] |
-| `--timeout <SECONDS>` | Seconds before a test without `@timeout` is killed; 0 for no limit [default: 120] |
+| `--timeout <SECONDS>` | Seconds before a test without `@Timeout` is killed; 0 for no limit [default: 120] |
 | `--retries <N>` | Run a failed test again up to N times; one that then passes is FLAKY |
 | `--fail-fast` | Start no more tests after the first failure |
 | `--no-fail-fast` | Run every test even when a profile sets `fail-fast` |
@@ -565,7 +565,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
-| `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`); `JACKET_NEEDS` adds to it |
+| `--needs <LIST>` | Capabilities this machine has, for tests with `@Needs` (`network,gpu`); `JACKET_NEEDS` adds to it |
 | `--profile <NAME>` | Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket bench`] |
 | `--release` | Build with the `release` profile: `--profile release` |
 | `--print-profile` | Print the build profile's settings and the jaic flags they become, and run nothing |
@@ -578,9 +578,9 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--create-missing` | Write the missing expected diagnostics of compile-fail tests from what the compiler printed, and change nothing else (missing ones fail otherwise) |
 | `--review` | Go through the pending `.snap.new` snapshots one by one (only lists them without a terminal) |
 | `--seed <N>` | The seed property tests start from [default: random for each run, shown with a failure] |
-| `--samples <N>` | Samples per benchmark, over `@samples` [default: 50] |
+| `--samples <N>` | Samples per benchmark, over `@Samples` [default: 50] |
 | `--warmup <MS>` | Warm-up per benchmark in milliseconds, at least; it goes on until the time per iteration is steady [default: 100] |
-| `--measure-ms <MS>` | Time to spend sampling each benchmark in milliseconds, over `@min_time` [default: 1000] |
+| `--measure-ms <MS>` | Time to spend sampling each benchmark in milliseconds, over `@MinTime` [default: 1000] |
 | `--resamples <N>` | Bootstrap resamples for the confidence intervals and the comparison [default: 100000] |
 | `--noise-threshold <PCT>` | A change smaller than this many percent is noise [default: 2] |
 | `--significance <P>` | A change counts when its p-value is below this [default: 0.05] |

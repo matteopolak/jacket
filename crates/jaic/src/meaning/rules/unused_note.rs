@@ -126,7 +126,9 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
 
         if crate::sema::COMPILER_NOTES.contains(&name)
             || LINT_NOTES.contains(&name)
-            || TOOL_NOTES.contains(&name)
+            || TOOL_NOTES
+                .iter()
+                .any(|tool| crate::test_notes::note_key(tool) == crate::test_notes::note_key(name))
             || name == crate::suppress::NOTE
             || cx.in_code_operand(note.span)
             || read.contains(&(note.span.start, note.span.end))

@@ -56,7 +56,7 @@ decodes_to_linear_light :: () {
         within(linear.g, it.linear_g, 0.0000002, label);
         within(linear.b, it.linear_b, 0.0000002, label);
     }
-} @test
+} @Test
 
 converts_to_oklab_and_oklch :: () {
     for GENERATED_CASES {
@@ -73,7 +73,7 @@ converts_to_oklab_and_oklch :: () {
         // Below this chroma the hue is dominated by rounding noise, and the module reports 0 for it.
         if it.lch_c > 0.002 within_hue(lch.h, it.lch_h, 0.01, label);
     }
-} @test
+} @Test
 
 oklab_round_trips_to_the_same_byte :: () {
     for GENERATED_CASES {
@@ -85,7 +85,7 @@ oklab_round_trips_to_the_same_byte :: () {
         expect(to_srgb8(to_hsl(want)) == want, label);
         expect(to_srgb8(to_hsv(want)) == want, label);
     }
-} @test
+} @Test
 
 converts_to_hsl_and_hsv :: () {
     for GENERATED_CASES {
@@ -102,7 +102,7 @@ converts_to_hsl_and_hsv :: () {
         within(hsv.s, it.hsv_s, 0.000002, label);
         within(hsv.v, it.hsv_v, 0.000002, label);
     }
-} @test
+} @Test
 
 computes_wcag_luminance_and_contrast :: () {
     for GENERATED_CASES {
@@ -111,4 +111,4 @@ computes_wcag_luminance_and_contrast :: () {
         within(luminance(color), it.luminance, 0.0000005, label);
         within(contrast_ratio(color, WHITE), it.contrast_with_white, it.contrast_with_white * 0.000001, label);
     }
-} @test
+} @Test

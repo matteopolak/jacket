@@ -4,7 +4,7 @@
 // ends the program with a summary and a non-zero exit code when anything failed.
 //
 // `expect`, `expect_equal`, `run_tests` and `Test_Case` are `Extensions/Testing`'s own, so the
-// expectations work in its `@test` procedures, its other checks count in `run_tests`, and a
+// expectations work in its `@Test` procedures, its other checks count in `run_tests`, and a
 // program may import both modules.
 //
 // ```jai,ignore

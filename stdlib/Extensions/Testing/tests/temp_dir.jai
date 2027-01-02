@@ -11,4 +11,4 @@ temp_dir_stays :: (t: *Test) {
 
     expect_equal(temp_dir(t), before);
     expect_equal(path, before);
-} @test
+} @Test

@@ -88,7 +88,7 @@ plugin_commands_run_as_one_undo_step_named_after_them :: (t: *Test) {
     expect_equal(get(*rig.game.world, first, Transform).position.y, 5.0);
 
     expect(!run_command(ed, "nothing"));
-} @test
+} @Test
 
 plugin_commands_replace_by_id_and_appear_in_the_menu_and_palette :: (t: *Test) {
     rig: Plugin_Rig;
@@ -144,7 +144,7 @@ plugin_commands_replace_by_id_and_appear_in_the_menu_and_palette :: (t: *Test) {
     frame_all(*rig.ui);
     expect_equal(entity_count(*rig.game.world), 3);
     expect(!ed.plugins.palette.open);
-} @test
+} @Test
 
 plugin_shortcuts_run_commands_and_refuse_taken_keys :: (t: *Test) {
     rig: Plugin_Rig;
@@ -199,7 +199,7 @@ plugin_shortcuts_run_commands_and_refuse_taken_keys :: (t: *Test) {
     expect(editor_shortcut(ed, cast(Key_Code) #char "M", with_alt));
     expect_equal(entity_count(*rig.game.world), 3);
     expect(!editor_shortcut(ed, cast(Key_Code) #char "M", primary));
-} @test
+} @Test
 
 // --- Panes ---
 
@@ -268,7 +268,7 @@ plugin_panes_draw_offscreen_keep_state_and_edit_with_one_step_per_click :: (t: *
     for items if it.label == "Counter" listed = true;
 
     expect(listed);
-} @test
+} @Test
 
 Plugin_Wide_State :: struct {
     clicks: s32;
@@ -297,7 +297,7 @@ plugin_pane_state_carries_over_by_field_name :: (t: *Test) {
     expect_equal(wide.clicks, 4);
     expect_equal(wide.note, 3);
     expect_equal(wide.extra, 2.5);
-} @test
+} @Test
 
 Plugin_Every_Frame :: struct {
     builds: s32;
@@ -332,7 +332,7 @@ plugin_panes_can_ask_for_every_frame :: (t: *Test) {
     }
 
     expect_equal(state.builds, before + 3); // one build per editor frame, counted rather than timed
-} @test
+} @Test
 
 // --- Tools ---
 
@@ -460,7 +460,7 @@ plugin_tools_take_the_left_button_and_a_stroke_is_one_undo_step :: (t: *Test) {
 
     expect(hit.hit);
     expect(hit.distance > 4 && hit.distance < 6);
-} @test
+} @Test
 
 viewport_pixel_center :: (ed: *Editor) -> Vec2 {
     return .{ cast(float) ed.viewport.width / 2, cast(float) ed.viewport.height / 2 };
@@ -524,7 +524,7 @@ plugin_inspectors_add_to_or_replace_the_field_list :: (t: *Test) {
     expect(find_label(*rig.ui, "only the custom body") != null);
     expect(find_label(*rig.ui, "outer_angle") == null);
     expect_equal(ed.plugins.inspectors.count, 1); // one per component type
-} @test
+} @Test
 
 // --- Hooks ---
 
@@ -632,7 +632,7 @@ plugin_hooks_hear_of_selection_scenes_play_and_entities :: (t: *Test) {
     Plugin_Fs.erase(path);
     Plugin_Basic.free(plugin_hits.path.data);
     plugin_hits = .{};
-} @test
+} @Test
 
 plugin_hook_make_one :: (ed: *Editor) {
     // Only the first time: undo changes the selection too.
@@ -660,7 +660,7 @@ plugin_hook_changes_join_the_step_that_caused_them_and_do_not_recurse :: (t: *Te
     expect_equal(entity_count(*rig.game.world), 2);
     expect(undo(ed));
     expect_equal(entity_count(*rig.game.world), 0);
-} @test
+} @Test
 
 // --- The API ---
 
@@ -743,7 +743,7 @@ plugin_api_reads_and_writes_components_with_undo :: (t: *Test) {
     expect(!is_valid(find_material(ed, "no such material")));
     expect(!is_valid(find_texture(ed, "no such texture")));
     expect_equal(scene_path(ed), "");
-} @test
+} @Test
 
 plugin_api_edits_made_between_frames_are_one_step_and_a_slider_drag_merges :: (t: *Test) {
     rig: Plugin_Rig;
@@ -768,4 +768,4 @@ plugin_api_edits_made_between_frames_are_one_step_and_a_slider_drag_merges :: (t
     expect_equal(get(world, e, Light).range, 10.0);
     expect_equal(get(world, e, Light).intensity, 3.0);
     expect(!can_undo(ed));
-} @test
+} @Test

@@ -19,7 +19,7 @@ free_releases_a_decoded_message :: () {
     expect_equal(value.kids.count, 0);
 
     Proto.free_protobuf(*value);
-} @test
+} @Test
 
 an_error_owns_nothing_and_renders :: () {
     _, error := Proto.decode(Api.M, u8.[10, 5, 104]);
@@ -27,4 +27,4 @@ an_error_owns_nothing_and_renders :: () {
     expect(error.kind == .TRUNCATED);
     expect(Proto.error_text(error).count > 0);
     expect_equal(Proto.error_text(.{}), "no error");
-} @test
+} @Test

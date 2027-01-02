@@ -374,86 +374,86 @@ check_every_scene_on_grid :: (cell: float32, shuffled: bool) {
 
 a_grid_with_cells_of_half_a_unit_matches_the_exact_answers :: () {
     check_every_scene_on_grid(0.5, false);
-} @test
+} @Test
 
 a_grid_with_cells_of_three_quarters_matches_the_exact_answers :: () {
     check_every_scene_on_grid(0.75, false);
-} @test
+} @Test
 
 a_grid_with_unit_cells_matches_the_exact_answers :: () {
     check_every_scene_on_grid(1, false);
-} @test
+} @Test
 
 a_grid_with_cells_of_three_matches_the_exact_answers :: () {
     check_every_scene_on_grid(3, false);
-} @test
+} @Test
 
 a_grid_with_cells_of_eight_matches_the_exact_answers :: () {
     check_every_scene_on_grid(8, true);
-} @test
+} @Test
 
 a_grid_with_one_huge_cell_matches_the_exact_answers :: () {
     check_every_scene_on_grid(10000, false);
-} @test
+} @Test
 
 a_grid_filled_in_another_order_gives_the_same_answers :: () {
     check_every_scene_on_grid(2, true);
-} @test
+} @Test
 
 // ---- Trees ----
 
 a_tree_built_with_the_surface_area_heuristic_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.BUILT);
-} @test
+} @Test
 
 a_tree_built_at_the_median_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.BUILT_MEDIAN);
-} @test
+} @Test
 
 a_tree_built_with_two_bins_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.BUILT_TWO_BINS);
-} @test
+} @Test
 
 a_tree_built_with_many_bins_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.BUILT_MANY_BINS);
-} @test
+} @Test
 
 a_tree_built_with_one_bin_matches_the_exact_answers :: () {
     // Fewer than two bins is the median split.
     check_every_scene_on_tree(.BUILT_ONE_BIN);
-} @test
+} @Test
 
 a_tree_built_with_more_bins_than_allowed_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.BUILT_TOO_MANY_BINS);
-} @test
+} @Test
 
 a_tree_built_with_negative_bins_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.BUILT_NEGATIVE_BINS);
-} @test
+} @Test
 
 a_tree_grown_by_inserts_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.INSERTED);
-} @test
+} @Test
 
 a_tree_grown_by_inserts_in_reverse_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.INSERTED_REVERSED);
-} @test
+} @Test
 
 a_tree_grown_by_inserts_in_a_shuffled_order_matches_the_exact_answers :: () {
     check_every_scene_on_tree(.INSERTED_SHUFFLED);
-} @test
+} @Test
 
 a_rebuilt_tree_keeps_the_exact_answers :: () {
     check_every_scene_on_tree(.REBUILT);
-} @test
+} @Test
 
 a_tree_whose_items_all_moved_away_and_back_keeps_the_exact_answers :: () {
     check_every_scene_on_tree(.MOVED_AWAY_AND_BACK);
-} @test
+} @Test
 
 a_tree_with_half_its_items_deleted_and_inserted_again_keeps_the_exact_answers :: () {
     check_every_scene_on_tree(.DELETED_AND_INSERTED_AGAIN);
-} @test
+} @Test
 
 // ---- Edit sequences ----
 
@@ -561,7 +561,7 @@ grids_follow_every_insert_delete_and_move_exactly :: () {
             else check_edits_on_grid(3, edit, edit_index, cell);
         }
     }
-} @test
+} @Test
 
 trees_follow_every_insert_delete_and_move_exactly :: () {
     for edit, edit_index: EDITS {
@@ -573,7 +573,7 @@ trees_follow_every_insert_delete_and_move_exactly :: () {
             check_edits_on_tree(3, edit, edit_index, false, 0);
         }
     }
-} @test
+} @Test
 
 trees_keep_the_exact_answers_when_rebuilt_during_the_edits :: () {
     for edit, edit_index: EDITS {
@@ -585,4 +585,4 @@ trees_keep_the_exact_answers_when_rebuilt_during_the_edits :: () {
             check_edits_on_tree(3, edit, edit_index, false, 1);
         }
     }
-} @test
+} @Test

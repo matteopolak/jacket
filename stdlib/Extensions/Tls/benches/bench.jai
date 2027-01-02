@@ -283,16 +283,16 @@ Tls_Bench :: struct {
 
 plain_tcp :: (b: *Bench) {
     tls_case(b, 0);
-} @bench
+} @Bench
 
 tls_upload :: (b: *Bench) {
     tls_case(b, 1);
-} @bench
+} @Bench
 
 tls_download :: (b: *Bench) {
     tls_case(b, 2);
-} @bench
+} @Bench
 
 tls_handshakes :: (b: *Bench) {
     tls_case(b, 3);
-} @bench
+} @Bench

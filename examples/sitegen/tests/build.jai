@@ -34,7 +34,7 @@ pages_and_assets_are_written :: (t: *Test) {
     expect(output_exists(site, "guide/start.html"));
     expect(!output_exists(site, "style.css"));
     expect(!output_exists(site, "_template.html"));
-} @test
+} @Test
 
 assets_are_published_under_a_hashed_name :: (t: *Test) {
     site := a_small_site(t);
@@ -50,7 +50,7 @@ assets_are_published_under_a_hashed_name :: (t: *Test) {
     // Each page links to it relative to itself.
     expect(contains(output_text(site, "index.html"), tprint("<link href=\"%\">", css)));
     expect(contains(output_text(site, "guide/start.html"), tprint("<link href=\"../%\">", css)));
-} @test
+} @Test
 
 the_hash_changes_with_the_content_only :: (t: *Test) {
     site := a_small_site(t);
@@ -73,7 +73,7 @@ the_hash_changes_with_the_content_only :: (t: *Test) {
     expect(published_as(first, "style.", ".css") != published_as(changed, "style.", ".css"));
     // The old file stays; the build only adds.
     expect(output_exists(site, published_as(first, "style.", ".css")));
-} @test
+} @Test
 
 links_between_pages_end_in_html :: (t: *Test) {
     site := a_small_site(t);
@@ -83,7 +83,7 @@ links_between_pages_end_in_html :: (t: *Test) {
 
     expect(contains(output_text(site, "index.html"), "<a href=\"guide/start.html#top\">the guide</a>"));
     expect(contains(output_text(site, "guide/start.html"), "<a href=\"../index.html\">home page</a>"));
-} @test
+} @Test
 
 the_nav_lists_every_page_and_marks_the_current_one :: (t: *Test) {
     site := a_small_site(t);
@@ -95,7 +95,7 @@ the_nav_lists_every_page_and_marks_the_current_one :: (t: *Test) {
 
     expect(contains(html, "<li><a href=\"../index.html\">Home</a></li>"));
     expect(contains(html, "<li><a href=\"../guide/start.html\" aria-current=\"page\">Start here</a></li>"));
-} @test
+} @Test
 
 small_images_are_inlined_and_big_ones_are_linked :: (t: *Test) {
     site := a_small_site(t);
@@ -117,7 +117,7 @@ small_images_are_inlined_and_big_ones_are_linked :: (t: *Test) {
     expect(contains(html, tprint("<a href=\"%\">download</a>", big)));
     // An inlined image is still published, so other sites can link to it.
     expect(published_as(result, "img/dot.", ".png").count > 0);
-} @test
+} @Test
 
 pages_in_folders_reach_assets_through_dots :: (t: *Test) {
     site := a_small_site(t);
@@ -131,7 +131,7 @@ pages_in_folders_reach_assets_through_dots :: (t: *Test) {
     defer free_result(*result);
 
     expect(contains(output_text(site, "a/b/deep.html"), tprint("src=\"../../%\"", published_as(result, "img/big.", ".png"))));
-} @test
+} @Test
 
 broken_links_are_warnings :: (t: *Test) {
     site := a_small_site(t);
@@ -150,7 +150,7 @@ broken_links_are_warnings :: (t: *Test) {
     expect(warned_about(result, "`../../out.md` points outside the site"));
     // The page is still written, with the links as typed (a page link still ends in .html).
     expect(contains(output_text(site, "broken.html"), "<a href=\"https://example.com\">d</a>"));
-} @test
+} @Test
 
 drafts_and_private_files_are_left_out :: (t: *Test) {
     site := a_small_site(t);
@@ -170,7 +170,7 @@ drafts_and_private_files_are_left_out :: (t: *Test) {
     expect(!output_exists(site, "wip.html"));
     expect(!output_exists(site, "_notes.html"));
     expect(warned_about(result, "`wip.md` links to a page that does not exist"));
-} @test
+} @Test
 
 the_front_matter_title_beats_the_heading :: (t: *Test) {
     site := a_small_site(t);
@@ -185,7 +185,7 @@ the_front_matter_title_beats_the_heading :: (t: *Test) {
     expect(contains(output_text(site, "about.html"), "<title>About us</title>"));
     expect(contains(output_text(site, "index.html"), "<title>Home</title>"));
     expect(contains(output_text(site, "plain.html"), "<title>plain</title>"));
-} @test
+} @Test
 
 without_a_template_the_built_in_page_is_used :: (t: *Test) {
     site := fixture(t);
@@ -200,7 +200,7 @@ without_a_template_the_built_in_page_is_used :: (t: *Test) {
 
     expect(begins_with(html, "<!doctype html>"));
     expect(contains(html, "<h1 id=\"hi\">Hi</h1>"));
-} @test
+} @Test
 
 a_template_can_live_anywhere :: (t: *Test) {
     site := a_small_site(t);
@@ -213,7 +213,7 @@ a_template_can_live_anywhere :: (t: *Test) {
     defer free_result(*result);
 
     expect(begins_with(output_text(site, "index.html"), "THEME <h1"));
-} @test
+} @Test
 
 a_bad_template_stops_the_build_before_anything_is_written :: (t: *Test) {
     site := a_small_site(t);
@@ -228,7 +228,7 @@ a_bad_template_stops_the_build_before_anything_is_written :: (t: *Test) {
     expect(contains(result.error, "_template.html"));
     expect_equal(result.pages, 0);
     expect(!output_exists(site, "index.html"));
-} @test
+} @Test
 
 a_template_with_a_missing_asset_warns :: (t: *Test) {
     site := a_small_site(t);
@@ -241,7 +241,7 @@ a_template_with_a_missing_asset_warns :: (t: *Test) {
 
     expect_equal(result.error, "");
     expect(warned_about(result, "missing asset `nothing.css`"));
-} @test
+} @Test
 
 the_output_folder_may_be_inside_the_source :: (t: *Test) {
     site := a_small_site(t);
@@ -258,7 +258,7 @@ the_output_folder_may_be_inside_the_source :: (t: *Test) {
     // The first build's files are not read back in as pages or assets.
     expect_equal(second.pages, 2);
     expect_equal(second.assets, 1);
-} @test
+} @Test
 
 an_empty_source_folder_builds_an_empty_site :: (t: *Test) {
     site := fixture(t);
@@ -272,7 +272,7 @@ an_empty_source_folder_builds_an_empty_site :: (t: *Test) {
     expect_equal(result.error, "");
     expect_equal(result.pages, 0);
     expect_equal(result.files.count, 0);
-} @test
+} @Test
 
 // The folders are compared as places, not as text, however they were spelled.
 an_output_folder_inside_the_source_is_not_read_back :: (t: *Test) {
@@ -295,7 +295,7 @@ an_output_folder_inside_the_source_is_not_read_back :: (t: *Test) {
         expect_equal(again.pages, first.pages, it.out);
         expect_equal(again.assets, first.assets, it.out);
     }
-} @test
+} @Test
 
 building_into_the_source_folder_is_refused :: (t: *Test) {
     site := a_small_site(t);
@@ -305,4 +305,4 @@ building_into_the_source_folder_is_refused :: (t: *Test) {
 
     expect(contains(result.error, "source folder"), result.error);
     expect_equal(result.files.count, 0);
-} @test
+} @Test

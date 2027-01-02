@@ -90,7 +90,7 @@ END
         expect(!gone);
         expect_equal(closed.kind, Library_Error_Kind.CLOSED);
         close_library(*library);
-    } @test
+    } @Test
 
     // A file that is not there, and one that is no library, are both `NOT_FOUND` and carry the system's message.
     unopenable_files_are_not_found :: (t: *Test) {
@@ -114,7 +114,7 @@ END
         expect_equal(refused.kind, Library_Error_Kind.NOT_FOUND);
         expect(refused.message.count > 0);
         expect(!other.handle);
-    } @test
+    } @Test
 
     // The zero value is a closed library: closing it is harmless, and it finds nothing.
     zero_value_is_closed :: (t: *Test) {
@@ -127,5 +127,5 @@ END
 
         expect(!address);
         expect_equal(error.kind, Library_Error_Kind.CLOSED);
-    } @test
+    } @Test
 }

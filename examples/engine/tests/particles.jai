@@ -47,7 +47,7 @@ rate_makes_particles_per_second :: (t: *Test) {
     stats := particle_stats(game);
 
     assert(stats.spawned == stats.alive + stats.died);
-} @test
+} @Test
 
 bursts_fire_on_time_and_repeat :: (t: *Test) {
     game := particles_game();
@@ -67,7 +67,7 @@ bursts_fire_on_time_and_repeat :: (t: *Test) {
     assert(particle_count(game, e) == 20, "got %", particle_count(game, e));
     particles_run(game, 3);
     assert(particle_count(game, e) == 30, "three cycles, got %", particle_count(game, e));
-} @test
+} @Test
 
 lifetimes_expire :: (t: *Test) {
     game := particles_game();
@@ -84,7 +84,7 @@ lifetimes_expire :: (t: *Test) {
     particles_run(game, 0.4);
     assert(particle_count(game, e) == 0);
     assert(particle_stats(game).died == 12);
-} @test
+} @Test
 
 non_looping_emitters_stop :: (t: *Test) {
     game := particles_game();
@@ -107,7 +107,7 @@ non_looping_emitters_stop :: (t: *Test) {
     restart_particles(game, e);
     particles_run(game, 1);
     assert(particle_count(game, e) >= 58, "got %", particle_count(game, e));
-} @test
+} @Test
 
 prewarm_starts_full :: (t: *Test) {
     game := particles_game();
@@ -130,7 +130,7 @@ prewarm_starts_full :: (t: *Test) {
 
     tick(game, 1.0 / 60);
     assert(particle_count(game, cold_entity) <= 1);
-} @test
+} @Test
 
 gravity_pulls_particles_down :: (t: *Test) {
     game := particles_game();
@@ -153,7 +153,7 @@ gravity_pulls_particles_down :: (t: *Test) {
     assert(pool.count == 5);
     assert(pool.py[0] < -1.1 && pool.py[0] > -1.4, "got %", pool.py[0]);
     assert(particle_pool(game, floating).py[0] == 0);
-} @test
+} @Test
 
 drag_slows_particles :: (t: *Test) {
     game := particles_game();
@@ -174,7 +174,7 @@ drag_slows_particles :: (t: *Test) {
     particles_run(game, 0.5);
     assert(particle_pool(game, a).py[0] > 4.7);
     assert(particle_pool(game, b).py[0] < 3.5);
-} @test
+} @Test
 
 the_plane_stops_falling_particles :: (t: *Test) {
     game := particles_game();
@@ -202,7 +202,7 @@ the_plane_stops_falling_particles :: (t: *Test) {
     assert(lowest >= -0.0001, "nothing goes through the plane, lowest %", lowest);
     assert(particle_pool(game, e).py[0] < 0.01, "they rest on it");
     assert(particle_stats(game).collisions >= 8);
-} @test
+} @Test
 
 bouncing_keeps_some_energy_and_loses_life :: (t: *Test) {
     game := particles_game();
@@ -229,7 +229,7 @@ bouncing_keeps_some_energy_and_loses_life :: (t: *Test) {
 
     assert(rebounded, "it came back up");
     assert(particle_count(game, e) == 0, "each hit costs a third of its life, so it died");
-} @test
+} @Test
 
 local_particles_follow_the_emitter :: (t: *Test) {
     game := particles_game();
@@ -253,7 +253,7 @@ local_particles_follow_the_emitter :: (t: *Test) {
     // The world-space particle stayed where it was born; the local one is drawn with the emitter.
     assert(particle_pool(game, a).px[0] == 0 && particle_pool(game, b).px[0] == 0);
     assert(particle_pool(game, a).position.x == 5);
-} @test
+} @Test
 
 velocity_and_noise_move_particles :: (t: *Test) {
     game := particles_game();
@@ -275,7 +275,7 @@ velocity_and_noise_move_particles :: (t: *Test) {
     pool := particle_pool(game, b);
 
     assert(abs(pool.px[0]) + abs(pool.py[0]) + abs(pool.pz[0]) > 0.01);
-} @test
+} @Test
 
 shapes_start_particles_where_they_belong :: (t: *Test) {
     game := particles_game();
@@ -327,7 +327,7 @@ shapes_start_particles_where_they_belong :: (t: *Test) {
 
         assert(abs(length(Vec3.{ circle.px[it], 0, circle.pz[it] }) - 2) < 0.01 && abs(circle.py[it]) < 0.01);
     }
-} @test
+} @Test
 
 curves_gradients_and_noise :: (t: *Test) {
     curve := Particle_Curve.{ 3, .[0, 0.5, 1, 0, 0], .[0, 2, 1, 0, 0] };
@@ -351,7 +351,7 @@ curves_gradients_and_noise :: (t: *Test) {
 
     assert(value_noise(Vec3.{ 1, 2, 3 }) == value_noise(Vec3.{ 1, 2, 3 }));
     assert(value_noise(Vec3.{ 0.5, 0.5, 0.5 }) != value_noise(Vec3.{ 7.5, 0.5, 0.5 }));
-} @test
+} @Test
 
 // A busy scene: three emitters with different shapes and forces.
 particles_build_effects :: (game: *Game, seed: u32) -> [3] Entity {
@@ -384,7 +384,7 @@ the_same_seed_gives_the_same_particles :: (t: *Test) {
 
     assert(hashes[0] == hashes[1], "same seed, same hash");
     assert(hashes[0] != hashes[2], "another seed, another hash");
-} @test
+} @Test
 
 jobs_do_not_change_the_result :: (t: *Test) {
     hashes: [2] u64;
@@ -407,7 +407,7 @@ jobs_do_not_change_the_result :: (t: *Test) {
 
     assert(hashes[0] == hashes[1], "threads must not matter");
     assert(jobs == 10 * 120, "every emitter is a job each frame, got %", jobs);
-} @test
+} @Test
 
 pausing_and_time_scale_follow_the_game :: (t: *Test) {
     game := particles_game();
@@ -432,7 +432,7 @@ pausing_and_time_scale_follow_the_game :: (t: *Test) {
     gained := particle_count(game, e) - before;
 
     assert(gained >= 29 && gained <= 31, "half speed, got %", gained);
-} @test
+} @Test
 
 sub_emitters_burst_where_particles_die :: (t: *Test) {
     game := particles_game();
@@ -461,7 +461,7 @@ sub_emitters_burst_where_particles_die :: (t: *Test) {
     assert(pool.count == 20, "four deaths of five, got %", pool.count);
     assert(abs(pool.px[0] - 7) < 0.01 && abs(pool.py[0]) < 0.01, "at the dead particles, got %, %", pool.px[0], pool.py[0]);
     assert(particle_stats(game).sub_spawned == 20);
-} @test
+} @Test
 
 pools_follow_their_entities :: (t: *Test) {
     game := particles_game();
@@ -487,7 +487,7 @@ pools_follow_their_entities :: (t: *Test) {
     particles_run(game, 0.1);
     assert(particle_stats(game).pools == 1);
     assert(particle_count(game, a) == 0);
-} @test
+} @Test
 
 emitters_save_and_load :: (t: *Test) {
     game := particles_game();
@@ -514,7 +514,7 @@ emitters_save_and_load :: (t: *Test) {
     assert(loaded.seed == 77 && loaded.bursts[1].count == 9 && loaded.bursts[1].cycles == 2);
     assert(loaded.color_over_lifetime.count == 2 && loaded.collide && loaded.space == .WORLD);
     assert(loaded.pool == -1, "runtime state is not saved");
-} @test
+} @Test
 
 steady_particles_do_not_allocate :: (t: *Test) {
     game := particles_game();
@@ -530,7 +530,7 @@ steady_particles_do_not_allocate :: (t: *Test) {
     assert(frame.counters[Counter.PARTICLES_ALIVE] > 100);
     assert(frame.counters[Counter.PARTICLES_SIMULATED] >= frame.counters[Counter.PARTICLES_ALIVE]);
     assert(frame.counters[Counter.ALLOCATIONS] == 0, "got %", frame.counters[Counter.ALLOCATIONS]);
-} @test
+} @Test
 
 // --- Drawing ---
 
@@ -644,7 +644,7 @@ particles_light_up_their_part_of_the_image :: (t: *Test) {
 
     assert(frame.counters[Counter.PARTICLES_DRAWN] == f.renderer.stats.particles);
     assert(frame.counters[Counter.PARTICLE_DRAWS] == 1);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 opaque_surfaces_hide_particles :: (t: *Test) {
     f: Particles_Fixture;
@@ -678,7 +678,7 @@ opaque_surfaces_hide_particles :: (t: *Test) {
 
     defer array_free(shown);
     assert(particles_pixel(shown, PARTICLES_W / 2, PARTICLES_H / 2).y > particles_pixel(plain, PARTICLES_W / 2, PARTICLES_H / 2).y + 0.1, "the particles_glow in front of the wall shows, got % over %", particles_pixel(shown, PARTICLES_W / 2, PARTICLES_H / 2), particles_pixel(plain, PARTICLES_W / 2, PARTICLES_H / 2));
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 emitters_with_one_blend_draw_together :: (t: *Test) {
     f: Particles_Fixture;
@@ -700,7 +700,7 @@ emitters_with_one_blend_draw_together :: (t: *Test) {
     // Far to near they are additive, alpha, additive: three runs, one particles_draw each.
     assert(f.renderer.stats.particle_draws == 3, "got %", f.renderer.stats.particle_draws);
     assert(f.renderer.stats.particles == particle_stats(f.game).alive);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 every_look_and_mode_is_valid_on_the_gpu :: (t: *Test) {
     f: Particles_Fixture;
@@ -729,7 +729,7 @@ every_look_and_mode_is_valid_on_the_gpu :: (t: *Test) {
     particles_draw(*f, 40);
     assert(f.renderer.stats.particles > 100);
     assert(f.renderer.stats.draws > f.renderer.stats.particle_draws);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 soft_particles_fade_where_they_meet_surfaces :: (t: *Test) {
     f: Particles_Fixture;
@@ -764,4 +764,4 @@ soft_particles_fade_where_they_meet_surfaces :: (t: *Test) {
     b := particles_pixel(soft, PARTICLES_W / 2, PARTICLES_H / 2);
 
     assert(a.x > b.x + 0.02, "soft particles are dimmer at the wall: hard %, soft %", a, b);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)

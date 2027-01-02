@@ -53,7 +53,7 @@ a_ray_hits_a_2d_triangle_from_either_winding :: () {
     _, ok := raycast(Ray2.{ Vec2.{ -1, 0 }, Vec2.X }, Triangle2.{ Vec2.ZERO, Vec2.X, Vec2.{ 2, 0 } });
 
     expect(!ok, "a triangle with no area is never hit");
-} @test
+} @Test
 
 a_ray_hits_a_2d_segment_where_the_lines_cross :: () {
     s := Segment2.{ Vec2.{ 0, -1 }, Vec2.{ 0, 3 } };
@@ -89,7 +89,7 @@ a_ray_hits_a_2d_segment_where_the_lines_cross :: () {
 
     _, ok = raycast(Ray2.{ Vec2.{ -4, 1 }, Vec2.X }, Segment2.{ Vec2.ONE, Vec2.ONE });
     expect(!ok, "a point segment");
-} @test
+} @Test
 
 // The nearest hit with the edges of a 2D triangle, each cast on its own.
 edge_cast_distance :: (ray: Ray2, t: Triangle2) -> float32, bool {
@@ -129,7 +129,7 @@ a_ray_hits_a_2d_triangle_where_the_edge_casts_say :: (ray: Ray2, t: Triangle2) {
     }
 
     if ok && inside expect(hit.distance == 0 && hit.normal == Vec2.ZERO, "inside is a hit at 0");
-} @test @property(600) @generate(any_ray2) @generate(any_triangle2)
+} @Test @Property(600) @Generate(any_ray2) @Generate(any_triangle2)
 
 // ---- Frustums ----
 
@@ -145,7 +145,7 @@ a_ray_hits_an_orthographic_frustum_like_the_box_it_is :: (ray: Ray3, box: Aabb3)
 
     expect(ok == want_ok, tprint("ray % box %: frustum % box %", ray, box, ok, want_ok));
     if ok expect(abs(hit.distance - want.distance) < 1.0e-3 && approx_equal(hit.normal, want.normal, 1.0e-3), tprint("hit % vs %", hit, want));
-} @test @property(500) @generate(any_ray3) @generate(any_aabb3)
+} @Test @Property(500) @Generate(any_ray3) @Generate(any_aabb3)
 
 a_ray_meets_a_perspective_frustum_where_its_planes_say :: (ray: Ray3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.{ 1, 2, 3 }, Vec3.{ 1, 2, 3 } + seed * Vec3.NEG_Z, Vec3.Y);
@@ -185,7 +185,7 @@ a_ray_meets_a_perspective_frustum_where_its_planes_say :: (ray: Ray3, seed: Quat
 
         for f.planes expect(signed_distance(it, mid) > -2.0e-3, "the middle of the interval is inside");
     }
-} @test @property(400) @generate(any_ray3) @generate(any_quat)
+} @Test @Property(400) @Generate(any_ray3) @Generate(any_quat)
 
 a_ray_starting_inside_a_frustum_hits_at_zero :: () {
     f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
@@ -209,7 +209,7 @@ a_ray_starting_inside_a_frustum_hits_at_zero :: () {
     hit, ok = raycast(Ray3.{ Vec3.ZERO, Vec3.NEG_Z }, open);
     enter, exit, interval_ok = ray_interval(Ray3.{ Vec3.ZERO, Vec3.NEG_Z }, open);
     expect(ok && approx_equal(hit.distance, 1, 1.0e-5) && interval_ok && exit == FLOAT32_INFINITY, tprint("open frustum: % %", hit, exit));
-} @test
+} @Test
 
 // ---- Frustum tests of capsules, segments and triangles ----
 
@@ -243,7 +243,7 @@ a_segment_classifies_by_where_its_points_lie :: (s: Segment3, seed: Quat) {
     }
 
     expect(overlaps(f, s) == (state != .OUTSIDE) && overlaps(s, f) == overlaps(f, s), "overlaps agrees with classify");
-} @test @property(500) @generate(any_segment3) @generate(any_quat)
+} @Test @Property(500) @Generate(any_segment3) @Generate(any_quat)
 
 a_capsule_classifies_by_where_its_axis_lies :: (c: Capsule3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
@@ -262,7 +262,7 @@ a_capsule_classifies_by_where_its_axis_lies :: (c: Capsule3, seed: Quat) {
     }
 
     expect(overlaps(f, c) == (state != .OUTSIDE), "overlaps agrees with classify");
-} @test @property(500) @generate(any_capsule3) @generate(any_quat)
+} @Test @Property(500) @Generate(any_capsule3) @Generate(any_quat)
 
 a_triangle_classifies_by_where_its_points_lie :: (t: Triangle3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
@@ -287,7 +287,7 @@ a_triangle_classifies_by_where_its_points_lie :: (t: Triangle3, seed: Quat) {
     if seen expect(state != .OUTSIDE, tprint("triangle % is visible but classified outside", t));
 
     expect(overlaps(f, t) == (state != .OUTSIDE) && overlaps(t, f) == overlaps(f, t), "overlaps agrees with classify");
-} @test @property(500) @generate(any_triangle3) @generate(any_quat)
+} @Test @Property(500) @Generate(any_triangle3) @Generate(any_quat)
 
 shapes_inside_and_outside_a_frustum_are_told_apart :: () {
     f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
@@ -300,7 +300,7 @@ shapes_inside_and_outside_a_frustum_are_told_apart :: () {
     expect(classify(f, Triangle3.{ Vec3.{ -1, -1, -5 }, Vec3.{ 1, -1, -5 }, Vec3.{ 0, 1, -5 } }) == .INSIDE, "a triangle inside");
     expect(classify(f, Triangle3.{ Vec3.{ -1, -1, 5 }, Vec3.{ 1, -1, 5 }, Vec3.{ 0, 1, 5 } }) == .OUTSIDE, "a triangle behind");
     expect(overlaps(f, Capsule3.{ Vec3.{ 0, 0, -20 }, Vec3.{ 0, 0, -30 }, 11 }), "a fat capsule reaching in");
-} @test
+} @Test
 
 // ---- Frustums of every projection ----
 
@@ -394,7 +394,7 @@ the_corners_of_every_frustum_are_where_the_clip_cube_unprojects :: () {
             expect(approx_equal(box.min, wanted.min, 1.0e-8) && approx_equal(box.max, wanted.max, 1.0e-8), "the bounds are those of the corners");
         }
     }
-} @test
+} @Test
 
 every_projection_makes_a_frustum_that_matches_its_clip_volume :: (p: Vec3, seed: Quat) {
     eye := DVec3.{ 1, 2, 3 };
@@ -417,7 +417,7 @@ every_projection_makes_a_frustum_that_matches_its_clip_volume :: (p: Vec3, seed:
         // A reverse-Z projection's depth is the reverse: its clip volume is z between 0 and w too.
         expect(contains(f, point) == inside, tprint("%: point % contains % but clip says %", camera.name, point, contains(f, point), inside));
     }
-} @test @property(400) @generate(any_vec3) @generate(any_quat)
+} @Test @Property(400) @Generate(any_vec3) @Generate(any_quat)
 
 // ---- A light frustum fitted to a box ----
 
@@ -449,7 +449,7 @@ fitting_a_light_to_a_box_maps_the_box_onto_clip_space :: (box: Aabb3, direction:
     // The center of the box is in the middle of clip space, and the light looks along `direction`.
     expect(approx_equal(project_point(zo, center(box)), Vec3.{ 0, 0, 0.5 }, 2.0e-3), "center");
     expect(approx_equal(swizzle(project_point(zo, center(box) + direction * 50), "xy"), Vec2.ZERO, 2.0e-3), "looking along the direction");
-} @test @property(400) @generate(any_aabb3) @generate(any_direction) @generate(any_direction)
+} @Test @Property(400) @Generate(any_aabb3) @Generate(any_direction) @Generate(any_direction)
 
 the_fitted_frustum_holds_the_box_and_touches_it :: (box: Aabb3, direction: Vec3, up: Vec3) {
     assume(abs(dot(direction, up)) < 0.95);
@@ -482,7 +482,7 @@ the_fitted_frustum_holds_the_box_and_touches_it :: (box: Aabb3, direction: Vec3,
     wanted := bounds(f);
 
     expect(volume(wanted) >= volume(box) * 0.999, "the frustum's box is not smaller than the box");
-} @test @property(300) @generate(any_aabb3) @generate(any_direction) @generate(any_direction)
+} @Test @Property(300) @Generate(any_aabb3) @Generate(any_direction) @Generate(any_direction)
 
 a_light_looking_down_fits_the_box_by_hand :: () {
     box := Aabb3.{ Vec3.{ -4, 0, -4 }, Vec3.{ 4, 2, 4 } };
@@ -510,4 +510,4 @@ a_light_looking_down_fits_the_box_by_hand :: () {
     dlight := fit_frustum(DFrustum, DAabb3.{ DVec3.{ -4, 0, -4 }, DVec3.{ 4, 2, 4 } }, DVec3.NEG_Y, DVec3.Z);
 
     expect(contains(dlight, DVec3.{ 3.9, 0.1, 3.9 }) && !contains(dlight, DVec3.{ 4.1, 1, 0 }), "float64");
-} @test
+} @Test

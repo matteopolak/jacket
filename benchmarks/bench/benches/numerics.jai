@@ -17,7 +17,7 @@ math_functions :: (b: *Bench) {
     }
 
     black_box(sum);
-} @bench
+} @Bench
 
 // A raw value, a float in [0, 1) and a value in a range from a fixed seed.
 random_values :: (b: *Bench) {
@@ -35,7 +35,7 @@ random_values :: (b: *Bench) {
 
     black_box(checksum);
     black_box(sum);
-} @bench
+} @Bench
 
 // Setting, clearing and toggling scattered bits of a 1 048 576-bit array.
 bit_array_scatter :: (b: *Bench) {
@@ -53,7 +53,7 @@ bit_array_scatter :: (b: *Bench) {
     }
 
     black_box(bits[12345]);
-} @bench
+} @Bench
 
 // Iterating over every bit of a half-filled 1 048 576-bit array.
 bit_array_iterate :: (b: *Bench) {
@@ -71,4 +71,4 @@ bit_array_iterate :: (b: *Bench) {
         for bits if it set_count += 1;
         black_box(set_count);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)

@@ -33,7 +33,7 @@ allocates_and_pops :: () {
     expect_equal(stats.used, 0);
     expect_equal(stats.blocks, 0);
     expect(stats.high_water >= 200);
-} @test
+} @Test
 
 popped_memory_is_reused :: () {
     storage: [512] u8;
@@ -51,7 +51,7 @@ popped_memory_is_reused :: () {
     }
 
     expect(owns(*stack, keep));
-} @test
+} @Test
 
 stack_alignment_is_honoured :: () {
     storage: [8192] u8;
@@ -65,7 +65,7 @@ stack_alignment_is_honoured :: () {
         require(block != null);
         expect_equal((cast(u64) block) % cast(u64) alignment, 0);
     }
-} @test
+} @Test
 
 full_stack_returns_null :: () {
     storage: [256] u8;
@@ -81,7 +81,7 @@ full_stack_returns_null :: () {
     expect(allocate(*stack, 150, 1) == null);
     free(*stack, block);
     expect(allocate(*stack, 150, 1) == block); // room again once popped
-} @test
+} @Test
 
 out_of_order_release_is_deferred :: () {
     storage: [1024] u8;
@@ -100,7 +100,7 @@ out_of_order_release_is_deferred :: () {
     expect_equal(statistics(*stack).blocks, 1);
     expect(free(*stack, a));
     expect_equal(statistics(*stack).used, 0);
-} @test
+} @Test
 
 marks_and_rewind :: () {
     storage: [1024] u8;
@@ -126,7 +126,7 @@ marks_and_rewind :: () {
     reset(*stack);
     expect_equal(statistics(*stack).used, 0);
     expect_equal(statistics(*stack).blocks, 0);
-} @test
+} @Test
 
 stack_resizing :: () {
     storage: [2048] u8;
@@ -152,7 +152,7 @@ stack_resizing :: () {
     for 0..15 expect_equal(moved[it], cast(u8) it);
 
     expect(resize(*stack, null, 8) != null);
-} @test
+} @Test
 
 stack_owned_block_comes_from_the_backing_allocator :: () {
     stack: Stack_Allocator;
@@ -161,7 +161,7 @@ stack_owned_block_comes_from_the_backing_allocator :: () {
     expect_not_null(allocate(*stack, 100));
     free(*stack); // leak tracking checks the block went back
     expect(!init(*stack, -4));
-} @test
+} @Test
 
 stack_works_as_context_allocator :: () {
     storage: [1 << 14] u8;
@@ -188,7 +188,7 @@ stack_works_as_context_allocator :: () {
     other: int;
 
     expect(stack_allocator_proc(.IS_THIS_YOURS, 0, 0, *other, *stack) == null);
-} @test
+} @Test
 
 // Wasm has no threads.
 #if OS != .WASM {
@@ -243,5 +243,5 @@ stack_works_as_context_allocator :: () {
             expect_equal(it.wrong, 0);
             expect_equal(statistics(*it.stack).used, 0);
         }
-    } @test
+    } @Test
 }

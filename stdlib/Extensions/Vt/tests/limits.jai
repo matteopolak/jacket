@@ -52,7 +52,7 @@ no_allocations_and_random_chunking :: () {
 
     expect_equal(tally.outstanding, 0);
     expect_equal(tally.allocations, 0);
-} @test
+} @Test
 
 state_transitions_and_cancellation :: () {
     cases := string.[
@@ -82,7 +82,7 @@ state_transitions_and_cancellation :: () {
 
     defer free(invalid);
     expect_equal(invalid, "PRINT:90[]?0|");
-} @test
+} @Test
 
 invalid_options_and_limits :: () {
     bad := Vt_Options.[.{ max_params = 0 }, .{ max_params = 65 }, .{ max_intermediates = -1 }, .{ max_intermediates = 9 }, .{ max_osc_bytes = -1 }, .{ max_osc_bytes = 4097 }];
@@ -113,7 +113,7 @@ invalid_options_and_limits :: () {
 
     defer free(text);
     expect_equal(text, "CSI_DISPATCH:109/4294967295:false[]?0|");
-} @test
+} @Test
 
 hard_capacity_boundaries_and_finish :: () {
     p: Vt_Parser;
@@ -154,4 +154,4 @@ hard_capacity_boundaries_and_finish :: () {
     error = vt_feed(*p, "abc", null);
     expect_equal(error.kind, Vt_Error_Kind.OPTIONS);
     expect_equal(p.offset, offset);
-} @test
+} @Test

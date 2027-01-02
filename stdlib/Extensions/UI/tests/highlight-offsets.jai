@@ -42,5 +42,5 @@
         expect_equal(seen.starts[1], 3);
         expect_equal(seen.starts[2], 7);
         expect_equal(seen.lines[1], "cde");
-    } @test
+    } @Test
 }

@@ -39,5 +39,5 @@
 
         expect(count > 4);
         expect_equal(high - low, 2.0);
-    } @test
+    } @Test
 }

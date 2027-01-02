@@ -37,7 +37,7 @@
         expect(kinds[0] == .SHADOW && kinds[1] == .RECT);
         expect_equal(node.cmds[0].border, 12.0);
         expect_equal(node.cmds[0].radius, 6.0);
-    } @test
+    } @Test
 
     a_gradient_replaces_the_flat_fill :: () {
         ui: UI_State;
@@ -49,7 +49,7 @@
         expect(node.cmds[0].kind == .GRADIENT);
         expect_equal(node.cmds[0].color2, rgb(50, 52, 58));
         expect_equal(node.cmds[0].border, 1.0);
-    } @test
+    } @Test
 
     highlights_and_focus_rings_are_extra_commands :: () {
         ui: UI_State;
@@ -70,7 +70,7 @@
         expect(ring.rect.x == around.x && ring.rect.w == around.w);
         expect_equal(ring.border, 2.0);
         expect(ring.color.a == 0);
-    } @test
+    } @Test
 
     opacity_fades_a_node_and_everything_below_it :: () {
         ui: UI_State;
@@ -104,7 +104,7 @@
         }
 
         if glyphs expect_equal(glyph_alphas, 0.5 * glyphs);
-    } @test
+    } @Test
 
     changing_opacity_redraws_the_children :: () {
         ui: UI_State;
@@ -134,5 +134,5 @@
         set_style(node, style);
         frame(*ui);
         expect_equal(alpha_of(*ui, node), 1.0);
-    } @test
+    } @Test
 }

@@ -41,7 +41,7 @@ closing_asks_again_after_the_text_changed :: (t: *Test) {
     expect_equal(ed.docs.count, 1);
     close_active(*ed);
     expect_equal(ed.docs.count, 0);
-} @test
+} @Test
 
 the_save_as_prompt_asks_before_replacing_another_file :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -67,7 +67,7 @@ the_save_as_prompt_asks_before_replacing_another_file :: (t: *Test) {
     submit_prompt(*ed);
     text, _ = read_entire_file(other,, temp);
     expect_equal(text, "one\n");
-} @test
+} @Test
 
 clicking_a_problem_shows_its_document :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -92,7 +92,7 @@ clicking_a_problem_shows_its_document :: (t: *Test) {
     click(*ui, find_label(*ui, "wrong here   a.txt:1:2"));
     frame(*ui);
     expect(find_document(*ed, peek(ed.shown[0])) == first);
-} @test
+} @Test
 
 what_cannot_be_read_is_not_a_new_file :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -107,7 +107,7 @@ what_cannot_be_read_is_not_a_new_file :: (t: *Test) {
 
     expect(open_document(*ed, root) == null);
     expect_equal(ed.docs.count, 1);
-} @test
+} @Test
 
 a_reloaded_file_keeps_the_caret_on_a_character :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -125,7 +125,7 @@ a_reloaded_file_keeps_the_caret_on_a_character :: (t: *Test) {
     write_entire_file(tprint("%/a.txt", root), "aé\n");
     reload_document(*ed, doc);
     expect_equal(doc.edit.cursor, 1);
-} @test
+} @Test
 
 closing_a_group_leaves_its_documents_on_a_group_that_is_there :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -145,7 +145,7 @@ closing_a_group_leaves_its_documents_on_a_group_that_is_there :: (t: *Test) {
     close_group(*ed);
     frame(*ui);
     expect(split_has(*ed.groups, doc.side));
-} @test
+} @Test
 
 a_file_named_at_start_joins_a_group_of_the_saved_split :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -188,7 +188,7 @@ a_file_named_at_start_joins_a_group_of_the_saved_split :: (t: *Test) {
     for 0..MAX_GROUPS - 1 {
         if in_group(next.docs[0], it) expect(split_has(*next.groups, it));
     }
-} @test
+} @Test
 
 // What the terminal's screen says, its rows run together as a wrapped line is.
 terminal_screen :: (ed: *Editor) -> string {
@@ -224,7 +224,7 @@ showing_the_terminal_again_types_nothing_into_it :: (t: *Test) {
     toggle_terminal(*ed);
     frames_of_terminal(*ui);
     expect(!contains(terminal_screen(*ed), "cd '"));
-} @test
+} @Test
 
 shortcuts_leave_the_terminal_its_control_keys :: (t: *Test) {
     #if OS != .MACOS {
@@ -245,7 +245,7 @@ shortcuts_leave_the_terminal_its_control_keys :: (t: *Test) {
         frame(*ui);
         expect_equal(ed.docs.count, 1);
     }
-} @test
+} @Test
 
 // An editor on `a.jai` holding `text`, with no language server.
 language_editor :: (t: *Test, ui: *UI_State, ed: *Editor, text: string) -> *Document {
@@ -304,7 +304,7 @@ an_edit_of_an_empty_range_replaces_what_was_typed_since :: (t: *Test) {
     send_key(*ui, .ENTER);
     frame(*ui);
     expect_equal(contents(*doc.edit), "x.count\n");
-} @test
+} @Test
 
 details_asked_of_an_earlier_list_are_dropped :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -342,7 +342,7 @@ details_asked_of_an_earlier_list_are_dropped :: (t: *Test) {
     adopt_completion(*ed, doc, *items, true, contents(*doc.edit), 2, 0);
     completion_resolved(*ed, asked, null);
     expect_equal(ed.completion.resolved.count, 0);
-} @test
+} @Test
 
 diagnostics_go_with_a_server_that_dies :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -370,7 +370,7 @@ diagnostics_go_with_a_server_that_dies :: (t: *Test) {
 
     expect_equal(doc.diagnostics.items.count, 0);
     expect(ed.language.failed);
-} @test
+} @Test
 
 a_refused_request_says_what_the_server_said :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -396,7 +396,7 @@ a_refused_request_says_what_the_server_said :: (t: *Test) {
     awaiting(*ed, doc, "textDocument/semanticTokens/full/delta", 5, doc.lsp_version, 0);
     server_sends(*ed, "{\"id\":5,\"error\":{\"code\":-32603,\"message\":\"unknown result\"}}");
     expect_equal(doc.token_result_id, "");
-} @test
+} @Test
 
 a_cancelled_completion_request_can_be_asked_again :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -415,7 +415,7 @@ a_cancelled_completion_request_can_be_asked_again :: (t: *Test) {
     pop_ui();
     ed.language.ready = false;
     expect_equal(ed.completion.request_id, 0);
-} @test
+} @Test
 
 a_capability_that_is_false_is_not_one :: (t: *Test) {
     ed: Editor;
@@ -431,7 +431,7 @@ a_capability_that_is_false_is_not_one :: (t: *Test) {
     set_token_legend(*ed, *provider);
     expect(ed.language.semantic_tokens);
     expect(!ed.language.semantic_delta && !ed.language.semantic_range);
-} @test
+} @Test
 
 altgr_types_and_runs_no_command :: (t: *Test) {
     #if OS != .MACOS {
@@ -448,7 +448,7 @@ altgr_types_and_runs_no_command :: (t: *Test) {
         frame(*ui);
         expect_equal(ed.docs.count, 1);
     }
-} @test
+} @Test
 
 a_name_can_change_only_its_case :: (t: *Test) {
     ui := headless(.{ width = 900, height = 600 });
@@ -469,4 +469,4 @@ a_name_can_change_only_its_case :: (t: *Test) {
     expect(renamed);
     expect(file_exists(tprint("%/README", ed.root)));
     expect(!file_exists(tprint("%/README.renaming", ed.root)));
-} @test
+} @Test

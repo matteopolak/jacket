@@ -182,7 +182,7 @@ generation :: (b: *Bench) {
         black_box(output);
         free(output);
     }
-} @bench
+} @Bench
 
 // xorshift64*: update the state before returning the multiplied output.
 rng: u64 = 0x9E3779B97F4A7C15;
@@ -318,176 +318,176 @@ protobuf_case :: (b: *Bench, kind: int, operation: int, borrow: bool = false, sk
 
 mixed_encode :: (b: *Bench) {
     protobuf_case(b, 0, 0, false, false);
-} @bench
+} @Bench
 
 mixed_size :: (b: *Bench) {
     protobuf_case(b, 0, 2, false, false);
-} @bench
+} @Bench
 
 mixed_decode_owned_utf8 :: (b: *Bench) {
     protobuf_case(b, 0, 1, false, false);
-} @bench
+} @Bench
 
 mixed_decode_owned_unchecked :: (b: *Bench) {
     protobuf_case(b, 0, 1, false, true);
-} @bench
+} @Bench
 
 mixed_decode_borrow_utf8 :: (b: *Bench) {
     protobuf_case(b, 0, 1, true, false);
-} @bench
+} @Bench
 
 mixed_decode_borrow_unchecked :: (b: *Bench) {
     protobuf_case(b, 0, 1, true, true);
-} @bench
+} @Bench
 
 packed_1m_encode :: (b: *Bench) {
     protobuf_case(b, 1, 0, false, false);
-} @bench
+} @Bench
 
 packed_1m_size :: (b: *Bench) {
     protobuf_case(b, 1, 2, false, false);
-} @bench
+} @Bench
 
 packed_1m_decode_owned_utf8 :: (b: *Bench) {
     protobuf_case(b, 1, 1, false, false);
-} @bench
+} @Bench
 
 packed_1m_decode_owned_unchecked :: (b: *Bench) {
     protobuf_case(b, 1, 1, false, true);
-} @bench
+} @Bench
 
 packed_1m_decode_borrow_utf8 :: (b: *Bench) {
     protobuf_case(b, 1, 1, true, false);
-} @bench
+} @Bench
 
 packed_1m_decode_borrow_unchecked :: (b: *Bench) {
     protobuf_case(b, 1, 1, true, true);
-} @bench
+} @Bench
 
 deep_64_encode :: (b: *Bench) {
     protobuf_case(b, 2, 0, false, false);
-} @bench
+} @Bench
 
 deep_64_size :: (b: *Bench) {
     protobuf_case(b, 2, 2, false, false);
-} @bench
+} @Bench
 
 deep_64_decode_owned_utf8 :: (b: *Bench) {
     protobuf_case(b, 2, 1, false, false);
-} @bench
+} @Bench
 
 deep_64_decode_owned_unchecked :: (b: *Bench) {
     protobuf_case(b, 2, 1, false, true);
-} @bench
+} @Bench
 
 deep_64_decode_borrow_utf8 :: (b: *Bench) {
     protobuf_case(b, 2, 1, true, false);
-} @bench
+} @Bench
 
 deep_64_decode_borrow_unchecked :: (b: *Bench) {
     protobuf_case(b, 2, 1, true, true);
-} @bench
+} @Bench
 
 string_logs_encode :: (b: *Bench) {
     protobuf_case(b, 3, 0, false, false);
-} @bench
+} @Bench
 
 string_logs_size :: (b: *Bench) {
     protobuf_case(b, 3, 2, false, false);
-} @bench
+} @Bench
 
 string_logs_decode_owned_utf8 :: (b: *Bench) {
     protobuf_case(b, 3, 1, false, false);
-} @bench
+} @Bench
 
 string_logs_decode_owned_unchecked :: (b: *Bench) {
     protobuf_case(b, 3, 1, false, true);
-} @bench
+} @Bench
 
 string_logs_decode_borrow_utf8 :: (b: *Bench) {
     protobuf_case(b, 3, 1, true, false);
-} @bench
+} @Bench
 
 string_logs_decode_borrow_unchecked :: (b: *Bench) {
     protobuf_case(b, 3, 1, true, true);
-} @bench
+} @Bench
 
 string_logs_json_encode :: (b: *Bench) {
     protobuf_case(b, 3, 3, false, false);
-} @bench
+} @Bench
 
 string_logs_json_decode :: (b: *Bench) {
     protobuf_case(b, 3, 4, false, false);
-} @bench
+} @Bench
 
 string_logs_plain_json_encode :: (b: *Bench) {
     protobuf_case(b, 3, 5, false, false);
-} @bench
+} @Bench
 
 string_logs_plain_json_decode :: (b: *Bench) {
     protobuf_case(b, 3, 6, false, false);
-} @bench
+} @Bench
 
 packed_varints_encode :: (b: *Bench) {
     protobuf_case(b, 4, 0, false, false);
-} @bench
+} @Bench
 
 packed_varints_size :: (b: *Bench) {
     protobuf_case(b, 4, 2, false, false);
-} @bench
+} @Bench
 
 packed_varints_decode_owned_utf8 :: (b: *Bench) {
     protobuf_case(b, 4, 1, false, false);
-} @bench
+} @Bench
 
 packed_varints_decode_owned_unchecked :: (b: *Bench) {
     protobuf_case(b, 4, 1, false, true);
-} @bench
+} @Bench
 
 packed_varints_decode_borrow_utf8 :: (b: *Bench) {
     protobuf_case(b, 4, 1, true, false);
-} @bench
+} @Bench
 
 packed_varints_decode_borrow_unchecked :: (b: *Bench) {
     protobuf_case(b, 4, 1, true, true);
-} @bench
+} @Bench
 
 spans_encode :: (b: *Bench) {
     protobuf_case(b, 5, 0, false, false);
-} @bench
+} @Bench
 
 spans_size :: (b: *Bench) {
     protobuf_case(b, 5, 2, false, false);
-} @bench
+} @Bench
 
 spans_decode_owned_utf8 :: (b: *Bench) {
     protobuf_case(b, 5, 1, false, false);
-} @bench
+} @Bench
 
 spans_decode_owned_unchecked :: (b: *Bench) {
     protobuf_case(b, 5, 1, false, true);
-} @bench
+} @Bench
 
 spans_decode_borrow_utf8 :: (b: *Bench) {
     protobuf_case(b, 5, 1, true, false);
-} @bench
+} @Bench
 
 spans_decode_borrow_unchecked :: (b: *Bench) {
     protobuf_case(b, 5, 1, true, true);
-} @bench
+} @Bench
 
 spans_json_encode :: (b: *Bench) {
     protobuf_case(b, 5, 3, false, false);
-} @bench
+} @Bench
 
 spans_json_decode :: (b: *Bench) {
     protobuf_case(b, 5, 4, false, false);
-} @bench
+} @Bench
 
 spans_plain_json_encode :: (b: *Bench) {
     protobuf_case(b, 5, 5, false, false);
-} @bench
+} @Bench
 
 spans_plain_json_decode :: (b: *Bench) {
     protobuf_case(b, 5, 6, false, false);
-} @bench
+} @Bench

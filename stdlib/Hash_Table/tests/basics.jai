@@ -24,7 +24,7 @@ a_table_with_every_key_colliding_stays_correct :: () {
     H.table_add(*table, 90, 999);
     H.table_reset_keeping_memory(*table);
     expect(table.count == 0 && table.allocated >= 100);
-} @test
+} @Test
 
 #scope_file
 

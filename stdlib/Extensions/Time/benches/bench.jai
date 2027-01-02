@@ -13,7 +13,7 @@ civil_add_until :: (b: *Bench) {
         black_box(e);
         black_box(de);
     }
-} @bench
+} @Bench
 
 time_rfc3339_parse :: (b: *Bench) {
     text := "2024-03-10T07:30:00.123456789Z";
@@ -25,7 +25,7 @@ time_rfc3339_parse :: (b: *Bench) {
         black_box(v);
         black_box(e);
     }
-} @bench
+} @Bench
 
 time_rfc3339_format :: (b: *Bench) {
     instant, _ := BT.parse(BT.Timestamp, "2024-03-10T07:30:00.123456789Z");
@@ -40,7 +40,7 @@ time_rfc3339_format :: (b: *Bench) {
         black_box(e);
         free_buffers(*builder);
     }
-} @bench
+} @Bench
 
 time_dst_to_civil :: (b: *Bench) {
     zone, e := BT.time_zone_get("America/New_York");
@@ -53,7 +53,7 @@ time_dst_to_civil :: (b: *Bench) {
         v := BT.to_civil(black_box(zone), black_box(instant));
         black_box(v);
     }
-} @bench
+} @Bench
 
 time_cached_zone :: (b: *Bench) {
     zone, e := BT.time_zone_get("America/New_York");
@@ -67,7 +67,7 @@ time_cached_zone :: (b: *Bench) {
         black_box(ve);
         BT.time_zone_free(*v);
     }
-} @bench
+} @Bench
 
 time_posix_to_civil :: (b: *Bench) {
     zone, e := BT.time_zone_from_posix("EST5EDT,M3.2.0,M11.1.0");
@@ -80,7 +80,7 @@ time_posix_to_civil :: (b: *Bench) {
         v := BT.to_civil(black_box(zone), black_box(instant));
         black_box(v);
     }
-} @bench
+} @Bench
 
 time_civil_to_instant :: (b: *Bench) {
     zone, e := BT.time_zone_get("America/New_York");
@@ -94,4 +94,4 @@ time_civil_to_instant :: (b: *Bench) {
         black_box(v);
         black_box(ve);
     }
-} @bench
+} @Bench

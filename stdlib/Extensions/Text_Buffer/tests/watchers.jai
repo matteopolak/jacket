@@ -55,4 +55,4 @@ watchers_hear_every_change :: () {
 
     array_free(log.changes);
     array_free(other.changes);
-} @test
+} @Test

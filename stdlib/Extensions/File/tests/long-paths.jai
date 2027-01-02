@@ -132,5 +132,5 @@ Utilities :: #import "File_Utilities";
 
     long_paths_work_test :: (t: *Test) {
         long_paths_work();
-    } @test
+    } @Test
 }

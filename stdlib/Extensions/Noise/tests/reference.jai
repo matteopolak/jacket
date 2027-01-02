@@ -48,7 +48,7 @@ gradient_3d_matches_the_published_reference :: () {
         got := gradient_noise(*n, Vec3.{ cast(float32) it.x, cast(float32) it.y, cast(float32) it.z });
         expect(error_of(got, it.value) <= GRADIENT_EPSILON, tprint("case % at (%, %, %): % vs %", it_index, it.x, it.y, it.z, got, it.value));
     }
-} @test
+} @Test
 
 gradient_2d_matches_the_published_reference :: () {
     n := make_noise(0);
@@ -57,7 +57,7 @@ gradient_2d_matches_the_published_reference :: () {
         got := gradient_noise(*n, Vec2.{ cast(float32) it.x, cast(float32) it.y });
         expect(error_of(got, it.value) <= GRADIENT_EPSILON, tprint("case % at (%, %): % vs %", it_index, it.x, it.y, got, it.value));
     }
-} @test
+} @Test
 
 // The value the generator's implementation gives for this input; the paper lists no outputs.
 gradient_3d_gives_the_value_of_the_port_test_point :: () {
@@ -65,7 +65,7 @@ gradient_3d_gives_the_value_of_the_port_test_point :: () {
     got := gradient_noise(*n, Vec3.{ 3.14, 42, 7 });
 
     expect(abs(cast(float64) got - 0.13691995878400012) <= GRADIENT_EPSILON, tprint("noise(3.14, 42, 7) = %", got));
-} @test
+} @Test
 
 seeded_and_tiled_gradient_noise_matches_the_definition :: () {
     for GRADIENT_CASES {
@@ -85,7 +85,7 @@ seeded_and_tiled_gradient_noise_matches_the_definition :: () {
 
         expect(error_of(got, it.value) <= GRADIENT_EPSILON, tprint("case % (seed %, %D, period %): % vs %", it_index, it.seed, it.dims, it.period, got, it.value));
     }
-} @test
+} @Test
 
 value_noise_matches_the_definition :: () {
     for VALUE_CASES {
@@ -105,7 +105,7 @@ value_noise_matches_the_definition :: () {
 
         expect(error_of(got, it.value) <= GRADIENT_EPSILON, tprint("case % (seed %, %D, period %): % vs %", it_index, it.seed, it.dims, it.period, got, it.value));
     }
-} @test
+} @Test
 
 simplex_noise_matches_the_published_reference :: () {
     for SIMPLEX_CASES {
@@ -125,7 +125,7 @@ simplex_noise_matches_the_published_reference :: () {
         expect(error_of(got, it.value) <= SIMPLEX_EPSILON, tprint("case % (seed %, %D at %): % vs %", it_index, it.seed, it.dims, it.p, got, it.value));
     }
 
-} @test
+} @Test
 
 simplex_orientations_match_the_published_transforms :: () {
     for ORIENTED_CASES {
@@ -143,7 +143,7 @@ simplex_orientations_match_the_published_transforms :: () {
 
         expect(error_of(got, it.value) <= SIMPLEX_EPSILON, tprint("case % (seed %, %D %, at %): % vs %", it_index, it.seed, it.dims, orientation, it.p, got, it.value));
     }
-} @test
+} @Test
 
 // The value is a sum of up to 9 float32 terms of size about 100 before scaling, so the tolerance is wider.
 TILED_EPSILON :: 4.0e-4;
@@ -165,7 +165,7 @@ tiled_simplex_noise_matches_the_definition :: () {
 
         expect(error_of(got, it.value) <= TILED_EPSILON, tprint("case % (seed %, %D, period %): % vs %", it_index, it.seed, it.dims, it.period, got, it.value));
     }
-} @test
+} @Test
 
 simplex_shuffle_matches_the_published_reference :: () {
     for c: SHUFFLE_CASES {
@@ -181,7 +181,7 @@ simplex_shuffle_matches_the_published_reference :: () {
 
         expect(sum == c.sum, tprint("seed %: checksum % not %", c.seed, sum, c.sum));
     }
-} @test
+} @Test
 
 hash_matches_the_definition :: () {
     for HASH_CASES {
@@ -200,7 +200,7 @@ hash_matches_the_definition :: () {
 
         expect(got == expected, tprint("case % (%, seed %): % vs %", it_index, it.cell, it.seed, got, expected));
     }
-} @test
+} @Test
 
 cellular_noise_matches_the_definition :: () {
     for CELLULAR_CASES {
@@ -210,7 +210,7 @@ cellular_noise_matches_the_definition :: () {
         expect(error_of(got.f1, it.f1) <= 2.0e-5 && error_of(got.f2, it.f2) <= 2.0e-5, tprint("case % (seed %, %D, %): f1 % vs %, f2 % vs %", it_index, it.seed, it.dims, kind, got.f1, it.f1, got.f2, it.f2));
         expect(got.id == it.id, tprint("case %: id % vs %", it_index, got.id, it.id));
     }
-} @test
+} @Test
 
 // Samples where the second nearest point lies beyond the cells next to the sample's own, which a
 // 3 by 3 (by 3) search misses.
@@ -221,7 +221,7 @@ cellular_noise_is_exact_where_a_3_by_3_search_is_not :: () {
         expect(error_of(got.f1, it.f1) <= 2.0e-5 && error_of(got.f2, it.f2) <= 2.0e-5, tprint("case % (%D): f1 % vs %, f2 % vs %", it_index, it.dims, got.f1, it.f1, got.f2, it.f2));
         expect(got.id == it.id, tprint("case %: id % vs %", it_index, got.id, it.id));
     }
-} @test
+} @Test
 
 cellular_case :: (c: Cellular_Case) -> Cellular {
     n := make_noise(c.seed);

@@ -90,7 +90,7 @@ browser_lists_and_navigates_folders :: (t: *Test) {
     browser_up(ed);
     expect_equal(ed.browser.folder, "");
     expect_equal(view_names(ed).count, 4);
-} @test
+} @Test
 
 browser_filters_searches_and_sorts :: (t: *Test) {
     f: BrowserFixture;
@@ -120,7 +120,7 @@ browser_filters_searches_and_sorts :: (t: *Test) {
 
     expect_equal(names[0], "sub"); // folders still first
     expect_equal(names[2], "b.png");
-} @test
+} @Test
 
 browser_creates_renames_duplicates_and_deletes :: (t: *Test) {
     f: BrowserFixture;
@@ -182,7 +182,7 @@ browser_creates_renames_duplicates_and_deletes :: (t: *Test) {
     expect(!Fs.exists(Fs.join(f.dir.path, "b.png")));
     expect(browser_delete(ed, "d:sub"));
     expect(!Fs.exists(Fs.join(f.dir.path, "sub")));
-} @test
+} @Test
 
 browser_notices_changes_by_counting_frames :: (t: *Test) {
     f: BrowserFixture;
@@ -202,7 +202,7 @@ browser_notices_changes_by_counting_frames :: (t: *Test) {
     for 1..BROWSER_POLL_FRAMES browser_tick(ed);
 
     expect(view_has(ed, "late.txt"));
-} @test
+} @Test
 
 browser_drags_assets_and_files :: (t: *Test) {
     f: BrowserFixture;
@@ -255,7 +255,7 @@ browser_drags_assets_and_files :: (t: *Test) {
 
     expect_equal(i2, cast(u32) 7);
     expect_equal(g2, cast(u32) 3);
-} @test
+} @Test
 
 browser_picks_tile_pictures :: (t: *Test) {
     f: BrowserFixture;
@@ -300,7 +300,7 @@ browser_picks_tile_pictures :: (t: *Test) {
     waveform_peaks(get(*game.assets.clips, tone), peaks);
 
     expect(peaks[0] > 0.99);
-} @test
+} @Test
 
 browser_opens_files_by_type :: (t: *Test) {
     f: BrowserFixture;
@@ -322,7 +322,7 @@ browser_opens_files_by_type :: (t: *Test) {
     // A file the editor cannot open is shown, not run.
     browser_up(ed);
     expect_equal(browser_open(ed, "d:a.txt"), Open_Result.SHOWN);
-} @test
+} @Test
 
 browser_status_names_the_selection :: (t: *Test) {
     f: BrowserFixture;
@@ -336,7 +336,7 @@ browser_status_names_the_selection :: (t: *Test) {
     expect(contains(browser_status(ed), "a.txt"));
     expect_equal(format_size(812), "812 B");
     expect(contains(format_size(4300), "KB"));
-} @test
+} @Test
 
 console_collapses_filters_and_counts :: (t: *Test) {
     game := editor_test_game();
@@ -394,7 +394,7 @@ console_collapses_filters_and_counts :: (t: *Test) {
 
     console_clear(ed);
     expect_equal(console_rows(ed).count, 0);
-} @test
+} @Test
 
 console_follows_the_newest_line_until_scrolled_up :: (t: *Test) {
     game := editor_test_game();
@@ -423,7 +423,7 @@ console_follows_the_newest_line_until_scrolled_up :: (t: *Test) {
     log("two");
     console_poll(ed);
     expect(!ed.console.scroll_pending);
-} @test
+} @Test
 
 console_clears_when_play_starts :: (t: *Test) {
     game := editor_test_game();
@@ -452,4 +452,4 @@ console_clears_when_play_starts :: (t: *Test) {
     for log_entries expect(it.text != "before second play");
 
     editor_stop(ed);
-} @test
+} @Test

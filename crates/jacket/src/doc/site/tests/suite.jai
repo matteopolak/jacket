@@ -52,7 +52,7 @@ the_experimental_badge_is_beside_what_is_tagged :: () {
     expect(contains(tagged, "<span class=\"badge exp\""));
     expect(contains(inherited, "badge exp"));
     expect(!contains(untagged, "badge exp"));
-} @test
+} @Test
 
 a_category_badge_marks_its_modules_and_their_items :: () {
     site := fixture(Site_View, "site");
@@ -90,7 +90,7 @@ a_category_badge_marks_its_modules_and_their_items :: () {
     defer free(*colors);
     CategoryStyle(*colors, *site);
     expect(contains(as_string(*colors), ".cat-1{--c:#1f7a8c}"));
-} @test
+} @Test
 
 lists_mark_experimental_modules_and_items :: () {
     site := fixture(Site_View, "site");
@@ -110,7 +110,7 @@ lists_mark_experimental_modules_and_items :: () {
     expect(find_index_from_left(list, "class=\"badge exp sm\"", first + 1) < 0);
     expect(contains(list, "Moving<span class=\"dot exp\""));
     expect(contains(list, "<li class=\"pf full\""));
-} @test
+} @Test
 
 foreign_declarations_follow_the_own_items_and_have_pages :: () {
     site := fixture(Site_View, "site");
@@ -131,7 +131,7 @@ foreign_declarations_follow_the_own_items_and_have_pages :: () {
     expect(contains(advance(page, max), "class=\"badge sm foreign\""));
     expect(contains(page, "FAST"));
     expect(contains(page, "href=\"/api/Vendor/MAX\""));
-} @test
+} @Test
 
 generated_items_are_tagged_on_rows_pages_and_neighbours :: () {
     site := fixture(Site_View, "site");
@@ -161,7 +161,7 @@ generated_items_are_tagged_on_rows_pages_and_neighbours :: () {
 
     defer free(other);
     expect(!contains(other, "<span class=\"badge generated\""));
-} @test
+} @Test
 
 module_parameters_have_a_section_before_the_items :: () {
     site := fixture(Site_View, "site");
@@ -189,7 +189,7 @@ module_parameters_have_a_section_before_the_items :: () {
     expect(contains(page, "Checks more."));
     expect(contains(page, "href=\"#parameters\""));
     expect(!contains(other, "Module parameters"));
-} @test
+} @Test
 
 examples_and_legacy_escaping :: () {
     out: Out;
@@ -227,7 +227,7 @@ examples_and_legacy_escaping :: () {
     e.plain = true;
     ExampleBlock(*out, *e);
     expect_equal(as_string(*out), "<figure class=\"ex plain\"><pre class=\"code\"><code><b>x</b></code></pre></figure>");
-} @test
+} @Test
 
 a_range_of_a_program_shows_where_it_starts_and_how_much_more_there_is :: () {
     out: Out;
@@ -247,7 +247,7 @@ a_range_of_a_program_shows_where_it_starts_and_how_much_more_there_is :: () {
     e.below = 0;
     ExampleBlock(*out, *e);
     expect(!contains(as_string(*out), "more-down"));
-} @test
+} @Test
 
 an_example_shows_what_the_build_printed_until_the_reader_runs_it :: () {
     out: Out;
@@ -276,7 +276,7 @@ an_example_shows_what_the_build_printed_until_the_reader_runs_it :: () {
     ExampleBlock(*out, *e);
     expect(contains(as_string(*out), "<div class=\"ex-out bad\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Failed\" title=\"Failed\"></span><pre><span class=\"de\">error</span></pre></div>"));
     expect(!contains(as_string(*out), "ex-title"));
-} @test
+} @Test
 
 sidebar_windows_and_toc :: () {
     site := fixture(Site_View, "site");
@@ -303,7 +303,7 @@ sidebar_windows_and_toc :: () {
     OutlineEntry(*out, *entry);
     expect(contains(as_string(*out), "<li class=\"items\"><ul>"));
     expect(contains(as_string(*out), "<li><a href=\"#b\">B</a></li>"));
-} @test
+} @Test
 
 head_metadata_escapes_attributes_and_preserves_json :: () {
     site := fixture(Site_View, "site");
@@ -337,7 +337,7 @@ head_metadata_escapes_attributes_and_preserves_json :: () {
 
     defer free(page);
     expect(contains(page, text));
-} @test
+} @Test
 
 head_metadata_omits_unset_values :: () {
     site: Site_View;
@@ -350,7 +350,7 @@ head_metadata_omits_unset_values :: () {
     view.head.twitter_card = "summary";
     HeadMeta(*out, *site, *view);
     expect_equal(as_string(*out), "<meta name=\"twitter:card\" content=\"summary\">");
-} @test
+} @Test
 
 icons_put_the_fragment_after_the_stamp :: () {
     site := fixture(Site_View, "site");
@@ -367,7 +367,7 @@ icons_put_the_fragment_after_the_stamp :: () {
     }
 
     expect(!contains(page, "assets/icons.svg#"));
-} @test
+} @Test
 
 shared_item_navigation_keeps_a_focused_fallback_window :: () {
     links: [12] Nav_Link;
@@ -423,7 +423,7 @@ shared_item_navigation_keeps_a_focused_fallback_window :: () {
     ItemNav(*out, *side, *module);
     expect(contains(as_string(*out), ">item9<"));
     expect(contains(as_string(*out), "aria-current=\"page\">item11<"));
-} @test
+} @Test
 
 shared_navigation_urls_track_the_written_bytes :: () {
     links := NewArray(8, Nav_Link);
@@ -501,7 +501,7 @@ shared_navigation_urls_track_the_written_bytes :: () {
     expect(contains(after, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", changed[0])));
     expect(before != after);
     expect(writer.errors.count == 0 && changed_writer.errors.count == 0);
-} @test
+} @Test
 
 a_type_shows_its_declaration_on_its_row_and_page :: () {
     site := fixture(Site_View, "site");
@@ -534,7 +534,7 @@ a_type_shows_its_declaration_on_its_row_and_page :: () {
     expect(contains(page, "<a href=\"/api/Types/Waiter\">Waiter</a>"));
     expect(contains(page, "<a href=\"#declaration\">Declaration</a>"));
     expect(!contains(page, "Not exported"));
-} @test
+} @Test
 
 a_type_the_module_does_not_export_has_a_page_with_no_neighbours :: () {
     site := fixture(Site_View, "site");
@@ -577,7 +577,7 @@ a_type_the_module_does_not_export_has_a_page_with_no_neighbours :: () {
     }
 
     expect(stamps.count == 2 && writer.errors.count == 0);
-} @test
+} @Test
 
 the_prelude_is_imported_by_every_program :: () {
     site := fixture(Site_View, "site");
@@ -602,7 +602,7 @@ the_prelude_is_imported_by_every_program :: () {
     expect(contains(other, "<span class=\"d\">#import</span> <span class=\"s\">\"Steady\"</span>;"));
     expect(!contains(implicit, "#import"));
     expect(contains(implicit, "Every program imports this module"));
-} @test
+} @Test
 
 search_has_an_explicit_accessible_name :: () {
     site := fixture(Site_View, "site");
@@ -616,7 +616,7 @@ search_has_an_explicit_accessible_name :: () {
 
     expect(contains(text, "<label class=\"sr\" for=\"search-q\">Search the docs</label>"));
     expect(contains(text, "<input id=\"search-q\" type=\"search\""));
-} @test
+} @Test
 
 sidebar_initializers_precede_the_body_and_finish_after_navigation :: () {
     site := fixture(Site_View, "site");
@@ -632,7 +632,7 @@ sidebar_initializers_precede_the_body_and_finish_after_navigation :: () {
     ready := find_index_from_left(page, "<script>jacketSide()</script>");
 
     expect(state >= 0 && state < head && nav > head && ready > nav);
-} @test
+} @Test
 
 the_sidebar_is_one_dialog_that_the_header_button_opens :: () {
     site := fixture(Site_View, "site");
@@ -645,7 +645,7 @@ the_sidebar_is_one_dialog_that_the_header_button_opens :: () {
     expect(contains(page, "aria-controls=\"side\""));
     expect(contains(page, "<dialog class=\"side\" id=\"side\""));
     expect(!contains(page, "<details class=\"side\""));
-} @test
+} @Test
 
 the_playground_page_loads_its_own_assets_and_the_options_are_controls :: () {
     site := fixture(Site_View, "site");
@@ -674,7 +674,7 @@ the_playground_page_loads_its_own_assets_and_the_options_are_controls :: () {
 
     defer free(other);
     expect(!contains(other, "wrap wide"));
-} @test
+} @Test
 
 a_site_without_the_playground_says_how_to_add_it :: () {
     site := fixture(Site_View, "site");
@@ -694,7 +694,7 @@ a_site_without_the_playground_says_how_to_add_it :: () {
     expect(contains(page, "<code>--no-playground</code>"));
     expect(!contains(page, "id=\"pg\""));
     expect(!contains(page, "playground.js"));
-} @test
+} @Test
 
 a_book_page_links_to_the_pages_beside_it :: () {
     site := fixture(Site_View, "site");
@@ -737,7 +737,7 @@ a_book_page_links_to_the_pages_beside_it :: () {
     expect(!contains(neither, "class=\"pager\""));
     content.prev = prev;
     content.next = next;
-} @test
+} @Test
 
 the_header_marks_the_link_whose_section_is_open :: () {
     site := fixture(Site_View, "site");
@@ -783,7 +783,7 @@ the_header_marks_the_link_whose_section_is_open :: () {
             expect(first >= 0 && find_index_from_left(header, "aria-current", first + 1) < 0);
         }
     }
-} @test
+} @Test
 
 a_page_with_a_place_in_its_section_shows_a_breadcrumb_above_the_title :: () {
     site := fixture(Site_View, "site");
@@ -809,4 +809,4 @@ a_page_with_a_place_in_its_section_shows_a_breadcrumb_above_the_title :: () {
     defer free(top);
     expect(!contains(top, "Breadcrumb"));
     content.crumbs = crumbs;
-} @test
+} @Test

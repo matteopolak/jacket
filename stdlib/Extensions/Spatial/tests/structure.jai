@@ -20,7 +20,7 @@ two_boxes_cost_the_area_of_their_union :: () {
     defer free(*bvh);
 
     expect(cost(*bvh) == 10, tprint("cost %", cost(*bvh)));
-} @test
+} @Test
 
 // With the boxes A = [0,1], B = [1,2] and C = [10,11] (each 1 by 1 by 1 in the other axes), pairing
 // A with B first costs 2 * (2 + 2 + 1) = 10 for the pair and 2 * (11 + 11 + 1) = 46 for the root; the
@@ -47,7 +47,7 @@ the_surface_area_heuristic_pairs_the_close_boxes :: () {
 
         expect(cost(*bvh) == 56, tprint("layout %: cost %", layout, cost(*bvh)));
     }
-} @test
+} @Test
 
 // Box2D's dynamic tree hangs a new leaf beside the leaf that grows the boxes least (b2DynamicTree
 // FindBestSibling, a branch and bound search of the surface area cost), then rotates. A third box
@@ -75,7 +75,7 @@ inserting_a_box_pairs_it_with_its_neighbor :: () {
 
         expect(cost(*bvh) == 30, tprint("order %: cost %", k, cost(*bvh)));
     }
-} @test
+} @Test
 
 // ---- Inspecting ----
 
@@ -144,7 +144,7 @@ visiting_a_tree_gives_every_leaf_once_and_the_root_first :: () {
 
     visit_boxes(*nothing, record_box, *visited);
     expect(visited.leaves.count == 0 && visited.inner == 0, "an empty tree has no boxes");
-} @test
+} @Test
 
 // ---- Allocators ----
 
@@ -192,7 +192,7 @@ everything_the_grid_holds_comes_from_its_own_allocator :: () {
 
     expect(own.outstanding == 0, tprint("% blocks left after free", own.outstanding));
     expect(other.allocations == 0 && other.outstanding == 0, "free touched the context allocator");
-} @test
+} @Test
 
 everything_the_tree_holds_comes_from_its_own_allocator :: () {
     bvh: Bvh(3, float32, int);
@@ -232,7 +232,7 @@ everything_the_tree_holds_comes_from_its_own_allocator :: () {
 
     expect(own.outstanding == 0, tprint("% blocks left after free", own.outstanding));
     expect(other.allocations == 0 && other.outstanding == 0, "free touched the context allocator");
-} @test
+} @Test
 
 // ---- Far away ----
 
@@ -261,7 +261,7 @@ boxes_beyond_the_range_of_cell_numbers_are_still_told_apart :: () {
     found.count = 0;
     query(*grid, Aabb2.{ Vec2.{ 1.0e12 - 100000, 0 }, Vec2.{ 1.0e12 + 100000, 1 } }, *found);
     expect(found.count == 1 && found[0] == 5, tprint("near 1e12: % items", found.count));
-} @test
+} @Test
 
 // ---- Misuse ----
 
@@ -274,4 +274,4 @@ building_over_a_duplicate_handle_fails_an_assert :: () {
 
     build(*bvh, items);
     free(*bvh);
-} @test @should_fail
+} @Test @ShouldFail

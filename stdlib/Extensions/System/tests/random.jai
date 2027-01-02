@@ -12,7 +12,7 @@
 
             expect(random_bytes(bytes), tprint("size %", size));
         }
-    } @test
+    } @Test
 
     does_not_repeat :: (t: *Test) {
         a: [32] u8;
@@ -24,7 +24,7 @@
         zero: [32] u8;
 
         expect(memcmp(a.data, zero.data, 32) != 0, "a 32-byte draw is all zero");
-    } @test
+    } @Test
 
     covers_the_whole_buffer :: (t: *Test) {
         // A large buffer filled to its end: every 4096-byte page has a nonzero byte.
@@ -39,5 +39,5 @@
             for i: 0..4095 if bytes[page * 4096 + i] != 0 any = true;
             expect(any, tprint("page % is all zero", page));
         }
-    } @test
+    } @Test
 }

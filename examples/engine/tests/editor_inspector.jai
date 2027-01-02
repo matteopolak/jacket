@@ -91,7 +91,7 @@ editor_inspector_cards_fold_and_remember :: (t: *Test) {
     expect(!component_folded(transform));
     expect(find_label(*rig.ui, "scale.0") != null);
     reset_inspector_state();
-} @test
+} @Test
 
 editor_inspector_component_menu_reset_copy_paste_remove :: (t: *Test) {
     rig: Editor_Rig;
@@ -154,7 +154,7 @@ editor_inspector_component_menu_reset_copy_paste_remove :: (t: *Test) {
     open_menu_of(*rig, "Transform card");
     expect(find_label(*rig.ui, "Remove component") == null);
     reset_inspector_state();
-} @test
+} @Test
 
 editor_inspector_add_component_search :: (t: *Test) {
     rig: Editor_Rig;
@@ -209,7 +209,7 @@ editor_inspector_add_component_search :: (t: *Test) {
     chrome_settle(*rig);
     expect(has(world, sun, Mesh_Renderer));
     expect(!has(world, sun, Sprite));
-} @test
+} @Test
 
 Zebra_Probe :: struct {
     value: s32;
@@ -245,7 +245,7 @@ editor_inspector_add_list_is_sorted_by_name_within_a_category :: (t: *Test) {
 
     send_key(*rig.ui, .ESCAPE);
     chrome_settle(*rig);
-} @test
+} @Test
 
 editor_inspector_scrubbing_a_vector_tag :: (t: *Test) {
     rig: Editor_Rig;
@@ -270,7 +270,7 @@ editor_inspector_scrubbing_a_vector_tag :: (t: *Test) {
 
     undo(rig.ed);
     expect_equal(get(world, crate, Transform).scale.x, before.x);
-} @test
+} @Test
 
 editor_inspector_dropdown_edits_an_enum :: (t: *Test) {
     rig: Editor_Rig;
@@ -292,7 +292,7 @@ editor_inspector_dropdown_edits_an_enum :: (t: *Test) {
     expect(get(world, lamp, Light).kind == .SPOT);
     expect(undo(rig.ed));
     expect(get(world, lamp, Light).kind == .POINT);
-} @test
+} @Test
 
 editor_inspector_colour_picker_edits_a_colour :: (t: *Test) {
     rig: Editor_Rig;
@@ -327,7 +327,7 @@ editor_inspector_colour_picker_edits_a_colour :: (t: *Test) {
 
     undo(rig.ed);
     expect(get(world, lamp, Light).color == before);
-} @test
+} @Test
 
 editor_inspector_asset_slot_takes_a_drop :: (t: *Test) {
     rig: Editor_Rig;
@@ -359,7 +359,7 @@ editor_inspector_asset_slot_takes_a_drop :: (t: *Test) {
     expect(get(world, crate, Mesh_Renderer).mesh == sphere);
     expect(undo(rig.ed));
     expect(get(world, crate, Mesh_Renderer).mesh == before);
-} @test
+} @Test
 
 editor_inspector_edits_every_selected_entity_in_one_step :: (t: *Test) {
     rig: Editor_Rig;
@@ -391,7 +391,7 @@ editor_inspector_edits_every_selected_entity_in_one_step :: (t: *Test) {
     expect_equal(get(world, ball, Transform).scale.y, ball_before.y);
     expect(redo(rig.ed));
     expect(get(world, ball, Transform).scale.y > ball_before.y + 0.1);
-} @test
+} @Test
 
 editor_inspector_wheel_reaches_the_last_component :: (t: *Test) {
     rig: Editor_Rig;
@@ -418,7 +418,7 @@ editor_inspector_wheel_reaches_the_last_component :: (t: *Test) {
     }
 
     expect(add.rect.y + add.rect.h <= page.rect.y + page.rect.h);
-} @test
+} @Test
 
 // A slow frame hands over Enter and the press that followed it together. Enter picks and closes
 // the list, so the press must find no list to pick from: the request it read is freed.
@@ -446,4 +446,4 @@ editor_inspector_add_component_picks_once_from_queued_input :: (t: *Test) {
 
     expect(!has(*rig.game.world, floor, Audio_Listener));
     expect(find_label(ui, "Audio Listener") == null);
-} @test
+} @Test

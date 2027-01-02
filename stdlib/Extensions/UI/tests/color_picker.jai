@@ -53,7 +53,7 @@
         _, s, v := color_to_hsv(rgb(128, 128, 128));
 
         expect(s == 0 && abs(v - 128 / 255.0) < 0.0001);
-    } @test
+    } @Test
 
     enter_replaces_text_that_is_no_colour :: () {
         probe: Picker_Probe;
@@ -74,7 +74,7 @@
         }
 
         expect_equal(probe.changes, 0);
-    } @test
+    } @Test
 
     hex_text_parses_with_and_without_alpha :: () {
         c, ok := parse_hex_color("#336699");
@@ -88,7 +88,7 @@
         expect(!ok);
         _, ok = parse_hex_color("#GG0000");
         expect(!ok);
-    } @test
+    } @Test
 
     dragging_the_square_sets_saturation_and_value :: () {
         probe: Picker_Probe;
@@ -114,7 +114,7 @@
 
         // Alpha was not touched.
         expect(abs(c.a - 128 / 255.0) < 0.01);
-    } @test
+    } @Test
 
     the_hue_and_alpha_bars_edit_their_channel :: () {
         probe: Picker_Probe;
@@ -129,7 +129,7 @@
 
         picker_press(*probe.ui, find_label(*probe.ui, "Alpha"), 0.999, 0.5);
         expect(peek(probe.color).a > 0.99);
-    } @test
+    } @Test
 
     typing_hex_and_channels_edits_the_colour :: () {
         probe: Picker_Probe;
@@ -161,7 +161,7 @@
         send_key(*probe.ui, .ENTER);
         frame(*probe.ui);
         expect(peek(probe.color).b == 1);
-    } @test
+    } @Test
 
     the_picker_follows_the_app :: () {
         probe: Picker_Probe;
@@ -176,5 +176,5 @@
         hex_field := find_role(*probe.ui, .TEXT_FIELD, 0);
 
         expect_equal(hex_field.value, "#0000FF");
-    } @test
+    } @Test
 }

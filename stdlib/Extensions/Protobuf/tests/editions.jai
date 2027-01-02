@@ -66,7 +66,7 @@ edition_defaults_and_required :: () {
     _, de := Proto.decode(E.M, .{});
 
     expect(de.kind == .MISSING_REQUIRED && de.path == "required_value");
-} @test
+} @Test
 
 closed_enums_everywhere :: () {
     bytes := u8.[8, 1, 16, 7, 26, 3, 5, 7, 9, 34, 4, 8, 1, 16, 7, 64, 7];
@@ -94,7 +94,7 @@ closed_enums_everywhere :: () {
     require(disc.kind == .NONE);
     defer Proto.free_protobuf(*discarded);
     expect(Proto.unknown_fields(*discarded).count == 0);
-} @test
+} @Test
 
 group_and_required_merge :: () {
     // Two child occurrences jointly supply required a and optional b.
@@ -126,7 +126,7 @@ group_and_required_merge :: () {
     _, we := Proto.decode(P2.M, wrong);
 
     expect(we.kind == .BAD_GROUP);
-} @test
+} @Test
 
 feature_scopes_and_utf8 :: () {
     m: Scopes.M;
@@ -156,7 +156,7 @@ feature_scopes_and_utf8 :: () {
     require(ve.kind == .NONE);
     defer Proto.free_protobuf(*value);
     expect(cast(s32) value.e == 123);
-} @test
+} @Test
 
 default_payload_replacement :: () {
     bytes := u8.[8, 1, 42, 1, 120, 50, 1, 121];
@@ -165,7 +165,7 @@ default_payload_replacement :: () {
     require(error.kind == .NONE);
     defer Proto.free_protobuf(*m);
     expect(m.text.has && m.text.value == "x" && m.data.has && m.data.value[0] == 121);
-} @test
+} @Test
 
 schema_feature_diagnostics :: () {
     inputs := string.[
@@ -184,7 +184,7 @@ schema_feature_diagnostics :: () {
 
     require(!error.message.count);
     free(output);
-} @test
+} @Test
 
 nested_unknown_enum_is_not_dropped :: () {
     A :: #import "Extensions/Protobuf/Schema"(TEXT = "edition='2023'; enum E { option features.enum_type=CLOSED; A=3; } message N { E e=1; } message M { repeated N n=1; map<int32,E> m=2; }", MAP = .ARRAY);
@@ -195,14 +195,14 @@ nested_unknown_enum_is_not_dropped :: () {
     defer Proto.free_protobuf(*m);
     expect(m.n.count == 1 && !m.n[0].e.has && Proto.unknown_fields(*m.n[0]).count == 2);
     expect(m.m.count == 1 && m.m[0].value == .A);
-} @test
+} @Test
 
 special_and_concatenated_defaults :: () {
     A :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message M { optional double a=1 [default=inf]; optional float b=2 [default=-inf]; optional double c=3 [default=nan]; optional string s=4 [default='ab' 'cd']; }");
     m: A.M;
     expect(m.a.value > 1.0e300 && m.b.value < -1.0e30 && m.c.value != m.c.value);
     expect(m.s.value == "abcd" && !m.s.has);
-} @test
+} @Test
 
 // This test also runs under Testing's allocator, which rejects leaks and bad frees.
 damaged_editions_cleanup :: () {
@@ -231,7 +231,7 @@ damaged_editions_cleanup :: () {
 
         Proto.free_protobuf(*value);
     }
-} @test
+} @Test
 
 closed_enum_unknowns_inside_map_messages :: () {
     A :: #import "Extensions/Protobuf/Schema"(TEXT = "edition='2023'; enum E { option features.enum_type=CLOSED; A=0; } message N { E e=1; } message M { map<int32,N> items=1; }", MAP = .ARRAY);
@@ -247,4 +247,4 @@ closed_enum_unknowns_inside_map_messages :: () {
     require(ee.kind == .NONE);
     defer free(encoded.data);
     expect(Proto.bytes_equal(encoded, bytes));
-} @test
+} @Test

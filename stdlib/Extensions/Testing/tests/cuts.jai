@@ -12,7 +12,7 @@ tried :: (count: s64) -> s64 {
 
 small_inputs_are_cut_at_every_length :: () {
     for 0..193 expect_equal(tried(it), it);
-} @test
+} @Test
 
 large_inputs_keep_their_edges_and_a_fixed_number_of_cuts :: () {
     expect(tried(10000) < 200);
@@ -23,4 +23,4 @@ large_inputs_keep_their_edges_and_a_fixed_number_of_cuts :: () {
 
     expect(!sampled_cut(5001, 10000));
     expect(sampled_cut(5047, 10000)); // a multiple of 10000 / 97
-} @test
+} @Test

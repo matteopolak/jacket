@@ -88,7 +88,7 @@ END
 
         resized(*window, 1000, 600);
         expect_near(pane_of(*window, "center").rect.w, center, 0.5);
-    } @test
+    } @Test
 
     sides_shrink_in_proportion_once_the_center_is_at_its_smallest :: () {
         window: Window;
@@ -119,7 +119,7 @@ END
         resized(*window, 1000, 600);
         expect_near(pane_of(*window, "left").rect.w, left, 0.5);
         expect_near(pane_of(*window, "right").rect.w, right, 0.5);
-    } @test
+    } @Test
 
     nested_splits_keep_the_side_panes_in_both_directions :: () {
         window: Window;
@@ -143,7 +143,7 @@ END
         expect_near(pane_of(*window, "left").rect.w, left, 0.5);
         expect_near(pane_of(*window, "bottom").rect.h, bottom, 0.5);
         expect_near(pane_of(*window, "center").rect.w, center.w - 300, 0.5);
-    } @test
+    } @Test
 
     without_a_central_pane_the_larger_side_takes_the_change :: () {
         window: Window;
@@ -157,7 +157,7 @@ END
         resized(*window, 1300, 600);
         expect_near(pane_of(*window, "left").rect.w, left, 0.5);
         expect(pane_of(*window, "center").rect.w > center + 250);
-    } @test
+    } @Test
 
     a_dragged_size_is_kept_and_saved :: () {
         window: Window;
@@ -200,7 +200,7 @@ END
         frame_all(*window.ui);
         expect_near(pane_of(*window, "left").rect.w, dragged, 0.5);
         expect_near(pane_of(*window, "right").rect.w, right, 0.5);
-    } @test
+    } @Test
 
     an_older_layout_with_ratios_is_sized_from_them :: () {
         window: Window;
@@ -217,7 +217,7 @@ END
         defer free(text);
 
         expect(contains_text(text, "\"flex\":\"second\""));
-    } @test
+    } @Test
 
     VERTICAL :: #string END
 {"areas":[{"root":{"axis":"vertical","ratio":0.7,"first":{"tabs":["center"]},"second":{"tabs":["bottom"]}}}]}
@@ -255,5 +255,5 @@ END
 
         expect_near(pane_of(*window, "bottom").rect.h, 0.3 * (room - bar), 1);
         expect_near(pane_of(*window, "center").rect.h + bar + pane_of(*window, "bottom").rect.h, room, 1);
-    } @test
+    } @Test
 }

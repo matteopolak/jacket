@@ -26,7 +26,7 @@
         frame(*ui);
         expect(find_label(*ui, "from the shell") != null);
         expect(find_label(*ui, "terminal") != null);
-    } @test
+    } @Test
 
     window_title_follows_the_shell_while_it_is_open :: () {
         app: App;
@@ -42,7 +42,7 @@
         terminal_changed(app.view);
         frame(*ui);
         expect(find_label(*ui, "a later title") != null);
-    } @test
+    } @Test
 
     window_has_a_title_before_the_shell_sets_one :: () {
         app: App;
@@ -55,5 +55,5 @@
         mount(*ui, *app, build_terminal);
         frame(*ui);
         expect(find_label(*ui, "Jacket terminal") != null);
-    } @test
+    } @Test
 }

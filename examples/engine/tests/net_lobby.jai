@@ -38,7 +38,7 @@ net_lobby_sessions_are_created_listed_joined_and_left :: (t: *Test) {
 
     assert(lobby_remove(*lobby, b) && !lobby_remove(*lobby, b));
     assert(lobby_list(*lobby, "", 2500).count == 1);
-} @test
+} @Test
 
 net_lobby_silent_hosts_expire_and_heartbeats_keep_them :: (t: *Test) {
     lobby: Lobby;
@@ -56,7 +56,7 @@ net_lobby_silent_hosts_expire_and_heartbeats_keep_them :: (t: *Test) {
     assert(live.count == 1 && live[0].name == "alive" && live[0].players == 3, "the quiet host expired");
     assert(!lobby_heartbeat(*lobby, quiet, 0, 15000), "expired sessions are gone");
     assert(lobby_list(*lobby, "", 40000).count == 0);
-} @test
+} @Test
 
 net_lobby_announces_what_a_server_hosts :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
@@ -73,7 +73,7 @@ net_lobby_announces_what_a_server_hosts :: (t: *Test) {
     info := lobby_find(*lobby, id);
 
     assert(info && info.name == "Arena" && info.map == "pit" && info.max_players == 8 && info.protocol == PROTOCOL_VERSION);
-} @test
+} @Test
 
 net_lobby_http_service_registers_lists_joins_and_expires :: (t: *Test) {
     service: Lobby_Service;
@@ -135,4 +135,4 @@ net_lobby_http_service_registers_lists_joins_and_expires :: (t: *Test) {
     assert(lobby_client_remove(api, "", fresh.id));
     assert(!lobby_client_remove(api, "", fresh.id));
     lobby_info_free(*fresh);
-} @test
+} @Test

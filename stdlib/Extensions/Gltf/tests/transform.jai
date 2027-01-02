@@ -37,7 +37,7 @@ node_local_and_world_matrices :: () {
     _, out_of_range := gltf_node_world(*asset, 4);
 
     expect(!out_of_range);
-} @test
+} @Test
 
 // A hand-built asset has no parent index until validation builds it.
 world_needs_checked_asset :: () {
@@ -45,7 +45,7 @@ world_needs_checked_asset :: () {
     _, ok := gltf_node_world(*asset, 0);
 
     expect(!ok);
-} @test
+} @Test
 
 world_matrices_match_one_at_a_time :: () {
     asset, error := gltf_load(TRANSFORMS);
@@ -64,7 +64,7 @@ world_matrices_match_one_at_a_time :: () {
 
         expect(one_ok && it == one);
     }
-} @test
+} @Test
 
 // Children listed before their parents still see the parent's transform.
 world_matrices_with_a_child_before_its_parent :: () {
@@ -79,7 +79,7 @@ world_matrices_with_a_child_before_its_parent :: () {
     defer array_free(worlds);
 
     expect(approx_equal(transform_point(worlds[0], Vec3.ZERO), Vec3.ONE, 0.0001));
-} @test
+} @Test
 
 world_matrices_need_checked_asset :: () {
     asset: Gltf_Asset;
@@ -88,7 +88,7 @@ world_matrices_need_checked_asset :: () {
     worlds, ok := gltf_world_matrices(*asset);
 
     expect(!ok && worlds.count == 0);
-} @test
+} @Test
 
 decomposing_a_node_matrix_gives_its_parts_back :: () {
     asset, error := gltf_load(TRANSFORMS);
@@ -102,7 +102,7 @@ decomposing_a_node_matrix_gives_its_parts_back :: () {
     expect(approx_equal(translation, Vec3.X, 0.0001));
     expect(approx_equal(scale, Vec3.{ 2, 2, 2 }, 0.0001));
     expect(approx_equal(rotation, rotation_z(Quat, radians(cast(float) 90.0)), 0.0001));
-} @test
+} @Test
 
 decomposing_a_mirrored_matrix_puts_the_flip_in_the_scale :: () {
     mirrored := gltf_node_local(.{ scale = .[-1, 2, 3], translation = .[4, 5, 6] });
@@ -116,7 +116,7 @@ decomposing_a_mirrored_matrix_puts_the_flip_in_the_scale :: () {
     back := from_scale_rotation_translation(Mat4, scale, rotation, translation);
 
     expect(approx_equal(back, mirrored, 0.0001));
-} @test
+} @Test
 
 decomposing_refuses_a_matrix_with_no_scale_or_a_projection :: () {
     flat := Mat4.IDENTITY;
@@ -132,7 +132,7 @@ decomposing_refuses_a_matrix_with_no_scale_or_a_projection :: () {
     _, _, _, ok = gltf_decompose(projective);
 
     expect(!ok);
-} @test
+} @Test
 
 node_parts_are_linear_values :: () {
     asset, error := gltf_load(TRANSFORMS);
@@ -158,7 +158,7 @@ node_parts_are_linear_values :: () {
 
     require(ok);
     expect(translation == Vec3.{ 0, 0, 5 });
-} @test
+} @Test
 
 // Shear has no translation, rotation and scale.
 node_parts_of_a_sheared_matrix_fail :: () {
@@ -168,4 +168,4 @@ node_parts_of_a_sheared_matrix_fail :: () {
     _, _, _, ok := gltf_node_trs(node);
 
     expect(!ok);
-} @test
+} @Test

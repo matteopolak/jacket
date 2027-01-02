@@ -57,7 +57,7 @@ behaves_like_a_list_of_pairs :: (operations: [] Operation) {
         expect(ok, "a key that was set is not found");
         expect_equal(value, values[it_index]);
     }
-} @test @property(200) @generate(few_keys)
+} @Test @Property(200) @Generate(few_keys)
 
 #scope_file
 

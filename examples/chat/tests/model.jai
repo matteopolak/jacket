@@ -20,7 +20,7 @@ protocol_grammar :: (t: *Test) {
     expect(valid);
     expect_equal(request.target, "Bob");
     expect_equal(request.text, "spaces stay in body");
-} @test
+} @Test
 
 rate_limit_and_clock_reversal :: (t: *Test) {
     limiter: Limiter;
@@ -32,7 +32,7 @@ rate_limit_and_clock_reversal :: (t: *Test) {
     expect(!allow(*limiter, -1, 2));
     expect(allow(*limiter, 100, 2));
     expect_equal(limiter.tokens, cast(float64) 19);
-} @test
+} @Test
 
 mentions_have_boundaries :: (t: *Test) {
     expect(mentions("hi @Ada!", "Ada"));
@@ -41,7 +41,7 @@ mentions_have_boundaries :: (t: *Test) {
     expect(!mentions("mail@Ada", "Ada"));
     expect(!mentions("@ada", "Ada"));
     expect(!mentions("", "Ada"));
-} @test
+} @Test
 
 history_is_bounded_and_rooms_are_isolated :: (t: *Test) {
     model := Model.{ history_limit = 2 };
@@ -59,7 +59,7 @@ history_is_bounded_and_rooms_are_isolated :: (t: *Test) {
     expect_equal(lobby.history[0].text, "two");
     expect_equal(lobby.history[1].nick, "C");
     expect_equal(other.history.count, 0);
-} @test
+} @Test
 
 persist_restart_and_trim_torn_tail :: (t: *Test) {
     path := tprint("%/history.log", temp_dir(t));
@@ -90,7 +90,7 @@ persist_restart_and_trim_torn_tail :: (t: *Test) {
     defer model_free(*model);
     room = room_find(*model, "lobby", false);
     expect_equal(room.history[1].text, "after recovery");
-} @test
+} @Test
 
 corrupt_complete_record_is_not_silently_dropped :: (t: *Test) {
     path := tprint("%/corrupt.log", temp_dir(t));
@@ -105,14 +105,14 @@ corrupt_complete_record_is_not_silently_dropped :: (t: *Test) {
     defer free(text);
     expect(ok);
     expect_equal(text, "lobby\tAda\tmessage\tbad-checksum\n");
-} @test
+} @Test
 
 room_limit :: (t: *Test) {
     model: Model;
     defer model_free(*model);
     for 1..MAX_ROOMS expect(room_find(*model, tprint("room%", it)) != null);
     expect(room_find(*model, "overflow") == null);
-} @test
+} @Test
 
 peer_events :: (peer: *Peer) -> string {
     output: String_Builder;
@@ -194,4 +194,4 @@ room_commands_route_events_and_enforce_nicks :: (t: *Test) {
         defer free(left);
         expect_equal(left, "LEFT alpha Alice\n");
     }, t);
-} @test
+} @Test

@@ -26,7 +26,7 @@ duplicate_keys_are_stored_and_the_first_is_set_and_removed_first :: () {
     expect(found && value == 20);
     Hash_Table.table_reset_keeping_memory(*table);
     expect(!Hash_Table.table_contains(*table, 7));
-} @test
+} @Test
 
 #scope_file
 

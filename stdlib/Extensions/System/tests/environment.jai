@@ -14,7 +14,7 @@ follows_the_variable :: (t: *Test) {
     }
 
     expect_equal(output_path("a/b.bin"), tprint("%/a/b.bin", directory));
-} @test
+} @Test
 
 // A relative `JACKET_OUTPUT_DIR` is below the checkout, as the repository's tools read it, not below
 // the working directory the test happens to run in.
@@ -31,7 +31,7 @@ relative_is_below_the_checkout :: (t: *Test) {
     } else {
         expect_equal(resolve_output_directory("/out/x"), "/out/x");
     }
-} @test
+} @Test
 
 #if OS == .WINDOWS {
     Windows :: #import "Windows";
@@ -67,4 +67,4 @@ sees_a_variable_set_while_running :: (t: *Test) {
         POSIX.unsetenv("JAI_TEST_SET_LATE");
         expect(!has_environment_variable("JAI_TEST_SET_LATE"));
     }
-} @test
+} @Test

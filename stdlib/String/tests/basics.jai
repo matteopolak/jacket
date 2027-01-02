@@ -21,7 +21,7 @@ contains_nocase_returns_the_text_after_the_match :: () {
 
     expect(indexed && index == 3);
     expect(S.begins_with(text, "") && S.ends_with_nocase(text, ""));
-} @test
+} @Test
 
 case_insensitive_search_for_a_needle_longer_than_the_text :: () {
     index, found := S.index_of_string_nocase("ab", "ABCDEF");
@@ -31,7 +31,7 @@ case_insensitive_search_for_a_needle_longer_than_the_text :: () {
     expect(!found && index == -1);
     index, found = S.index_of_string_nocase("xAb", "aB");
     expect(found && index == 1);
-} @test
+} @Test
 
 split_from_right_returns_all_of_the_text_first_when_nothing_matches :: () {
     missing, left, right := S.split_from_right("abc", cast(u8) 124);
@@ -41,7 +41,7 @@ split_from_right_returns_all_of_the_text_first_when_nothing_matches :: () {
     expect(!missing && left == "abc" && right == "");
     missing, left, right = S.split_from_right_by_any("abc", "|;");
     expect(!missing && left == "abc" && right == "");
-} @test
+} @Test
 
 splitting_and_replacing_with_an_empty_pattern :: () {
     fields := S.split("", "");
@@ -52,7 +52,7 @@ splitting_and_replacing_with_an_empty_pattern :: () {
 
     defer free(replacement);
     expect(replacement == "aaa" && count == 0);
-} @test
+} @Test
 
 line_endings_and_case_are_changed_in_place :: () {
     writable := copy_string("A\r\nB\rC");
@@ -63,7 +63,7 @@ line_endings_and_case_are_changed_in_place :: () {
     expect(writable == "A\nB\rC" && writable.data == original);
     S.to_lower_in_place(writable);
     expect(writable == "a\nb\rc");
-} @test
+} @Test
 
 path_helpers_keep_or_trim_the_edges :: () {
     joined := S.path_join("a//", "b/", separator = cast(u8) 47);
@@ -75,7 +75,7 @@ path_helpers_keep_or_trim_the_edges :: () {
 
     expect(same_path.data == path.data && same_path.count == path.count);
     expect(S.path_filename("dir/") == "" && S.path_strip_filename("file") == "");
-} @test
+} @Test
 
 token_parsing_leaves_the_line_as_documented :: () {
     line := " \t";
@@ -94,7 +94,7 @@ token_parsing_leaves_the_line_as_documented :: () {
     choice, enum_parsed := S.parse_enum(*line, Choice);
 
     expect(enum_parsed && choice == .SECOND && line == ";rest");
-} @test
+} @Test
 
 scan_stops_at_the_first_mismatch :: () {
     scanned, values := S.scan("%d X", "12 Y");
@@ -114,13 +114,13 @@ scan_stops_at_the_first_mismatch :: () {
     expect(!S.scan2("7 bad", "%d %d", *first, *second));
     expect(first == 7 && second == -2);
     expect(S.scan2("9", "%d", *first, *second) && first == 9 && second == -2);
-} @test
+} @Test
 
 wildcards_and_negative_start_offsets :: () {
     expect(S.wildcard_match("b5", "[a-c][0-9]") && !S.wildcard_match("d5", "[a-c][0-9]"));
     expect_equal(S.find_index_from_left("abc", cast(u8) 98, -5), 1);
     expect(S.find_index_of_any_from_left("abc", "c") == 2 && S.find_index_of_any_from_left("", "c") == -1);
-} @test
+} @Test
 
 #scope_file
 

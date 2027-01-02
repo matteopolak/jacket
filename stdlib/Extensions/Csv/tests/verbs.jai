@@ -26,7 +26,7 @@ a_document_round_trips :: () {
     free(text);
     free_csv(*users);
     expect_equal(users.count, 0);
-} @test
+} @Test
 
 a_bad_row_gives_no_rows_and_a_readable_error :: () {
     users, error := from_csv(User, "ada,36\nbob,x\n");
@@ -34,7 +34,7 @@ a_bad_row_gives_no_rows_and_a_readable_error :: () {
     expect(error.kind == .TYPE);
     expect_equal(users.count, 0);
     expect(error_text(error).count > 0);
-} @test
+} @Test
 
 free_overloads_resolve_to_the_csv_ones :: () {
     reader := csv_reader(cast([] u8) "a,b\n");
@@ -55,4 +55,4 @@ free_overloads_resolve_to_the_csv_ones :: () {
     free_csv(*user);
     free(*typed);
     expect_equal(user.name.count, 0);
-} @test
+} @Test

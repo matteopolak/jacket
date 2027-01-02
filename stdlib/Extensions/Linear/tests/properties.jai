@@ -55,18 +55,18 @@ a_matrix_times_its_inverse_is_the_identity :: (m: Mat4) {
     inv, ok := inverse(m);
     expect(ok, tprint("no inverse for %", m));
     expect(approx_equal(inv * m, Mat4.IDENTITY, 1.0e-4) && approx_equal(m * inv, Mat4.IDENTITY, 1.0e-4), tprint("inverse(m) * m = %", inv * m));
-} @test @property(300) @generate(any_mat4) @generate(any_quat) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_mat4) @Generate(any_quat) @Generate(any_vec3)
 
 normalized_vectors_have_length_one :: (v: DVec3) {
     assume(length(v) > 1.0e-6);
     expect(approx_equal(length(normalize(v)), 1, 1.0e-12), tprint("|normalize(%)| = %", v, length(normalize(v))));
     expect(approx_equal(length(normalize(convert(Vec3, v))), 1, 1.0e-6), "float32");
-} @test @property(300) @generate(any_dvec3)
+} @Test @Property(300) @Generate(any_dvec3)
 
 a_rotation_times_its_conjugate_is_the_identity :: (q: Quat) {
     expect(approx_equal(q * conjugate(q), Quat.IDENTITY, 1.0e-6) && approx_equal(conjugate(q) * q, Quat.IDENTITY, 1.0e-6), tprint("q * conjugate(q) = %", q * conjugate(q)));
     expect(approx_equal(q * inverse(q), Quat.IDENTITY, 1.0e-6), "inverse");
-} @test @property(300) @generate(any_quat) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_quat) @Generate(any_vec3)
 
 euler_angles_read_back_unchanged :: (angles: Angles) {
     using angles;
@@ -79,14 +79,14 @@ euler_angles_read_back_unchanged :: (angles: Angles) {
     ma, mb, mc := to_euler(m, order);
 
     expect(abs(ma - a) < 1.0e-9 && abs(mb - b) < 1.0e-9 && abs(mc - c) < 1.0e-9, tprint("DMat3 % (%, %, %) read back as (%, %, %)", order, a, b, c, ma, mb, mc));
-} @test @property(300) @generate(any_angles)
+} @Test @Property(300) @Generate(any_angles)
 
 transform_point_matches_the_homogeneous_product :: (m: Mat4, p: Vec3) {
     expected := truncate(m * extend(p, 1));
     expect(approx_equal(transform_point(m, p), expected, 1.0e-4), tprint("transform_point % vs %", transform_point(m, p), expected));
     expect(approx_equal(transform_vector(m, p), truncate(m * extend(p, 0)), 1.0e-4), "transform_vector");
     expect(approx_equal(transform_point(convert(Affine3, m), p), expected, 1.0e-4), "Affine3");
-} @test @property(300) @generate(any_mat4) @generate(any_quat) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_mat4) @Generate(any_quat) @Generate(any_vec3)
 
 slerp_stays_on_the_unit_sphere_between_its_ends :: (a: Quat, b: Quat) {
     for i: 0..10 {
@@ -95,4 +95,4 @@ slerp_stays_on_the_unit_sphere_between_its_ends :: (a: Quat, b: Quat) {
         expect(is_normalized(q), tprint("slerp at % has length %", t, length(q)));
         expect(angle_between(a, q) <= angle_between(a, b) + 1.0e-3, tprint("slerp at % overshoots", t));
     }
-} @test @property(100) @generate(any_quat) @generate(any_vec3)
+} @Test @Property(100) @Generate(any_quat) @Generate(any_vec3)

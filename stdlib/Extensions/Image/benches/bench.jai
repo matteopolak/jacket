@@ -303,7 +303,7 @@ image_benches :: () -> string {
 
                 for level: s32.[1, 6] {
                     if operation != 0 && level == 1 continue;
-                    print(*out, "%_%_%_op%_l% :: (b: *Bench) { image_case(b, %, %, %, .%, %, %); } @bench\n",
+                    print(*out, "%_%_%_op%_l% :: (b: *Bench) { image_case(b, %, %, %, .%, %, %); } @Bench\n",
                         ifx content == 0 then "photo" else "ui", format, label, operation, level,
                         width, width, content, format, operation, level);
                 }
@@ -311,14 +311,14 @@ image_benches :: () -> string {
         }
 
         for to: Pixel_Format.[.RGB8, .GRAY8, .BGRA8, .GRAY_ALPHA8] {
-            print(*out, "convert_rgba_%_% :: (b: *Bench) { image_case(b, %, %, 0, .RGBA8, 8, %); } @bench\n", to, label, width, width, cast(int) to);
+            print(*out, "convert_rgba_%_% :: (b: *Bench) { image_case(b, %, %, 0, .RGBA8, 8, %); } @Bench\n", to, label, width, width, cast(int) to);
         }
 
-        print(*out, "convert_gray_rgba_% :: (b: *Bench) { image_case(b, %, %, 0, .GRAY8, 8, %); } @bench\n", label, width, width, cast(int) Pixel_Format.RGBA8);
+        print(*out, "convert_gray_rgba_% :: (b: *Bench) { image_case(b, %, %, 0, .GRAY8, 8, %); } @Bench\n", label, width, width, cast(int) Pixel_Format.RGBA8);
 
         for format: Pixel_Format.[.RGB8, .RGBA8] for filter : Resize_Filter.[.NEAREST, .BILINEAR, .BOX] for direction : 0..1 for engine : 9..10 {
             if filter == .NEAREST && engine == 10 continue;
-            print(*out, "resize_%_%_%_%_% :: (b: *Bench) { image_case(b, %, %, 0, .%, %, %); } @bench\n",
+            print(*out, "resize_%_%_%_%_% :: (b: *Bench) { image_case(b, %, %, 0, .%, %, %); } @Bench\n",
                 format, filter, direction, engine, label, width, width, format, engine, cast(int) filter * 2 + direction);
         }
     }

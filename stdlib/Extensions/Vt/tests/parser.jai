@@ -18,7 +18,7 @@ all_chunk_boundaries :: () {
             expect_equal(chunked, whole);
         }
     }
-} @test
+} @Test
 
 bounded_and_recovery :: () {
     p: Vt_Parser;
@@ -36,13 +36,13 @@ bounded_and_recovery :: () {
 
     defer free(text);
     expect_equal(text, "PRINT:65[]?0|PRINT:66[]?0|");
-} @test
+} @Test
 
 utf8_replacement_and_finish :: () {
     text := trace("\xef\xbcZ\xd8\x1b0\xf0\x9f", 2);
     defer free(text);
     expect_equal(text, "PRINT:65533[]?0|PRINT:90[]?0|PRINT:65533[]?0|ESC_DISPATCH:48[]?0|PRINT:65533[]?0|");
-} @test
+} @Test
 
 c1_is_opt_in_and_utf8_continuations_win :: () {
     text := trace("\xc2\x9b\x9b2m", 1, .{ c1 = true });
@@ -81,4 +81,4 @@ c1_is_opt_in_and_utf8_continuations_win :: () {
 
     defer free(disabled);
     expect_equal(disabled, "PRINT:65533[]?0|PRINT:50[]?0|PRINT:109[]?0|");
-} @test
+} @Test

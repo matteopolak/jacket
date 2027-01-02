@@ -62,7 +62,7 @@ cat > tests/twice.jai <<'EOF'
 
 doubles :: (t: *Test) {
     expect_equal(twice(3), 6);
-} @test
+} @Test
 EOF
 step "jacket test" jacket test
 step "jacket fmt --check" jacket fmt --check

@@ -40,7 +40,7 @@
 
             expect(error.kind == .PATH && error.entry == "link");
         }
-    } @test
+    } @Test
 
     duplicate_and_parent :: (t: *Test) {
         for second: string.["a", "./a", "a/child"] {
@@ -56,7 +56,7 @@
             error = extract(*a, temp_dir(t));
             expect(error.kind == .DUPLICATE || error.kind == .PATH);
         }
-    } @test
+    } @Test
 
     #if OS != .WASM {
         nested_archive_is_data :: (t: *Test) {
@@ -84,7 +84,7 @@
 
             expect(ok && file.count == nested.entries[0].size);
             free(file);
-        } @test
+        } @Test
 
         extract_regular :: (t: *Test) {
             bytes, error := encode_archive(Archive_Item.[.{ name = "a", kind = .DIRECTORY }, .{ name = "a/b", data = cast([] u8) "hello" }], .ZIP);
@@ -105,7 +105,7 @@
             again := extract(*a, temp_dir(t));
 
             expect(again.kind == .IO);
-        } @test
+        } @Test
     }
 
     existing_symlink :: (t: *Test) {
@@ -132,5 +132,5 @@
 
             expect(!ok);
         }
-    } @test
+    } @Test
 }

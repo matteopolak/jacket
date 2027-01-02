@@ -73,7 +73,7 @@ entities_and_components_reach_every_client :: (t: *Test) {
     despawn(*server.world, things[1]);
     net_rig_run(rig, 60);
     for client: rig.clients assert(net_remote_count(client.net) == 4);
-} @test
+} @Test
 
 Net_Look :: struct @Replicated {
     paint: Material_Handle;
@@ -139,7 +139,7 @@ assets_arrive_as_the_assets_with_the_same_names :: (t: *Test) {
     rpc_send(client.net, "paint", Net_Paint.{ find(*client.game.assets.materials, "green") });
     net_rig_run(rig, 30);
     expect(painted_by_rpc == "green", painted_by_rpc);
-} @test
+} @Test
 
 expect_look :: (game: *Game, e: Entity, paint: string, first: string, second: string, loc := #caller_location) {
     look := get(*game.world, e, Net_Look);
@@ -180,7 +180,7 @@ entity_references_in_components_reach_the_client :: (t: *Test) {
     get(*server.world, follower, Net_Follow).target = other;
     net_rig_run(rig, 60);
     expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, other)));
-} @test
+} @Test
 
 // A client can hold a reference long before it has the target, which may be out of its sight.
 net_follow_player :: (net: *Net, client: u32) {
@@ -231,7 +231,7 @@ entity_references_are_filled_in_when_the_target_arrives :: (t: *Test) {
     get(*server.world, leader, Transform).position = .{};
     net_rig_run(rig, 60);
     expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, leader)));
-} @test
+} @Test
 
 // The x of every replicated entity a client holds, in order and in metres: positions travel in millimetres.
 net_remote_positions :: (client: *Net_Rig_Peer) -> [] float {
@@ -275,7 +275,7 @@ a_copy_of_a_replicated_entity_reaches_the_clients :: (t: *Test) {
 
     positions = net_remote_positions(client);
     assert(positions.count == 2 && positions[0] == 5 && positions[1] == 9, "the client has %", positions);
-} @test
+} @Test
 
 a_loaded_scenes_networked_entities_reach_the_clients :: (t: *Test) {
     saved := net_rig(32, .{});
@@ -323,4 +323,4 @@ a_loaded_scenes_networked_entities_reach_the_clients :: (t: *Test) {
     net_rig_run(rig, 60);
     positions = net_remote_positions(client);
     assert(positions.count == 7 && positions[6] == 22, "the client has %", positions);
-} @test
+} @Test

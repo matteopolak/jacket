@@ -149,10 +149,10 @@ thread_churn :: (state: *Thread_Bench) {
 #scope_export
 loopback_echo :: (b: *Bench) {
     io_case(b, false);
-} @bench
+} @Bench
 loopback_connections :: (b: *Bench) {
     io_case(b, true);
-} @bench
+} @Bench
 
 loopback_connections_four_threads :: (b: *Bench) {
     state := Thread_Bench.{ b = b };
@@ -170,4 +170,4 @@ loopback_connections_four_threads :: (b: *Bench) {
     set_items(b, 64);
     Io.io_run_threads(4, thread_churn, *state);
     stop_timer(b);
-} @bench
+} @Bench

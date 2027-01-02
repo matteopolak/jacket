@@ -41,7 +41,7 @@ three_ray_at_and_look_at :: () {
     looking := ray_through(Ray3, TWO3, ONE3);
 
     expect(approx_equal(looking.direction, normalize(ONE3 - TWO3), 1.0e-6), "lookAt");
-} @test
+} @Test
 
 three_ray_closest_point_and_distance_to_point :: () {
     a := Ray3.{ origin = ONE3, direction = Vec3.{ 0, 0, 1 } };
@@ -56,7 +56,7 @@ three_ray_closest_point_and_distance_to_point :: () {
     expect(approx_equal(distance_squared_to(a, ZERO3), 3, 1.0e-6), "squared distance behind");
     expect(approx_equal(distance_squared_to(a, Vec3.{ 0, 0, 50 }), 2, 1.0e-6), "squared distance in front");
     expect(distance_squared_to(a, ONE3) == 0, "squared distance on the ray");
-} @test
+} @Test
 
 three_ray_intersect_sphere :: () {
     tolerance :: 1.0e-4;
@@ -103,7 +103,7 @@ three_ray_intersect_sphere :: () {
 
     _, ok = raycast(a0, Sphere3.{ Vec3.{ 0, 0, -1 }, -1 });
     expect(!ok, "an empty sphere is never hit");
-} @test
+} @Test
 
 three_ray_intersects_sphere :: () {
     a := Ray3.{ origin = ONE3, direction = Vec3.{ 0, 0, 1 } };
@@ -115,7 +115,7 @@ three_ray_intersects_sphere :: () {
     _, ok4 := raycast(a, Sphere3.{ TWO3, 1 });
 
     expect(!ok0 && !ok1 && ok2 && !ok3 && !ok4, tprint("% % % % %", ok0, ok1, ok2, ok3, ok4));
-} @test
+} @Test
 
 three_ray_intersect_plane :: () {
     a := Ray3.{ origin = ONE3, direction = Vec3.{ 0, 0, 1 } };
@@ -148,7 +148,7 @@ three_ray_intersect_plane :: () {
         _, reached := raycast(a, from_point_normal(Threejs_Geometry.Plane3, pair.point, Vec3.Z));
         expect(reached == pair.hit, tprint("plane through % reached %", pair.point, reached));
     }
-} @test
+} @Test
 
 three_ray_intersect_box :: () {
     tolerance :: 1.0e-4;
@@ -187,7 +187,7 @@ three_ray_intersect_box :: () {
 
     _, ok = raycast(f, box);
     expect(!ok, "along a side, box behind");
-} @test
+} @Test
 
 three_ray_intersect_triangle :: () {
     epsilon :: 1.0e-5;
@@ -226,7 +226,7 @@ three_ray_intersect_triangle :: () {
     ray.direction = -ray.direction;
     _, ok = raycast(ray, Triangle3.{ a, b, c });
     expect(!ok, "looking in the wrong direction");
-} @test
+} @Test
 
 three_ray_hits_the_shared_edge_of_two_triangles :: () {
     // Two triangles forming a quad share the diagonal edge from (-2, -2, -2) to (2, -2, 2). A ray aimed
@@ -245,7 +245,7 @@ three_ray_hits_the_shared_edge_of_two_triangles :: () {
     hit := ifx ok1 then hit1 else hit2;
 
     expect(distance(hit.point, seam) <= 1.0e-5, tprint("hit % is off the seam", hit.point));
-} @test
+} @Test
 
 // ---- Box3.tests.js ----
 
@@ -256,7 +256,7 @@ three_box_empty_and_measures :: () {
 
     expect(center(Aabb3.{ ZERO3, ZERO3 }) == ZERO3 && center(Aabb3.{ ZERO3, ONE3 }) == ONE3 * 0.5, "getCenter");
     expect(size(Aabb3.{ ZERO3, ZERO3 }) == ZERO3 && size(Aabb3.{ ZERO3, ONE3 }) == ONE3, "getSize");
-} @test
+} @Test
 
 three_box_expand :: () {
     a := Aabb3.{ ZERO3, ZERO3 };
@@ -274,7 +274,7 @@ three_box_expand :: () {
     expect(size(b) == ZERO3, "expandByScalar 0");
     b = inflate(b, 1);
     expect(size(b) == ONE3 * 2 && center(b) == ZERO3, "expandByScalar 1");
-} @test
+} @Test
 
 three_box_contains :: () {
     a := Aabb3.{ ZERO3, ZERO3 };
@@ -290,7 +290,7 @@ three_box_contains :: () {
 
     expect(contains(p, p) && !contains(p, b) && !contains(p, c), "containsBox, small outer");
     expect(contains(b, p) && contains(c, p) && !contains(b, c), "containsBox, large outer");
-} @test
+} @Test
 
 three_box_intersects_box :: () {
     a := Aabb3.{ ZERO3, ZERO3 };
@@ -302,7 +302,7 @@ three_box_intersects_box :: () {
     moved := Aabb3.{ b.min + TWO3, b.max + TWO3 };
 
     expect(!overlaps(a, moved) && !overlaps(moved, a) && !overlaps(moved, c), "moved away");
-} @test
+} @Test
 
 three_box_intersects_sphere_plane_and_triangle :: () {
     a := Aabb3.{ ZERO3, ONE3 };
@@ -333,7 +333,7 @@ three_box_intersects_sphere_plane_and_triangle :: () {
 
     expect(overlaps(box, b) && overlaps(box, t) && overlaps(box, d), "triangles that meet the box");
     expect(!overlaps(box, e) && !overlaps(box, f), "triangles that miss the box");
-} @test
+} @Test
 
 three_box_clamp_distance_and_combine :: () {
     a := Aabb3.{ ZERO3, ZERO3 };
@@ -362,7 +362,7 @@ three_box_clamp_distance_and_combine :: () {
 
         expect(approx_equal(shifted.min, box.min + moved, 1.0e-6) && approx_equal(shifted.max, box.max + moved, 1.0e-6), "applyMatrix4 of a translation");
     }
-} @test
+} @Test
 
 // ---- Sphere.tests.js ----
 
@@ -398,7 +398,7 @@ three_sphere_contains_distance_and_intersects :: () {
     expect(overlaps(unit, plane_of(Vec3.Y, 1)) && !overlaps(unit, plane_of(Vec3.Y, 1.25)) && !overlaps(unit, plane_of(Vec3.NEG_Y, 1.25)), "intersectsPlane");
 
     expect(closest_point(a, Vec3.{ 1, 1, 3 }) == Vec3.{ 1, 1, 2 } && closest_point(a, Vec3.{ 1, 1, -3 }) == Vec3.{ 1, 1, 0 }, "clampPoint");
-} @test
+} @Test
 
 three_sphere_bounds_and_transform :: () {
     a := Sphere3.{ ONE3, 1 };
@@ -412,7 +412,7 @@ three_sphere_bounds_and_transform :: () {
     want := transform(bounds(a), moved);
 
     expect(approx_equal(box.min, want.min, 1.0e-6) && approx_equal(box.max, want.max, 1.0e-6), "applyMatrix4");
-} @test
+} @Test
 
 // ---- Triangle.tests.js ----
 
@@ -435,7 +435,7 @@ three_triangle_area_normal_and_plane :: () {
     degenerate := plane_through(Threejs_Geometry.Plane3, flat.a, flat.b, flat.c);
 
     expect(degenerate.normal == ZERO3 && degenerate.offset == 0, "getPlane of a degenerate triangle has no NaN");
-} @test
+} @Test
 
 three_triangle_barycentric_and_contains :: () {
     flat := Triangle3.{};
@@ -466,7 +466,7 @@ three_triangle_barycentric_and_contains :: () {
         w, ok = barycentric(t, -ONE3);
         expect(ok && (w.x < 0 || w.y < 0 || w.z < 0), "a point off the triangle");
     }
-} @test
+} @Test
 
 three_triangle_intersects_box_and_closest_point :: () {
     a := Aabb3.{ ONE3, TWO3 };
@@ -497,7 +497,7 @@ three_triangle_intersects_box_and_closest_point :: () {
     turned := Triangle3.{ ZERO3, Vec3.Y, Vec3.X };
 
     expect(dot(normal(facing), Vec3.NEG_Z) < 0 && dot(normal(turned), Vec3.NEG_Z) >= 0 && dot(normal(Triangle3.{}), Vec3.NEG_Z) >= 0, "isFrontFacing");
-} @test
+} @Test
 
 // ---- Plane.tests.js ----
 
@@ -529,7 +529,7 @@ three_plane_distance_negate_and_project :: () {
     expect(signed_distance(plane_of(Vec3.X, 0), sphere.center) - sphere.radius == 1, "distanceToSphere in front");
     expect(signed_distance(plane_of(Vec3.X, 2), sphere.center) - sphere.radius == 3, "distanceToSphere");
     expect(signed_distance(plane_of(Vec3.X, -2), sphere.center) - sphere.radius == -1, "distanceToSphere behind");
-} @test
+} @Test
 
 three_plane_intersects_line_box_and_sphere :: () {
     line := Segment3.{ Vec3.{ -10, 0, 0 }, Vec3.{ 10, 0, 0 } };
@@ -546,7 +546,7 @@ three_plane_intersects_line_box_and_sphere :: () {
     sphere := Sphere3.{ ZERO3, 1 };
 
     expect(overlaps(plane_of(Vec3.Y, 1), sphere) && !overlaps(plane_of(Vec3.Y, 1.25), sphere) && !overlaps(plane_of(Vec3.NEG_Y, 1.25), sphere), "sphere");
-} @test
+} @Test
 
 // ---- Frustum.tests.js ----
 
@@ -571,7 +571,7 @@ three_frustum_from_an_orthographic_matrix :: () {
     expect(contains(a, DVec3.{ 0, 0, -99.999 }) && contains(a, DVec3.{ -0.999, -0.999, -99.999 }), "far, inside");
     expect(!contains(a, DVec3.{ -1.1, -1.1, -100.1 }) && contains(a, DVec3.{ 0.999, 0.999, -99.999 }), "far, left bottom");
     expect(!contains(a, DVec3.{ 1.1, 1.1, -100.1 }) && !contains(a, DVec3.{ 0, 0, -101 }), "far, outside");
-} @test
+} @Test
 
 three_frustum_from_a_perspective_matrix :: () {
     a := frustum_no(DFrustum, perspective_from_edges(-1, 1, 1, -1, 1, 100));
@@ -584,7 +584,7 @@ three_frustum_from_a_perspective_matrix :: () {
     expect(!contains(a, DVec3.{ -100.1, -100.1, -100.1 }), "far, left bottom, outside");
     expect(contains(a, DVec3.{ 99.999, 99.999, -99.999 }) && !contains(a, DVec3.{ 100.1, 100.1, -100.1 }), "far, right top");
     expect(!contains(a, DVec3.{ 0, 0, -101 }), "past the far plane");
-} @test
+} @Test
 
 three_frustum_intersects_sphere :: () {
     a := frustum_no(DFrustum, perspective_from_edges(-1, 1, 1, -1, 1, 100));
@@ -601,7 +601,7 @@ three_frustum_intersects_sphere :: () {
     expect(!overlaps(a, sphere(-100.1, -100.1, -100.1, 0)) && overlaps(a, sphere(-100.1, -100.1, -100.1, 0.5)), "far, left bottom");
     expect(overlaps(a, sphere(99.999, 99.999, -99.999, 0)) && !overlaps(a, sphere(100.1, 100.1, -100.1, 0)) && overlaps(a, sphere(100.1, 100.1, -100.1, 0.2)), "far, right top");
     expect(!overlaps(a, sphere(0, 0, -101, 0)) && overlaps(a, sphere(0, 0, -101, 1.1)), "past the far plane");
-} @test
+} @Test
 
 three_frustum_intersects_box :: () {
     a := frustum_no(DFrustum, perspective_from_edges(-1, 1, 1, -1, 1, 100));
@@ -613,7 +613,7 @@ three_frustum_intersects_box :: () {
     shift := DVec3.{ -1.000001, -1.000001, -1.000001 };
 
     expect(overlaps(a, DAabb3.{ box.min + shift, box.max + shift }), "a box that reaches into the frustum");
-} @test
+} @Test
 
 // ---- Line3.tests.js ----
 
@@ -637,7 +637,7 @@ three_segment_measures_and_closest_point :: () {
     pinched := Segment3.{ ONE3, ONE3 };
 
     expect(approx_equal(closest_point(pinched, ZERO3), ONE3, 1.0e-4), "a degenerate segment");
-} @test
+} @Test
 
 three_segment_distance_between_segments :: () {
     // Each case is two segments and the squared distance between them.
@@ -672,4 +672,4 @@ three_segment_distance_between_segments :: () {
     p, q := closest_points(Segment3.{ ONE3, ONE3 }, Segment3.{ TWO3, TWO3 });
 
     expect(p == ONE3 && q == TWO3, "the closest points of two points");
-} @test
+} @Test

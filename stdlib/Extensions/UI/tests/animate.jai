@@ -49,7 +49,7 @@
 
         // The fill follows the eased value.
         expect(one.style.background != default_theme().surface_raised || one.style.gradient.a > 0);
-    } @test
+    } @Test
 
     leaving_eases_back_out :: () {
         ui: UI_State;
@@ -74,7 +74,7 @@
         frame(*ui);
         expect_equal(interaction_of(one).hover_t, 0.0);
         expect(!animating(*ui));
-    } @test
+    } @Test
 
     a_settled_ui_does_no_work :: () {
         ui: UI_State;
@@ -93,7 +93,7 @@
         frame(*ui);
         expect_equal(ui.stats.nodes_painted, 0);
         expect_equal(ui.stats.computations, 0);
-    } @test
+    } @Test
 
     each_step_repaints_only_the_node_that_eases :: () {
         ui: UI_State;
@@ -108,7 +108,7 @@
         ui.now += ui.transition_seconds / 4;
         frame(*ui);
         expect_equal(ui.stats.nodes_painted, 1);
-    } @test
+    } @Test
 
     without_animation_state_changes_are_instant :: () {
         ui: UI_State;
@@ -119,7 +119,7 @@
         hover_on(*ui, "One");
         expect_equal(interaction_of(find_label(*ui, "One")).hover_t, 1.0);
         expect(!animating(*ui));
-    } @test
+    } @Test
 
     press_eases_and_primary_buttons_darken :: () {
         ui: UI_State;
@@ -138,7 +138,7 @@
         expect_equal(interaction_of(two).press_t, 1.0);
         expect(two.style.background.r < rest.r);
         expect_equal(two.style.shadow.color.a, 0.0);
-    } @test
+    } @Test
 
     the_focus_ring_shows_for_the_keyboard_only :: () {
         ui: UI_State;
@@ -165,5 +165,5 @@
         click(*ui, one);
         frame(*ui);
         expect_equal(one.style.outline.a, 0.0);
-    } @test
+    } @Test
 }

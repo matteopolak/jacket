@@ -32,7 +32,7 @@ editor_colors_are_found_by_type :: (t: *Test) {
     expect_equal(editor_field(Tinted, "glow").kind, Field_Kind.VECTOR3);
     expect_equal(editor_field(Theme, "accent").kind, Field_Kind.COLOR);
     expect_equal(editor_field(Material, "emissive").kind, Field_Kind.COLOR);
-} @test
+} @Test
 
 editor_field :: (type: Type, name: string) -> Field {
     fields := struct_fields(cast(*Type_Info_Struct) cast(*Type_Info) type,, temp);
@@ -124,7 +124,7 @@ editor_inspector_edit_and_undo :: (t: *Test) {
     expect(get(*game.world, e, Light).kind == .DIRECTIONAL);
     expect(get(*game.world, e, Light).cast_shadows);
     expect_equal(get(*game.world, e, Light).intensity, 3.0);
-} @test
+} @Test
 
 editor_drag_is_one_undo_step :: (t: *Test) {
     game := editor_test_game();
@@ -147,7 +147,7 @@ editor_drag_is_one_undo_step :: (t: *Test) {
     expect_equal(get(*game.world, e, Light).intensity, 20.0);
     undo(ed);
     expect_equal(get(*game.world, e, Light).intensity, 1.0);
-} @test
+} @Test
 
 editor_settings_structs_edit_with_undo :: (t: *Test) {
     game := editor_test_game();
@@ -172,7 +172,7 @@ editor_settings_structs_edit_with_undo :: (t: *Test) {
     expect_equal(ed.render_settings.shadow_size, 1024);
     undo(ed);
     expect_equal(ed.render_settings.shadow_size, 2048);
-} @test
+} @Test
 
 editor_add_and_remove_components :: (t: *Test) {
     game := editor_test_game();
@@ -200,7 +200,7 @@ editor_add_and_remove_components :: (t: *Test) {
     redo(ed);
     expect(has(*game.world, e, Light));
     expect_equal(get(*game.world, e, Light).intensity, 3.0); // a fresh default
-} @test
+} @Test
 
 editor_hierarchy_reparent_duplicate_delete :: (t: *Test) {
     game := editor_test_game();
@@ -277,7 +277,7 @@ editor_hierarchy_reparent_duplicate_delete :: (t: *Test) {
     expect_equal(entity_count(world), 3);
     expect(approx_equal(get(world, find_entity(world, "b"), Transform).position, .{ 0, 5, 0 }, 0.0001));
     expect_equal(parent_of(world, find_entity(world, "c")), NO_ENTITY);
-} @test
+} @Test
 
 editor_create_rename_and_selection :: (t: *Test) {
     game := editor_test_game();
@@ -316,7 +316,7 @@ editor_create_rename_and_selection :: (t: *Test) {
     undo(ed); // the delete
     undo(ed); // the rename's undo... was already taken: this takes back the second create
     expect(entity_count(*game.world) <= 1);
-} @test
+} @Test
 
 editor_play_restores_the_scene :: (t: *Test) {
     game := editor_test_game();
@@ -388,7 +388,7 @@ editor_play_restores_the_scene :: (t: *Test) {
     for 1..10 editor_frame(ed, 1.0 / 60);
 
     expect_equal(game.time.tick, tick_before);
-} @test
+} @Test
 
 editor_step_advances_one_fixed_tick :: (t: *Test) {
     game := editor_test_game();
@@ -431,7 +431,7 @@ editor_step_advances_one_fixed_tick :: (t: *Test) {
 
     editor_stop(ed);
     expect_equal(game.time.tick, 0);
-} @test
+} @Test
 
 editor_console_captures_logs :: (t: *Test) {
     game := editor_test_game();
@@ -470,7 +470,7 @@ editor_console_captures_logs :: (t: *Test) {
 
     console_clear(ed);
     expect_equal(log_entries.count, 0);
-} @test
+} @Test
 
 editor_picking_selects_the_right_entity :: (t: *Test) {
     game := editor_test_game();
@@ -537,7 +537,7 @@ editor_picking_selects_the_right_entity :: (t: *Test) {
     off, _ := world_to_pixel(ed.camera, 400, 300, .{ 1.2, -1.2, 0 }); // the opposite diagonal is empty
 
     expect_equal(pick_entity(game, camera_pixel_ray(ed.camera, 400, 300, off.x, off.y)), NO_ENTITY);
-} @test
+} @Test
 
 editor_timeline_curves_scrub_and_play :: (t: *Test) {
     game := editor_test_game();
@@ -607,7 +607,7 @@ editor_timeline_curves_scrub_and_play :: (t: *Test) {
     expect_equal(ed.timeline.clip.tracks[track].curve.keys.count, 2);
     timeline_remove_track(ed, move);
     expect_equal(ed.timeline.clip.tracks.count, 1);
-} @test
+} @Test
 
 editor_profiler_reads_counters :: (t: *Test) {
     game := editor_test_game();
@@ -654,7 +654,7 @@ editor_profiler_reads_counters :: (t: *Test) {
 
     expect_equal(mean, 7.0);
     expect(low == 7 && high == 7);
-} @test
+} @Test
 
 editor_assets_list_and_assign :: (t: *Test) {
     game := editor_test_game();
@@ -684,7 +684,7 @@ editor_assets_list_and_assign :: (t: *Test) {
     undo(ed);
     expect(get(*game.world, box, Mesh_Renderer).material == default_material(game));
     expect_equal(asset_total(game), 4);
-} @test
+} @Test
 
 // Fields with and without a range, for the label tooltips.
 Tipped :: struct {
@@ -707,7 +707,7 @@ editor_field_tooltips_say_only_what_is_new :: (t: *Test) {
     nested := Field.{ name = "stats.health", label = "health" };
 
     expect_equal(field_tip(nested), "Health\nstats.health");
-} @test
+} @Test
 
 editor_numbers_are_written_without_padding :: (t: *Test) {
     expect_equal(format_number(0, false), "0");
@@ -715,7 +715,7 @@ editor_numbers_are_written_without_padding :: (t: *Test) {
     expect_equal(format_number(2.5, false), "2.5");
     expect_equal(format_number(0.125, false), "0.125");
     expect_equal(format_number(-3, true), "-3");
-} @test
+} @Test
 
 // Scrubbing only previews: what is saved or copied during a preview has the values from before it.
 editor_saving_after_a_scrub_keeps_the_values_from_before_it :: (t: *Test) {
@@ -770,7 +770,7 @@ editor_saving_after_a_scrub_keeps_the_values_from_before_it :: (t: *Test) {
     restored := find_entity(world, "lamp");
 
     expect(get(world, restored, Light).intensity == 3);
-} @test
+} @Test
 
 expect_saved_intensity :: (path: string, wanted: string) {
     text, read := read_entire_file(path);
@@ -804,7 +804,7 @@ editor_adding_a_track_during_a_preview_keeps_the_values_from_before_it :: (t: *T
 
     expect(get(world, e, Light).intensity == 3);
     expect(get(world, e, Transform).position.y == 0);
-} @test
+} @Test
 
 Editor_Trail :: struct {
     points: [..] s32;
@@ -835,4 +835,4 @@ editor_undo_restores_a_removed_components_arrays :: (t: *Test) {
         redo(ed);
         expect(!has(*game.world, e, Editor_Trail));
     }
-} @test
+} @Test

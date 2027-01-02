@@ -210,38 +210,38 @@ check_type :: ($T: Type, $B: Type, d: Lane_Data(T, B)) {
 
 lanes_u8 :: () {
     check_type(u8, u8, U8_DATA);
-} @test
+} @Test
 lanes_s8 :: () {
     check_type(s8, u8, S8_DATA);
-} @test
+} @Test
 lanes_u16 :: () {
     check_type(u16, u16, U16_DATA);
-} @test
+} @Test
 lanes_s16 :: () {
     check_type(s16, u16, S16_DATA);
-} @test
+} @Test
 lanes_u32 :: () {
     check_type(u32, u32, U32_DATA);
-} @test
+} @Test
 lanes_s32 :: () {
     check_type(s32, u32, S32_DATA);
-} @test
+} @Test
 lanes_u64 :: () {
     check_type(u64, u64, U64_DATA);
-} @test
+} @Test
 lanes_s64 :: () {
     check_type(s64, u64, S64_DATA);
-} @test
+} @Test
 // Linux starts a 64-bit PowerPC program with AltiVec taking subnormal `float32` lanes for zero, and the values have some.
 #if ARCHITECTURE != .POWERPC64 {
     lanes_f32 :: () {
         check_type(float32, u32, F32_DATA);
-    } @test
+    } @Test
 }
 
 lanes_f64 :: () {
     check_type(float64, u64, F64_DATA);
-} @test
+} @Test
 
 // Eight lanes at a time from `source` converted to `D`, against the patterns Python gives.
 check_convert :: ($S: Type, $SB: Type, $D: Type, $DB: Type, source: [] SB, want: [] DB, what: string) {
@@ -253,11 +253,11 @@ check_convert :: ($S: Type, $SB: Type, $D: Type, $DB: Type, source: [] SB, want:
 
 conversions :: () {
     verify_conversions();
-} @test
+} @Test
 
 shuffles :: () {
     verify_shuffles();
-} @test
+} @Test
 
 // A 16-byte table lookup at every width: an index of 16 or more gives 0, and each 16 bytes of a
 // wide vector use the same table.
@@ -277,7 +277,7 @@ lookups :: () {
     lookup_at(16);
     lookup_at(32);
     lookup_at(64);
-} @test
+} @Test
 
 bit_counts :: () {
     for BIT_VALUES {
@@ -285,4 +285,4 @@ bit_counts :: () {
         expect_equal(leading_zeros(it), BIT_LEADING[it_index], tprint("leading_zeros %", hex(it)));
         expect_equal(trailing_zeros(it), BIT_TRAILING[it_index], tprint("trailing_zeros %", hex(it)));
     }
-} @test
+} @Test

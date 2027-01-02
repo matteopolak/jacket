@@ -40,5 +40,5 @@
         style.font = .MONO;
         expect_equal(pair_kerning(*ui.text, #char "A", #char "V", style), 0.0);
         expect_equal(text_width(*ui.text, "AV", style), glyph_advance(*ui.text, #char "A", style) + glyph_advance(*ui.text, #char "V", style));
-    } @test
+    } @Test
 }

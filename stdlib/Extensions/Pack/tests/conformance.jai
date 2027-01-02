@@ -69,7 +69,7 @@ every_half_decodes_to_its_float :: () {
     }
 
     expect(wrong == 0, tprint("% half patterns decode wrongly", wrong));
-} @test
+} @Test
 
 floats_round_to_the_nearest_half_ties_to_even :: () {
     words := hex_words(HALF_ENCODED);
@@ -91,7 +91,7 @@ floats_round_to_the_nearest_half_ties_to_even :: () {
     }
 
     expect(wrong == 0, tprint("% of % float32 values convert wrongly", wrong, words.count / 2));
-} @test
+} @Test
 
 nan_converts_to_nan_and_keeps_its_sign :: () {
     for pattern: u32.[0x7fc00000, 0xffc00000, 0x7f800001, 0xff800001, 0x7fffffff, 0xffffffff, 0x7fa5a5a5] {
@@ -102,7 +102,7 @@ nan_converts_to_nan_and_keeps_its_sign :: () {
         expect(is_nan_bits(back), "a NaN half decodes to a NaN");
         expect((h.bits >> 15) == cast(u16) (pattern >> 31), "NaN keeps its sign");
     }
-} @test
+} @Test
 
 every_half_survives_a_round_trip :: () {
     // Converting a half to float32 and back gives the same bits, except that NaN comes back quiet.
@@ -117,7 +117,7 @@ every_half_survives_a_round_trip :: () {
             expect(back.bits == bits, tprint("0x% came back as 0x%", FormatInt.{ value = h, base = 16 }, FormatInt.{ value = back.bits, base = 16 }));
         }
     }
-} @test
+} @Test
 
 r11g11b10_codes_decode_to_their_values :: () {
     for R11_VALUES {
@@ -135,7 +135,7 @@ r11g11b10_codes_decode_to_their_values :: () {
         got := unpack_r11g11b10f(cast(u32) it_index << 22);
         expect(got.z == cast(float32) it, tprint("blue code % gave %, expected %", it_index, got.z, it));
     }
-} @test
+} @Test
 
 r11g11b10_encodes_to_the_nearest_code :: () {
     for c: SMALL_FLOAT_CASES {
@@ -148,7 +148,7 @@ r11g11b10_encodes_to_the_nearest_code :: () {
         expect(r == c.r11 && g == c.r11, tprint("0x% (%): red/green code % and %, expected %", FormatInt.{ value = c.bits, base = 16 }, x, r, g, c.r11));
         expect(b == c.b10, tprint("0x% (%): blue code %, expected %", FormatInt.{ value = c.bits, base = 16 }, x, b, c.b10));
     }
-} @test
+} @Test
 
 r11g11b10_nan_stays_nan_and_the_codes_are_the_defined_ones :: () {
     nan := cast,force(float32) 0x7fc00000;
@@ -168,7 +168,7 @@ r11g11b10_nan_stays_nan_and_the_codes_are_the_defined_ones :: () {
     w := unpack_r11g11b10f(pack_r11g11b10f(.{ negative_nan, nan, negative_nan }));
 
     expect(w.x != w.x && w.y != w.y && w.z != w.z, "negative NaN stays NaN");
-} @test
+} @Test
 
 // Finite values above the largest are clamped to it, whatever they round to: 65024 is the largest
 // 11-bit value and 64512 the largest 10-bit one.
@@ -183,7 +183,7 @@ r11g11b10_clamps_finite_overflow_and_keeps_infinity :: () {
     big := unpack_r11g11b10f(pack_r11g11b10f(.{ 64800, 64800, 64800 }));
 
     expect(big.z == B10_MAX, tprint("64800 in blue became %", big.z));
-} @test
+} @Test
 
 // Negative values, negative zero and negative infinity have no code.
 r11g11b10_negative_values_are_zero :: () {
@@ -192,7 +192,7 @@ r11g11b10_negative_values_are_zero :: () {
     for x: float32.[-1, -0.0, -1.0e-30, -65504, -inf] {
         expect(pack_r11g11b10f(.{ x, x, x }) == 0, tprint("% did not pack to zero", x));
     }
-} @test
+} @Test
 
 shared_exponent_packs_like_the_algorithm :: () {
     wrong := 0;
@@ -210,7 +210,7 @@ shared_exponent_packs_like_the_algorithm :: () {
     }
 
     expect(wrong == 0, tprint("% of % triples pack wrongly", wrong, SHARED_EXPONENT_CASES.count));
-} @test
+} @Test
 
 // EXT_texture_shared_exponent: NaN and negative values become 0 (so does negative infinity) and
 // anything above 65408, infinity included, clamps to it.
@@ -227,11 +227,11 @@ shared_exponent_maps_nan_and_infinity_as_the_extension_does :: () {
 
     expect(clamped == Vec3.{ RGB9E5_MAX, RGB9E5_MAX, RGB9E5_MAX }, tprint("infinity gave %", clamped));
     expect(pack_rgb9e5(.{ inf, 1, 0.5 }) == pack_rgb9e5(.{ 65408, 1, 0.5 }), "infinity is 65408");
-} @test
+} @Test
 
 shared_exponent_unpacks_to_the_exact_values :: () {
     for c: SHARED_EXPONENT_VALUES {
         got := unpack_rgb9e5(c.word);
         expect(cast(float64) got.x == c.r && cast(float64) got.y == c.g && cast(float64) got.z == c.b, tprint("0x% unpacked to %, expected (%, %, %)", FormatInt.{ value = c.word, base = 16 }, got, c.r, c.g, c.b));
     }
-} @test
+} @Test

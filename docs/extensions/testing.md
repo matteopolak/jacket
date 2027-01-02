@@ -1,6 +1,6 @@
 # Testing
 
-`Extensions/Testing` is a unit test library in which a test is a procedure with a `@test` note, checks either report and carry on (`expect*`) or report and return (`require*`), and each test runs under an allocator that fails it on a leak or bad free. It also has subtests, snapshots and property tests. [`jacket test`](../tools/jacket-test.md) finds the tests, builds them once and runs each in its own process. This file in `tests/`, with one check wrong on purpose:
+`Extensions/Testing` is a unit test library in which a test is a procedure with a `@Test` note, checks either report and carry on (`expect*`) or report and return (`require*`), and each test runs under an allocator that fails it on a leak or bad free. It also has subtests, snapshots and property tests. [`jacket test`](../tools/jacket-test.md) finds the tests, builds them once and runs each in its own process. This file in `tests/`, with one check wrong on purpose:
 
 ```jai fragment
 #import "Basic";
@@ -11,31 +11,31 @@ parses_numbers :: () {
     value, ok := string_to_int("42");
     require(ok);
     expect_equal(value, 42);
-} @test
+} @Test
 
 splits_on_commas :: (t: *Test) {
     parts := split("a,b,c", ",",, temp);
     expect_equal(parts, string.["a", "b", "c"]);
     log(t, "parts: %", parts);
-} @test @timeout(5)
+} @Test @Timeout(5)
 
 Parse :: struct { text: string; want: s64; }
 PARSE :: Parse.[.{ "1", 1 }, .{ "-7", -7 }];
 
 parses :: (text: string, want: s64) {
     expect_equal(string_to_int(text), want);
-} @test @cases(PARSE)
+} @Test @Cases(PARSE)
 
 reversing_twice_is_the_identity :: (items: [] s64) {
     copy: [..] s64;
     copy.allocator = temp;
     for < items array_add(*copy, it);
     for < copy  expect_equal(it, items[copy.count - 1 - it_index]);
-} @test @property
+} @Test @Property
 
 one_off :: () {
     expect_equal(2 + 2, 5);
-} @test
+} @Test
 ```
 
 gives this from `jacket test`, the list of tests and times omitted:
@@ -49,7 +49,7 @@ one_off  tests/a.jai:31 (FAIL)
   rerun: jacket test --exact 'one_off'
 ```
 
-A test is a file-level procedure with `@test` after its body, and it takes nothing, a `*Test` or the arguments of its `@cases` or `@property`. Where tests live, how to run and filter them, and notes such as `@timeout` and `@should_fail` are covered by [`jacket test`](../tools/jacket-test.md#writing-tests). This page is about what goes inside a test.
+A test is a file-level procedure with `@Test` after its body, and it takes nothing, a `*Test` or the arguments of its `@Cases` or `@Property`. Where tests live, how to run and filter them, and notes such as `@Timeout` and `@ShouldFail` are covered by [`jacket test`](../tools/jacket-test.md#writing-tests). This page is about what goes inside a test.
 
 ## Checks, cases, snapshots and the test program
 
@@ -80,24 +80,24 @@ A matcher describes the value `assert_that` (or `require_that`, which returns fr
 checks_the_list :: () {
     values := s32.[1, 2, 3];
     assert_that(values, all_of(has_length(3), has_item(is(2)), not(is_empty())));
-} @test
+} @Test
 ```
 
 ## Cases, snapshots and properties
 
-`@cases(LIST)` runs a test once per entry as a subtest, spreading a struct entry over the arguments. The list must be reachable from file level, and the note is written on one line, so give a long table a name. `all_values(T)` lists an enum's members, and `run_cases` does the same from code.
+`@Cases(LIST)` runs a test once per entry as a subtest, spreading a struct entry over the arguments. The list must be reachable from file level, and the note is written on one line, so give a long table a name. `all_values(T)` lists an enum's members, and `run_cases` does the same from code.
 
 `expect_snapshot(t, value, name = "")` compares a value's printed form with a saved file. A missing or different snapshot fails the test, and [`jacket test`](../tools/jacket-test.md#snapshots) reviews and accepts them. Pointers print as `<pointer>`, so keep them out of the value.
 
-`@property` runs the procedure on 100 generated arguments (`@property(500)` for more). It passes when the checks hold, or when a `bool` procedure returns true, and `assume(condition)` discards a trial. A failing input is shrunk to a small counterexample and reported with a rerun line carrying the seed (`jacket test --seed N`), and a seed gives the same inputs on every OS.
+`@Property` runs the procedure on 100 generated arguments (`@Property(500)` for more). It passes when the checks hold, or when a `bool` procedure returns true, and `assume(condition)` discards a trial. A failing input is shrunk to a small counterexample and reported with a rerun line carrying the seed (`jacket test --seed N`), and a seed gives the same inputs on every OS.
 
-The generator handles numbers, bools, strings, enums, arrays, structs, pointers, tagged unions and recursive types such as lists and trees. A union without a tag that holds pointers, strings or slices needs `@generate(NAME)`, which names a procedure `(rng: *Rng) -> T` that replaces the built-in values for `T`. It draws from `rng_u64`, `rng_below`, `rng_range`, `rng_chance`, `rng_unit` and `rng.size`, what it allocates lasts for the trial, and its values aren't shrunk. Properties don't combine with `@cases` or use subtests.
+The generator handles numbers, bools, strings, enums, arrays, structs, pointers, tagged unions and recursive types such as lists and trees. A union without a tag that holds pointers, strings or slices needs `@Generate(NAME)`, which names a procedure `(rng: *Rng) -> T` that replaces the built-in values for `T`. It draws from `rng_u64`, `rng_below`, `rng_range`, `rng_chance`, `rng_unit` and `rng.size`, what it allocates lasts for the trial, and its values aren't shrunk. Properties don't combine with `@Cases` or use subtests.
 
 ## Memory, compile time and large inputs
 
-Each test runs with a tracking `context.allocator`. Memory still allocated at the end fails the test at the line that allocated it, and freeing a block the allocator doesn't own fails at the first one. `@allow_leaks` turns leak reports off. Temporary storage is reset for each test, and memory from other allocators isn't tracked.
+Each test runs with a tracking `context.allocator`. Memory still allocated at the end fails the test at the line that allocated it, and freeing a block the allocator doesn't own fails at the first one. `@AllowLeaks` turns leak reports off. Temporary storage is reset for each test, and memory from other allocators isn't tracked.
 
-`@compile_time` after `@test` runs the procedure in the compiler, for code meant for a `#run`. Failures are reported like any other, but a crash other than an `assert` stops the build, and leaks aren't tracked.
+`@CompileTime` after `@Test` runs the procedure in the compiler, for code meant for a `#run`. Failures are reported like any other, but a crash other than an `assert` stops the build, and leaks aren't tracked.
 
 A test that decodes every prefix of an input costs time that grows with the square of its size. `sampled_cut(length, count)` says whether to try a prefix: all of them for an input under about 200 bytes, and for a larger one the first and last 32 and about 97 evenly spaced ones between (the `edge` and `samples` arguments change those numbers):
 

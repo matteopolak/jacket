@@ -63,7 +63,7 @@ packaging_finds_each_face_a_scene_asks_for_once :: () {
 
     // The generated code spells the path as a string literal, so a Windows path has its backslashes doubled.
     expect(contains(code, tprint("add_packaged_font(*game.fonts, \"%\", 700, false, 0, \"%\", #run packaged_font_bytes(\"%\"));", Packaging.escaped(family), Packaging.escaped(Files.file_name(faces[0].file)), Packaging.escaped(faces[0].file))));
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 packaging_refuses_a_font_whose_license_forbids_embedding :: () {
     source_folder, family := test_font_folder();
@@ -84,7 +84,7 @@ packaging_refuses_a_font_whose_license_forbids_embedding :: () {
     expect(contains(error, "Restricted.ttf"));
     expect(contains(error, "must not be embedded"));
     expect(ends_with(file, "main.scene.json"));
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 packaging_finds_nothing_for_a_project_without_text :: () {
     project := font_project();
@@ -96,7 +96,7 @@ packaging_finds_nothing_for_a_project_without_text :: () {
 
     expect_equal(error, "");
     expect_equal(faces.count, 0);
-} @test
+} @Test
 
 a_built_in_font_comes_before_the_font_files :: () {
     data, ok := read_entire_file(test_font_file());
@@ -125,4 +125,4 @@ a_built_in_font_comes_before_the_font_files :: () {
     glyph := Font_Module.get_sdf_glyph(*fonts.text, #char "A", font);
 
     expect(glyph.visible);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)

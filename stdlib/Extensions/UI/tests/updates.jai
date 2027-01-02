@@ -54,7 +54,7 @@
         expect_equal(ui.stats.nodes_arranged, 0);
         expect_equal(ui.stats.nodes_painted, 1);
         expect_equal(ui.stats.computations, 2); // the label's text, and the button's look
-    } @test
+    } @Test
 
     a_frame_with_no_change_does_no_work :: () {
         t: Tally;
@@ -75,7 +75,7 @@
         expect_equal(ui.stats.nodes_arranged, 0);
         expect_equal(ui.stats.nodes_painted, 0);
         expect_equal(ui.stats.frames_drawn, 0);
-    } @test
+    } @Test
 
     hovering_a_button_paints_only_that_button :: () {
         t: Tally;
@@ -95,7 +95,7 @@
         expect_equal(ui.stats.nodes_painted, 1);
         expect_equal(ui.stats.nodes_measured, 0);
         expect_equal(ui.stats.nodes_arranged, 0);
-    } @test
+    } @Test
 
     a_theme_change_repaints_without_laying_out :: () {
         t: Tally;
@@ -118,7 +118,7 @@
         expect(ui.stats.nodes_painted >= 2);
         expect_equal(ui.stats.nodes_measured, 0);
         expect_equal(ui.stats.nodes_arranged, 0);
-    } @test
+    } @Test
 
     two_labels_reading_one_derived_value_compute_it_once :: () {
         t: Tally;
@@ -149,7 +149,7 @@
         expect_equal(t.memo_runs, 2);
         expect(find_label(*ui, "first 10") != null);
         expect(find_label(*ui, "second 10") != null);
-    } @test
+    } @Test
 
     Row :: struct {
         key: u64;
@@ -226,7 +226,7 @@
         expect_equal(ui.stats.nodes_arranged, 0);
         expect_equal(ui.stats.nodes_painted, 1);
         expect_equal(ui.stats.computations, 1);
-    } @test
+    } @Test
 
     an_idle_frame_does_no_work_however_long_the_list_is :: () {
         for size: int.[10, 1000] {
@@ -251,7 +251,7 @@
             free(*ui);
             free_list(*list);
         }
-    } @test
+    } @Test
 
     changing_one_row_touches_the_same_few_nodes_in_a_short_and_a_long_list :: () {
         measured: [3] int;
@@ -287,7 +287,7 @@
         expect_equal(measured[0], measured[2]);
         expect_equal(painted[0], painted[2]);
         expect_equal(computed[1], computed[2]);
-    } @test
+    } @Test
 
     // `each` with no key matches rows by index.
     Plain :: struct {
@@ -327,7 +327,7 @@
         frame(*ui);
         expect(find_label(*ui, "row 2") == null);
         expect_equal(find_label(*ui, "row 1"), second);
-    } @test
+    } @Test
 
     // Each tab's contents sit in a `show` that is true while the tab is the active one.
     Tabs :: struct {
@@ -380,7 +380,7 @@
         expect(find_label(*ui, "contents of 2") != null);
         expect(find_label(*ui, "contents of 0") == null);
         expect_equal(tabs.built[1], 0);
-    } @test
+    } @Test
 
     changing_one_row_costs_the_same_in_every_counter_at_every_list_length :: () {
         visits: [3] int;
@@ -420,7 +420,7 @@
             expect_equal(painted[it], painted[0]);
             expect_equal(written[it], written[0]);
         }
-    } @test
+    } @Test
 
     Counting :: struct {
         inner: Allocator;
@@ -462,7 +462,7 @@
         // heap sees the test's own `Row` and little else; before the pool it saw each of the blocks.
         expect(heap_per_row <= 3, tprint("% heap requests a row", heap_per_row));
         expect(blocks_per_row <= 24, tprint("% blocks a row", blocks_per_row));
-    } @test
+    } @Test
 
     // Rows with a background whose shade is a signal: changing a shade changes the row's drawing.
     Shaded :: struct {
@@ -518,7 +518,7 @@
 
         expect_equal(written[0], written[2]);
         expect_equal(written[1], written[2]);
-    } @test
+    } @Test
 
     a_patched_display_list_equals_one_assembled_from_scratch :: () {
         shaded := Shaded.{ size = 30 };
@@ -559,7 +559,7 @@
                 break;
             }
         }
-    } @test
+    } @Test
 
     Clipped :: struct {
         width: *Signal(float);
@@ -621,7 +621,7 @@
                 break;
             }
         }
-    } @test
+    } @Test
 
     a_taller_row_places_only_itself_and_the_rows_below_it :: () {
         list: List;
@@ -649,7 +649,7 @@
         expect_equal(ui.stats.nodes_measured, 3); // the row, the fragment that holds the rows, and the column
         expect_equal(ui.stats.nodes_arranged, 52); // the column, the fragment, row 50 and the 49 rows below it
         expect_equal(ui.stats.nodes_painted, 52); // the same 52 nodes: none of the 50 rows above are repainted
-    } @test
+    } @Test
 
     removing_and_reordering_rows_keeps_the_nodes_that_stay :: () {
         list: List;
@@ -684,7 +684,7 @@
         expect(find_label(*ui, "row 2") == node_three); // the same node, now last
         expect(find_label(*ui, "row 4") == node_five);
         expect_equal(find_role(*ui, .TEXT, 98).text, "row 2");
-    } @test
+    } @Test
 
     Toggle :: struct {
         on: *Signal(bool);
@@ -742,7 +742,7 @@
         expect_equal(ui.stats.computations, 0);
         expect_equal(ui.stats.nodes_painted, 0);
         // The leak check of the test runner covers the memory: it fails the test if any is left.
-    } @test
+    } @Test
 
     a_binding_that_keeps_waking_itself_is_reported_not_run_forever :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -771,7 +771,7 @@
         expect_equal(found.count, 1);
         expect(found[0].kind == .EFFECT_LOOP);
         expect(!needs_frame(*ui) || true);
-    } @test
+    } @Test
 
     timers_run_from_the_frame_and_stop_with_their_scope :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -814,7 +814,7 @@
         ui.now = 10.0;
         frame(*ui);
         expect_equal(ticks.fired, 1); // the timers of the last two branches never fire
-    } @test
+    } @Test
 
     // The editor's frame timer is `after(0)` when nothing paces it: each frame runs it once, and
     // returns to read input.
@@ -842,7 +842,7 @@
         expect_equal(beat.fired, 1);
         frame(*ui);
         expect_equal(beat.fired, 2);
-    } @test
+    } @Test
 
     a_timer_that_rearms_itself_does_not_pile_up :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -882,5 +882,5 @@
         // Only the timer that is waiting holds anything; the 20 that fired were released.
         expect_equal(ui.timers.count, 1);
         expect_equal(ui.reactive.root.cleanups.count, waiting);
-    } @test
+    } @Test
 }

@@ -37,7 +37,7 @@ allocates_and_frees :: () {
 
     expect_equal(stats.used_blocks, 0);
     expect_equal(stats.free_blocks, 1); // everything merged back into one block
-} @test
+} @Test
 
 blocks_are_16_byte_aligned :: () {
     storage: [16384] u8;
@@ -52,7 +52,7 @@ blocks_are_16_byte_aligned :: () {
     }
 
     expect(check(*tlsf));
-} @test
+} @Test
 
 aligned_allocations :: () {
     storage: [1 << 16] u8;
@@ -74,7 +74,7 @@ aligned_allocations :: () {
 
     expect(check(*tlsf));
     expect_equal(statistics(*tlsf).free_blocks, 1);
-} @test
+} @Test
 
 freed_memory_is_reused :: () {
     storage: [4096] u8;
@@ -98,7 +98,7 @@ freed_memory_is_reused :: () {
     }
 
     expect(check(*tlsf));
-} @test
+} @Test
 
 neighbours_merge :: () {
     storage: [4096] u8;
@@ -120,7 +120,7 @@ neighbours_merge :: () {
     expect_equal(statistics(*tlsf).free_blocks, 1);
     expect_equal(statistics(*tlsf).largest_free_payload, big);
     expect(allocate(*tlsf, big - big / 16) != null); // the search rounds requests up to the tlsf_next size class
-} @test
+} @Test
 
 exhaustion_returns_null :: () {
     storage: [1024] u8;
@@ -137,7 +137,7 @@ exhaustion_returns_null :: () {
     expect(count >= 12);
     expect(allocate(*tlsf, 48) == null);
     expect(check(*tlsf));
-} @test
+} @Test
 
 resize_in_place_and_by_moving :: () {
     storage: [8192] u8;
@@ -178,7 +178,7 @@ resize_in_place_and_by_moving :: () {
     expect(resize(*tlsf, null, 64) != null); // null resizes like allocate
     free(*tlsf, wall);
     expect(check(*tlsf));
-} @test
+} @Test
 
 several_pools :: () {
     first: [1024] u8;
@@ -206,7 +206,7 @@ several_pools :: () {
     tiny: [32] u8;
 
     expect(!add_pool(*tlsf, tiny.data, tiny.count));
-} @test
+} @Test
 
 owned_pool_comes_from_the_backing_allocator :: () {
     tlsf: Tlsf;
@@ -220,7 +220,7 @@ owned_pool_comes_from_the_backing_allocator :: () {
 
     expect(!init(*tlsf, 0));
     expect(!init(*tlsf, 10));
-} @test
+} @Test
 
 random_operations_keep_the_tables_consistent :: () {
     tlsf: Tlsf;
@@ -266,7 +266,7 @@ random_operations_keep_the_tables_consistent :: () {
 
     expect(check(*tlsf));
     expect_equal(statistics(*tlsf).free_blocks, 1);
-} @test
+} @Test
 
 tlsf_works_as_context_allocator :: () {
     storage: [1 << 16] u8;
@@ -292,7 +292,7 @@ tlsf_works_as_context_allocator :: () {
 
     expect(caps & .FREE != 0 && caps & .ACTUALLY_RESIZE != 0);
     expect(caps & .MULTIPLE_THREADS == 0);
-} @test
+} @Test
 
 // Wasm has no threads.
 #if OS != .WASM {
@@ -348,5 +348,5 @@ tlsf_works_as_context_allocator :: () {
         expect_equal(shared.failures, 0);
         expect(check(*shared.tlsf));
         expect_equal(statistics(*shared.tlsf).used_blocks, 0);
-    } @test
+    } @Test
 }

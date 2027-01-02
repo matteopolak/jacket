@@ -16,7 +16,7 @@ finding_keys :: () {
     expect(!H.table_contains(*set, 298));
     expect(H.table_find_pointer(*set, 3) != null);
     expect(H.table_find_pointer(*set, 4) == null);
-} @test
+} @Test
 
 find_returns_a_void_second_value :: () {
     set: H.Table(s64, void);
@@ -34,7 +34,7 @@ find_returns_a_void_second_value :: () {
     expect(!found);
 
     expect(H.table_find(*set, 5));
-} @test
+} @Test
 
 removing_keys :: () {
     set: H.Table(s64, void);
@@ -52,7 +52,7 @@ removing_keys :: () {
 
     expect(removed);
     expect(type_of(value) == void);
-} @test
+} @Test
 
 find_or_add_reports_new_keys :: () {
     set: H.Table(string, void);
@@ -68,7 +68,7 @@ find_or_add_reports_new_keys :: () {
 
     expect_equal(set.count, 1);
     expect(!H.table_find(*set, "b"));
-} @test
+} @Test
 
 iterating_a_set_visits_each_key_once :: () {
     set: H.Table(s64, void);
@@ -93,7 +93,7 @@ iterating_a_set_visits_each_key_once :: () {
     expect_equal(set.count, 10);
     expect(!H.table_contains(*set, 4));
     expect(H.table_contains(*set, 5));
-} @test
+} @Test
 
 resetting_a_set_empties_it :: () {
     set: H.Table(s64, void);
@@ -108,7 +108,7 @@ resetting_a_set_empties_it :: () {
 
     H.find_or_add(*set, 3);
     expect(H.table_contains(*set, 3));
-} @test
+} @Test
 
 #scope_file
 

@@ -222,11 +222,11 @@ def tools_page():
         sub("dep"),
         "## Testing and documenting\n",
         "### Testing\n",
-        "`jacket test` builds the `@test` procedures once and runs each in its own process. "
+        "`jacket test` builds the `@Test` procedures once and runs each in its own process. "
         "[jacket test](../tools/jacket-test.md) covers filters, coverage and the test library.\n",
         sub("test"),
         "### Benchmarking\n",
-        "`jacket bench` builds the `@bench` procedures optimized and measures them. "
+        "`jacket bench` builds the `@Bench` procedures optimized and measures them. "
         "[jacket bench](../tools/jacket-bench.md) covers baselines and comparisons.\n",
         sub("bench"),
         "### Documentation\n",

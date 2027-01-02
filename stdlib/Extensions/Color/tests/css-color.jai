@@ -965,7 +965,7 @@ hsl_matches_css_computed_values :: () {
         want := Srgb8.{ it.r, it.g, it.b };
         expect(got == want, tprint("hsl(%, %, %): got % % %, want % % %", it.h, it.s, it.l, got.r, got.g, got.b, want.r, want.g, want.b));
     }
-} @test
+} @Test
 
 // color-computed-hwb.html. HWB is HSV with whiteness w and blackness b: v = 1 - b and s = 1 - w / v.
 // Rows where whiteness and blackness add to 100% or more are achromatic and left out.
@@ -1002,7 +1002,7 @@ hwb_matches_css_computed_values :: () {
         want := Srgb8.{ it.r, it.g, it.bl };
         expect(got == want, tprint("hwb(%, %, %): got % % %, want % % %", it.h, it.w, it.b, got.r, got.g, got.b, want.r, want.g, want.b));
     }
-} @test
+} @Test
 
 // color-computed-hex-color.html.
 hex_matches_css_computed_values :: () {
@@ -1027,14 +1027,14 @@ hex_matches_css_computed_values :: () {
         expect(ok, it.text);
         expect(got == Srgba8.{ it.r, it.g, it.b, 255 }, it.text);
     }
-} @test
+} @Test
 
 rejects_malformed_hex :: () {
     for string.["", "#", "#ff", "#fffff", "#fffffff", "#ggg", "# 123", "##123", "ff8800ff00"] {
         _, ok := from_hex(it);
         expect(!ok, it);
     }
-} @test
+} @Test
 
 // Ottosson's table: XYZ (D65) and the Oklab it gives, rounded to three decimals. The XYZ is taken to
 // linear sRGB with the standard D65 matrix first.
@@ -1068,7 +1068,7 @@ matches_ottosson_xyz_table :: () {
         near(lab.a, it.a, 0.0015, label);
         near(lab.b, it.b, 0.0015, label);
     }
-} @test
+} @Test
 
 // The CSS Color 4 sample code, translated: its rational sRGB-to-XYZ matrix and its recalculated
 // XYZ-to-LMS and LMS-to-Oklab matrices, in 64-bit floats with a signed cube root.
@@ -1130,7 +1130,7 @@ matches_css_sample_code_over_the_rgb_cube :: () {
         near(back.g, bg, 0.00005, label);
         near(back.b, bb, 0.00005, label);
     }
-} @test
+} @Test
 
 // color-computed-color-mix-function.html: the sRGB primaries in Oklch, from the mixes with transparent
 // and white, and white mixed with blue.
@@ -1152,7 +1152,7 @@ named_colors_in_oklch :: () {
     near(white.l, 1, 0.00002, "white l");
     near(white.a, 0, 0.00002, "white a");
     near(white.b, 0, 0.00002, "white b");
-} @test
+} @Test
 
 mixes_in_oklab_like_color_mix :: () {
     // color-mix(in oklab, oklab(0.1 0.2 0.3), oklab(0.5 0.6 0.7)) and the weighted forms: a p% b gives t = 1 - p.
@@ -1194,7 +1194,7 @@ mixes_in_oklab_like_color_mix :: () {
     near(tenth.l, 0.507, 0.0005, "white 10% l");
     near(tenth.a, -0.029, 0.0005, "white 10% a");
     near(tenth.b, -0.28, 0.0005, "white 10% b");
-} @test
+} @Test
 
 mixes_with_alpha_in_oklab_like_color_mix :: () {
     // oklab(0.1 0.2 0.3 / .4) with oklab(0.5 0.6 0.7 / .8): premultiplied mixing, as the CSS result
@@ -1228,7 +1228,7 @@ mixes_with_alpha_in_oklab_like_color_mix :: () {
     near(lab.a, 0.4, 0.0002, "transparent a");
     near(lab.b, 0.5, 0.0002, "transparent b");
     near(clear.a, 0.5, 0.00001, "transparent alpha");
-} @test
+} @Test
 
 mixes_in_oklch_like_color_mix :: () {
     Row :: struct {
@@ -1285,4 +1285,4 @@ mixes_in_oklch_like_color_mix :: () {
     near(blue.l, 0.726, 0.0005, "blue l");
     near(blue.c, 0.157, 0.0005, "blue c");
     near(blue.h, 264.052, 0.001, "blue h");
-} @test
+} @Test

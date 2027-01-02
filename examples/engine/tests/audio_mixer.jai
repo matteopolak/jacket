@@ -117,7 +117,7 @@ audio_tone_has_expected_peak_and_rms :: (t: *Test) {
     play_sound(*rig.mixer, clip);
     mix(*rig.mixer, quad, 4, 4);
     assert(approx_equal(quad[4 * 1 + 0], quad[4 * 1 + 1], 0.0001) && quad[2] == 0 && quad[3] == 0 && quad[6] == 0);
-} @test
+} @Test
 
 audio_pitch_scales_duration_and_interpolates :: (t: *Test) {
     rig: Audio_Rig;
@@ -164,7 +164,7 @@ audio_pitch_scales_duration_and_interpolates :: (t: *Test) {
     play_sound(*rig.mixer, stereo);
     out = audio_render(*rig, 2);
     assert(out[0] == 1 && out[1] == -1 && out[2] == 1 && out[3] == -1);
-} @test
+} @Test
 
 audio_looping_wraps_without_a_gap :: (t: *Test) {
     rig: Audio_Rig;
@@ -194,7 +194,7 @@ audio_looping_wraps_without_a_gap :: (t: *Test) {
     _, rms := audio_stats_of(audio_frames(out, 100, 100), 0);
 
     assert(rms == 0 && voice_count(*rig.mixer) == 0);
-} @test
+} @Test
 
 audio_pans_by_the_listeners_orientation :: (t: *Test) {
     rig: Audio_Rig;
@@ -233,7 +233,7 @@ audio_pans_by_the_listeners_orientation :: (t: *Test) {
     set_listener(*rig.mixer, Vec3.{ 0, 0, 0 }, forward = Vec3.{ 0, 0, 1 }, right = Vec3.{ -1, 0, 0 });
     left, right = side(*rig, clip, Vec3.{ 5, 0, 0 });
     assert(right == 0 && left > 0.2);
-} @test
+} @Test
 
 audio_distance_attenuates_between_min_and_max :: (t: *Test) {
     rig: Audio_Rig;
@@ -275,7 +275,7 @@ audio_distance_attenuates_between_min_and_max :: (t: *Test) {
     out := audio_render(*rig, 2);
 
     assert(out[0] == 1 && out[1] == 1);
-} @test
+} @Test
 
 audio_buses_filter_and_reverb :: (t: *Test) {
     rig: Audio_Rig;
@@ -339,7 +339,7 @@ audio_buses_filter_and_reverb :: (t: *Test) {
     last, _ := audio_stats_of(audio_frames(out, 39000, 1000), 0);
 
     assert(last < early * 0.1);
-} @test
+} @Test
 
 audio_voices_are_reused_oldest_first :: (t: *Test) {
     rig: Audio_Rig;
@@ -371,7 +371,7 @@ audio_voices_are_reused_oldest_first :: (t: *Test) {
     // A clip that is not loaded plays nothing.
     assert(play(*rig.mixer, .{}).generation == 0);
     assert(play_sound(*rig.mixer, Audio_Handle.{ 7, 7 }).generation == 0);
-} @test
+} @Test
 
 audio_mixing_is_deterministic_and_allocation_free :: (t: *Test) {
     first: [4000] float32;
@@ -436,7 +436,7 @@ audio_mixing_is_deterministic_and_allocation_free :: (t: *Test) {
     for first peak = max(peak, abs(it));
 
     assert(peak > 0.1);
-} @test
+} @Test
 
 audio_doppler_is_off_unless_asked :: (t: *Test) {
     rig: Audio_Rig;
@@ -460,7 +460,7 @@ audio_doppler_is_off_unless_asked :: (t: *Test) {
     set_position(*rig.mixer, voice, Vec3.{ 0, 0, -100 }, dt = 0.1); // now moving away
     audio_render(*rig, 64);
     assert(find_voice(*rig.mixer, voice).doppler_pitch < 1);
-} @test
+} @Test
 
 // --- With a game ---
 
@@ -518,7 +518,7 @@ audio_sources_play_on_start_and_follow_entities :: (t: *Test) {
     despawn(world, source);
     tick(game, 1.0 / 60);
     assert(voice_count(mixer) == 0);
-} @test
+} @Test
 
 audio_one_shot_sources_play_once :: (t: *Test) {
     game := audio_headless_game();
@@ -560,7 +560,7 @@ audio_one_shot_sources_play_once :: (t: *Test) {
     tick(game, 1.0 / 60);
     mix(audio_mixer(game), out, 100, 2);
     assert(out[0] == 1);
-} @test
+} @Test
 
 audio_game_creates_its_mixer_on_first_sound :: (t: *Test) {
     game := audio_headless_game();
@@ -580,7 +580,7 @@ audio_game_creates_its_mixer_on_first_sound :: (t: *Test) {
     assert(out[0] == 0.25);
     stop(game, voice);
     assert(voice_count(audio_mixer(game)) == 0);
-} @test
+} @Test
 
 // A sink that keeps what it is given.
 Audio_Test_Sink :: struct {
@@ -638,7 +638,7 @@ audio_output_receives_the_mix :: (t: *Test) {
     }
 
     assert(sink.closed);
-} @test
+} @Test
 
 // The system's own output: the mix reaches the device and keeps flowing as it plays, and asking again
 // keeps the open device. It needs an output device, so it runs under `--needs audio_device`; the test
@@ -663,7 +663,7 @@ audio_game_plays_through_the_system_device :: (t: *Test) {
 
     assert(audio_stats(game).frames_mixed > 4800);
     assert(attach_audio_device(game)); // asking again keeps the open device
-} @test @needs(.AUDIO_DEVICE)
+} @Test @Needs(.AUDIO_DEVICE)
 
 // A driver that finds no device: the game stays silent, keeps running, and ends cleanly.
 audio_game_without_a_device_stays_silent :: (t: *Test) {
@@ -689,7 +689,7 @@ audio_game_without_a_device_stays_silent :: (t: *Test) {
 
     assert(audio_stats(game).frames_mixed == 0);
     assert(find_service(game, "audio") != null);
-} @test
+} @Test
 
 // The device the driver below hands out: it can be unplugged, and another is found once it is back.
 Lost_Device :: struct {
@@ -766,7 +766,7 @@ audio_reopens_a_device_that_went_away :: (t: *Test) {
 
     assert(lost_device.opened == 2);
     assert(lost_device.frames > heard);
-} @test
+} @Test
 
 // A device that opens and then takes no sound is looked for less and less often: opening one can hold the
 // game up for seconds.
@@ -795,4 +795,4 @@ audio_waits_longer_for_a_device_that_does_not_play :: (t: *Test) {
     for 1..310 tick(game, 0.1);
 
     assert(lost_device.frames > 0);
-} @test
+} @Test

@@ -17,4 +17,4 @@ meshopt_fallback_buffer_is_refused_by_name :: () {
     expect_equal(error.kind, Gltf_Error_Kind.RESOLVE);
     expect_equal(error.path, "/buffers/1");
     expect(contains(error.message, "EXT_meshopt_compression"), error.message);
-} @test
+} @Test

@@ -20,7 +20,7 @@ a_ray_that_passes_just_outside_a_corner_misses :: () {
 
     expect(!ok && !found, tprint("raycast %, faces %", ok, found));
     expect(grazes_aabb(ray, box), "too close to the corner to compare two computations of it");
-} @test
+} @Test
 
 a_ray_hits_a_box_where_the_face_planes_say :: (ray: Ray3, box: Aabb3) {
     assume(!grazes_aabb(ray, box));
@@ -35,7 +35,7 @@ a_ray_hits_a_box_where_the_face_planes_say :: (ray: Ray3, box: Aabb3) {
         expect(approx_equal(hit.point, point_at(ray, hit.distance), 1.0e-4), "point");
         expect(contains(inflate(box, 1.0e-3), hit.point), tprint("point % not on the box", hit.point));
     }
-} @test @property(500) @generate(any_ray3) @generate(any_aabb3)
+} @Test @Property(500) @Generate(any_ray3) @Generate(any_aabb3)
 
 a_float64_ray_hits_a_box_where_the_face_planes_say :: (ray: DRay3, box: DAabb3) {
     assume(!grazes_aabb(ray, box));
@@ -45,7 +45,7 @@ a_float64_ray_hits_a_box_where_the_face_planes_say :: (ray: DRay3, box: DAabb3) 
 
     expect(ok == found, tprint("ray % box %: raycast % but face planes %", ray, box, ok, found));
     if ok expect(abs(hit.distance - t) < 1.0e-9, tprint("distance % vs %", hit.distance, t));
-} @test @property(300) @generate(any_dray3) @generate(any_daabb3)
+} @Test @Property(300) @Generate(any_dray3) @Generate(any_daabb3)
 
 a_2d_ray_hits_a_box_where_the_edges_say :: (ray: Ray2, box: Aabb2) {
     assume(!grazes_aabb(ray, box));
@@ -55,7 +55,7 @@ a_2d_ray_hits_a_box_where_the_edges_say :: (ray: Ray2, box: Aabb2) {
 
     expect(ok == found, tprint("ray % box %: raycast % but edges %", ray, box, ok, found));
     if ok expect(abs(hit.distance - t) < 1.0e-3, tprint("distance % vs %", hit.distance, t));
-} @test @property(500) @generate(any_ray2) @generate(any_aabb2)
+} @Test @Property(500) @Generate(any_ray2) @Generate(any_aabb2)
 
 a_ray_hits_a_turned_box_like_a_ray_in_its_own_frame :: (ray: Ray3, box: Obb3) {
     hit, ok := raycast(ray, box);
@@ -69,7 +69,7 @@ a_ray_hits_a_turned_box_like_a_ray_in_its_own_frame :: (ray: Ray3, box: Obb3) {
 
     expect(ok == found, tprint("ray % obb %: raycast % but local faces %", ray, box, ok, found));
     if ok expect(abs(hit.distance - t) < 1.0e-3, tprint("distance % vs %", hit.distance, t));
-} @test @property(500) @generate(any_ray3) @generate(any_obb3)
+} @Test @Property(500) @Generate(any_ray3) @Generate(any_obb3)
 
 a_ray_hits_a_sphere_where_the_closest_approach_says :: (ray: Ray3, s: Sphere3) {
     hit, ok := raycast(ray, s);
@@ -85,7 +85,7 @@ a_ray_hits_a_sphere_where_the_closest_approach_says :: (ray: Ray3, s: Sphere3) {
         expect(abs(distance(hit.point, s.center) - s.radius) < 1.0e-3, "the hit is on the surface");
         expect(approx_equal(hit.normal, normalize(hit.point - s.center), 1.0e-3), "normal points out");
     }
-} @test @property(500) @generate(any_ray3) @generate(any_sphere3)
+} @Test @Property(500) @Generate(any_ray3) @Generate(any_sphere3)
 
 a_ray_hits_a_capsule_when_it_comes_within_the_radius_of_the_segment :: (ray: Ray3, c: Capsule3) {
     _, ok := raycast(ray, c);
@@ -99,7 +99,7 @@ a_ray_hits_a_capsule_when_it_comes_within_the_radius_of_the_segment :: (ray: Ray
     if margin < 2.0e-3 return;
 
     expect(ok == (nearest < c.radius), tprint("ray % capsule %: raycast % but distance %", ray, c, ok, nearest));
-} @test @property(300) @generate(any_ray3) @generate(any_capsule3)
+} @Test @Property(300) @Generate(any_ray3) @Generate(any_capsule3)
 
 a_ray_hits_a_triangle_where_its_plane_and_barycentrics_say :: (ray: Ray3, t: Triangle3) {
     hit, ok := raycast(ray, t);
@@ -128,7 +128,7 @@ a_ray_hits_a_triangle_where_its_plane_and_barycentrics_say :: (ray: Ray3, t: Tri
         expect(abs(hit.distance - distance_along) < 1.0e-3, "distance");
         expect(dot(hit.normal, ray.direction) <= 0, "the normal faces the ray");
     }
-} @test @property(500) @generate(any_ray3) @generate(any_triangle3)
+} @Test @Property(500) @Generate(any_ray3) @Generate(any_triangle3)
 
 an_interval_covers_exactly_the_points_inside :: (ray: Ray3, s: Sphere3) {
     enter, exit, ok := ray_interval(ray, s);
@@ -139,7 +139,7 @@ an_interval_covers_exactly_the_points_inside :: (ray: Ray3, s: Sphere3) {
     mid := point_at(ray, (enter + exit) / 2);
 
     expect(contains(s, mid), "the middle is inside");
-} @test @property(300) @generate(any_ray3) @generate(any_sphere3)
+} @Test @Property(300) @Generate(any_ray3) @Generate(any_sphere3)
 
 // ---- Overlaps ----
 
@@ -148,20 +148,20 @@ sphere_overlap_matches_the_distance_to_the_box :: (s: Sphere3, box: Aabb3) {
     margin := abs(axis_distance_to_aabb(s.center, box) - s.radius);
     assume(margin > 1.0e-4);
     expect(overlaps(s, box) == expected && overlaps(box, s) == expected, tprint("sphere % box %: overlaps % but distance says %", s, box, overlaps(s, box), expected));
-} @test @property(500) @generate(any_sphere3) @generate(any_aabb3)
+} @Test @Property(500) @Generate(any_sphere3) @Generate(any_aabb3)
 
 sphere_overlap_matches_the_distance_to_the_closest_point :: (a: Sphere3, b: Sphere3) {
     gap := distance(a.center, b.center) - a.radius - b.radius;
     assume(abs(gap) > 1.0e-4);
     expect(overlaps(a, b) == (gap < 0), tprint("% %: gap %", a, b, gap));
-} @test @property(300) @generate(any_sphere3) @generate(any_sphere3)
+} @Test @Property(300) @Generate(any_sphere3) @Generate(any_sphere3)
 
 sphere_overlap_with_a_turned_box_matches_the_distance :: (s: Sphere3, box: Obb3) {
     local := transpose(box.axes) * (s.center - box.center);
     reference := axis_distance_to_aabb(local, Aabb3.{ -box.half_extents, box.half_extents });
     assume(abs(reference - s.radius) > 1.0e-4);
     expect(overlaps(s, box) == (reference < s.radius), tprint("sphere % obb %: overlaps % distance %", s, box, overlaps(s, box), reference));
-} @test @property(500) @generate(any_sphere3) @generate(any_obb3)
+} @Test @Property(500) @Generate(any_sphere3) @Generate(any_obb3)
 
 box_overlap_matches_the_edge_casts :: (a: Obb3, b: Obb3) {
     // Two convex solids meet exactly when an edge of one reaches the other: the corners of their
@@ -177,11 +177,11 @@ box_overlap_matches_the_edge_casts :: (a: Obb3, b: Obb3) {
     }
 
     expect(overlaps(a, b) == expected && overlaps(b, a) == expected, tprint("% %: overlaps % but edges say %", a, b, overlaps(a, b), expected));
-} @test @property(500) @generate(any_obb3) @generate(any_obb3)
+} @Test @Property(500) @Generate(any_obb3) @Generate(any_obb3)
 
 an_axis_aligned_box_overlaps_a_turned_box_like_its_oriented_form :: (a: Aabb3, b: Obb3) {
     expect(overlaps(a, b) == overlaps(to_obb(a), b), tprint("% %", a, b));
-} @test @property(300) @generate(any_aabb3) @generate(any_obb3)
+} @Test @Property(300) @Generate(any_aabb3) @Generate(any_obb3)
 
 a_2d_turned_box_overlap_matches_the_edge_casts :: (a: Obb2, b: Obb2) {
     expected := false;
@@ -208,19 +208,19 @@ a_2d_turned_box_overlap_matches_the_edge_casts :: (a: Obb2, b: Obb2) {
     }
 
     expect(overlaps(a, b) == expected, tprint("% %: overlaps % but edges say %", a, b, overlaps(a, b), expected));
-} @test @property(500) @generate(any_obb2) @generate(any_obb2)
+} @Test @Property(500) @Generate(any_obb2) @Generate(any_obb2)
 
 a_capsule_overlaps_a_box_when_the_segment_comes_within_the_radius :: (c: Capsule3, box: Aabb3) {
     nearest := minimum_along(c.a, c.b, Aabb3, box);
     assume(abs(nearest - c.radius) > 2.0e-3);
     expect(overlaps(c, box) == (nearest < c.radius), tprint("capsule % box %: overlaps % nearest %", c, box, overlaps(c, box), nearest));
-} @test @property(300) @generate(any_capsule3) @generate(any_aabb3)
+} @Test @Property(300) @Generate(any_capsule3) @Generate(any_aabb3)
 
 two_capsules_overlap_when_their_segments_come_within_both_radii :: (a: Capsule3, b: Capsule3) {
     nearest := nested_segment_distance(Segment3.{ a.a, a.b }, Segment3.{ b.a, b.b });
     assume(abs(nearest - a.radius - b.radius) > 2.0e-3);
     expect(overlaps(a, b) == (nearest < a.radius + b.radius), tprint("% %: overlaps % nearest %", a, b, overlaps(a, b), nearest));
-} @test @property(300) @generate(any_capsule3) @generate(any_capsule3)
+} @Test @Property(300) @Generate(any_capsule3) @Generate(any_capsule3)
 
 a_triangle_overlaps_a_box_when_an_edge_of_either_reaches_the_other :: (t: Triangle3, box: Obb3) {
     corners := obb_corners(box);
@@ -242,7 +242,7 @@ a_triangle_overlaps_a_box_when_an_edge_of_either_reaches_the_other :: (t: Triang
     }
 
     expect(overlaps(t, box) == expected, tprint("triangle % obb %: overlaps % but edges say %", t, box, overlaps(t, box), expected));
-} @test @property(500) @generate(any_triangle3) @generate(any_obb3)
+} @Test @Property(500) @Generate(any_triangle3) @Generate(any_obb3)
 
 a_2d_triangle_overlaps_a_box_when_a_corner_is_inside_or_edges_cross :: (t: Triangle2, box: Aabb2) {
     corners := Vec2.[box.min, .{ box.max.x, box.min.y }, box.max, .{ box.min.x, box.max.y }];
@@ -259,7 +259,7 @@ a_2d_triangle_overlaps_a_box_when_a_corner_is_inside_or_edges_cross :: (t: Trian
     }
 
     expect(overlaps(t, box) == expected, tprint("triangle % box %: overlaps % but corners and edges say %", t, box, overlaps(t, box), expected));
-} @test @property(500) @generate(any_triangle2) @generate(any_aabb2)
+} @Test @Property(500) @Generate(any_triangle2) @Generate(any_aabb2)
 
 a_plane_overlaps_a_shape_when_its_corners_lie_on_both_sides :: (box: Obb3, point: Vec3, direction: Vec3) {
     p := from_point_normal(Properties_Geometry.Plane3, point, direction);
@@ -275,7 +275,7 @@ a_plane_overlaps_a_shape_when_its_corners_lie_on_both_sides :: (box: Obb3, point
 
     assume(abs(low) > 1.0e-4 && abs(high) > 1.0e-4);
     expect(overlaps(p, box) == (low <= 0 && high >= 0), tprint("plane % obb %", p, box));
-} @test @property(300) @generate(any_obb3) @generate(any_vec3) @generate(any_direction)
+} @Test @Property(300) @Generate(any_obb3) @Generate(any_vec3) @Generate(any_direction)
 
 big_float :: 1.0e30;
 
@@ -285,7 +285,7 @@ the_closest_point_of_a_box_is_the_nearest_of_its_clamped_points :: (box: Aabb3, 
     q := closest_point(box, p);
     expect(contains(box, q), "inside");
     expect(abs(distance(p, q) - axis_distance_to_aabb(p, box)) < 1.0e-4, tprint("distance % vs %", distance(p, q), axis_distance_to_aabb(p, box)));
-} @test @property(300) @generate(any_aabb3) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_aabb3) @Generate(any_vec3)
 
 the_closest_point_of_a_triangle_is_no_farther_than_any_sampled_point :: (t: Triangle3, p: Vec3) {
     q := closest_point(t, p);
@@ -303,20 +303,20 @@ the_closest_point_of_a_triangle_is_no_farther_than_any_sampled_point :: (t: Tria
     // degenerate.
     w, ok := barycentric(t, q);
     if ok expect(w.x > -1.0e-3 && w.y > -1.0e-3 && w.z > -1.0e-3, tprint("weights % of the closest point", w));
-} @test @property(300) @generate(any_triangle3) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_triangle3) @Generate(any_vec3)
 
 segment_distance_matches_a_nested_search :: (a: Segment3, b: Segment3) {
     expect(abs(distance_between(a, b) - nested_segment_distance(a, b)) < 2.0e-3, tprint("% %: % vs %", a, b, distance_between(a, b), nested_segment_distance(a, b)));
     p, q := closest_points(a, b);
     expect(abs(distance(p, q) - distance_between(a, b)) < 1.0e-5, "the pair realizes the distance");
     expect(distance_to(a, p) < 1.0e-4 && distance_to(b, q) < 1.0e-4, "each point is on its segment");
-} @test @property(300) @generate(any_segment3) @generate(any_segment3)
+} @Test @Property(300) @Generate(any_segment3) @Generate(any_segment3)
 
 two_dimensional_crossing_segments_overlap_when_the_distance_is_zero :: (a: Segment2, b: Segment2) {
     d := distance_between(a, b);
     assume(abs(d) > 1.0e-3 || d == 0);
     if d > 1.0e-3 expect(!overlaps(a, b), "apart");
-} @test @property(300) @generate(any_segment2) @generate(any_segment2)
+} @Test @Property(300) @Generate(any_segment2) @Generate(any_segment2)
 
 triangle_barycentrics_rebuild_the_point :: (t: Triangle3, p: Vec3) {
     w, ok := barycentric(t, p);
@@ -326,7 +326,7 @@ triangle_barycentrics_rebuild_the_point :: (t: Triangle3, p: Vec3) {
     flat := closest_point(Properties_Geometry.Plane3.{ normal = normal(t), offset = dot(normal(t), t.a) }, p);
 
     expect(approx_equal(from_barycentric(t, w), flat, 1.0e-2), tprint("% rebuilt as % not %", p, from_barycentric(t, w), flat));
-} @test @property(300) @generate(any_triangle3) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_triangle3) @Generate(any_vec3)
 
 // ---- Transforms and bounds ----
 
@@ -340,7 +340,7 @@ a_transformed_box_is_the_bounds_of_its_transformed_corners :: (box: Aabb3, q: Qu
 
     expect(approx_equal(moved.min, expected.min, 1.0e-3) && approx_equal(moved.max, expected.max, 1.0e-3), tprint("% moved to % not %", box, moved, expected));
     expect(approx_equal(transform(box, convert(Affine3, m)).max, expected.max, 1.0e-3), "Affine3");
-} @test @property(300) @generate(any_aabb3) @generate(any_quat) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_aabb3) @Generate(any_quat) @Generate(any_vec3)
 
 the_bounds_of_a_shape_hold_its_sampled_points :: (box: Obb3, c: Capsule3) {
     for k: 0..7 expect(contains(inflate(bounds(box), 1.0e-4), obb_corners(box)[k]), "obb corner");
@@ -349,14 +349,14 @@ the_bounds_of_a_shape_hold_its_sampled_points :: (box: Obb3, c: Capsule3) {
         p := point_at(Segment3.{ c.a, c.b }, cast(float) i / 10);
         expect(contains(inflate(bounds(c), 1.0e-4), p), "capsule axis");
     }
-} @test @property(200) @generate(any_obb3) @generate(any_capsule3)
+} @Test @Property(200) @Generate(any_obb3) @Generate(any_capsule3)
 
 a_bounding_sphere_holds_its_points :: (a: Vec3, b: Vec3, c: Vec3, d: Vec3, e: Vec3) {
     points := Vec3.[a, b, c, d, e];
     s := bounding_sphere(points);
     for points expect(distance(s.center, it) <= s.radius * 1.0001 + 1.0e-4, tprint("% outside %", it, s));
     expect(s.radius <= bounding_radius_limit(points), "no larger than the diagonal of the points' box");
-} @test @property(300) @generate(any_vec3) @generate(any_vec3) @generate(any_vec3) @generate(any_vec3) @generate(any_vec3)
+} @Test @Property(300) @Generate(any_vec3) @Generate(any_vec3) @Generate(any_vec3) @Generate(any_vec3) @Generate(any_vec3)
 
 bounding_radius_limit :: (points: [] Vec3) -> float {
     return length(size(bounding_aabb(points))) * 1.0001 + 1.0e-4;
@@ -381,7 +381,7 @@ frustum_containment_matches_the_clip_volume :: (p: Vec3, seed: Quat) {
 
         expect(contains(f, p) == inside, tprint("p % depth %: contains % but clip says %", p, depth, contains(f, p), inside));
     }
-} @test @property(500) @generate(any_vec3) @generate(any_quat)
+} @Test @Property(500) @Generate(any_vec3) @Generate(any_quat)
 
 frustum_classification_never_drops_a_visible_box :: (box: Aabb3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
@@ -401,4 +401,4 @@ frustum_classification_never_drops_a_visible_box :: (box: Aabb3, seed: Quat) {
     if state == .INSIDE expect(all_in, tprint("box % is inside but a corner is not", box));
 
     expect(overlaps(f, box) == (state != .OUTSIDE), "overlaps agrees with classify");
-} @test @property(500) @generate(any_aabb3) @generate(any_quat)
+} @Test @Property(500) @Generate(any_aabb3) @Generate(any_quat)

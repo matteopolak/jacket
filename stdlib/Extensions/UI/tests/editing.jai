@@ -68,7 +68,7 @@
         shifted.shift = true;
         press(*ui, cast(Key_Code) #char "Z", shifted);
         expect_equal(contents(*app.edit), "");
-    } @test
+    } @Test
 
     tab_fills_to_the_next_stop_by_characters :: () {
         edit: Text_Edit;
@@ -85,7 +85,7 @@
         move_caret(*edit, 3, extend = true);
         insert_tab(*edit, 4);
         expect_equal(contents(*edit), "a   def");
-    } @test
+    } @Test
 
     a_caret_moved_into_a_character_stands_at_its_start :: () {
         edit: Text_Edit;
@@ -99,7 +99,7 @@
         expect_equal(edit.anchor, 1);
         insert_text(*edit, "x");
         expect_equal(contents(*edit), "ax€");
-    } @test
+    } @Test
 
     vertical_movement_after_undo_starts_from_the_restored_column :: () {
         ui := headless(.{ width = 400, height = 200 });
@@ -118,7 +118,7 @@
 
         expect_equal(line, 1);
         expect_equal(column, 0);
-    } @test
+    } @Test
 
     each_byte_that_is_no_utf8_is_a_character_of_its_own :: () {
         edit: Text_Edit;
@@ -155,7 +155,7 @@
         move_caret(*edit, 0);
         move_by(*edit, .WORD, 1);
         expect(edit.cursor > 0);
-    } @test
+    } @Test
 
     typing_edits_the_focused_editor :: () {
         app: Editor_App;
@@ -182,7 +182,7 @@
 
         expect_equal(line, 1);
         expect_equal(column, 5);
-    } @test
+    } @Test
 
     movement_by_character_word_and_line :: () {
         app: Editor_App;
@@ -226,7 +226,7 @@
         move_caret(*app.edit, 10);
         press(*ui, .ARROW_RIGHT);
         expect_equal(app.edit.cursor, 11);
-    } @test
+    } @Test
 
     selection_and_replacement :: () {
         app: Editor_App;
@@ -262,7 +262,7 @@
         expect_equal(selected_text(*app.edit), "one  three");
         type(*ui, "x");
         expect_equal(contents(*app.edit), "x");
-    } @test
+    } @Test
 
     unicode_is_moved_and_deleted_by_grapheme :: () {
         app: Editor_App;
@@ -290,7 +290,7 @@
         expect_equal(contents(*app.edit), "aéb");
         press(*ui, .BACKSPACE);
         expect_equal(contents(*app.edit), "ab");
-    } @test
+    } @Test
 
     undo_and_redo_follow_the_typing :: () {
         app: Editor_App;
@@ -318,7 +318,7 @@
 
         press(*ui, z, .{ ctrl = true, super = true, shift = true });
         expect_equal(contents(*app.edit), "abc");
-    } @test
+    } @Test
 
     enter_keeps_indentation :: () {
         app: Editor_App;
@@ -339,7 +339,7 @@
 
         press(*ui, .TAB);
         expect_equal(contents(*app.edit), "    indented\n    next    ");
-    } @test
+    } @Test
 
     clipboard_copy_cut_and_paste :: () {
         app: Editor_App;
@@ -372,7 +372,7 @@
         press(*ui, cast(Key_Code) #char "V", command);
         press(*ui, cast(Key_Code) #char "V", command);
         expect_equal(contents(*app.edit), "copy mecopy me");
-    } @test
+    } @Test
 
     the_view_scrolls_to_keep_the_caret_visible :: () {
         app: Editor_App;
@@ -406,7 +406,7 @@
         expect(app.edit.scroll_y > 0);
         expect(top >= app.edit.scroll_y - 0.01);
         expect(top + height <= app.edit.scroll_y + 100.01);
-    } @test
+    } @Test
 
     test_clipboard: string;
 
@@ -477,7 +477,7 @@
         start, end = selection_range(*app.edit);
         expect_equal(start, 3);
         expect_equal(end, 3);
-    } @test
+    } @Test
 }
 
 #if OS != .WASM {
@@ -499,7 +499,7 @@
         expect(ui.focus == null);
         expect(!app.edit.composing);
         frame(*ui);
-    } @test
+    } @Test
 }
 
 #if OS != .WASM {
@@ -543,7 +543,7 @@
 
         end = text_range_rect(*ui, node, 450, 450);
         expect(end.x <= node.rect.x + node.rect.w && end.x > node.rect.x + node.rect.w - 40, tprint("the remaining line ends at %", end.x));
-    } @test
+    } @Test
 }
 
 #if OS != .WASM {
@@ -577,7 +577,7 @@
         type(*ui, "x");
         expect_equal(contents(*app.edit), "x");
         expect(ui.ime_active);
-    } @test
+    } @Test
 }
 
 #if OS != .WASM && OS != .MACOS {
@@ -599,7 +599,7 @@
         type(*ui, "\u0105");
 
         expect_equal(contents(*app.edit), "a long document\u0105");
-    } @test
+    } @Test
 }
 
 #if OS != .WASM {
@@ -607,5 +607,5 @@
         ui := headless();
         defer free(*ui);
         assert(index_at_x(*ui.text, "a\xFFb", .{ size = 10 }, 1000) == 3);
-    } @test
+    } @Test
 }

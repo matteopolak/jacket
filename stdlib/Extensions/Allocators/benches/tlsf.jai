@@ -5,14 +5,14 @@
 
 default_allocator_churn :: (b: *Bench) {
     churn(b, context.allocator);
-} @bench
+} @Bench
 
 tlsf_churn :: (b: *Bench) {
     tlsf: Tlsf;
     assert(init(*tlsf, 1 << 20));
     defer free(*tlsf);
     churn(b, as_allocator(*tlsf));
-} @bench
+} @Bench
 
 #scope_file
 

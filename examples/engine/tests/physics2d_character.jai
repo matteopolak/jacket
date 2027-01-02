@@ -35,7 +35,7 @@ physics2d_character_lands_and_stands :: (t: *Test) {
     expect(abs(hero.ground_normal.y - 1) < 0.001);
     expect(hero.air_time == 0 && hero.ground_time > 1);
     expect(!hero.hit_wall && !hero.hit_ceiling);
-} @test
+} @Test
 
 physics2d_character_walks_slopes :: (t: *Test) {
     angle := radians(20.0);
@@ -67,7 +67,7 @@ physics2d_character_walks_slopes :: (t: *Test) {
     }
 
     expect(abs(hero.position.x - -3) < 0.3);
-} @test
+} @Test
 
 physics2d_character_blocked_by_steep_slope_and_walls :: (t: *Test) {
     angle := radians(60.0);
@@ -107,7 +107,7 @@ physics2d_character_blocked_by_steep_slope_and_walls :: (t: *Test) {
     for 0..29 P2C.move_character(w3, *jumper, .{ 0, 0.2 });
 
     expect(jumper.hit_ceiling && jumper.position.y < 3 - 0.6 + 0.001);
-} @test
+} @Test
 
 physics2d_character_one_way_platform :: (t: *Test) {
     w := P2C.create_world();
@@ -132,7 +132,7 @@ physics2d_character_one_way_platform :: (t: *Test) {
 
     expect(!hero.on_ground || hero.position.y < 3, "walked off and fell");
     expect(hero.position.x > 2);
-} @test
+} @Test
 
 physics2d_character_coyote_time_and_moving_ground :: (t: *Test) {
     w := P2C.create_world();
@@ -161,4 +161,4 @@ physics2d_character_coyote_time_and_moving_ground :: (t: *Test) {
 
     P2C.move_character(w, *rider, .{ 0, -0.1 });
     expect(rider.on_ground && rider.ground_body == mover);
-} @test
+} @Test

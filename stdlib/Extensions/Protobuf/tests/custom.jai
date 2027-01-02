@@ -23,4 +23,4 @@ custom_maps :: () {
     require(ae.kind == .NONE);
     defer Proto.free_protobuf(*again);
     expect(Proto.equal(value, again));
-} @test
+} @Test

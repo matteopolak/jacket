@@ -20,7 +20,7 @@ array_add_items :: (b: *Bench) {
         black_box(values.count);
         array_free(values);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // 300 searches through an array of 206 000 integers, most of them misses.
 array_find_values :: (b: *Bench) {
@@ -38,7 +38,7 @@ array_find_values :: (b: *Bench) {
 
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // Fills the array, then removes random elements until 1 000 are left.
 array_remove_unordered :: (b: *Bench) {
@@ -57,4 +57,4 @@ array_remove_unordered :: (b: *Bench) {
         black_box(values.count);
         array_free(values);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)

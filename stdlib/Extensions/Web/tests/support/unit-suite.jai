@@ -62,7 +62,7 @@ contexts_and_types :: () {
 
     html(*out, "{a}/{b}/{c}/{d}/{e}/{f}");
     expect_equal(as_string(*out), "-32768/-123/-456/255/65535/4294967295");
-} @test
+} @Test
 
 float_holes_print_their_value :: () {
     out: Out;
@@ -73,7 +73,7 @@ float_holes_print_their_value :: () {
 
     html(*out, "{1.25}/{small}/{wide}");
     expect_equal(as_string(*out), "1.25/0.5/-2.25");
-} @test
+} @Test
 
 components_and_whitespace :: () {
     out: Out;
@@ -84,7 +84,7 @@ components_and_whitespace :: () {
 
     html(*out, " \n {Shell(*page)}\t{Shell(*item)}{Empty()}\n{{a} } ");
     expect_equal(as_string(*out), " \n <main><aside>module &lt;&amp;</aside></main>\t<main><aside>item hi</aside></main><hr>\n{a} } ");
-} @test
+} @Test
 
 controls_and_links :: () {
     out: Out;
@@ -105,7 +105,7 @@ controls_and_links :: () {
     html(*out, "<a href=\"{url}\">a</a>");
     expect_equal(out.links.count, 0);
     expect_equal(as_string(*out), "<a href=\"x?a=1&amp;b=2\">a</a>");
-} @test
+} @Test
 
 page_links_resolve_to_their_file :: () {
     w: Site_Writer;
@@ -123,7 +123,7 @@ page_links_resolve_to_their_file :: () {
     problems := check_links(*w);
 
     expect_equal(problems.count, 0);
-} @test
+} @Test
 
 html_and_dangling_links_are_reported :: () {
     w: Site_Writer;
@@ -145,7 +145,7 @@ html_and_dangling_links_are_reported :: () {
     partial := check_links(*w, .SHAPE);
 
     expect_equal(partial.count, 2);
-} @test
+} @Test
 
 // Links are what tags say, not what the page's text, comments or scripts look like, and their entities are decoded.
 only_attributes_are_links :: () {
@@ -172,7 +172,7 @@ only_attributes_are_links :: () {
 
     expect_equal(problems.count, 1);
     expect_equal(problems[0], "index.html: link `/d/broken` leads to no written file");
-} @test
+} @Test
 
 link_rules_and_assets :: () {
     w: Site_Writer;
@@ -191,7 +191,7 @@ link_rules_and_assets :: () {
     expect_equal(problems.count, 0);
     write_file(*w, "../escape", "");
     expect_equal(w.errors.count, 1);
-} @test
+} @Test
 
 links_out_of_the_site_are_left_alone_and_relative_ones_start_at_the_page :: () {
     w: Site_Writer;
@@ -212,7 +212,7 @@ links_out_of_the_site_are_left_alone_and_relative_ones_start_at_the_page :: () {
 
     expect_equal(problems.count, 1);
     expect_equal(problems[0], "guide/intro.html: link `top` leads to no written file");
-} @test
+} @Test
 
 render_page :: (out: *Out, n: *int, w: *Site_Writer) {
     html(out, "<p>{n.*}</p><a href=\"/d/\">home</a>");
@@ -253,7 +253,7 @@ parallel_matches_serial :: () {
         expect(ok_a && ok_b);
         expect_equal(a, b);
     }
-} @test
+} @Test
 
 stamp_vectors :: () {
     expect_equal(content_stamp(""), "cbf29ce4");
@@ -261,7 +261,7 @@ stamp_vectors :: () {
     expect_equal(content_stamp("hello"), "a430d846");
     expect_equal(content_stamp("foobar"), "85944171");
     expect_equal(content_stamp("π\0\n"), "144e4ee7");
-} @test
+} @Test
 
 compact_assets :: () {
     expect_equal(compact_css(" /* start */\n  a { color: red; }  \n\n"), "a { color: red; }\n");
@@ -273,7 +273,7 @@ compact_assets :: () {
     arrow := "f(x => /`/.test(x));\nlet t = `a\n  // keep me\n  b`;\n";
 
     expect_equal(compact_js(arrow), arrow);
-} @test
+} @Test
 
 branch_states_and_tokenizer :: () {
     out: Out;
@@ -294,7 +294,7 @@ branch_states_and_tokenizer :: () {
 HTML
     );
     expect_equal(as_string(*out), "  <p>\n    exact\n  </p>\n");
-} @test
+} @Test
 
 large_page_storage_is_reused :: () {
     out: Out;
@@ -318,7 +318,7 @@ large_page_storage_is_reused :: () {
         expect_equal(out.recorder.bytes.allocated, link_capacity);
         reset(*out);
     }
-} @test
+} @Test
 
 writer_errors_and_dry_run :: () {
     directory := "web-dry-test";
@@ -347,12 +347,12 @@ writer_errors_and_dry_run :: () {
     write_file(*bad, "a/b.txt", "x");
     expect_equal(bad.errors.count, 1);
     expect_equal(bad.files.count, 0);
-} @test
+} @Test
 
 compact_lexical_edges :: () {
     expect_equal(compact_js("  let r = /['\"/]/;  \n  // drop\n  next();\n"), "let r = /['\"/]/;  \nnext();\n");
     expect_equal(compact_js("  /* start\n  // keep\n  end */\n  next();\n"), "/* start\n  // keep\n  end */\nnext();\n");
-} @test
+} @Test
 
 boolean_attribute_controls :: () {
     out: Out;
@@ -362,14 +362,14 @@ boolean_attribute_controls :: () {
 
     html(*out, "<details{if yes} open{end}><summary>x</summary></details><input{if !yes} disabled{else} required{end}>");
     expect_equal(as_string(*out), "<details open><summary>x</summary></details><input required>");
-} @test
+} @Test
 
 links_survive_buffer_growth :: () {
     out: Out;
     defer free(*out);
     for n: 0..1000 html(*out, "<a href=\"/page/{n}/\">x</a>");
     for n: 0..1000 expect_equal(out.links[n], tprint("/page/%/", n));
-} @test
+} @Test
 
 trusted_fragment_links_are_checked :: () {
     out: Out;
@@ -385,7 +385,7 @@ trusted_fragment_links_are_checked :: () {
     problems := check_links(*w);
 
     expect_equal(problems.count, 1);
-} @test
+} @Test
 
 trusted_attributes_are_case_insensitive :: () {
     out: Out;
@@ -402,7 +402,7 @@ trusted_attributes_are_case_insensitive :: () {
     problems := check_links(*w);
 
     expect_equal(problems.count, 0);
-} @test
+} @Test
 
 free_overloads_zero_the_value :: () {
     out: Out;
@@ -418,4 +418,4 @@ free_overloads_zero_the_value :: () {
     write_file(*w, "a.txt", "a");
     free(*w);
     expect_equal(w.out_dir.count, 0);
-} @test
+} @Test

@@ -6,6 +6,7 @@ VARIABLES :: Variable.[.{ "width", 12 }, .{ "height", 5 }];
 
 one_line :: (b: *Bench) {
     line := "max(width, height) * 2 - width ^ 2";
+
     set_bytes(b, line.count);
 
     for b {
@@ -13,14 +14,16 @@ one_line :: (b: *Bench) {
         black_box(value);
         reset_temporary_storage();
     }
-} @bench
+} @Bench
 
 long_sum :: (b: *Bench) {
     builder: String_Builder;
+
     append(*builder, "height");
     for 1..999 append(*builder, " + width");
 
     line := builder_to_string(*builder);
+
     defer free(line);
     set_items(b, 1000);
 
@@ -29,4 +32,4 @@ long_sum :: (b: *Bench) {
         black_box(value);
         reset_temporary_storage();
     }
-} @bench @samples(30)
+} @Bench @Samples(30)

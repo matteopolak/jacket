@@ -39,7 +39,7 @@ ecs_spawn_add_remove :: (t: *Test) {
 
     assert(c.index == a.index && c.generation != a.generation);
     assert(!alive(*world, a) && get(*world, a, Vel) == null);
-} @test
+} @Test
 
 ecs_query_batches :: (t: *Test) {
     world: World;
@@ -72,7 +72,7 @@ ecs_query_batches :: (t: *Test) {
     for 1..10 for view: query(*world, .[Pos, Vel]) for *column(view, Pos) it.y += 1;
 
     assert(world.stats.column_growths == growths);
-} @test
+} @Test
 
 ecs_deferred_commands :: (t: *Test) {
     world: World;
@@ -84,7 +84,7 @@ ecs_deferred_commands :: (t: *Test) {
     assert(entity_count(*world) == 10);
     flush(*world);
     assert(entity_count(*world) == 5);
-} @test
+} @Test
 
 // An add moves rows and may replace a table's memory, and its arguments can name either.
 ecs_add_takes_arguments_that_live_in_the_tables_it_moves :: (t: *Test) {
@@ -129,7 +129,7 @@ ecs_add_takes_arguments_that_live_in_the_tables_it_moves :: (t: *Test) {
 
     add(*world, extra, get(*world, table[0], Hit_Points).*);
     expect_equal(get(*world, extra, Hit_Points).hp, 100.0);
-} @test
+} @Test
 
 // Components that own arrays: nested in a struct and in a fixed array.
 Bag_Pocket :: struct {
@@ -246,7 +246,7 @@ ecs_world_owns_component_arrays :: (t: *Test) {
     add(*world, e, bag);
     free(*world);
     expect_equal(count.live, 0);
-} @test
+} @Test
 
 #scope_file
 
@@ -275,4 +275,4 @@ member_notes_are_read_by_name_in_any_style :: (t: *Test) {
     expect(!found);
     expect(member_has_note(*info.members[3], "Hidden"));
     expect(member_has_note(*info.members[0], "range"));
-} @test
+} @Test

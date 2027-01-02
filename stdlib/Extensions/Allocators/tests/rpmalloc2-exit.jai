@@ -92,4 +92,4 @@ exits_while_other_threads_allocate :: () {
         require(succeeded(result), tprint("run %: % % %", it, result.status, result.code, result.err));
         require_equal(result.out, "done\n");
     }
-} @test
+} @Test

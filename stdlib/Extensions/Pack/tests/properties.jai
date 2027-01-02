@@ -75,19 +75,19 @@ rotation_error :: (a: Quat, b: Quat) -> float64 {
 unorm_errors_are_half_a_step :: (x: float32) {
     expect(abs(unpack_unorm8(pack_unorm8(x)) - x) <= 0.5 / 255 + 1.0e-7, tprint("unorm8 of %", x));
     expect(abs(unpack_unorm16(pack_unorm16(x)) - x) <= 0.5 / 65535 + 1.0e-7, tprint("unorm16 of %", x));
-} @test @property(1000) @generate(any_unit)
+} @Test @Property(1000) @Generate(any_unit)
 
 snorm_errors_are_half_a_step :: (x: float32) {
     expect(abs(unpack_snorm8(pack_snorm8(x)) - x) <= 0.5 / 127 + 1.0e-7, tprint("snorm8 of %", x));
     expect(abs(unpack_snorm16(pack_snorm16(x)) - x) <= 0.5 / 32767 + 1.0e-7, tprint("snorm16 of %", x));
-} @test @property(1000) @generate(any_signed)
+} @Test @Property(1000) @Generate(any_signed)
 
 every_integer_survives_a_round_trip :: () {
     for i: 0..255 expect(pack_unorm8(unpack_unorm8(cast(u8) i)) == cast(u8) i, tprint("unorm8 %", i));
     for i: -127..127 expect(pack_snorm8(unpack_snorm8(cast(s8) i)) == cast(s8) i, tprint("snorm8 %", i));
     for i: 0..65535 expect(pack_unorm16(unpack_unorm16(cast(u16) i)) == cast(u16) i, tprint("unorm16 %", i));
     for i: -32767..32767 expect(pack_snorm16(unpack_snorm16(cast(s16) i)) == cast(s16) i, tprint("snorm16 %", i));
-} @test
+} @Test
 
 out_of_range_values_clamp_and_nan_is_zero :: () {
     nan := cast,force(float32) 0x7fc00000;
@@ -98,14 +98,14 @@ out_of_range_values_clamp_and_nan_is_zero :: () {
     expect(pack_unorm16(-inf) == 0 && pack_unorm16(inf) == 65535 && pack_unorm16(nan) == 0, "unorm16");
     expect(pack_snorm16(-inf) == -32767 && pack_snorm16(inf) == 32767 && pack_snorm16(nan) == 0, "snorm16");
     expect(pack_rgb10a2(.{ nan, 2, -1, 9 }) == 0xc00ffc00, "rgb10a2 clamps");
-} @test
+} @Test
 
 rgb10a2_round_trips_within_half_a_step :: (x: float32) {
     c := unpack_rgb10a2(pack_rgb10a2(.{ x, 1 - x, x * x, x }));
 
     expect(abs(c.x - x) <= 0.5 / 1023 + 1.0e-7 && abs(c.y - (1 - x)) <= 0.5 / 1023 + 1.0e-7, tprint("rgb of %", x));
     expect(abs(c.w - x) <= 0.5 / 3 + 1.0e-7, tprint("alpha of %", x));
-} @test @property(500) @generate(any_unit)
+} @Test @Property(500) @Generate(any_unit)
 
 // ---- Half floats ----
 
@@ -115,7 +115,7 @@ half_error_is_relative_to_the_value :: (x: float32) {
 
     // 11 significant bits: the relative error is at most 2^-11.
     expect(abs(back - value) <= abs(value) * 0.00048828125 + 1.0e-12, tprint("half of %: %", value, back));
-} @test @property(1000) @generate(any_signed)
+} @Test @Property(1000) @Generate(any_signed)
 
 // ---- R11G11B10F and RGB9E5 ----
 
@@ -126,7 +126,7 @@ r11g11b10f_error_is_relative_to_the_value :: (x: float32) {
     // 7 significant bits in red and green, 6 in blue.
     expect(abs(v.x - value) <= value * 0.0078125 && abs(v.y - value) <= value * 0.0078125, tprint("red/green of %: %", value, v));
     expect(abs(v.z - value) <= value * 0.015625, tprint("blue of %: %", value, v));
-} @test @property(500) @generate(any_unit)
+} @Test @Property(500) @Generate(any_unit)
 
 rgb9e5_error_is_relative_to_the_largest_channel :: (x: float32) {
     big := 0.001 + x * 1000;
@@ -136,7 +136,7 @@ rgb9e5_error_is_relative_to_the_largest_channel :: (x: float32) {
     tolerance := big / 512 + 1.0e-9;
 
     expect(abs(v.x - big) <= tolerance && abs(v.y - big * x) <= tolerance && abs(v.z - big * 0.01) <= tolerance, tprint("% gave %", big, v));
-} @test @property(500) @generate(any_unit)
+} @Test @Property(500) @Generate(any_unit)
 
 // ---- Octahedral directions ----
 
@@ -144,7 +144,7 @@ octahedral_encode_and_decode_invert_each_other :: (v: Vec3) {
     d := octahedral_decode(octahedral_encode(v));
     expect(angle_of(v, d) < 1.0e-6, tprint("% came back as %", v, d));
     expect(abs(length(d) - 1) < 1.0e-6, "unit length");
-} @test @property(1000) @generate(any_direction)
+} @Test @Property(1000) @Generate(any_direction)
 
 octahedral_angular_error_is_bounded :: (v: Vec3) {
     // The documented bounds; the worst of 200,000 directions was 0.63, 0.040 and 0.0025 degrees.
@@ -155,7 +155,7 @@ octahedral_angular_error_is_bounded :: (v: Vec3) {
     expect(e16 < 0.7, tprint("16 bits: % degrees for %", e16, v));
     expect(e24 < 0.05, tprint("24 bits: % degrees for %", e24, v));
     expect(e32 < 0.003, tprint("32 bits: % degrees for %", e32, v));
-} @test @property(2000) @generate(any_direction)
+} @Test @Property(2000) @Generate(any_direction)
 
 octahedral_axes_are_exact :: () {
     for axis: Vec3.[.{ 1, 0, 0 }, .{ -1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, -1, 0 }, .{ 0, 0, 1 }, .{ 0, 0, -1 }] {
@@ -163,18 +163,18 @@ octahedral_axes_are_exact :: () {
         expect(unpack_octahedral24(pack_octahedral24(axis)) == axis, tprint("24 bits %", axis));
         expect(unpack_octahedral32(pack_octahedral32(axis)) == axis, tprint("32 bits %", axis));
     }
-} @test
+} @Test
 
 octahedral_zero_and_non_unit_input :: () {
     expect(unpack_octahedral32(pack_octahedral32(.{ 0, 0, 0 })) == Vec3.{ 0, 0, 1 }, "zero packs as +Z");
     d := unpack_octahedral32(pack_octahedral32(.{ 0, 0, -50 }));
     expect(d == Vec3.{ 0, 0, -1 }, tprint("a long vector: %", d));
-} @test
+} @Test
 
 octahedral_words_use_only_their_bits :: (v: Vec3) {
     expect(pack_octahedral24(v) < 0x1000000, "24 bits");
     expect(unpack_octahedral24(pack_octahedral24(v) | 0xff000000) == unpack_octahedral24(pack_octahedral24(v)), "high byte ignored");
-} @test @property(200) @generate(any_direction)
+} @Test @Property(200) @Generate(any_direction)
 
 // ---- Quaternions ----
 
@@ -184,18 +184,18 @@ quaternion_error_is_bounded :: (q: Quat) {
 
     expect(e32 < 0.3, tprint("32 bits: % degrees for %", e32, q));
     expect(e64 < 0.0003, tprint("64 bits: % degrees for %", e64, q));
-} @test @property(2000) @generate(any_rotation)
+} @Test @Property(2000) @Generate(any_rotation)
 
 quaternion_unpacks_to_unit_length :: (q: Quat) {
     r := unpack_quat32(pack_quat32(q));
     expect(abs(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w - 1) < 1.0e-5, tprint("% gave %", q, r));
-} @test @property(500) @generate(any_rotation)
+} @Test @Property(500) @Generate(any_rotation)
 
 negated_quaternions_pack_alike :: (q: Quat) {
     n := Quat.{ -q.x, -q.y, -q.z, -q.w };
     expect(pack_quat32(q) == pack_quat32(n), "q and -q are one rotation");
     expect(pack_quat64(q) == pack_quat64(n), "q and -q are one rotation, 64 bits");
-} @test @property(300) @generate(any_rotation)
+} @Test @Property(300) @Generate(any_rotation)
 
 quaternion_largest_index_is_stored_on_top :: () {
     expect(pack_quat32(.{ 1, 0, 0, 0 }) >> 30 == 0, "x");
@@ -204,7 +204,7 @@ quaternion_largest_index_is_stored_on_top :: () {
     expect(pack_quat32(.{ 0, 0, 0, 1 }) >> 30 == 3, "w");
     expect(pack_quat64(.{ 0, 0, 1, 0 }) >> 60 == 2, "z, 64 bits");
     expect(pack_quat32(.{ 0, 0, 0, 0 }) >> 30 == 3, "a zero quaternion is the identity");
-} @test
+} @Test
 
 // ---- Bit packer ----
 
@@ -257,7 +257,7 @@ written_fields_read_back_the_same :: (fields: Fields) {
     }
 
     expect(!r.overrun, "no overrun");
-} @test @property(300) @generate(any_fields)
+} @Test @Property(300) @Generate(any_fields)
 
 the_first_value_sits_in_the_low_bits :: () {
     w: Bit_Writer;
@@ -269,7 +269,7 @@ the_first_value_sits_in_the_low_bits :: () {
     write_bits(*w, 0x1ff, 9);
 
     expect(w.bytes.count == 3 && w.bytes[0] == 141 && w.bytes[1] == 0xff && w.bytes[2] == 0x01, tprint("% % %", w.bytes[0], w.bytes[1], w.bytes[2]));
-} @test
+} @Test
 
 extra_high_bits_of_a_value_are_ignored :: () {
     w: Bit_Writer;
@@ -279,7 +279,7 @@ extra_high_bits_of_a_value_are_ignored :: () {
     write_bits(*w, 0xffff, 4);
     write_bits(*w, 0, 4);
     expect(w.bytes[0] == 0x0f, tprint("%", w.bytes[0]));
-} @test
+} @Test
 
 reading_past_the_end_sets_overrun :: () {
     data := u8.[0xff];
@@ -287,7 +287,7 @@ reading_past_the_end_sets_overrun :: () {
 
     expect(read_bits(*r, 8) == 0xff && !r.overrun, "the whole byte");
     expect(read_bits(*r, 3) == 0 && r.overrun, "past the end");
-} @test
+} @Test
 
 quantized_values_are_within_half_a_level :: (x: float32) {
     for bits: s64.[4, 8, 11, 16, 24] {
@@ -307,7 +307,7 @@ quantized_values_are_within_half_a_level :: (x: float32) {
         expect(abs(cast(float64) back - cast(float64) value) <= level / 2 * 1.000001 + 1.0e-5, tprint("% bits, value %: %", bits, value, back));
         free_bit_writer(*w);
     }
-} @test @property(300) @generate(any_unit)
+} @Test @Property(300) @Generate(any_unit)
 
 quantize_clamps_and_the_ends_are_exact :: () {
     nan := cast,force(float32) 0x7fc00000;
@@ -315,7 +315,7 @@ quantize_clamps_and_the_ends_are_exact :: () {
     expect(quantize(-5, 0, 1, 10) == 0 && quantize(5, 0, 1, 10) == 1023 && quantize(nan, 0, 1, 10) == 0, "clamping");
     expect(dequantize(0, -3, 9, 10) == -3 && dequantize(1023, -3, 9, 10) == 9, "ends");
     expect(quantize(1, 0, 1, 32) == 0xffffffff, "32 bits");
-} @test
+} @Test
 
 // The squares of these components leave float32's range; the direction is still plain.
 octahedral_directions_of_any_length :: () {
@@ -327,4 +327,4 @@ octahedral_directions_of_any_length :: () {
             expect(unpack_octahedral32(pack_octahedral32(v)) == axis, tprint("32 bits %", v));
         }
     }
-} @test
+} @Test

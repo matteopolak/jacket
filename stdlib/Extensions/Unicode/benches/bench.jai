@@ -26,7 +26,7 @@ nfc :: (b: *Bench) {
         black_box(out);
         free(out);
     }
-} @bench
+} @Bench
 
 graphemes :: (b: *Bench) {
     source: String_Builder;
@@ -51,4 +51,4 @@ graphemes :: (b: *Bench) {
 
         assert(iter.error.kind == .NONE);
     }
-} @bench
+} @Bench

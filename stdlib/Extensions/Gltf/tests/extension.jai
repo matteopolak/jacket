@@ -70,7 +70,7 @@ typed_extensions :: () {
     on_node, n_found, _ := gltf_extension(*d.nodes[0].extensions, "KHR_lights_punctual", Gltf_Node_Light);
 
     expect(n_found && on_node.light == 1);
-} @test
+} @Test
 
 mistyped_extension_is_an_error :: () {
     asset, error := gltf_load("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_materials_ior\"],\"materials\":[{\"extensions\":{\"KHR_materials_ior\":{\"ior\":\"high\"}}}]}");
@@ -83,7 +83,7 @@ mistyped_extension_is_an_error :: () {
     expect(found && e.kind == .JSON);
     expect(e.path == "$.ior");
     gltf_error_free(*e);
-} @test
+} @Test
 
 // Read, edit, write, read again: the edit to a typed struct survives.
 edited_extensions_are_written :: () {
@@ -165,7 +165,7 @@ edited_extensions_are_written :: () {
         require_equal(read_lights.lights.count, 2);
         expect(read_lights.lights[0].name == "sun" && read_lights.lights[1].intensity == 9 && read_lights.lights[0].spot.outer_cone_angle == 0.5);
     }
-} @test
+} @Test
 
 new_extension_needs_declaring :: () {
     asset, error := gltf_load("{\"asset\":{\"version\":\"2.0\"},\"materials\":[{},{}]}");
@@ -205,7 +205,7 @@ new_extension_needs_declaring :: () {
     _, other, _ := gltf_extension(*again.document.materials[1].extensions, "KHR_materials_ior", Gltf_Ior);
 
     expect(!other);
-} @test
+} @Test
 
 set_extension_refuses_a_non_object :: () {
     extensions := json_array();
@@ -217,7 +217,7 @@ set_extension_refuses_a_non_object :: () {
     expect(set.kind == .INVALID);
     gltf_error_free(*set);
     expect_equal(count(*extensions), 0);
-} @test
+} @Test
 
 SURFACE_EXTENSIONS :: "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_materials_sheen\",\"KHR_materials_specular\",\"KHR_materials_volume\",\"KHR_materials_iridescence\",\"KHR_materials_anisotropy\",\"KHR_materials_unlit\"],\"images\":[{\"uri\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"}],\"textures\":[{\"source\":0}],\"materials\":[{\"extensions\":{\"KHR_materials_sheen\":{\"sheenColorFactor\":[0.9,0.5,0.1],\"sheenColorTexture\":{\"index\":0,\"texCoord\":1},\"sheenRoughnessFactor\":0.3,\"sheenRoughnessTexture\":{\"index\":0}},\"KHR_materials_specular\":{\"specularFactor\":0.5,\"specularTexture\":{\"index\":0},\"specularColorFactor\":[1,0.8,0.6],\"specularColorTexture\":{\"index\":0}},\"KHR_materials_volume\":{\"thicknessFactor\":0.5,\"thicknessTexture\":{\"index\":0},\"attenuationDistance\":2,\"attenuationColor\":[0.2,0.9,0.4]},\"KHR_materials_iridescence\":{\"iridescenceFactor\":1,\"iridescenceTexture\":{\"index\":0},\"iridescenceIor\":1.5,\"iridescenceThicknessMinimum\":200,\"iridescenceThicknessMaximum\":800,\"iridescenceThicknessTexture\":{\"index\":0}},\"KHR_materials_anisotropy\":{\"anisotropyStrength\":0.6,\"anisotropyRotation\":1.5,\"anisotropyTexture\":{\"index\":0}},\"KHR_materials_unlit\":{}}},{\"extensions\":{\"KHR_materials_sheen\":{},\"KHR_materials_specular\":{},\"KHR_materials_volume\":{},\"KHR_materials_iridescence\":{},\"KHR_materials_anisotropy\":{}}}]}";
 
@@ -316,7 +316,7 @@ surface_extensions :: () {
     expect(read_volume.attenuation_distance.state == .MISSING && read_volume.thickness_factor == 0.5);
     expect(read_sheen.sheen_color_factor[1] == 0.5 && read_sheen.sheen_color_texture != null);
     expect(still_unlit);
-} @test
+} @Test
 
 // Removing one extension from many objects in a call walks the document once, however many there are.
 remove_extensions_drops_every_listed_object :: () {
@@ -337,7 +337,7 @@ remove_extensions_drops_every_listed_object :: () {
     // Still used by another object: the lists keep it.
     expect_equal(gltf_remove_extensions(*asset, (*Json_Value).[*materials[3].extensions], "KHR_materials_unlit"), 0);
     expect_equal(asset.document.extensions_used.count, 1);
-} @test
+} @Test
 
 // The last object to drop an extension takes its name out of `extensionsUsed` and
 // `extensionsRequired`; while another object still has it, the lists keep it.
@@ -375,7 +375,7 @@ remove_extension_updates_the_lists :: () {
     require(read_error.kind == .NONE, read_error.message);
     defer gltf_free(*again);
     expect_equal(again.document.extensions_used.count, 1);
-} @test
+} @Test
 
 // A use deeper than the object that lost the extension counts: a texture reference's
 // `KHR_texture_transform` keeps the name declared, and `extras` that mention it do not.
@@ -392,7 +392,7 @@ remove_extension_sees_every_user :: () {
     expect(gltf_remove_extension(*asset, *materials[0].emissive_texture.extensions, "KHR_texture_transform"));
     require(asset.document.extensions_used.count == 1);
     expect_equal(asset.document.extensions_used[0], "EXT_other");
-} @test
+} @Test
 
 // An asset assembled by hand, not loaded: its strings are copies, and `extensions_used` starts empty.
 hand_built_asset_uses_an_extension :: () {
@@ -408,7 +408,7 @@ hand_built_asset_uses_an_extension :: () {
     require(asset.document.extensions_used.count == 2);
     expect_equal(asset.document.extensions_used[0], "KHR_materials_ior");
     expect_equal(asset.document.extensions_used[1], "KHR_materials_unlit");
-} @test
+} @Test
 
 // Lists a caller wrote as literals are borrowed: freeing the asset leaves them alone, and the first
 // change copies them.
@@ -431,4 +431,4 @@ hand_built_asset_borrows_literal_lists :: () {
     require(asset.document.extensions_used.count == 2);
     expect_equal(asset.document.extensions_used[0], "KHR_materials_ior");
     expect_equal(asset.document.extensions_used[1], "KHR_materials_unlit");
-} @test
+} @Test

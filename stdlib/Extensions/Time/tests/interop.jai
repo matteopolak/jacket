@@ -24,7 +24,7 @@ interop_basic :: () {
     d, de := IT.duration_from_apollo(a);
 
     assert(de.kind == .NONE && IT.equal(d, duration));
-} @test
+} @Test
 
 Time_Record :: struct {
     day: IT.Date; @Json(with="time_json")
@@ -47,4 +47,4 @@ interop_json :: () {
         assert(bad.kind == .INVALID_VALUE);
     }
 
-} @test
+} @Test

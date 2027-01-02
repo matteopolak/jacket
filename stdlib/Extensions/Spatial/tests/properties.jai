@@ -144,7 +144,7 @@ a_grid_box_query_matches_a_scan :: (scene: Scene) {
 
     defer array_free(wanted);
     expect(same_handles(found, wanted), tprint("found % wanted %", found.count, wanted.count));
-} @test @property(200) @generate(any_scene)
+} @Test @Property(200) @Generate(any_scene)
 
 a_grid_radius_query_matches_a_scan :: (scene: Scene) {
     grid: Grid(3, float32, int);
@@ -162,7 +162,7 @@ a_grid_radius_query_matches_a_scan :: (scene: Scene) {
 
     defer array_free(wanted);
     expect(same_handles(found, wanted), tprint("found % wanted %", found.count, wanted.count));
-} @test @property(200) @generate(any_scene)
+} @Test @Property(200) @Generate(any_scene)
 
 a_grid_with_one_big_cell_still_matches_a_scan :: (scene: Scene) {
     // Every item shares a few cells, and hashed cells collide: the answer must not change.
@@ -181,7 +181,7 @@ a_grid_with_one_big_cell_still_matches_a_scan :: (scene: Scene) {
 
     defer array_free(wanted);
     expect(same_handles(found, wanted), "one big cell");
-} @test @property(100) @generate(any_scene)
+} @Test @Property(100) @Generate(any_scene)
 
 a_grid_with_tiny_cells_matches_a_scan :: (scene: Scene) {
     grid: Grid(3, float32, int);
@@ -199,7 +199,7 @@ a_grid_with_tiny_cells_matches_a_scan :: (scene: Scene) {
 
     defer array_free(wanted);
     expect(same_handles(found, wanted), "tiny cells");
-} @test @property(60) @generate(any_scene)
+} @Test @Property(60) @Generate(any_scene)
 
 a_grid_follows_moves_and_deletes :: (scene: Scene) {
     grid: Grid(3, float32, int);
@@ -239,7 +239,7 @@ a_grid_follows_moves_and_deletes :: (scene: Scene) {
 
     defer array_free(wanted);
     expect(same_handles(found, wanted), tprint("found % wanted %", found.count, wanted.count));
-} @test @property(150) @generate(any_scene)
+} @Test @Property(150) @Generate(any_scene)
 
 a_two_dimensional_grid_matches_a_scan :: (scene: Scene2) {
     grid: Grid(2, float32, int);
@@ -272,7 +272,7 @@ a_two_dimensional_grid_matches_a_scan :: (scene: Scene2) {
 
     expect(same_handles(found, wanted), "box");
     expect(same_handles(radius_found, radius_wanted), "radius");
-} @test @property(200) @generate(any_scene_2d)
+} @Test @Property(200) @Generate(any_scene_2d)
 
 // ---- Bvh ----
 
@@ -302,7 +302,7 @@ a_tree_box_query_matches_a_scan :: (scene: Scene, leaf: int) {
 
     defer array_free(radius_wanted);
     expect(same_handles(radius_found, radius_wanted), "radius");
-} @test @property(300) @generate(any_scene) @generate(any_leaf)
+} @Test @Property(300) @Generate(any_scene) @Generate(any_leaf)
 
 any_leaf :: (rng: *Rng) -> int {
     return cast(int) rng_below(rng, 12);
@@ -338,7 +338,7 @@ a_tree_follows_moves_and_rebuilds :: (scene: Scene) {
     found.count = 0;
     query(*bvh, scene.probe, *found);
     expect(same_handles(found, wanted), "after rebuild");
-} @test @property(150) @generate(any_scene)
+} @Test @Property(150) @Generate(any_scene)
 
 a_two_dimensional_tree_matches_a_scan :: (scene: Scene2) {
     bvh: Bvh(2, float32, int);
@@ -360,7 +360,7 @@ a_two_dimensional_tree_matches_a_scan :: (scene: Scene2) {
     }
 
     expect(same_handles(found, wanted), "box");
-} @test @property(200) @generate(any_scene_2d)
+} @Test @Property(200) @Generate(any_scene_2d)
 
 // ---- Rays ----
 
@@ -391,7 +391,7 @@ a_tree_ray_cast_finds_the_nearest_box :: (scene: Scene) {
 
     expect(found == wanted_found, tprint("found % wanted %", found, wanted_found));
     if found expect(abs(distance - wanted_distance) < 1.0e-4, tprint("distance % vs % (handles % %)", distance, wanted_distance, handle, wanted));
-} @test @property(300) @generate(any_scene)
+} @Test @Property(300) @Generate(any_scene)
 
 // The exact shape of an item is a sphere inside its box.
 inner_sphere :: (box: Aabb3) -> Sphere3 {
@@ -427,7 +427,7 @@ a_tree_ray_cast_with_an_exact_test_finds_the_nearest_shape :: (scene: Scene) {
 
     expect(found == wanted_found, tprint("found % wanted %", found, wanted_found));
     if found expect(abs(distance - best_distance) < 1.0e-4, tprint("distance % vs %", distance, best_distance));
-} @test @property(300) @generate(any_scene)
+} @Test @Property(300) @Generate(any_scene)
 
 a_ray_cast_limit_hides_farther_boxes :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
@@ -445,7 +445,7 @@ a_ray_cast_limit_hides_farther_boxes :: (scene: Scene) {
     _, again, found_again := raycast_boxes(*bvh, scene.ray, distance + 0.01);
 
     expect(found_again && abs(again - distance) < 1.0e-5, "limit just past the hit");
-} @test @property(200) @generate(any_scene)
+} @Test @Property(200) @Generate(any_scene)
 
 // ---- Frustum ----
 
@@ -472,4 +472,4 @@ a_tree_frustum_query_matches_a_scan :: (scene: Scene) {
     }
 
     expect(same_handles(found, wanted), tprint("found % wanted %", found.count, wanted.count));
-} @test @property(200) @generate(any_scene)
+} @Test @Property(200) @Generate(any_scene)

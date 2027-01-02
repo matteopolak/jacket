@@ -39,7 +39,7 @@ allocates_defaults_and_reuses_slots :: () {
     expect_equal(stats.live, 3);
     expect_equal(stats.high_water, 3);
     expect_equal(stats.slot_size, 16);
-} @test
+} @Test
 
 rejects_double_and_foreign_frees :: () {
     pool: Object_Pool(s64);
@@ -58,7 +58,7 @@ rejects_double_and_foreign_frees :: () {
     expect(!owns(*pool, a), "no longer live");
     expect(!free(*pool, a + 3), "a slot that was never handed out");
     expect_equal(statistics(*pool).live, 0);
-} @test
+} @Test
 
 slots_are_aligned_and_do_not_overlap :: () {
     Wide :: struct {
@@ -104,7 +104,7 @@ slots_are_aligned_and_do_not_overlap :: () {
     require(init(*vectors, 4));
     defer free(*vectors);
     expect_equal((cast(u64) allocate(*vectors)) % 16, 0);
-} @test
+} @Test
 
 init_in_memory_fits_slots_and_bitmap :: () {
     storage: [1000] u8;
@@ -143,7 +143,7 @@ init_in_memory_fits_slots_and_bitmap :: () {
 
     expect_equal(init_in_memory(*short, one_past_boundary, 7), 0);
     expect(allocate(*short) == null, "no slots");
-} @test
+} @Test
 
 init_rejects_unusable_capacities :: () {
     pool: Object_Pool(s64);
@@ -155,7 +155,7 @@ init_rejects_unusable_capacities :: () {
     free(*pool);
     expect(init(*pool, 1), "free leaves the pool ready for init again");
     free(*pool);
-} @test
+} @Test
 
 reset_frees_everything :: () {
     pool: Object_Pool(s64);
@@ -180,7 +180,7 @@ reset_frees_everything :: () {
     for 0..4 expect(allocate(*pool) != null);
 
     expect(allocate(*pool) == null);
-} @test
+} @Test
 
 backs_context_allocator :: () {
     pool: Object_Pool(Entity);
@@ -207,7 +207,7 @@ backs_context_allocator :: () {
     expect(allocator.proc(.RESIZE, 100, 0, second, allocator.data) == null, "past the slot");
     expect(allocator.proc(.IS_THIS_YOURS, 0, 0, second, allocator.data) != null);
     expect(allocator.proc(.IS_THIS_YOURS, 0, 0, first, allocator.data) == null, "freed");
-} @test
+} @Test
 
 pool_init_gives_exactly_the_capacity_asked_for :: () {
     for capacity: s64.[1, 2, 3, 7, 100] {
@@ -223,4 +223,4 @@ pool_init_gives_exactly_the_capacity_asked_for :: () {
         free(*odd);
         free(*bytes);
     }
-} @test
+} @Test

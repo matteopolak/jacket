@@ -26,7 +26,7 @@ ENCODINGS :: Encoding.[
 encodes :: (input: string, padded: string, unpadded: string) {
     assert_that(Base64.base64_encode(input,, temp), is(padded));
     assert_that(Base64.base64_encode(input, pad = false,, temp), is(unpadded));
-} @test @cases(ENCODINGS)
+} @Test @Cases(ENCODINGS)
 
 round_trips :: (input: string, padded: string, unpadded: string) {
     for text: string.[padded, unpadded] {
@@ -34,7 +34,7 @@ round_trips :: (input: string, padded: string, unpadded: string) {
         expect(valid);
         expect_equal(decoded, input);
     }
-} @test @cases(ENCODINGS)
+} @Test @Cases(ENCODINGS)
 
 Decoding :: struct {
     encoded: string;
@@ -61,18 +61,18 @@ decodes_or_fails_with_empty_result :: (encoded: string, want: string, valid: boo
     decoded, ok := Base64.base64_decode(encoded,, temp);
     expect_equal(decoded, want);
     expect_equal(ok, valid);
-} @test @cases(DECODINGS)
+} @Test @Cases(DECODINGS)
 
 url_alphabet :: () {
     assert_that(Base64.base64url_encode("??",, temp), is("Pz8"));
     decoded, valid := Base64.base64url_decode("Pz8",, temp);
     expect(valid);
     assert_that(decoded, is("??"));
-} @test
+} @Test
 
 decoder_table_marks_line_feed_padding_and_garbage :: () {
     assert_that(Values.STANDARD_SYMBOL_VALUES[10], is(64));
     assert_that(Values.STANDARD_SYMBOL_VALUES[61], is(65));
     assert_that(Values.STANDARD_SYMBOL_VALUES[0], is(66));
-} @test
+} @Test
 // Cites: [@0xab3/webrtc-jai, modules/ICE.jai:328], [@beattiecameron/gltf_parser, module.jai:646]

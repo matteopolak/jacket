@@ -28,4 +28,4 @@ perft_matches_the_published_counts :: (t: *Test) {
             expect_equal(perft(*position, depth + 1), expected, test.fen);
         }
     }
-} @test
+} @Test

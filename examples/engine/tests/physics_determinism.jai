@@ -82,7 +82,7 @@ physics_two_worlds_produce_the_same_hash_every_step :: (t: *Test) {
     for 0..a.count - 1 expect(a[it] == b[it], tprint("hashes differ at step %", it));
 
     expect(a[0] != a[a.count - 1]);
-} @test
+} @Test
 
 // A `parallel_for` that runs its work backwards: if islands touch only their own data, the result is
 // identical to the serial order.
@@ -104,7 +104,7 @@ physics_parallel_island_solve_matches_serial :: (t: *Test) {
     }
 
     for 0..serial.count - 1 expect(serial[it] == backwards[it], tprint("hashes differ at step %", it));
-} @test
+} @Test
 
 physics_save_and_load_state_rolls_back_exactly :: (t: *Test) {
     world := create_world();
@@ -148,7 +148,7 @@ physics_save_and_load_state_rolls_back_exactly :: (t: *Test) {
     build_scene(other);
     expect(load_state(other, saved));
     expect(state_hash(other) == hash_at_save);
-} @test
+} @Test
 
 physics_golden_hash_matches_native_and_interpreter :: (t: *Test) {
     world := create_world();
@@ -161,7 +161,7 @@ physics_golden_hash_matches_native_and_interpreter :: (t: *Test) {
     hash := state_hash(world);
 
     expect(hash == GOLDEN_HASH, tprint("golden hash is now 0x%", FormatInt.{ value = hash, base = 16 }));
-} @test
+} @Test
 
 physics_sleeping_islands_sleep_and_wake_on_touch :: (t: *Test) {
     world := create_world();
@@ -193,7 +193,7 @@ physics_sleeping_islands_sleep_and_wake_on_touch :: (t: *Test) {
     expect(woke, "the sleeping box was not woken by the falling one");
     _ = floor;
     _ = dropped;
-} @test
+} @Test
 
 physics_contact_and_trigger_events :: (t: *Test) {
     world := create_world();
@@ -231,7 +231,7 @@ physics_contact_and_trigger_events :: (t: *Test) {
     // The sensor did not push the ball: it reached the floor.
     expect(get_position(world, ball).y < 0.7);
     _ = stayed;
-} @test
+} @Test
 
 physics_compound_body_has_summed_mass_and_collides_with_each_part :: (t: *Test) {
     world := create_world();
@@ -258,7 +258,7 @@ physics_compound_body_has_summed_mass_and_collides_with_each_part :: (t: *Test) 
     hit = raycast(world, .{ origin = .{ 5, 20, 0 }, direction = .{ -1, 0, 0 } }, 10);
     expect(hit.hit);
     expect_near(hit.distance, 3.5, 0.01);
-} @test
+} @Test
 
 physics_debug_draw_emits_lines :: (t: *Test) {
     world := create_world();
@@ -276,7 +276,7 @@ physics_debug_draw_emits_lines :: (t: *Test) {
     for lines {
         expect(it.a.x == it.a.x && it.b.x == it.b.x && it.color.a == it.color.a, "a debug line has a NaN");
     }
-} @test
+} @Test
 
 physics_sleeping_bodies_wake_when_their_support_goes :: (t: *Test) {
     world := create_world();
@@ -297,7 +297,7 @@ physics_sleeping_bodies_wake_when_their_support_goes :: (t: *Test) {
 
     expect(get_position(world, lower).y < -2, tprint("the lower box floats at y = %", get_position(world, lower).y));
     expect(get_position(world, upper).y < -1, tprint("the upper box floats at y = %", get_position(world, upper).y));
-} @test
+} @Test
 
 // A sensor holds nothing up, so removing it leaves what is inside asleep.
 physics_removing_a_sensor_wakes_nothing :: (t: *Test) {
@@ -318,4 +318,4 @@ physics_removing_a_sensor_wakes_nothing :: (t: *Test) {
     remove_body(world, zone);
     step(world, world.settings.fixed_dt);
     expect(is_asleep(world, resting));
-} @test
+} @Test

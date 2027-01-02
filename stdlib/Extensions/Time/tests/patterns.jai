@@ -31,7 +31,7 @@ pattern_formatting :: () {
     t, te := PT.parse_format(PT.Timestamp, "%Y-%m-%d %H:%M:%S %:z", "2024-02-29 15:04:05 +05:30");
 
     assert(te.kind == .NONE && PT.to_civil(PT.time_zone_fixed(.{ 19800 }), t).time.hour == 15);
-} @test
+} @Test
 
 pattern_negative_and_clock :: () {
     b: String_Builder;
@@ -50,7 +50,7 @@ pattern_negative_and_clock :: () {
     _, bad := PT.parse_format(PT.Date, "%G-W%V-%-u", "2024-W01-9999");
 
     assert(bad.kind != .NONE);
-} @test
+} @Test
 
 pattern_conflicts_and_epoch :: () {
     _, bad := PT.parse_format(PT.Timestamp, "%s %Y-%m-%d %H:%M", "0 1970-01-01 01:00");
@@ -65,7 +65,7 @@ pattern_conflicts_and_epoch :: () {
     t, e := PT.parse_format(PT.Timestamp, "%s%.f", "-1.5");
 
     assert(e.kind == .NONE && t.seconds == 0 && t.nanoseconds == -500000000);
-} @test
+} @Test
 
 space_is_not_a_directive :: () {
     clock := PT.Time_Of_Day.{ 1, 2, 3, 0 };
@@ -78,7 +78,7 @@ space_is_not_a_directive :: () {
     _, pe := PT.parse_format(PT.Date, "% ", "2024-01-01");
 
     assert(pe.kind == .SYNTAX && pe.message == "unknown pattern directive");
-} @test
+} @Test
 
 pattern_signed_years :: () {
     old := PT.Date.{ -44, 3, 15 };
@@ -106,7 +106,7 @@ pattern_signed_years :: () {
     plus, ue := PT.parse_format(PT.Date, "%Y-%m-%d", "+002024-02-29");
 
     assert(ue.kind == .NONE && plus.year == 2024);
-} @test
+} @Test
 
 // `%Z` reads UTC and GMT as offset zero, beside a numeric offset too, so `%z %Z` output reads back.
 pattern_universal_abbreviations :: () {
@@ -145,7 +145,7 @@ pattern_universal_abbreviations :: () {
     _, offset_only := PT.parse_format(PT.Offset, "%z %Z", "+0100 GMT");
 
     assert(offset_only.kind == .INVALID_VALUE);
-} @test
+} @Test
 
 // A field read twice, or said two ways, has to agree with itself: `%p` with `%H` included.
 pattern_repeated_fields_agree :: () {
@@ -181,4 +181,4 @@ pattern_repeated_fields_agree :: () {
     same, se := PT.parse_format(PT.Offset, "%z %:z", "+0100 +01:00");
 
     assert(se.kind == .NONE && same.seconds == 3600);
-} @test
+} @Test

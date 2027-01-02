@@ -16,14 +16,14 @@ DIGESTS :: Digest.[
 
 md5_matches_the_published_digests :: (input: string, want: string) {
     assert_that(M.md5(input,, temp), is(want));
-} @test @cases(DIGESTS)
+} @Test @Cases(DIGESTS)
 
 string_hashes :: () {
     expect(H.fnv1a_hash("hello".data, 5) == 0xa430d84680aabd0b);
     assert_that(H.djb2_hash("hello"), is(261238937));
-} @test
+} @Test
 
 sdbm_of_nothing_is_its_seed :: () {
     assert_that(H.sdbm_hash(null, 0), is(5381));
-} @test
+} @Test
 // Cites: [@mimhufford/adventofcode, 2016/05.jai:20]

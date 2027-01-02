@@ -16,7 +16,7 @@ finds_mate_in_one :: (t: *Test) {
     result := best_move(at("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"), 3);
 
     expect_equal(move_name(result.best), "a1a8");
-} @test
+} @Test
 
 threads_do_not_change_the_answer :: (t: *Test) {
     // The Italian Game: some captures to order, not enough of them to make the test slow.
@@ -27,7 +27,7 @@ threads_do_not_change_the_answer :: (t: *Test) {
     expect(alone.best == together.best);
     expect_equal(alone.score, together.score);
     expect_equal(alone.nodes, together.nodes);
-} @test
+} @Test
 
 endings_are_recognised :: (t: *Test) {
     Ending :: struct {
@@ -49,7 +49,7 @@ endings_are_recognised :: (t: *Test) {
         expect_equal(state(*game), it.state, it.fen);
         end_game(*game);
     }
-} @test
+} @Test
 
 a_repeated_position_ends_the_game_until_taken_back :: (t: *Test) {
     game: Game;
@@ -67,7 +67,7 @@ a_repeated_position_ends_the_game_until_taken_back :: (t: *Test) {
     expect_equal(state(*game), State.REPETITION);
     expect(take_back(*game));
     expect_equal(state(*game), State.PLAYING);
-} @test
+} @Test
 
 keys_do_not_depend_on_the_order_of_moves :: (t: *Test) {
     play :: (moves: [] string) -> u64 {
@@ -84,13 +84,13 @@ keys_do_not_depend_on_the_order_of_moves :: (t: *Test) {
     }
 
     expect_equal(play(.["g1f3", "g8f6", "b1c3"]), play(.["b1c3", "g8f6", "g1f3"]));
-} @test
+} @Test
 
 a_board_without_a_king_is_refused :: (t: *Test) {
     _, ok := from_fen("8/8/8/8/8/8/8/K7 w - - 0 1");
 
     expect(!ok);
-} @test
+} @Test
 
 rights_the_pieces_do_not_back_are_dropped :: (t: *Test) {
     // Every castling claimed, with no king or rook at home for White and no rook for Black.
@@ -103,4 +103,4 @@ rights_the_pieces_do_not_back_are_dropped :: (t: *Test) {
     expect_equal(at("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 1").en_passant, 43);
     expect_equal(at("4k3/8/8/8/3P4/8/8/4K3 b - d3 0 1").en_passant, 19);
     expect_equal(at("4k3/8/8/3p4/8/8/8/4K3 b - d6 0 1").en_passant, NO_SQUARE);
-} @test
+} @Test

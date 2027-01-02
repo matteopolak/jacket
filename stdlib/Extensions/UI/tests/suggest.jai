@@ -72,7 +72,7 @@
         expect_equal(suggest_selected(list), 102);
         suggest_move(list, 1);
         expect_equal(suggest_selected(list), 104);
-    } @test
+    } @Test
 
     items_keep_the_order_given_when_one_has_no_sort_text :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -88,7 +88,7 @@
         expect_equal(suggest_selected(list), 2);
         suggest_move(list, 1);
         expect_equal(suggest_selected(list), 3);
-    } @test
+    } @Test
 
     the_query_filters_by_letters_in_order_and_keeps_the_order :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -110,7 +110,7 @@
         expect_equal(suggest_selected(list), 101);
         expect_equal(suggest_query(list, "zzz"), 0);
         expect_equal(suggest_selected(list), -1);
-    } @test
+    } @Test
 
     filter_text_stands_in_for_the_label :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -125,7 +125,7 @@
         expect_equal(suggest_selected(list), 1);
         expect_equal(suggest_query(list, "ind"), 1);
         expect_equal(suggest_selected(list), 2);
-    } @test
+    } @Test
 
     matched_letters_are_the_ones_in_order :: () {
         matched := palette_matches("request_path", "rqpath");
@@ -138,7 +138,7 @@
         for matched if it count += 1;
 
         expect_equal(count, 6);
-    } @test
+    } @Test
 
     kinds_have_their_own_icons_and_colours :: () {
         ui := headless();
@@ -176,7 +176,7 @@
         expect(suggest_color(.KEYWORD) == t.syntax_keyword);
         expect(suggest_color(.ENUM_MEMBER) == t.syntax_enum_member);
         expect(suggest_color(.VARIABLE) != suggest_color(.FUNCTION));
-    } @test
+    } @Test
 
     every_theme_colours_the_kinds_apart :: () {
         ui := headless();
@@ -195,7 +195,7 @@
             expect(suggest_color(.FUNCTION) != suggest_color(.KEYWORD) || suggest_color(.FUNCTION) != suggest_color(.FIELD));
             expect(suggest_color(.VARIABLE).a > 0 && suggest_color(.STRUCT).a > 0);
         }
-    } @test
+    } @Test
 
     the_popup_has_no_text_field_and_leaves_typing_to_the_text_beneath :: () {
         ui := headless(.{ width = 900, height = 600, system_fonts = true });
@@ -231,7 +231,7 @@
         send_key(*ui, .BACKSPACE);
         frame(*ui);
         expect_equal(contents(*probe.edit), "reques");
-    } @test
+    } @Test
 
     the_keys_move_the_highlight_and_enter_or_tab_accept :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -277,7 +277,7 @@
         send_key(*ui, .ENTER);
         frame(*ui);
         expect_equal(probe.accepted, 101);
-    } @test
+    } @Test
 
     escape_closes_without_accepting :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -294,7 +294,7 @@
         expect(!is_open(list));
         expect_equal(probe.accepted, -1);
         expect_equal(probe.closed, 1);
-    } @test
+    } @Test
 
     enter_goes_to_the_text_when_nothing_matches :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -310,7 +310,7 @@
         frame(*ui);
 
         expect_equal(probe.accepted, -1);
-    } @test
+    } @Test
 
     a_click_accepts_the_row :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -326,7 +326,7 @@
 
         expect_equal(probe.accepted, 102);
         expect(!is_open(list));
-    } @test
+    } @Test
 
     a_click_on_a_row_leaves_the_focus_in_the_text :: () {
         ui := headless(.{ width = 900, height = 600, system_fonts = true });
@@ -356,7 +356,7 @@
         frame(*ui);
         expect(ui.focus == editor);
         expect(!is_open(list));
-    } @test
+    } @Test
 
     a_click_outside_closes_it_and_reaches_what_is_under :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -380,7 +380,7 @@
 
         expect(!is_open(list));
         expect_equal(pressed, 1);
-    } @test
+    } @Test
 
     the_list_shows_ten_rows_and_scrolls_to_the_highlight :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -408,7 +408,7 @@
         height := node.rect.h;
 
         expect(height > 0 && height < 30);
-    } @test
+    } @Test
 
     the_panel_shows_the_docs_of_the_highlighted_item :: () {
         ui := headless(.{ width = 1400, height = 600 });
@@ -438,7 +438,7 @@
         suggest_refresh_docs(list);
         frame(*ui);
         expect_equal(probe.docs_built, built + 1);
-    } @test
+    } @Test
 
     ctrl_or_cmd_space_toggles_the_panel :: () {
         ui := headless(.{ width = 1400, height = 600 });
@@ -459,7 +459,7 @@
         frame(*ui);
         expect(find_label(*ui, "docs for 101") != null);
         expect(is_open(list));
-    } @test
+    } @Test
 
     the_panel_goes_left_when_the_right_has_no_room_and_below_when_neither_has :: () {
         // The list and the panel do not fit right of x = 520 in a window 1000 wide, but the panel fits left of the list.
@@ -501,7 +501,7 @@
         expect(row != null && docs != null);
         expect(docs.rect.y >= row.rect.y + row.rect.h);
         expect(is_open(below));
-    } @test
+    } @Test
 
     the_list_opens_under_the_word_and_flips_above_near_the_bottom :: () {
         ui := headless(.{ width = 900, height = 300 });
@@ -528,7 +528,7 @@
         row = find_label(*ui, "request_close");
         expect(row.rect.y >= 40);
         expect(is_open(high));
-    } @test
+    } @Test
 
     replacing_the_items_keeps_the_query_and_the_highlight :: () {
         ui := headless(.{ width = 900, height = 600 });
@@ -548,5 +548,5 @@
         frame(*ui);
         expect_equal(suggest_selected(list), 2);
         expect(find_label(*ui, "add_zero") != null);
-    } @test
+    } @Test
 }

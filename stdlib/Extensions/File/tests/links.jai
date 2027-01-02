@@ -50,7 +50,7 @@ LinkFs :: #import "Extensions/File";
         assert(LinkFs.make_link(link, "other").error == .EXISTS);
         assert(LinkFs.make_link("", "x").error == .INVALID);
         assert(LinkFs.make_link(link, "").error == .INVALID);
-    } @test
+    } @Test
 
     copy_tree_through_a_link_into_itself :: (t: *Test) {
         folder := LinkFs.make_temp_dir("jai-links-test-");
@@ -75,7 +75,7 @@ LinkFs :: #import "Extensions/File";
         links_ok(LinkFs.make_link(LinkFs.join(folder.path, "aside"), "other"));
         links_ok(LinkFs.copy_tree(source, LinkFs.join(folder.path, "aside/copy")));
         assert(LinkFs.is_directory(LinkFs.join(folder.path, "other/copy/inner")));
-    } @test
+    } @Test
 
     read_link_of_other_things :: (t: *Test) {
         folder := LinkFs.make_temp_dir("jai-links-test-");
@@ -96,7 +96,7 @@ LinkFs :: #import "Extensions/File";
         free(text);
         _, failure = LinkFs.read_link("");
         assert(failure.error == .INVALID);
-    } @test
+    } @Test
 
     listing_and_removal_do_not_follow :: (t: *Test) {
         folder := LinkFs.make_temp_dir("jai-links-test-");
@@ -125,7 +125,7 @@ LinkFs :: #import "Extensions/File";
         links_ok(LinkFs.remove_tree(tree));
         assert(!LinkFs.exists(tree));
         assert(LinkFs.exists(LinkFs.join(outside, "keep.txt")), "remove_tree went through the link");
-    } @test
+    } @Test
 
     hard_links_are_one_file :: (t: *Test) {
         folder := LinkFs.make_temp_dir("jai-links-test-");
@@ -151,5 +151,5 @@ LinkFs :: #import "Extensions/File";
 
         assert(LinkFs.make_hard_link(a, b).error == .EXISTS);
         assert(LinkFs.make_hard_link(LinkFs.join(folder.path, "none"), LinkFs.join(folder.path, "c.txt")).error == .NOT_FOUND);
-    } @test
+    } @Test
 }

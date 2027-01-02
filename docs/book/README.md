@@ -29,8 +29,8 @@ Most chapters are made of small programs you can edit and run on the page. The o
 
 15. [Projects](projects.md): `jacket.toml`, a library and a program that imports it, `jacket fmt`, `jacket lint` and the editor.
 16. [Dependencies](dependencies.md): `jacket dep`, versions, the wait before taking a new release, C and C++ libraries, and publishing a library.
-17. [Testing](testing.md): `@test` procedures, leak checks, golden files, snapshots and doc tests.
-18. [Benchmarking](benchmarking.md): `@bench` procedures, comparing runs and baselines.
+17. [Testing](testing.md): `@Test` procedures, leak checks, golden files, snapshots and doc tests.
+18. [Benchmarking](benchmarking.md): `@Bench` procedures, comparing runs and baselines.
 19. [Documenting a library](documenting.md): doc comments, examples that run, and a docs site.
 20. [Memory safety and the linter](memory-safety.md): what `jacket lint` finds about freed, reset and moved memory.
 21. [Build profiles and the output folder](build-profiles.md): `--release`, `[profile.*]`, `target/out` and `jacket clean`.

@@ -80,7 +80,7 @@ scene_files_the_browser_opens_a_scene_like_the_menu :: (t: *Test) {
     save_scene_clicked(ed);
     expect_equal(file_text(f.first), first_text);
     expect(contains(file_text(f.second), "other"));
-} @test
+} @Test
 
 scene_files_a_bad_file_changes_nothing :: (t: *Test) {
     f: Scene_Files;
@@ -123,7 +123,7 @@ scene_files_a_bad_file_changes_nothing :: (t: *Test) {
     editor_play(ed);
     expect(!editor_open_scene(ed, Fs.join(f.dir.path, "bad.scene")));
     expect(is_playing(ed));
-} @test
+} @Test
 
 scene_files_saving_while_playing_keeps_the_scene_from_before :: (t: *Test) {
     f: Scene_Files;
@@ -155,7 +155,7 @@ scene_files_saving_while_playing_keeps_the_scene_from_before :: (t: *Test) {
     expect(!scene_is_dirty(ed));
     expect(undo(ed));
     expect(scene_is_dirty(ed));
-} @test
+} @Test
 
 // A timeline preview is on the screen only: neither the game nor the saved file gets it.
 scene_files_saving_while_playing_leaves_the_timeline_preview_out :: (t: *Test) {
@@ -185,7 +185,7 @@ scene_files_saving_while_playing_leaves_the_timeline_preview_out :: (t: *Test) {
     editor_stop(ed);
     timeline_restore(ed);
     expect_equal(get(world, e, Light).intensity, 3.0);
-} @test
+} @Test
 
 scene_files_the_dirty_mark_knows_which_edit_was_saved :: (t: *Test) {
     f: Scene_Files;
@@ -221,7 +221,7 @@ scene_files_the_dirty_mark_knows_which_edit_was_saved :: (t: *Test) {
     end_drag(ed);
     expect_equal(ed.undo.done.count, steps);
     expect(scene_is_dirty(ed));
-} @test
+} @Test
 
 scene_files_the_dirty_mark_outlives_forgotten_steps :: (t: *Test) {
     f: Scene_Files;
@@ -239,7 +239,7 @@ scene_files_the_dirty_mark_outlives_forgotten_steps :: (t: *Test) {
 
     expect_equal(get(*f.game.world, e, Name).text, "name 1");
     expect(scene_is_dirty(ed));
-} @test
+} @Test
 
 scene_files_undo_while_playing_stops_at_the_edits_from_before :: (t: *Test) {
     f: Scene_Files;
@@ -270,7 +270,7 @@ scene_files_undo_while_playing_stops_at_the_edits_from_before :: (t: *Test) {
     expect_equal(get(world, e, Name).text, "a");
     expect(undo(ed));
     expect_equal(get(world, e, Name).text, "first");
-} @test
+} @Test
 
 // Many edits while playing push the history past its limit: only their own steps are forgotten.
 scene_files_edits_while_playing_do_not_push_out_the_history :: (t: *Test) {
@@ -295,7 +295,7 @@ scene_files_edits_while_playing_do_not_push_out_the_history :: (t: *Test) {
     expect(undo(ed));
     expect(undo(ed));
     expect_equal(get(world, e, Name).text, "first");
-} @test
+} @Test
 
 // Applying a prefab forgets the history. Edits made after that while playing still go with the game.
 scene_files_stop_drops_edits_made_after_the_history_was_forgotten :: (t: *Test) {
@@ -316,7 +316,7 @@ scene_files_stop_drops_edits_made_after_the_history_was_forgotten :: (t: *Test) 
 
     expect_equal(ed.undo.done.count, 0);
     expect_equal(get(*f.game.world, e, Name).text, "b");
-} @test
+} @Test
 
 // A drag that is still open when play starts must not change the step from before play.
 scene_files_a_drag_across_play_leaves_the_step_before_it :: (t: *Test) {
@@ -340,7 +340,7 @@ scene_files_a_drag_across_play_leaves_the_step_before_it :: (t: *Test) {
     undo(ed);
     redo(ed);
     expect_equal(get(world, e, Transform).position.x, 1.0);
-} @test
+} @Test
 
 scene_files_new_and_open_ask_when_work_would_be_lost :: (t: *Test) {
     f: Scene_Files;
@@ -375,7 +375,7 @@ scene_files_new_and_open_ask_when_work_would_be_lost :: (t: *Test) {
     expect(ed.browser.pending == .NONE);
     expect_equal(scene_entities(world).count, 0);
     expect_equal(ed.scene_path, "");
-} @test
+} @Test
 
 scene_files_closing_the_window_asks_when_work_would_be_lost :: (t: *Test) {
     rig: Editor_Rig;
@@ -410,7 +410,7 @@ scene_files_closing_the_window_asks_when_work_would_be_lost :: (t: *Test) {
     chrome_settle(*rig);
     expect(ui.quit);
     expect(is_valid(find_entity(*rig.game.world, "Edited")));
-} @test
+} @Test
 
 scene_files_saving_while_playing_replaces_the_old_file :: (t: *Test) {
     f: Scene_Files;
@@ -432,4 +432,4 @@ scene_files_saving_while_playing_replaces_the_old_file :: (t: *Test) {
 
     expect(contains(file_text(f.first), "renamed"));
     expect_equal(file_text(old), before);
-} @test
+} @Test

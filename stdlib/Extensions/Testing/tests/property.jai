@@ -28,16 +28,16 @@ reversed :: (items: [] s64) -> [] s64 {
 
 reversing_twice_is_the_identity :: (items: [] s64) {
     expect_equal(reversed(reversed(items)), items);
-} @test @property
+} @Test @Property
 
 addition_commutes :: (a: s32, b: s32) -> bool {
     return cast(s64) a + b == cast(s64) b + a;
-} @test @property
+} @Test @Property
 
 tests_may_take_the_test :: (t: *Test, text: string, flag: bool) {
     expect(text.count >= 0);
     expect(flag || !flag);
-} @test @property(20)
+} @Test @Property(20)
 
 structs_enums_and_floats_are_generated :: (shape: Prop_Shape, ratio: float64, small: u8, wide: s64) {
     expect(shape.corners.count >= 0);
@@ -45,17 +45,17 @@ structs_enums_and_floats_are_generated :: (shape: Prop_Shape, ratio: float64, sm
     expect(ratio == ratio);
     expect(small <= 255);
     expect(wide >= -9223372036854775807 - 1);
-} @test @property
+} @Test @Property
 
 fixed_arrays_and_nested_lists :: (cells: [4] s16, rows: [][] s8) {
     expect_equal(cells.count, 4);
     for rows expect(it.count >= 0);
-} @test @property
+} @Test @Property
 
 assume_skips_inputs :: (n: s64) {
     assume(n > 0);
     expect(n > 0);
-} @test @property
+} @Test @Property
 
 // A union holds one member at a time: only that one is made, read, compared and shrunk.
 Prop_Tag :: enum u8 {
@@ -79,18 +79,18 @@ unions_hold_one_member :: (tagged: Prop_Tagged, bits: Prop_Bits, list: [] Prop_T
 
     expect(bits.word & 0xff == bits.bytes[0]);
     for list expect_equal(it, it);
-} @test @property
+} @Test @Property
 
 a_tagged_union_shrinks_within_its_member :: (tagged: Prop_Tagged) {
     expect(tagged.kind != .TEXT || tagged.text.count < 2, "text_too_long");
-} @test @property @should_fail(text_too_long)
+} @Test @Property @ShouldFail(text_too_long)
 
 Prop_Raw :: union {
     pointer: *s64;
     address: u64;
 }
 
-a_union_of_pointers_needs_its_own_generator :: (raw: Prop_Raw) {} @test @property @should_fail(member)
+a_union_of_pointers_needs_its_own_generator :: (raw: Prop_Raw) {} @Test @Property @ShouldFail(member)
 
 // A type the built-in generators cannot make is made by its own, alone or in an array.
 Doubling :: struct {
@@ -109,7 +109,7 @@ doublings :: (rng: *Rng) -> Doubling {
 custom_generators_make_types_the_built_in_ones_cannot :: (one: Doubling, many: [] Doubling) {
     expect_equal(one.apply(one.input), one.input * 2);
     for many expect_equal(it.apply(it.input), it.input * 2);
-} @test @property @generate(doublings)
+} @Test @Property @Generate(doublings)
 
 even_numbers :: (rng: *Rng) -> s64 {
     return rng_range(rng, -50, 50) * 2;
@@ -117,7 +117,7 @@ even_numbers :: (rng: *Rng) -> s64 {
 
 custom_generators_make_the_inputs :: (n: s64) {
     expect_equal(n % 2, 0);
-} @test @property @generate(even_numbers)
+} @Test @Property @Generate(even_numbers)
 
 called_by_hand :: (t: *Test) {
     check :: (n: s64) -> bool {
@@ -125,45 +125,45 @@ called_by_hand :: (t: *Test) {
     }
 
     run_property(t, check, 10);
-} @test
+} @Test
 
 // Failures: the counterexample is as small as the property allows.
 integers_shrink_to_the_boundary :: (n: s64) {
     expect(n < 1000, "n is too big");
-} @test @property @should_fail(integers_shrink_to_the_boundary(1000))
+} @Test @Property @ShouldFail(integers_shrink_to_the_boundary(1000))
 
 negative_integers_shrink_too :: (n: s32) {
     expect(n > -37);
-} @test @property @should_fail(negative_integers_shrink_too(-37))
+} @Test @Property @ShouldFail(negative_integers_shrink_too(-37))
 
 lists_shrink_to_one_element :: (items: [] s64) {
     for items expect(it < 100);
-} @test @property @should_fail(lists_shrink_to_one_element([100]))
+} @Test @Property @ShouldFail(lists_shrink_to_one_element([100]))
 
 strings_shrink_to_the_character :: (text: string) -> bool {
     for text if it == #char "Q" return false;
     return true;
-} @test @property(400) @should_fail(strings_shrink_to_the_character("Q"))
+} @Test @Property(400) @ShouldFail(strings_shrink_to_the_character("Q"))
 
 structs_shrink_member_by_member :: (point: Prop_Point, other: Prop_Point) {
     expect(point.x < 20 || other.y < 20);
-} @test @property(400) @should_fail(.{x=20,)
+} @Test @Property(400) @ShouldFail(.{x=20,)
 
 failures_name_the_seed :: (n: bool) {
     expect(false, "always");
-} @test @property @should_fail(seed)
+} @Test @Property @ShouldFail(seed)
 
 failures_say_how_to_rerun :: (n: bool) {
     expect(false, "always");
-} @test @property @should_fail(rerun:)
+} @Test @Property @ShouldFail(rerun:)
 
 returning_false_fails :: (n: s64) -> bool {
     return n < 5;
-} @test @property @should_fail(returned)
+} @Test @Property @ShouldFail(returned)
 
 asserts_fail_the_input_and_shrink :: (n: s64) {
     assert(n < 50, "too big");
-} @test @property @should_fail(asserts_fail_the_input_and_shrink(50))
+} @Test @Property @ShouldFail(asserts_fail_the_input_and_shrink(50))
 
 // A generator that allocates with the context allocator: the values live in temporary storage
 // for the trial, so a test that does not free them leaks nothing.
@@ -176,7 +176,7 @@ owned_lists :: (rng: *Rng) -> [] s64 {
 
 generated_slices_are_not_leaked :: (items: [] s64) {
     expect(items.count < 8);
-} @test @property @generate(owned_lists)
+} @Test @Property @Generate(owned_lists)
 
 // Types that reach themselves, through a pointer, a list, or another type.
 Prop_Node :: struct {
@@ -247,7 +247,7 @@ types_that_reach_themselves_are_generated :: (t: *Test) {
         most_seen = max(most_seen, count_wide(*wide));
     });
     expect(most_seen >= 10 && most_seen <= 1000, "the largest wide tree has % nodes", most_seen);
-} @test
+} @Test
 
 // How many trials had something in each member that leads to more trees, in order of declaration.
 members_seen: [4] s64;
@@ -262,11 +262,11 @@ every_member_of_a_tree_gets_a_share_of_it :: (t: *Test) {
     });
 
     for members_seen expect(it >= 25, "member % holds something in % of 100 trees", it_index, it);
-} @test
+} @Test
 
 a_tree_shrinks_to_one_child :: (tree: Prop_Tree) {
     expect(tree.children.count == 0);
-} @test @property @"should_fail(children=[Prop_Tree.{label=0, left=null, right=null, children=[], owner=null}])"
+} @Test @Property @"should_fail(children=[Prop_Tree.{label=0, left=null, right=null, children=[], owner=null}])"
 
 // A generator may return a value that leads back to itself.
 rings :: (rng: *Rng) -> Prop_Node {
@@ -296,11 +296,11 @@ a_ring_stays_a_ring :: (node: Prop_Node) {
     }
 
     expect(steps >= 2 && steps <= 6, "back after % steps", steps);
-} @test @property @generate(rings)
+} @Test @Property @Generate(rings)
 
 a_ring_is_printed_once :: (node: Prop_Node) {
     expect(node.next == null);
-} @test @property @generate(rings) @should_fail(<cycle>)
+} @Test @Property @Generate(rings) @ShouldFail(<cycle>)
 
 // A property may write to what it is given: the input it is judged on, and the next try, are unchanged.
 Prop_Texts :: struct {
@@ -317,11 +317,11 @@ overwrite :: (text: string) -> string {
 a_changed_string_is_reported_as_it_was_made :: (text: string) {
     before := overwrite(text);
     for before expect(it < #char "a" || it > #char "z", "lower case");
-} @test @property @should_fail(a_changed_string_is_reported_as_it_was_made("a"))
+} @Test @Property @ShouldFail(a_changed_string_is_reported_as_it_was_made("a"))
 
 a_changed_inner_string_is_reported_as_it_was_made :: (texts: Prop_Texts) {
     for texts.lines {
         before := overwrite(it);
         for before expect(it < #char "a" || it > #char "z", "lower case");
     }
-} @test @property @"should_fail(lines=[\"a\"])"
+} @Test @Property @"should_fail(lines=[\"a\"])"

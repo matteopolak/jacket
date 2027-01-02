@@ -20,7 +20,7 @@ civil_validation :: () {
 
     assert(last.day == 29);
     T.last_of_month(T.Date.{ 2024, 127, 1 }); // Invalid literals remain memory-safe.
-} @test
+} @Test
 
 period_ends :: () {
     // Month ends: leap and common February, December, 30 and 31 day months.
@@ -60,7 +60,7 @@ period_ends :: () {
 
     assert(local.year == 2025 && T.last_of_year(local).year == 2025);
     assert(T.last_of_year(T.to_civil(T.time_zone_utc(), stamp).date).year == 2024);
-} @test
+} @Test
 
 civil_arithmetic :: () {
     d, e := T.add(T.Date.{ 2024, 1, 31 }, T.Span.{ months = 1 });
@@ -86,7 +86,7 @@ civil_arithmetic :: () {
 
         assert(error2.kind == .NONE && T.equal(result, b));
     }
-} @test
+} @Test
 
 civil_text :: () {
     d, e := T.parse(T.Date, "2024-02-29");
@@ -115,7 +115,7 @@ civil_text :: () {
         _, cut := T.parse(T.Date_Time, slice(text, 0, n));
         assert(cut.kind != .NONE);
     }
-} @test
+} @Test
 
 civil_random_roundtrip :: () #no_aoc {
     seed: u64 = 42;
@@ -139,7 +139,7 @@ civil_random_roundtrip :: () #no_aoc {
 
         assert(ce.kind == .NONE && T.equal(d, copy));
     }
-} @test
+} @Test
 
 // Calendar examples adapted from jiff's documentation (Unlicense OR MIT, see ../LICENSE-jiff-MIT):
 // https://docs.rs/jiff/latest/jiff/civil/struct.Date.html#method.checked_add
@@ -161,4 +161,4 @@ published_calendar_examples :: () {
     days, dye := T.until(T.Date.{ 2006, 8, 24 }, T.Date.{ 2019, 1, 31 });
 
     assert(dye.kind == .NONE && days.days == 4543);
-} @test
+} @Test

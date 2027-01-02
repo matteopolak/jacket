@@ -1,4 +1,4 @@
-// Benchmarks: procedures with a `@bench` note, measured by `jacket bench`. A bench writes
+// Benchmarks: procedures with a `@Bench` note, measured by `jacket bench`. A bench writes
 // `for b { ... }` around the work it measures; the runner chooses how many times the body runs
 // and the clock starts at the first iteration, so whatever comes before the loop is not timed.
 // The runner warms up until the time per iteration is steady, then times samples of k * d
@@ -14,7 +14,7 @@
 //     for b {
 //         black_box(get_hash(text));
 //     }
-// } @bench @samples(40)
+// } @Bench @Samples(40)
 // ```
 
 // Runs the body once per iteration the runner asks for, with `it` and `it_index` counting from 0.
@@ -51,7 +51,7 @@ for_expansion :: (b: *Bench, body: Code, flags: For_Flags) #expand {
 //     for b {
 //         frame(*ui);
 //     }
-// } @bench
+// } @Bench
 // ```
 count_instructions :: (b: *Bench) {
     b.wants_instructions = true;
@@ -163,11 +163,11 @@ set_items :: (b: *Bench, count: s64) {
     b.items_per_iteration = count;
 }
 
-// One `@bench` the Discovery plugin found.
+// One `@Bench` the Discovery plugin found.
 Bench_Case :: struct {
     name: string;
     body: (b: *Bench);
-    // From `@samples(N)` and `@min_time(MS)`; 0 means the default.
+    // From `@Samples(N)` and `@MinTime(MS)`; 0 means the default.
     samples: s64;
     min_time_ms: s64;
 }

@@ -4,7 +4,7 @@ parameterized_imports_are_distinct_modules :: () {
     #if OS != .WASM {
         expect(type_info(T1.Thread).name == "Thread" && type_info(T2.Thread).name == "Thread");
     }
-} @test
+} @Test
 
 #scope_file
 

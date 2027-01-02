@@ -37,7 +37,7 @@ physics2d_bounce_follows_restitution :: (t: *Test) {
 
         expect(abs(apex - expected) < 0.35 + expected * 0.05, "rebound apex follows restitution");
     }
-} @test
+} @Test
 
 physics2d_friction_holds_or_slides_on_a_ramp :: (t: *Test) {
     angle := radians(20.0);
@@ -64,7 +64,7 @@ physics2d_friction_holds_or_slides_on_a_ramp :: (t: *Test) {
             expect(dot(P2X.body_velocity(w, crate), n) < 0.3 && dot(P2X.body_velocity(w, crate), n) > -0.3, "stays on the ramp");
         }
     }
-} @test
+} @Test
 
 physics2d_ball_rolls_without_slipping :: (t: *Test) {
     angle := radians(20.0);
@@ -85,7 +85,7 @@ physics2d_ball_rolls_without_slipping :: (t: *Test) {
     spin := P2X.body_angular_velocity(w, ball);
 
     expect(abs(abs(spin) * 0.5 - abs(speed)) < 0.3, "rolling without slipping: v = w r");
-} @test
+} @Test
 
 // Resting heights above y = 0: the shape's lowest point.
 p2x_resting_shapes :: () -> [5] P2X.Shape2D {
@@ -138,7 +138,7 @@ physics2d_every_shape_rests_on_ground_and_chain :: (t: *Test) {
             expect(!P2X.is_body_awake(w, ids[i]), "and fell asleep");
         }
     }
-} @test
+} @Test
 
 physics2d_heavy_on_light_stack_holds :: (t: *Test) {
     w := P2X.create_world();
@@ -154,7 +154,7 @@ physics2d_heavy_on_light_stack_holds :: (t: *Test) {
     expect(abs(P2X.body_position(w, light).y - 0.5) < 0.05, "light box is not crushed");
     expect(abs(P2X.body_position(w, heavy).y - 1.5) < 0.08);
     expect(abs(P2X.body_position(w, heavier).y - 2.5) < 0.1);
-} @test
+} @Test
 
 physics2d_touch_events_pair_up :: (t: *Test) {
     w := P2X.create_world();
@@ -182,7 +182,7 @@ physics2d_touch_events_pair_up :: (t: *Test) {
 
     expect(begins >= 3, "bounced several times");
     expect(ends == begins || ends == begins - 1, "every touch ends before the next begins");
-} @test
+} @Test
 
 physics2d_update_runs_fixed_steps :: (t: *Test) {
     w := P2X.create_world();
@@ -200,7 +200,7 @@ physics2d_update_runs_fixed_steps :: (t: *Test) {
     // A stalled frame is capped.
     expect_equal(P2X.update(w, 10), w.settings.max_steps_per_update);
     expect(w.accumulator == 0);
-} @test
+} @Test
 
 physics2d_settings_are_annotated_for_sliders :: (t: *Test) {
     info := cast(*Type_Info_Struct) type_info(P2X.Settings2D);
@@ -222,7 +222,7 @@ physics2d_settings_are_annotated_for_sliders :: (t: *Test) {
     s: P2X.Settings2D;
 
     expect(s.sub_steps >= 1 && s.contact_hertz > 0 && s.linear_slop > 0);
-} @test
+} @Test
 
 physics2d_debug_draw_and_islands :: (t: *Test) {
     w := P2X.create_world();
@@ -268,7 +268,7 @@ physics2d_debug_draw_and_islands :: (t: *Test) {
     for 0..179 P2X.step(w);
 
     expect(!P2X.is_body_awake(w, wide) && P2X.is_body_awake(w, insomniac));
-} @test
+} @Test
 
 physics2d_destroying_support_wakes_what_rests_on_it :: (t: *Test) {
     w := P2X.create_world();
@@ -287,7 +287,7 @@ physics2d_destroying_support_wakes_what_rests_on_it :: (t: *Test) {
     for 0..59 P2X.step(w);
 
     expect(abs(P2X.body_position(w, top).y - 0.5) < 0.03, "and fell to the floor");
-} @test
+} @Test
 
 physics2d_mixed_pile_stays_finite_and_contained :: (t: *Test) {
     w := P2X.create_world();
@@ -347,4 +347,4 @@ physics2d_mixed_pile_stays_finite_and_contained :: (t: *Test) {
 
     expect(w.stats.contacts > count, "the pile is in contact");
     expect(P2X.is_valid(w, paddle));
-} @test
+} @Test

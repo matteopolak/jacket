@@ -1,4 +1,4 @@
-// Property tests: `@property` on a procedure whose arguments are generated. The procedure runs
+// Property tests: `@Property` on a procedure whose arguments are generated. The procedure runs
 // on many random inputs; when one fails, the input is shrunk to a smaller one that still fails
 // and reported with the seed.
 
@@ -104,7 +104,7 @@ rng_unit :: (rng: *Rng) -> float64 {
 }
 
 // A generator the property uses for every argument (or part of one) of the type it returns,
-// in place of the built-in one. Named in a `@generate(NAME)` note; values it makes are not
+// in place of the built-in one. Named in a `@Generate(NAME)` note; values it makes are not
 // shrunk.
 // Whatever it allocates (an array, a string) lives in temporary storage for the trial: the
 // property neither frees it nor leaks it.
@@ -116,7 +116,7 @@ rng_unit :: (rng: *Rng) -> float64 {
 //
 // doubles :: (n: s64) {
 //     expect_equal((n * 3) % 2, 0);
-// } @test @property @generate(even)
+// } @Test @Property @Generate(even)
 // ```
 Custom_Generator :: struct {
     info: *Type_Info;
@@ -192,8 +192,8 @@ property_source :: (B: Type) -> string {
     values := info.argument_types.count - leading;
     returns_bool := info.return_types.count == 1 && info.return_types[0].type == .BOOL;
 
-    if values == 0 return "#assert false \"@property: the procedure needs arguments to generate\";";
-    if info.return_types.count > 1 || (info.return_types.count == 1 && !returns_bool) return "#assert false \"@property: the procedure returns nothing or a bool (false fails the property)\";";
+    if values == 0 return "#assert false \"@Property: the procedure needs arguments to generate\";";
+    if info.return_types.count > 1 || (info.return_types.count == 1 && !returns_bool) return "#assert false \"@Property: the procedure returns nothing or a bool (false fails the property)\";";
 
     builder: String_Builder;
     builder.allocator = temp;
@@ -228,7 +228,7 @@ property_source :: (B: Type) -> string {
 
 #scope_export
 
-// What a `@property` test runs: `body` on `count` generated inputs. Call it by hand to give
+// What a `@Property` test runs: `body` on `count` generated inputs. Call it by hand to give
 // the arguments custom generators or another count.
 //
 // ```jai
@@ -317,7 +317,7 @@ check_property :: (t: *Test, slots: [] Property_Arg, invoke: (t: *Test, slots: [
     for slots {
         problem := unsupported(it.info, generators, *seen);
         if problem {
-            report_failure(running_location(), tprint("@property cannot generate an argument of type %: %", type_text(it.info), problem));
+            report_failure(running_location(), tprint("@Property cannot generate an argument of type %: %", type_text(it.info), problem));
             return;
         }
     }
@@ -538,7 +538,7 @@ unsupported :: (info: *Type_Info, custom: [] Custom_Generator, seen: *[..] *Type
 
             s := cast(*Type_Info_Struct) info;
             if is_union(s) && !(s.textual_flags & .UNION_IS_TAGGED) && !is_plain_data(info) {
-                return "a union without a tag does not say which member it holds; give it a @generate procedure";
+                return "a union without a tag does not say which member it holds; give it a @Generate procedure";
             }
 
             for s.members {
@@ -551,7 +551,7 @@ unsupported :: (info: *Type_Info, custom: [] Custom_Generator, seen: *[..] *Type
         case; // Other members deliberately do nothing.
     }
 
-    return "give it a @generate procedure";
+    return "give it a @Generate procedure";
 }
 
 #scope_file

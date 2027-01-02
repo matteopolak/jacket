@@ -12,14 +12,14 @@ not_found_results_are_the_same_for_every_overload :: () {
     expect(!found && left == "abc" && right == "");
     found, left, right = Str.split_from_right("a|b|c", cast(u8) 124);
     expect(found && left == "a|b" && right == "c");
-} @test
+} @Test
 
 substring_search_honors_the_start_offset :: () {
     expect_equal(Str.find_index_from_left("abcabc", "bc"), 1);
     expect_equal(Str.find_index_from_left("abcabc", "bc", 2), 4);
     expect_equal(Str.find_index_from_left("abcabc", "cx"), -1);
     expect_equal(Str.find_index_from_left("abcabc", cast(u8) 99, -5), 2);
-} @test
+} @Test
 
 scan_consumes_a_literal_percent :: () {
     ok, values := Str.scan("%%", "%");
@@ -31,7 +31,7 @@ scan_consumes_a_literal_percent :: () {
     expect(!ok);
 
     expect(Str.scan2("%", "%%"));
-} @test
+} @Test
 
 #scope_file
 

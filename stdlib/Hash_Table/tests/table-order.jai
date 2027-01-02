@@ -51,7 +51,7 @@ table_members_keep_their_order_and_layout :: () {
     after_entries := entries_at + size_of([] u8);
 
     expect(counted.runtime_size == after_entries + 16 && counted.members[6].offset_in_bytes == after_entries && counted.members[7].offset_in_bytes == after_entries + 8);
-} @test
+} @Test
 
 #scope_file
 

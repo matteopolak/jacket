@@ -105,7 +105,7 @@ nothing_net_keeps_lives_in_temporary_storage :: (t: *Test) {
         for list.* free(it.data);
         array_free(list.*);
     }
-} @test
+} @Test
 
 a_net_keeps_its_own_copy_of_the_names_in_its_config :: (t: *Test) {
     rig := net_rig(22, .{}, .{ session_name = tprint("session %", 1), map = tprint("map %", 2) });
@@ -118,7 +118,7 @@ a_net_keeps_its_own_copy_of_the_names_in_its_config :: (t: *Test) {
 
     assert(rig.server.net.clients[0].name == "player 3");
     assert(rig.server.net.config.session_name == "session 1" && rig.server.net.config.map == "map 2");
-} @test
+} @Test
 
 // What one frame of `net_use_temporary_storage` takes.
 NET_FRAME_SCRATCH :: 100_000;
@@ -152,7 +152,7 @@ net_loop_setup :: (game: *Game) {
 
 a_game_loop_lets_each_frames_temporary_storage_go :: (t: *Test) {
     assert(run_game(.{ window = false, title = tprint("title %", 7), threads = 0, frame_limit = 50 }, net_loop_setup));
-} @test
+} @Test
 
 a_dedicated_servers_loop_lets_each_frames_temporary_storage_go :: (t: *Test) {
     network := loopback_network(23);
@@ -165,4 +165,4 @@ a_dedicated_servers_loop_lets_each_frames_temporary_storage_go :: (t: *Test) {
     }, .{ transport = *transport }, pace = false);
 
     assert(ok);
-} @test
+} @Test

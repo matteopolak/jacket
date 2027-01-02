@@ -23,7 +23,7 @@ settings_name_the_theme_and_earlier_names_still_work :: (t: *Test) {
     expect_equal(saved_theme("light").background, light.background);
     expect_equal(saved_theme("no-such-theme").background, dark.background);
     expect_equal(saved_theme("").background, dark.background);
-} @test
+} @Test
 
 choosing_a_theme_applies_it_and_keeps_it_in_the_settings :: (t: *Test) {
     root := temp_dir(t);
@@ -54,7 +54,7 @@ choosing_a_theme_applies_it_and_keeps_it_in_the_settings :: (t: *Test) {
 
     expect(choose_theme(*ed, DEFAULT_THEME_ID));
     expect_equal(ed.config.theme, DEFAULT_THEME_ID);
-} @test
+} @Test
 
 the_picker_previews_while_the_highlight_moves_and_escape_restores :: (t: *Test) {
     root := temp_dir(t);
@@ -98,7 +98,7 @@ the_picker_previews_while_the_highlight_moves_and_escape_restores :: (t: *Test) 
     frame(*ui);
     expect_equal(theme_of(*ui).background, nord.background);
     expect_equal(ed.config.theme, "nord");
-} @test
+} @Test
 
 enter_in_the_picker_keeps_the_highlighted_theme :: (t: *Test) {
     root := temp_dir(t);
@@ -122,4 +122,4 @@ enter_in_the_picker_keeps_the_highlighted_theme :: (t: *Test) {
 
     expect_equal(ed.config.theme, "tokyo-night");
     expect_equal(theme_of(*ui).background, tokyo.background);
-} @test
+} @Test

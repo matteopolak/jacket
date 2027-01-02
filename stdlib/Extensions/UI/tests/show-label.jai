@@ -71,5 +71,5 @@
         expect(node != null);
         expect(node.rect.w >= node.natural.x - 0.5);
         expect_equal(fit_text(*ui, node, node.text), "Ln 1234, Col 5678, Selection 99");
-    } @test
+    } @Test
 }

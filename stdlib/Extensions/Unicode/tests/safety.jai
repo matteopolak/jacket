@@ -39,7 +39,7 @@ invalid_utf8_and_limits :: () {
     iter := segments("abc", .WORD, .{ max_size = 2 });
 
     assert(iter.error.kind == .LIMIT);
-} @test
+} @Test
 
 long_sequences_and_ownership :: () {
     source: String_Builder;
@@ -91,7 +91,7 @@ long_sequences_and_ownership :: () {
     }
 
     assert(tally.outstanding == 0);
-} @test
+} @Test
 
 quick_check_maybe_and_reordering :: () {
     yes, error := is_normalized("Ḍ̇", .NFC);
@@ -106,7 +106,7 @@ quick_check_maybe_and_reordering :: () {
 
     defer free(text);
     assert(text == "ạ́́");
-} @test
+} @Test
 
 sinhala_composition_after_reordering :: () {
     b: String_Builder;
@@ -119,7 +119,7 @@ sinhala_composition_after_reordering :: () {
 
     defer free(text);
     assert(text == "ෝ̴");
-} @test
+} @Test
 
 stream_safe_threshold_and_helper_limits :: () {
     b: String_Builder;
@@ -149,7 +149,7 @@ stream_safe_threshold_and_helper_limits :: () {
     assert(error.kind == .LIMIT);
     _, error = is_normalized("x", cast(Normalization_Form) 255);
     assert(error.kind == .INVALID_ARGUMENT);
-} @test
+} @Test
 
 allocation_balance_on_errors_and_maybe :: () {
     tally: CT.Tally;
@@ -175,7 +175,7 @@ allocation_balance_on_errors_and_maybe :: () {
     }
 
     assert(tally.outstanding == 0);
-} @test
+} @Test
 
 // A text is valid UTF-8 to the strict decoder when every character from the start decodes.
 valid_for_the_strict_decoder :: (text: string) -> bool {
@@ -206,13 +206,13 @@ short_characters_are_accepted_as_the_full_decoder_accepts_them :: () {
             }
         }
     }
-} @test
+} @Test
 
 // A value past the code space has no class of its own, so it reads as left to right, the class of an unassigned
 // character outside the right-to-left blocks.
 a_value_past_the_code_space_has_a_bidi_class :: () {
     for cp: u32.[0x110000, 0x7FFF_FFFF, 0xFFFF_FFFF] assert(bidi_class(cp) == .L);
-} @test
+} @Test
 
 // Every offset, also one inside a character, gives the start of the cluster that holds the byte before it.
 previous_grapheme_takes_any_offset :: () {
@@ -228,7 +228,7 @@ previous_grapheme_takes_any_offset :: () {
 
         assert(error.kind == .NONE && start == expected, "offset % gave %, %", index, start, error.kind);
     }
-} @test
+} @Test
 
 // Laying a document out asks for the runs of each of its lines, here each a paragraph.
 bidi_runs_finds_the_paragraph_of_a_line :: () {
@@ -254,4 +254,4 @@ bidi_runs_finds_the_paragraph_of_a_line :: () {
         assert(bidi_runs(levels, it.start, it.end, *runs).kind == .NONE);
         assert(runs.count == 3 && runs[0].start == it.start && runs[runs.count - 1].end == it.end);
     }
-} @test
+} @Test

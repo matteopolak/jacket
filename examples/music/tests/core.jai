@@ -23,7 +23,7 @@ lrc_timestamps_offsets_and_duplicates :: () {
 
     defer free_lyrics(*later);
     expect_equal(later[0].milliseconds, 1200);
-} @test
+} @Test
 
 queue_repeat_shuffle_and_removal :: () {
     q: Queue;
@@ -58,14 +58,14 @@ queue_repeat_shuffle_and_removal :: () {
         expect(q.cursor != previous);
         previous = q.cursor;
     }
-} @test
+} @Test
 
 mix_math_saturates_and_interpolates :: () {
     expect_equal(mixed_sample(0, 16000, 0.5, 0.5), 4000);
     expect_equal(mixed_sample(32000, 32000, 0.25, 2), 32767);
     expect_equal(mixed_sample(-32000, -32000, 0, 2), -32768);
     expect_equal(mixed_sample(-100, 100, 0.25, 1), -50);
-} @test
+} @Test
 
 generated_decoder_resampling_chunking_and_seek :: (t: *Test) {
     path := tprint("%/sweep.wav", temp_dir(t));
@@ -123,7 +123,7 @@ generated_decoder_resampling_chunking_and_seek :: (t: *Test) {
 
     seek_mixer(*m, 999);
     expect_equal(mix(*m, sample), 0);
-} @test
+} @Test
 
 library_recurses_sorts_and_reports_bad_audio :: (t: *Test) {
     root := temp_dir(t);
@@ -140,7 +140,7 @@ library_recurses_sorts_and_reports_bad_audio :: (t: *Test) {
     expect_equal(library.errors.count, 1);
     expect_equal(library.tracks[0].title, "a.wav");
     expect_equal(library.tracks[1].title, "z.wav");
-} @test
+} @Test
 
 wav_info_tags_reach_the_library_and_its_order :: (t: *Test) {
     root := temp_dir(t);
@@ -167,7 +167,7 @@ wav_info_tags_reach_the_library_and_its_order :: (t: *Test) {
     expect_equal(track_summary(library.tracks[0]), "Ann - First - 1999 - Folk - track 3");
     expect_equal(track_summary(library.tracks[1]), "Zed - Second");
     expect_equal(track_summary(library.tracks[2]), "");
-} @test
+} @Test
 
 waveform_runs_on_a_separate_decoder :: (t: *Test) {
     path := tprint("%/sweep.wav", temp_dir(t));
@@ -189,7 +189,7 @@ waveform_runs_on_a_separate_decoder :: (t: *Test) {
         expect(it > 0.3);
         expect(it < 0.4);
     }
-} @test
+} @Test
 
 stereo_mix_keeps_the_channels_separate :: () {
     r := Audio.Reader.{ channels = 2, rate = 8000, frames = 2 };
@@ -202,7 +202,7 @@ stereo_mix_keeps_the_channels_separate :: () {
     expect_equal(output[1], -1000);
     expect_equal(output[2], 1500);
     expect_equal(output[3], -2000);
-} @test
+} @Test
 
 shuffle_visits_each_entry_once_then_stops :: () {
     q: Queue;
@@ -226,7 +226,7 @@ shuffle_visits_each_entry_once_then_stops :: () {
     q.repeat = .ALL;
     require(advance(*q, true));
     expect(current_track(*q) != last);
-} @test
+} @Test
 
 lrc_byte_order_mark_keeps_the_first_line :: () {
     lyrics := parse_lyrics("\xEF\xBB\xBF[00:01]first\n[00:02]second\n");
@@ -235,7 +235,7 @@ lrc_byte_order_mark_keeps_the_first_line :: () {
     require(lyrics.count == 2);
     expect_equal(lyrics[0].text, "first");
     expect_equal(lyrics[0].milliseconds, 1000);
-} @test
+} @Test
 
 freed_lyrics_are_empty :: () {
     lyrics := parse_lyrics("[00:01.00]one\n");
@@ -244,4 +244,4 @@ freed_lyrics_are_empty :: () {
     free_lyrics(*lyrics);
     expect_equal(lyrics.count, 0);
     free_lyrics(*lyrics);
-} @test
+} @Test

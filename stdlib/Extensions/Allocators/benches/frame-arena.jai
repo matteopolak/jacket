@@ -11,7 +11,7 @@ default_allocator_frame :: (b: *Bench) {
         for 0..99 free(blocks[it]);
         black_box(blocks[0]);
     }
-} @bench
+} @Bench
 
 frame_arena_frame :: (b: *Bench) {
     arena: Frame_Arena;
@@ -25,7 +25,7 @@ frame_arena_frame :: (b: *Bench) {
         reset(*arena);
         black_box(last);
     }
-} @bench
+} @Bench
 
 double_frame_arena_frame :: (b: *Bench) {
     frames: Double_Frame_Arena;
@@ -39,7 +39,7 @@ double_frame_arena_frame :: (b: *Bench) {
         next_frame(*frames);
         black_box(last);
     }
-} @bench
+} @Bench
 
 #scope_file
 

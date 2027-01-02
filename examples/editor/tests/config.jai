@@ -40,7 +40,7 @@ a_settings_file_that_does_not_parse_is_shown_and_left_alone :: (t: *Test) {
     free(*ui);
     close_editor(*ed);
     expect_equal(file_text(path), BROKEN_SETTINGS);
-} @test
+} @Test
 
 a_settings_file_that_loads_shows_no_warning :: (t: *Test) {
     root := temp_dir(t);
@@ -57,7 +57,7 @@ a_settings_file_that_loads_shows_no_warning :: (t: *Test) {
     expect_equal(ed.config_problem, "");
     mounted(*ui, *ed, root);
     expect(find_label(*ui, "Settings not saved") == null);
-} @test
+} @Test
 
 saving_leaves_a_file_that_cannot_be_loaded :: (t: *Test) {
     root := temp_dir(t);
@@ -85,7 +85,7 @@ saving_leaves_a_file_that_cannot_be_loaded :: (t: *Test) {
 
     expect_equal(still, "");
     expect_equal(loaded.tab_width, 8);
-} @test
+} @Test
 
 saving_keeps_a_link_to_the_settings :: (t: *Test) {
     root := temp_dir(t);
@@ -108,4 +108,4 @@ saving_keeps_a_link_to_the_settings :: (t: *Test) {
     defer free_json(*loaded);
 
     expect_equal(loaded.tab_width, 8);
-} @test
+} @Test

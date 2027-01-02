@@ -91,7 +91,7 @@
         defer free(*short_ui);
         mount_editor(*short_ui, *short, "one\ntwo\n");
         expect_equal(thumb_of(*short_ui, find_role(*short_ui, .TEXT_EDITOR), true).h, 0.0);
-    } @test
+    } @Test
 
     the_thumb_fades_after_a_pause_and_returns_under_the_pointer :: () {
         bars: Bars;
@@ -133,7 +133,7 @@
         }
 
         expect_equal(thumb_of(*ui, node, true).h, 0.0);
-    } @test
+    } @Test
 
     dragging_the_thumb_scrolls_and_the_track_pages :: () {
         bars: Bars;
@@ -191,7 +191,7 @@
         send_mouse_up(*ui);
         frame(*ui);
         expect(bars.edit.scroll_y <= content - node.rect.h + 0.01, "it stops at the end of the text");
-    } @test
+    } @Test
 
     a_long_line_gets_a_horizontal_thumb :: () {
         bars: Bars;
@@ -219,7 +219,7 @@
         frame(*ui);
         expect(bars.edit.scroll_x > 0 && bars.edit.scroll_x < 100000, "horizontal scrolling stops at the longest line");
         expect(thumb_of(*ui, node, false).x > horizontal.x);
-    } @test
+    } @Test
 
     diagnostics_leave_a_tick_on_the_bar_after_it_fades :: () {
         bars: Bars;
@@ -256,7 +256,7 @@
         }
 
         expect_equal(ticks, 1);
-    } @test
+    } @Test
 
     scroll_containers_and_lists_share_the_interactive_bar :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -318,5 +318,5 @@
         send_mouse_up(*ui);
         frame(*ui);
         expect(abs(list.scroll_y - (list.content.y - list.rect.h)) < 0.5, "the thumb drags to the end");
-    } @test
+    } @Test
 }

@@ -36,14 +36,14 @@ expect_units :: (got: [..] u16, want: ..u16, loc := #caller_location) {
 // Every length of character converts, a supplementary one to a surrogate pair.
 whole_characters_convert :: () {
     expect_units(convert("a\xc3\xa9\xe2\x94\x80\xf0\x9f\x98\x80"), 0x61, 0xe9, 0x2500, 0xd83d, 0xde00);
-} @test
+} @Test
 
 // A character cut between two writes comes out whole when its last byte arrives.
 a_character_split_across_writes_is_held_back :: () {
     expect_units(convert("\xe2", "\x94\x80"), 0x2500);
     expect_units(convert("\xe2\x94", "\x80x"), 0x2500, 0x78);
     expect_units(convert("\xf0", "\x9f", "\x98", "\x80"), 0xd83d, 0xde00);
-} @test
+} @Test
 
 // The held-back bytes give nothing until the character is complete.
 held_back_bytes_give_no_units :: () {
@@ -55,7 +55,7 @@ held_back_bytes_give_no_units :: () {
 
     expect_equal(consumed, 2);
     expect_equal(units, 0);
-} @test
+} @Test
 
 // Each maximal invalid part is one U+FFFD; the byte that ends it is read again.
 invalid_bytes_become_replacement_characters :: () {
@@ -66,13 +66,13 @@ invalid_bytes_become_replacement_characters :: () {
     expect_units(convert("\xf4\x90\x80\x80"), 0xfffd, 0xfffd, 0xfffd, 0xfffd);
     expect_units(convert("\xf5"), 0xfffd);
     expect_units(convert("\xe2\xe2\x94\x80"), 0xfffd, 0x2500);
-} @test
+} @Test
 
 // A held-back sequence that the next write does not continue is one U+FFFD.
 a_broken_held_back_sequence_becomes_one_replacement :: () {
     expect_units(convert("\xe2\x94", "A"), 0xfffd, 0x41);
     expect_units(convert("\xf0\x9f", "\xf0\x9f\x98\x80"), 0xfffd, 0xd83d, 0xde00);
-} @test
+} @Test
 
 // With little room the call stops at a character boundary; the rest converts on the next call.
 a_full_buffer_stops_between_characters :: () {
@@ -92,5 +92,5 @@ a_full_buffer_stops_between_characters :: () {
     expect_equal(wide[0], 0xd83d);
     expect_equal(wide[1], 0xde00);
     expect_equal(wide[2], 0x63);
-} @test
+} @Test
 // Ours: console platform glue

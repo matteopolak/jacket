@@ -34,7 +34,7 @@ zoned_dst :: () {
     change, found, ce := ZT.next(*cursor);
 
     assert(found && ce.kind == .NONE && change.after.seconds == -14400);
-} @test
+} @Test
 
 zoned_iso :: () {
     z, e := ZT.parse(ZT.Zoned_Date_Time, "2024-03-10T03:30:00-04:00[-04:00]");
@@ -57,7 +57,7 @@ zoned_iso :: () {
     bare, be := ZT.parse(ZT.Zoned_Date_Time, "2024-03-10T03:30:00[+05:30]");
 
     assert(be.kind == .NONE && bare.offset.seconds == 19800);
-} @test
+} @Test
 
 ZEnv :: #import "Extensions/System";
 
@@ -88,7 +88,7 @@ zoned_historical_days :: () {
             assert(reject.kind == .GAP);
         }
     }
-} @test
+} @Test
 
 // RFC 9557: `Z` says the instant in UTC is known and the local offset is not, so a zone annotation
 // beside it names the zone the instant is read in. A numeric offset still has to agree.
@@ -101,4 +101,4 @@ zulu_with_a_zone_annotation :: () {
     _, numeric := ZT.parse(ZT.Zoned_Date_Time, "2024-07-01T12:00:00+00:00[+05:30]");
 
     assert(numeric.kind == .OFFSET_CONFLICT);
-} @test
+} @Test

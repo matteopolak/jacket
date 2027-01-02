@@ -29,5 +29,5 @@
         for ui.draw.cmds if it.kind == .RECT && it.color == rgb(231, 17, 44) found = true;
 
         expect(found);
-    } @test
+    } @Test
 }

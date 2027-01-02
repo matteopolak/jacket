@@ -40,7 +40,7 @@ pcm_seek_crosses_cache_boundary :: (t: *Test) {
     expect_equal(r.position, 0);
     expect_equal(Audio.read(*r, output), 12);
     expect_equal(output[0], 0);
-} @test
+} @Test
 
 ima_block_and_exact_seek :: (t: *Test) {
     path := tprint("%/ima.wav", temp_dir(t));
@@ -58,7 +58,7 @@ ima_block_and_exact_seek :: (t: *Test) {
     require(Audio.seek(*r, 5));
     expect_equal(Audio.read(*r, output), 4);
     for output expect_equal(it, 1000);
-} @test
+} @Test
 
 bad_and_truncated_files_are_rejected :: (t: *Test) {
     path := tprint("%/bad.wav", temp_dir(t));
@@ -70,7 +70,7 @@ bad_and_truncated_files_are_rejected :: (t: *Test) {
     Audio.close(*r);
     Audio.close(*r);
     expect(!Audio.open(*r, tprint("%/missing.ogg", temp_dir(t))));
-} @test
+} @Test
 
 wasm_rejects_vorbis_without_a_native_decoder :: () {
     r: Audio.Reader;
@@ -79,7 +79,7 @@ wasm_rejects_vorbis_without_a_native_decoder :: () {
     expect(!Audio.open(*r, fixture));
     expect(!r.vorbis && !r.opened);
     Audio.close(*r);
-} @test @only(.WASM)
+} @Test @Only(.WASM)
 
 vorbis_file_seek_preserves_stereo :: () {
     r: Audio.Reader;
@@ -105,7 +105,7 @@ vorbis_file_seek_preserves_stereo :: () {
     }
 
     expect(energy > 0);
-} @test @skip_on(.WASM)
+} @Test @SkipOn(.WASM)
 
 vorbis_opens_a_name_outside_ascii_past_260_characters :: (t: *Test) {
     folder := temp_dir(t);
@@ -129,7 +129,7 @@ vorbis_opens_a_name_outside_ascii_past_260_characters :: (t: *Test) {
     output: [512] s16;
 
     expect_equal(Audio.read(*r, output), 256);
-} @test @skip_on(.WASM)
+} @Test @SkipOn(.WASM)
 
 integer_pcm_widths_preserve_stereo :: (t: *Test) {
     for width: s64.[1, 2, 3, 4] {
@@ -176,7 +176,7 @@ integer_pcm_widths_preserve_stereo :: (t: *Test) {
         expect_equal(output[2], -32768);
         expect_equal(output[3], -16384);
     }
-} @test
+} @Test
 
 ima_rejects_an_invalid_step_index :: (t: *Test) {
     path := tprint("%/bad-ima.wav", temp_dir(t));
@@ -190,7 +190,7 @@ ima_rejects_an_invalid_step_index :: (t: *Test) {
     output: [4] s16;
 
     expect_equal(Audio.read(*r, output), -1);
-} @test
+} @Test
 
 written_wav_reads_back :: (t: *Test) {
     path := tprint("%/out.wav", temp_dir(t));
@@ -210,7 +210,7 @@ written_wav_reads_back :: (t: *Test) {
         expect_equal(Audio.read(*r, output), samples.count / channels);
         for output expect_equal(it, samples[it_index]);
     }
-} @test
+} @Test
 
 write_wav_refuses_what_could_not_be_read :: (t: *Test) {
     path := tprint("%/no.wav", temp_dir(t));
@@ -220,7 +220,7 @@ write_wav_refuses_what_could_not_be_read :: (t: *Test) {
     expect(!Audio.write_wav(path, samples, 0));
     expect(!Audio.write_wav(path, samples, 22050, 3));
     expect(!file_exists(path));
-} @test
+} @Test
 
 // What `write_wav` writes, `open` reads, samples or none.
 a_wav_with_no_samples_opens :: (t: *Test) {
@@ -239,4 +239,4 @@ a_wav_with_no_samples_opens :: (t: *Test) {
     samples: [8] s16;
 
     expect_equal(Audio.read(*reader, samples), 0);
-} @test
+} @Test

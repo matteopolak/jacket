@@ -47,7 +47,7 @@ table_int_insert :: (b: *Bench) {
         black_box(table.count);
         deinit(*table);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 table_int_lookup :: (b: *Bench) {
     if !int_table.count fill_int_table(*int_table);
@@ -68,7 +68,7 @@ table_int_lookup :: (b: *Bench) {
         black_box(hits);
         black_box(sum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 table_string_insert :: (b: *Bench) {
     if !string_keys.count make_string_keys();
@@ -83,7 +83,7 @@ table_string_insert :: (b: *Bench) {
         black_box(table.count);
         deinit(*table);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // Four rounds of lookups that hit, each followed by the same keys with the first byte changed
 // to one no key uses (misses).
@@ -119,7 +119,7 @@ table_string_lookup :: (b: *Bench) {
         black_box(hits);
         black_box(sum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // Inserts every key, removes every second one, then looks the keys up again.
 table_string_remove :: (b: *Bench) {
@@ -139,4 +139,4 @@ table_string_remove :: (b: *Bench) {
         black_box(removed);
         deinit(*table);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)

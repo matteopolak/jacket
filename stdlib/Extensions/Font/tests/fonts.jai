@@ -40,7 +40,7 @@
 
         expect(!ok);
         expect(context.temporary_storage.high_water_mark < 1_000_000);
-    } @test
+    } @Test
 
     a_weight_names_the_heavier_face_of_a_role :: () {
         expect(weighted(.SANS, .REGULAR) == Font_Id.SANS);
@@ -56,7 +56,7 @@
         heavy := text_width(*text, "Heading", .{ font = .SANS_SEMIBOLD, size = 16 });
 
         expect_equal(heavy, regular);
-    } @test
+    } @Test
 
     #if OS == .MACOS {
         system_fonts_load_a_heavier_face :: () {
@@ -73,7 +73,7 @@
 
             expect(heavy > regular);
             expect_equal(code, heavy_code); // a monospace face keeps its advance
-        } @test
+        } @Test
     }
 
     loading_a_file_twice_gives_one_handle :: (t: *Test) {
@@ -110,7 +110,7 @@
         expect(!no_face);
         expect(!no_file);
         expect_equal(text.fonts.count, count);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     // A font already loaded from a path is found again without reading the file: here the file is gone.
     loading_a_path_again_does_not_read_the_file :: (t: *Test) {
@@ -141,7 +141,7 @@
 
         expect(again);
         expect(second == first);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_loaded_font_is_named_by_its_handle_and_can_be_a_default :: (t: *Test) {
         text: Text_System;
@@ -160,7 +160,7 @@
 
         set_default_font(*text, .SANS, font);
         expect_equal(text_width(*text, "im", .{ size = 20 }), text_width(*text, "im", style));
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     font_info_reads_the_names_weight_and_permission :: (t: *Test) {
         path := test_font_path();
@@ -208,7 +208,7 @@
 
         expect(!missing);
         expect(!garbage);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     every_fs_type_value_has_one_decision :: (t: *Test) {
         Case :: struct {
@@ -248,7 +248,7 @@
 
         expect(!allowed);
         expect(why.count > 0);
-    } @test
+    } @Test
 
     a_scan_lists_families_with_their_faces :: (t: *Test) {
         path := test_font_path();
@@ -320,7 +320,7 @@
 
         expect_equal(empty.families.count, 0);
         expect(system_font_folders().count > 0);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     add_test_face :: (family: *Font_Family, weight: int, italic: bool) {
         array_add(*family.faces, .{ file = copy_string("a.ttf"), family = copy_string(family.name), style = copy_string("x"), weight = weight, italic = italic });
@@ -375,7 +375,7 @@
         _, missing := pick_face(catalog, "Nothing");
 
         expect(!missing);
-    } @test
+    } @Test
 
     // Where in the atlas a glyph's texels are.
     sdf_texel :: (pixels: [] u8, width: int, glyph: Sdf_Glyph, fx: float, fy: float) -> int {
@@ -445,7 +445,7 @@
 
         expect(!space.visible);
         expect(space.advance > 0);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     // Twenty points at one scale and ten at twice it are the same pixels, but not the same points.
     metrics_follow_the_scale :: (t: *Test) {
@@ -464,7 +464,7 @@
         half := font_metrics(*text, font, 10);
 
         expect_equal(half.line_height, whole.line_height / 2);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_missing_glyph_draws_notdef :: (t: *Test) {
         text: Text_System;
@@ -494,7 +494,7 @@
         // Fallbacks are searched first; adding the font as its own fallback changes nothing.
         add_fallback(*text, font);
         expect_equal(get_sdf_glyph(*text, 0x10FFFE, font).width, first.width);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_font_with_no_glyphs_gives_empty_sdf_glyphs :: (t: *Test) {
         text: Text_System;
@@ -505,7 +505,7 @@
 
         expect(!glyph.visible);
         expect_equal(glyph.advance, 0.6);
-    } @test
+    } @Test
 
     a_font_id_from_another_text_system_stops :: (t: *Test) {
         text: Text_System;
@@ -515,7 +515,7 @@
         glyph := get_sdf_glyph(*text, #char "A", cast(Font_Id) 9);
 
         expect(!glyph.visible);
-    } @test @should_fail(names no font)
+    } @Test @ShouldFail(names no font)
 }
 
 #if OS != .WASM {
@@ -571,7 +571,7 @@
                 compared += 1;
             }
         }
-    } @test
+    } @Test
 
     MAX_COMPARED_FACES :: 200;
 

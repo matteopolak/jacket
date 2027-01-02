@@ -84,7 +84,7 @@ note_problems :: () {
     twice := Reflect.read_note(.["Slider(0,1)", "slider(0,2)"], Slider,, temp);
 
     assert(twice.problems.count == 1 && twice.problems[0].message == "the note is given twice");
-} @test
+} @Test
 
 // A note one letter from the one read is named, for the caller to warn about.
 note_misspelled :: () {
@@ -93,7 +93,7 @@ note_misspelled :: () {
 
     fine := Reflect.read_note(.["Allocator"], Slider,, temp);
     assert(!fine.similar);
-} @test
+} @Test
 
 #scope_file
 
@@ -116,4 +116,4 @@ note_struct_problems :: () {
     single := Reflect.read_note(.["Tag(\"a\")"], Tag,, temp);
 
     assert(single.problems[0].message == readings[0].problems[0].message);
-} @test
+} @Test

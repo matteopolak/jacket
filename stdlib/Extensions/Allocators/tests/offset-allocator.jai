@@ -27,7 +27,7 @@ allocates_the_whole_range :: () {
     expect_equal(stats.free_blocks, 1);
     expect_equal(stats.largest_free, 1000);
     expect_equal(stats.high_water, 1000);
-} @test
+} @Test
 
 rejects_unusable_requests :: () {
     heap: Offset_Allocator;
@@ -48,7 +48,7 @@ rejects_unusable_requests :: () {
     expect(!init(*nothing, -1));
     expect(!init(*nothing, 1 << 61));
     expect(!init(*nothing, 100, 0));
-} @test
+} @Test
 
 succeeds :: (heap: *Offset_Allocator, size: s64, alignment := 1) -> bool {
     _, ok := allocate(heap, size, alignment);
@@ -89,7 +89,7 @@ offsets_are_aligned :: () {
 
     expect(check(*heap));
     expect_equal(statistics(*heap).free_blocks, 1);
-} @test
+} @Test
 
 alignment_index :: (values: [] s64, value: s64) -> s64 {
     for values if it == value return it_index;
@@ -115,7 +115,7 @@ alignment_padding_becomes_free_space :: () {
     expect(gap_ok);
     expect_equal(gap.offset, 10);
     expect(check(*heap));
-} @test
+} @Test
 
 free_merges_neighbours_in_any_order :: () {
     heap: Offset_Allocator;
@@ -140,7 +140,7 @@ free_merges_neighbours_in_any_order :: () {
     whole, ok := allocate(*heap, 900);
 
     expect(ok && whole.offset == 0, "the range is whole again");
-} @test
+} @Test
 
 stale_and_foreign_ranges_are_rejected :: () {
     heap: Offset_Allocator;
@@ -169,7 +169,7 @@ stale_and_foreign_ranges_are_rejected :: () {
     failed, ok := allocate(*heap, 5000);
 
     expect(!ok && !free(*heap, failed), "the range of a failed allocation");
-} @test
+} @Test
 
 a_full_table_of_blocks_fails_cleanly :: () {
     table: [4] Offset_Block;
@@ -191,7 +191,7 @@ a_full_table_of_blocks_fails_cleanly :: () {
     expect(ok, "freeing makes room in the table");
     expect(free(*heap, a) && free(*heap, c));
     expect(check(*heap));
-} @test
+} @Test
 
 reset_frees_everything_and_keeps_old_ranges_stale :: () {
     heap: Offset_Allocator;
@@ -225,7 +225,7 @@ reset_frees_everything_and_keeps_old_ranges_stale :: () {
     }
 
     expect_equal(statistics(*heap).allocations, 5);
-} @test
+} @Test
 
 never_touches_the_managed_range :: () {
     // The range is described by numbers only: the allocator works for sizes no memory could back.
@@ -242,7 +242,7 @@ never_touches_the_managed_range :: () {
     expect(free(*heap, a) && free(*heap, b));
     expect(check(*heap));
     expect_equal(statistics(*heap).largest_free, 1 << 40);
-} @test
+} @Test
 
 small_sizes_have_exact_classes :: () {
     heap: Offset_Allocator;
@@ -265,7 +265,7 @@ small_sizes_have_exact_classes :: () {
 
     expect(check(*heap));
     expect(succeeds(*heap, 64));
-} @test
+} @Test
 
 init_in_memory_limits :: () {
     table: [8] Offset_Block;
@@ -278,4 +278,4 @@ init_in_memory_limits :: () {
     expect(init_in_memory(*heap, 100, table.data, size_of(Offset_Block)), "one block is enough for an unsplit range");
     expect(succeeds(*heap, 100));
     expect(!succeeds(*heap, 1));
-} @test
+} @Test

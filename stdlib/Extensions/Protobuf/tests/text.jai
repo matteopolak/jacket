@@ -158,7 +158,7 @@ text_scalars :: () {
     rejects(Api.demo.All, "flag: yes", .BAD_VALUE);
     rejects(Api.demo.All, "nothing: 1", .UNKNOWN_FIELD);
     rejects(Api.demo.All, "i32: 1 }", .BAD_TEXT);
-} @test
+} @Test
 
 text_floats :: () {
     round_trip(Api.demo.All, "f: 3.5 d: -0.25", "f: 3.5 d: -0.25", one_line);
@@ -207,7 +207,7 @@ text_floats :: () {
     rejects(Api.demo.All, "f: .", .BAD_VALUE);
     rejects(Api.demo.All, "f: nope", .BAD_VALUE);
     rejects(Api.demo.All, "f: 'x'", .BAD_TEXT);
-} @test
+} @Test
 
 text_strings :: () {
     // Adjacent literals join, in either quote.
@@ -235,7 +235,7 @@ text_strings :: () {
     rejects(Api.demo.All, "text_value: '\\q'", .BAD_TEXT);
     rejects(Api.demo.All, "text_value: '\\x'", .BAD_VALUE);
     rejects(Api.demo.All, "text_value: '\\u12'", .BAD_VALUE);
-} @test
+} @Test
 
 text_fields :: () {
     // Separators.
@@ -292,7 +292,7 @@ text_fields :: () {
     // Field names are the .proto names, case sensitive.
     rejects(Api.demo.All, "textValue: 'x'", .UNKNOWN_FIELD);
     rejects(Api.demo.All, "I32: 1", .UNKNOWN_FIELD);
-} @test
+} @Test
 
 text_maps :: () {
     round_trip(Api.demo.All, "by_name { key: 'a' value: 1 }", "by_name { key: \"a\" value: 1 }", one_line);
@@ -308,7 +308,7 @@ text_maps :: () {
     rejects(Api.demo.All, "by_name { name: 'a' }", .UNKNOWN_FIELD);
     rejects(Api.demo.All, "by_name { key: 'a' value: x }", .BAD_TEXT, "by_name.value");
     rejects(Api.demo.All, "by_name: 1", .BAD_TEXT);
-} @test
+} @Test
 
 text_unknown :: () {
     // A reserved name is skipped whatever its value looks like.
@@ -325,14 +325,14 @@ text_unknown :: () {
     rejects(Api.demo.All, "new: 1", .UNKNOWN_FIELD);
     rejects(Api.demo.All, "[new.ext]: 1", .UNKNOWN_FIELD);
     round_trip(Api.demo.All, "new: 1 i32: 5 [new.ext] { x: 1 } inner { zzz: [1, 2] a: 3 }", "i32: 5 inner { a: 3 }", .{ single_line = true, ignore_unknown_fields = true });
-} @test
+} @Test
 
 text_unknown_number :: () {
     // Unknown fields print by number but the text format has no way to read them back.
     _, error := Proto.from_text(Api.demo.All, "5: 1");
     expect(error.kind == .UNKNOWN_FIELD, tprint("got % (%)", error.kind, error.message));
     expect(contains(error.message, "field number"), tprint("unclear message: %", error.message));
-} @test
+} @Test
 
 text_depth :: () {
     deep := "v: 1";
@@ -347,7 +347,7 @@ text_depth :: () {
     expect(error.kind == .NONE);
     round_trip(Api.demo.Tree, "child { v: 1 }", "child { v: 1 }", .{ max_depth = 1, single_line = true });
     rejects(Api.demo.Tree, "child { child { v: 1 } }", .TOO_DEEP, options = .{ max_depth = 1 });
-} @test
+} @Test
 
 text_any :: () {
     options := Proto.Text_Options.{ registry = Api.proto_text_registry, single_line = true };
@@ -385,7 +385,7 @@ text_any :: () {
     rejects(Api.demo.Holder, "any { [t/demo.Inner { a: 2 } }", .BAD_TEXT, options = options);
     rejects(Api.demo.Holder, "any { [t/demo.Inner] 5 }", .BAD_TEXT, options = options);
     rejects(Api.demo.Holder, "[t/demo.Inner] { a: 2 }", .UNKNOWN_FIELD, options = options);
-} @test
+} @Test
 
 text_proto2 :: () {
     Base :: Old.old.Base;
@@ -430,7 +430,7 @@ text_proto2 :: () {
     rejects(Base, "need: 1 [d/old.ext_int]: 1", .UNKNOWN_FIELD);
     rejects(Base, "need: 1 [1old]: 1", .BAD_TEXT);
     rejects(Base, "need: 1 []: 1", .BAD_TEXT);
-} @test
+} @Test
 
 text_unknown_fields :: () {
     // Unknown fields are dropped unless asked for, then printed by number.
@@ -463,13 +463,13 @@ text_unknown_fields :: () {
     expect_equal(dropped, "v: 5");
     expect_equal(line, "v: 5 1001: 123 1002: \"hello\" 1003 { 1: 111 } 1004 { 1: 65 } 1005: 0x00000001 1006: 0x0000000000000002 1003: \"\"");
     expect_equal(lines, "v: 5\n1001: 123\n1002: \"hello\"\n1003 {\n  1: 111\n}\n1004 {\n  1: 65\n}\n1005: 0x00000001\n1006: 0x0000000000000002\n1003: \"\"\n");
-} @test
+} @Test
 
 // Two fields share a message type; only the one named like the type prints under it.
 text_shared_type :: () {
     Holder :: Ed.ed.Holder;
     round_trip(Holder, "groupliketype { x: 1 } delimited_field { x: 2 }", "groupliketype { x: 1 } delimited_field { x: 2 }", one_line);
-} @test
+} @Test
 
 // `levels` Anys, each holding the next one's bytes.
 nested_text_anys :: (levels: int) -> Api.google.protobuf.Any_ {
@@ -503,7 +503,7 @@ text_any_nesting_is_limited :: () {
     defer Proto.free_protobuf(*back);
     expect(error.kind == .NONE, error.message);
     expect(Proto.equal(deep, back));
-} @test
+} @Test
 
 // A map entry that fails after its value was read frees what the value holds, here a map of its
 // own. The leak check of the test is what fails.
@@ -513,4 +513,4 @@ text_failed_map_entry_frees_its_value :: () {
     for rest: string.["bogus: 1 }", "key: 'again' }", "value {} }", "5 }", ""] {
         rejects_any(Api.demo.Labels, tprint("% %", entry, rest));
     }
-} @test
+} @Test

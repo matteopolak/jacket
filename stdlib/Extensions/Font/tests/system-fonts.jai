@@ -21,5 +21,5 @@
 
         style.font = .MONO;
         expect_equal(glyph_advance(*text, #char "i", style), glyph_advance(*text, #char "m", style));
-    } @test
+    } @Test
 }

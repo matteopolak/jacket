@@ -23,5 +23,5 @@
         frame(*ui);
         expect_equal(list.scroll_y, 60.0);
         expect(find_label(*ui, "row 4") != null);
-    } @test
+    } @Test
 }

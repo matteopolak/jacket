@@ -40,13 +40,13 @@
 
         // "row 1000" is eight glyphs.
         expect(per_row <= 8, tprint("% glyph lookups a row", per_row));
-    } @test
+    } @Test
 
     rows_with_the_same_text_share_one_shaped_run :: () {
         lookups := lookups_for(Labels.{ count = 1000, same = "Open file" });
 
         expect(lookups <= 2 * 9, tprint("% glyph lookups for a thousand equal rows", lookups));
-    } @test
+    } @Test
 
     text_seen_before_is_not_looked_up_again :: () {
         labels := Labels.{ count = 2 };
@@ -69,7 +69,7 @@
         frame(*ui);
 
         expect_equal(ui.text.glyph_lookups, before);
-    } @test
+    } @Test
 
     a_new_scale_shapes_text_again :: () {
         labels := Labels.{ count = 1 };
@@ -86,7 +86,7 @@
 
         expect(ui.text.glyph_lookups > before);
         expect(width > 0);
-    } @test
+    } @Test
 
     the_cache_is_bounded :: () {
         ui := headless();
@@ -95,5 +95,5 @@
         for 0..40000 shaped_width(*ui.text, tprint("text number %", it), .{});
 
         expect(ui.text.runs.count <= 32768, tprint("% runs kept", ui.text.runs.count));
-    } @test
+    } @Test
 }

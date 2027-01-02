@@ -55,7 +55,7 @@ clip_survives_save_and_reload :: (t: *Test) {
 
     expect(load_scene(reopened, text).ok);
     expect_equal(animator_clip(reopened), "fade");
-} @test
+} @Test
 
 clip_survives_copy_and_paste :: (t: *Test) {
     game, ed, e := clip_scene();
@@ -70,7 +70,7 @@ clip_survives_copy_and_paste :: (t: *Test) {
     clear(*game.world);
     expect(is_valid(deserialize_entity(game, text)));
     expect_equal(animator_clip(game), "fade");
-} @test
+} @Test
 
 clip_survives_undoing_a_delete :: (t: *Test) {
     game, ed, e := clip_scene();
@@ -81,7 +81,7 @@ clip_survives_undoing_a_delete :: (t: *Test) {
     expect(delete_entity(ed, e));
     expect(undo(ed));
     expect_equal(animator_clip(game), "fade");
-} @test
+} @Test
 
 clip_survives_stopping_play :: (t: *Test) {
     game, ed := clip_scene();
@@ -92,7 +92,7 @@ clip_survives_stopping_play :: (t: *Test) {
     editor_play(ed);
     editor_stop(ed);
     expect_equal(animator_clip(game), "fade");
-} @test
+} @Test
 
 // A clip made in the timeline is a file: the scene names it, and another run of the editor reads both.
 clip_saved_from_the_timeline_is_read_again :: (t: *Test) {
@@ -150,7 +150,7 @@ clip_saved_from_the_timeline_is_read_again :: (t: *Test) {
 
     expect_equal(ed.timeline.clip.tracks.count, 1);
     expect_equal(timeline_value(ed, 0, 2), 9.0);
-} @test
+} @Test
 
 // A missing or unreadable clip is reported, and saving the scene again keeps the reference.
 clip_that_cannot_be_read_is_kept :: (t: *Test) {
@@ -176,7 +176,7 @@ clip_that_cannot_be_read_is_kept :: (t: *Test) {
         defer free(saved);
         expect(contains(saved, name));
     }
-} @test
+} @Test
 
 // Scenes saved before clips were assets hold two pool numbers, which name nothing in a new run.
 a_scene_with_a_raw_handle_still_loads :: (t: *Test) {
@@ -194,7 +194,7 @@ a_scene_with_a_raw_handle_still_loads :: (t: *Test) {
     assert(animator != null);
     expect_equal(animator.speed, 2.0);
     expect_equal(animator.clip.generation, cast(u32) 0);
-} @test
+} @Test
 
 // "Copy values" works whatever a component's size.
 editor_copies_the_values_of_a_large_component :: (t: *Test) {
@@ -213,7 +213,7 @@ editor_copies_the_values_of_a_large_component :: (t: *Test) {
     expect(paste_component(ed, b, info));
     expect_equal(get(*game.world, b, Large).amount, 7);
     reset_inspector_state();
-} @test
+} @Test
 
 #scope_file
 

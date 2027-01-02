@@ -11,7 +11,7 @@ uuid_parse :: (b: *Bench) {
         assert(error.kind == .NONE);
         black_box(id);
     }
-} @bench
+} @Bench
 
 uuid_format :: (b: *Bench) {
     value, _ := parse_uuid(TEXT);
@@ -21,7 +21,7 @@ uuid_format :: (b: *Bench) {
         black_box(text);
         free(text);
     }
-} @bench
+} @Bench
 
 uuid_v4 :: (b: *Bench) {
     for b {
@@ -29,7 +29,7 @@ uuid_v4 :: (b: *Bench) {
         assert(error.kind == .NONE);
         black_box(id);
     }
-} @bench
+} @Bench
 
 uuid_v7 :: (b: *Bench) {
     for b {
@@ -37,4 +37,4 @@ uuid_v7 :: (b: *Bench) {
         assert(error.kind == .NONE);
         black_box(id);
     }
-} @bench
+} @Bench

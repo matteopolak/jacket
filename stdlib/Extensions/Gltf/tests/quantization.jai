@@ -39,11 +39,11 @@ quantized_attributes_load_when_the_extension_is_required :: () {
     defer gltf_error_free(*position_error);
 
     expect(position_error.kind == .NONE && positions.count == 9 && positions[3] == 100);
-} @test
+} @Test
 
 quantized_attributes_are_refused_otherwise :: () {
     expect(!loads(NOT_REQUIRED));
     expect(!loads(SHORT_NORMAL));
     expect(!loads(UNNORMALIZED_NORMAL));
     expect(!loads(MISALIGNED_MORPH));
-} @test
+} @Test

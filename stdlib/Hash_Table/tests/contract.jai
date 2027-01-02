@@ -13,7 +13,7 @@ a_new_slot_holds_the_default_value :: () {
         expect(added && slot.count == 7 && slot.link == null && slot.inner.count == 0);
         slot.count = 8;
     }
-} @test
+} @Test
 
 a_table_keeps_the_allocator_it_was_first_given :: () {
     saved := context.allocator;
@@ -33,7 +33,7 @@ a_table_keeps_the_allocator_it_was_first_given :: () {
     expect(table.allocator.data == *original && original.allocated > 1 && later.allocated == 0);
     H.deinit(*table);
     expect(original.freed == original.allocated && later.freed == 0);
-} @test
+} @Test
 
 string_keys_are_compared_by_content :: () {
     key := copy_string("same key");
@@ -47,7 +47,7 @@ string_keys_are_compared_by_content :: () {
     expect(table.count == 1 && pointer.* == 99);
     H.deinit(*table);
     free(key);
-} @test
+} @Test
 
 refill_removed_decides_whether_tombstones_are_reused :: () {
     reuse: H.Table(s64, s64, collision, equal, REFILL_REMOVED = true);
@@ -63,7 +63,7 @@ refill_removed_decides_whether_tombstones_are_reused :: () {
     H.table_add(*retain, 2, 20);
     expect(reuse.slots_filled == 1 && retain.slots_filled == 2);
     expect(reuse.count == 1 && retain.count == 1);
-} @test
+} @Test
 
 module_constants_and_type_shape :: () {
     #assert H.NEVER_OCCUPIED_HASH == 0 && H.REMOVED_HASH == 1 && H.FIRST_VALID_HASH == 2;
@@ -73,26 +73,26 @@ module_constants_and_type_shape :: () {
     #assert !#exists(Plain.add_collisions);
     #assert #exists(Counted.add_collisions);
     expect(type_info(H.Table(s64, s64)).name == "Table");
-} @test
+} @Test
 
 next_power_of_two_rounds_up :: () {
     for n: 1..4096 {
         power := H.next_power_of_two(n);
         expect(power >= n && (power & (power - 1)) == 0 && (power == 1 || power / 2 < n));
     }
-} @test
+} @Test
 
 default_table_behaves_as_documented :: () {
     exercise(H.Table(s64, s64));
-} @test
+} @Test
 
 low_load_factor_table_behaves_as_documented :: () {
     exercise(H.Table(s64, s64, collision, equal, LOAD_FACTOR_PERCENT = 30, REFILL_REMOVED = true));
-} @test
+} @Test
 
 high_load_factor_table_behaves_as_documented :: () {
     exercise(H.Table(s64, s64, collision, equal, LOAD_FACTOR_PERCENT = 90, REFILL_REMOVED = false));
-} @test
+} @Test
 
 init_preallocates_slots :: () {
     preallocated: H.Table(s64, s64);
@@ -100,7 +100,7 @@ init_preallocates_slots :: () {
     H.init(*preallocated, slots_to_allocate = 64);
     expect(preallocated.count == 0 && preallocated.allocated >= 64);
     H.deinit(*preallocated);
-} @test
+} @Test
 
 collision_counters_count_adds_and_finds :: () {
     tracked: Tracked.Table(s64, s64, collision, equal);
@@ -111,7 +111,7 @@ collision_counters_count_adds_and_finds :: () {
     expect(tracked.add_collisions > 0);
     Tracked.table_find_pointer(*tracked, 8);
     expect(tracked.find_collisions > 0);
-} @test
+} @Test
 
 #scope_file
 

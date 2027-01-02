@@ -38,7 +38,7 @@
 
         expect(current_ui() == null);
         expect(context.reactive == null);
-    } @test
+    } @Test
 
     the_theme_can_change_after_the_first_push :: () {
         ui := headless(.{ width = 200, height = 100, theme = .DARK });
@@ -69,7 +69,7 @@
         expect(theme().background == dark.background);
         pop_ui();
         expect(ui.theme_value.background == dark.background);
-    } @test
+    } @Test
 
     releasing_a_ui_block_frees_the_block :: () {
         ui := New(UI_State);
@@ -81,5 +81,5 @@
 
         // The test runner's leak check fails the test if the block itself survives.
         release(ui);
-    } @test
+    } @Test
 }

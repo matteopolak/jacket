@@ -18,7 +18,7 @@ deterministic_trig_matches_libm :: (t: *Test) {
         c := dcos(a);
         assert(abs(datan2(y, c) - a) < 0.00001);
     }
-} @test
+} @Test
 
 simd_culling_matches_scalar :: (t: *Test) {
     rng: Prng;
@@ -41,7 +41,7 @@ simd_culling_matches_scalar :: (t: *Test) {
 
     assert(n == m && n > 0 && n < spheres.count);
     for a assert(it == b[it_index]);
-} @test
+} @Test
 
 transform_roundtrip :: (t: *Test) {
     tr := Transform.{ position = Vec3.{ 1, 2, 3 }, rotation = quat_euler(0.2, 1.1, -0.4), scale = Vec3.{ 2, 2, 2 } };
@@ -52,4 +52,4 @@ transform_roundtrip :: (t: *Test) {
 
     assert(approx_equal(q, r, 0.0001));
     assert(approx_equal(transform_point(inverse(tr), q), p, 0.0001));
-} @test
+} @Test

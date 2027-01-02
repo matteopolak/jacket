@@ -15,7 +15,7 @@
             expect_equal(result.out, "copper");
             expect_equal(result.err, "blue");
         }
-    } @test
+    } @Test
 
     zero_is_success :: (t: *Test) {
         #if OS != .WINDOWS {
@@ -24,7 +24,7 @@
 
             expect(succeeded(result));
         }
-    } @test
+    } @Test
 
     timeout_kills :: (t: *Test) {
         #if OS != .WINDOWS {
@@ -34,7 +34,7 @@
             expect(result.status == .TIMED_OUT);
             expect(!succeeded(result));
         }
-    } @test
+    } @Test
 
     ended_program_is_not_timed_out :: (t: *Test) {
         #if OS != .WINDOWS {
@@ -46,7 +46,7 @@
             expect(succeeded(result));
             expect_equal(result.out, "hi\n");
         }
-    } @test
+    } @Test
 
     signal_is_reported :: (t: *Test) {
         #if OS != .WINDOWS {
@@ -56,7 +56,7 @@
             expect(result.status == .SIGNALED);
             expect(result.signal == 9);
         }
-    } @test
+    } @Test
 
     missing_program_does_not_start :: (t: *Test) {
         result := run("/jacket-no-such-program");
@@ -64,7 +64,7 @@
 
         expect(result.status == .NOT_STARTED);
         expect(result.out.count == 0 && result.err.count == 0);
-    } @test
+    } @Test
 
     working_directory_is_used :: (t: *Test) {
         #if OS != .WINDOWS {
@@ -73,7 +73,7 @@
 
             expect_equal(result.out, "/\n");
         }
-    } @test
+    } @Test
 
     freeing_twice_is_harmless :: (t: *Test) {
         #if OS != .WINDOWS {
@@ -83,10 +83,10 @@
 
             expect(result.out.count == 0);
         }
-    } @test
+    } @Test
 
     host_is_described :: (t: *Test) {
         expect(host_name().count >= 0);
         expect(user_name().count >= 0);
-    } @test
+    } @Test
 }

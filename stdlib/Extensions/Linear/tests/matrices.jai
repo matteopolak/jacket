@@ -129,7 +129,7 @@ highest_float :: ($T: Type) -> T {
 four_by_four :: () {
     four_by_four(Mat4);
     four_by_four(DMat4);
-} @test
+} @Test
 
 decomposing_placements :: ($M: Type) {
     T :: M.T;
@@ -194,7 +194,7 @@ epsilon_of :: ($T: Type) -> T {
 decomposing_placements :: () {
     decomposing_placements(Mat4);
     decomposing_placements(DMat4);
-} @test
+} @Test
 
 three_by_three_and_two_by_two :: () {
     m3 := from_cols(Vec3.{ 1, 2, 3 }, Vec3.{ 4, 5, 6 }, Vec3.{ 7, 8, 10 });
@@ -220,7 +220,7 @@ three_by_three_and_two_by_two :: () {
     inv2, ok = inverse(m2);
     expect(ok && inv2 == from_cols(Vec2.{ -2, 1 }, Vec2.{ 1.5, -0.5 }), tprint("Mat2 inverse %", inv2));
     expect(approx_equal(rotation(Mat2, PI) * Vec2.X, Vec2.NEG_X, MAT_EPS), "Mat2 rotation");
-} @test
+} @Test
 
 matrix_operators :: () {
     m := from_cols(Vec4.{ 1, 2, 3, 4 }, Vec4.{ 5, 6, 7, 8 }, Vec4.{ 9, 10, 11, 12 }, Vec4.{ 13, 14, 15, 16 });
@@ -244,7 +244,7 @@ matrix_operators :: () {
     expect(convert(Mat3, translation(Mat4, Vec3.{ 1, 2, 3 })) == Mat3.IDENTITY, "Mat4 to Mat3");
     expect(convert(Mat4, diagonal(Mat3, Vec3.{ 2, 3, 4 })) == diagonal(Mat4, Vec4.{ 2, 3, 4, 1 }), "Mat3 to Mat4");
     expect(convert(DMat2, m2_values()) == from_cols(DVec2.{ 1, 2 }, DVec2.{ 3, 4 }), "to float64");
-} @test
+} @Test
 
 m2_values :: () -> Mat2 {
     return from_cols(Vec2.{ 1, 2 }, Vec2.{ 3, 4 });

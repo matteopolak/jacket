@@ -215,12 +215,9 @@ pub fn library_procedures(
     out
 }
 
-/// Whether `note` is `@test` or `@bench`, with or without arguments.
+/// Whether `note` is `@Test` or `@Bench`, with or without arguments.
 fn is_test_note(note: &ast::Note) -> bool {
-    matches!(
-        note.text.split('(').next().unwrap_or_default().trim(),
-        "test" | "bench"
-    )
+    crate::test_notes::test_or_bench(&note.text).is_some()
 }
 
 /// The `@test` and `@bench` procedures written beside the code in the files below `dirs` (the
@@ -241,7 +238,7 @@ pub fn test_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec<Pr
             continue;
         };
 
-        if !text.contains("@test") && !text.contains("@bench") {
+        if !crate::test_notes::mentions_test_notes(&text) {
             continue;
         }
 

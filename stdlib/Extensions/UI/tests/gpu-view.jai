@@ -83,7 +83,7 @@
         for cmd: ui.draw.cmds if cmd.kind == .GPU_VIEW expect(cmd.view == cast(WGPUTextureView) 8192);
 
         expect_equal(ui.stats.nodes_measured, before);
-    } @test
+    } @Test
 
     pane_reports_its_size_in_pixels :: () {
         ui := headless(.{ width = 200, height = 100, scale = 2 });
@@ -119,7 +119,7 @@
         expect_equal(probe.resizes, 2);
         expect_equal(probe.width, 150);
         expect_equal(probe.height, 60);
-    } @test
+    } @Test
 
     pane_forwards_pointer_and_keys :: () {
         ui := headless(.{ width = 200, height = 100, scale = 2 });
@@ -201,7 +201,7 @@
         frame(*ui);
         expect_equal(probe.events.count, count + 3);
         expect(probe.events[count + 2].kind == .KEY_UP && probe.events[count + 2].key == .ARROW_UP);
-    } @test
+    } @Test
 
     window_key_releases_are_queued :: () {
         ui := headless();
@@ -219,5 +219,5 @@
 
         expect_equal(queued.count, 1);
         expect(queued[0].kind == .KEY_UP && queued[0].key == .ARROW_UP);
-    } @test
+    } @Test
 }

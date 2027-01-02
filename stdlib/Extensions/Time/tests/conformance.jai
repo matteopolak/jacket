@@ -85,4 +85,4 @@ time_conformance :: () {
 
     assert(cursor == data.count && zones == 598 && cases == 678820 && resolution_cases == 65521);
     print("% zones, % offsets/abbreviations, % gap/fold cases (four modes), no skips\n", zones, cases, resolution_cases);
-} @test @timeout(180)
+} @Test @Timeout(180)

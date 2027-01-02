@@ -12,7 +12,7 @@ code_fences_rules_lists_and_paragraphs_become_blocks :: (t: *Test) {
     expect(blocks[3].kind == .ITEM && blocks[3].text == "one two");
     expect(blocks[4].kind == .ITEM && blocks[4].text == "three");
     expect(blocks[5].muted && blocks[5].text == "expands to");
-} @test
+} @Test
 
 a_longer_fence_holds_shorter_ones_and_escapes_keep_their_character :: (t: *Test) {
     blocks := markdown_blocks("````jai\ns := \"```\";\n````\n\n\\- not a list \\*here\\* \\_x\\_");
@@ -20,7 +20,7 @@ a_longer_fence_holds_shorter_ones_and_escapes_keep_their_character :: (t: *Test)
     require(blocks.count == 2);
     expect(blocks[0].text == "s := \"```\";");
     expect(blocks[1].kind == .PARAGRAPH && blocks[1].text == "- not a list *here* _x_");
-} @test
+} @Test
 
 code_is_drawn_in_the_editors_colours_and_text_wraps_in_the_popup_width :: (t: *Test) {
     ui := headless(.{ width = 600, height = 400, system_fonts = true });
@@ -49,4 +49,4 @@ code_is_drawn_in_the_editors_colours_and_text_wraps_in_the_popup_width :: (t: *T
 
     require(wrapped != null);
     expect(wrapped.rect.w <= 200);
-} @test
+} @Test

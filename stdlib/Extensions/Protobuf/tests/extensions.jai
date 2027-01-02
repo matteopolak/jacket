@@ -163,7 +163,7 @@ scalar_extensions :: () {
 
     Proto.clear(*back, Api.ext.count);
     expect_equal(Proto.unknown_fields(*back).count, before);
-} @test
+} @Test
 
 // Checking a message extension that ends in an empty string frees nothing of the input.
 empty_string_ends_an_extension :: () {
@@ -181,7 +181,7 @@ empty_string_ends_an_extension :: () {
 
     defer Proto.free_protobuf(*text);
     expect(found && text.s.has && text.s.value.count == 0);
-} @test
+} @Test
 
 // Last occurrence wins; other fields and wire types are not disturbed.
 last_value_wins :: () {
@@ -208,7 +208,7 @@ last_value_wins :: () {
     require(e.kind == .NONE);
     defer free(out.data);
     expect_equal(out.count, 7);
-} @test
+} @Test
 
 repeated_extensions :: () {
     m: Base;
@@ -264,7 +264,7 @@ repeated_extensions :: () {
     expect(!Proto.has(*m, Api.ext.nums));
     Proto.clear(*m, Api.ext.plain);
     expect(!Proto.has(*m, Api.ext.plain));
-} @test
+} @Test
 
 message_extensions :: () {
     m: Base;
@@ -318,7 +318,7 @@ message_extensions :: () {
     bytes := Proto.unknown_fields(*other2);
 
     expect(bytes.count == 6 && bytes[0] == 0xdb && bytes[1] == 0x06 && bytes[4] == 0xdc);
-} @test
+} @Test
 
 // A message value that misses a required field is rejected and leaves the extendee alone.
 required_message :: () {
@@ -334,7 +334,7 @@ required_message :: () {
 
     expect(Proto.set(*b, Needs.n, Needs.N.{ a = .{ true, 1 } }).kind == .NONE);
     expect(Proto.has(*b, Needs.n));
-} @test
+} @Test
 
 // Decoded unknown fields live in decode storage; rewriting them must neither leak nor free early.
 rewrite_after_decode :: () {
@@ -368,7 +368,7 @@ rewrite_after_decode :: () {
     // Decoding again on top of the value keeps working.
     require(Proto.merge(*m, bytes).kind == .NONE);
     expect_equal(Proto.get(*m, Api.ext.count), 1);
-} @test
+} @Test
 
 // Hand-built messages free their own unknown bytes, and a message get releases its blocks.
 build_and_free :: () {
@@ -382,7 +382,7 @@ build_and_free :: () {
     Proto.free_protobuf(*value);
     Proto.free_protobuf(*m);
     Proto.free_protobuf(*m);
-} @test
+} @Test
 
 // get tolerates a malformed unknown field instead of reading past it.
 malformed_unknown :: () {
@@ -398,7 +398,7 @@ malformed_unknown :: () {
     expect(!Proto.has(*m, Api.ext.label));
     Proto.clear(*m, Api.ext.count);
     expect_equal(Proto.unknown_fields(*m).count, 3);
-} @test
+} @Test
 
 // A string extension is UTF-8 checked when the schema verifies strings, like a plain field.
 utf8_extensions :: () {
@@ -465,7 +465,7 @@ utf8_extensions :: () {
 
     defer Proto.free_protobuf(*plain);
     expect(e10.kind == .NONE);
-} @test
+} @Test
 
 // JSON prints a set extension as `"[full.name]"` after the regular fields and reads it back.
 json_extensions :: () {
@@ -535,4 +535,4 @@ json_extensions :: () {
 
     defer Proto.free_protobuf(*needs);
     expect(e3.kind == .BAD_VALUE && e3.path == "\"[n]\"", tprint("% at %: %", e3.kind, e3.path, e3.message));
-} @test
+} @Test

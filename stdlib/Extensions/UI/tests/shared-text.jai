@@ -42,7 +42,7 @@
         expect_equal(contents(*app.left), "hello, world");
         expect(text_buffer(*app.left).version > 0);
         expect(text_buffer(*app.right) == *app.left.buffer);
-    } @test
+    } @Test
 
     freeing_a_view_leaves_the_owners_text :: () {
         app: Two_Views;
@@ -57,7 +57,7 @@
         insert_text(*app.left, "still ");
         expect_equal(contents(*app.left), "still kept");
         expect_equal(contents(*app.right), "");
-    } @test
+    } @Test
 
     freeing_the_owner_first_leaves_its_views_empty_and_their_own :: () {
         owner := New(Text_Edit);
@@ -75,7 +75,7 @@
         expect_equal(view.cursor, 0);
         insert_text(*view, "mine");
         expect_equal(contents(*view), "mine");
-    } @test
+    } @Test
 
     // Ours: a painted view also watches its text for line widths, which it drops as it leaves: every other view
     // must still be told.
@@ -102,7 +102,7 @@
         set_contents(*owner, "other text");
         expect_equal(contents(*app.right), "");
         free(*owner);
-    } @test
+    } @Test
 
     every_painted_view_follows_an_owner_that_shares_another_text :: () {
         owner: Text_Edit;
@@ -127,7 +127,7 @@
         expect_equal(contents(*app.left), "second");
         expect_equal(contents(*app.right), "second");
         free(*owner);
-    } @test
+    } @Test
 
     carets_move_through_the_other_views_edits :: () {
         app: Two_Views;
@@ -165,7 +165,7 @@
         expect_equal(app.right.cursor, 6);
         expect_equal(contents(*app.right), ">> two three");
         expect_equal(selected_text(*app.right), "two");
-    } @test
+    } @Test
 
     undo_is_shared_and_puts_each_caret_in_place :: () {
         app: Two_Views;
@@ -187,7 +187,7 @@
 
         expect(redo_edit(*app.right));
         expect_equal(contents(*app.left), "abcd");
-    } @test
+    } @Test
 
     replacing_all_the_text_puts_the_carets_at_the_start :: () {
         app: Two_Views;
@@ -201,7 +201,7 @@
 
         expect_equal(app.right.cursor, 0);
         expect_equal(contents(*app.right), "other");
-    } @test
+    } @Test
 
     typing_in_one_widget_shows_in_the_other_and_scrolling_is_separate :: () {
         app: Two_Views;
@@ -257,7 +257,7 @@
 
         expect_equal(left_line, 0);
         expect_equal(left_column, 0);
-    } @test
+    } @Test
 
     sharing_an_owner_takes_its_views_along :: () {
         first: Text_Edit;
@@ -279,7 +279,7 @@
         insert_text(*second, "the ");
         expect_equal(contents(*first), "the third");
         expect_equal(contents(*third), "the third");
-    } @test
+    } @Test
 
     sharing_an_owner_into_its_own_view_changes_nothing :: () {
         owner: Text_Edit;
@@ -299,7 +299,7 @@
         expect_equal(contents(*owner), "texts");
         expect(undo_edit(*owner));
         expect_equal(contents(*view), "text");
-    } @test
+    } @Test
 
     a_caret_moved_to_another_text_stays_between_characters :: () {
         owner: Text_Edit;
@@ -315,7 +315,7 @@
 
         expect_equal(view.cursor, 1);
         expect_equal(view.anchor, 1);
-    } @test
+    } @Test
 
     // Three edits and every sequence of sharing, editing, undoing and freeing, checked against a model of who shows
     // whose text. One part of `PARTS` of the sequences, so that the tests of the parts run side by side.
@@ -433,17 +433,17 @@
 
     every_order_of_sharing_editing_undoing_and_freeing_1 :: () {
         check_orders(0);
-    } @test
+    } @Test
 
     every_order_of_sharing_editing_undoing_and_freeing_2 :: () {
         check_orders(1);
-    } @test
+    } @Test
 
     every_order_of_sharing_editing_undoing_and_freeing_3 :: () {
         check_orders(2);
-    } @test
+    } @Test
 
     every_order_of_sharing_editing_undoing_and_freeing_4 :: () {
         check_orders(3);
-    } @test
+    } @Test
 }

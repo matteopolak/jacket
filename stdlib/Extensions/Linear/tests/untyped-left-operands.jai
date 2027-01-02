@@ -12,10 +12,10 @@ untyped_literal_beside_a_vector :: () {
     expect(.{ 1, 2, 3 } + v == Vec3.{ 2, 4, 6 }, "literal + vector");
     expect(.{ 4, 6, 8 } - v == Vec3.{ 3, 4, 5 }, "literal - vector");
     expect(.{ 1, 2, 3 } * Vec3.{ 2, 2, 2 } == Vec3.{ 2, 4, 6 }, "literal * typed literal");
-} @test
+} @Test
 
 untyped_literal_beside_a_matrix :: () {
     m := Mat3.IDENTITY;
 
     expect(m * .{ 1, 2, 3 } == Vec3.{ 1, 2, 3 }, "matrix * literal");
-} @test
+} @Test

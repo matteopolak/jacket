@@ -66,7 +66,7 @@ decodes :: (bytes: [] u8, strict: bool, status: Unicode.Unicode_Result, code: u3
     assert_that(got_consumed, is(consumed));
 
     assert_that(got_code, is(code));
-} @test @cases(DECODINGS)
+} @Test @Cases(DECODINGS)
 
 Encoding :: struct {
     code: u32;
@@ -85,7 +85,7 @@ ENCODINGS :: Encoding.[
 
 encodes_surrogates_and_out_of_range_values_as_replacement :: (code: u32, want: string) {
     assert_that(Unicode.character_utf32_to_utf8(code,, temp), is(want));
-} @test @cases(ENCODINGS)
+} @Test @Cases(ENCODINGS)
 
 next_character_replaces_each_byte_of_a_surrogate :: () {
     text := "\xED\xA0\x80A";
@@ -97,5 +97,5 @@ next_character_replaces_each_byte_of_a_surrogate :: () {
     }
 
     assert_that(text, is("A"));
-} @test
+} @Test
 // Cites: [@gorevojd/my-jai-core, string_utils.jai:119], [@stuart-mouse/imjson, module.jai:435]

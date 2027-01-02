@@ -172,7 +172,7 @@ json_scalars :: () {
     rejects(Api.demo.All, "{\"i32\": 1", .BAD_JSON);
     rejects(Api.demo.All, "{} x", .BAD_JSON);
     rejects(Api.demo.All, "[]", .BAD_JSON);
-} @test
+} @Test
 
 json_names :: () {
     // Both the JSON name and the .proto name are accepted; output uses the JSON name.
@@ -185,7 +185,7 @@ json_names :: () {
     rejects(Api.demo.All, "{\"nope\": 1}", .UNKNOWN_FIELD);
     rejects(Api.demo.All, "{\"TextValue\": \"a\"}", .UNKNOWN_FIELD);
     round_trip(Api.demo.All, "{\"nope\": {\"deep\": [1, 2]}, \"i32\": 3}", "{\"i32\":3}", .{ ignore_unknown_fields = true });
-} @test
+} @Test
 
 json_enums :: () {
     round_trip(Api.demo.All, "{\"color\": \"GREEN\", \"colors\": [\"RED\", 2, 7]}", "{\"color\":\"GREEN\",\"colors\":[\"RED\",\"GREEN\",7]}");
@@ -203,7 +203,7 @@ json_enums :: () {
     round_trip(Closed.M, "{\"e\": \"B\", \"es\": [\"A\", 2]}", "{\"e\":\"B\",\"es\":[\"A\",\"B\"]}");
     rejects(Closed.M, "{\"e\": 5}", .BAD_VALUE);
     round_trip(Closed.M, "{\"e\": 5, \"es\": [5, 1], \"x\": 0}", "{\"es\":[\"A\"],\"x\":0}", .{ ignore_unknown_fields = true });
-} @test
+} @Test
 
 json_messages :: () {
     round_trip(Api.demo.All, "{\"inner\": {\"a\": 1, \"tags\": [\"x\", \"y\"]}, \"inners\": [{}, {\"a\": 2}]}", "{\"inner\":{\"a\":1,\"tags\":[\"x\",\"y\"]},\"inners\":[{},{\"a\":2}]}");
@@ -219,7 +219,7 @@ json_messages :: () {
     for 1..200 append(*deep, "[");
 
     rejects(Api.demo.Known, builder_to_string(*deep,, temp), .TOO_DEEP);
-} @test
+} @Test
 
 json_maps :: () {
     round_trip(Api.demo.All, "{\"byName\": {\"a\": 1, \"b\": \"2\"}, \"byId\": {\"-7\": {\"a\": 1}, \"8\": {}}, \"byFlag\": {\"true\": \"RED\"}}", "{\"byName\":{\"a\":1,\"b\":2},\"byId\":{\"-7\":{\"a\":1},\"8\":{}},\"byFlag\":{\"true\":\"RED\"}}");
@@ -230,7 +230,7 @@ json_maps :: () {
     rejects(Api.demo.All, "{\"byFlag\": {\"True\": \"RED\"}}", .BAD_VALUE);
     rejects(Api.demo.All, "{\"byName\": {\"a\": null}}", .BAD_JSON);
     rejects(Api.demo.All, "{\"byName\": [1]}", .BAD_JSON);
-} @test
+} @Test
 
 json_oneofs_and_presence :: () {
     round_trip(Api.demo.All, "{\"word\": \"hi\"}", "{\"word\":\"hi\"}");
@@ -251,7 +251,7 @@ json_oneofs_and_presence :: () {
     expect(error.kind == .NONE);
     expect(begins_with(text, "{\"i32\":0,\"i64\":\"0\",\"u32\":0,\"u64\":\"0\",\"s64\":\"0\",\"f64\":\"0\",\"f\":0,\"d\":0,\"flag\":false,\"textValue\":\"\",\"data\":\"\",\"color\":\"COLOR_UNSPECIFIED\",\"nums\":[],"), text);
     expect(!contains(text, "maybe") && !contains(text, "\"inner\"") && !contains(text, "word"), text);
-} @test
+} @Test
 
 json_pretty_and_merge :: () {
     value: Api.demo.All;
@@ -273,7 +273,7 @@ json_pretty_and_merge :: () {
 
     expect(error.kind == .BAD_JSON && error.path == "u32");
     expect(value.i32 == 9);
-} @test
+} @Test
 
 json_well_known :: () {
     round_trip(Api.demo.Known, "{\"time\": \"1970-01-01T00:00:00Z\", \"span\": \"0s\"}", "{\"time\":\"1970-01-01T00:00:00Z\",\"span\":\"0s\"}");
@@ -316,7 +316,7 @@ json_well_known :: () {
     _, me := Proto.to_json(mask);
 
     expect(me.kind == .BAD_VALUE);
-} @test
+} @Test
 
 json_struct_values :: () {
     round_trip(Api.demo.Known, "{\"data\": {\"a\": [1, \"x\", null, true, {\"b\": {}}], \"c\": null}}", "{\"data\":{\"a\":[1,\"x\",null,true,{\"b\":{}}],\"c\":null}}");
@@ -334,7 +334,7 @@ json_struct_values :: () {
     _, error := Proto.to_json(value);
 
     expect(error.kind == .BAD_VALUE && error.path == "value");
-} @test
+} @Test
 
 json_any :: () {
     options := Proto.Json_Options.{ registry = Api.proto_registry };
@@ -367,7 +367,7 @@ json_any :: () {
     _, bad := Proto.to_json(value, options);
 
     expect(bad.kind == .BAD_VALUE && bad.path == "any");
-} @test
+} @Test
 
 // `levels` Anys, each holding the next one's bytes.
 nested_anys :: (levels: int) -> Api.google.protobuf.Any_ {
@@ -408,7 +408,7 @@ any_nesting_is_limited :: () {
     _, too_deep := Proto.to_json(deep, options);
 
     expect_equal(too_deep.kind, Proto.Protobuf_Error_Kind.TOO_DEEP);
-} @test
+} @Test
 
 json_requires_what_text_and_wire_require :: () {
     all_miss("{}", "", .[], "name");
@@ -423,7 +423,7 @@ json_requires_what_text_and_wire_require :: () {
     all_miss(tprint("%\"parts\":[{\"id\":2},{\"note\":\"x\"}]}", START), tprint("%parts { id: 2 } parts { note: 'x' }", TEXT), u8.[0x0a, 0x01, 0x6e, 0x12, 0x02, 0x08, 0x01, 0x1a, 0x02, 0x08, 0x02, 0x1a, 0x03, 0x12, 0x01, 0x78], "parts[1].id");
     all_miss(tprint("%\"byName\":{\"k\":{}}}", START), tprint("%by_name { key: 'k' value {} }", TEXT), u8.[0x0a, 0x01, 0x6e, 0x12, 0x02, 0x08, 0x01, 0x22, 0x05, 0x0a, 0x01, 0x6b, 0x12, 0x00], "by_name.id");
     all_miss(tprint("%\"picked\":{}}", START), tprint("%picked {}", TEXT), u8.[0x0a, 0x01, 0x6e, 0x12, 0x02, 0x08, 0x01, 0x2a, 0x00], "picked.id");
-} @test
+} @Test
 
 merged_json_completes_a_message :: () {
     whole: Needs.needs.Whole;
@@ -438,4 +438,4 @@ merged_json_completes_a_message :: () {
     _, error := Proto.from_json(Needs.needs.Whole, "{} x");
 
     expect_equal(error.kind, .BAD_JSON);
-} @test
+} @Test

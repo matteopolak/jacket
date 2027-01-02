@@ -30,24 +30,24 @@ ctre_patterns: Native_Patterns;
 
 log_parse__ctre :: (b: *Bench) {
     native_log_parse(b, *ctre_engine, *ctre_patterns);
-} @bench
+} @Bench
 
 log_filter__ctre :: (b: *Bench) {
     native_log_filter(b, *ctre_engine, *ctre_patterns);
-} @bench
+} @Bench
 
 extract_emails__ctre :: (b: *Bench) {
     native_find(b, *ctre_engine, *ctre_patterns, EMAIL);
-} @bench
+} @Bench
 
 extract_urls__ctre :: (b: *Bench) {
     native_find(b, *ctre_engine, *ctre_patterns, URL);
-} @bench
+} @Bench
 
 search_names__ctre :: (b: *Bench) {
     native_find(b, *ctre_engine, *ctre_patterns, NAMES);
-} @bench
+} @Bench
 
 search_ing__ctre :: (b: *Bench) {
     native_find(b, *ctre_engine, *ctre_patterns, ING);
-} @bench
+} @Bench

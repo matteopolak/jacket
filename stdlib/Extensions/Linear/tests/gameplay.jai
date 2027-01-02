@@ -21,7 +21,7 @@ centered_frustums_match_the_perspective_projections :: () {
     expect(approx_equal(frustum_lh_zo(Mat4, -right, right, -top, top, near, far), perspective_lh_zo(Mat4, fov, aspect, near, far), 1.0e-5), "lh zo");
     expect(approx_equal(frustum_rh_no(Mat4, -right, right, -top, top, near, far), perspective_rh_no(Mat4, fov, aspect, near, far), 1.0e-5), "rh no");
     expect(approx_equal(frustum_lh_no(Mat4, -right, right, -top, top, near, far), perspective_lh_no(Mat4, fov, aspect, near, far), 1.0e-5), "lh no");
-} @test
+} @Test
 
 off_center_frustums_map_the_near_and_far_corners :: () {
     left, right, bottom, top, near, far: float = -0.5, 2.0, -1.0, 0.25, 1.0, 20.0;
@@ -52,7 +52,7 @@ off_center_frustums_map_the_near_and_far_corners :: () {
     dp := frustum_rh_zo(DMat4, -0.5, 2.0, -1.0, 0.25, 1.0, 20.0);
 
     expect(approx_equal(project_point(dp, DVec3.{ 2, 0.25, -1 }), DVec3.{ 1, 1, 0 }, 1.0e-12), "float64");
-} @test
+} @Test
 
 infinite_projections_reach_depth_one_at_infinity :: () {
     rh := perspective_infinite_rh_zo(Mat4, 1.2, 1.5, 0.1);
@@ -68,7 +68,7 @@ infinite_projections_reach_depth_one_at_infinity :: () {
     for z: Vec3.[.{ 0, 0, -0.1 }, .{ 0, 0, -3 }, .{ 1, 1, -250 }] {
         expect(approx_equal(project_point(reverse, z).z, 1 - project_point(rh, z).z, 1.0e-5), tprint("reverse depth at %", z));
     }
-} @test
+} @Test
 
 // ---- Rotation vectors and turning ----
 
@@ -87,13 +87,13 @@ rotation_vectors_round_trip :: () {
 
     expect(approx_equal(to_scaled_axis(long), Vec3.{ 4.0 - TAU, 0, 0 }, 1.0e-5), "a long way round gives the short vector");
     expect(approx_equal(from_scaled_axis(DQuat, DVec3.{ 0, 0.5, 0 }), rotation_y(DQuat, 0.5), 1.0e-14), "float64");
-} @test
+} @Test
 
 near_identity_follows_the_angle :: () {
     expect(is_near_identity(Quat.IDENTITY) && is_near_identity(-Quat.IDENTITY), "the identity and its negative");
     expect(is_near_identity(rotation_y(Quat, 0.002)) && is_near_identity(rotation_y(Quat, -0.002)), "a tiny turn");
     expect(!is_near_identity(rotation_y(Quat, 0.0035)) && !is_near_identity(rotation_y(Quat, 1)), "a larger turn");
-} @test
+} @Test
 
 quaternions_turn_toward_a_target_at_a_limited_speed :: () {
     a := from_axis_angle(Quat, normalize(Vec3.{ 1, 1, 0 }), 0.4);
@@ -109,7 +109,7 @@ quaternions_turn_toward_a_target_at_a_limited_speed :: () {
 
     expect(approx_equal(angle_between(a, away), 0.3, 1.0e-5) && angle_between(away, b) > total, "a negative step turns away");
     expect(approx_equal(angle_between(rotate_towards(Quat.IDENTITY, -b, 0.2), Quat.IDENTITY), 0.2, 1.0e-5), "the shorter way round when the quaternions are negatives");
-} @test
+} @Test
 
 arc_between_2d_vectors_is_a_turn_about_z :: () {
     q := from_rotation_arc_2d(Quat, Vec2.X, normalize(Vec2.{ -1, 1 }));
@@ -118,7 +118,7 @@ arc_between_2d_vectors_is_a_turn_about_z :: () {
     expect(approx_equal(from_rotation_arc_2d(Quat, Vec2.Y, Vec2.X), rotation_z(Quat, -PI / 2), 1.0e-6), "clockwise");
     expect(approx_equal(from_rotation_arc_2d(Quat, Vec2.X, Vec2.X), Quat.IDENTITY, 1.0e-6), "no turn");
     expect(approx_equal(from_rotation_arc_2d(DQuat, DVec2.X, DVec2.Y), rotation_z(DQuat, DHALF_PI), 1.0e-14), "float64");
-} @test
+} @Test
 
 // ---- Vectors ----
 
@@ -144,7 +144,7 @@ spherical_interpolation_turns_at_a_constant_rate :: () {
     expect(approx_equal(slerp(Vec3.X, Vec3.NEG_X, 1), Vec3.NEG_X, 1.0e-5), "and ends opposite");
     expect(approx_equal(slerp(Vec3.X, normalize(Vec3.{ 1, 0.0001, 0 }), 0.5), Vec3.X, 1.0e-4), "almost equal vectors");
     expect(approx_equal(slerp(DVec3.X, DVec3.Y, 0.5), DVec3.{ sqrt(cast(float64) 0.5), sqrt(cast(float64) 0.5), 0 }, 1.0e-15), "float64");
-} @test
+} @Test
 
 vectors_rotate_toward_a_direction :: () {
     expect(approx_equal(rotate_towards(Vec3.{ 2, 0, 0 }, Vec3.Y, 0.25), Vec3.{ 2 * cos(0.25), 2 * sin(0.25), 0 }, 1.0e-5), "a step keeps the length");
@@ -154,7 +154,7 @@ vectors_rotate_toward_a_direction :: () {
 
     expect(approx_equal(length(side), 1, 1.0e-5) && approx_equal(angle_between(Vec3.X, side), 0.5, 1.0e-5), "opposite vectors turn about some axis");
     expect(approx_equal(rotate_towards(Vec3.X, Vec3.X, 0.5), Vec3.X, 1.0e-6), "already there");
-} @test
+} @Test
 
 orthonormal_pairs_complete_a_basis :: () {
     for v: Vec3.[Vec3.X, Vec3.Y, Vec3.Z, Vec3.NEG_X, Vec3.NEG_Y, Vec3.NEG_Z, normalize(Vec3.{ 1, 2, 3 }), normalize(Vec3.{ -3, 0.1, -2 }), normalize(Vec3.{ 0.01, 0.01, -1 })] {
@@ -166,7 +166,7 @@ orthonormal_pairs_complete_a_basis :: () {
     a, b := any_orthonormal_pair(DVec3.Z);
 
     expect(approx_equal(length(a), 1, 1.0e-14) && approx_equal(dot(a, b), 0, 1.0e-14), "float64");
-} @test
+} @Test
 
 normalized_projections_match_the_general_ones :: () {
     a := Vec3.{ 3, -4, 5 };
@@ -175,12 +175,12 @@ normalized_projections_match_the_general_ones :: () {
     expect(approx_equal(project_normalized(a, n), project(a, n), 1.0e-5) && approx_equal(reject_normalized(a, n), reject(a, n), 1.0e-5), "the same as project and reject");
     expect(approx_equal(project_normalized(a, n) + reject_normalized(a, n), a, 1.0e-5), "the parts add up");
     expect(approx_equal(dot(reject_normalized(a, n), n), 0, 1.0e-5), "the rejection is perpendicular");
-} @test
+} @Test
 
 vector_angle_of_a_2d_vector :: () {
     expect(to_angle(Vec2.X) == 0 && approx_equal(to_angle(Vec2.{ -1, 0 }), PI, 1.0e-6) && approx_equal(to_angle(Vec2.{ 0, -3 }), -HALF_PI, 1.0e-6), "to_angle");
     expect(approx_equal(to_angle(from_angle(Vec2, 0.7)), 0.7, 1.0e-6) && approx_equal(to_angle(DVec2.{ 1, 1 }), DPI / 4, 1.0e-15), "from_angle and back");
-} @test
+} @Test
 
 componentwise_functions_match_the_scalar_ones :: () {
     v := Vec3.{ 0.5, 2, 9 };
@@ -191,13 +191,13 @@ componentwise_functions_match_the_scalar_ones :: () {
     expect(pow(v, 2) == Vec3.{ 0.25, 4, 81 } && pow(v, Vec3.{ 2, 0.5, 0 }) == Vec3.{ 0.25, sqrt(2.0), 1 }, "pow");
     expect(approx_equal(pow(Vec3.{ 0.2, 0.5, 1 }, 2.2), Vec3.{ 0.02899, 0.21764, 1 }, 1.0e-5), "a gamma curve");
     expect(sqrt(DVec2.{ 2, 16 }) == DVec2.{ sqrt(cast(float64) 2), 4 }, "float64");
-} @test
+} @Test
 
 min_and_max_positions_name_the_first_extreme :: () {
     expect(min_position(Vec3.{ 3, -1, 2 }) == 1 && max_position(Vec3.{ 3, -1, 2 }) == 0, "Vec3");
     expect(min_position(IVec4.{ 5, 7, -2, -2 }) == 2 && max_position(IVec4.{ 5, 7, 7, 1 }) == 1, "the first of equal elements");
     expect(min_position(UVec2.{ 4, 3 }) == 1 && max_position(Vec2.{ 4, 3 }) == 0, "UVec2 and Vec2");
-} @test
+} @Test
 
 euclidean_remainders_are_never_negative :: () {
     expect(rem_euclid(IVec4.{ -1, 5, -9, 8 }, IVec4.{ 4, 4, 4, 4 }) == IVec4.{ 3, 1, 3, 0 }, "negative dividends wrap");
@@ -207,7 +207,7 @@ euclidean_remainders_are_never_negative :: () {
     expect(rem_euclid(UVec2.{ 7, 8 }, UVec2.{ 4, 4 }) == UVec2.{ 3, 0 } && div_euclid(UVec2.{ 7, 8 }, 4) == UVec2.{ 1, 2 }, "unsigned");
     expect(rem_euclid(Vec3.{ -0.5, 2.5, -4 }, Vec3.{ 2, 2, 2 }) == Vec3.{ 1.5, 0.5, 0 } && div_euclid(Vec3.{ -0.5, 2.5, -4 }, 2) == Vec3.{ -1, 1, -2 }, "floats");
     expect(rem_euclid(Vec2.{ 5.5, -5.5 }, Vec2.{ -2, -2 }) == Vec2.{ 1.5, 0.5 } && div_euclid(Vec2.{ 5.5, -5.5 }, -2) == Vec2.{ -2, 3 }, "float negative divisors");
-} @test
+} @Test
 
 euclidean_division_rebuilds_the_dividend :: () {
     for i: -13..13 for b : s32.[-5, -4, -3, -1, 1, 2, 3, 7] {
@@ -216,7 +216,7 @@ euclidean_division_rebuilds_the_dividend :: () {
         r := rem_euclid(IVec2.{ a, a }, IVec2.{ b, b }).x;
         expect(a == b * q + r && r >= 0 && r < scalar_abs_of(b), tprint("% divided by %: % and %", a, b, q, r));
     }
-} @test
+} @Test
 
 scalar_abs_of :: (x: s32) -> s32 {
     return ifx x < 0 then -x else x;
@@ -232,7 +232,7 @@ rotation_translation_is_a_placement_without_scale :: () {
     expect(from_rotation_translation(Affine3, q, t) == from_scale_rotation_translation(Affine3, Vec3.ONE, q, t), "Affine3");
     expect(from_rotation_translation(Affine3A, q, t) == from_scale_rotation_translation(Affine3A, Vec3.ONE, q, t), "Affine3A");
     expect(approx_equal(transform_point(from_rotation_translation(DMat4, rotation_z(DQuat, DHALF_PI), DVec3.{ 1, 2, 3 }), DVec3.X), DVec3.{ 1, 3, 3 }, 1.0e-14), "float64");
-} @test
+} @Test
 
 two_dimensional_placements_round_trip :: () {
     factors, shift := Vec2.{ 2, 3 }, Vec2.{ -4, 5 };
@@ -256,11 +256,11 @@ two_dimensional_placements_round_trip :: () {
     s, r, t = to_scale_angle_translation(mirrored);
     expect(approx_equal(s, Vec2.{ -2, 3 }, 1.0e-5) && approx_equal(r, 0.6, 1.0e-6), "a mirror keeps a negative X scale");
     expect(approx_equal(transform_point(from_scale_angle_translation(DMat3, DVec2.{ 2, 2 }, DHALF_PI, DVec2.{ 1, 0 }), DVec2.X), DVec2.{ 1, 2 }, 1.0e-14), "float64");
-} @test
+} @Test
 
 scale_and_angle_make_a_two_by_two_matrix :: () {
     m := from_scale_angle(Mat2, Vec2.{ 2, 3 }, HALF_PI);
     expect(approx_equal(m * Vec2.X, Vec2.{ 0, 2 }, 1.0e-6) && approx_equal(m * Vec2.Y, Vec2.{ -3, 0 }, 1.0e-6), "columns");
     expect(approx_equal(m, rotation(Mat2, HALF_PI) * diagonal(Mat2, Vec2.{ 2, 3 }), 1.0e-6), "rotate after scale");
     expect(approx_equal(from_scale_angle(DMat2, DVec2.{ 1, 1 }, 0.3), rotation(DMat2, 0.3), 1.0e-15), "float64");
-} @test
+} @Test

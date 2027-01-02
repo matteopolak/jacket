@@ -16,7 +16,7 @@ remove_keeps_the_other_members_in_order :: () {
     expect_equal(Json.to_json(object,, temp), "{\"a\":1,\"c\":{\"d\":null}}");
     expect(Json.get(*object, "b") == null);
     expect_equal(Json.count(*object), 2);
-} @test
+} @Test
 
 remove_reports_a_missing_key_and_a_wrong_kind :: () {
     object := Json.json_object();
@@ -34,7 +34,7 @@ remove_reports_a_missing_key_and_a_wrong_kind :: () {
 
     expect(!Json.erase(*list, "a"));
     expect_equal(Json.count(*list), 1);
-} @test
+} @Test
 
 // A document that repeats a key keeps every copy; removing the key removes them all, so `get`
 // finds nothing afterwards.
@@ -47,7 +47,7 @@ remove_drops_every_duplicate :: () {
     expect(Json.erase(*object, "a"));
     expect(Json.get(*object, "a") == null);
     expect_equal(Json.to_json(object,, temp), "{\"b\":2}");
-} @test
+} @Test
 
 remove_leaves_the_object_usable :: () {
     object := Json.json_object();
@@ -58,4 +58,4 @@ remove_leaves_the_object_usable :: () {
     expect_equal(Json.count(*object), 0);
     Json.set(*object, "a", Json.json_string("y"));
     expect_equal(Json.to_json(object,, temp), "{\"a\":\"y\"}");
-} @test
+} @Test

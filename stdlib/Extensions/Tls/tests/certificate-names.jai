@@ -128,7 +128,7 @@ general_names_by_kind :: () {
     expect_equal(names.addresses[1][0], 0x20);
     expect_equal(names.addresses[1][15], 1);
     expect(!names.has_common_name);
-} @test
+} @Test
 
 // The extension may be marked critical, may follow other extensions and may be followed by more.
 alternative_names_among_other_extensions :: () {
@@ -146,7 +146,7 @@ alternative_names_among_other_extensions :: () {
         require(names_of(der, *names));
         expect_equal(names.dns, string.["a.test"], tprint("critical %", critical));
     }
-} @test
+} @Test
 
 // A version 1 certificate has no [0] version and no extensions: only the common name.
 version_one_certificate :: () {
@@ -160,7 +160,7 @@ version_one_certificate :: () {
     expect(names.has_common_name && names.common_name == "old.test" && !names.common_name_unreadable);
     expect_equal(names.dns.count, 0);
     expect_equal(names.addresses.count, 0);
-} @test
+} @Test
 
 // The string types a common name can have (RFC 5280, appendix A.1: UTF8String 12, PrintableString
 // 19, TeletexString 20, IA5String 22) are read; a BMPString (30) or UniversalString (28) is not.
@@ -182,7 +182,7 @@ common_name_string_types :: () {
         require(names_of(der, *names));
         expect(names.has_common_name && names.common_name_unreadable && names.common_name == "", tprint("tag % must be unreadable", tag));
     }
-} @test
+} @Test
 
 // A zero byte inside the common name makes it unreadable, so a name like "www.victim.test\0.evil.test"
 // (the null prefix attack, Marlinspike, Black Hat 2009) is never taken for "www.victim.test".
@@ -194,7 +194,7 @@ common_name_with_a_zero_byte :: () {
 
     require(names_of(der, *names));
     expect(names.has_common_name && names.common_name_unreadable && names.common_name == "");
-} @test
+} @Test
 
 // The first common name wins, also when its attribute shares a set with another attribute.
 which_common_name :: () {
@@ -225,7 +225,7 @@ which_common_name :: () {
 
     require(names_of(der, *names));
     expect(!names.has_common_name);
-} @test
+} @Test
 
 // Lengths that need the long form: a name of 200 bytes (one length byte after 0x81) and a list of
 // more than 255 bytes (0x82, two length bytes), in order.
@@ -252,7 +252,7 @@ long_form_lengths :: () {
     expect_equal(names.dns[0], string.{ long.count, long.data });
     expect_equal(names.dns[1], "host-0.example.test");
     expect_equal(names.dns[60], "host-59.example.test");
-} @test
+} @Test
 
 // A certificate cut anywhere is not a certificate; bytes after its end do no harm. Bytes that do not
 // start a SEQUENCE are not one either, and a failed call leaves `names` reset.
@@ -277,7 +277,7 @@ truncated_and_foreign_input :: () {
     expect(!names_of(.[0x30, 0x80, 0x00, 0x00], *names));
     expect(!names_of(.[0x30, 0x00], *names));
     expect(!names.has_common_name && names.dns.count == 0 && names.addresses.count == 0);
-} @test
+} @Test
 
 // An entry that claims more bytes than the list has ends the list: the entries before it count.
 overlong_entry_ends_the_list :: () {
@@ -289,7 +289,7 @@ overlong_entry_ends_the_list :: () {
 
     require(names_of(der, *names));
     expect_equal(names.dns, string.["kept.test"]);
-} @test
+} @Test
 
 // An extension value that is not a SEQUENCE of general names is not read.
 san_that_is_not_a_sequence :: () {
@@ -301,4 +301,4 @@ san_that_is_not_a_sequence :: () {
 
     require(names_of(der, *names));
     expect_equal(names.dns.count, 0);
-} @test
+} @Test

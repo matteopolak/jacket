@@ -43,7 +43,7 @@
 
         expect(!has_environment_variable("JAI_TEST_A"));
         expect_equal(environment_variable(PATH_NAME), before);
-    } @test
+    } @Test
 
     // Names match without regard to case on Windows, so `Path` and `PATH` are one variable; elsewhere they are two.
     child_gets_one_variable_per_name :: (t: *Test) {
@@ -75,7 +75,7 @@
             defer free_run(*result);
             expect_equal(result.out, "mixed");
         }
-    } @test
+    } @Test
 
     malformed_entries_leave_the_program_not_started :: (t: *Test) {
         for entry: string.["NO_EQUALS", "=value", ""] {
@@ -84,7 +84,7 @@
             defer free_run(*result);
             expect(result.status == .NOT_STARTED, entry);
         }
-    } @test
+    } @Test
 
     start_process_passes_the_variables_too :: (t: *Test) {
         process: Process.Process;
@@ -109,7 +109,7 @@
 
         expect(contains(cast(string) text, "A=one") || contains(cast(string) text, "JAI_TEST_A=one"), cast(string) text);
         expect(!has_environment_variable("JAI_TEST_A"));
-    } @test
+    } @Test
 
     #scope_file
     Process :: #import "Process";

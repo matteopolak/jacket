@@ -158,7 +158,7 @@
         expect(strips.left.last_from == *strips.left);
         expect_equal(strips.left.picked, 0); // a drag is no click
         expect(dragging(*ui) == null);
-    } @test
+    } @Test
 
     dropping_on_the_right_half_puts_a_tab_after_the_target :: () {
         strips: Strips;
@@ -178,7 +178,7 @@
         frame(*ui);
 
         expect_equal(order(*strips.left), "one three two");
-    } @test
+    } @Test
 
     dropping_on_the_empty_part_of_a_strip_puts_a_tab_last :: () {
         strips: Strips;
@@ -204,7 +204,7 @@
         frame(*ui);
 
         expect_equal(order(*strips.left), "two three one");
-    } @test
+    } @Test
 
     a_tab_dropped_on_another_strip_moves_there_with_its_source :: () {
         strips: Strips;
@@ -231,7 +231,7 @@
 
         expect_equal(order(*strips.left), "one two three");
         expect_equal(order(*strips.right), "four");
-    } @test
+    } @Test
 
     the_insertion_mark_is_a_line_between_tabs_and_escape_cancels :: () {
         strips: Strips;
@@ -252,7 +252,7 @@
 
         expect(dragging(*ui) == null);
         expect_equal(order(*strips.left), "one two three");
-    } @test
+    } @Test
 
     a_strip_without_a_drop_procedure_does_not_drag :: () {
         strips: Strips;
@@ -269,7 +269,7 @@
         frame(*ui);
 
         expect_equal(order(*strips.left), "one two three");
-    } @test
+    } @Test
 
     a_click_still_selects_a_tab :: () {
         strips: Strips;
@@ -282,7 +282,7 @@
         frame(*ui);
 
         expect_equal(strips.left.picked, 2);
-    } @test
+    } @Test
 
     // Two documents whose key and revision give the same number when added up as `key * 31 + revision`.
     Renamed :: struct {
@@ -327,5 +327,5 @@
         expect(find_label(*ui, "one.txt") == null);
         expect(find_label(*ui, "two.txt") != null);
         expect(find_label(*ui, "renamed.txt").rect.x < find_label(*ui, "two.txt").rect.x);
-    } @test
+    } @Test
 }

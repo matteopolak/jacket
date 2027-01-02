@@ -70,7 +70,7 @@ an_item_comes_back :: () {
         Proto.free_protobuf(*item);
         Grpc.free_status(*got);
     });
-} @test
+} @Test
 
 a_missing_item_is_not_found :: () {
     with_service((client: *Client, state: *State) {
@@ -79,14 +79,14 @@ a_missing_item_is_not_found :: () {
         Proto.free_protobuf(*item);
         Grpc.free_status(*status);
     });
-} @test
+} @Test
 
 import_counts_the_bad_ones :: () {
     with_service((client: *Client, state: *State) {
         expect(do_import(client, 30));
         expect_equal(state.items.count, 27);
     });
-} @test
+} @Test
 
 a_watcher_hears_a_change :: () {
     with_service((client: *Client, state: *State) {
@@ -110,7 +110,7 @@ a_watcher_hears_a_change :: () {
         expect_equal(event.item.sku, "apple");
         expect_equal(event.sequence, 2);
     });
-} @test
+} @Test
 
 stock_does_not_go_below_zero :: () {
     with_service((client: *Client, state: *State) {
@@ -121,4 +121,4 @@ stock_does_not_go_below_zero :: () {
         require(item != null);
         expect_equal(item.quantity, 1);
     });
-} @test
+} @Test

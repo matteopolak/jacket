@@ -16,7 +16,7 @@ unorm4x8_puts_x_in_the_lowest_byte :: () {
     nan := zero / zero;
 
     expect_equal(pack_unorm4x8(Vec4.{ nan, 1, nan, 1 }), 0xff00ff00);
-} @test
+} @Test
 
 unorm4x8_round_trips_every_byte :: () {
     for 0..255 {
@@ -31,7 +31,7 @@ unorm4x8_round_trips_every_byte :: () {
     expect_near(v.y, 32.0 / 255, 1.0e-7);
     expect_near(v.z, 64.0 / 255, 1.0e-7);
     expect_near(v.w, 128.0 / 255, 1.0e-7);
-} @test
+} @Test
 
 snorm4x8_uses_twos_complement_bytes :: () {
     expect_equal(pack_snorm4x8(Vec4.{ 1, -1, 0, 0 }), 0x0000817f);
@@ -48,7 +48,7 @@ snorm4x8_uses_twos_complement_bytes :: () {
     v := unpack_snorm4x8(0x00008000);
 
     expect(v.x == 0 && v.y == -1, "-128 reads as -1");
-} @test
+} @Test
 
 snorm4x8_round_trips_every_code_but_minus_128 :: () {
     for -127..127 {
@@ -56,7 +56,7 @@ snorm4x8_round_trips_every_code_but_minus_128 :: () {
         word := b | (b << 8) | (b << 16) | (b << 24);
         expect_equal(pack_snorm4x8(unpack_snorm4x8(word)), word, tprint("code %", it));
     }
-} @test
+} @Test
 
 unorm2x16_puts_x_in_the_low_half :: () {
     expect_equal(pack_unorm2x16(Vec2.{ 1, 0 }), 0x0000ffff);
@@ -71,7 +71,7 @@ unorm2x16_puts_x_in_the_low_half :: () {
         word := low | (high << 16);
         expect_equal(pack_unorm2x16(unpack_unorm2x16(word)), word, tprint("word %", word));
     }
-} @test
+} @Test
 
 snorm2x16_uses_signed_halves :: () {
     expect_equal(pack_snorm2x16(Vec2.{ 1, -1 }), 0x80017fff);
@@ -89,7 +89,7 @@ snorm2x16_uses_signed_halves :: () {
         word := h | (h << 16);
         expect_equal(pack_snorm2x16(unpack_snorm2x16(word)), word, tprint("code %", it));
     }
-} @test
+} @Test
 
 bools_are_single_bits_in_order :: () {
     w: Bit_Writer;
@@ -108,7 +108,7 @@ bools_are_single_bits_in_order :: () {
     expect(!r.overrun, "no overrun yet");
     expect_equal(r.position, 10);
     free_bit_writer(*w);
-} @test
+} @Test
 
 reader_overrun_after_an_exact_end :: () {
     data := u8.[0xff];
@@ -123,7 +123,7 @@ reader_overrun_after_an_exact_end :: () {
 
     expect_equal(read_bits(*empty, 64), 0);
     expect(empty.overrun, "empty reader overruns");
-} @test
+} @Test
 
 zero_width_reads_and_writes_do_nothing :: () {
     w: Bit_Writer;
@@ -137,7 +137,7 @@ zero_width_reads_and_writes_do_nothing :: () {
 
     expect_equal(read_bits(*r, 0), 0);
     expect(r.position == 0 && !r.overrun, "nothing consumed");
-} @test
+} @Test
 
 full_width_values_round_trip :: () {
     values := u64.[0, 1, 0x8000000000000000, 0xffffffffffffffff, 0x0123456789abcdef, 0xfedcba9876543210];
@@ -159,7 +159,7 @@ full_width_values_round_trip :: () {
         expect(!r.overrun, "no overrun");
         free_bit_writer(*w);
     }
-} @test
+} @Test
 
 unaligned_writes_land_in_the_right_bytes :: () {
     w: Bit_Writer;
@@ -172,7 +172,7 @@ unaligned_writes_land_in_the_right_bytes :: () {
 
     expect(bytes.count == 5 && bytes[0] == 0xff && bytes[1] == 0xff && bytes[2] == 0xff && bytes[3] == 0xff && bytes[4] == 0x01, "all ones shifted by one");
     free_bit_writer(*w);
-} @test
+} @Test
 
 align_and_skip_agree :: () {
     w: Bit_Writer;
@@ -204,7 +204,7 @@ align_and_skip_agree :: () {
     expect_equal(read_bits(*r, 3), 7);
     expect(!r.overrun, "no overrun");
     free_bit_writer(*w);
-} @test
+} @Test
 
 quantize_covers_the_range_exactly :: () {
     for bits: 1..16 {
@@ -230,7 +230,7 @@ quantize_covers_the_range_exactly :: () {
     nan := zero / zero;
 
     expect_equal(quantize(nan, 0, 1, 8), 0);
-} @test
+} @Test
 
 quantize_takes_every_width :: () {
     all: u64 = 0xffff_ffff_ffff_ffff;
@@ -267,7 +267,7 @@ quantize_takes_every_width :: () {
     expect_equal(quantize(0.5, nan, 1, 8), 0);
     expect_equal(quantize(0.5, 0, nan, 8), 0);
     expect_equal(quantize(0.5, -inf, 1, 8), 0);
-} @test
+} @Test
 
 quantized_values_stay_within_half_a_level :: () {
     for bits: 2..20 {
@@ -285,4 +285,4 @@ quantized_values_stay_within_half_a_level :: () {
             free_bit_writer(*w);
         }
     }
-} @test
+} @Test

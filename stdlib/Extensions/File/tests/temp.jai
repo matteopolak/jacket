@@ -12,7 +12,7 @@ order_of_the_variables :: (t: *Test) {
 
     expect(fallback.count > 0, "the platform default is empty");
     expect_equal(F.resolve_temp_root("/var/a", ""), "/var/a");
-} @test
+} @Test
 
 // A trailing separator is dropped so that `join(root, name)` never doubles it; a bare root stays.
 trailing_separators :: (t: *Test) {
@@ -20,7 +20,7 @@ trailing_separators :: (t: *Test) {
     expect_equal(F.resolve_temp_root("/var/a//", ""), "/var/a");
     expect_equal(F.resolve_temp_root("", "C:/Temp\\"), "C:/Temp");
     expect_equal(F.resolve_temp_root("/", ""), "/");
-} @test
+} @Test
 
 // The root is a folder the process can use.
 names_a_writable_folder :: (t: *Test) {
@@ -29,7 +29,7 @@ names_a_writable_folder :: (t: *Test) {
     expect(root.count > 0, "temp_root is empty");
     expect(root[root.count - 1] != #char "/", "ends with a separator");
     expect(F.is_directory(root), "temp_root is not a folder");
-} @test
+} @Test
 
 // Each call makes something new, named with the prefix and suffix, inside the folder asked for.
 files_are_new_and_open :: (t: *Test) {
@@ -57,7 +57,7 @@ files_are_new_and_open :: (t: *Test) {
     got, read := F.read(*first.stream, back);
 
     expect(!F.failed(read) && got == 7 && back[0] == #char "s", "reading back what was written");
-} @test
+} @Test
 
 removal_cleans_up :: (t: *Test) {
     file, failure := F.make_temp_file();
@@ -86,7 +86,7 @@ removal_cleans_up :: (t: *Test) {
     expect(!F.failed(F.remove_temp_dir(*folder)), "remove_temp_dir");
     expect(!F.exists(folder_path), "the folder is still there");
     expect(!F.failed(F.remove_temp_dir(*folder)), "removing twice fails");
-} @test
+} @Test
 
 in_a_chosen_folder :: (t: *Test) {
     outer, failure := F.make_temp_dir("jai-temp-test-outer-");
@@ -103,4 +103,4 @@ in_a_chosen_folder :: (t: *Test) {
     _, missing := F.make_temp_dir("x-", F.join(outer.path, "nope"));
 
     expect(missing.error == .NOT_FOUND, "a missing folder is not reported");
-} @test
+} @Test

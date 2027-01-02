@@ -60,7 +60,7 @@ utf8_encode :: (b: *Bench) {
         black_box(builder_string_length(*builder));
         free_buffers(*builder);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 utf8_decode :: (b: *Bench) {
     if !utf8_text.count make_utf8_text();
@@ -83,7 +83,7 @@ utf8_decode :: (b: *Bench) {
 
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 utf8_next :: (b: *Bench) {
     if !utf8_text.count make_utf8_text();
@@ -103,4 +103,4 @@ utf8_next :: (b: *Bench) {
 
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)

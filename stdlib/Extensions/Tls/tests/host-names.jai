@@ -86,7 +86,7 @@ host_names_follow_rfc_9525 :: () {
     }
 
     expect_equal(wrong, 0);
-} @test
+} @Test
 
 // The names a certificate lists, in the order it lists them, against the ones the generator put in.
 certificate_names_lists_what_a_certificate_has :: () {
@@ -111,4 +111,4 @@ certificate_names_lists_what_a_certificate_has :: () {
 
         Tls.free_certificate_names(*names);
     }
-} @test
+} @Test

@@ -10,7 +10,7 @@ sibling_threads_are_one_physical_processor :: () {
 
         expect_counts(root, all_physical = 4, all_logical = 8, fast_physical = 4, fast_logical = 8);
     }
-} @test
+} @Test
 
 // An Intel hybrid chip: two performance cores with two threads each, four efficiency cores, one of them offline.
 performance_counts_leave_out_efficiency_cores :: () {
@@ -28,7 +28,7 @@ performance_counts_leave_out_efficiency_cores :: () {
 
         expect_counts(root, all_physical = 5, all_logical = 7, fast_physical = 2, fast_logical = 4);
     }
-} @test
+} @Test
 
 // Arm chips say how fast each processor is: the fastest ones are the performance processors.
 performance_counts_follow_processor_capacity :: () {
@@ -44,7 +44,7 @@ performance_counts_follow_processor_capacity :: () {
 
         expect_counts(root, all_physical = 5, all_logical = 5, fast_physical = 2, fast_logical = 2);
     }
-} @test
+} @Test
 
 a_tree_without_topology_is_reported :: () {
     #if OS == .LINUX {
@@ -54,7 +54,7 @@ a_tree_without_topology_is_reported :: () {
         _, success := Processors_Linux.count_processors(root, .ALL_PHYSICAL);
         expect(!success);
     }
-} @test
+} @Test
 
 #scope_file
 

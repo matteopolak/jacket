@@ -20,10 +20,10 @@ shared_names_resolve_and_agree_when_linear_is_first :: () {
     pi, tau := PI, TAU;
 
     expect(pi == 0h40490FDB && tau == 0h40C90FDB && PI64 == 0h400921FB54442D18, "constants");
-} @test
+} @Test
 
 vector_forms_still_resolve_when_linear_is_first :: () {
     expect(abs(Vec2.{ -1, 2 }) == Vec2.{ 1, 2 } && min(Vec2.{ 1, 5 }, Vec2.{ 3, 2 }) == Vec2.{ 1, 2 }, "Linear vectors");
     expect(clamp(Vec2.{ 5, -1 }, 0, 2) == Vec2.{ 2, 0 } && floor(Vec3.{ 1.5, -1.5, 2 }) == Vec3.{ 1, -2, 2 }, "clamp and floor");
     expect(abs(xy(-1, 2)) == xy(1, 2) && min(xy(1, 5), xy(3, 2)) == xy(1, 2), "Math vectors");
-} @test
+} @Test

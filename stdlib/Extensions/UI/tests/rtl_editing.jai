@@ -46,7 +46,7 @@
 
         // At the right edge, the start of the Hebrew word, the caret stays.
         expect_equal(seen, int.[7, 5, 3, 3]);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     left_arrow_collapses_a_selection_to_its_left_side :: () {
         ui := headless();
@@ -66,7 +66,7 @@
 
         expect_equal(edit.cursor, 5);
         expect(!has_selection(*edit));
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     the_left_edge_of_a_right_to_left_line_leads_to_the_next_line :: () {
         ui := headless();
@@ -83,7 +83,7 @@
         move_visually(*ui, *edit, -1, .{ size = 16 });
 
         expect_equal(edit.cursor, 5);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     up_and_down_keep_the_caret_near_its_place_on_screen :: () {
         ui := headless();
@@ -111,7 +111,7 @@
 
         expect_equal(line, 1);
         expect(abs(text_offset_x(*ui.text, mixed, column, style) - edit.goal_x) < bet.width);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     highlight_spans_color_the_shaped_line_in_place :: () {
         ui := headless(.{ width = 400, height = 100 });
@@ -153,5 +153,5 @@
         // Drawn as one shaped line, the ink stays within the line's width; alef is the only red glyph.
         expect_equal(red, 1);
         expect(right - left <= text_width(*ui.text, LINE, .{ font = .MONO, size = 16 }) + 1);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 }

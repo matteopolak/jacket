@@ -46,7 +46,7 @@ seekable_and_borrowed :: (t: *Test) {
 
         expect(copied.kind == .NONE && count == data.count);
     }
-} @test
+} @Test
 
 crc_and_truncation :: (t: *Test) {
     bytes, err := encode_archive(Archive_Item.[.{ name = "x", data = cast([] u8) "hello" }], .ZIP);
@@ -70,7 +70,7 @@ crc_and_truncation :: (t: *Test) {
         expect(e.kind != .NONE);
         free(*b);
     }
-} @test
+} @Test
 
 bombs_and_overlap :: (t: *Test) {
     payload: [] u8 = .{ 1048576, alloc(1048576) };
@@ -100,7 +100,7 @@ bombs_and_overlap :: (t: *Test) {
 
     expect(oe.kind == .INVALID && oe.entry == "same");
     free(*overlapped);
-} @test
+} @Test
 
 // A symbolic link's target is its payload, the one thing indexing expands, so records are checked against each other
 // first: any number of entries may name the same record.
@@ -127,7 +127,7 @@ overlap_is_found_before_expanding :: (t: *Test) {
 
     expect(failure.kind == .INVALID && failure.message == "overlapping ZIP entries", tprint("% %", failure.kind, failure.message));
     free(*a);
-} @test
+} @Test
 
 names_and_limits :: (t: *Test) {
     bytes, error := encode_archive(Archive_Item.[.{ name = "x" }], .ZIP);
@@ -156,7 +156,7 @@ names_and_limits :: (t: *Test) {
         expect(failure.kind == .LIMIT);
         free(*a);
     }
-} @test
+} @Test
 
 local_zip64_sizes :: (t: *Test) {
     // Local ZIP64 sizes must agree with the directory even when the directory uses 32-bit fields.
@@ -198,7 +198,7 @@ local_zip64_sizes :: (t: *Test) {
 
     expect(failure.kind == .INVALID);
     free(*bad);
-} @test
+} @Test
 
 put_le :: (out: *[..] u8, value: s64, width: s64) {
     for 0..width - 1 array_add(out, cast,trunc(u8) (value >> (8 * it)));
@@ -277,7 +277,7 @@ duplicate_central_zip64 :: (t: *Test) {
 
     expect(failure.kind == .INVALID);
     free(*bad);
-} @test
+} @Test
 
 failed_source :: (data: *void, offset: s64, buffer: [] u8) -> s64, string {
     source := cast(*[] u8) data;
@@ -313,7 +313,7 @@ non_directory_names_ending_in_a_slash :: (t: *Test) {
         expect(error.kind == .NONE, tprint("% directory: %", format, error.kind));
         free(bytes.data);
     }
-} @test
+} @Test
 
 source_failure_names_entry :: (t: *Test) {
     bytes, error := encode_archive(Archive_Item.[.{ name = "file", data = cast([] u8) "content" }], .ZIP);
@@ -334,14 +334,14 @@ source_failure_names_entry :: (t: *Test) {
     copy_failure := copy_entry(*a, 0, Archive_Writer.{ data = *count, write_proc = sink_write });
 
     expect(copy_failure.kind == .IO && copy_failure.entry == "file");
-} @test
+} @Test
 
 write_failure_names_entry :: (t: *Test) {
     for format: Archive_Format.[.ZIP, .TAR] {
         bytes, error := encode_archive(Archive_Item.[.{ name = "file", data = cast([] u8) "content" }], format, Archive_Limits.{ max_archive = 12 });
         expect(bytes.count == 0 && error.kind == .LIMIT && error.entry == "file");
     }
-} @test
+} @Test
 
 gzip_past_the_limits_is_a_limit_error :: (t: *Test) {
     data := NewArray(100000, u8);
@@ -358,7 +358,7 @@ gzip_past_the_limits_is_a_limit_error :: (t: *Test) {
         expect(failure.kind == .LIMIT, tprint("% %", failure.kind, failure.message));
         free(*a);
     }
-} @test
+} @Test
 
 // `.AUTO` reads ZIP only from a whole ZIP signature: a TAR starts with its first entry's name.
 format_needs_a_whole_zip_signature :: (t: *Test) {
@@ -418,7 +418,7 @@ format_needs_a_whole_zip_signature :: (t: *Test) {
     put_le(*wide, 1, 4);
     array_add(*wide, ..empty);
     reads_as(wide, .ZIP, 0, "an empty ZIP64");
-} @test
+} @Test
 
 // What a format cannot hold is refused before the first byte, also when an earlier item is fine.
 nothing_is_written_for_an_item_the_format_cannot_hold :: (t: *Test) {
@@ -455,4 +455,4 @@ nothing_is_written_for_an_item_the_format_cannot_hold :: (t: *Test) {
         expect(error.kind == it.kind && error.message == it.message && error.entry == it.item.name, tprint("case %: % %", it_index, error.kind, error.message));
         expect(written == 0, tprint("case % wrote % bytes", it_index, written));
     }
-} @test
+} @Test

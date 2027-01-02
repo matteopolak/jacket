@@ -81,7 +81,7 @@ new_files_go_both_ways :: () {
         expect_equal(read(b, "x/y.txt"), "from a");
         expect_equal(read(a, "z.txt"), "from b");
     });
-} @test
+} @Test
 
 a_deletion_follows :: () {
     with_folders((a: *Folder_Peer, b: *Folder_Peer, state: string) {
@@ -95,7 +95,7 @@ a_deletion_follows :: () {
         expect_equal(result.deleted, 1);
         expect(!F.exists(F.join(b.root, "d")));
     });
-} @test
+} @Test
 
 both_edited_keeps_both :: () {
     with_folders((a: *Folder_Peer, b: *Folder_Peer, state: string) {
@@ -114,7 +114,7 @@ both_edited_keeps_both :: () {
         expect_equal(read(a, "f.conflict.txt"), "older");
         expect_equal(read(b, "f.conflict.txt"), "older");
     });
-} @test
+} @Test
 
 a_failed_deletion_is_tried_again :: () {
     with_folders((a: *Folder_Peer, b: *Folder_Peer, state: string) {
@@ -133,7 +133,7 @@ a_failed_deletion_is_tried_again :: () {
         expect(!F.exists(F.join(a.root, "f")));
         expect(!F.exists(F.join(b.root, "f")));
     });
-} @test
+} @Test
 
 a_failed_copy_is_not_a_conflict :: () {
     with_folders((a: *Folder_Peer, b: *Folder_Peer, state: string) {
@@ -152,7 +152,7 @@ a_failed_copy_is_not_a_conflict :: () {
         expect_equal(result.conflicts, 0);
         expect_equal(read(b, "f"), "edited");
     });
-} @test
+} @Test
 
 a_damaged_state_file_stops_the_run :: () {
     with_folders((a: *Folder_Peer, b: *Folder_Peer, state: string) {
@@ -164,11 +164,11 @@ a_damaged_state_file_stops_the_run :: () {
         expect_equal(result.copied, 0);
         expect(!F.exists(F.join(b.root, "f")));
     });
-} @test
+} @Test
 
 a_path_cannot_leave_the_folder :: () {
     expect(!safe_path("../x"));
     expect(!safe_path("/x"));
     expect(!safe_path("a/../../x"));
     expect(safe_path("a/b.txt"));
-} @test
+} @Test

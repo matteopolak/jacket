@@ -37,7 +37,7 @@ navigation_bake_flat_floor_makes_polygons_inside_the_floor :: (t: *Test) {
     expect(poly >= 0);
     expect_near(at.x, mesh.bounds.max.x, 0.001);
     expect(nearest_poly(mesh, .{ 12, 0, 5 }, .{ 1, 1, 1 }) < 0);
-} @test
+} @Test
 
 navigation_empty_input_makes_an_empty_mesh :: (t: *Test) {
     mesh := bake_navmesh(.{}, .{});
@@ -52,7 +52,7 @@ navigation_empty_input_makes_an_empty_mesh :: (t: *Test) {
 
     defer array_free(points);
     expect(find_path_points(query, .{ 0, 0, 0 }, .{ 1, 0, 1 }, .{}, *points) == .FAILED);
-} @test
+} @Test
 
 navigation_slope_limit_decides_what_is_walkable :: (t: *Test) {
     for slope_height: float.[2, 6] {
@@ -69,7 +69,7 @@ navigation_slope_limit_decides_what_is_walkable :: (t: *Test) {
         if slope_height == 2 expect(mesh.polys.count > 0, "the gentle ramp is walkable");
         else expect_equal(mesh.polys.count, 0, "the steep ramp is not");
     }
-} @test
+} @Test
 
 navigation_sloped_polygons_follow_the_ground :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -92,7 +92,7 @@ navigation_sloped_polygons_follow_the_ground :: (t: *Test) {
 
     // Few, large polygons rather than one per cell.
     expect(mesh.polys.count < 40, tprint("% polygons", mesh.polys.count));
-} @test
+} @Test
 
 navigation_obstacle_boxes_block_and_paint :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -117,7 +117,7 @@ navigation_obstacle_boxes_block_and_paint :: (t: *Test) {
     dry, _3 := nearest_poly(mesh, .{ 6, 0, 5 }, .{ 0.2, 1, 0.2 });
 
     expect(dry >= 0 && mesh.polys[dry].area == NAV_AREA_GROUND);
-} @test
+} @Test
 
 navigation_floors_above_each_other_stay_separate :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -144,7 +144,7 @@ navigation_floors_above_each_other_stay_separate :: (t: *Test) {
     status := nav_test_path(mesh, .{ 9, 0, 5 }, .{ 9, 4, 5 }, *points);
 
     expect(status != .COMPLETE);
-} @test
+} @Test
 
 navigation_low_ceilings_cut_the_floor_under_them :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -163,7 +163,7 @@ navigation_low_ceilings_cut_the_floor_under_them :: (t: *Test) {
     clear, _2 := nearest_poly(mesh, .{ 5, 0, 5 }, .{ 0.3, 0.5, 0.3 });
 
     expect(clear >= 0);
-} @test
+} @Test
 
 navigation_ledges_are_not_walkable :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -187,7 +187,7 @@ navigation_ledges_are_not_walkable :: (t: *Test) {
 
     defer array_free(points);
     expect(nav_test_path(mesh, .{ 5, 0, 5 }, .{ 16, 1, 5 }, *points) != .COMPLETE);
-} @test
+} @Test
 
 navigation_tiles_join_and_rebake :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -224,7 +224,7 @@ navigation_tiles_join_and_rebake :: (t: *Test) {
 
     defer close(fresh);
     expect_equal(navmesh_hash(fresh), navmesh_hash(mesh));
-} @test
+} @Test
 
 navigation_meshes_save_and_load :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -265,7 +265,7 @@ navigation_meshes_save_and_load :: (t: *Test) {
 
     expect(empty == null);
     if empty close(empty);
-} @test
+} @Test
 
 navigation_bake_is_deterministic :: (t: *Test) {
     hashes: [2] u64;
@@ -288,4 +288,4 @@ navigation_bake_is_deterministic :: (t: *Test) {
     }
 
     expect_equal(hashes[0], hashes[1]);
-} @test
+} @Test

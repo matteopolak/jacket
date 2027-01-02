@@ -97,7 +97,7 @@ assets_texture_loads_and_hot_reloads :: (t: *Test) {
     data := load_texture(assets, "color.png", srgb = false);
 
     assert(data == handle && get(*assets.textures, data).format == .RGBA8);
-} @test
+} @Test
 
 assets_hot_reload_system_polls_every_n_frames :: (t: *Test) {
     folder := assets_test_folder("reload-system");
@@ -129,7 +129,7 @@ assets_hot_reload_system_polls_every_n_frames :: (t: *Test) {
     tick(game, 1.0 / 60); // frame 4
     assert(game.assets.reloads == 1);
     assert(get(*game.assets.textures, handle).pixels[0] == 9);
-} @test
+} @Test
 
 // Float bytes of a glTF buffer.
 assets_put_floats :: (bytes: *[..] u8, values: ..float) {
@@ -242,7 +242,7 @@ assets_gltf_loads_and_instantiates :: (t: *Test) {
     // A model unloads cleanly.
     unload_model(*game.assets, *second);
     assert(get(*game.assets.meshes, part.mesh) == null);
-} @test
+} @Test
 
 assets_gltf_hot_reloads :: (t: *Test) {
     folder := assets_test_folder("gltf-reload");
@@ -277,7 +277,7 @@ assets_gltf_hot_reloads :: (t: *Test) {
     assert(material.base_color.g == 1 && material.base_color.r == 0);
     assert(version(*game.assets.meshes, mesh) == before + 1);
     assert(game.assets.meshes.live == 1);
-} @test
+} @Test
 
 assets_gltf_rejects_bad_files :: (t: *Test) {
     folder := assets_test_folder("gltf-bad");
@@ -297,7 +297,7 @@ assets_gltf_rejects_bad_files :: (t: *Test) {
     assert(!is_valid(instantiate_model(game, bad)));
     assert(!is_valid(load_texture(*game.assets, "bad.gltf")));
     assert(game.assets.meshes.live == 0);
-} @test
+} @Test
 
 assets_wav_round_trips :: (t: *Test) {
     clip := Audio_Clip.{ channels = 2, sample_rate = 22050 };
@@ -329,7 +329,7 @@ assets_wav_round_trips :: (t: *Test) {
     _, ok4 := decode_wav("");
 
     assert(!ok4);
-} @test
+} @Test
 
 assets_sound_loads_and_hot_reloads :: (t: *Test) {
     folder := assets_test_folder("sound");
@@ -367,7 +367,7 @@ assets_sound_loads_and_hot_reloads :: (t: *Test) {
     assert(poll_hot_reload(game) == 1);
     assert(approx_equal(duration(get(*game.assets.clips, handle)), 0.5, 0.0001));
     assert(!is_valid(load_sound(*game.assets, "nothing.wav")));
-} @test
+} @Test
 
 #if OS != .WASM assets_ogg_decodes :: (t: *Test) {
     // The Vorbis decoder is a native library; the fixture lives in the standard library's tests.
@@ -389,7 +389,7 @@ assets_sound_loads_and_hot_reloads :: (t: *Test) {
     _, bad := decode_sound("OggS not really", "x.ogg");
 
     assert(!bad);
-} @test
+} @Test
 
 // The CC0 models from tools/fetch_samples.py, when they have been downloaded (the test does nothing
 // otherwise).
@@ -428,7 +428,7 @@ assets_downloaded_samples_load :: (t: *Test) {
 
     defer free_model(*quad);
     assert(quad.ok && quad.textures.count == 1);
-} @test
+} @Test
 
 // Removing assets of every kind, then freeing the pools, releases each item exactly once.
 assets_remove_then_free_releases_once :: (t: *Test) {
@@ -453,4 +453,4 @@ assets_remove_then_free_releases_once :: (t: *Test) {
     expect(again.index == mesh.index && again.generation != mesh.generation);
 
     free(*assets);
-} @test
+} @Test

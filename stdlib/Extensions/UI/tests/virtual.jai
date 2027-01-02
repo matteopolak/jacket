@@ -93,7 +93,7 @@
         expect(find_label(*ui, "row 12") == null);
         expect(find_label(*ui, "row 5000") == null);
         expect(live_rows(*ui) < 100);
-    } @test
+    } @Test
 
     the_scroll_extent_is_the_whole_list :: () {
         r: Rows;
@@ -115,7 +115,7 @@
         expect_equal(r.list.scroll_y, 600000.0 - 220.0);
         expect(find_label(*ui, "row 20000") != null);
         expect(find_label(*ui, "row 1") == null);
-    } @test
+    } @Test
 
     scrolling_builds_the_rows_that_arrive_and_disposes_the_ones_that_leave :: () {
         r: Rows;
@@ -145,7 +145,7 @@
         expect(find_label(*ui, "row 10") == null);
         expect(find_label(*ui, "row 1010") != null);
         expect(find_label(*ui, "row 1004") != null);
-    } @test
+    } @Test
 
     a_page_of_scrolling_touches_a_constant_number_of_nodes :: () {
         counts: [3] int;
@@ -171,7 +171,7 @@
 
         expect_equal(counts[1], counts[2]);
         expect_equal(counts[0], counts[2]);
-    } @test
+    } @Test
 
     rows_follow_their_keys_when_the_list_changes :: () {
         r: Rows;
@@ -199,7 +199,7 @@
         expect(find_label(*ui, "row 777777") != null);
         expect(row_six.rect.y > row_five.rect.y);
         expect(ui.stats.nodes_created <= 3 * 2); // the new row at the top, and one more at the bottom
-    } @test
+    } @Test
 
     focus_and_selection_stay_with_a_row_when_it_scrolls_out_and_back :: () {
         r: Rows;
@@ -226,7 +226,7 @@
         expect_equal(find_label(*ui, "row 3").value, "selected");
         expect(ui.focus != null);
         expect_equal(ui.focus.label, "go 3");
-    } @test
+    } @Test
 
     focus_is_not_taken_from_where_the_user_put_it :: () {
         r: Rows;
@@ -250,7 +250,7 @@
         scroll_the_list(*ui, -30 * 2000);
         expect(find_label(*ui, "row 3") != null);
         expect(ui.focus == null || ui.focus.label != "go 3"); // the click took the focus away from that row
-    } @test
+    } @Test
 
     scroll_to_shows_the_row_with_the_key :: () {
         r: Rows;
@@ -276,7 +276,7 @@
         expect_near(find_label(*ui, "row 100").rect.y, r.list.rect.y, 0.01);
 
         expect(!scroll_to(r.list, 999999));
-    } @test
+    } @Test
 
     // Rows of different heights: a row is as tall as the lines it holds.
     Tall :: struct {
@@ -318,7 +318,7 @@
             require(row != null);
             expect(row.rect.y >= t.list.rect.y && row.rect.y + row.rect.h <= t.list.rect.y + t.list.rect.h);
         }
-    } @test
+    } @Test
 
     measured_rows_give_the_list_an_estimated_extent_that_settles :: () {
         t: Tall;
@@ -360,7 +360,7 @@
 
         expect(last != null);
         expect_near(last.rect.y + last.rect.h * t.lines[999], t.list.rect.y + t.list.rect.h, 0.5);
-    } @test
+    } @Test
 
     variable_rows_stack_without_gaps_or_overlap :: () {
         t: Tall;
@@ -389,7 +389,7 @@
         }
 
         expect(previous != null);
-    } @test
+    } @Test
 
     // The list is disposed with its scope: rows, nodes and the entry in the UI's lists.
     freeing_the_list_frees_every_row :: () {
@@ -405,7 +405,7 @@
 
         free(*ui);
         expect_equal(ui.virtuals.count, 0);
-    } @test
+    } @Test
 
     a_list_without_a_key_uses_the_index :: () {
         r: Rows;
@@ -428,7 +428,7 @@
         expect(scroll_to(r.list, 3000));
         frame(*ui);
         expect(find_label(*ui, "n3000") != null);
-    } @test
+    } @Test
 
     // Setting up one row's text must reach only that row, however many rows exist.
     one_row_changing_touches_a_constant_number_of_nodes :: () {
@@ -462,7 +462,7 @@
         // Every row in view re-reads the picked key; the rows out of view do not exist to be asked.
         expect_equal(computed[0], computed[1]);
         expect_equal(computed[1], computed[2]);
-    } @test
+    } @Test
 
     an_idle_virtual_list_does_no_work :: () {
         r: Rows;
@@ -484,7 +484,7 @@
         expect_equal(ui.stats.nodes_arranged, 0);
         expect_equal(ui.stats.nodes_painted, 0);
         expect_equal(ui.stats.frames_drawn, 0);
-    } @test
+    } @Test
 
     resizing_the_window_builds_the_rows_the_new_size_shows :: () {
         r: Rows;
@@ -505,7 +505,7 @@
         resize(*ui, 300, 220);
         frame(*ui);
         expect(find_label(*ui, "row 30") == null);
-    } @test
+    } @Test
 
     // The rows built are one under the other, none over another, and the last row is at the bottom of the view. A list
     // this long has offsets that 32-bit floats only tell apart to 8 points.
@@ -549,7 +549,7 @@
         frame(*ui);
 
         expect_rows_stacked(*ui, long.list, long.count);
-    } @test
+    } @Test
 
     measured_rows_of_a_list_with_millions_of_rows_do_not_overlap :: () {
         long: Long_List;
@@ -571,5 +571,5 @@
         frame(*ui);
 
         expect_rows_stacked(*ui, long.list, long.count);
-    } @test
+    } @Test
 }

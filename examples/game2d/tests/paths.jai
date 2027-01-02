@@ -13,7 +13,7 @@ a_relative_pack_is_found_in_the_current_directory :: (t: *Test) {
     expect(open_assets(*assets, .{ pack = "assets.zip" }), "the pack opens");
     // A relative --save lands here too.
     expect(file_exists("assets.zip"), "the current directory is unchanged");
-} @test
+} @Test
 
 // A window of another shape shows the whole world, centred, as large as it fits.
 a_resized_window_shows_the_whole_world :: (t: *Test) {
@@ -23,4 +23,4 @@ a_resized_window_shows_the_whole_world :: (t: *Test) {
     expect_equal(renderer.scale, 2.0);
     expect_equal(renderer.offset.x, cast(float) VIEW_W);
     expect_equal(renderer.offset.y, 0.0);
-} @test
+} @Test

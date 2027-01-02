@@ -79,4 +79,4 @@ fetch_all_rows :: (b: *Bench) {
 
         reset_temporary_storage();
     }
-} @bench
+} @Bench

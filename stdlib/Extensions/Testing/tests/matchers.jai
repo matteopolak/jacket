@@ -22,20 +22,20 @@ failing :: (value: $T, matcher: Matcher, message: string, loc := #caller_locatio
 
 assert_that_returns_whether_it_held :: () {
     expect(assert_that(1, is(1)));
-} @test
+} @Test
 
 failed_matcher_fails_the_test :: () {
     assert_that(4, greater_than(5));
-} @test @should_fail(greater)
+} @Test @ShouldFail(greater)
 
 require_that_returns_when_it_fails :: () {
     require_that("abc", contains("x"));
     expect(false, "unreachable");
-} @test @should_fail(contain)
+} @Test @ShouldFail(contain)
 
 require_that_goes_on_when_it_holds :: () {
     require_that("abc", contains("b"));
-} @test
+} @Test
 
 equality :: () {
     passing(5, is(5));
@@ -47,7 +47,7 @@ equality :: () {
     failing(4, is(5), "expected 4 to equal 5");
     failing(5, not(is(5)), "expected 5 not to equal 5");
     failing("1", is(1), "expected \"1\" to equal 1");
-} @test
+} @Test
 
 equality_of_composites_shows_the_diff :: () {
     failing("abcd", is("abXd"), "got:  \"abcd\"\nwant: \"abXd\"\n         ^ first difference at byte 2");
@@ -55,20 +55,20 @@ equality_of_composites_shows_the_diff :: () {
     assert_that(explain(s32.[1, 2, 3], is(s32.[1, 5, 3])), contains("[1]: got 2, want 5"));
     assert_that(explain("one\ntwo\n", is("one\n2\n")), contains("+++"));
     failing("abc", not(is("abc")), "expected \"abc\" not to equal \"abc\"");
-} @test
+} @Test
 
 // Lines that differ only in what does not show are still told apart.
 line_diffs_show_line_ends :: () {
     failing("a\nb", is("a\nb\n"), "--- want\n+++ got\n  a\n  b\nwant ends with a line break, got does not");
     failing("a\n", is("a"), "--- want\n+++ got\n  a\ngot ends with a line break, want does not");
     failing("a\r\n", is("a\n"), "--- want\n+++ got\n+ a\\r\n- a");
-} @test
+} @Test
 
 // The caret counts characters, not the bytes that encode them.
 the_caret_counts_characters :: () {
     failing("ééa", is("ééb"), "got:  \"ééa\"\nwant: \"ééb\"\n         ^ first difference at byte 4");
     failing("né", is("nè"), "got:  \"né\"\nwant: \"nè\"\n        ^ first difference at byte 2");
-} @test
+} @Test
 
 comparisons :: () {
     passing(6, greater_than(5));
@@ -94,7 +94,7 @@ comparisons :: () {
     failing(4, between(5, 6), "expected 4 to be between 5 and 6");
     failing("x", greater_than(1), "expected \"x\" to be greater than 1");
     failing(4, not(less_than(5)), "expected 4 not to be less than 5");
-} @test
+} @Test
 
 near_allows_a_tolerance :: () {
     passing(0.5, near(0.45, 0.1));
@@ -105,7 +105,7 @@ near_allows_a_tolerance :: () {
     nan := (cast(*float64) *bits).*;
 
     failing(nan, near(1, 1000), "expected NaN to be within 1000 of 1");
-} @test
+} @Test
 
 string_matchers :: () {
     passing("hello world", contains("lo w"));
@@ -124,7 +124,7 @@ string_matchers :: () {
     failing("hello", is_empty(), "expected \"hello\" to be empty");
     failing("hello", has_length(4), "expected \"hello\" to have length 4");
     failing("hello", not(contains("ell")), "expected \"hello\" not to contain \"ell\"");
-} @test
+} @Test
 
 array_matchers :: () {
     numbers := s32.[3, 1, 2];
@@ -150,7 +150,7 @@ array_matchers :: () {
     array_add(*dynamic, 4, 5);
     passing(dynamic, contains(5));
     passing(dynamic, has_length(2));
-} @test
+} @Test
 
 item_matchers :: () {
     numbers := s32.[3, 1, 2];
@@ -165,7 +165,7 @@ item_matchers :: () {
     failing(s32.[], has_item(is(1)), "expected [] to have an item that should equal 1");
     failing(numbers, not(has_item(is(1))), "expected [3, 1, 2] not to have an item that should equal 1");
     failing(5, each(is(5)), "expected 5 to have every item that should equal 5");
-} @test
+} @Test
 
 truthiness_and_pointers :: () {
     number := 4;
@@ -181,7 +181,7 @@ truthiness_and_pointers :: () {
     failing(3, is_true(), "expected 3 to be true");
     failing(pointer, not_null(), "expected null not to be null");
     failing(3, is_null(), "expected 3 to be null");
-} @test
+} @Test
 
 type_checks :: () {
     passing(5, of_type(s64));
@@ -195,7 +195,7 @@ type_checks :: () {
 
     failing(5, of_type(string), "expected 5 to be of type string");
     failing(cast(u8) 5, not(of_type(u8)), "expected 5 not to be of type u8");
-} @test
+} @Test
 
 composition :: () {
     passing(5, all_of(greater_than(1), less_than(10), not(is(7))));
@@ -211,13 +211,13 @@ composition :: () {
     failing(5, any_of(), "expected 5 to satisfy any of: ");
     failing(5, not(any_of(is(1), is(5))), "expected 5 not to equal 5");
     failing(5, not(all_of(is(5), greater_than(1))), "expected 5 not to satisfy all of: equal 5; be greater than 1");
-} @test
+} @Test
 
 matchers_read_other_matchers_into_messages :: () {
     failing(5, not(is(5)), "expected 5 not to equal 5");
     failing(5, all_of(not(is(5))), "expected 5 not to equal 5");
     failing(5, any_of(not(is(5)), not(is(5))), "expected 5 to satisfy any of: not equal 5; not equal 5");
-} @test
+} @Test
 
 matchers_work_on_any_value :: () {
     values: [..] Any;
@@ -228,7 +228,7 @@ matchers_work_on_any_value :: () {
         passing(it, not(is_null()));
         passing(it, not(is_empty()));
     }
-} @test
+} @Test
 
 an_empty_any_is_a_value :: () {
     empty: Any;
@@ -240,11 +240,11 @@ an_empty_any_is_a_value :: () {
     assert_that(five, not(is(empty)));
     assert_that(empty, not(any_of(is_empty(), is_null(), is_true(), greater_than(3), near(1.0, 2.0), has_length(0), each(is(2)), contains("a"))));
     expect_equal(explain(empty, is(five)), "expected an empty Any to equal 5");
-} @test
+} @Test
 
 an_empty_any_differs :: () {
     empty: Any;
     five: Any = 5;
 
     expect_equal(five, empty);
-} @test @should_fail("got a s64 (5), want an empty Any")
+} @Test @ShouldFail("got a s64 (5), want an empty Any")

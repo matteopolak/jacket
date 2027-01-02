@@ -71,7 +71,7 @@ local_movement_is_immediate_and_matches_the_server :: (t: *Test) {
 
     assert(length(server - local) < 0.01, "server % client %", server, local);
     assert(client.net.corrections <= 2, "unneeded corrections: %", client.net.corrections);
-} @test
+} @Test
 
 net_pred_teleport :: (game: *Game) {
     for view: query(*game.world, .[Networked, Transform]) {
@@ -102,4 +102,4 @@ a_server_side_correction_is_applied_on_the_client :: (t: *Test) {
     local := client_position(client);
 
     assert(length(server - local) < 0.01, "server % client %", server, local);
-} @test
+} @Test

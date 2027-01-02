@@ -1,7 +1,7 @@
-// A test framework. A test is a procedure with a `@test` note, found at compile time and run by
+// A test framework. A test is a procedure with a `@Test` note, found at compile time and run by
 // `jacket test`. The `expect*` checks report a failure and let the test go on; the `require*`
 // ones report it and return from the test. [assert_that] checks a value against a matcher,
-// `@cases` and `@property` run a test over a list or over generated inputs, and
+// `@Cases` and `@Property` run a test over a list or over generated inputs, and
 // [expect_snapshot] compares output with a stored file.
 //
 // ```jai,no_run
@@ -11,7 +11,7 @@
 //     value, ok := string_to_int("42");
 //     require(ok);
 //     expect_equal(value, 42);
-// } @test
+// } @Test
 // ```
 //
 // A test runs with a context allocator that fails it on a leak or a bad free, and with temporary
@@ -55,7 +55,7 @@ Test :: struct {
     snapshots: s64;
 }
 
-// The benchmark that is running (`bench.jai`). A `@bench` procedure measures a `for b { ... }` loop.
+// The benchmark that is running (`bench.jai`). A `@Bench` procedure measures a `for b { ... }` loop.
 Bench :: struct {
     bytes_per_iteration: s64;
     items_per_iteration: s64;
@@ -100,7 +100,7 @@ log :: (t: *Test, format: string, args: ..Any) {
 // ```jai,no_run
 // needs_a_gpu :: (t: *Test) {
 //     skip(t, "no GPU on this machine");
-// } @test
+// } @Test
 // ```
 //
 // - t: the running test.
@@ -175,7 +175,7 @@ intercept_failures :: (interceptor: Failure_Interceptor) -> Failure_Interceptor 
 // writes_a_file :: (t: *Test) {
 //     path := tprint("%/out.txt", temp_dir(t));
 //     expect(write_entire_file(path, "hi"));
-// } @test
+// } @Test
 // ```
 //
 // - t: the running test, or any of its subtests.
@@ -195,7 +195,7 @@ temp_dir :: (t: *Test, loc := #caller_location) -> string {
 //     cleanup(t, (data: *void) {
 //         free(data);
 //     }, buffer);
-// } @test
+// } @Test
 // ```
 //
 // - t: the running test.

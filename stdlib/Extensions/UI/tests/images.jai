@@ -16,7 +16,7 @@
         draw_image(*ui, .{ 0, 0, 0, 10 }, picture);
         assert(ui.draw.cmds.count == 1);
         assert(ui.draw.cmds[0].image.pixels.data == picture.pixels.data);
-    } @test
+    } @Test
 
     // An image a node paints fades with the node, as its other commands do.
     opacity_fades_a_painted_image :: (t: *Test) {
@@ -45,5 +45,5 @@
         }
 
         expect_equal(drawn, 1);
-    } @test
+    } @Test
 }

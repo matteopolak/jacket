@@ -27,4 +27,4 @@ mixed_stream :: (b: *Bench) {
         assert(error.kind == .NONE);
         black_box(total);
     }
-} @bench
+} @Bench

@@ -70,7 +70,7 @@
         expect(window_hit_at(ui, minimize.rect.x + 2, minimize.rect.y + 2) == .MINIMIZE);
         expect(window_hit_at(ui, maximize.rect.x + 2, maximize.rect.y + 2) == .MAXIMIZE);
         expect(window_hit_at(ui, close.rect.x + 2, close.rect.y + 2) == .CLOSE);
-    } @test
+    } @Test
 
     the_window_buttons_ask_the_window_to_act :: () {
         p: Title_Probe;
@@ -95,7 +95,7 @@
         expect(p.actions[0] == .MINIMIZE);
         expect(p.actions[1] == .TOGGLE_MAXIMIZE);
         expect(p.actions[2] == .CLOSE);
-    } @test
+    } @Test
 
     a_system_title_bar_draws_no_buttons_and_no_inset :: () {
         p: Title_Probe;
@@ -109,7 +109,7 @@
 
         expect(find_role(*p.ui, .BUTTON, 1) == null);
         expect(find_role(*p.ui, .BUTTON, 0).rect.x < 30);
-    } @test
+    } @Test
 
     a_marked_row_is_all_title_bar_but_its_buttons_and_the_bar_has_no_background :: () {
         ui := headless(.{ width = 400, height = 100, system_fonts = true });
@@ -145,5 +145,5 @@
 
         // The menu bar sits on the bar around it.
         expect_equal(find_role(*ui, .MENU_BAR).style.background.a, 0.0);
-    } @test
+    } @Test
 }

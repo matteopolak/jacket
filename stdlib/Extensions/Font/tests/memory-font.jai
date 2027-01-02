@@ -69,7 +69,7 @@ a_font_from_memory_measures_and_draws_its_glyph :: () {
     for 0..7 if text.atlas.pixels[y * text.atlas.width + x + it] > 128 lit += 1;
 
     expect_equal(lit, 6); // 0x7E: the middle six pixels
-} @test
+} @Test
 
 // Ours: a glyph that no atlas row can hold must not be written past the atlas.
 a_glyph_larger_than_the_atlas_is_not_drawn :: () {
@@ -106,7 +106,7 @@ a_glyph_larger_than_the_atlas_is_not_drawn :: () {
         expect_equal(run.glyphs.count, 0);
         expect(!text.atlas.full, "clearing the atlas would not make room");
     }
-} @test
+} @Test
 
 // Ours: a role that was set keeps its font when the other role, still unset, is measured.
 setting_only_the_code_font_keeps_it :: () {
@@ -122,7 +122,7 @@ setting_only_the_code_font_keeps_it :: () {
     // `.SANS` has no font yet, so it draws with the one there is.
     expect_equal(text_width(*text, "AA", .{ size = 8 }), 16.0);
     expect_equal(text_width(*text, "AA", .{ font = .MONO, size = 8 }), 16.0);
-} @test
+} @Test
 
 // Ours: a negative face index names no face, though FreeType opens a handle for one to count faces.
 a_negative_face_index_is_refused :: () {
@@ -134,7 +134,7 @@ a_negative_face_index_is_refused :: () {
 
     expect(!ok);
     expect_equal(text.fonts.count, 0);
-} @test
+} @Test
 
 bytes_that_are_not_a_font_are_refused :: () {
     text: Text_System;
@@ -144,4 +144,4 @@ bytes_that_are_not_a_font_are_refused :: () {
     _, ok := load_font_data(*text, copy_string("not a font"), "garbage");
 
     expect(!ok);
-} @test
+} @Test

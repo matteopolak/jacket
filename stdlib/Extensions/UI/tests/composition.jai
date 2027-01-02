@@ -37,7 +37,7 @@
         set(app.shown, false);
         frame(*ui);
         expect(!ui.ime_active);
-    } @test
+    } @Test
 
     marked_updates_commit_once_and_undo_restores_the_selection :: () {
         ui := headless();
@@ -74,7 +74,7 @@
         expect_equal(contents(*edit), "before 仮名 after");
         expect(undo_edit(*edit));
         expect_equal(contents(*edit), "before selected after");
-    } @test
+    } @Test
 
     cancelled_preedit_does_not_modify_the_document :: () {
         ui := headless();
@@ -99,7 +99,7 @@
         options.read_only = true;
         handle_key(*ui, *edit, .{ kind = .COMPOSITION, composition = "no", commit = true }, style, options, 10);
         expect_equal(contents(*edit), "unchanged");
-    } @test
+    } @Test
     composition_does_not_merge_with_adjacent_typing :: () {
         ui := headless();
 
@@ -118,6 +118,6 @@
         expect_equal(contents(*edit), "a");
         expect(undo_edit(*edit));
         expect_equal(contents(*edit), "");
-    } @test
+    } @Test
 
 }

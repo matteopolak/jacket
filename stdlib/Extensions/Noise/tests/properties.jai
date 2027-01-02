@@ -42,7 +42,7 @@ gradient_noise_stays_in_range :: (probe: Probe) {
     d := gradient_noise(*n, p);
 
     expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c) && in_unit_range(d), tprint("seed %: % % % % at %", probe.seed, a, b, c, d, p));
-} @test @property(400) @generate(any_probe)
+} @Test @Property(400) @Generate(any_probe)
 
 simplex_noise_stays_in_range :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -54,7 +54,7 @@ simplex_noise_stays_in_range :: (probe: Probe) {
     d := simplex_noise(*n, p.x);
 
     expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c) && in_unit_range(d), tprint("seed %: % % % % at %", probe.seed, a, b, c, d, p));
-} @test @property(400) @generate(any_probe)
+} @Test @Property(400) @Generate(any_probe)
 
 ORIENTATIONS_2D :: Simplex_Orientation.[.CLASSIC, .IMPROVE_X];
 
@@ -70,7 +70,7 @@ simplex_orientations_stay_in_range :: (probe: Probe) {
     for orientation: ORIENTATIONS_2D expect(in_unit_range(simplex_noise(*n, p2, orientation)), tprint("2D % at %", orientation, p2));
     for orientation: ORIENTATIONS_3D expect(in_unit_range(simplex_noise(*n, p3, orientation)), tprint("3D % at %", orientation, p3));
     for orientation: ORIENTATIONS_4D expect(in_unit_range(simplex_noise(*n, p, orientation)), tprint("4D % at %", orientation, p));
-} @test @property(400) @generate(any_probe)
+} @Test @Property(400) @Generate(any_probe)
 
 tiled_simplex_noise_stays_in_range :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -83,7 +83,7 @@ tiled_simplex_noise_stays_in_range :: (probe: Probe) {
     d := simplex_noise_tiled(*n, p, q);
 
     expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c) && in_unit_range(d), tprint("seed %: % % % % at % period %", probe.seed, a, b, c, d, p, q));
-} @test @property(400) @generate(any_probe)
+} @Test @Property(400) @Generate(any_probe)
 
 value_noise_stays_in_range :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -95,7 +95,7 @@ value_noise_stays_in_range :: (probe: Probe) {
     d := value_noise(*n, p);
 
     expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c) && in_unit_range(d), tprint("seed %: % % % % at %", probe.seed, a, b, c, d, p));
-} @test @property(400) @generate(any_probe)
+} @Test @Property(400) @Generate(any_probe)
 
 // The documented ranges hold on a dense scan too, not only on random probes.
 noise_stays_in_range_on_a_dense_scan :: () {
@@ -121,7 +121,7 @@ noise_stays_in_range_on_a_dense_scan :: () {
             if !value_in expect(false, tprint("value at %", r));
         }
     }
-} @test
+} @Test
 
 noise_uses_the_whole_range_and_is_centered :: () {
     n := make_noise(7);
@@ -145,7 +145,7 @@ noise_uses_the_whole_range_and_is_centered :: () {
 
     expect(abs(sum_g / count) < 0.05 && abs(sum_s / count) < 0.05, tprint("means % and %", sum_g / count, sum_s / count));
     expect(high_g > 0.6 && high_s > 0.6, tprint("peaks % and %", high_g, high_s));
-} @test
+} @Test
 
 // ---- Determinism and seeds ----
 
@@ -163,7 +163,7 @@ noise_is_deterministic :: (probe: Probe) {
 
     expect(ca.f1 == cb.f1 && ca.f2 == cb.f2 && ca.id == cb.id, "cellular");
     expect(fbm(*a, p) == fbm(*b, p) && warp(*a, p, 1) == warp(*b, p, 1), "fractal");
-} @test @property(200) @generate(any_probe)
+} @Test @Property(200) @Generate(any_probe)
 
 different_seeds_give_different_noise :: () {
     a := make_noise(1);
@@ -177,7 +177,7 @@ different_seeds_give_different_noise :: () {
     }
 
     expect(differing > 95, tprint("only % of 100 samples differed between seeds", differing));
-} @test
+} @Test
 
 gradient_noise_is_zero_at_whole_numbers :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -187,7 +187,7 @@ gradient_noise_is_zero_at_whole_numbers :: (probe: Probe) {
     w := Math.floor(probe.p.w);
 
     expect(gradient_noise(*n, x) == 0 && gradient_noise(*n, Vec2.{ x, y }) == 0 && gradient_noise(*n, Vec3.{ x, y, z }) == 0 && gradient_noise(*n, Vec4.{ x, y, z, w }) == 0, tprint("seed %: not zero at (%, %, %, %)", probe.seed, x, y, z, w));
-} @test @property(200) @generate(any_probe)
+} @Test @Property(200) @Generate(any_probe)
 
 value_noise_equals_the_cell_hash_at_whole_numbers :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -196,7 +196,7 @@ value_noise_equals_the_cell_hash_at_whole_numbers :: (probe: Probe) {
     cell := IVec2.{ cast(s32) x, cast(s32) y };
 
     expect(value_noise(*n, Vec2.{ x, y }) == signed_float(hash(cell, probe.seed)), tprint("seed %, cell %", probe.seed, cell));
-} @test @property(200) @generate(any_probe)
+} @Test @Property(200) @Generate(any_probe)
 
 // ---- Tiling ----
 
@@ -242,7 +242,7 @@ tiled_noise_repeats_along_every_axis :: (probe: Probe) {
     expect(abs(simplex_noise_tiled(*n, p2, period_f) - simplex_noise_tiled(*n, p2 + shift2, period_f)) < 2.0e-3, "simplex 2D");
     expect(abs(simplex_noise_tiled(*n, p3, period3) - simplex_noise_tiled(*n, p3 + shift3, period3)) < 2.0e-3, "simplex 3D");
     expect(abs(simplex_noise_tiled(*n, p, period4) - simplex_noise_tiled(*n, p + shift4, period4)) < 2.0e-3, "simplex 4D");
-} @test @property(200) @generate(any_probe)
+} @Test @Property(200) @Generate(any_probe)
 
 tiled_fractals_repeat :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -256,7 +256,7 @@ tiled_fractals_repeat :: (probe: Probe) {
     expect(abs(fbm_tiled(*n, p, q, f, .SIMPLEX) - fbm_tiled(*n, p + shift, q, f, .SIMPLEX)) < 5.0e-3, "fbm simplex");
     expect(abs(ridged_tiled(*n, p, q, f) - ridged_tiled(*n, p + shift, q, f)) < 4.0e-3, "ridged");
     expect(abs(turbulence_tiled(*n, p, q, f) - turbulence_tiled(*n, p + shift, q, f)) < 2.0e-3, "turbulence");
-} @test @property(100) @generate(any_probe)
+} @Test @Property(100) @Generate(any_probe)
 
 // ---- Continuity ----
 
@@ -296,7 +296,7 @@ noise_is_continuous :: (probe: Probe) {
     expect(continuous_to(value_noise(*n, p), value_noise(*n, q), 4 * step, 8), "value 4D");
 
     expect(continuous_to(fbm(*n, Vec2.{ p.x, p.y }), fbm(*n, Vec2.{ q.x, q.y }), 2 * step, 8), "fbm");
-} @test @property(300) @generate(any_probe)
+} @Test @Property(300) @Generate(any_probe)
 
 // The distance to the nearest point cannot change faster than the sample moves.
 cellular_distances_are_one_lipschitz :: (probe: Probe) {
@@ -315,7 +315,7 @@ cellular_distances_are_one_lipschitz :: (probe: Probe) {
     b2 := cellular(*n, Vec2.{ q.x, q.y });
 
     expect(abs(a2.f1 - b2.f1) <= step * SQRT2 + 1.0e-5, tprint("2D f1 % vs %", a2.f1, b2.f1));
-} @test @property(300) @generate(any_probe)
+} @Test @Property(300) @Generate(any_probe)
 
 // ---- Cellular noise ----
 
@@ -339,7 +339,7 @@ cellular_distances_are_ordered_and_bounded :: (probe: Probe) {
         expect(b.f1 >= 0 && b.f1 <= b.f2 && b.f1 <= bounds3[kind * 2] && b.f2 <= bounds3[kind * 2 + 1], tprint("3D % % %", distance, b.f1, b.f2));
         expect(c.f1 >= 0 && c.f1 <= c.f2 && c.f1 <= bounds4[kind * 2] && c.f2 <= bounds4[kind * 2 + 1], tprint("4D % % %", distance, c.f1, c.f2));
     }
-} @test @property(300) @generate(any_probe)
+} @Test @Property(300) @Generate(any_probe)
 
 cellular_noise_without_jitter_is_a_regular_grid :: (probe: Probe) {
     n := make_noise(probe.seed);
@@ -352,7 +352,7 @@ cellular_noise_without_jitter_is_a_regular_grid :: (probe: Probe) {
 
     expect(abs(c.f1 - Math.sqrt(dx * dx + dy * dy)) < 1.0e-5, tprint("f1 % at %", c.f1, p));
     expect(c.id == hash(cell, probe.seed), tprint("id % for cell %", c.id, cell));
-} @test @property(200) @generate(any_probe)
+} @Test @Property(200) @Generate(any_probe)
 
 // ---- Cellular noise is exact ----
 
@@ -479,7 +479,7 @@ cellular_agrees_with_a_brute_force_search :: (probe: Probe) {
             expect(abs(got.f1 - f1) <= 2.0e-5 && abs(got.f2 - f2) <= 2.0e-5, tprint("seed %, %D %, jitter %, at %: f1 % vs %, f2 % vs %", probe.seed, lanes, distance, jitter, probe.p, got.f1, f1, got.f2, f2));
         }
     }
-} @test @property(80) @generate(any_probe)
+} @Test @Property(80) @Generate(any_probe)
 
 // A 3 by 3 block of cells is not enough: now and then the second nearest point lies further out
 // (about 1 sample in 1000 near the corners of a cell). This keeps the test above honest, since it
@@ -504,7 +504,7 @@ cellular_second_nearest_point_can_lie_beyond_the_next_cells :: () {
     }
 
     expect(beyond > 0, "no sample needed cells beyond the next ones");
-} @test
+} @Test
 
 // Improved noise is not clamped: in 3D and 4D a few points pass 1 by a little. The classic values
 // stay as they are, and this holds them to the documented bound.
@@ -523,4 +523,4 @@ gradient_noise_passes_one_slightly_in_three_and_four_dimensions :: () {
 
         expect(abs(a) <= 1.04 && abs(b) <= 1.04, tprint("% % at %", a, b, p));
     }
-} @test
+} @Test

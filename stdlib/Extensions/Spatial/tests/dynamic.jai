@@ -309,7 +309,7 @@ a_tree_stays_sound_and_exact_through_random_edits :: (ops: Ops) {
         if it_index >= model.count break;
         expect(contains(*bvh, it.handle), "contains");
     }
-} @test @property(400) @generate(any_ops)
+} @Test @Property(400) @Generate(any_ops)
 
 a_tree_ray_cast_and_frustum_query_stay_exact_through_random_edits :: (ops: Ops) {
     bvh: Bvh(3, float32, int);
@@ -343,7 +343,7 @@ a_tree_ray_cast_and_frustum_query_stay_exact_through_random_edits :: (ops: Ops) 
     }
 
     expect(same_set(in_view, wanted_in_view), "frustum query");
-} @test @property(300) @generate(any_ops)
+} @Test @Property(300) @Generate(any_ops)
 
 a_two_dimensional_tree_stays_sound_and_exact_through_random_edits :: (ops: Ops2) {
     bvh: Bvh(2, float32, int);
@@ -376,7 +376,7 @@ a_two_dimensional_tree_stays_sound_and_exact_through_random_edits :: (ops: Ops2)
 
     expect(found == (best >= 0), "ray found");
     if found expect(abs(distance - best_distance) < 1.0e-4, "ray distance");
-} @test @property(300) @generate(any_ops_2d)
+} @Test @Property(300) @Generate(any_ops_2d)
 
 a_tree_built_first_then_edited_matches_a_scan :: (ops: Ops) {
     // Start from a built tree over some of the items, then edit it.
@@ -411,7 +411,7 @@ a_tree_built_first_then_edited_matches_a_scan :: (ops: Ops) {
     rebuild(*bvh);
     expect(validate(*bvh) == "", "after rebuild");
     expect(matches_scan(*bvh, *model, ops.probe), "box query after rebuild");
-} @test @property(300) @generate(any_ops)
+} @Test @Property(300) @Generate(any_ops)
 
 // ---- Shape and cost ----
 
@@ -465,7 +465,7 @@ inserting_items_in_sorted_order_keeps_the_tree_shallow :: () {
         query(*bvh, Aabb3.{ Vec3.{ 100.5, 0, 0 }, Vec3.{ 102.5, 1, 1 } }, *found);
         expect(found.count == 3, tprint("found %", found.count));
     }
-} @test
+} @Test
 
 deleting_every_item_empties_the_tree_and_it_can_be_filled_again :: () {
     items := items_along_a_line(300, false);
@@ -502,7 +502,7 @@ deleting_every_item_empties_the_tree_and_it_can_be_filled_again :: () {
     // The freed nodes are reused rather than the node list growing.
     expect(bvh.nodes.count <= nodes_before, tprint("nodes % then %", nodes_before, bvh.nodes.count));
     expect(validate(*bvh) == "", "refilled");
-} @test
+} @Test
 
 moving_every_item_many_times_keeps_the_cost_near_a_fresh_tree :: () {
     rng := rng_seeded(7);
@@ -552,7 +552,7 @@ moving_every_item_many_times_keeps_the_cost_near_a_fresh_tree :: () {
     // Measured about 1.6 here: stay within a small factor of a fresh build.
     expect(ratio < 2.5, tprint("cost % against a fresh tree's %: ratio %", edited, cost(*fresh), ratio));
     expect(depth(*bvh) <= 3 * log2_ceil(count), tprint("depth %", depth(*bvh)));
-} @test
+} @Test
 
 duplicate_and_missing_handles_are_refused :: () {
     bvh: Bvh(2, float32, int);
@@ -563,7 +563,7 @@ duplicate_and_missing_handles_are_refused :: () {
     expect(insert(*bvh, 1, Aabb2.{ Vec2.ZERO, Vec2.ONE }), "insert");
     expect(!insert(*bvh, 1, Aabb2.{ Vec2.{ 5, 5 }, Vec2.{ 6, 6 } }), "duplicate insert");
     expect(bvh.items.count == 1 && bvh.items[0].box.max == Vec2.ONE, "the first box is kept");
-} @test
+} @Test
 
 an_empty_box_can_be_inserted_and_is_never_found :: () {
     bvh: Bvh(2, float32, int);
@@ -584,7 +584,7 @@ an_empty_box_can_be_inserted_and_is_never_found :: () {
     found.count = 0;
     query(*bvh, Aabb2.{ Vec2.{ 7, 7 }, Vec2.{ 10, 10 } }, *found);
     expect(found.count == 1 && found[0] == 2, "found after the move");
-} @test
+} @Test
 
 a_tree_of_float64_boxes_is_edited_like_one_of_float32 :: () {
     bvh: Bvh(3, float64, string);
@@ -600,4 +600,4 @@ a_tree_of_float64_boxes_is_edited_like_one_of_float32 :: () {
     defer array_free(found);
     query(*bvh, DAabb3.{ DVec3.{ 8, 0, 0 }, DVec3.{ 11, 1, 1 } }, *found);
     expect(found.count == 1 && found[0] == "a", "found");
-} @test
+} @Test

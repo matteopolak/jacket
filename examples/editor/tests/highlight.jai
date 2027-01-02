@@ -73,7 +73,7 @@ spans_take_their_colours_from_the_theme_roles :: (t: *Test) {
 
     spans = highlight_line("count: int @note");
     expect_equal(span_color(spans, 11), custom.syntax_decorator);
-} @test
+} @Test
 
 a_theme_change_recolours_the_same_line :: (t: *Test) {
     ui := headless(.{ width = 100, height = 100 });
@@ -94,4 +94,4 @@ a_theme_change_recolours_the_same_line :: (t: *Test) {
 
     expect(mocha.a > 0 && latte.a > 0);
     expect(mocha != latte);
-} @test
+} @Test

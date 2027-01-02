@@ -100,7 +100,7 @@
         expect(dragging(ui) == null);
         expect_equal(probe.clicks, 0);
         expect_equal(ui.overlays.count, 0);
-    } @test
+    } @Test
 
     hover_handlers_see_every_move_over_a_target :: () {
         probe: Drag_Probe;
@@ -120,7 +120,7 @@
         frame(ui);
         expect(probe.drop_info.fy > 0.6);
         expect(probe.drop_info.fx > 0);
-    } @test
+    } @Test
 
     a_target_of_another_kind_does_not_take_the_drop :: () {
         probe: Drag_Probe;
@@ -138,7 +138,7 @@
         frame(ui);
         expect_equal(probe.drops.count, 0);
         expect(dragging(ui) == null);
-    } @test
+    } @Test
 
     a_target_with_no_kind_takes_anything :: () {
         probe: Drag_Probe;
@@ -154,7 +154,7 @@
 
         expect_equal(probe.drops.count, 1);
         expect_equal(probe.drops[0], "any:asset");
-    } @test
+    } @Test
 
     releasing_over_nothing_cancels :: () {
         probe: Drag_Probe;
@@ -173,7 +173,7 @@
         expect(dragging(ui) == null);
         expect_equal(probe.drops.count, 0);
         expect_equal(probe.clicks, 0);
-    } @test
+    } @Test
 
     escape_cancels_a_drag :: () {
         probe: Drag_Probe;
@@ -195,7 +195,7 @@
         send_mouse_up(ui);
         frame(ui);
         expect_equal(probe.drops.count, 0);
-    } @test
+    } @Test
 
     a_short_press_is_still_a_click :: () {
         probe: Drag_Probe;
@@ -218,7 +218,7 @@
         send_mouse_up(ui);
         frame(ui);
         expect_equal(probe.clicks, 2);
-    } @test
+    } @Test
 
     the_ghost_and_highlight_are_drawn_above_everything :: () {
         probe: Drag_Probe;
@@ -253,7 +253,7 @@
         frame(ui);
         frame(ui);
         expect(ghost.cmds.count < before);
-    } @test
+    } @Test
 
     hovering_still_works_during_a_drag :: () {
         probe: Drag_Probe;
@@ -265,7 +265,7 @@
         press_on(ui, "Cube");
         move_to(ui, "Folder");
         expect(ui.hover == find_label(ui, "Folder"));
-    } @test
+    } @Test
 
     a_ui_freed_during_a_drag_is_clean :: () {
         probe: Drag_Probe;
@@ -274,7 +274,7 @@
         press_on(*probe.ui, "Cube");
         move_to(*probe.ui, "Folder");
         drag_free(*probe);
-    } @test
+    } @Test
 
     // The border colour of the highlight the ghost draws over the target.
     drag_outline :: (ui: *UI_State) -> Color {
@@ -309,7 +309,7 @@
         frame(ui);
         expect_equal(probe.drops.count, 0);
         expect(drop_refused_under_pointer(ui) == null);
-    } @test
+    } @Test
 
     a_can_drop_check_refuses_a_payload_of_the_right_kind :: () {
         probe: Drag_Probe;
@@ -327,7 +327,7 @@
         send_mouse_up(ui);
         frame(ui);
         expect_equal(probe.drops.count, 0);
-    } @test
+    } @Test
 
     a_can_drop_check_that_says_yes_takes_the_drop :: () {
         probe: Drag_Probe;
@@ -348,7 +348,7 @@
         frame(ui);
         expect_equal(probe.drops.count, 1);
         expect_equal(probe.drops[0], "picky:9");
-    } @test
+    } @Test
 
     the_ghost_of_a_refused_drop_uses_the_error_colour :: () {
         probe: Drag_Probe;
@@ -367,5 +367,5 @@
 
         expect(accepted == default_theme().accent);
         expect(refused == default_theme().error);
-    } @test
+    } @Test
 }

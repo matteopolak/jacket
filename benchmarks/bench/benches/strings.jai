@@ -13,7 +13,7 @@ join_words :: (b: *Bench) {
         black_box(text.count);
         free(text);
     }
-} @bench @min_time(300)
+} @Bench @MinTime(300)
 
 grow_array :: (b: *Bench) {
     for b {
@@ -24,15 +24,15 @@ grow_array :: (b: *Bench) {
         black_box(numbers.count);
         array_free(numbers);
     }
-} @bench @samples(15)
+} @Bench @Samples(15)
 
 empty_loop :: (b: *Bench) {
     for b {
         black_box(it);
     }
-} @bench
+} @Bench
 
 // Nothing to do in the body: the optimizer deletes the loop, so this reports about zero.
 empty_body :: (b: *Bench) {
     for b {}
-} @bench
+} @Bench

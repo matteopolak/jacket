@@ -97,7 +97,7 @@ step_functions_match_the_output_tests :: () {
         got := steps(it.n, progress, it.jump) * 100;
         expect(abs(cast(float64) got - it.left) < 0.02, tprint("steps(%, %) under cubic-bezier(%, %, %, %) at %ms: got %px, want %px", it.n, it.jump, it.x1, it.y1, it.x2, it.y2, it.ms, got, it.left));
     }
-} @test
+} @Test
 
 // testcommon.js: the reference cubic-bezier. Binary subdivision on x with 30 steps.
 reference_bezier :: (x1: float64, y1: float64, x2: float64, y2: float64, x: float64) -> float64 {
@@ -145,7 +145,7 @@ bezier_extends_past_one :: () {
 
         within_pixels(got, want, tprint("at %ms", ms));
     }
-} @test
+} @Test
 
 // The same where the end tangent is vertical: cubic-bezier(0, 1.5, 1, 1.5) inside itself stays at 1.
 bezier_with_vertical_end_tangent_stays_at_one :: () {
@@ -159,7 +159,7 @@ bezier_with_vertical_end_tangent_stays_at_one :: () {
 
         within_pixels(cubic_bezier(0, 1.5, 1, 1.5, cubic_bezier(0, 1.5, 1, 1.5, t)), want, tprint("at %ms", ms));
     }
-} @test
+} @Test
 
 // "cubic-bezier easing with input progress less than 0": the effect cubic-bezier(0, -0.5, 1, -0.5) is
 // negative for the first 0.766 of the time, and the keyframe curve continues below 0 with slope 1 / 0.5.
@@ -177,7 +177,7 @@ bezier_extends_below_zero :: () {
 
         within_pixels(got, want, tprint("at %ms", ms));
     }
-} @test
+} @Test
 
 // The same where the start tangent is vertical: cubic-bezier(0, -0.5, 1, -0.5) inside itself stays at 0.
 bezier_with_vertical_start_tangent_stays_at_zero :: () {
@@ -191,4 +191,4 @@ bezier_with_vertical_start_tangent_stays_at_zero :: () {
 
         within_pixels(cubic_bezier(0, -0.5, 1, -0.5, cubic_bezier(0, -0.5, 1, -0.5, t)), want, tprint("at %ms", ms));
     }
-} @test
+} @Test

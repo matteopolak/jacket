@@ -5849,7 +5849,7 @@ Off by default. A note counts as read when compile-time code of the check loaded
 
 - notes the compiler reads;
 - the [declaration notes](../tools/jailint.md#declaration-notes);
-- the notes `jacket test` and the native library build read (`@test`, `@native`);
+- the notes `jacket test` and the native library build read (`@Test`, `@native`);
 - `@jailint_allow`;
 - any note, when the check did not finish or ran no compile-time code.
 

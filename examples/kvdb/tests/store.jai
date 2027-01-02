@@ -37,7 +37,7 @@ values_survive_a_reopen :: (t: *Test) {
 
     _, found = store_get(*store, "country");
     expect(!found);
-} @test
+} @Test
 
 the_newest_record_for_a_key_wins :: (t: *Test) {
     path := log_path(t);
@@ -66,7 +66,7 @@ the_newest_record_for_a_key_wins :: (t: *Test) {
     _, found := store_get(*store, "gone");
 
     expect(!found);
-} @test
+} @Test
 
 deleting_a_missing_key_writes_nothing :: (t: *Test) {
     store: Store;
@@ -76,7 +76,7 @@ deleting_a_missing_key_writes_nothing :: (t: *Test) {
 
     expect_equal(store_delete(*store, "nothing"), Write_Status.MISSING);
     expect_equal(store.log_size, 0);
-} @test
+} @Test
 
 keys_and_values_are_checked :: (t: *Test) {
     store: Store;
@@ -99,7 +99,7 @@ keys_and_values_are_checked :: (t: *Test) {
     memset(big.data, #char "v", big.count);
     expect_equal(store_put(*store, "big", big), Write_Status.INVALID);
     expect_equal(store_put(*store, "big", slice(big, 0, MAX_VALUE_SIZE)), Write_Status.OK);
-} @test
+} @Test
 
 scan_lists_a_prefix_in_key_order :: (t: *Test) {
     store: Store;
@@ -118,7 +118,7 @@ scan_lists_a_prefix_in_key_order :: (t: *Test) {
 
     expect_equal(store_scan(*store, "").count, 5);
     expect_equal(store_scan(*store, "nobody").count, 0);
-} @test
+} @Test
 
 // A crash in the middle of an append leaves the start of a record at the end of the log. Cutting
 // the last record at any byte must give back every earlier record and drop the rest.
@@ -163,7 +163,7 @@ recovery_truncates_a_torn_tail :: (t: *Test) {
         expect_equal(store_put(*store, "key3", "value3"), Write_Status.OK);
         store_close(*store);
     }
-} @test
+} @Test
 
 recovery_leaves_the_log_appendable :: (t: *Test) {
     path := log_path(t);
@@ -193,7 +193,7 @@ recovery_leaves_the_log_appendable :: (t: *Test) {
     value, found := store_get(*store, "after");
 
     expect(found && value == "crash");
-} @test
+} @Test
 
 // The last record may be whole in length but half-written in content: the bytes of a larger write
 // reach the disk out of order. That is a torn write as well.
@@ -215,7 +215,7 @@ a_damaged_last_record_counts_as_torn :: (t: *Test) {
     expect_equal(opened.status, Open_Status.RECOVERED);
     expect_equal(opened.dropped_bytes, ends[2] - ends[1]);
     expect_equal(store.index.count, 2);
-} @test
+} @Test
 
 // Damage with good records behind it did not come from a crash. Dropping the tail would lose
 // acknowledged writes, so the open fails and the file is left as it is.
@@ -239,7 +239,7 @@ checksum_mismatch_in_the_middle_is_reported :: (t: *Test) {
     expect_equal(opened.bad_offset, ends[0]);
     expect_equal(store.index.count, 0);
     expect_equal(log_bytes(path), before);
-} @test
+} @Test
 
 // A damaged size field makes a record reach past the end of the log, which looks like a torn
 // write. The whole records behind it show that it is not, so nothing may be cut off.
@@ -267,7 +267,7 @@ a_damaged_size_with_records_behind_it_is_corrupt :: (t: *Test) {
         expect_equal(log_bytes(path), before, field);
         flip_bit(path, at);
     }
-} @test
+} @Test
 
 an_unknown_record_kind_is_corrupt :: (t: *Test) {
     path := log_path(t);
@@ -287,7 +287,7 @@ an_unknown_record_kind_is_corrupt :: (t: *Test) {
 
     expect_equal(opened.status, Open_Status.CORRUPT);
     expect_equal(opened.bad_offset, ends[0]);
-} @test
+} @Test
 
 compaction_keeps_the_newest_values :: (t: *Test) {
     path := log_path(t);
@@ -339,7 +339,7 @@ compaction_keeps_the_newest_values :: (t: *Test) {
 
     value, _ = store_get(*store, "d");
     expect_equal(value, "4");
-} @test
+} @Test
 
 compaction_leaves_nothing_behind :: (t: *Test) {
     path := log_path(t);
@@ -355,7 +355,7 @@ compaction_leaves_nothing_behind :: (t: *Test) {
     _, leftover := file_open(tprint("%.compact", path));
 
     expect(!leftover, "the rewritten log was renamed over the old one");
-} @test
+} @Test
 
 compacting_an_empty_store_gives_an_empty_log :: (t: *Test) {
     path := log_path(t);
@@ -372,7 +372,7 @@ compacting_an_empty_store_gives_an_empty_log :: (t: *Test) {
     expect(result.ok);
     expect_equal(result.bytes_after, 0);
     expect_equal(log_bytes(path).count, 0);
-} @test
+} @Test
 
 // Ours: a log is read a part at a time, so one over 1 GiB is read too: here up to the zeros that follow its records.
 a_log_over_1_gib_is_read_and_left_alone :: (t: *Test) {
@@ -406,7 +406,7 @@ a_log_over_1_gib_is_read_and_left_alone :: (t: *Test) {
     size, _ := F.size(*kept);
 
     expect_equal(size, (1 << 30) + 1);
-} @test
+} @Test
 
 // Ours: records that cross the parts a log is read in come back whole, and a torn one after them is cut off.
 a_log_of_many_parts_replays_every_record :: (t: *Test) {
@@ -445,7 +445,7 @@ a_log_of_many_parts_replays_every_record :: (t: *Test) {
 
         expect(found && kept == value);
     }
-} @test
+} @Test
 
 #if OS == .LINUX {
     // Ours: a half written record is cut off at once, so later writes are not lost behind it.
@@ -484,7 +484,7 @@ a_log_of_many_parts_replays_every_record :: (t: *Test) {
         value, found := store_get(*store, "after");
 
         expect(found && value == "also kept");
-    } @test
+    } @Test
 
     #scope_file
 

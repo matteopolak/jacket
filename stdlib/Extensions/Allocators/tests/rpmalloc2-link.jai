@@ -81,7 +81,7 @@ LIBRARIES_WITH :: #run,host linked_libraries("with-rpmalloc2", WITH_RPMALLOC2);
 only_users_link_rpmalloc2 :: () {
     expect(contains(LIBRARIES_WITH, "rpmalloc2"), LIBRARIES_WITH);
     expect(!contains(LIBRARIES_WITHOUT, "rpmalloc2"), LIBRARIES_WITHOUT);
-} @test
+} @Test
 
 // Both allocators in one program: each serves its own blocks.
 both_rpmallocs_link :: () {
@@ -101,4 +101,4 @@ both_rpmallocs_link :: () {
     free(new,, rpmalloc2_allocator);
     Old.rpmalloc_allocator_proc(.FREE, 0, 0, old, null);
     Old.rpmalloc_allocator_proc(.SHUTDOWN, 0, 0, null, null);
-} @test
+} @Test

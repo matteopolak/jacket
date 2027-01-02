@@ -41,7 +41,7 @@ rpmalloc2_allocates_resizes_and_frees :: () {
     require_not_null(block);
     expect(rpmalloc2_usable_size(block) >= 100);
     free(block);
-} @test
+} @Test
 
 blocks_are_aligned :: () {
     context.allocator = rpmalloc2_allocator;
@@ -81,7 +81,7 @@ blocks_are_aligned :: () {
 
         alignment *= 2;
     }
-} @test
+} @Test
 
 zero_sizes :: () {
     context.allocator = rpmalloc2_allocator;
@@ -105,7 +105,7 @@ zero_sizes :: () {
         free(second);
         free(cast(*void) null,, allocator);
     }
-} @test
+} @Test
 
 impossible_sizes_return_null :: () {
     heap: Rpmalloc2_Heap;
@@ -128,7 +128,7 @@ impossible_sizes_return_null :: () {
     }
 
     expect_null(rpmalloc2_allocate_aligned(-1, 64));
-} @test
+} @Test
 
 large_blocks :: () {
     context.allocator = rpmalloc2_allocator;
@@ -152,7 +152,7 @@ large_blocks :: () {
     expect(holds(large, 1000, 3));
     free(large);
     expect_equal(rpmalloc2_statistics().huge, before);
-} @test
+} @Test
 
 rpmalloc2_caps_report :: () {
     caps := cast(Allocator_Caps) cast(u64) rpmalloc2_proc(.CAPS, 0, 0, null, null);
@@ -160,7 +160,7 @@ rpmalloc2_caps_report :: () {
     expect(caps & .MULTIPLE_THREADS != 0);
     expect(caps & .FREE != 0);
     expect(caps & .CREATE_HEAP == 0, "heaps are `Rpmalloc2_Heap` values");
-} @test
+} @Test
 
 Worker :: struct {
     seed: s64;
@@ -221,7 +221,7 @@ many_threads :: () {
 
         expect_equal(rpmalloc2_statistics().heaps, heaps, "an exited thread's heap is handed back");
     }
-} @test
+} @Test
 
 Handed_Over :: struct {
     blocks: [600] *u8;
@@ -283,7 +283,7 @@ frees_from_another_thread :: () {
     expect(!shared.corrupted);
 
     for shared.blocks free(it,, rpmalloc2_allocator);
-} @test
+} @Test
 
 heap_blocks_freed_on_another_thread :: () {
     huge_before := rpmalloc2_statistics().huge;
@@ -315,7 +315,7 @@ heap_blocks_freed_on_another_thread :: () {
 
     free(*heap);
     expect_equal(rpmalloc2_statistics().huge, huge_before, "every huge block is released once");
-} @test
+} @Test
 
 heap_releases_everything :: () {
     // A huge block of no private heap, which releasing one leaves counted.
@@ -364,7 +364,7 @@ heap_releases_everything :: () {
     require(init(*heap), "and can be set up again");
     expect_not_null(alloc(64,, as_allocator(*heap)));
     free(*heap);
-} @test
+} @Test
 
 released_heaps_are_reused :: () {
     cycle :: () {
@@ -386,7 +386,7 @@ released_heaps_are_reused :: () {
     expect_equal(rpmalloc2_statistics().heaps, heaps);
     // It may shrink: the library drops huge mappings it had cached from earlier work in this process.
     expect(rpmalloc2_statistics().mapped <= mapped, "a released heap serves the next one");
-} @test
+} @Test
 
 run_on_thread :: (data: *void, procedure: Rp2_Thread.Thread_Proc) {
     thread: Rp2_Thread.Thread;
@@ -413,7 +413,7 @@ a_thread_that_allocates_first_hands_its_heap_back :: () {
 
     expect_equal(rpmalloc2_statistics().heaps, heaps, "an exited thread's heap is handed back");
     expect(rpmalloc2_statistics().mapped <= mapped, "and the next thread takes it over");
-} @test
+} @Test
 
 // Blocks, and possibly a private heap, left behind by a thread that exits.
 Left_Behind :: struct {
@@ -512,7 +512,7 @@ blocks_outlive_their_thread :: () {
     }
 
     expect_equal(rpmalloc2_statistics().heaps, heaps);
-} @test
+} @Test
 
 heap_outlives_its_thread :: () {
     free(alloc(1,, rpmalloc2_allocator),, rpmalloc2_allocator);
@@ -549,4 +549,4 @@ heap_outlives_its_thread :: () {
     }
 
     expect(rpmalloc2_statistics().mapped <= mapped, "the next thread's heap reuses the released one");
-} @test
+} @Test

@@ -67,7 +67,7 @@ a_client_joins_and_replicates_over_real_udp_on_127_0_0_1 :: (t: *Test) {
 
     net_close(client);
     net_close(server);
-} @test
+} @Test
 
 a_client_joins_and_replicates_over_websocket_in_process :: (t: *Test) {
     Net_Io.io_run(() {
@@ -103,7 +103,7 @@ a_client_joins_and_replicates_over_websocket_in_process :: (t: *Test) {
         Net_Http.free(http);
         free(listener);
     });
-} @test
+} @Test
 
 a_client_joins_over_a_real_websocket_socket_on_127_0_0_1 :: (t: *Test) {
     Net_Io.io_run(() {
@@ -151,7 +151,7 @@ a_client_joins_over_a_real_websocket_socket_on_127_0_0_1 :: (t: *Test) {
         close(listener);
         free(listener);
     });
-} @test
+} @Test
 
 net_dedicated_ticks: s64;
 
@@ -166,4 +166,4 @@ a_dedicated_server_runs_headless_for_a_frame_budget :: (t: *Test) {
     net_dedicated_ticks = 0;
     ok := run_dedicated_server(.{ frame_limit = 30, threads = 0 }, net_dedicated_setup, .{ bind_address = "127.0.0.1", port = 0 }, pace = false);
     assert(ok && net_dedicated_ticks == 30, "ran % frames", net_dedicated_ticks);
-} @test
+} @Test

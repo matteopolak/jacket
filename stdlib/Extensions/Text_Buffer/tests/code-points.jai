@@ -13,7 +13,7 @@ decode_at_reads_every_length :: () {
     expect(code == 0x20ac && size == 3, "three bytes");
     code, size = decode_at("x\xf0\x9f\x98\x80", 1);
     expect(code == 0x1f600 && size == 4, "four bytes at an offset");
-} @test
+} @Test
 
 decode_at_never_stalls :: () {
     bad := string.["\xff", "\x80", "\xc3", "\xe2\x82", "\xf0\x9f\x98", "\xc0\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80"];
@@ -30,7 +30,7 @@ decode_at_never_stalls :: () {
     expect(code == 0xfffd && size == 0, "negative index");
     code, size = decode_at("", 0);
     expect(code == 0xfffd && size == 0, "empty text");
-} @test
+} @Test
 
 previous_code_point_steps_back_over_valid_text :: () {
     text := "a\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80z";
@@ -45,7 +45,7 @@ previous_code_point_steps_back_over_valid_text :: () {
     expect_equal(previous_code_point(text, 99), 10);
     expect_equal(previous_code_point(text, -5), 0);
     expect_equal(previous_code_point("", 0), 0);
-} @test
+} @Test
 
 previous_code_point_walks_back_to_every_forward_start :: () {
     text := "ab\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80 \xf0\x9f\x8e\x89!";
@@ -65,7 +65,7 @@ previous_code_point_walks_back_to_every_forward_start :: () {
         at = previous_code_point(text, at);
         expect_equal(at, it);
     }
-} @test
+} @Test
 
 word_classes :: () {
     expect(word_class(#char " ") == .SPACE && word_class(#char "\t") == .SPACE, "blanks");
@@ -77,7 +77,7 @@ word_classes :: () {
     expect(word_class(0x2014) == .PUNCTUATION && word_class(0xbf) == .PUNCTUATION && word_class(0xd7) == .PUNCTUATION, "general punctuation");
     expect(word_class(0x3001) == .PUNCTUATION && word_class(0xff01) == .PUNCTUATION && word_class(0x2192) == .PUNCTUATION, "ideographic, fullwidth and arrows");
     expect(word_class(0) == .PUNCTUATION && word_class(0x7f) == .PUNCTUATION, "control characters");
-} @test
+} @Test
 
 words_split_by_class :: () {
     expect_equal(next_word("foo_bar baz", 0), 7);
@@ -94,7 +94,7 @@ words_split_by_class :: () {
     expect_equal(previous_word("abc", 99), 0);
     expect_equal(next_word("caf\xc3\xa9 au", 0), 5);
     expect_equal(previous_word("caf\xc3\xa9 au", 5), 0);
-} @test
+} @Test
 
 byte_at_reads_across_pieces :: () {
     buffer: Text_Buffer;
@@ -120,7 +120,7 @@ byte_at_reads_across_pieces :: () {
 
     defer free_buffer(*empty);
     expect(byte_at(*empty, 0) == 0, "empty buffer");
-} @test
+} @Test
 
 free_history_releases_and_resets :: () {
     buffer: Text_Buffer;
@@ -145,4 +145,4 @@ free_history_releases_and_resets :: () {
 
     free_history(*buffer.history);
     free_history(*buffer.history);
-} @test
+} @Test

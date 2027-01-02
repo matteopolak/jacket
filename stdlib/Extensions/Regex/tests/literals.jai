@@ -73,16 +73,16 @@ compare_lists :: (first_seed: u64) {
 // Four tests, each with lists of its own, so that they run side by side.
 lists_match_as_the_automata_do_1 :: (t: *Test) {
     compare_lists(12345);
-} @test
+} @Test
 
 lists_match_as_the_automata_do_2 :: (t: *Test) {
     compare_lists(23456);
-} @test
+} @Test
 
 lists_match_as_the_automata_do_3 :: (t: *Test) {
     compare_lists(34567);
-} @test
+} @Test
 
 lists_match_as_the_automata_do_4 :: (t: *Test) {
     compare_lists(45678);
-} @test
+} @Test

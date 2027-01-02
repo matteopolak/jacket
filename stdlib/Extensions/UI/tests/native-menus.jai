@@ -20,7 +20,7 @@
         expect(primary_held(event.mods) && event.mods.shift);
         send_menu_action(*ui, items, 999);
         expect_equal(ui.input.events.count, 1);
-    } @test
+    } @Test
 
     menu_without_shortcut_queues_a_command :: (t: *Test) {
         ui := headless();
@@ -32,7 +32,7 @@
         expect_equal(ui.input.events.count, 1);
         expect(ui.input.events[0].kind == .COMMAND);
         expect_equal(ui.input.events[0].action, 42);
-    } @test
+    } @Test
 
     Command_Receiver :: struct {
         received: u16;
@@ -61,7 +61,7 @@
         frame(*ui);
         expect_equal(receiver.received, 42);
         expect_equal(receiver.calls, 1);
-    } @test
+    } @Test
 
     command_reaches_the_focused_node :: (t: *Test) {
         ui := headless();
@@ -91,5 +91,5 @@
         frame(*ui);
         expect_equal(receiver.received, 7);
         expect_equal(receiver.calls, 1);
-    } @test
+    } @Test
 }

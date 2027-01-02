@@ -32,7 +32,7 @@ physics_bridge_ball_falls_and_rests_on_the_floor :: (t: *Test) {
     expect(get(*game.world, ball, Rigid_Body).handle != 0);
     expect_equal(physics_stats(game).bodies, 2);
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_despawning_removes_the_body :: (t: *Test) {
     game, floor := bridge_game();
@@ -57,7 +57,7 @@ physics_bridge_despawning_removes_the_body :: (t: *Test) {
     tick(game, 1.0 / 60);
     expect_equal(physics_stats(game).bodies, 1);
     _ = floor;
-} @test
+} @Test
 
 Seen :: struct {
     begins: s64;
@@ -97,7 +97,7 @@ physics_bridge_events_reach_gameplay :: (t: *Test) {
     expect(seen.ball_and_floor, "no BEGIN between the ball and the floor");
     expect_equal(seen.enters, 1);
     expect_equal(seen.exits, 1);
-} @test
+} @Test
 
 physics_bridge_raycast_and_queries_find_entities :: (t: *Test) {
     game, floor := bridge_game();
@@ -141,7 +141,7 @@ physics_bridge_raycast_and_queries_find_entities :: (t: *Test) {
 
     expect(swept.hit && swept.entity == floor);
     expect_near(swept.distance, 2.75, 0.01);
-} @test
+} @Test
 
 // Builds a scene of a few boxes and spheres.
 build_bridge_scene :: (game: *Game) {
@@ -187,7 +187,7 @@ physics_bridge_two_games_stay_identical_and_roll_back :: (t: *Test) {
         tick(a, 1.0 / 60);
         expect(physics_hash(a) == first[it], tprint("replay differs at step %", it));
     }
-} @test
+} @Test
 
 physics_bridge_steady_state_does_not_allocate :: (t: *Test) {
     game, floor := bridge_game();
@@ -206,7 +206,7 @@ physics_bridge_steady_state_does_not_allocate :: (t: *Test) {
 
     expect_equal(physics_stats(game).allocations_this_step, 0);
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_kinematic_platform_carries_a_box :: (t: *Test) {
     game, floor := bridge_game();
@@ -228,7 +228,7 @@ physics_bridge_kinematic_platform_carries_a_box :: (t: *Test) {
 
     expect(x > 0.8, tprint("box was carried to x = %", x));
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_teleporting_moves_the_body :: (t: *Test) {
     game, floor := bridge_game();
@@ -244,7 +244,7 @@ physics_bridge_teleporting_moves_the_body :: (t: *Test) {
 
     expect(abs(p.x - 10) < 0.01 && p.y > 4.5, tprint("body at %", p));
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_character_walks_steps_and_stands :: (t: *Test) {
     game, floor := bridge_game();
@@ -284,7 +284,7 @@ physics_bridge_character_walks_steps_and_stands :: (t: *Test) {
 
     expect(peak > y + 0.8, tprint("jumped %", peak - y));
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_editor_settings_are_reflected :: (t: *Test) {
     game, floor := bridge_game();
@@ -327,7 +327,7 @@ physics_bridge_editor_settings_are_reflected :: (t: *Test) {
     tick(game, 1.0 / 60);
     expect(cast(s64) game.user_data > 20, tprint("% debug lines", cast(s64) game.user_data));
     _ = floor;
-} @test
+} @Test
 
 physics_bridge_bodies_that_go_together_end_each_contact_once :: (t: *Test) {
     game, floor := bridge_game();
@@ -354,4 +354,4 @@ physics_bridge_bodies_that_go_together_end_each_contact_once :: (t: *Test) {
     for ends expect_equal(it, ifx it_index < 3 then 1 else 0);
 
     _ = floor;
-} @test
+} @Test

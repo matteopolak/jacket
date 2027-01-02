@@ -32,7 +32,7 @@ hmac_sha256_matches_rfc_4231 :: () {
     expect_equal(Mbedtls.mbedtls_md_get_size(info), 32);
     expect_equal(Mbedtls.mbedtls_md_hmac(info, key.data, cast(u64) key.count, data.data, cast(u64) data.count, out.data), 0);
     expect_equal(hex_of(out), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
-} @test
+} @Test
 
 hkdf_sha256_matches_rfc_5869 :: () {
     require_equal(Mbedtls.jai_tls_init(), 0);
@@ -57,7 +57,7 @@ hkdf_sha256_matches_rfc_5869 :: () {
 
     expect_equal(Mbedtls.mbedtls_hkdf(md, salt.data, salt.count, ikm.data, ikm.count, info.data, info.count, okm.data, okm.count), 0);
     expect_equal(hex_of(okm), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865");
-} @test
+} @Test
 
 constant_time_compare_tells_equal_from_different :: () {
     a := "0123456789abcdef";
@@ -67,4 +67,4 @@ constant_time_compare_tells_equal_from_different :: () {
     expect_equal(Mbedtls.mbedtls_ct_memcmp(a.data, b.data, cast(u64) a.count), 0);
     expect(Mbedtls.mbedtls_ct_memcmp(a.data, c.data, cast(u64) a.count) != 0);
     expect_equal(Mbedtls.mbedtls_ct_memcmp(a.data, c.data, 15), 0);
-} @test
+} @Test

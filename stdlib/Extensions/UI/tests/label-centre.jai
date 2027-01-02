@@ -73,7 +73,7 @@
                 expect(abs(text_middle - icon_middle) <= 1.0 / scale + 0.01, tprint("scale %, icon %: text middle % against icon middle %", scale, size, text_middle, icon_middle));
             }
         }
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     build_tall_row :: (pair: *Pair) {
         for column(.{ padding = 10 }) {
@@ -118,5 +118,5 @@
 
             expect(abs(tall_offset - natural_offset) <= 1.0 / scale + 0.01, tprint("scale %: % in the tall button against % in the other", scale, tall_offset, natural_offset));
         }
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 }

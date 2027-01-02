@@ -65,11 +65,11 @@ net_interp_run :: (conditions: Link_Conditions, seed: u64) {
 
 remote_motion_is_smooth_and_monotonic :: (t: *Test) {
     net_interp_run(.{ latency = 0.05, jitter = 0.005 }, 1);
-} @test
+} @Test
 
 remote_motion_survives_packet_loss :: (t: *Test) {
     net_interp_run(.{ latency = 0.05, jitter = 0.01, loss = 0.15 }, 2);
-} @test
+} @Test
 
 interpolated_positions_lie_between_received_snapshots :: (t: *Test) {
     rig := net_rig(3, .{ latency = 0.03 });
@@ -101,4 +101,4 @@ interpolated_positions_lie_between_received_snapshots :: (t: *Test) {
     // most of the time strictly inside the span (not on a snapshot).
     assert(inside >= 118, "only % of 120 frames were within the buffered snapshots", inside);
     assert(strictly_between > 60, "only % frames were interpolated between two snapshots", strictly_between);
-} @test
+} @Test

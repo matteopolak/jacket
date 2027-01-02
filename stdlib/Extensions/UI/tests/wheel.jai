@@ -48,7 +48,7 @@
         send_wheel(*ui, 0, -1);
         frame(*ui);
         expect_equal(edit.scroll_y, 7.5);
-    } @test
+    } @Test
 
     a_scroll_container_scrolls_three_lines_of_the_interface_font_per_notch :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -73,7 +73,7 @@
         send_scroll(*ui, 0, 2);
         frame(*ui);
         expect_equal(node.scroll_y, 3 * line + 2);
-    } @test
+    } @Test
 
     a_list_scrolls_three_rows_per_notch :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -94,7 +94,7 @@
         send_wheel(*ui, 0, 2);
         frame(*ui);
         expect_equal(list.scroll_y, 120.0);
-    } @test
+    } @Test
 
     a_list_of_measured_rows_scrolls_three_real_rows_per_notch :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -120,5 +120,5 @@
         send_wheel(*ui, 0, 1);
         frame(*ui);
         expect(abs(list.scroll_y - 3 * tall) < 0.5, "a notch is three rows, not three lines of text");
-    } @test
+    } @Test
 }

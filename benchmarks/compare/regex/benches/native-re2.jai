@@ -30,28 +30,28 @@ re2_patterns: Native_Patterns;
 
 log_parse__re2 :: (b: *Bench) {
     native_log_parse(b, *re2_engine, *re2_patterns);
-} @bench
+} @Bench
 
 log_filter__re2 :: (b: *Bench) {
     native_log_filter(b, *re2_engine, *re2_patterns);
-} @bench
+} @Bench
 
 extract_emails__re2 :: (b: *Bench) {
     native_find(b, *re2_engine, *re2_patterns, EMAIL);
-} @bench
+} @Bench
 
 extract_urls__re2 :: (b: *Bench) {
     native_find(b, *re2_engine, *re2_patterns, URL);
-} @bench
+} @Bench
 
 search_names__re2 :: (b: *Bench) {
     native_find(b, *re2_engine, *re2_patterns, NAMES);
-} @bench
+} @Bench
 
 search_ing__re2 :: (b: *Bench) {
     native_find(b, *re2_engine, *re2_patterns, ING);
-} @bench
+} @Bench
 
 compile_email__re2 :: (b: *Bench) {
     native_compile(b, *re2_engine);
-} @bench
+} @Bench

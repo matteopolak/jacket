@@ -114,7 +114,7 @@ editor_ui_builds_every_pane :: (t: *Test) {
     frame_all(*rig.ui);
     expect(editor_ui_shows(*rig, "Hierarchy"));
     expect(hierarchy_rows(rig.ed, "").count >= 8); // painted on a canvas, so read from the model
-} @test
+} @Test
 
 // The game's screen-space drawing starts below the viewport's toolbar, in pixels of the viewport's
 // texture (the window's scale times the layout units), and at the corner until the toolbar has
@@ -145,7 +145,7 @@ editor_ui_viewport_origin_clears_the_toolbar :: (t: *Test) {
         rig.ed.viewport_toolbar = null;
         expect(viewport_ui_origin(rig.ed).y == 0);
     }
-} @test
+} @Test
 
 // The game's screen-space text wraps before the orientation widget, keeping the gap the widget keeps
 // from the viewport's edge, at any scale, and uses the whole width until the toolbar is laid out.
@@ -173,7 +173,7 @@ editor_ui_viewport_text_stops_before_the_orientation_widget :: (t: *Test) {
         rig.ed.viewport_toolbar = null;
         expect(viewport_ui_width(rig.ed) == 0);
     }
-} @test
+} @Test
 
 // In a window too short for the asset pane's toolbar, list and status line the pane scrolls, and the list
 // keeps a row that can be scrolled to and takes the keyboard.
@@ -201,7 +201,7 @@ editor_ui_a_short_asset_pane_keeps_its_list :: (t: *Test) {
     send_scroll(*rig.ui, 0, 1000);
     frame_all(*rig.ui);
     expect(list.clip.h > 0, tprint("the list at % is clipped to %", list.rect.y, list.clip.h));
-} @test
+} @Test
 
 editor_ui_selecting_shows_the_inspector :: (t: *Test) {
     rig: Editor_Rig;
@@ -233,7 +233,7 @@ editor_ui_selecting_shows_the_inspector :: (t: *Test) {
     editor_frame(rig.ed, 1.0 / 60);
     frame_all(*rig.ui);
     expect(!editor_ui_shows(*rig, "Mesh_Renderer") && !editor_ui_shows(*rig, "Mesh Renderer"));
-} @test
+} @Test
 
 editor_ui_clicking_the_hierarchy_selects :: (t: *Test) {
     rig: Editor_Rig;
@@ -263,7 +263,7 @@ editor_ui_clicking_the_hierarchy_selects :: (t: *Test) {
     expect_equal(parent_of(*rig.game.world, rows[0].entity), rows[1].entity);
     expect_equal(hierarchy_drop(rig.ed, NO_ENTITY), 1);
     expect_equal(parent_of(*rig.game.world, rows[0].entity), NO_ENTITY);
-} @test
+} @Test
 
 editor_ui_toolbar_play_and_stop :: (t: *Test) {
     rig: Editor_Rig;
@@ -290,7 +290,7 @@ editor_ui_toolbar_play_and_stop :: (t: *Test) {
 
     defer Basic.free(after.data);
     expect_equal(after, before);
-} @test
+} @Test
 
 editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     rig: Editor_Rig;
@@ -341,7 +341,7 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
 
     // A bad file is an error, not a crash.
     expect(theme_load(rig.ed, owned_scratch_path(t, "no_such_theme.json")) != "");
-} @test
+} @Test
 
 editor_ui_applies_a_bundled_theme_from_its_pane :: (t: *Test) {
     rig: Editor_Rig;
@@ -367,7 +367,7 @@ editor_ui_applies_a_bundled_theme_from_its_pane :: (t: *Test) {
     expect(rig.ui.theme_value.background != nord.background);
 
     expect(!theme_bundled(rig.ed, "no-such-theme"));
-} @test
+} @Test
 
 editor_ui_remembers_the_bundled_theme :: (t: *Test) {
     first: Editor_Rig;
@@ -413,7 +413,7 @@ editor_ui_remembers_the_bundled_theme :: (t: *Test) {
     expect_equal(editor_load_preferences(rig.ed), "");
     expect_equal(rig.ed.preferences.theme, "");
     expect(!apply_saved_theme(rig.ed));
-} @test
+} @Test
 
 editor_ui_dock_layout_round_trips :: (t: *Test) {
     rig: Editor_Rig;
@@ -451,7 +451,7 @@ editor_ui_dock_layout_round_trips :: (t: *Test) {
 
     defer Basic.free(again.data);
     expect_equal(again, saved);
-} @test
+} @Test
 
 editor_ui_panes_detach_and_redock :: (t: *Test) {
     rig: Editor_Rig;
@@ -477,7 +477,7 @@ editor_ui_panes_detach_and_redock :: (t: *Test) {
     frame_all(*rig.ui);
     expect_equal(window_count(*rig.ui), 1);
     expect(dock_window(rig.ed.dock, "profiler") == MAIN_WINDOW);
-} @test
+} @Test
 
 editor_ui_shortcuts :: (t: *Test) {
     rig: Editor_Rig;
@@ -519,7 +519,7 @@ editor_ui_shortcuts :: (t: *Test) {
 
     expect(editor_shortcut(rig.ed, Key_Code.DELETE, .{}));
     expect_equal(entity_count(*rig.game.world), count - 1);
-} @test
+} @Test
 
 editor_ui_net_adapter_reports_state :: (t: *Test) {
     rig: Editor_Rig;
@@ -530,7 +530,7 @@ editor_ui_net_adapter_reports_state :: (t: *Test) {
     // Joining nothing fails with a message and leaves the editor usable.
     expect(editor_net_status(rig.ed) != "");
     editor_net_stop(rig.ed);
-} @test
+} @Test
 
 editor_ui_timer_drives_frames :: (t: *Test) {
     // What `run_app` does: the caller mounts `editor_build`, and the UI's timers run the frames.
@@ -564,7 +564,7 @@ editor_ui_timer_drives_frames :: (t: *Test) {
 
     expect(ed.frames >= start + 8);
     expect(ed.last_frame_dt > 0 && ed.last_frame_dt < 0.1);
-} @test
+} @Test
 
 editor_frames_follow_the_preferences :: (t: *Test) {
     prefs: Editor_Preferences;
@@ -581,7 +581,7 @@ editor_frames_follow_the_preferences :: (t: *Test) {
     // Without vsync or a limit it draws as fast as it can.
     prefs = .{ vsync = false };
     expect_equal(frame_interval(prefs, true), 0.0);
-} @test
+} @Test
 
 editor_preferences_are_saved_when_edited :: (t: *Test) {
     rig: Editor_Rig;
@@ -603,7 +603,7 @@ editor_preferences_are_saved_when_edited :: (t: *Test) {
 
     ed.preferences = .{};
     editor_save_preferences(ed);
-} @test
+} @Test
 
 press_zoom_key :: (ui: *UI_State, key: Key_Code, mods: Modifiers) {
     send_key(ui, key, mods);
@@ -682,7 +682,7 @@ editor_zoom_shortcuts_change_the_scale_and_are_saved :: (t: *Test) {
     expect(contains_palette_item(ed, "Actual Size"));
 
     Scratch_Fs.erase(path);
-} @test
+} @Test
 
 editor_preferences_load_what_the_file_has_and_report_a_bad_file :: (t: *Test) {
     path := owned_scratch_path(t, "partial_preferences.json");
@@ -711,7 +711,7 @@ editor_preferences_load_what_the_file_has_and_report_a_bad_file :: (t: *Test) {
     expect_equal(ed.preferences.ui_zoom, 2.0);
 
     Scratch_Fs.erase(path);
-} @test
+} @Test
 
 contains_palette_item :: (ed: *Editor, label: string) -> bool {
     for palette_items(ed, label) if it.label == label return true;
@@ -739,7 +739,7 @@ editor_idle_frames_do_no_ui_work :: (t: *Test) {
     reset_stats(ui);
     chrome_settle(*rig);
     expect(ui.stats.nodes_painted > 0 && ui.stats.nodes_painted <= 12);
-} @test
+} @Test
 
 // The network popup's error messages are literals, which closing the editor must not free.
 editor_ui_closes_after_a_network_message :: (t: *Test) {
@@ -751,4 +751,4 @@ editor_ui_closes_after_a_network_message :: (t: *Test) {
     set_contents(*rig.ed.net_field, "");
     toolbar_net_join(rig.ed);
     expect(rig.ed.net_message.count > 0);
-} @test
+} @Test

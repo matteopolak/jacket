@@ -150,22 +150,22 @@
 
     first_frame_each_100 :: (b: *Bench) {
         first_frame(b, 100, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     first_frame_each_10k :: (b: *Bench) {
         first_frame(b, 10_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     first_frame_each_100k :: (b: *Bench) {
         first_frame(b, 100_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     first_frame_virtual_100 :: (b: *Bench) {
         first_frame(b, 100, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     first_frame_virtual_10k :: (b: *Bench) {
         first_frame(b, 10_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     first_frame_virtual_100k :: (b: *Bench) {
         first_frame(b, 100_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
 
     each_100: Fixture;
 
@@ -177,55 +177,55 @@
 
     idle_frame_each_100 :: (b: *Bench) {
         idle_frame(b, *each_100, 100, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     idle_frame_each_10k :: (b: *Bench) {
         idle_frame(b, *each_10k, 10_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     idle_frame_each_100k :: (b: *Bench) {
         idle_frame(b, *each_100k, 100_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     idle_frame_virtual_100 :: (b: *Bench) {
         idle_frame(b, *virtual_100, 100, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     idle_frame_virtual_10k :: (b: *Bench) {
         idle_frame(b, *virtual_10k, 10_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     idle_frame_virtual_100k :: (b: *Bench) {
         idle_frame(b, *virtual_100k, 100_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
 
     changed_row_each_100 :: (b: *Bench) {
         changed_row(b, *each_100, 100, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     changed_row_each_10k :: (b: *Bench) {
         changed_row(b, *each_10k, 10_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     changed_row_each_100k :: (b: *Bench) {
         changed_row(b, *each_100k, 100_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     changed_row_virtual_100 :: (b: *Bench) {
         changed_row(b, *virtual_100, 100, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     changed_row_virtual_10k :: (b: *Bench) {
         changed_row(b, *virtual_10k, 10_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     changed_row_virtual_100k :: (b: *Bench) {
         changed_row(b, *virtual_100k, 100_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
 
     scroll_page_each_100k :: (b: *Bench) {
         scroll_page(b, *each_100k, 100_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     scroll_page_virtual_100k :: (b: *Bench) {
         scroll_page(b, *virtual_100k, 100_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
 
     resized_each_10k :: (b: *Bench) {
         resized(b, *each_10k, 10_000, false);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
     resized_virtual_100k :: (b: *Bench) {
         resized(b, *virtual_100k, 100_000, true);
-    } @bench @samples(10)
+    } @Bench @Samples(10)
 
     // Typing into a text editor of 10 000 lines: a letter, then taking it back, a frame each.
     Typing :: struct {
@@ -261,5 +261,5 @@
 
             black_box(frame(*typing.ui));
         }
-    } @bench @samples(10)
+    } @Bench @Samples(10)
 }

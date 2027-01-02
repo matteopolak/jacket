@@ -66,7 +66,7 @@ a_reader_fails_on_sizes_and_tags_that_cannot_be :: (t: *Test) {
         r = reader_of(w.data);
         assert(get_tag(*r) == 0 && r.failed, "tag % was read", tag);
     }
-} @test
+} @Test
 
 a_client_cannot_stop_the_server_with_a_huge_length :: (t: *Test) {
     rig := net_rig(3, .{}, .{ on_client_connected = net_hostile_spawn });
@@ -112,7 +112,7 @@ a_client_cannot_stop_the_server_with_a_huge_length :: (t: *Test) {
 
     net_rig_run(rig, 60);
     assert(good.net.state == .CONNECTED && net_remote_count(good.net) == 2);
-} @test
+} @Test
 
 a_server_cannot_stop_a_client_with_a_huge_number :: (t: *Test) {
     rig := net_rig(4, .{}, .{ on_client_connected = net_hostile_spawn });
@@ -160,7 +160,7 @@ a_server_cannot_stop_a_client_with_a_huge_number :: (t: *Test) {
     net_rig_run(rig, 60);
     assert(client.net.state == .CONNECTED && net_remote_count(client.net) == 1);
     assert(get(*client.game.world, client.net.predicted_entity, Net_Health).hp == 5);
-} @test
+} @Test
 
 a_damaged_entity_reference_does_not_decode :: (t: *Test) {
     Target :: struct {
@@ -174,7 +174,7 @@ a_damaged_entity_reference_does_not_decode :: (t: *Test) {
     target: Target;
 
     assert(!decode_struct(w.data, codec_for(Target), cast(*u8) *target));
-} @test
+} @Test
 
 a_welcome_with_an_impossible_tick_rate_is_ignored :: (t: *Test) {
     network := loopback_network(5);
@@ -212,4 +212,4 @@ a_welcome_with_an_impossible_tick_rate_is_ignored :: (t: *Test) {
     loopback_advance(network, 1.0 / 60);
     tick(game, 1.0 / 60);
     assert(net.state == .CONNECTING);
-} @test
+} @Test

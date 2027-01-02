@@ -8,7 +8,7 @@ menu_model_has_unique_commands_and_shortcuts :: (t: *Test) {
     expect_equal(editor_menus[0].menu, "File");
     expect_equal(editor_menus[5].menu, "Edit");
     expect_equal(editor_menus[11].menu, "View");
-} @test
+} @Test
 
 // An editor with its state in `ui` and no widgets: what the dialog and Save As code needs.
 state_only :: (ui: *UI_State, ed: *Editor) {
@@ -32,7 +32,7 @@ cancel_does_not_open_fallback :: (t: *Test) {
     apply_dialog_result(*ed, .SAVE, .{ status = .CANCELLED });
     expect(!peek(ed.quick_open_open));
     expect_equal(ed.docs.count, 0);
-} @test
+} @Test
 
 unsupported_and_failed_dialogs_use_the_right_prompt :: (t: *Test) {
     ui := headless();
@@ -48,7 +48,7 @@ unsupported_and_failed_dialogs_use_the_right_prompt :: (t: *Test) {
     expect(peek(ed.quick_open_open) && peek(ed.prompt_kind) == .SAVE);
     apply_dialog_result(*ed, .FOLDER, .{ status = .FAILED });
     expect(peek(ed.quick_open_open) && peek(ed.prompt_kind) == .FOLDER);
-} @test
+} @Test
 
 save_as_only_changes_identity_after_success :: (t: *Test) {
     // Documents keep canonical paths, and the temporary folder may sit behind a symlink.
@@ -91,7 +91,7 @@ save_as_only_changes_identity_after_success :: (t: *Test) {
     defer free(old);
     expect(old_ok);
     expect_equal(old, "original");
-} @test
+} @Test
 
 // An editor on a file of its own, with that file open and changed in the editor.
 changed_file :: (t: *Test, ui: *UI_State, ed: *Editor) -> string {
@@ -126,7 +126,7 @@ closing_with_unsaved_changes_asks_first :: (t: *Test) {
     expect_equal(file_text(path), "mine one\n");
     expect(ui.quit);
     expect(may_close_window(*ed));
-} @test
+} @Test
 
 discarding_closes_and_leaves_the_file :: (t: *Test) {
     ui := headless();
@@ -142,7 +142,7 @@ discarding_closes_and_leaves_the_file :: (t: *Test) {
     discard_and_close(*ed);
     expect_equal(file_text(path), "one\n");
     expect(ui.quit);
-} @test
+} @Test
 
 saving_over_an_outside_change_asks_first :: (t: *Test) {
     ui := headless();
@@ -172,7 +172,7 @@ saving_over_an_outside_change_asks_first :: (t: *Test) {
     // What was written is what the file is expected to hold.
     insert_text(*active_document(*ed).edit, "again ");
     expect(save_document(*ed));
-} @test
+} @Test
 
 reloading_takes_the_text_on_disk :: (t: *Test) {
     ui := headless();
@@ -192,4 +192,4 @@ reloading_takes_the_text_on_disk :: (t: *Test) {
     expect_equal(contents(*active_document(*ed).edit), "theirs\n");
     expect(!is_dirty(active_document(*ed)));
     expect_equal(file_text(path), "theirs\n");
-} @test
+} @Test

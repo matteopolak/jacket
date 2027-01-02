@@ -27,7 +27,7 @@
         draw_line(*ui, .{ 0, 0 }, .{ 5, 5 }, 0, rgb(255, 255, 255));
         draw_line(*ui, .{ 0, 0 }, .{ 5, 5 }, 2, rgb(255, 255, 255, 0));
         expect_equal(ui.draw.cmds.count, 1);
-    } @test
+    } @Test
 
     polylines_join_every_segment :: () {
         ui := headless();
@@ -42,7 +42,7 @@
         expect_equal(ui.draw.cmds.count, 7);
         draw_polyline(*ui, first(corners, 1), 1, rgb(255, 255, 255));
         expect_equal(ui.draw.cmds.count, 7);
-    } @test
+    } @Test
 
     polygons_pack_vertices_in_chunks_of_eight :: () {
         ui := headless();
@@ -64,7 +64,7 @@
         draw_triangle(*ui, .{ 0, 0 }, .{ 10, 0 }, .{ 20, 0 }, rgb(1, 2, 3));
         draw_polygon(*ui, first(ring, 2), rgb(1, 2, 3));
         expect_equal(ui.draw.cmds.count, 5);
-    } @test
+    } @Test
 
     opposite_windings_are_stored_with_one_winding :: () {
         ui := headless();
@@ -79,7 +79,7 @@
         expect_equal(ui.draw.cmds[1].rect.w, 10.0);
         expect_equal(ui.draw.cmds[3].rect.x, 10.0);
         expect_equal(ui.draw.cmds[3].rect.h, 10.0);
-    } @test
+    } @Test
 
     circles_ellipses_and_arcs :: () {
         ui := headless();
@@ -94,7 +94,7 @@
         draw_arc(*ui, .{ 30, 30 }, 20, 0, 0, 2, rgb(255, 255, 255));
         expect_equal(ui.draw.cmds.count, 4);
         expect(ui.draw.cmds[2].kind == .ELLIPSE && ui.draw.cmds[3].kind == .ARC);
-    } @test
+    } @Test
 
     shapes_are_clipped_like_other_commands :: () {
         ui := headless();
@@ -105,7 +105,7 @@
         draw_line(*ui, .{ 0, 0 }, .{ 50, 50 }, 3, rgb(255, 255, 255));
         pop_clip(*ui);
         expect(ui.draw.cmds[0].kind == .CLIP && ui.draw.cmds[1].kind == .LINE);
-    } @test
+    } @Test
 
     gradients_and_shadows_record_commands :: () {
         ui := headless();
@@ -128,6 +128,6 @@
         expect(ui.draw.cmds[1].kind == .GRADIENT);
         expect_equal(ui.draw.cmds[1].uv.x, 1.0);
         expect_equal(ui.draw.cmds[1].color2.b, 1.0);
-    } @test
+    } @Test
 
 }

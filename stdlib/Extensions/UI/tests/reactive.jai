@@ -33,7 +33,7 @@
         set(s, 9);
         expect_equal(get(s), 9);
         expect_equal(peek(s), 9);
-    } @test
+    } @Test
 
     an_effect_runs_once_when_created_and_again_after_flush :: () {
         r := start();
@@ -60,7 +60,7 @@
 
         flush();
         expect_equal(p.runs, 2);
-    } @test
+    } @Test
 
     setting_an_equal_value_does_nothing :: () {
         r := start();
@@ -78,7 +78,7 @@
         set(p.a, 3);
         flush();
         expect_equal(p.runs, 1);
-    } @test
+    } @Test
 
     many_writes_before_a_flush_run_the_effect_once :: () {
         r := start();
@@ -100,7 +100,7 @@
         flush();
         expect_equal(p.runs, 2);
         expect_equal(p.seen, 5);
-    } @test
+    } @Test
 
     an_effect_follows_only_the_signals_its_last_run_read :: () {
         r := start();
@@ -131,7 +131,7 @@
         set(p.b, 12); // no longer read
         flush();
         expect_equal(p.runs, 3);
-    } @test
+    } @Test
 
     peek_does_not_subscribe :: () {
         r := start();
@@ -149,7 +149,7 @@
         set(p.a, 2);
         flush();
         expect_equal(p.runs, 1);
-    } @test
+    } @Test
 
     a_memo_is_lazy_and_computes_once_for_many_readers :: () {
         r := start();
@@ -176,7 +176,7 @@
         expect_equal(get(double), 10);
         expect_equal(get(double), 10);
         expect_equal(p.memo_runs, 2);
-    } @test
+    } @Test
 
     two_effects_reading_one_memo_compute_it_once_per_change :: () {
         r := start();
@@ -213,7 +213,7 @@
         expect_equal(p.memo_runs, 2);
         expect_equal(one.total, 8);
         expect_equal(two.total, 108);
-    } @test
+    } @Test
 
     a_memo_that_recomputes_to_the_same_value_does_not_wake_readers :: () {
         r := start();
@@ -248,7 +248,7 @@
         set(p.a, -2);
         flush();
         expect_equal(reader.runs, 2);
-    } @test
+    } @Test
 
     a_diamond_runs_the_effect_once :: () {
         r := start();
@@ -285,7 +285,7 @@
         flush();
         expect_equal(join.runs, 2);
         expect_equal(join.total, 23);
-    } @test
+    } @Test
 
     string_signals_and_memos_own_their_text :: () {
         r := start();
@@ -303,7 +303,7 @@
         set(name, copy_string("grace",, temp));
         expect_equal(get(upper), "<grace>");
         expect_equal(get(name), "grace");
-    } @test
+    } @Test
 
     freeing_a_scope_stops_its_effects_and_runs_cleanups :: () {
         r := start();
@@ -339,7 +339,7 @@
         set(p.a, 3);
         flush();
         expect_equal(p.runs, 2);
-    } @test
+    } @Test
 
     what_an_effect_creates_is_disposed_when_it_runs_again :: () {
         r := start();
@@ -377,7 +377,7 @@
         set(o.inner_source, 1);
         flush();
         expect_equal(o.inner_runs, 3);
-    } @test
+    } @Test
 
     scoped_new_memory_dies_with_the_scope :: () {
         r := start();
@@ -394,7 +394,7 @@
         cell.* = 4;
         pop_scope();
         free(inner); // the leak check fails the test if `cell` survives
-    } @test
+    } @Test
 
     freeing_a_scope_unsubscribes_the_readers_of_its_signals :: () {
         r := start();
@@ -418,7 +418,7 @@
         flush();
         expect_equal(p.runs, 1);
         free(reader);
-    } @test
+    } @Test
 
     freeing_a_signal_unsubscribes_its_readers_and_frees_it :: () {
         r := start();
@@ -439,7 +439,7 @@
         expect_equal(p.runs, 1);
         expect_equal(r.root.owned.count, 1); // only the effect is left in the root scope
         free(reader);
-    } @test
+    } @Test
 
     freeing_a_memo_unsubscribes_its_readers_and_frees_it :: () {
         r := start();
@@ -459,7 +459,7 @@
         free(double);
         expect_equal(p.a.observers.count, 0);
         expect_equal(r.root.owned.count, 1); // only the signal is left in the root scope
-    } @test
+    } @Test
 
     a_memo_that_reads_itself_is_reported :: () {
         r := start();
@@ -483,7 +483,7 @@
         expect_equal(found.count, 1);
         expect(found[0].kind == .MEMO_CYCLE);
         expect(contains_text(found[0].message, "counter"));
-    } @test
+    } @Test
 
     two_memos_that_read_each_other_are_reported_with_the_path :: () {
         r := start();
@@ -512,7 +512,7 @@
         expect(found[0].kind == .MEMO_CYCLE);
         expect(contains_text(found[0].message, "first"));
         expect(contains_text(found[0].message, "second"));
-    } @test
+    } @Test
 
     // Ours: the new value of a string signal, or the new text of a node, may be part of the old one.
     a_string_may_be_set_to_a_slice_of_itself :: () {
@@ -538,7 +538,7 @@
         set_text(node, .{ node.text.count - 2, node.text.data + 2 });
         expect_equal(node.text, "keep this, all of it");
         pop_ui();
-    } @test
+    } @Test
 
     setting_a_signal_inside_a_memo_is_reported_and_dropped :: () {
         r := start();
@@ -561,7 +561,7 @@
         expect_equal(found.count, 1);
         expect(found[0].kind == .WRITE_IN_MEMO);
         expect_equal(peek(p.a), 1);
-    } @test
+    } @Test
 
     an_effect_that_keeps_waking_itself_is_stopped_and_reported :: () {
         r := start();
@@ -587,7 +587,7 @@
 
         clear_errors(*r);
         expect_equal(errors(*r).count, 0);
-    } @test
+    } @Test
 
     contains_text :: (text: string, needle: string) -> bool {
         if needle.count > text.count return false;

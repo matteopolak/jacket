@@ -29,7 +29,7 @@ variant_equal_records :: (b: *Bench) {
     for b {
         black_box(black_box(first) == black_box(second));
     }
-} @bench
+} @Bench
 
 variant_equal_lists :: (b: *Bench) {
     one: [..] string;
@@ -49,7 +49,7 @@ variant_equal_lists :: (b: *Bench) {
     for b {
         black_box(black_box(first) == black_box(second));
     }
-} @bench
+} @Bench
 
 // Builds a variant that owns a list of strings and frees it again: the allocation is in the time
 // too, and the same before and after a change to how it is released.
@@ -63,7 +63,7 @@ variant_free_list :: (b: *Bench) {
 
         free_variant(black_box(*owned));
     }
-} @bench
+} @Bench
 
 variant_free_number :: (b: *Bench) {
     owned := variant(Shape, cast(s64) 5);
@@ -72,4 +72,4 @@ variant_free_number :: (b: *Bench) {
         free_variant(black_box(*owned));
         owned = variant(Shape, cast(s64) 5);
     }
-} @bench
+} @Bench

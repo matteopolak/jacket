@@ -92,7 +92,7 @@ local_deletion_hides_global_path :: (t: *Test) {
     require(a.entries.count == 2);
     expect(a.entries[0].name == "plain");
     expect(a.entries[1].name == "global/name");
-} @test
+} @Test
 
 global_deletion_forgets_global_path :: (t: *Test) {
     first := pax_test_record("path", "global/name");
@@ -114,7 +114,7 @@ global_deletion_forgets_global_path :: (t: *Test) {
     require(a.entries.count == 2);
     expect(a.entries[0].name == "global/name");
     expect(a.entries[1].name == "two");
-} @test
+} @Test
 
 local_records_in_order :: (t: *Test) {
     // A later record in the same header replaces an earlier one, including a deletion.
@@ -137,7 +137,7 @@ local_records_in_order :: (t: *Test) {
     require(a.entries.count == 2);
     expect(a.entries[0].name == "plain");
     expect(a.entries[1].name == "set/later");
-} @test
+} @Test
 
 local_value_overrides_global :: (t: *Test) {
     global := pax_test_record("path", "global/name");
@@ -159,7 +159,7 @@ local_value_overrides_global :: (t: *Test) {
     require(a.entries.count == 2);
     expect(a.entries[0].name == "local/name");
     expect(a.entries[1].name == "global/name");
-} @test
+} @Test
 
 local_deletion_of_size_and_mtime :: (t: *Test) {
     // The global size would demand a payload; the local deletion restores the header block's size.
@@ -184,7 +184,7 @@ local_deletion_of_size_and_mtime :: (t: *Test) {
     expect(a.entries[0].mtime == 7);
     expect(a.entries[1].size == 5);
     expect(a.entries[1].mtime == 100);
-} @test
+} @Test
 
 orphan_deletion :: (t: *Test) {
     local := pax_test_record("path", "");
@@ -198,7 +198,7 @@ orphan_deletion :: (t: *Test) {
 
     expect(error.kind == .INVALID);
     free(*a);
-} @test
+} @Test
 
 // An old TAR marks a folder only by its trailing slash, and type `7` is a contiguous file, which is a plain one.
 old_folder_and_contiguous_types :: (t: *Test) {
@@ -219,4 +219,4 @@ old_folder_and_contiguous_types :: (t: *Test) {
     expect(a.entries[0].kind == .DIRECTORY);
     expect(a.entries[1].kind == .DIRECTORY);
     expect(a.entries[2].kind == .FILE && a.entries[2].size == 5);
-} @test
+} @Test

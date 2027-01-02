@@ -75,7 +75,7 @@ editor_chrome_rows_drop_onto_and_beside :: (t: *Test) {
 
     undo(rig.ed);
     expect_equal(parent_of(world, crate), rotor);
-} @test
+} @Test
 
 editor_chrome_a_press_on_a_selected_row_keeps_the_selection_for_dragging :: (t: *Test) {
     rig: Editor_Rig;
@@ -100,7 +100,7 @@ editor_chrome_a_press_on_a_selected_row_keeps_the_selection_for_dragging :: (t: 
     chrome_settle(*rig);
     expect_equal(rig.ed.selection.count, 1);
     expect(is_selected(rig.ed, ball));
-} @test
+} @Test
 
 editor_chrome_context_menu_creates_children_and_renames :: (t: *Test) {
     rig: Editor_Rig;
@@ -145,7 +145,7 @@ editor_chrome_context_menu_creates_children_and_renames :: (t: *Test) {
     select_only(rig.ed, lamp);
     chrome_settle(*rig);
     expect_equal(rig.ed.renaming, NO_ENTITY);
-} @test
+} @Test
 
 editor_chrome_the_eye_hides_a_mesh :: (t: *Test) {
     rig: Editor_Rig;
@@ -170,7 +170,7 @@ editor_chrome_the_eye_hides_a_mesh :: (t: *Test) {
 
     // Entities without a mesh have no eye.
     expect(!set_entity_visible(rig.ed, find_entity(world, "Sun"), false));
-} @test
+} @Test
 
 editor_chrome_menu_bar_creates_and_toggles_components :: (t: *Test) {
     rig: Editor_Rig;
@@ -213,7 +213,7 @@ editor_chrome_menu_bar_creates_and_toggles_components :: (t: *Test) {
     expect(has(world, crate, Audio_Source));
     undo(rig.ed);
     expect(!has(world, crate, Audio_Source));
-} @test
+} @Test
 
 editor_chrome_scene_files_save_open_and_start_new :: (t: *Test) {
     rig: Editor_Rig;
@@ -268,7 +268,7 @@ editor_chrome_scene_files_save_open_and_start_new :: (t: *Test) {
     expect(!editor_open_scene(rig.ed, bad));
     expect_equal(scene_entities(world).count, count);
     expect(ends_with(scene_title(rig.ed), "chrome_scene.json"));
-} @test
+} @Test
 
 editor_chrome_play_button_turns_into_stop :: (t: *Test) {
     rig: Editor_Rig;
@@ -290,7 +290,7 @@ editor_chrome_play_button_turns_into_stop :: (t: *Test) {
     click(ui, find_label(ui, "Stop"));
     chrome_settle(*rig);
     expect(!is_playing(rig.ed));
-} @test
+} @Test
 
 editor_chrome_elide_fits_text :: (t: *Test) {
     ui := headless();
@@ -304,7 +304,7 @@ editor_chrome_elide_fits_text :: (t: *Test) {
     expect(ends_with(cut, "…"));
     expect(text_width(*ui.text, cut, style) <= 60);
     expect_equal(elide(*ui, "Anything", style, 0), "");
-} @test
+} @Test
 
 editor_chrome_viewport_right_click_opens_menus :: (t: *Test) {
     rig: Editor_Rig;
@@ -343,4 +343,4 @@ editor_chrome_viewport_right_click_opens_menus :: (t: *Test) {
     right_click(ed, .{ 4, 4 });
     chrome_settle(*rig);
     expect(find_label(*rig.ui, "3D Object") != null);
-} @test
+} @Test

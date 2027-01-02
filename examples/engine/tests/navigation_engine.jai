@@ -32,7 +32,7 @@ navigation_engine_bakes_static_colliders :: (t: *Test) {
 
     expect(found);
     expect_near(point.y, 0, 0.2);
-} @test
+} @Test
 
 navigation_engine_ignores_dynamic_bodies :: (t: *Test) {
     game := nav_engine_game();
@@ -45,7 +45,7 @@ navigation_engine_ignores_dynamic_bodies :: (t: *Test) {
     _, found := nearest_nav_point(game, Vec3.{ 0, 10, 0 }, Vec3.{ 1, 1, 1 });
 
     expect(!found, "a dynamic body was baked");
-} @test
+} @Test
 
 navigation_engine_agent_walks_to_destination :: (t: *Test) {
     game := nav_engine_game();
@@ -62,7 +62,7 @@ navigation_engine_agent_walks_to_destination :: (t: *Test) {
 
     expect(distance(position, Vec3.{ 10, 0, 0 }) < 0.5, tprint("agent stopped at %", position));
     expect(has_arrived(game, agent));
-} @test
+} @Test
 
 navigation_engine_agent_goes_around_a_wall :: (t: *Test) {
     game := nav_engine_game();
@@ -86,7 +86,7 @@ navigation_engine_agent_goes_around_a_wall :: (t: *Test) {
 
     expect(!crossed_wall, "the agent went through the wall");
     expect(distance(p, Vec3.{ 8, 0, 0 }) < 0.6, tprint("agent stopped at %", p));
-} @test
+} @Test
 
 navigation_engine_find_path_and_random_points :: (t: *Test) {
     game := nav_engine_game();
@@ -107,7 +107,7 @@ navigation_engine_find_path_and_random_points :: (t: *Test) {
         expect(ok);
         expect(abs(point.x) < 20 && abs(point.z) < 20);
     }
-} @test
+} @Test
 
 navigation_engine_obstacle_blocks_agents :: (t: *Test) {
     game := nav_engine_game();
@@ -130,7 +130,7 @@ navigation_engine_obstacle_blocks_agents :: (t: *Test) {
 
     expect(closest > 1.5, tprint("the agent came within % of the obstacle's center", closest));
     expect(has_arrived(game, agent));
-} @test
+} @Test
 
 navigation_engine_carving_obstacle_cuts_the_mesh :: (t: *Test) {
     game := nav_engine_game();
@@ -147,7 +147,7 @@ navigation_engine_carving_obstacle_cuts_the_mesh :: (t: *Test) {
 
     _, found = nearest_nav_point(game, Vec3.{ 0, 0, 0 }, Vec3.{ 0.1, 1, 0.1 });
     expect(!found, "the carved area is still walkable");
-} @test
+} @Test
 
 navigation_engine_off_mesh_link_is_crossed :: (t: *Test) {
     game := nav_engine_game();
@@ -166,7 +166,7 @@ navigation_engine_off_mesh_link_is_crossed :: (t: *Test) {
     p := get(*game.world, agent, Transform).position;
 
     expect(distance(p, Vec3.{ 8, 0, 0 }) < 0.6, tprint("agent stopped at %", p));
-} @test
+} @Test
 
 navigation_engine_character_controller_is_driven :: (t: *Test) {
     game := nav_engine_game();
@@ -184,7 +184,7 @@ navigation_engine_character_controller_is_driven :: (t: *Test) {
     p := get(*game.world, body, Transform).position;
 
     expect(distance(Vec3.{ p.x, 0, p.z }, Vec3.{ 8, 0, 0 }) < 0.8, tprint("character stopped at %", p));
-} @test
+} @Test
 
 navigation_engine_saves_and_loads_the_mesh :: (t: *Test) {
     game := nav_engine_game();
@@ -207,7 +207,7 @@ navigation_engine_saves_and_loads_the_mesh :: (t: *Test) {
     bytes[bytes.count / 2] ^= 0xFF;
     bytes.count -= 3;
     expect(!load_navmesh_data(other, bytes), "damaged data was accepted");
-} @test
+} @Test
 
 navigation_engine_agents_are_removed_with_their_entities :: (t: *Test) {
     game := nav_engine_game();
@@ -223,7 +223,7 @@ navigation_engine_agents_are_removed_with_their_entities :: (t: *Test) {
     despawn(*game.world, agent);
     tick(game, 1.0 / 60);
     expect_equal(crowd_stats(game).agents, 0);
-} @test
+} @Test
 
 navigation_engine_raycast_finds_the_ground_and_debug_draws :: (t: *Test) {
     game := nav_engine_game();
@@ -249,7 +249,7 @@ navigation_engine_raycast_finds_the_ground_and_debug_draws :: (t: *Test) {
     set_destination(game, agent, Vec3.{ 5, 0, 5 });
     clear_destination(game, agent);
     expect(!get(*game.world, agent, Nav_Agent).has_destination);
-} @test
+} @Test
 
 navigation_engine_a_tilted_ramp_box_meets_a_platform :: (t: *Test) {
     game := nav_engine_game();
@@ -271,4 +271,4 @@ navigation_engine_a_tilted_ramp_box_meets_a_platform :: (t: *Test) {
     status := find_nav_path(game, Vec3.{ 0, 0, -10 }, Vec3.{ 14, 1, -10 }, *path);
 
     expect(status == .COMPLETE, "the ramp does not lead onto the platform");
-} @test
+} @Test

@@ -100,4 +100,4 @@ a_server_and_two_clients_agree_on_scores_and_balls :: (t: *Test) {
     theirs := get(*rig.server.game.world, net_entity_of(rig.server.net, 1), Transform).position;
 
     assert(length(mine - theirs) < 0.05, "player 1 is at % locally and % on the server", mine, theirs);
-} @test
+} @Test

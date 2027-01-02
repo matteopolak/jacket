@@ -26,7 +26,7 @@ quick_sort_ints :: (b: *Bench) {
         black_box(values[SORT_INTS / 2]);
         array_free(values);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 quick_sort_strings :: (b: *Bench) {
     set_items(b, SORT_WORDS);
@@ -53,7 +53,7 @@ quick_sort_strings :: (b: *Bench) {
         array_free(words);
         free(buffer);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 intro_sort_ints :: (b: *Bench) {
     set_items(b, SORT_NUMBERS);
@@ -72,4 +72,4 @@ intro_sort_ints :: (b: *Bench) {
         black_box(values[SORT_NUMBERS / 2]);
         array_free(values);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)

@@ -51,7 +51,7 @@ navigation_path_goes_around_a_wall :: (t: *Test) {
             expect(poly >= 0, tprint("off the mesh at %", p));
         }
     }
-} @test
+} @Test
 
 navigation_path_around_a_wall_turns_both_ways :: (t: *Test) {
     // The same wall mirrored in z: the gap is at the near end instead.
@@ -73,7 +73,7 @@ navigation_path_around_a_wall_turns_both_ways :: (t: *Test) {
     for points bend_z = min(bend_z, it.z);
 
     expect(bend_z <= 3.6 && bend_z > 2.5, tprint("bend at z = %", bend_z));
-} @test
+} @Test
 
 navigation_path_goes_around_a_hole :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -99,7 +99,7 @@ navigation_path_goes_around_a_hole :: (t: *Test) {
     for p: points if abs(p.x - 10) > 1.5 far = true;
 
     expect(far);
-} @test
+} @Test
 
 navigation_agent_radius_keeps_paths_off_walls :: (t: *Test) {
     for radius: float.[0.25, 0.5, 0.9] {
@@ -122,7 +122,7 @@ navigation_agent_radius_keeps_paths_off_walls :: (t: *Test) {
         // And from the edge of the floor.
         expect(mesh.bounds.min.x >= radius - 0.001 && mesh.bounds.max.x <= 20 - radius + 0.001);
     }
-} @test
+} @Test
 
 navigation_ramp_leads_to_a_second_floor :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -149,7 +149,7 @@ navigation_ramp_leads_to_a_second_floor :: (t: *Test) {
 
     expect(poly >= 0);
     expect_near(at.y, 1, 0.15);
-} @test
+} @Test
 
 navigation_off_mesh_link_joins_floors_and_is_used_when_shorter :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -231,7 +231,7 @@ navigation_off_mesh_link_joins_floors_and_is_used_when_shorter :: (t: *Test) {
     filter.cost[7] = 100;
     expect(nav_test_path(mesh, .{ 5, 0, 2 }, .{ 19, 0, 2 }, *points, filter) == .COMPLETE);
     expect_near(nav_test_length(points), long_way, 0.01);
-} @test
+} @Test
 
 navigation_a_link_with_no_ground_near_joins_nothing :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -244,7 +244,7 @@ navigation_a_link_with_no_ground_near_joins_nothing :: (t: *Test) {
 
     add_off_mesh_link(mesh, .{ start = .{ 5, 0, 5 }, end = .{ 50, 0, 5 } });
     expect(!mesh.link_valid[0]);
-} @test
+} @Test
 
 navigation_area_costs_change_the_route :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -285,7 +285,7 @@ navigation_area_costs_change_the_route :: (t: *Test) {
     // A start in the water that is not allowed starts from the nearest ground that is.
     expect(nav_test_path(mesh, .{ 9, 0, 10 }, .{ 18, 0, 10 }, *points, banned) == .COMPLETE);
     expect(points[0].x < 8.05);
-} @test
+} @Test
 
 navigation_unreachable_goals_give_the_nearest_reachable_point :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -307,7 +307,7 @@ navigation_unreachable_goals_give_the_nearest_reachable_point :: (t: *Test) {
     last := points[points.count - 1];
 
     expect(last.x > 9 && last.x <= 9.6, tprint("ended at %", last));
-} @test
+} @Test
 
 navigation_surface_raycast_stops_at_walls :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -343,7 +343,7 @@ navigation_surface_raycast_stops_at_walls :: (t: *Test) {
     expect(hit.hit);
     expect_near(hit.point.z, 19.5, 0.01);
     expect(hit.normal.z > 0.99);
-} @test
+} @Test
 
 navigation_move_on_surface_slides_along_walls :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -368,7 +368,7 @@ navigation_move_on_surface_slides_along_walls :: (t: *Test) {
     expect(position.x <= 9.51 && position.x > 8.5, tprint("x = %", position.x));
     expect(position.z > 9.5, tprint("z = %", position.z));
     expect(point_in_poly(mesh, poly, position.x, position.z));
-} @test
+} @Test
 
 navigation_random_points_are_on_the_mesh_in_proportion_to_area :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -429,7 +429,7 @@ navigation_random_points_are_on_the_mesh_in_proportion_to_area :: (t: *Test) {
     _, _4, found := random_point(query, *rng, *nothing);
 
     expect(!found);
-} @test
+} @Test
 
 navigation_queries_do_not_allocate_after_the_first :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -469,4 +469,4 @@ navigation_queries_do_not_allocate_after_the_first :: (t: *Test) {
     // The same storage was reused.
     expect(nodes == query.nodes.data && open == query.open.data && path_data == path.polys.data);
     expect(query.expanded > 0);
-} @test
+} @Test

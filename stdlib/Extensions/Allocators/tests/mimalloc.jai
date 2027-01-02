@@ -25,7 +25,7 @@
         expect(usable_size(block) >= 100);
         expect(mimalloc_proc(.IS_THIS_YOURS, 0, 0, block, null) != null);
         free(block);
-    } @test
+    } @Test
 
     aligned_blocks :: () {
         for alignment: s64.[16, 64, 4096, 65536] {
@@ -34,7 +34,7 @@
             expect_equal((cast(u64) block) % cast(u64) alignment, 0);
             mimalloc_proc(.FREE, 0, 0, block, null);
         }
-    } @test
+    } @Test
 
     freed_blocks_are_reused :: () {
         first: [64] *void;
@@ -51,7 +51,7 @@
             expect(found);
             mimalloc_proc(.FREE, 0, 0, block, null);
         }
-    } @test
+    } @Test
 
     separate_heaps :: () {
         heap := make_heap();
@@ -63,14 +63,14 @@
 
         expect_not_null(grown);
         free(heap);
-    } @test
+    } @Test
 
     caps_report :: () {
         caps := cast(Allocator_Caps) cast(u64) mimalloc_proc(.CAPS, 0, 0, null, null);
         expect(caps & .MULTIPLE_THREADS != 0);
         expect(caps & .CREATE_HEAP != 0);
         expect(caps & .FREE != 0);
-    } @test
+    } @Test
 
     Mimalloc_Shared :: struct {
         freed_on_other_thread: *void;
@@ -98,5 +98,5 @@
         Mimalloc_Thread.thread_start(*thread);
         expect(Mimalloc_Thread.thread_is_done(*thread, -1));
         Mimalloc_Thread.thread_deinit(*thread);
-    } @test
+    } @Test
 }

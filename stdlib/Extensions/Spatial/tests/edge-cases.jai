@@ -21,7 +21,7 @@ inserting_a_handle_twice_is_refused_and_keeps_the_first_box :: () {
 
     expect(ok && box == unit_box(0, 0, 0), "the first box is kept");
     expect(grid.count == 1, "count");
-} @test
+} @Test
 
 deleting_or_moving_a_missing_handle_reports_false :: () {
     grid: Grid(3, float32, int);
@@ -35,7 +35,7 @@ deleting_or_moving_a_missing_handle_reports_false :: () {
     _, ok := box_of(*grid, 9);
 
     expect(!ok, "box_of");
-} @test
+} @Test
 
 an_empty_query_box_finds_nothing :: () {
     grid: Grid(3, float32, int);
@@ -49,7 +49,7 @@ an_empty_query_box_finds_nothing :: () {
     defer array_free(found);
     query(*grid, Aabb3.{}, *found);
     expect(found.count == 0, tprint("found %", found.count));
-} @test
+} @Test
 
 touching_boxes_are_found :: () {
     grid: Grid(3, float32, int);
@@ -63,7 +63,7 @@ touching_boxes_are_found :: () {
     defer array_free(found);
     query(*grid, unit_box(1, 0, 0), *found);
     expect(found.count == 1, "shared face");
-} @test
+} @Test
 
 an_item_on_a_cell_boundary_is_reported_once :: () {
     grid: Grid(3, float32, int);
@@ -77,7 +77,7 @@ an_item_on_a_cell_boundary_is_reported_once :: () {
     defer array_free(found);
     query(*grid, Aabb3.{ Vec3.{ -5, -5, -5 }, Vec3.{ 5, 5, 5 } }, *found);
     expect(found.count == 1, tprint("found % times", found.count));
-} @test
+} @Test
 
 a_cleared_grid_is_empty_and_reusable :: () {
     grid: Grid(2, float32, int);
@@ -94,7 +94,7 @@ a_cleared_grid_is_empty_and_reusable :: () {
     defer array_free(found);
     query_radius(*grid, Vec2.ZERO, 1, *found);
     expect(found.count == 1, "found");
-} @test
+} @Test
 
 a_tree_over_no_items_answers_nothing :: () {
     bvh: Bvh(3, float32, int);
@@ -112,7 +112,7 @@ a_tree_over_no_items_answers_nothing :: () {
 
     expect(!hit, "ray");
     rebuild(*bvh);
-} @test
+} @Test
 
 a_tree_over_one_item_and_identical_boxes_works :: () {
     bvh: Bvh(3, float32, int);
@@ -128,7 +128,7 @@ a_tree_over_one_item_and_identical_boxes_works :: () {
     defer array_free(found);
     query(*bvh, unit_box(1, 1, 1), *found);
     expect(found.count == 20, tprint("found %", found.count));
-} @test
+} @Test
 
 a_tree_without_bins_splits_at_the_median :: () {
     bvh: Bvh(2, float32, int);
@@ -147,7 +147,7 @@ a_tree_without_bins_splits_at_the_median :: () {
     defer array_free(found);
     query(*bvh, Aabb2.{ Vec2.{ 10, 0 }, Vec2.{ 12.2, 1 } }, *found);
     expect(found.count == 3, tprint("found %", found.count));
-} @test
+} @Test
 
 moving_a_missing_handle_in_a_tree_reports_false :: () {
     bvh: Bvh(2, float32, int);
@@ -156,7 +156,7 @@ moving_a_missing_handle_in_a_tree_reports_false :: () {
     defer free(*bvh);
     expect(!move(*bvh, 2, Aabb2.{ Vec2.ZERO, Vec2.ONE }), "move");
     expect(contains(*bvh, 1) && !contains(*bvh, 2), "contains");
-} @test
+} @Test
 
 a_ray_starting_inside_a_box_hits_it_at_distance_zero :: () {
     bvh: Bvh(3, float32, int);
@@ -167,7 +167,7 @@ a_ray_starting_inside_a_box_hits_it_at_distance_zero :: () {
     handle, distance, found := raycast_boxes(*bvh, Ray3.{ Vec3.ZERO, Vec3.X });
 
     expect(found && handle == 4 && distance == 0, tprint("% % %", found, handle, distance));
-} @test
+} @Test
 
 a_callback_that_rejects_every_item_finds_nothing :: () {
     reject :: (handle: int, ray: Ray3, limit: float32, data: *void) -> float32, bool {
@@ -182,7 +182,7 @@ a_callback_that_rejects_every_item_finds_nothing :: () {
     _, _, found := raycast(*bvh, Ray3.{ Vec3.{ -5, 0.5, 0.5 }, Vec3.X }, reject);
 
     expect(!found, "found");
-} @test
+} @Test
 
 a_box_covering_more_cells_than_an_int_holds_is_still_searched :: () {
     grid: Grid(3, float32, int);
@@ -200,7 +200,7 @@ a_box_covering_more_cells_than_an_int_holds_is_still_searched :: () {
         query(*grid, Aabb3.{ Vec3.{ -half, -half, -half }, Vec3.{ half, half, half } }, *found);
         expect(found.count == 10, tprint("a box of half size % found %", half, found.count));
     }
-} @test
+} @Test
 
 an_item_larger_than_the_world_is_stored_moved_and_deleted :: () {
     grid: Grid(3, float32, int);
@@ -234,7 +234,7 @@ an_item_larger_than_the_world_is_stored_moved_and_deleted :: () {
     found.count = 0;
     query_radius(*grid, Vec3.{ 50.5, 50.5, 0.5 }, 0.25, *found);
     expect(found.count == 1 && found[0] == 1000, tprint("%", found));
-} @test
+} @Test
 
 an_item_with_an_empty_box_is_in_no_view_volume :: () {
     items: [3] Bvh_Item(3, float32, int);
@@ -254,7 +254,7 @@ an_item_with_an_empty_box_is_in_no_view_volume :: () {
     // The whole tree lies inside, so no node below the root is classified.
     query_frustum(*bvh, frustum_zo(Frustum, orthographic_rh_zo(Mat4, -100, 100, -100, 100, -100, 100)), *found);
     expect(found.count == 2 && !array_find(found, 1), tprint("%", found));
-} @test
+} @Test
 
 // The arguments may point into the tree's own item list, which the call frees or grows.
 // Scribbles over freed blocks, so reading one afterwards shows.
@@ -291,4 +291,4 @@ a_tree_is_built_and_grown_from_its_own_items :: () {
     for bvh.items if it.handle >= 1000 && it.box != seen wrong += 1;
 
     expect(wrong == 0, tprint("% boxes read from freed memory", wrong));
-} @test
+} @Test

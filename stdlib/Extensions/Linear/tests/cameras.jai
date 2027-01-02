@@ -46,7 +46,7 @@ right_handed_views :: () {
         check_view(axes, convert(Mat4, look_at_rh(Affine3, Vec3.ZERO, axes.forward * 5, axes.up)), "look_at_rh Affine3");
         check_view(axes, convert(Mat4, look_to_rh(Affine3, Vec3.ZERO, axes.forward, axes.up)), "look_to_rh Affine3");
     }
-} @test
+} @Test
 
 left_handed_views :: () {
     for axes: Axes.[LH_Y_UP, LH_Z_UP] {
@@ -54,7 +54,7 @@ left_handed_views :: () {
         check_view(axes, look_to_lh(Mat4, Vec3.ZERO, axes.forward, axes.up), "look_to_lh");
         check_view(axes, convert(Mat4, look_at_lh(Affine3, Vec3.ZERO, axes.forward * 5, axes.up)), "look_at_lh Affine3");
     }
-} @test
+} @Test
 
 // Forward lands in the middle, right goes right and up goes up; near and far land on the depth
 // range ends.
@@ -102,7 +102,7 @@ pipelines :: () {
 
         expect(approx_equal(project_point(reverse * view, axes.forward).z, 1, CAM_EPS), "reverse lh near");
     }
-} @test
+} @Test
 
 projections_of_known_points :: () {
     fov := radians(cast(float) 90.0);
@@ -123,4 +123,4 @@ projections_of_known_points :: () {
 
     expect(approx_equal(l * Vec4.{ 0, 0, 5, 1 }, Vec4.{ 0, 0, -5, 5 }, CAM_EPS), tprint("lh_no near: %", l * Vec4.{ 0, 0, 5, 1 }));
     expect(approx_equal(l * Vec4.{ 0, 0, 15, 1 }, Vec4.{ 0, 0, 15, 15 }, CAM_EPS), tprint("lh_no far: %", l * Vec4.{ 0, 0, 15, 1 }));
-} @test
+} @Test

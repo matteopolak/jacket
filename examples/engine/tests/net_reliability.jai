@@ -97,7 +97,7 @@ reliable_messages_arrive_once_and_in_order_despite_loss :: (t: *Test) {
     assert(pair.conn_a.stats.resends > 0);
     assert(pair.conn_a.stats.rtt > 0.04 && pair.conn_a.stats.rtt < 0.4);
     assert(pair.conn_a.out_reliable.count == 0);
-} @test
+} @Test
 
 big_reliable_and_unreliable_messages_are_split_and_joined :: (t: *Test) {
     pair := make_pair(3, .{ latency = 0.02 });
@@ -130,7 +130,7 @@ big_reliable_and_unreliable_messages_are_split_and_joined :: (t: *Test) {
 
     assert(reliable_ok && unreliable_ok);
     assert(pair.conn_a.stats.fragments_out == 10 && pair.conn_b.stats.fragments_in == 10);
-} @test
+} @Test
 
 a_lost_fragment_drops_the_whole_unreliable_message :: (t: *Test) {
     pair := make_pair(11, .{ latency = 0.01, loss = 0.5 });
@@ -159,7 +159,7 @@ a_lost_fragment_drops_the_whole_unreliable_message :: (t: *Test) {
 
     // With half the packets lost, a six-fragment message rarely survives, but it must never arrive wrong.
     assert(arrived < 30);
-} @test
+} @Test
 
 rtt_and_loss_are_estimated :: (t: *Test) {
     pair := make_pair(5, .{ latency = 0.05, loss = 0.1 });
@@ -176,7 +176,7 @@ rtt_and_loss_are_estimated :: (t: *Test) {
 
     assert(approx_equal(pair.conn_a.stats.rtt, 0.1, 0.03), "rtt %", pair.conn_a.stats.rtt);
     assert(pair.conn_a.stats.loss > 0.03 && pair.conn_a.stats.loss < 0.3, "loss %", pair.conn_a.stats.loss);
-} @test
+} @Test
 
 a_lost_packet_does_not_stall_more_reliable_messages_than_the_window_holds :: (t: *Test) {
     pair := make_pair(3, .{ latency = 0.05 });
@@ -216,4 +216,4 @@ a_lost_packet_does_not_stall_more_reliable_messages_than_the_window_holds :: (t:
 
     assert(received == total, "received % of %", received, total);
     assert(pair.conn_a.out_reliable.count == 0 && pair.conn_b.in_stash.count == 0);
-} @test
+} @Test

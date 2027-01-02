@@ -67,7 +67,7 @@ chunk_boundaries :: () {
 
         expect_equal(tally.outstanding, 0);
     }
-} @test
+} @Test
 
 source_failures :: () {
     for bad: 1..3 {
@@ -86,7 +86,7 @@ source_failures :: () {
     _, ok, error := next(*missing);
 
     expect(!ok && error.kind == .OPTIONS);
-} @test
+} @Test
 
 one_byte_and_large :: () {
     for text: string.["\xef", "\xef\xbb", "\xef\xbb\xbf", "a,b\r\n\"x\"\"y\",z\r"] {
@@ -124,7 +124,7 @@ one_byte_and_large :: () {
 
     require(ok && error.kind == .NONE);
     expect_equal(row[0], text);
-} @test
+} @Test
 
 // The error a reader ends on, or NONE at a clean end.
 final_error :: (reader: *Csv_Reader) -> Csv_Error {
@@ -191,7 +191,7 @@ limits_and_positions_mid_run :: () {
 
     expect_error_at(long, .{ max_field_bytes = 15000 }, .FIELD_LIMIT, 15001, 1, 15002);
     expect_error_at(long, .{ max_record_bytes = 9000 }, .RECORD_LIMIT, 9000, 1, 9001);
-} @test
+} @Test
 
 // A mixed document read from one slice and from chunks of many sizes yields the same records.
 chunked_documents_match :: () {
@@ -285,4 +285,4 @@ chunked_documents_match :: () {
             expect_equal(index, rows.count);
         }
     }
-} @test
+} @Test

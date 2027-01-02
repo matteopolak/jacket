@@ -123,7 +123,7 @@ export class JacketTests implements vscode.Disposable {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath;
     // A saved file can add or remove tests when it is a test file or holds a test beside the code,
     // or it is the settings that say where tests are.
-    const testFile = this.controller.items.get(file) !== undefined || /[\\/]tests[\\/]/.test(file) || /@test\b/.test(document.getText());
+    const testFile = this.controller.items.get(file) !== undefined || /[\\/]tests[\\/]/.test(file) || /@test\b/i.test(document.getText());
     if (!folder || !(path.basename(file) === "jacket.toml" || (document.languageId === "jai" && testFile))) return;
     clearTimeout(this.refreshes.get(folder));
     this.refreshes.set(

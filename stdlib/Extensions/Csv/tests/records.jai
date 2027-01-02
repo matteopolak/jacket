@@ -21,7 +21,7 @@ records :: () {
     _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .NONE);
-} @test
+} @Test
 
 roundtrip :: () {
     fields := string.["", "plain", " leading", "trailing ", "a,b", "a\"b", "\r\n", "é"];
@@ -51,7 +51,7 @@ roundtrip :: () {
         next(*reader);
         for owned.fields expect_equal(it, fields[it_index]);
     }
-} @test
+} @Test
 
 // A reader skips a byte order mark at the start of a document, so a record that starts with one as
 // data is quoted.
@@ -76,7 +76,7 @@ leading_byte_order_mark :: () {
     expect(ok && row.count == 2);
     expect_equal(row[0], fields[0]);
     expect_equal(row[1], fields[1]);
-} @test
+} @Test
 
 quote_runs :: () {
     builder: String_Builder;
@@ -89,7 +89,7 @@ quote_runs :: () {
 
     defer free(text);
     expect_equal(text, "\"\"\"\",\"a\"\"\"\"b\",\"\"\"x\",\"x\"\"\",\"p,q\"\"r\"\"s\",plain\n");
-} @test
+} @Test
 
 reject :: (text: string, kind: Csv_Error_Kind, options := Csv_Options.{}) {
     reader := csv_reader(cast([] u8) text, options);
@@ -125,7 +125,7 @@ errors :: () {
     expect_equal(error.offset, 4);
     expect_equal(error.line, 2);
     expect_equal(error.column, 2);
-} @test
+} @Test
 
 dialects :: () {
     reader := csv_reader(cast([] u8) " a ;'b;b'; c'd\n", .{ delimiter = #char ";", quote = #char "'", trim = true, lax_quotes = true });
@@ -151,11 +151,11 @@ dialects :: () {
     _, valid := next(*empty);
 
     expect(!valid);
-} @test
+} @Test
 
 bounded_quote_suffix :: () {
     reject("\"x\"  ", .RECORD_LIMIT, .{ trim = true, max_record_bytes = 3 });
-} @test @timeout(2)
+} @Test @Timeout(2)
 
 writer_limits :: () {
     cases := Csv_Options.[.{ max_field_bytes = 1 }, .{ max_fields = 1 }, .{ max_record_bytes = 2 }, .{ quote = 10 }];
@@ -187,7 +187,7 @@ writer_limits :: () {
         defer free(text);
         expect_equal(text, ifx ending == .LF then "\n" else ifx ending == .CR then "\r" else "\r\n");
     }
-} @test
+} @Test
 
 lax_and_bounds :: () {
     reader := csv_reader(cast([] u8) "a\"b,x\r\n", .{ lax_quotes = true, max_field_bytes = 3, max_fields = 2, max_record_bytes = 8 });
@@ -199,7 +199,7 @@ lax_and_bounds :: () {
     expect_equal(row[0], "a\"b");
     reject("a\"b,x\r\n", .RECORD_LIMIT, .{ lax_quotes = true, max_record_bytes = 6 });
     reject("\"abc\"", .FIELD_LIMIT, .{ max_field_bytes = 2 });
-} @test
+} @Test
 
 space_delimiter :: () {
     reader := csv_reader(cast([] u8) "\"a\" \"b\"\n", .{ delimiter = 32, trim = true });
@@ -210,7 +210,7 @@ space_delimiter :: () {
     require(ok && error.kind == .NONE);
     expect_equal(row.count, 2);
     expect_equal(row[1], "b");
-} @test
+} @Test
 
 malformed_ownership :: () {
     text := "a,b\r\n\"one\"\"two\nthree\",end\n";
@@ -233,8 +233,8 @@ malformed_ownership :: () {
 
         expect_equal(tally.outstanding, 0);
     }
-} @test
+} @Test
 
 duplicate_headers :: () {
     reject("a,a\n1,2", .HEADER, .{ header = true });
-} @test
+} @Test

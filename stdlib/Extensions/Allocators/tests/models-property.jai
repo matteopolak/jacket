@@ -4,18 +4,18 @@
 
 object_pool_matches_its_model :: (ops: string) {
     model_object_pool(ops);
-} @test @property
+} @Test @Property
 
 handle_pool_matches_its_model :: (ops: string) {
     model_handle_pool(ops);
-} @test @property
+} @Test @Property
 
 offset_allocator_matches_its_model :: (ops: string) {
     model_offset_allocator(ops);
-} @test @property
+} @Test @Property
 
 #if (OS == .LINUX || OS == .MACOS || OS == .WINDOWS) && (CPU == .X64 || CPU == .ARM64) {
     rpmalloc2_matches_its_model :: (ops: string) {
         model_rpmalloc2(ops);
-    } @test @property
+    } @Test @Property
 }

@@ -62,7 +62,7 @@ products_determinants_and_inverses_match_exact_fractions :: () {
     check_matrix_cases(2, MATRIX_CASES2);
     check_matrix_cases(3, MATRIX_CASES3);
     check_matrix_cases(4, MATRIX_CASES4);
-} @test
+} @Test
 
 euler_angles_match_axis_by_axis_products :: () {
     for EULER_CASES {
@@ -89,7 +89,7 @@ euler_angles_match_axis_by_axis_products :: () {
 
         expect(abs(qa - a) <= 1.0e-9 && abs(qb - b) <= 1.0e-9 && abs(qc - c) <= 1.0e-9, tprint("to_euler(DQuat, %) case %", order, it_index));
     }
-} @test
+} @Test
 
 slerp_matches_powers_of_the_relative_rotation :: () {
     for SLERP_CASES {
@@ -103,7 +103,7 @@ slerp_matches_powers_of_the_relative_rotation :: () {
 
         expect(same_rotation(q32, quat_from(Quat, it.expected), 1.0e-4), tprint("float32 slerp case %", it_index));
     }
-} @test
+} @Test
 
 placements_match_translation_rotation_scale_products :: () {
     for PLACEMENT_CASES {
@@ -124,7 +124,7 @@ placements_match_translation_rotation_scale_products :: () {
 
         expect(relative_error(convert(DMat4, a), expected) <= F64, tprint("affine placement case %", it_index));
     }
-} @test
+} @Test
 
 perspectives_match_the_depths_they_must_give :: () {
     for PROJECTION_CASES {
@@ -150,4 +150,4 @@ perspectives_match_the_depths_they_must_give :: () {
         expect(relative_error(orthographic_rh_no(DMat4, l, r, b, top, n, f), mat_from(DMat4, it.rh_no)) <= F64, tprint("ortho rh_no case %", it_index));
         expect(relative_error(orthographic_lh_no(DMat4, l, r, b, top, n, f), mat_from(DMat4, it.lh_no)) <= F64, tprint("ortho lh_no case %", it_index));
     }
-} @test
+} @Test

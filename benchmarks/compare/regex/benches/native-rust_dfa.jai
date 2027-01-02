@@ -30,28 +30,28 @@ rust_dfa_patterns: Native_Patterns;
 
 log_parse__rust_dfa :: (b: *Bench) {
     native_log_parse(b, *rust_dfa_engine, *rust_dfa_patterns);
-} @bench
+} @Bench
 
 log_filter__rust_dfa :: (b: *Bench) {
     native_log_filter(b, *rust_dfa_engine, *rust_dfa_patterns);
-} @bench
+} @Bench
 
 extract_emails__rust_dfa :: (b: *Bench) {
     native_find(b, *rust_dfa_engine, *rust_dfa_patterns, EMAIL);
-} @bench
+} @Bench
 
 extract_urls__rust_dfa :: (b: *Bench) {
     native_find(b, *rust_dfa_engine, *rust_dfa_patterns, URL);
-} @bench
+} @Bench
 
 search_names__rust_dfa :: (b: *Bench) {
     native_find(b, *rust_dfa_engine, *rust_dfa_patterns, NAMES);
-} @bench
+} @Bench
 
 search_ing__rust_dfa :: (b: *Bench) {
     native_find(b, *rust_dfa_engine, *rust_dfa_patterns, ING);
-} @bench
+} @Bench
 
 compile_email__rust_dfa :: (b: *Bench) {
     native_compile(b, *rust_dfa_engine);
-} @bench
+} @Bench

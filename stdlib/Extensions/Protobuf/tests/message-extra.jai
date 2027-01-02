@@ -174,7 +174,7 @@ message_adds_one_pointer :: () {
 
     expect_equal(size_of(Plain.plain.Attribute), size_of(Attribute_Fields));
     expect_equal(size_of(Base), size_of(Base_Fields));
-} @test
+} @Test
 
 nested_unknown_fields_survive_encode_and_merge :: () {
     // Holder { inner { key "k", unknown 100 = 5 }, items [{ number 1, unknown 101 = "ab" }] }
@@ -210,7 +210,7 @@ nested_unknown_fields_survive_encode_and_merge :: () {
     expect_equal(Proto.unknown_fields(*value.items[0]).count, 5);
     expect_equal(value.items.count, 2);
     expect(!Proto.equal(value, again));
-} @test
+} @Test
 
 extensions_on_decoded_and_hand_built_messages :: () {
     // Base { id 1, child { id 2, count 9 }, kids [{ id 3 }, { id 4, label "x" }] }
@@ -285,7 +285,7 @@ extensions_on_decoded_and_hand_built_messages :: () {
     expect_equal(state.live.count, 0);
     expect_equal(state.stray_frees, 0);
     array_free(state.live);
-} @test
+} @Test
 
 borrowed_messages_keep_unknown_fields :: () {
     bytes := u8.[0x12, 0x05, 0x08, 0x02, 0xa0, 0x06, 0x09, 0x1a, 0x02, 0x08, 0x03];
@@ -308,7 +308,7 @@ borrowed_messages_keep_unknown_fields :: () {
     expect_equal(state.live.count, 0);
     expect_equal(state.stray_frees, 0);
     array_free(state.live);
-} @test
+} @Test
 
 json_round_trip_with_unknown_fields :: () {
     // The unknown field 150 has no JSON form; the extension and the known fields do.
@@ -338,7 +338,7 @@ json_round_trip_with_unknown_fields :: () {
     require(again_error.kind == .NONE);
     defer free(again.data);
     expect_equal(again, text);
-} @test
+} @Test
 
 merging_into_messages_decoded_on_their_own :: () {
     merge_into_separate_messages((tree: *Tree) -> Proto.Protobuf_Error {
@@ -369,4 +369,4 @@ merging_into_messages_decoded_on_their_own :: () {
     merge_into_separate_messages((tree: *Tree) -> Proto.Protobuf_Error {
         return Proto.merge_text(tree, "child { label: 'new' tags: 'two' next { next { label: 'new' tags: 'two' } } } picked { label: 'new' tags: 'two' } data { fields { key: 'k' value { number_value: 1 } } }");
     }, "text");
-} @test
+} @Test

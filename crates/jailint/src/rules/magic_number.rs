@@ -392,8 +392,8 @@ fn test_spans(cx: &Cx) -> Vec<jaic::source::Span> {
                 .chain(p.decl.iter().flat_map(|d| &d.notes));
 
             notes
-                .map(|n| n.text.trim())
-                .any(|t| t == "test" || t == "bench")
+                .map(|n| jaic::test_notes::test_or_bench(&n.text))
+                .any(|found| found.is_some())
         })
         .map(|p| jaic::source::Span {
             start: p.header.span.start,

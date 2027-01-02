@@ -13,7 +13,7 @@ set_all_bits_fills_every_slot :: () {
     Bits.set_all_bits(*bits);
     assert_that(bits.slots, has_length(2));
     expect(bits.slots[0] == -1 && bits.slots[1] == -1);
-} @test
+} @Test
 
 clearing_a_bit_and_iterating_use_logical_indices :: () {
     bits: Bits.Bit_Array = Bits.make_bit_array(65);
@@ -31,7 +31,7 @@ clearing_a_bit_and_iterating_use_logical_indices :: () {
     }
 
     expect_equal(count, 65);
-} @test
+} @Test
 
 #scope_file
 

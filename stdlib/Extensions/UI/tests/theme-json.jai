@@ -16,7 +16,7 @@
         expect_equal(bigger.control_size, base.control_size * 1.5);
         expect_equal(bigger.border_width, base.border_width);
         expect(bigger.accent == base.accent);
-    } @test
+    } @Test
 
     theme_survives_a_json_round_trip :: () {
         for mode: Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST] {
@@ -37,7 +37,7 @@
             expect_equal(loaded.font_size, original.font_size);
             expect_equal(loaded.divider_size, original.divider_size);
         }
-    } @test
+    } @Test
 
     theme_json_keeps_defaults_for_missing_fields :: () {
         loaded, error := theme_from_json("{\"accent\": \"#102030\", \"padding\": 9.5}");
@@ -51,7 +51,7 @@
 
         defer free(compact);
         expect(!Str.contains(compact, "\n"));
-    } @test
+    } @Test
 
     theme_json_rejects_bad_input :: () {
         base := default_theme(.LIGHT);
@@ -76,7 +76,7 @@
 
         _, error = theme_from_json("{");
         expect(error != "");
-    } @test
+    } @Test
 
     colors_convert_to_and_from_hex :: () {
         expect_equal(color_hex(rgb(255, 128, 0)), "#FF8000");
@@ -91,7 +91,7 @@
         expect(!ok);
         _, ok = parse_color("#GG0000");
         expect(!ok);
-    } @test
+    } @Test
 
     palettes_differ_and_stay_readable :: () {
         a := default_theme(.DARK);
@@ -102,7 +102,7 @@
         expect(b.accent != c.accent);
         expect(c.border_width > a.border_width);
         expect(c.text != c.background);
-    } @test
+    } @Test
 
     changing_the_theme_repaints_the_window :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -127,7 +127,7 @@
 
         expect(paints(*ui, midnight.surface_raised));
         expect(!paints(*ui, dark.surface_raised));
-    } @test
+    } @Test
 
     paints :: (ui: *UI_State, color: Color) -> bool {
         for ui.draw.cmds if (it.kind == .RECT || it.kind == .GRADIENT) && it.color == color return true;
@@ -149,5 +149,5 @@
 
             expect_equal(error, "");
         }
-    } @test
+    } @Test
 }

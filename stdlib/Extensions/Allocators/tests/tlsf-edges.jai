@@ -26,7 +26,7 @@ setup_rejects_unusable_ranges :: () {
     expect(!init(*stack_backed, 0), "init with zero bytes");
     expect(!init(*stack_backed, -1), "init with negative bytes");
     expect(!init(*stack_backed, 1 << 40), "init past the size limit");
-} @test
+} @Test
 
 pool_count_is_limited :: () {
     storage: [MAX_POOLS + 2][256] u8;
@@ -49,7 +49,7 @@ pool_count_is_limited :: () {
     // A block never spans two pools, so a request of two pools' worth fails.
     expect(allocate(*tlsf, stats.largest_free_payload / 2) != null, "half a pool fits");
     expect(allocate(*tlsf, stats.largest_free_payload * 2) == null, "two pools do not join");
-} @test
+} @Test
 
 empty_and_oversized_requests :: () {
     storage: [8192] u8;
@@ -74,7 +74,7 @@ empty_and_oversized_requests :: () {
     free(*tlsf, zero);
     expect(check(*tlsf), "consistent");
     expect_equal(statistics(*tlsf).used_blocks, 0);
-} @test
+} @Test
 
 block_sizes_cover_the_request :: () {
     storage: [1 << 16] u8;
@@ -94,7 +94,7 @@ block_sizes_cover_the_request :: () {
 
     expect(check(*tlsf), "consistent");
     expect_equal(statistics(*tlsf).free_blocks, 1);
-} @test
+} @Test
 
 statistics_account_for_every_byte :: () {
     storage: [1 << 15] u8;
@@ -118,7 +118,7 @@ statistics_account_for_every_byte :: () {
     big := allocate(*tlsf, stats.largest_free_payload - stats.largest_free_payload / 8 - 32);
 
     expect(big != null, "a request well inside the largest free block succeeds");
-} @test
+} @Test
 
 aligned_blocks_mix_with_ordinary_ones :: () {
     tlsf: Tlsf;
@@ -167,7 +167,7 @@ aligned_blocks_mix_with_ordinary_ones :: () {
     expect(check(*tlsf), "consistent at the end");
     expect_equal(statistics(*tlsf).free_blocks, 1);
     expect_equal(statistics(*tlsf).used_blocks, 0);
-} @test
+} @Test
 
 shrinking_and_growing_in_place :: () {
     storage: [4096] u8;
@@ -197,7 +197,7 @@ shrinking_and_growing_in_place :: () {
     expect(check(*tlsf), "consistent after growing");
     expect(resize(*tlsf, grown, 100000) == null, "no room");
     expect(allocation_size(grown) >= 3000, "the block is still valid after a failed resize");
-} @test
+} @Test
 
 allocator_modes :: () {
     storage: [4096] u8;
@@ -233,4 +233,4 @@ allocator_modes :: () {
 
     tlsf_proc(.FREE, 0, 0, block, *tlsf);
     expect_equal(statistics(*tlsf).used_blocks, 0);
-} @test
+} @Test

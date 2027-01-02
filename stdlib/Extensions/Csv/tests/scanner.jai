@@ -111,7 +111,7 @@ source_failure_positions :: () {
             }
         }
     }
-} @test
+} @Test
 
 // Windows of one byte, around a block, and larger than the reader's own 8192-byte window.
 CHUNK_SIZES :: int.[1, 5, 63, 64, 65, 8192, 100000];
@@ -251,7 +251,7 @@ straddling_blocks :: () {
             }
         }
     }
-} @test
+} @Test
 
 expect_records_from :: (reader: *Csv_Reader, records: [][] string) {
     for record: records {
@@ -303,7 +303,7 @@ long_fields_and_delimiter_blocks :: () {
         require(second_ok && second_error.kind == .NONE);
         expect_equal(second.count, 201);
     }
-} @test
+} @Test
 
 // Error positions around block boundaries.
 error_positions :: () {
@@ -351,7 +351,7 @@ error_positions :: () {
         expect_same_everywhere(tprint("%\r\n%\"", run, run));
         expect_same_everywhere(tprint("\"%\"\"\r\n%\"\"\"", run, run));
     }
-} @test
+} @Test
 
 // Spaces and tabs around fields, before and after closing quotes, at every offset around a block
 // boundary, and with a tab as the delimiter.
@@ -374,7 +374,7 @@ trimmed_fields :: () {
             expect_same_everywhere(text, .{ trim = true, max_field_bytes = pad / 2 + 1 });
         }
     }
-} @test
+} @Test
 
 // Limits reached in the middle of a block stop on the same byte as in a one-byte chunk.
 limits_mid_block :: () {
@@ -391,7 +391,7 @@ limits_mid_block :: () {
             }
         }
     }
-} @test
+} @Test
 
 Scan_Rng :: struct {
     state: u64 = 88172645463325252;
@@ -455,7 +455,7 @@ random_documents :: () {
 
         expect_equal(slice_outcome(text, .{}, true), want);
     }
-} @test
+} @Test
 
 // Random byte soup, most of it malformed: every option set gives one answer for every window.
 random_garbage :: () {
@@ -483,7 +483,7 @@ random_garbage :: () {
 
         for variants expect_same_everywhere(text, it);
     }
-} @test
+} @Test
 
 // A field and a record much longer than the 8192-byte chunk window, with doubled quotes and line
 // breaks inside, read from chunks of an awkward size.
@@ -502,7 +502,7 @@ spans_windows :: () {
     expect_same_everywhere(text);
     expect_same_everywhere(text, .{ max_field_bytes = 5000 });
     expect_same_everywhere(text, .{ max_record_bytes = 9000 });
-} @test
+} @Test
 
 // The window grown for a long record goes back to 8192 bytes once the short records after it
 // need a refill (pieces smaller than the records left, so the source is read again).
@@ -543,7 +543,7 @@ long_record_window_shrinks :: () {
         expect_equal(rows, 50000);
         expect_equal(reader.window.count, 8192);
     }
-} @test
+} @Test
 
 // A record far longer than the reader's initial 8192-byte window, unquoted and quoted, is read by
 // the block scanner (`record_scanned`) from a chunk source of any piece size: the window grows to
@@ -607,7 +607,7 @@ long_records_grow_the_window :: () {
             }
         }
     }
-} @test
+} @Test
 
 Triple :: struct {
     a: int;
@@ -640,7 +640,7 @@ typed_error_after_quoted_break :: () {
     expect_equal(error.offset, 9);
     expect_equal(error.line, 2);
     expect_equal(error.column, 4);
-} @test
+} @Test
 
 Quad :: struct {
     a: int;
@@ -732,7 +732,7 @@ typed_error_positions :: () {
 
     // A record with too few fields is placed at its start.
     expect_typed_error("1,a,2,z\n5,\"q\r\n\"\n", .{}, "1 rows, HEADER at 8 line 2 column 1 (c)");
-} @test
+} @Test
 
 // A record shorter or longer than the reader's first 8192-byte window is read by the block scanner;
 // the error is placed the same way as when it is read byte by byte.
@@ -750,7 +750,7 @@ typed_error_positions_in_long_records :: () {
             }
         }
     }
-} @test
+} @Test
 
 // Random documents with a bad number in a random record: every way of reading them places the
 // error at the same byte.
@@ -785,4 +785,4 @@ random_typed_errors :: () {
             expect_typed_error(text, options, typed_outcome(text, options, 0, true));
         }
     }
-} @test
+} @Test

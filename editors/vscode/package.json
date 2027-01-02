@@ -679,7 +679,7 @@
         "jacket.tests.codeLens": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show Run Test and Debug Test above each `@test` procedure."
+          "markdownDescription": "Show Run Test and Debug Test above each `@Test` procedure."
         },
         "jacket.tests.arguments": {
           "type": "array",

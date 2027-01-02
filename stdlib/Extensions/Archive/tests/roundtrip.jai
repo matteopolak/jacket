@@ -21,7 +21,7 @@ roundtrip :: (t: *Test) {
     }
 
     print("ok\n");
-} @test
+} @Test
 
 zip64_count :: (t: *Test) {
     items: [] Archive_Item = .{ 65535, alloc(65535 * size_of(Archive_Item)) };
@@ -69,7 +69,7 @@ zip64_count :: (t: *Test) {
     require(failure.kind == .NONE, failure.message);
     expect(b.entries.count == items.count);
     free(*b);
-} @test @timeout(60)
+} @Test @Timeout(60)
 
 classic_end :: (bytes: [] u8) -> [..] u8 {
     copy: [..] u8;
@@ -119,7 +119,7 @@ zip64_records_without_markers :: (t: *Test) {
         expect(error.kind == .NONE && cast(string) data.bytes == "there");
         free(*data);
     }
-} @test
+} @Test
 
 // Entry sizes and offsets past `zip64_from` take the ZIP64 records; a small cut-off exercises the
 // writer's wide paths (the 4 GiB ones) with small data, and the reader must give the data back.
@@ -157,7 +157,7 @@ zip64_entries :: (t: *Test) {
     _, low := encode_archive(items, .ZIP, .{ zip64_from = 0 });
 
     expect(low.kind == .LIMIT);
-} @test
+} @Test
 
 Resize_Count :: struct {
     backing: Allocator;
@@ -190,7 +190,7 @@ encode_grows_geometrically :: (t: *Test) {
     require(error.kind == .NONE);
     free(bytes.data);
     expect(count.resizes < 200, tprint("% reallocations", count.resizes));
-} @test
+} @Test
 
 collect_bytes :: (data: *void, bytes: [] u8) -> bool {
     out := cast(*[..] u8) data;
@@ -219,7 +219,7 @@ custom_sink :: (t: *Test) {
         array_free(copied);
         array_free(out);
     }
-} @test
+} @Test
 
 by_name :: (t: *Test) {
     items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "one" }, .{ name = "b.txt", data = cast([] u8) "two" }];
@@ -244,7 +244,7 @@ by_name :: (t: *Test) {
 
     assert(missing.kind == .INVALID && missing.entry == "missing" && error_text(missing) == "missing: no entry with that name");
     print("ok\n");
-} @test
+} @Test
 
 detect_and_iterate :: (t: *Test) {
     items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "one" }, .{ name = "b.txt", data = cast([] u8) "three" }];
@@ -278,7 +278,7 @@ detect_and_iterate :: (t: *Test) {
 
     assert(unknown.kind != .NONE);
     print("ok\n");
-} @test
+} @Test
 
 // `producer | zip out.zip -` records the pipe's mode (a FIFO) for the entry that holds what was read.
 zip_entry_read_from_a_pipe :: (t: *Test) {
@@ -299,7 +299,7 @@ zip_entry_read_from_a_pipe :: (t: *Test) {
     require(failure.kind == .NONE);
     defer free(*a);
     expect(a.entries[0].kind == .FILE);
-} @test
+} @Test
 
 // A folder written without permission bits must still be one its files can be reached through.
 tar_folder_default_mode :: (t: *Test) {
@@ -313,7 +313,7 @@ tar_folder_default_mode :: (t: *Test) {
     defer free(*a);
     expect(a.entries[0].mode == 0x1ED);
     expect(a.entries[1].mode == 0x1A4);
-} @test
+} @Test
 
 // A reader that streams cannot find the end of a stored entry from a data descriptor (Java's `ZipInputStream` refuses
 // one), so the local header holds the CRC and sizes.
@@ -327,4 +327,4 @@ zip_local_headers_hold_the_sizes :: (t: *Test) {
     for 14..17 expect(bytes[it] == bytes[30 + 1 + 6 + 16 + it - 14], "the CRC of the central header");
 
     expect(bytes[18] == 6 && bytes[22] == 6);
-} @test
+} @Test

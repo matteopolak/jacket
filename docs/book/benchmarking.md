@@ -4,7 +4,7 @@ How long does the calculator take to evaluate a line? Timing the whole program w
 
 ## Writing a benchmark
 
-A benchmark is a procedure with a `@bench` note that takes a `*Bench` and puts the code to be measured in a `for b` loop. They live in a `benches` folder, next to `tests`:
+A benchmark is a procedure with a `@Bench` note that takes a `*Bench` and puts the code to be measured in a `for b` loop. They live in a `benches` folder, next to `tests`:
 
 ```jai fragment program=../examples/calc-library/calc/benches/calculate.jai
 one_line :: (b: *Bench) {
@@ -16,7 +16,7 @@ one_line :: (b: *Bench) {
         black_box(value);
         reset_temporary_storage();
     }
-} @bench
+} @Bench
 ```
 
 The loop decides for itself how many times to go around. Everything before it is setup and isn't timed. `black_box` returns its argument while hiding it from the optimizer, so that wrapping the input stops the compiler from working out the answer in advance, and wrapping the result stops it from discarding the work. Temporary storage is reset on each pass for the same reason as in [the calculator](memory.md): without that it grows for as long as the benchmark runs.
@@ -31,7 +31,7 @@ The loop decides for itself how many times to go around. Everything before it is
         black_box(value);
         reset_temporary_storage();
     }
-} @bench @samples(30)
+} @Bench @Samples(30)
 ```
 
 ## Reading the output
@@ -48,7 +48,7 @@ $ jacket bench
 one_line: R² 1.000 after 2 attempts
 ```
 
-Each row has the time for one pass with an estimate of its uncertainty, then the throughput. The notes underneath are about how far to trust them. R² says how well the samples fit a straight line, where 1 is perfect, and outliers are samples far from the rest, usually a sign that something else was using the machine. `@samples(30)` takes fewer samples for a slower benchmark, and `@min_time` sets how long one is measured, in milliseconds.
+Each row has the time for one pass with an estimate of its uncertainty, then the throughput. The notes underneath are about how far to trust them. R² says how well the samples fit a straight line, where 1 is perfect, and outliers are samples far from the rest, usually a sign that something else was using the machine. `@Samples(30)` takes fewer samples for a slower benchmark, and `@MinTime` sets how long one is measured, in milliseconds.
 
 ## Comparing with a baseline
 

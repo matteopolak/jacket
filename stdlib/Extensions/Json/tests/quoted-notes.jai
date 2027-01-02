@@ -32,7 +32,7 @@ quoted_note_names :: () {
 
     defer free(empty);
     expect_equal(empty, "{\"\":\"yes\"}");
-} @test
+} @Test
 
 // `\uXXXX` in a quoted option value is the code point it names, as JSON writes it.
 quoted_note_unicode_escapes :: () {
@@ -40,4 +40,4 @@ quoted_note_unicode_escapes :: () {
 
     defer free(text);
     expect_equal(text, "{\"x\\nyA\":\"ok\"}");
-} @test
+} @Test

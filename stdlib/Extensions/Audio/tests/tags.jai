@@ -108,7 +108,7 @@ info_before_and_after_the_samples :: (t: *Test) {
         expect_equal(output[0], 1);
         expect_equal(output[1], 2);
     }
-} @test
+} @Test
 
 latin1_text_becomes_utf8 :: (t: *Test) {
     items: [..] u8;
@@ -130,7 +130,7 @@ latin1_text_becomes_utf8 :: (t: *Test) {
     defer Audio.close(*r);
     expect_equal(r.title, "caf\xc3\xa9");
     expect_equal(r.artist, "na\xc3\xafve");
-} @test
+} @Test
 
 lists_that_are_not_info_and_bad_items_are_ignored :: (t: *Test) {
     // A LIST of another kind carries no tags.
@@ -190,7 +190,7 @@ lists_that_are_not_info_and_bad_items_are_ignored :: (t: *Test) {
     expect_equal(r.title, "Kept");
     expect_equal(r.artist, "");
     expect_equal(r.frames, 2);
-} @test
+} @Test
 
 oversized_items_are_dropped_not_fatal :: (t: *Test) {
     items: [..] u8;
@@ -218,7 +218,7 @@ oversized_items_are_dropped_not_fatal :: (t: *Test) {
     expect_equal(r.artist, "");
     expect_equal(r.album, "Small");
     expect_equal(r.frames, 2);
-} @test
+} @Test
 
 untagged_files_have_empty_tags :: (t: *Test) {
     bytes := wav("", "");
@@ -231,4 +231,4 @@ untagged_files_have_empty_tags :: (t: *Test) {
     expect_equal(r.title, "");
     expect_equal(r.genre, "");
     expect_equal(r.comment, "");
-} @test
+} @Test

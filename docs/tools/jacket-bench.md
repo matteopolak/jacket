@@ -1,6 +1,6 @@
 # `jacket bench`
 
-`jacket bench` runs the procedures with a `@bench` note. Each is built optimized and measured in a process of its own, and the report follows criterion's: time per iteration with a bootstrap confidence interval, the change from a saved baseline with a p-value and a verdict, and the outliers. Which procedures are found (in `benches/`, `tests/` or any other `.jai` file of the project, a library's own files included, as for [tests beside the code](jacket-test.md#tests-beside-the-code)), and how `-E` filters, `@only` and `--format` behave, are as in [`jacket test`](jacket-test.md).
+`jacket bench` runs the procedures with a `@Bench` note. Each is built optimized and measured in a process of its own, and the report follows criterion's: time per iteration with a bootstrap confidence interval, the change from a saved baseline with a p-value and a verdict, and the outliers. Which procedures are found (in `benches/`, `tests/` or any other `.jai` file of the project, a library's own files included, as for [tests beside the code](jacket-test.md#tests-beside-the-code)), and how `-E` filters, `@Only` and `--format` behave, are as in [`jacket test`](jacket-test.md).
 
 The [benchmarking chapter](../book/benchmarking.md) teaches writing benchmarks and reading the results. The runner needs a `jaic` with the LLVM backend.
 

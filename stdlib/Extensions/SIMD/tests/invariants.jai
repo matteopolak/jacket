@@ -631,7 +631,7 @@ u8_invariants :: () {
     #insert #run calls("check_shape", "u8", 64);
     #insert #run calls("check_masks", "u8", 64);
     #insert #run calls("check_integer_loops", "u8", 64);
-} @test
+} @Test
 
 s8_invariants :: () {
     seed(2);
@@ -639,7 +639,7 @@ s8_invariants :: () {
     #insert #run calls("check_shape", "s8", 64);
     #insert #run calls("check_masks", "s8", 64);
     #insert #run calls("check_integer_loops", "s8", 64);
-} @test
+} @Test
 
 u16_invariants :: () {
     seed(3);
@@ -647,7 +647,7 @@ u16_invariants :: () {
     #insert #run calls("check_shape", "u16", 32);
     #insert #run calls("check_masks", "u16", 32);
     #insert #run calls("check_integer_loops", "u16", 32);
-} @test
+} @Test
 
 s16_invariants :: () {
     seed(4);
@@ -655,7 +655,7 @@ s16_invariants :: () {
     #insert #run calls("check_shape", "s16", 32);
     #insert #run calls("check_masks", "s16", 32);
     #insert #run calls("check_integer_loops", "s16", 32);
-} @test
+} @Test
 
 u32_invariants :: () {
     seed(5);
@@ -663,7 +663,7 @@ u32_invariants :: () {
     #insert #run calls("check_shape", "u32", 16);
     #insert #run calls("check_masks", "u32", 16);
     #insert #run calls("check_integer_loops", "u32", 16);
-} @test
+} @Test
 
 s32_invariants :: () {
     seed(6);
@@ -671,7 +671,7 @@ s32_invariants :: () {
     #insert #run calls("check_shape", "s32", 16);
     #insert #run calls("check_masks", "s32", 16);
     #insert #run calls("check_integer_loops", "s32", 16);
-} @test
+} @Test
 
 u64_invariants :: () {
     seed(7);
@@ -679,7 +679,7 @@ u64_invariants :: () {
     #insert #run calls("check_shape", "u64", 8);
     #insert #run calls("check_masks", "u64", 8);
     #insert #run calls("check_integer_loops", "u64", 8);
-} @test
+} @Test
 
 s64_invariants :: () {
     seed(8);
@@ -687,7 +687,7 @@ s64_invariants :: () {
     #insert #run calls("check_shape", "s64", 8);
     #insert #run calls("check_masks", "s64", 8);
     #insert #run calls("check_integer_loops", "s64", 8);
-} @test
+} @Test
 
 f32_invariants :: () {
     seed(9);
@@ -695,7 +695,7 @@ f32_invariants :: () {
     #insert #run calls("check_shape", "float32", 16);
     #insert #run calls("check_masks", "float32", 16);
     #insert #run calls("check_float_loops", "float32", 16);
-} @test
+} @Test
 
 f64_invariants :: () {
     seed(10);
@@ -703,4 +703,4 @@ f64_invariants :: () {
     #insert #run calls("check_shape", "float64", 8);
     #insert #run calls("check_masks", "float64", 8);
     #insert #run calls("check_float_loops", "float64", 8);
-} @test
+} @Test

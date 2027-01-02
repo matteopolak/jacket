@@ -36,7 +36,7 @@ test_settings :: () -> Render_Settings {
 }
 
 // Opens a device, a game and a renderer with a target to draw into. Without an adapter the test fails: the
-// tests that call this are `@needs(.GPU)`, so the run said it has one.
+// tests that call this are `@Needs(.GPU)`, so the run said it has one.
 open_fixture :: (t: *Test, f: *Render_Fixture, settings := test_settings()) -> bool {
     if !create_device(*f.gpu) {
         fail(t, NO_ADAPTER);
@@ -129,7 +129,7 @@ render_draws_the_scene :: (t: *Test) {
     assert(stats.instances == 3);
     assert(stats.visible == 3, "all three instances are on screen, got %", stats.visible);
     assert(stats.gpu_stats_frames >= 1);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_with_every_effect_off_is_valid :: (t: *Test) {
     settings := test_settings();
@@ -158,7 +158,7 @@ render_with_every_effect_off_is_valid :: (t: *Test) {
     f.renderer.settings = test_settings();
     frame(*f);
     assert(f.renderer.graph.stats.compiles == 2);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 // The shadow maps are drawn again only when something that casts one, or the light's view, changed.
 render_keeps_shadow_maps_until_a_caster_changes :: (t: *Test) {
@@ -199,7 +199,7 @@ render_keeps_shadow_maps_until_a_caster_changes :: (t: *Test) {
     get(*f.game.world, box, Transform).position.x = -3;
     frame(*f);
     assert(f.renderer.stats.shadow_draws > 0, "a moved caster left its old shadow");
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_batches_instances_of_one_mesh :: (t: *Test) {
     f: Render_Fixture;
@@ -230,7 +230,7 @@ render_batches_instances_of_one_mesh :: (t: *Test) {
     assert(camera_draws == 3, "camera draws: %", camera_draws);
     assert(stats.shadow_draws == CASCADES);
     assert(stats.visible == 100, "visible: %", stats.visible);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_culls_behind_the_camera_and_behind_walls :: (t: *Test) {
     f: Render_Fixture;
@@ -273,7 +273,7 @@ render_culls_behind_the_camera_and_behind_walls :: (t: *Test) {
     sync_stats(f.renderer);
     assert(f.renderer.stats.occlusion_culled == 0);
     assert(f.renderer.stats.visible == 21);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_global_illumination_bounces_light_into_shadow :: (t: *Test) {
     settings := test_settings();
@@ -327,7 +327,7 @@ render_global_illumination_bounces_light_into_shadow :: (t: *Test) {
 
     assert(without < 0.05, "a shadowed box with no sky is dark without GI, got %", without);
     assert(with > without + 0.05, "GI should light the shadowed box: % vs %", with, without);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_sprites_text_and_lines :: (t: *Test) {
     f: Render_Fixture;
@@ -383,7 +383,7 @@ render_sprites_text_and_lines :: (t: *Test) {
 
     assert(cyan, "the debug line is drawn");
     assert(f.renderer.stats.sprites == 4 && f.renderer.stats.lines == 1);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 frame_graph_culls_and_reuses_textures :: (t: *Test) {
     gpu: Gpu_Device;
@@ -427,20 +427,20 @@ frame_graph_culls_and_reuses_textures :: (t: *Test) {
     assert(graph.stats.physical_textures == 2);
     assert(texture_of(*graph, a).texture == texture_of(*graph, c).texture);
     assert(texture_of(*graph, a).texture != texture_of(*graph, b).texture);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 // A bar skinned to the demo arm, bottom corners to the shoulder and top corners to the elbow, leans
 // left on the GPU when the elbow bends: its top swings from (0, 2) to about (-0.93, 1.36).
 render_skins_meshes_on_the_gpu :: (t: *Test) {
     draw_skinned_bar(t, 0);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 // Every one of a vertex's four joint slots reaches the shader: the elbow joint sits in slot 1, then
 // slot 3, with all the weight there.
 render_skins_through_every_joint_slot :: (t: *Test) {
     draw_skinned_bar(t, 1);
     draw_skinned_bar(t, 3);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 // Draws a bar skinned to the demo arm, its upper half bound to the elbow through joint slot `slot`,
 // and checks that it bends.
@@ -533,7 +533,7 @@ render_screen_sprites_start_at_the_ui_origin :: (t: *Test) {
 
     expect(!magenta(pixel(pixels, 30, 30)));
     expect(magenta(pixel(pixels, 30, 70)));
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 // Screen-space text starts at the view's `ui_origin`, wraps between words inside its `ui_width`
 // (a word wider than the line breaks between letters), keeps the gap on its left on its right as
@@ -606,7 +606,7 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
     left, right, rows = glyphs(*f, view);
     expect(left >= 15 - margin, tprint("a glyph starts at %, left of the margin", left));
     expect(right <= 45 + pad, tprint("a glyph ends at %, inside the margin", right));
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 // Right-to-left screen-space text grows left from its anchor, so with no box it wraps before the view's
 // left edge, keeping as much clear there as there is right of the anchor.
@@ -647,7 +647,7 @@ render_right_to_left_screen_text_wraps_toward_the_left_edge :: (t: *Test) {
     expect(right <= 45 + pad, tprint("a glyph ends at %, right of the anchor", right));
     expect(left >= 15 - pad, tprint("a glyph starts at %, inside the margin", left));
     expect(rows.count >= 2, tprint("% rows", rows.count));
-} @test @needs(.GPU) @needs(.TEST_FONT)
+} @Test @Needs(.GPU) @Needs(.TEST_FONT)
 
 // Text in the world is a surface in the scene, drawn with the camera's depth; the SDF atlas is copied
 // to the GPU once and again only when a frame adds glyphs.
@@ -682,7 +682,7 @@ render_world_text_is_drawn_in_the_scene_and_the_atlas_uploads_once :: (t: *Test)
     }
 
     expect(yellow > 20, tprint("% yellow pixels", yellow));
-} @test @needs(.GPU) @needs(.TEST_FONT)
+} @Test @Needs(.GPU) @Needs(.TEST_FONT)
 
 render_times_each_pass_on_the_gpu :: (t: *Test) {
     f: Render_Fixture;
@@ -709,7 +709,7 @@ render_times_each_pass_on_the_gpu :: (t: *Test) {
 
     assert(f.renderer.timer.zones_reported == order.count);
     assert(record.gpu_duration >= 0);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_reuses_a_frame_that_would_not_change :: (t: *Test) {
     settings := test_settings();
@@ -754,7 +754,7 @@ render_reuses_a_frame_that_would_not_change :: (t: *Test) {
     tick(f.game, 1.0 / 60);
     render(f.renderer, f.game, other);
     expect_equal(f.renderer.stats.frames, drawn + 3);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_leaves_refinement_for_later_when_told_to :: (t: *Test) {
     settings := test_settings();
@@ -796,7 +796,7 @@ render_leaves_refinement_for_later_when_told_to :: (t: *Test) {
 
     expect_equal(f.renderer.stats.frames, drawn + 4);
     expect(!f.renderer.gi_settled);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_keeps_settled_probes_when_only_the_camera_moves :: (t: *Test) {
     settings := test_settings();
@@ -839,7 +839,7 @@ render_keeps_settled_probes_when_only_the_camera_moves :: (t: *Test) {
     f.renderer.settings.ambient *= 2;
     frame(*f);
     expect_equal(f.renderer.gi.frame, traced + 1);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)
 
 render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
     settings := test_settings();
@@ -858,4 +858,4 @@ render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
 
     expect(f.renderer.gi.total > 0);
     expect(f.renderer.stats.frames_reused > 0);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)

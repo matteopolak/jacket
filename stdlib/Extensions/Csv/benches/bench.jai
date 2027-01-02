@@ -96,7 +96,7 @@ read_records :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{ header = true }, 0));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 read_records_plain :: (b: *Bench) {
     data := plain_input();
@@ -105,7 +105,7 @@ read_records_plain :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{ header = true }, 0));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 read_records_plain_trim :: (b: *Bench) {
     data := plain_input();
@@ -114,7 +114,7 @@ read_records_plain_trim :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{ header = true, trim = true }, 0));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 read_typed :: (b: *Bench) {
     data := benchmark_input();
@@ -140,7 +140,7 @@ read_typed :: (b: *Bench) {
         black_box(count);
         free(*reader);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // Typed rows with `borrow`, decoded into temporary storage that is emptied after each row.
 read_typed_borrowed :: (b: *Bench) {
@@ -167,7 +167,7 @@ read_typed_borrowed :: (b: *Bench) {
         black_box(count);
         free(*reader);
     }
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // The records of `read_records` and `read_records_plain`, from a chunk source that gives 4096 bytes at a time.
 read_records_chunked :: (b: *Bench) {
@@ -177,7 +177,7 @@ read_records_chunked :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{ header = true }, 4096));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 read_records_plain_chunked :: (b: *Bench) {
     data := plain_input();
@@ -186,7 +186,7 @@ read_records_plain_chunked :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{ header = true }, 4096));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 read_records_plain_trim_chunked :: (b: *Bench) {
     data := plain_input();
@@ -195,7 +195,7 @@ read_records_plain_trim_chunked :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{ header = true, trim = true }, 4096));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // The first 2 MB of `read_records`' input from a source that gives one byte at a time: every block
 // the scanner loads is a short window.
@@ -213,7 +213,7 @@ read_records_byte_chunked :: (b: *Bench) {
     set_bytes(b, head.count);
 
     for b black_box(count_fields(head, .{ header = true }, 1));
-} @bench @samples(10)
+} @Bench @Samples(10)
 
 // Records of about 20 KB, longer than the reader's first 8192-byte window, plain and quoted, from a
 // chunk source.
@@ -237,4 +237,4 @@ read_long_records_chunked :: (b: *Bench) {
     set_bytes(b, data.count);
 
     for b black_box(count_fields(data, .{}, 4096));
-} @bench @samples(10)
+} @Bench @Samples(10)

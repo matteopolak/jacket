@@ -39,7 +39,7 @@ custom_callbacks_are_called_and_shape_the_type :: () {
     HT.table_add(*table, .{ 99 }, "reused");
     found, result = HT.table_find(*table, .{ 99 });
     expect(found && result == "reused");
-} @test
+} @Test
 
 #scope_file
 

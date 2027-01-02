@@ -12,7 +12,7 @@ fnv1a :: (b: *Bench) {
         text := black_box(TEXT);
         black_box(fnv1a_hash(text.data, text.count));
     }
-} @bench
+} @Bench
 
 sdbm :: (b: *Bench) {
     set_bytes(b, TEXT.count);
@@ -21,7 +21,7 @@ sdbm :: (b: *Bench) {
         text := black_box(TEXT);
         black_box(sdbm_hash(text.data, text.count));
     }
-} @bench
+} @Bench
 
 djb2 :: (b: *Bench) {
     set_bytes(b, TEXT.count);
@@ -29,7 +29,7 @@ djb2 :: (b: *Bench) {
     for b {
         black_box(djb2_hash(black_box(TEXT)));
     }
-} @bench
+} @Bench
 
 hash_string :: (b: *Bench) {
     set_bytes(b, TEXT.count);
@@ -37,7 +37,7 @@ hash_string :: (b: *Bench) {
     for b {
         black_box(get_hash(black_box(TEXT)));
     }
-} @bench
+} @Bench
 
 hash_integer :: (b: *Bench) {
     set_items(b, 1);
@@ -45,7 +45,7 @@ hash_integer :: (b: *Bench) {
     for b {
         black_box(get_hash(black_box(it)));
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // The five hashes over suffixes of the text of 47 to 78 bytes, and over an integer.
 hash_mixed :: (b: *Bench) {
@@ -66,4 +66,4 @@ hash_mixed :: (b: *Bench) {
     }
 
     black_box(checksum);
-} @bench
+} @Bench

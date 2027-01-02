@@ -56,7 +56,7 @@ many_duplicates_are_found_copied_set_and_removed :: () {
     expect(table.count == 129 && H.table_find_pointer(*table, 42).* == 73);
     H.deinit(*table);
     expect_equal(probe.live, 0);
-} @test
+} @Test
 
 collisions_are_counted_when_removed_slots_are_not_refilled :: () {
     no_refill: Counted.Table(s64, s64, collision_hash, REFILL_REMOVED = false);
@@ -74,7 +74,7 @@ collisions_are_counted_when_removed_slots_are_not_refilled :: () {
 
     expect_equal(no_refill.count, 220);
     Counted.deinit(*no_refill);
-} @test
+} @Test
 
 default_scalar_hashing_finds_negative_keys :: () {
     defaults: H.Table(s64, s64);
@@ -82,7 +82,7 @@ default_scalar_hashing_finds_negative_keys :: () {
     H.table_add(*defaults, -7, 81);
     expect_equal(H.table_find_pointer(*defaults, -7).*, 81);
     H.deinit(*defaults);
-} @test
+} @Test
 
 #scope_file
 

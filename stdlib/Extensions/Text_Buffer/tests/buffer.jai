@@ -65,7 +65,7 @@ edits_match_a_byte_array :: (ops: [] Op) {
     while can_undo(*buffer) undo(*buffer);
 
     expect_equal(buffer_to_string(*buffer,, temp), "alpha\nbeta\n\ngamma");
-} @test @property(300)
+} @Test @Property(300)
 
 lines_are_found_by_offset :: () {
     buffer: Text_Buffer;
@@ -88,7 +88,7 @@ lines_are_found_by_offset :: () {
     erase(*buffer, 3, 2);
     expect_equal(line_count(*buffer), 3);
     expect_equal(line_text(*buffer, 1), "two");
-} @test
+} @Test
 
 an_empty_buffer_has_one_line :: () {
     buffer: Text_Buffer;
@@ -98,7 +98,7 @@ an_empty_buffer_has_one_line :: () {
     expect_equal(line_count(*buffer), 1);
     expect_equal(line_text(*buffer, 0), "");
     expect_equal(buffer.length, 0);
-} @test
+} @Test
 
 typing_merges_into_one_undo_step :: () {
     buffer: Text_Buffer;
@@ -123,7 +123,7 @@ typing_merges_into_one_undo_step :: () {
     expect(ok);
     expect_equal(cursor, 5);
     expect_equal(buffer_to_string(*buffer,, temp), "abcde");
-} @test
+} @Test
 
 sealing_and_groups_split_undo_steps :: () {
     buffer: Text_Buffer;
@@ -144,7 +144,7 @@ sealing_and_groups_split_undo_steps :: () {
     expect_equal(buffer_to_string(*buffer,, temp), "a");
     redo(*buffer);
     expect_equal(buffer_to_string(*buffer,, temp), "xyz");
-} @test
+} @Test
 
 backspacing_merges :: () {
     buffer: Text_Buffer;
@@ -159,7 +159,7 @@ backspacing_merges :: () {
 
     undo(*buffer);
     expect_equal(buffer_to_string(*buffer,, temp), "hello");
-} @test
+} @Test
 
 finds_text_across_pieces :: () {
     buffer: Text_Buffer;
@@ -172,7 +172,7 @@ finds_text_across_pieces :: () {
     expect_equal(find_text(*buffer, "o, w"), 7);
     expect_equal(find_text(*buffer, "world", 8), 10);
     expect_equal(find_text(*buffer, "nope"), -1);
-} @test
+} @Test
 
 graphemes_stay_together :: () {
     // e + combining acute, a flag (two regional indicators), a family built with joiners, CR LF.
@@ -196,7 +196,7 @@ graphemes_stay_together :: () {
 
     expect_equal(grapheme_count("ab"), 2);
     expect_equal(grapheme_count("é"), 1);
-} @test
+} @Test
 
 words_move_by_class :: () {
     text := "foo_bar  += baz";
@@ -207,7 +207,7 @@ words_move_by_class :: () {
     expect_equal(previous_word(text, 15), 12);
     expect_equal(previous_word(text, 12), 9);
     expect_equal(previous_word(text, 9), 0);
-} @test
+} @Test
 
 code_points_step_back_from_any_index :: () {
     text := "aé";
@@ -220,7 +220,7 @@ code_points_step_back_from_any_index :: () {
     expect_equal(previous_code_point(text, -1), 0);
     expect_equal(previous_code_point(text, S64_MIN), 0);
     expect_equal(previous_code_point("", S64_MIN), 0);
-} @test
+} @Test
 
 ucd_graphemes_and_unbounded_reverse_context :: () {
     // A spacing mark joins its base; ZWJ alone does not join arbitrary pictographs.
@@ -246,7 +246,7 @@ ucd_graphemes_and_unbounded_reverse_context :: () {
 
     defer free(run);
     expect_equal(previous_grapheme(run, run.count), 80);
-} @test
+} @Test
 
 erasing_past_the_end_removes_the_rest :: () {
     buffer: Text_Buffer;
@@ -259,4 +259,4 @@ erasing_past_the_end_removes_the_rest :: () {
     expect_equal(buffer_to_string(*buffer,, temp), "hi");
     erase(*buffer, -0x7FFF_FFFF_FFFF_FFFF, 0x7FFF_FFFF_FFFF_FFFF);
     expect_equal(buffer_to_string(*buffer,, temp), "hi");
-} @test
+} @Test

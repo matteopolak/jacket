@@ -78,7 +78,7 @@ play_shows_the_games_camera_and_stop_restores_the_editors :: (t: *Test) {
     play_rig_frame(*rig);
     expect(same_view(ed.camera, before) && ed.camera.distance == before.distance);
     expect(get(*rig.game.world, rig.camera, Transform).position == .{ 3, 4, 5 });
-} @test
+} @Test
 
 playing_passes_keys_and_the_pointer_to_the_game :: (t: *Test) {
     rig: Play_Rig;
@@ -151,7 +151,7 @@ playing_passes_keys_and_the_pointer_to_the_game :: (t: *Test) {
     send_key(ui, cast(Key_Code) #char "P", primary);
     frame(ui);
     expect(!is_playing(ed) && !key_down(input, .P));
-} @test
+} @Test
 
 another_pane_with_the_keyboard_keeps_it_from_the_game :: (t: *Test) {
     rig: Play_Rig;
@@ -179,7 +179,7 @@ another_pane_with_the_keyboard_keeps_it_from_the_game :: (t: *Test) {
     click(ui, ed.viewport_node);
     frame(ui);
     expect(game_has_keyboard(ed));
-} @test
+} @Test
 
 playing_brings_the_viewport_to_the_front :: (t: *Test) {
     rig: Play_Rig;
@@ -200,4 +200,4 @@ playing_brings_the_viewport_to_the_front :: (t: *Test) {
     play_rig_frame(*rig);
     expect(dock_selected(ed.dock, "viewport"));
     expect(game_has_keyboard(ed));
-} @test
+} @Test

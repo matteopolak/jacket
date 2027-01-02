@@ -70,7 +70,7 @@ a_client_that_returns_in_time_gets_its_entities_back :: (t: *Test) {
 
     assert(health != null && health.hp == 42);
     assert(net_remote_count(client.net) == 1);
-} @test
+} @Test
 
 after_the_grace_period_its_entities_are_gone :: (t: *Test) {
     // The server's disconnect handler counts into this, so it must outlive the rig.
@@ -107,7 +107,7 @@ after_the_grace_period_its_entities_are_gone :: (t: *Test) {
     assert(client.net.state == .CONNECTED && !client.net.resumed);
     assert(client.net.client_id != id);
     assert(net_owned_count(rig.server.game, client.net.client_id) == 1);
-} @test
+} @Test
 
 // Stops the client and the server from hearing each other, or lets them again.
 net_reconnect_outage :: (rig: *Net_Rig, client: *Net_Rig_Peer, out: bool) {
@@ -160,7 +160,7 @@ a_client_reconnects_over_the_transport_it_had :: (t: *Test) {
 
         assert(rig.server.net.clients.count == 1 && net_owned_count(rig.server.game, id) == 1);
     }
-} @test
+} @Test
 
 // Runs the client alone until it has timed out.
 net_reconnect_wait_for_timeout :: (rig: *Net_Rig, client: *Net_Rig_Peer) {
@@ -200,7 +200,7 @@ a_client_joins_a_restarted_server :: (t: *Test) {
     assert(client.net.state == .CONNECTED && !client.net.resumed);
     assert(net_reconnect_is_live(rig, client, 11), "nothing arrives from the new server");
     assert(client.net.last_server_tick < 300 && client.net.local_commands.count < 30, "% commands wait", client.net.local_commands.count);
-} @test
+} @Test
 
 late_handshake_packets_of_an_earlier_attempt_change_nothing :: (t: *Test) {
     rig, client := net_reconnect_rig();
@@ -241,7 +241,7 @@ late_handshake_packets_of_an_earlier_attempt_change_nothing :: (t: *Test) {
     }
 
     assert(rig.server.net.clients.count == 1);
-} @test
+} @Test
 
 another_player_at_the_same_address_is_a_new_client :: (t: *Test) {
     rig, client := net_reconnect_rig();
@@ -261,4 +261,4 @@ another_player_at_the_same_address_is_a_new_client :: (t: *Test) {
     assert(client.net.state == .CONNECTED && !client.net.resumed && client.net.client_id != id);
     assert(rig.server.net.clients.count == 1 && net_owned_count(rig.server.game, id) == 0);
     assert(net_reconnect_is_live(rig, client, 7));
-} @test
+} @Test

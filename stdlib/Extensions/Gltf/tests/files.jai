@@ -42,7 +42,7 @@
             free(escaped);
             expect(!allowed);
         }
-    } @test
+    } @Test
 
     remaining_validator_regressions :: () {
         base := output_directory();
@@ -85,5 +85,5 @@
             expect(rejected, name);
             expect_equal(tally.outstanding, 0, name);
         }
-    } @test
+    } @Test
 }

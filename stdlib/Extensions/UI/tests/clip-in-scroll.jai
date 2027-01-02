@@ -56,5 +56,5 @@
         set(view.blue, 1);
         frame(*ui);
         expect_equal(tallest_clip_over_red(*ui), 50.0);
-    } @test
+    } @Test
 }

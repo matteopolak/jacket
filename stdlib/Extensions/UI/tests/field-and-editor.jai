@@ -58,5 +58,5 @@
         send_composition(*ui, "p\nq", commit = true);
         frame(*ui);
         expect_equal(contents(*b.edit).count, 9); // the editor kept its break
-    } @test
+    } @Test
 }

@@ -18,4 +18,4 @@ the_declared_names_are_the_ones_in_the_environment :: (t: *Test) {
     expect(!needs_declared("a_capability_nobody_declares"));
     expect(!needs_declared(""));
     expect(!needs_declared("gpu,display"));
-} @test
+} @Test

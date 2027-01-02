@@ -77,7 +77,7 @@ pub(super) struct Module {
 /// assert_eq!(notes_in("t :: () @test {}\n// @bench"), (true, false));
 /// ```
 pub(super) fn notes_in(text: &str) -> (bool, bool) {
-    if !text.contains("@test") && !text.contains("@bench") {
+    if !jaic::test_notes::mentions_test_notes(text) {
         return (false, false);
     }
 
@@ -151,8 +151,12 @@ pub(super) fn notes_in(text: &str) -> (bool, bool) {
             b'@' => {
                 let name = &text[i + 1..i + 1 + word(i + 1)];
 
-                test |= name == "test";
-                bench |= name == "bench";
+                match jaic::test_notes::test_or_bench(name) {
+                    Some(false) => test = true,
+                    Some(true) => bench = true,
+                    None => {}
+                }
+
                 i += 1 + name.len();
             }
             _ => i += 1,
@@ -632,6 +636,10 @@ mod tests {
             (true, false)
         );
         assert_eq!(notes_in("t :: () {} @tested @benchmark"), (false, false));
+        assert_eq!(
+            notes_in("t :: () {} @Test\nb :: () {} @Bench"),
+            (true, true)
+        );
         assert_eq!(notes_in("no notes"), (false, false));
     }
 

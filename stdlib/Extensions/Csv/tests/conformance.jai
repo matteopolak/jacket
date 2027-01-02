@@ -49,4 +49,4 @@ spectrum :: () {
 
         expect(!present && e.kind == .NONE);
     }
-} @test
+} @Test

@@ -25,7 +25,7 @@ span_rounding :: () {
     balanced, be := ST.span_balance(.{ hours = 25 }, .DAY);
 
     assert(be.kind == .NONE && balanced.days == 1 && balanced.hours == 1);
-} @test
+} @Test
 
 calendar_differences :: () {
     for year: -20..20 {
@@ -56,7 +56,7 @@ calendar_differences :: () {
     n, ne := ST.until(a, b, .DAY, .DAY, .HALF_EXPAND);
 
     assert(ne.kind == .NONE && n.days == 2);
-} @test
+} @Test
 
 span_text :: () {
     s, e := ST.parse(ST.Span, "-P1Y2M3W4DT5H6M7.008009010S");
@@ -77,7 +77,7 @@ span_text :: () {
         _, bad := ST.parse(ST.Span, text);
         assert(bad.kind != .NONE);
     }
-} @test
+} @Test
 
 span_large_units :: () {
     v, e := ST.span_balance(.{ hours = 9223372036854775807 }, .HOUR);
@@ -91,7 +91,7 @@ span_large_units :: () {
         _, bad := ST.parse(ST.Span, text);
         assert(bad.kind != .NONE && bad.offset >= 0 && bad.offset <= text.count, tprint("%: % at %", text, bad.kind, bad.offset));
     }
-} @test
+} @Test
 
 span_zoned_relative :: () {
     zone, e := ST.time_zone_from_posix("EST5EDT,M3.2.0,M11.1.0");
@@ -113,7 +113,7 @@ span_zoned_relative :: () {
     back, be := ST.add(start, diff);
 
     assert(be.kind == .NONE && ST.equal(back, end));
-} @test
+} @Test
 
 // Rounding to days measures the neighbouring days with the caller's gap policy: with .EARLIER
 // the day after 02:30 on 2024-03-09 starts an hour sooner than with the default, so the same
@@ -132,7 +132,7 @@ rounding_follows_disambiguation :: () {
 
     assert(te.kind == .NONE && ee.kind == .NONE);
     assert(tie.days == 1 && early.days == 2);
-} @test
+} @Test
 
 // With weeks as the smallest unit, months and years keep the weeks below them.
 weeks_below_months_and_years :: () {
@@ -171,4 +171,4 @@ weeks_below_months_and_years :: () {
     weeks, we := ST.until(a, b, .WEEK, .WEEK);
 
     assert(we.kind == .NONE && weeks.weeks == 7 && weeks.days == 0);
-} @test
+} @Test

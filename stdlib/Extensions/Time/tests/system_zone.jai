@@ -130,7 +130,7 @@
         _, missing := System_Time.time_zone_system();
 
         expect(missing.kind != .NONE);
-    } @test
+    } @Test
 
     // `%Z` says which of the two readings of a repeated wall time is meant.
     pattern_abbreviation_chooses_in_a_fold :: (t: *Test) {
@@ -172,7 +172,7 @@
             System_Time.time_zone_free(*parsed.zone);
             System_Time.time_zone_free(*zone);
         }
-    } @test
+    } @Test
 
     // `Z` beside a named zone gives the instant, in that zone's local time.
     zulu_is_read_in_the_named_zone :: (t: *Test) {
@@ -203,7 +203,7 @@
         _, numeric := System_Time.parse_format(System_Time.Zoned_Date_Time, "%Y-%m-%d %H:%M %:z %Q", "2024-07-01 12:00 +00:00 Example/Zone");
 
         expect_equal(numeric.kind, System_Time.Time_Error_Kind.OFFSET_CONFLICT);
-    } @test
+    } @Test
 
     system_zone_without_tz_reads_the_machine_zone_file :: (t: *Test) {
         tz := save_variable("TZ");
@@ -221,5 +221,5 @@
             offset := system_offset(zone, seconds);
             expect(offset >= -12 * 3600 && offset <= 14 * 3600);
         }
-    } @test
+    } @Test
 }

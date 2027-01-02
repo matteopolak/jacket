@@ -45,5 +45,5 @@
             assert(Cache_Thread.thread_is_done(thread, -1));
             Cache_Thread.thread_deinit(thread);
         }
-    } @test
+    } @Test
 }

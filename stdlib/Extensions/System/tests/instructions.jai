@@ -39,7 +39,7 @@ counts_only_while_running :: (t: *Test) {
     expect(first >= 10_000, tprint("% instructions for 10,000 iterations", first));
     expect(second > first * 5, tprint("ten times the work counted % against %", second, first));
     expect(sum != 0);
-} @test
+} @Test
 
 closing_twice_is_safe :: (t: *Test) {
     counter: Instruction_Counter;
@@ -48,4 +48,4 @@ closing_twice_is_safe :: (t: *Test) {
     close(*counter);
     close(*counter);
     expect(counter.fd == -1);
-} @test
+} @Test

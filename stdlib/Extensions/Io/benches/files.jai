@@ -99,7 +99,7 @@ file_benches :: () -> string {
     out: String_Builder;
 
     for size: int.[512, 4096, 16384, 65536, 262144, 1048576] for fibers : int.[1, 8] for mode : 0..1 {
-        print(*out, "file_%_%_% :: (b: *Bench) { file_case(b, %, %, %); } @bench\n", size, fibers, ifx mode == 0 then "inline" else "pool", size, fibers, mode == 0);
+        print(*out, "file_%_%_% :: (b: *Bench) { file_case(b, %, %, %); } @Bench\n", size, fibers, ifx mode == 0 then "inline" else "pool", size, fibers, mode == 0);
     }
 
     return builder_to_string(*out);

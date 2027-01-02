@@ -40,7 +40,7 @@ flame_uses_real_offsets_and_depth :: () {
 
     defer array_free(empty);
     expect_equal(empty.count, 0);
-} @test
+} @Test
 
 stats_separate_self_total_recursion_average_and_max :: () {
     trace := fixture();
@@ -58,7 +58,7 @@ stats_separate_self_total_recursion_average_and_max :: () {
     expect_equal(stats[0].maximum, cast(u64) 80);
     expect_equal(stats[1].self_ns, cast(u64) 30);
     expect_equal(stats[1].total, cast(u64) 30);
-} @test
+} @Test
 
 search_sort_and_empty_comparison :: () {
     trace := fixture();
@@ -89,7 +89,7 @@ search_sort_and_empty_comparison :: () {
     defer array_free(empty);
     expect_equal(empty.count, 2);
     for empty expect_equal(it.calls, 0);
-} @test
+} @Test
 
 // The timeline asks for every bar at once: scanning all frames once per bar is too slow here.
 frame_heights_of_a_long_trace_take_one_pass :: () {
@@ -105,4 +105,4 @@ frame_heights_of_a_long_trace_take_one_pass :: () {
     require(heights.count == 200000);
     expect_equal(heights[199999], 1.0);
     expect_equal(heights[99999], 0.5);
-} @test
+} @Test

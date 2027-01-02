@@ -29,7 +29,7 @@ two_byte_sequences_agree :: () {
             check_same(bytes);
         }
     }
-} @test
+} @Test
 
 three_byte_sequences_agree :: () {
     firsts := u8.[0xc1, 0xc2, 0xdf, 0xe0, 0xe1, 0xec, 0xed, 0xee, 0xef, 0xf0, 0x7f];
@@ -43,7 +43,7 @@ three_byte_sequences_agree :: () {
             }
         }
     }
-} @test
+} @Test
 
 four_byte_sequences_agree :: () {
     firsts := u8.[0xef, 0xf0, 0xf1, 0xf3, 0xf4, 0xf5, 0xf8];
@@ -59,7 +59,7 @@ four_byte_sequences_agree :: () {
             }
         }
     }
-} @test
+} @Test
 
 validity_does_not_depend_on_the_eight_byte_fast_path :: () {
     // Valid and invalid characters at every offset of a longer text, so the fast path sees them
@@ -80,7 +80,7 @@ validity_does_not_depend_on_the_eight_byte_fast_path :: () {
             }
         }
     }
-} @test
+} @Test
 
 ascii_check_sees_every_position_and_length :: () {
     for length: 0..40 {
@@ -101,7 +101,7 @@ ascii_check_sees_every_position_and_length :: () {
             expect(!U8.is_valid(mixed), tprint("a stray continuation byte at % of %", position, length));
         }
     }
-} @test
+} @Test
 
 ascii_boundary_bytes :: () {
     expect(U8.is_ascii(u8.[0]), "NUL");
@@ -112,7 +112,7 @@ ascii_boundary_bytes :: () {
 
     expect(U8.is_ascii(empty), "empty");
     expect(U8.is_valid(empty), "empty is valid");
-} @test
+} @Test
 
 scalar_boundaries :: () {
     expect(U8.is_scalar(0), "zero");
@@ -125,7 +125,7 @@ scalar_boundaries :: () {
     expect(U8.is_scalar(0x10ffff), "last scalar");
     expect(!U8.is_scalar(0x110000), "first past the range");
     expect(!U8.is_scalar(0xffffffff), "largest u32");
-} @test
+} @Test
 
 decoding_agrees_with_the_scalar_predicate :: () {
     for code: 0..0x10ffff {
@@ -144,4 +144,4 @@ decoding_agrees_with_the_scalar_predicate :: () {
             expect(read == 0, tprint("surrogate % must not decode", code));
         }
     }
-} @test
+} @Test

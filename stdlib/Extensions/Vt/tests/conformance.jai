@@ -64,4 +64,4 @@ conformance_cases :: () {
             expect_equal(actual, entry.expected, entry.name);
         }
     }
-} @test
+} @Test

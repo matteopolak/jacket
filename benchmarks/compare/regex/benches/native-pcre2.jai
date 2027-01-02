@@ -30,28 +30,28 @@ pcre2_patterns: Native_Patterns;
 
 log_parse__pcre2 :: (b: *Bench) {
     native_log_parse(b, *pcre2_engine, *pcre2_patterns);
-} @bench
+} @Bench
 
 log_filter__pcre2 :: (b: *Bench) {
     native_log_filter(b, *pcre2_engine, *pcre2_patterns);
-} @bench
+} @Bench
 
 extract_emails__pcre2 :: (b: *Bench) {
     native_find(b, *pcre2_engine, *pcre2_patterns, EMAIL);
-} @bench
+} @Bench
 
 extract_urls__pcre2 :: (b: *Bench) {
     native_find(b, *pcre2_engine, *pcre2_patterns, URL);
-} @bench
+} @Bench
 
 search_names__pcre2 :: (b: *Bench) {
     native_find(b, *pcre2_engine, *pcre2_patterns, NAMES);
-} @bench
+} @Bench
 
 search_ing__pcre2 :: (b: *Bench) {
     native_find(b, *pcre2_engine, *pcre2_patterns, ING);
-} @bench
+} @Bench
 
 compile_email__pcre2 :: (b: *Bench) {
     native_compile(b, *pcre2_engine);
-} @bench
+} @Bench

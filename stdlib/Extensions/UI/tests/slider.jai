@@ -50,7 +50,7 @@
         frame(ui);
         expect_equal(peek(probe.value), 0.0);
         expect(probe.changes >= 2);
-    } @test
+    } @Test
 
     sliders_snap_to_their_step_and_take_the_keyboard :: () {
         probe: Slider_Probe;
@@ -76,7 +76,7 @@
         send_key(ui, .END);
         frame(ui);
         expect_equal(peek(probe.value), 10.0);
-    } @test
+    } @Test
 
     scroll_containers_draw_a_thumb_only_when_content_overflows :: () {
         ui := headless(.{ width = 200, height = 200 });
@@ -120,5 +120,5 @@
         for cmd: ui2.draw.cmds if cmd.kind == .RECT && cmd.rect.w == 4 thumbs += 1;
 
         expect_equal(thumbs, 0);
-    } @test
+    } @Test
 }

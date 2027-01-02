@@ -30,7 +30,7 @@ heap_window :: (b: *Bench) {
 
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // 3 000 000 small pieces of temporary storage, reset every 1 000.
 temporary_storage :: (b: *Bench) {
@@ -49,7 +49,7 @@ temporary_storage :: (b: *Bench) {
         reset_temporary_storage();
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // 40 rounds of 50 000 allocations through the Pool, which is reset after each round.
 pool_allocations :: (b: *Bench) {
@@ -76,7 +76,7 @@ pool_allocations :: (b: *Bench) {
         release(*pool);
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)
 
 // The same 40 rounds through a Flat_Pool.
 flat_pool_allocations :: (b: *Bench) {
@@ -101,4 +101,4 @@ flat_pool_allocations :: (b: *Bench) {
         fini(*flat);
         black_box(checksum);
     }
-} @bench @samples(20)
+} @Bench @Samples(20)

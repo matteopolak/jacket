@@ -23,7 +23,7 @@ heap_blocks_are_aligned_and_distinct :: (t: *Test) {
     expect(cast(u64) second % 16 == 0);
     expect(cast(u64) third % 16 == 0);
     expect(first != second && second != third);
-} @test
+} @Test
 
 dynamic_arrays_grow_on_the_heap :: (t: *Test) {
     numbers: [..] int;
@@ -34,21 +34,21 @@ dynamic_arrays_grow_on_the_heap :: (t: *Test) {
 
     expect(numbers.count == 1000);
     expect(numbers[999] == 1000000);
-} @test
+} @Test
 
 strings_are_built_in_memory :: (t: *Test) {
     text := tprint("% and %", 42, "ok");
 
     expect(text == "42 and ok");
     expect(contains(text, "and"));
-} @test
+} @Test
 
 volatile_accesses_reach_memory :: (t: *Test) {
     cell: u32 = 7;
 
     Embedded.volatile_store(*cell, 0xc0ffee);
     expect(Embedded.volatile_load(*cell) == 0xc0ffee);
-} @test
+} @Test
 
 block_copies_and_compares_use_the_runtime_memory_functions :: (t: *Test) {
     Big :: struct {
@@ -69,7 +69,7 @@ block_copies_and_compares_use_the_runtime_memory_functions :: (t: *Test) {
 
     right.numbers[63] = 0;
     expect(right.numbers[63] != left.numbers[63]);
-} @test
+} @Test
 
 wide_arithmetic_and_floats_work :: (t: *Test) {
     big: s64 = 123456789012345;
@@ -82,4 +82,4 @@ wide_arithmetic_and_floats_work :: (t: *Test) {
 
     expect(value * 4 == 10);
     expect(cast(s64) (value * 1000) == 2500);
-} @test
+} @Test

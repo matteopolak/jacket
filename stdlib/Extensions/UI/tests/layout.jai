@@ -53,7 +53,7 @@
         frame(*ui);
         expect_equal(peek(app.count), 0);
         expect(find_label(*ui, "Reset") == null);
-    } @test
+    } @Test
 
     queued_input_shows_when_the_frame_returns :: () {
         app: Counter;
@@ -78,7 +78,7 @@
         // A frame with no input changes nothing.
         frame(*ui);
         expect_equal(peek(app.count), 2);
-    } @test
+    } @Test
 
     columns_stack_children_with_gaps_and_padding :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -99,7 +99,7 @@
         expect_near(label_node.rect.h, 16.25, 0.01);
         expect_near(button_node.rect.y, 16.0 + 16.25 + 8.0, 0.01);
         expect_near(label_node.rect.w, 168.0, 0.01);
-    } @test
+    } @Test
 
     grow_shares_leftover_space :: () {
         ui := headless(.{ width = 300, height = 100 });
@@ -127,7 +127,7 @@
         expect_near(first.rect.w, 60.25, 0.01);
         expect_near(last.rect.w, 180.75, 0.01);
         expect_near(text.rect.x, 70.25, 0.01);
-    } @test
+    } @Test
 
     a_child_that_grows_shrinks_no_further_than_its_minimum :: () {
         ui := headless(.{ width = 100, height = 40 });
@@ -155,7 +155,7 @@
 
         // Five rows are higher than the 40 there are; the column of them gives way down to its minimum.
         expect_equal(rows.rect.h, 16.0);
-    } @test
+    } @Test
 
     scroll_containers_clip_and_scroll :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -189,7 +189,7 @@
         send_scroll(*ui, 0, 100000);
         frame(*ui);
         expect_near(find(*ui, .{ text = "row 19" }).rect.y + 16.25, 100.0, 0.01);
-    } @test
+    } @Test
 
     the_wheel_passes_over_rows_with_their_own_input :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -219,7 +219,7 @@
         frame(*ui);
         expect_equal(find_role(*ui, .SCROLL, 0).scroll_y, 30.0);
         expect_equal(wheels, 0);
-    } @test
+    } @Test
 
     an_inner_list_at_its_end_scrolls_the_page :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -254,7 +254,7 @@
         send_scroll(*ui, 0, 20);
         frame(*ui);
         expect_equal(page.scroll_y, 20.0);
-    } @test
+    } @Test
 
     layout_dump_lists_the_tree :: (t: *Test) {
         ui := headless(.{ width = 200, height = 60 });
@@ -266,7 +266,7 @@
         mount(*ui, *app, counter_build);
         frame(*ui);
         expect_snapshot(t, layout_dump(*ui));
-    } @test
+    } @Test
 
     split_panes_follow_the_divider_position :: () {
         ui := headless(.{ width = 400, height = 100 });
@@ -299,7 +299,7 @@
         set(panes.position, 150.0);
         frame(*ui);
         expect_near(find(*ui, .{ text = "right" }).rect.x, 150.0 + bar, 0.01);
-    } @test
+    } @Test
 
     dragging_the_divider_moves_it :: () {
         ui := headless(.{ width = 400, height = 100 });
@@ -337,7 +337,7 @@
 
         expect_near(peek(panes.position), 200.0, 0.01);
         expect_near(find(*ui, .{ text = "left" }).rect.w, 200.0, 0.01);
-    } @test
+    } @Test
 
     Warnings :: struct {
         messages: [..] string;
@@ -389,7 +389,7 @@
         expect_equal(warnings.messages.count, 1);
         expect(S.contains(warnings.messages[0], "main-editor"));
         expect(S.contains(warnings.messages[0], "zero-size"));
-    } @test
+    } @Test
 
     a_window_with_no_room_reports_nothing :: () {
         app: Squeezed;
@@ -421,5 +421,5 @@
         }
 
         expect_equal(warnings.messages.count, 1);
-    } @test
+    } @Test
 }

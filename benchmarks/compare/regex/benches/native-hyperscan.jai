@@ -30,28 +30,28 @@ hyperscan_patterns: Native_Patterns;
 
 log_parse__hyperscan :: (b: *Bench) {
     native_log_parse(b, *hyperscan_engine, *hyperscan_patterns);
-} @bench
+} @Bench
 
 log_filter__hyperscan :: (b: *Bench) {
     native_log_filter(b, *hyperscan_engine, *hyperscan_patterns);
-} @bench
+} @Bench
 
 extract_emails__hyperscan :: (b: *Bench) {
     native_find(b, *hyperscan_engine, *hyperscan_patterns, EMAIL);
-} @bench
+} @Bench
 
 extract_urls__hyperscan :: (b: *Bench) {
     native_find(b, *hyperscan_engine, *hyperscan_patterns, URL);
-} @bench
+} @Bench
 
 search_names__hyperscan :: (b: *Bench) {
     native_find(b, *hyperscan_engine, *hyperscan_patterns, NAMES);
-} @bench
+} @Bench
 
 search_ing__hyperscan :: (b: *Bench) {
     native_find(b, *hyperscan_engine, *hyperscan_patterns, ING);
-} @bench
+} @Bench
 
 compile_email__hyperscan :: (b: *Bench) {
     native_compile(b, *hyperscan_engine);
-} @bench
+} @Bench

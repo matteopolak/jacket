@@ -136,11 +136,11 @@ names_that_clash_round_trip :: () {
 
     defer free(text);
     round_trip(Locals.M, text);
-} @test
+} @Test
 
 reserved_words_round_trip :: () {
     round_trip(Reserved.M, "{\"ifx\":{\"codeOf\":1},\"interface\":{\"isConstant\":2},\"codeOf\":\"initializer_of\",\"many\":[{\"codeOf\":3}],\"keyed\":{\"k\":{\"isConstant\":4}}}");
-} @test
+} @Test
 
 defaults_are_written_only_when_set :: () {
     value: Defaults.M;
@@ -151,4 +151,4 @@ defaults_are_written_only_when_set :: () {
     free(bytes.data);
     round_trip(Defaults.M, "{}");
     round_trip(Defaults.M, "{\"i\":1,\"u\":\"2\",\"d\":1.5,\"f\":2.5,\"b\":false,\"s\":\"other\",\"y\":\"AwQ=\",\"e\":\"FIRST\"}");
-} @test
+} @Test

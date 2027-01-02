@@ -7,14 +7,14 @@ multiplies_before_adding :: () {
     value, error := calculate("2 + 3 * 4", .[], .[]);
     expect_equal(value, 14.0);
     expect_equal(error, "");
-} @test
+} @Test
 
 says_what_it_expected :: (t: *Test) {
     push_allocator(temp);
     _, error := calculate("2 * (3 +", .[], .[]);
     log(t, "%", error);
     assert_that(error, ends_with("expected a number"));
-} @test
+} @Test
 
 Line :: struct {
     source: string;
@@ -30,15 +30,15 @@ LINES :: Line.[
 evaluates :: (source: string, value: float64) {
     push_allocator(temp);
     expect_equal(calculate(source, .[], .[]), value);
-} @test @cases(LINES)
+} @Test @Cases(LINES)
 
 adding_agrees_with_jai :: (a: u16, b: u16) {
     push_allocator(temp);
     expect_equal(calculate(tprint("% + %", a, b), .[], .[]), cast(float64) a + cast(float64) b);
-} @test @property
+} @Test @Property
 
 points_at_the_mistake :: (t: *Test) {
     push_allocator(temp);
     _, error := calculate("depth + 1", .[], .[]);
     expect_snapshot(t, error);
-} @test
+} @Test

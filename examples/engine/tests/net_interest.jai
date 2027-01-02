@@ -61,7 +61,7 @@ far_clients_hear_less_about_a_distant_entity :: (t: *Test) {
     }
 
     assert(rig.server.net.clients[0].conn.stats.entities_sent > rig.server.net.clients[1].conn.stats.entities_sent);
-} @test
+} @Test
 
 net_interest_many :: (net: *Net, client: u32) {
     spawn_with(*net.game.world, Transform.{}, Networked.{ owner = client });
@@ -101,4 +101,4 @@ the_bandwidth_budget_is_respected_and_nothing_starves :: (t: *Test) {
     }
 
     assert(least > 20, "an entity was starved: % updates", least);
-} @test
+} @Test

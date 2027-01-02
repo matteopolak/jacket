@@ -67,5 +67,5 @@
         expect(outcome.array_ok);
         expect(outcome.object_ok);
         expect(outcome.too_deep_rejected);
-    } @test
+    } @Test
 }

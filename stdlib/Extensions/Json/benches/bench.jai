@@ -183,7 +183,7 @@ json_benches :: () -> string {
         mode_name := string.["scalar", "vector", "indexed"][mode];
         operation := ifx encoding == 1 then "encode" else "decode";
 
-        print(*out, "%_%_%_% :: (b: *Bench) { json_case(b, %, %, %, %); } @bench\n",
+        print(*out, "%_%_%_% :: (b: *Bench) { json_case(b, %, %, %, %); } @Bench\n",
             name, type_name, mode_name, operation, input, mode, encoding == 1, type_name);
     }
 

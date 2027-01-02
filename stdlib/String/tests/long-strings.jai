@@ -39,7 +39,7 @@ searches_agree_with_plain_loops :: () {
             }
         }
     }
-} @test
+} @Test
 
 // A byte close to the start is found by the short scan before the vector search, a farther one by the search.
 a_byte_around_the_end_of_the_short_scan_is_found :: () {
@@ -61,7 +61,7 @@ a_byte_around_the_end_of_the_short_scan_is_found :: () {
             text.data[at] = #char "x";
         }
     }
-} @test
+} @Test
 
 comparison_agrees_with_a_plain_loop :: () {
     random_seed(20261022);
@@ -96,7 +96,7 @@ comparison_agrees_with_a_plain_loop :: () {
 
         expect(compare(base, longer) == -1 && compare(longer, base) == 1, tprint("prefix order at %", size));
     }
-} @test
+} @Test
 
 #scope_file
 

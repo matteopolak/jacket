@@ -17,4 +17,4 @@ runtime_lookups_take_a_jai_string :: () {
     objc_registerClassPair(made);
     expect(objc_lookUpClass("JaiRuntimeNamesTest") == made);
     expect(sel_registerName("init") == sel_getUid("init"));
-} @test
+} @Test

@@ -53,7 +53,7 @@ typed_rows :: () {
     }
 
     expect_equal(tally.outstanding, 0);
-} @test
+} @Test
 
 typed_errors :: () {
     for text: string.["Ada,,1,true,", "Ada,128,1,true,", "Ada,1,wat,true,", "Ada,1,1,yes,"] {
@@ -80,7 +80,7 @@ typed_errors :: () {
     _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .HEADER);
-} @test
+} @Test
 
 Defaults :: struct {
     name := "guest";
@@ -96,7 +96,7 @@ default_ownership :: () {
     expect(!ok && error.kind == .HEADER);
     expect_equal(row.name, "guest");
     free_csv(*row);
-} @test
+} @Test
 
 Numbers :: struct {
     unsigned: u64;
@@ -128,7 +128,7 @@ numbers :: () {
 
     require(valid && err.kind == .NONE);
     expect_equal(decoded.real, row.real);
-} @test
+} @Test
 
 typed_location :: () {
     reader := csv_reader(Numbers, cast([] u8) "1,2\r\n4,no");
@@ -141,7 +141,7 @@ typed_location :: () {
     expect_equal(error.line, 2);
     expect_equal(error.column, 3);
     expect_equal(error.offset, 7);
-} @test
+} @Test
 
 Small :: struct {
     number: float32;
@@ -155,7 +155,7 @@ small_rounding :: () {
 
     require(ok && error.kind == .NONE);
     expect_equal(value.number, cast(float32) 1.00000011920928955078125);
-} @test
+} @Test
 
 Optional_Number :: struct {
     text: string;
@@ -181,7 +181,7 @@ optional_number_ownership :: () {
 
         expect_equal(tally.outstanding, 0);
     }
-} @test
+} @Test
 
 Named :: struct {
     value: string; @Csv(name="first,last")
@@ -207,7 +207,7 @@ quoted_note :: () {
     expect_equal(row.value, "Ada");
     expect_equal(row.ignored, 0);
     free_csv(*row);
-} @test
+} @Test
 
 Escaped :: struct {
     value: string; @Csv(name="say \"hi\"\tthen")
@@ -224,7 +224,7 @@ escaped_note_name :: () {
 
     defer free(text);
     expect_equal(text, "\"say \"\"hi\"\"\tthen\"\r\nx\r\n");
-} @test
+} @Test
 
 Left :: struct {
     b: int;
@@ -254,7 +254,7 @@ columns_fixed_per_reader :: () {
     _, more, e4 := next(*reader);
 
     expect(!more && e4.kind == .NONE);
-} @test
+} @Test
 
 // A header that lacks a member is an error on the first row, not on a header-only document.
 missing_column :: () {
@@ -272,7 +272,7 @@ missing_column :: () {
 
     expect(!ok && e.kind == .HEADER);
     expect_equal(e.column_name, "b");
-} @test
+} @Test
 
 // `for row: reader` yields decoded rows and stops at the end or on an error, which stays in `error`.
 iterate_typed :: () {
@@ -290,7 +290,7 @@ iterate_typed :: () {
 
     expect_equal(count, 2);
     expect_equal(reader.error.kind, Csv_Error_Kind.NONE);
-} @test
+} @Test
 
 iterate_stops_on_error :: () {
     reader := csv_reader(Numbers, cast([] u8) "1,2\n3,x\n5,6\n");
@@ -303,7 +303,7 @@ iterate_stops_on_error :: () {
     expect_equal(count, 1);
     expect_equal(reader.error.kind, Csv_Error_Kind.TYPE);
     expect_equal(reader.error.line, 2);
-} @test
+} @Test
 
 iterate_untyped :: () {
     reader := csv_reader(cast([] u8) "x,y\n1,2\n3,4\n5,6\n", .{ header = true });
@@ -317,7 +317,7 @@ iterate_untyped :: () {
     }
 
     expect_equal(total, 4);
-} @test
+} @Test
 
 Borrowed :: struct {
     id: int;
@@ -353,7 +353,7 @@ borrowed_strings :: () {
     free_csv(*reader, *row);
     expect(row.nick == null);
     expect_equal(row.plain, "");
-} @test
+} @Test
 
 // Neither a failed decode nor `free(*reader, ...)` frees a borrowed slice.
 borrowed_failure_and_free :: () {
@@ -385,7 +385,7 @@ borrowed_failure_and_free :: () {
     }
 
     expect_equal(tally.outstanding, 0);
-} @test
+} @Test
 
 // Without `borrow` strings are owned copies.
 owned_strings :: () {
@@ -398,7 +398,7 @@ owned_strings :: () {
     require(ok && error.kind == .NONE);
     defer free_csv(*row);
     expect(!inside(row.plain, input));
-} @test
+} @Test
 
 fallback_nick := "none";
 
@@ -428,7 +428,7 @@ borrowed_empty_cell_with_a_default :: () {
     }
 
     expect_equal(tally.outstanding, 0);
-} @test
+} @Test
 
 empty_fill :: (data: *void, buffer: [] u8) -> s64, string {
     return 0, "";
@@ -443,7 +443,7 @@ borrow_needs_slice_input :: () {
     _, present, error := next(*reader);
 
     expect(!present && error.kind == .OPTIONS);
-} @test
+} @Test
 
 // The reader's own storage (header, column map, buffers) comes from the allocator it was made with,
 // whatever allocator a call to `next` runs under; only the row follows the call.
@@ -467,7 +467,7 @@ reader_storage_ignores_call_allocator :: () {
     }
 
     expect_equal(tally.outstanding, 0);
-} @test
+} @Test
 
 Narrow :: struct {
     small: s8;
@@ -509,7 +509,7 @@ narrow_integers :: () {
     expect_equal(row.byte, 255);
     expect_equal(row.wide, -5);
     expect_equal(row.big, 7);
-} @test
+} @Test
 
 Cell :: struct(T: Type) {
     value: T;
@@ -589,4 +589,4 @@ numbers_read_like_the_general_readers :: () {
         expect_cell(it, float32);
         expect_cell(it, float64);
     }
-} @test
+} @Test

@@ -22,7 +22,7 @@ time_zone_allocation_balance :: () {
     }
 
     assert(tally.outstanding == 0 && tally.allocations > 0);
-} @test
+} @Test
 
 Leak_Json :: #import "Extensions/Json";
 
@@ -49,4 +49,4 @@ time_json_allocation_balance :: () {
     }
 
     assert(tally.outstanding == 0);
-} @test
+} @Test

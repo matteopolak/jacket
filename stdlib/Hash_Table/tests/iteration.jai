@@ -41,7 +41,7 @@ for_expansion_visits_values_keys_pointers_and_reverse :: () {
 
     H.table_reset_keeping_memory(*table);
     for value: table expect(false, "reset table must not yield a value");
-} @test
+} @Test
 
 #scope_file
 

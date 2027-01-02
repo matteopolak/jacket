@@ -102,7 +102,7 @@ every_curve_starts_at_zero_and_ends_at_one :: () {
         expect(abs(cast(float64) it.curve(0)) < 0.000001, tprint("% at 0 is %", it.name, it.curve(0)));
         expect(abs(cast(float64) it.curve(1) - 1) < 0.000001, tprint("% at 1 is %", it.name, it.curve(1)));
     }
-} @test
+} @Test
 
 monotone_curves_never_go_backwards :: (a: u16, b: u16) {
     low := unit(min(a, b));
@@ -112,7 +112,7 @@ monotone_curves_never_go_backwards :: (a: u16, b: u16) {
         if !it.monotone continue;
         expect(it.curve(low) <= it.curve(high) + 0.000002, tprint("% at % and %: % then %", it.name, low, high, it.curve(low), it.curve(high)));
     }
-} @test @property
+} @Test @Property
 
 in_out_curves_are_point_symmetric :: (n: u16) {
     t := unit(n);
@@ -121,7 +121,7 @@ in_out_curves_are_point_symmetric :: (n: u16) {
         sum := it.curve(t) + it.curve(1 - t);
         expect(abs(cast(float64) sum - 1) < 0.00002, tprint("% at %: f(t) + f(1 - t) is %", it.name, t, sum));
     }
-} @test @property
+} @Test @Property
 
 out_curves_mirror_in_curves :: (n: u16) {
     t := unit(n);
@@ -130,7 +130,7 @@ out_curves_mirror_in_curves :: (n: u16) {
         mirrored := 1 - it.in_curve(1 - t);
         expect(abs(cast(float64) it.out_curve(t) - mirrored) < 0.00002, tprint("% at %: out is %, 1 - in(1 - t) is %", it.name, t, it.out_curve(t), mirrored));
     }
-} @test @property
+} @Test @Property
 
 bezier_with_control_points_on_the_diagonal_is_linear :: (n: u16, spread_a: u16, spread_b: u16) {
     t := unit(n);
@@ -141,7 +141,7 @@ bezier_with_control_points_on_the_diagonal_is_linear :: (n: u16, spread_a: u16, 
     got := cubic_bezier(p1, p1, p2, p2, t);
 
     expect(abs(cast(float64) got - t) < 0.00002, tprint("cubic-bezier(%, %, %, %) at %: %", p1, p1, p2, p2, t, got));
-} @test @property
+} @Test @Property
 
 bezier_with_ordered_control_points_is_monotone :: (a: u16, b: u16, c: u16, d: u16, e: u16, f: u16) {
     // y1 <= y2 inside 0..1 keeps the curve rising; sort the two so any generated pair is valid.
@@ -153,7 +153,7 @@ bezier_with_ordered_control_points_is_monotone :: (a: u16, b: u16, c: u16, d: u1
     high := unit(max(e, f));
 
     expect(cubic_bezier(x1, y1, x2, y2, low) <= cubic_bezier(x1, y1, x2, y2, high) + 0.00002, tprint("cubic-bezier(%, %, %, %) at % and %", x1, y1, x2, y2, low, high));
-} @test @property
+} @Test @Property
 
 bezier_stays_inside_its_control_hull :: (a: u16, b: u16, c: u16, d: u16, e: u16) {
     x1 := unit(a);
@@ -166,7 +166,7 @@ bezier_stays_inside_its_control_hull :: (a: u16, b: u16, c: u16, d: u16, e: u16)
     got := cubic_bezier(x1, y1, x2, y2, t);
 
     expect(got >= -0.00002 && got <= 1.00002, tprint("cubic-bezier(%, %, %, %) at %: %", x1, y1, x2, y2, t, got));
-} @test @property
+} @Test @Property
 
 steps_only_produces_its_levels_and_never_goes_backwards :: (a: u16, b: u16, count: u8, mode: u8) {
     n := cast(int) (count % 12) + 2;
@@ -189,7 +189,7 @@ steps_only_produces_its_levels_and_never_goes_backwards :: (a: u16, b: u16, coun
     scaled := cast(float64) value_high * jumps;
 
     expect(abs(scaled - floor(scaled + 0.5)) < 0.0001, tprint("steps(%, %) at %: % is not a level", n, jump, high, value_high));
-} @test @property
+} @Test @Property
 
 damp_does_not_depend_on_how_time_is_split :: (start: u16, goal: u16, rate: u16, dt: u16, parts: u8) {
     from := spread(start, -100, 100);
@@ -205,7 +205,7 @@ damp_does_not_depend_on_how_time_is_split :: (start: u16, goal: u16, rate: u16, 
     for 1..count split = damp(split, to, k, total / count);
 
     expect(abs(cast(float64) once - split) < 0.001, tprint("damp from % to % rate % over %: whole %, in % parts %", from, to, k, total, once, count, split));
-} @test @property
+} @Test @Property
 
 damp_moves_toward_the_target_without_overshooting :: (start: u16, goal: u16, rate: u16, dt: u16) {
     from := spread(start, -100, 100);
@@ -216,7 +216,7 @@ damp_moves_toward_the_target_without_overshooting :: (start: u16, goal: u16, rat
     high := max(from, to) + 0.0001;
 
     expect(got >= low && got <= high, tprint("damp from % to % gave %", from, to, got));
-} @test @property
+} @Test @Property
 
 spring_does_not_depend_on_how_time_is_split :: (start: u16, speed: u16, goal: u16, frequency: u16, dt: u16, parts: u8) {
     count := cast(int) (parts % 8) + 1;
@@ -232,7 +232,7 @@ spring_does_not_depend_on_how_time_is_split :: (start: u16, speed: u16, goal: u1
 
     expect(abs(cast(float64) whole.value - split.value) < 0.001, tprint("value over %: whole %, in % parts %", total, whole.value, count, split.value));
     expect(abs(cast(float64) whole.velocity - split.velocity) < 0.01, tprint("velocity over %: whole %, in % parts %", total, whole.velocity, count, split.velocity));
-} @test @property
+} @Test @Property
 
 spring_never_overshoots_when_it_starts_at_rest :: (start: u16, goal: u16, frequency: u16, dt: u16) {
     from := spread(start, -20, 20);
@@ -245,7 +245,7 @@ spring_never_overshoots_when_it_starts_at_rest :: (start: u16, goal: u16, freque
     high := max(from, target) + 0.001;
 
     expect(value >= low && value <= high, tprint("spring from % to % gave %", from, target, value));
-} @test @property
+} @Test @Property
 
 inverse_lerp_undoes_interpolate :: (a: u16, b: u16, n: u16) {
     start := spread(a, -50, 50);
@@ -258,7 +258,7 @@ inverse_lerp_undoes_interpolate :: (a: u16, b: u16, n: u16) {
     value := interpolate(start, end, t);
 
     expect(abs(cast(float64) inverse_lerp(start, end, value) - t) < 0.0005, tprint("range % to %, t %", start, end, t));
-} @test @property
+} @Test @Property
 
 remap_maps_the_ends_of_the_ranges :: (a: u16, b: u16, c: u16, d: u16) {
     from_lo := spread(a, -50, 50);
@@ -272,7 +272,7 @@ remap_maps_the_ends_of_the_ranges :: (a: u16, b: u16, c: u16, d: u16) {
     middle := remap_clamped(from_hi + 100, from_lo, from_hi, to_lo, to_hi);
 
     expect(abs(cast(float64) middle - to_hi) < 0.0001, "clamped above the range");
-} @test @property
+} @Test @Property
 
 tween_stays_between_its_ends_for_monotone_curves :: (a: u16, b: u16, n: u16) {
     start := spread(a, -100, 100);
@@ -284,4 +284,4 @@ tween_stays_between_its_ends_for_monotone_curves :: (a: u16, b: u16, n: u16) {
         got := tween(start, end, t, it.curve);
         expect(got >= min(start, end) - 0.001 && got <= max(start, end) + 0.001, tprint("% from % to % at %: %", it.name, start, end, t, got));
     }
-} @test @property
+} @Test @Property

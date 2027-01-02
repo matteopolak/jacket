@@ -65,7 +65,7 @@
         expect_near(box.rect.h * ui.text.scale, 120.0, 0.01);
         expect_near(zoomed_pixel_width(*ui, "Zoomed") / normal, 1.5, 0.08);
         expect_near(zoomed_pixel_height(*ui, "Zoomed") / normal_height, 1.5, 0.08);
-    } @test
+    } @Test
 
     zoom_is_clamped_and_reset_by_setting_one :: () {
         ui := headless(.{ width = 100, height = 100 });
@@ -78,7 +78,7 @@
         expect_equal(ui_zoom(*ui), MIN_ZOOM);
         set_zoom(*ui, 1);
         expect_equal(ui.size.x, 100.0);
-    } @test
+    } @Test
 
     hit_testing_follows_the_zoomed_layout :: () {
         ui := headless(.{ width = 400, height = 300 });
@@ -102,7 +102,7 @@
         click_at(*ui, 2, 2);
         frame(*ui);
         expect_equal(counter.clicks, 1);
-    } @test
+    } @Test
 
     windows_opened_later_share_the_zoom :: () {
         ui := headless(.{ width = 400, height = 300 });
@@ -120,7 +120,7 @@
         set_zoom(*ui, 1);
         expect_equal(second.text.scale, 1.0);
         expect_equal(second.size.x, 400.0);
-    } @test
+    } @Test
 
     zoom_steps_go_to_the_next_step_in_either_direction :: () {
         expect_equal(stepped_zoom(1.0, true), 1.1);
@@ -131,7 +131,7 @@
         expect_equal(stepped_zoom(0.8, false), 0.8);
         expect_equal(stepped_zoom(5, false), 2.0);
         expect_equal(stepped_zoom(0.1, true), 0.8);
-    } @test
+    } @Test
 
     zoom_keys_need_the_primary_key_and_no_alt :: () {
         primary := Modifiers.{ ctrl = true, super = true };
@@ -165,5 +165,5 @@
         zoom, was = zoom_after_key(1.5, cast(Key_Code) #char "A", primary);
         expect(!was);
         expect_equal(zoom, 1.5);
-    } @test
+    } @Test
 }

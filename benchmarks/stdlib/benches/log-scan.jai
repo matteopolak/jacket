@@ -94,4 +94,4 @@ log_scan :: (b: *Bench) {
         black_box(errors);
         black_box(classes);
     }
-} @bench
+} @Bench

@@ -274,56 +274,56 @@ log_parse__jacket_static :: (b: *Bench) {
     over(b, log_bytes, () {
         require_count(static_lines_captured(Log_Static), compiled[LOG].expected);
     });
-} @bench
+} @Bench
 
 log_parse__jacket :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(jacket_lines_captured(*compiled[LOG].jacket), compiled[LOG].expected);
     });
-} @bench
+} @Bench
 
 log_parse__uniform :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(uniform_lines_captured(*compiled[LOG].uniform), compiled[LOG].expected);
     });
-} @bench
+} @Bench
 
 log_parse__rematch :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(rematch_lines_captured(*compiled[LOG].rematch), compiled[LOG].expected);
     });
-} @bench
+} @Bench
 
 log_filter__jacket_static :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(static_lines_matching(Error_Static), compiled[ERROR].expected);
     });
-} @bench
+} @Bench
 
 log_filter__jacket :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(jacket_lines_matching(*compiled[ERROR].jacket), compiled[ERROR].expected);
     });
-} @bench
+} @Bench
 
 log_filter__uniform :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(uniform_lines_matching(*compiled[ERROR].uniform), compiled[ERROR].expected);
     });
-} @bench
+} @Bench
 
 log_filter__rematch :: (b: *Bench) {
     prepare();
     over(b, log_bytes, () {
         require_count(rematch_lines_captured(*compiled[ERROR].rematch), compiled[ERROR].expected);
     });
-} @bench
+} @Bench
 
 // ----------------------------------------------------------------------------- extraction and search
 
@@ -332,112 +332,112 @@ extract_emails__jacket_static :: (b: *Bench) {
     over(b, prose.count, () {
         require_count(static_find_all(Email_Static, prose), compiled[EMAIL].expected);
     });
-} @bench
+} @Bench
 
 extract_emails__jacket :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(jacket_find_all(*compiled[EMAIL].jacket, prose), compiled[EMAIL].expected);
     });
-} @bench
+} @Bench
 
 extract_emails__uniform :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(uniform_find_all(*compiled[EMAIL].uniform, prose), compiled[EMAIL].expected);
     });
-} @bench
+} @Bench
 
 extract_emails__rematch :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(rematch_find_all(*compiled[EMAIL].rematch, prose), compiled[EMAIL].expected);
     });
-} @bench
+} @Bench
 
 extract_urls__jacket_static :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(static_find_all(Url_Static, prose), compiled[URL].expected);
     });
-} @bench
+} @Bench
 
 extract_urls__jacket :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(jacket_find_all(*compiled[URL].jacket, prose), compiled[URL].expected);
     });
-} @bench
+} @Bench
 
 extract_urls__uniform :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(uniform_find_all(*compiled[URL].uniform, prose), compiled[URL].expected);
     });
-} @bench
+} @Bench
 
 extract_urls__rematch :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(rematch_find_all(*compiled[URL].rematch, prose), compiled[URL].expected);
     });
-} @bench
+} @Bench
 
 search_names__jacket_static :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(static_find_all(Names_Static, prose), compiled[NAMES].expected);
     });
-} @bench
+} @Bench
 
 search_names__jacket :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(jacket_find_all(*compiled[NAMES].jacket, prose), compiled[NAMES].expected);
     });
-} @bench
+} @Bench
 
 search_names__uniform :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(uniform_find_all(*compiled[NAMES].uniform, prose), compiled[NAMES].expected);
     });
-} @bench
+} @Bench
 
 search_names__rematch :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(rematch_find_all(*compiled[NAMES].rematch, prose), compiled[NAMES].expected);
     });
-} @bench
+} @Bench
 
 search_ing__jacket_static :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(static_find_all(Ing_Static, prose), compiled[ING].expected);
     });
-} @bench
+} @Bench
 
 search_ing__jacket :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(jacket_find_all(*compiled[ING].jacket, prose), compiled[ING].expected);
     });
-} @bench
+} @Bench
 
 search_ing__uniform :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(uniform_find_all(*compiled[ING].uniform, prose), compiled[ING].expected);
     });
-} @bench
+} @Bench
 
 search_ing__rematch :: (b: *Bench) {
     prepare();
     over(b, prose.count, () {
         require_count(rematch_find_all(*compiled[ING].rematch, prose), compiled[ING].expected);
     });
-} @bench
+} @Bench
 
 // ----------------------------------------------------------------------------- compiling
 
@@ -451,7 +451,7 @@ compile_email__jacket :: (b: *Bench) {
         Regex.free(*re);
         require_count(cast(int) ok, 1);
     });
-} @bench
+} @Bench
 
 compile_email__uniform :: (b: *Bench) {
     prepare();
@@ -461,7 +461,7 @@ compile_email__uniform :: (b: *Bench) {
         uniform.uninit(*re);
         require_count(cast(int) ok, 1);
     });
-} @bench
+} @Bench
 
 compile_email__rematch :: (b: *Bench) {
     prepare();
@@ -471,4 +471,4 @@ compile_email__rematch :: (b: *Bench) {
         rematch.deinit(*re);
         require_count(cast(int) ok, 1);
     });
-} @bench
+} @Bench

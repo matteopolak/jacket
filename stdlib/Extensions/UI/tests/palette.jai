@@ -54,7 +54,7 @@
         }
 
         expect_equal(contents(*app.edit), "xx");
-    } @test
+    } @Test
 
     the_line_highlighted_on_opening_is_in_view :: () {
         commands: [30] Palette_Command;
@@ -73,7 +73,7 @@
 
         require(chosen != null);
         expect_equal(chosen.value, "selected");
-    } @test
+    } @Test
 
     typing_narrows_the_list_and_enter_runs :: () {
         ui := headless(.{ width = 800, height = 600 });
@@ -109,7 +109,7 @@
 
         expect_equal(ran.save, 10);
         expect(!is_open(palette));
-    } @test
+    } @Test
 
     escape_closes_without_running :: () {
         ui := headless(.{ width = 800, height = 600 });
@@ -133,7 +133,7 @@
         expect(!is_open(palette));
         expect_equal(ran.closed, 1);
         expect_equal(ran.open + ran.save, 0);
-    } @test
+    } @Test
 
     clicking_a_line_runs_it :: () {
         ui := headless(.{ width = 800, height = 600 });
@@ -151,7 +151,7 @@
         frame(*ui);
 
         expect_equal(ran.open, 1);
-    } @test
+    } @Test
 
     matching_ignores_case_and_gaps :: () {
         expect(palette_match("Save As", "svas"));
@@ -159,7 +159,7 @@
         expect(!palette_match("Save As", "sa vv"));
         expect(palette_match("anything", ""));
         expect(!palette_match("", "a"));
-    } @test
+    } @Test
 
     the_line_count_sets_how_many_lines_show_at_once :: () {
         ui := headless(.{ width = 800, height = 600 });
@@ -180,7 +180,7 @@
         second := find_label(*ui, "Save File");
 
         expect(third == null || third.clip.h < 1 || third.rect.y >= second.rect.y + second.rect.h);
-    } @test
+    } @Test
 
     Previewed :: struct {
         names: [..] string;
@@ -240,7 +240,7 @@
         frame(*ui);
         expect(!is_open(palette));
         expect_equal(seen.closed, 1);
-    } @test
+    } @Test
 
     every_match_is_in_a_list_that_scrolls_with_the_highlight :: () {
         ui := headless(.{ width = 800, height = 600, system_fonts = true });
@@ -288,5 +288,5 @@
         frame(*ui);
 
         expect_equal(ran.open, 1);
-    } @test
+    } @Test
 }

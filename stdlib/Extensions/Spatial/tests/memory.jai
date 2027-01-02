@@ -59,7 +59,7 @@ refilling_a_cleared_grid_allocates_nothing :: () {
     }
 
     expect(counts.allocations == before, tprint("% allocations in steady state", counts.allocations - before));
-} @test
+} @Test
 
 // The reused lists still answer queries like fresh ones.
 a_refilled_grid_answers_like_a_fresh_one :: () {
@@ -90,7 +90,7 @@ a_refilled_grid_answers_like_a_fresh_one :: () {
 
     for a expect(contains(*fresh, it) && b[0] >= 0);
     for b expect(contains(*reused, it));
-} @test
+} @Test
 
 // ---- The exported tree ----
 
@@ -148,7 +148,7 @@ leaf_size_bounds_the_leaves :: () {
     // One leaf holds the lot.
     export_gpu(*bvh, *nodes, *indices, 300);
     expect(nodes.count == 1 && nodes[0].count == 300);
-} @test
+} @Test
 
 // Whether the node of a flat tree meets the box, as a shader tests it.
 node_meets :: (node: Bvh_Gpu_Node, box: Aabb3) -> bool {
@@ -219,7 +219,7 @@ exported_arrays_round_trip :: () {
             for walked expect(it == expected[it_index]);
         }
     }
-} @test
+} @Test
 
 // An empty tree exports nothing, and a second export replaces the first.
 export_replaces_and_handles_empty :: () {
@@ -241,7 +241,7 @@ export_replaces_and_handles_empty :: () {
     export_gpu(*bvh, *nodes, *indices);
     expect(nodes.count == 19 && indices.count == 10);
     expect(size_of(Bvh_Gpu_Node) == 32);
-} @test
+} @Test
 
 // A float64 box is rounded outward, so the node a shader tests still holds its items.
 a_float64_tree_exports_boxes_that_hold_the_originals :: () {
@@ -268,4 +268,4 @@ a_float64_tree_exports_boxes_that_hold_the_originals :: () {
             expect(cast(float64) node.max[axis] >= box.max.e[axis], tprint("max % below %", node.max[axis], box.max.e[axis]));
         }
     }
-} @test
+} @Test

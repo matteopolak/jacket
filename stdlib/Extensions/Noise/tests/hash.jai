@@ -14,7 +14,7 @@ hash_spreads_sequential_inputs_evenly :: () {
     }
 
     for count: buckets expect(count > 3700 && count < 4300, tprint("bucket % holds %", it_index, count));
-} @test
+} @Test
 
 hash_changes_about_half_the_bits_for_a_one_bit_change :: () {
     // The avalanche property: flipping one input bit flips each output bit with probability 1/2.
@@ -32,7 +32,7 @@ hash_changes_about_half_the_bits_for_a_one_bit_change :: () {
     ratio := cast(float64) flips / (1000 * 32 * 32);
 
     expect(ratio > 0.49 && ratio < 0.51, tprint("%\% of the output bits flipped", ratio * 100));
-} @test
+} @Test
 
 popcount_of :: (v: u32) -> s64 {
     count: s64;
@@ -52,7 +52,7 @@ hash_depends_on_seed_value_and_element_order :: () {
     expect(hash(IVec3.{ 1, 2, 3 }) != hash(IVec3.{ 1, 3, 2 }), "order of 3 elements");
     expect(hash(UVec2.{ 5, 6 }, 9) == hash(IVec2.{ 5, 6 }, 9), "signed and unsigned agree");
     expect(hash(IVec2.{ -1, 0 }) != hash(IVec2.{ 0, -1 }), "negative cells");
-} @test
+} @Test
 
 unit_and_signed_floats_cover_their_ranges :: () {
     expect(unit_float(0) == 0 && unit_float(0xffffffff) < 1 && unit_float(0xffffffff) > 0.9999999, "unit_float ends");
@@ -68,7 +68,7 @@ unit_and_signed_floats_cover_their_ranges :: () {
     }
 
     expect(low < 0.01 && high > 0.99, tprint("unit_float spans % to %", low, high));
-} @test
+} @Test
 
 random_unit_vectors_have_length_one_and_are_spread_evenly :: () {
     sum2 := Vec2.ZERO;
@@ -90,7 +90,7 @@ random_unit_vectors_have_length_one_and_are_spread_evenly :: () {
     // The mean direction is 0 and, on the sphere, the mean of z squared is 1/3.
     expect(length(sum2) / cast(float32) count < 0.03 && length(sum3) / cast(float32) count < 0.03, tprint("means % %", length(sum2) / cast(float32) count, length(sum3) / cast(float32) count));
     expect(abs(z_squared / cast(float32) count - 1.0 / 3.0) < 0.02, tprint("mean z squared %", z_squared / cast(float32) count));
-} @test
+} @Test
 
 random_points_in_the_unit_ball_stay_inside_and_fill_it :: () {
     inside_half_2 := 0;
@@ -110,4 +110,4 @@ random_points_in_the_unit_ball_stay_inside_and_fill_it :: () {
     // A uniform disc has a quarter of its points within half the radius; a ball, an eighth.
     expect(abs(cast(float32) inside_half_2 / cast(float32) count - 0.25) < 0.02, tprint("disc: %", inside_half_2));
     expect(abs(cast(float32) inside_half_3 / cast(float32) count - 0.125) < 0.02, tprint("ball: %", inside_half_3));
-} @test
+} @Test

@@ -76,7 +76,7 @@ reliable_rpcs_arrive_once_and_in_order_under_loss_and_reordering :: (t: *Test) {
 
     assert(rig.network.stats.dropped > 0 && rig.network.stats.reordered > 0);
     assert(rig.server.net.clients[0].conn.stats.resends + rig.server.net.clients[1].conn.stats.resends + a.net.conn.stats.resends > 0);
-} @test
+} @Test
 
 a_client_rpc_to_another_client_is_relayed :: (t: *Test) {
     net_chat_reset();
@@ -100,7 +100,7 @@ a_client_rpc_to_another_client_is_relayed :: (t: *Test) {
 
     assert(net_chat_log[b.net.client_id].count == 1 && net_chat_senders[b.net.client_id][0] == a.net.client_id);
     assert(net_chat_log[0].count == 0 && net_chat_log[a.net.client_id].count == 0);
-} @test
+} @Test
 
 Net_Blob :: struct @Replicated {
     label: string;
@@ -151,4 +151,4 @@ big_snapshots_are_fragmented_and_reassembled :: (t: *Test) {
     }
 
     assert(checked == 30, "client has % blobs", checked);
-} @test
+} @Test

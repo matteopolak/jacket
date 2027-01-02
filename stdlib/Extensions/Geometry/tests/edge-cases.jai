@@ -45,12 +45,12 @@ a_ray_starting_inside_a_solid_hits_at_zero :: () {
     enter, exit, ok := ray_interval(ray, UNIT_BOX);
 
     expect(ok && enter == -1 && exit == 1, tprint("interval % %", enter, exit));
-} @test
+} @Test
 
 a_ray_leaving_a_box_from_its_surface_hits_at_zero :: () {
     hit, ok := raycast(Ray3.{ Vec3.X, Vec3.X }, UNIT_BOX);
     expect(ok && hit.distance == 0, "starts on the face and moves out");
-} @test
+} @Test
 
 a_ray_parallel_to_a_face_hits_only_through_the_slab :: () {
     through := Ray3.{ origin = Vec3.{ -5, 0.5, 0 }, direction = Vec3.X };
@@ -66,14 +66,14 @@ a_ray_parallel_to_a_face_hits_only_through_the_slab :: () {
     grazing, touched := raycast(on_face, UNIT_BOX);
 
     expect(touched && grazing.distance == 4, "touching a face counts");
-} @test
+} @Test
 
 a_ray_pointing_away_misses :: () {
     _, ok := raycast(Ray3.{ origin = Vec3.{ 5, 0, 0 }, direction = Vec3.X }, UNIT_BOX);
     expect(!ok, "box behind");
     _, sphere := raycast(Ray3.{ origin = Vec3.{ 5, 0, 0 }, direction = Vec3.X }, Sphere3.{ center = Vec3.ZERO, radius = 1 });
     expect(!sphere, "sphere behind");
-} @test
+} @Test
 
 max_distance_cuts_a_cast_off :: () {
     ray := Ray3.{ origin = Vec3.{ -5, 0, 0 }, direction = Vec3.X };
@@ -82,19 +82,19 @@ max_distance_cuts_a_cast_off :: () {
     _, negative := raycast(ray, UNIT_BOX, -1);
 
     expect(!near && exact && !negative, tprint("% % %", near, exact, negative));
-} @test
+} @Test
 
 a_zero_direction_ray_is_a_point :: () {
     inside, ok := raycast(Ray3.{ origin = Vec3.ZERO, direction = Vec3.ZERO }, UNIT_BOX);
     expect(ok && inside.distance == 0, "inside");
     _, outside := raycast(Ray3.{ origin = Vec3.{ 3, 0, 0 }, direction = Vec3.ZERO }, UNIT_BOX);
     expect(!outside, "outside");
-} @test
+} @Test
 
 a_ray_direction_that_is_not_a_unit_vector_counts_in_its_own_lengths :: () {
     hit, ok := raycast(Ray3.{ origin = Vec3.{ -5, 0, 0 }, direction = Vec3.{ 2, 0, 0 } }, UNIT_BOX);
     expect(ok && hit.distance == 2 && hit.point == Vec3.{ -1, 0, 0 }, tprint("%", hit));
-} @test
+} @Test
 
 an_empty_box_is_never_hit :: () {
     _, ok := raycast(Ray3.{ origin = Vec3.{ -5, 0, 0 }, direction = Vec3.X }, Aabb3.EMPTY);
@@ -106,7 +106,7 @@ an_empty_box_is_never_hit :: () {
     expect(is_empty(Aabb3.EMPTY) && volume(Aabb3.EMPTY) == 0 && size(Aabb3.EMPTY) == Vec3.ZERO, "measures");
     expect(merge(Aabb3.EMPTY, UNIT_BOX) == UNIT_BOX, "merge");
     expect(is_empty(transform(Aabb3.EMPTY, translation(Mat4, Vec3.X))), "transform");
-} @test
+} @Test
 
 a_ray_hits_a_plane_from_either_side_and_misses_when_parallel :: () {
     ground := from_point_normal(Edge_Geometry.Plane3, Vec3.ZERO, Vec3.Y);
@@ -128,7 +128,7 @@ a_ray_hits_a_plane_from_either_side_and_misses_when_parallel :: () {
     start, ok6 := raycast(Ray3.{ origin = Vec3.{ 0, 0, 0 }, direction = Vec3.NEG_Y }, ground);
 
     expect(ok6 && start.distance == 0 && start.normal == Vec3.Y, "starting on the plane");
-} @test
+} @Test
 
 a_triangle_is_hit_from_both_sides_and_along_its_edges :: () {
     t := Triangle3.{ a = Vec3.ZERO, b = Vec3.{ 4, 0, 0 }, c = Vec3.{ 0, 4, 0 } };
@@ -153,7 +153,7 @@ a_triangle_is_hit_from_both_sides_and_along_its_edges :: () {
     _, in_plane := raycast(Ray3.{ origin = Vec3.{ -1, 1, 0 }, direction = Vec3.X }, t);
 
     expect(!in_plane, "lying in the plane");
-} @test
+} @Test
 
 a_ray_hits_a_capsule_on_its_side_and_on_its_cap :: () {
     c := Capsule3.{ a = Vec3.ZERO, b = Vec3.{ 0, 2, 0 }, radius = 1 };
@@ -169,7 +169,7 @@ a_ray_hits_a_capsule_on_its_side_and_on_its_cap :: () {
     along, ok4 := raycast(Ray3.{ origin = Vec3.{ 0, -9, 0 }, direction = Vec3.Y }, c);
 
     expect(ok4 && along.distance == 8, tprint("along the axis %", along));
-} @test
+} @Test
 
 shapes_in_two_dimensions_use_the_same_calls :: () {
     hit, ok := raycast(Ray2.{ origin = Vec2.{ -4, 0 }, direction = Vec2.X }, Circle.{ center = Vec2.ZERO, radius = 1 });
@@ -180,7 +180,7 @@ shapes_in_two_dimensions_use_the_same_calls :: () {
     expect(ok2 && line.distance == 5, "line");
     expect(overlaps(Circle.{ center = Vec2.ZERO, radius = 1 }, Aabb2.{ min = Vec2.{ 1, -1 }, max = Vec2.{ 2, 1 } }), "touching");
     expect(!overlaps(Circle.{ center = Vec2.ZERO, radius = 1 }, Aabb2.{ min = Vec2.{ 1.01, -1 }, max = Vec2.{ 2, 1 } }), "apart");
-} @test
+} @Test
 
 touching_shapes_overlap :: () {
     expect(overlaps(UNIT_BOX, Aabb3.{ min = Vec3.{ 1, -1, -1 }, max = Vec3.{ 3, 1, 1 } }), "boxes by a face");
@@ -189,7 +189,7 @@ touching_shapes_overlap :: () {
     expect(overlaps(Sphere3.{ center = Vec3.{ 3, 0, 0 }, radius = 1 }, Sphere3.{ center = Vec3.ZERO, radius = 2 }), "spheres");
     expect(overlaps(Aabb3.{ min = Vec3.{ -9, -9, -9 }, max = Vec3.{ 9, 9, 9 } }, UNIT_BOX), "one inside the other");
     expect(overlaps(Capsule3.{ a = Vec3.{ 2, -5, 0 }, b = Vec3.{ 2, 5, 0 }, radius = 1 }, UNIT_BOX), "capsule by a face");
-} @test
+} @Test
 
 segments_in_two_dimensions_overlap_exactly_when_they_share_a_point :: () {
     cross := Segment2.{ a = Vec2.{ -1, -1 }, b = Vec2.ONE };
@@ -200,7 +200,7 @@ segments_in_two_dimensions_overlap_exactly_when_they_share_a_point :: () {
     expect(!overlaps(cross, Segment2.{ a = Vec2.{ 2, 2 }, b = Vec2.{ 3, 3 } }), "collinear and apart");
     expect(overlaps(cross, Segment2.{ a = Vec2.{ 0.5, 0.5 }, b = Vec2.{ 3, 3 } }), "collinear and overlapping");
     expect(!overlaps(cross, Segment2.{ a = Vec2.{ 0, 1 }, b = Vec2.{ 1, 3 } }), "apart");
-} @test
+} @Test
 
 closest_points_of_parallel_and_degenerate_segments :: () {
     a := Segment3.{ a = Vec3.ZERO, b = Vec3.{ 4, 0, 0 } };
@@ -218,7 +218,7 @@ closest_points_of_parallel_and_degenerate_segments :: () {
 
     expect(approx_equal(distance_between(both, point), 2.236068, 1.0e-5), "two points");
     expect(closest_point(point, Vec3.{ 5, 5, 5 }) == Vec3.{ 1, 3, 0 }, "closest point of a point segment");
-} @test
+} @Test
 
 a_degenerate_triangle_has_no_weights_but_still_has_a_closest_point :: () {
     flat := Triangle3.{ a = Vec3.ZERO, b = Vec3.{ 2, 0, 0 }, c = Vec3.{ 4, 0, 0 } };
@@ -229,7 +229,7 @@ a_degenerate_triangle_has_no_weights_but_still_has_a_closest_point :: () {
     expect(closest_point(flat, Vec3.{ 3, 5, 0 }) == Vec3.{ 3, 0, 0 }, "closest point");
     expect(distance_to(flat, Vec3.{ 9, 0, 0 }) == 5, "beyond the end");
     expect(!contains(Triangle2.{ a = Vec2.ZERO, b = Vec2.X, c = Vec2.{ 2, 0 } }, Vec2.X), "a 2D sliver contains nothing");
-} @test
+} @Test
 
 closest_point_of_a_solid_is_the_point_inside_and_the_surface_outside :: () {
     s := Sphere3.{ center = Vec3.ZERO, radius = 2 };
@@ -244,7 +244,7 @@ closest_point_of_a_solid_is_the_point_inside_and_the_surface_outside :: () {
     r := Ray3.{ origin = Vec3.ZERO, direction = Vec3.X };
 
     expect(closest_point(r, Vec3.{ -3, 2, 0 }) == Vec3.ZERO && closest_point(r, Vec3.{ 3, 2, 0 }) == Vec3.{ 3, 0, 0 }, "ray");
-} @test
+} @Test
 
 frustums_agree_for_both_depth_conventions_and_orthographic_views :: () {
     view := look_at_rh(Mat4, Vec3.{ 0, 0, 10 }, Vec3.ZERO, Vec3.Y);
@@ -262,12 +262,12 @@ frustums_agree_for_both_depth_conventions_and_orthographic_views :: () {
     expect(contains(ortho, Vec3.{ 1.9, 0.9, -5 }) && !contains(ortho, Vec3.{ 2.1, 0, -5 }) && !contains(ortho, Vec3.{ 0, 0, 1 }), "orthographic");
 
     for plane: zo.planes expect(is_normalized(plane.normal), "unit normals");
-} @test
+} @Test
 
 a_reverse_z_frustum_with_an_infinite_far_plane_still_culls :: () {
     f := frustum_zo(Frustum, perspective_infinite_reverse_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1));
     expect(contains(f, Vec3.{ 0, 0, -1000000 }) && !contains(f, Vec3.{ 0, 0, 0.5 }) && !contains(f, Vec3.{ 5, 0, -1 }), "infinite reverse-Z");
-} @test
+} @Test
 
 classify_tells_inside_from_crossing_from_outside :: () {
     f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
@@ -277,7 +277,7 @@ classify_tells_inside_from_crossing_from_outside :: () {
     expect(classify(f, Aabb3.{ min = Vec3.{ -0.5, -0.5, -20 }, max = Vec3.{ 0.5, 0.5, -15 } }) == .OUTSIDE, "beyond the far plane");
     expect(classify(f, Aabb3.EMPTY) == .OUTSIDE, "empty");
     expect(classify(f, Obb3.{ center = Vec3.{ 0, 0, -5 }, half_extents = Vec3.{ 0.2, 0.2, 0.2 } }) == .INSIDE, "oriented box");
-} @test
+} @Test
 
 aabb_measures_and_combinations :: () {
     box := Aabb3.{ min = Vec3.{ 1, 2, 3 }, max = Vec3.{ 4, 6, 9 } };
@@ -290,7 +290,7 @@ aabb_measures_and_combinations :: () {
     expect(inflate(box, 1).min == Vec3.{ 0, 1, 2 } && is_empty(inflate(Aabb3.EMPTY, 1)), "inflate");
     expect(corner(box, 5) == Vec3.{ 4, 2, 9 }, "corner");
     expect(volume(Aabb2.{ min = Vec2.ZERO, max = Vec2.{ 2, 3 } }) == 6 && surface_area(Aabb2.{ min = Vec2.ZERO, max = Vec2.{ 2, 3 } }) == 10, "2D");
-} @test
+} @Test
 
 transforming_boxes_and_spheres :: () {
     turned := transform(UNIT_BOX, rotation_y(Mat4, radians(cast(float) 45.0)));
@@ -302,7 +302,7 @@ transforming_boxes_and_spheres :: () {
     s := transform(Sphere3.{ center = Vec3.X, radius = 1 }, scale(Affine3, Vec3.{ 1, 3, 2 }));
 
     expect(s.center == Vec3.X && s.radius == 3, "non-uniform scale grows to the largest");
-} @test
+} @Test
 
 bounds_of_each_shape :: () {
     expect(bounds(Obb3.{ center = Vec3.ZERO, half_extents = Vec3.{ 1, 2, 3 } }) == Aabb3.{ min = Vec3.{ -1, -2, -3 }, max = Vec3.{ 1, 2, 3 } }, "oriented box");
@@ -313,7 +313,7 @@ bounds_of_each_shape :: () {
     one := bounding_sphere(Vec3.[.{ 1, 2, 3 }]);
 
     expect(one.radius == 0 && one.center == Vec3.{ 1, 2, 3 }, "one point");
-} @test
+} @Test
 
 planes_lines_and_constructors :: () {
     p := plane_through(Edge_Geometry.Plane3, Vec3.{ 0, 1, 0 }, Vec3.{ 1, 1, 0 }, Vec3.{ 0, 1, 1 });
@@ -332,7 +332,7 @@ planes_lines_and_constructors :: () {
     box := from_center_half_extents(Aabb2, Vec2.{ 1, 1 }, Vec2.{ 2, 3 });
 
     expect(box.min == Vec2.{ -1, -2 } && box.max == Vec2.{ 3, 4 }, "from center");
-} @test
+} @Test
 
 picking_with_a_camera_ray :: () {
     view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
@@ -355,7 +355,7 @@ picking_with_a_camera_ray :: () {
 
     expect(ok2, "invertible");
     expect(approx_equal(ray_from_ndc_no(inverse_gl, Vec2.{ 1, 1 }).direction, corner.direction, 1.0e-4), "both depth conventions agree");
-} @test
+} @Test
 
 float64_shapes_work_the_same_way :: () {
     ray := DRay3.{ origin = DVec3.{ 0, 0, 10 }, direction = DVec3.NEG_Z };
@@ -366,7 +366,7 @@ float64_shapes_work_the_same_way :: () {
     f := frustum_zo(DFrustum, perspective_rh_zo(DMat4, radians(90.0), 1, 1, 10));
 
     expect(contains(f, DVec3.{ 0, 0, -5 }), "frustum");
-} @test
+} @Test
 
 a_far_away_ray_still_tells_a_hit_from_a_miss :: () {
     sphere := Sphere3.{ center = Vec3.ZERO, radius = 1 };
@@ -391,7 +391,7 @@ a_far_away_ray_still_tells_a_hit_from_a_miss :: () {
             expect(ok && abs(hit.distance - wanted) < 0.01, tprint("capsule from % at %: %", distance, offset, hit));
         }
     }
-} @test
+} @Test
 
 a_triangle_with_corners_on_one_line_meets_as_a_segment_or_a_point :: () {
     line :: (from: float32, to: float32, y: float32) -> Triangle3 {
@@ -433,7 +433,7 @@ a_triangle_with_corners_on_one_line_meets_as_a_segment_or_a_point :: () {
     big := Triangle3.{ Vec3.ZERO, Vec3.X * 1.0e10, Vec3.Y * 1.0e10 };
 
     expect(overlaps(big, Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.ONE }), "a large triangle is not a line");
-} @test
+} @Test
 
 a_moved_sphere_is_enclosed_under_a_stretch_after_a_rotation_and_under_a_shear :: () {
     sheared := Mat4.IDENTITY;
@@ -461,4 +461,4 @@ a_moved_sphere_is_enclosed_under_a_stretch_after_a_rotation_and_under_a_shear ::
     stretched := transform(Sphere3.{ center = Vec3.ZERO, radius = 1 }, maps[0]);
 
     expect(abs(stretched.radius - 3) < 1.0e-5, tprint("a stretch after a rotation is exact: %", stretched.radius));
-} @test
+} @Test

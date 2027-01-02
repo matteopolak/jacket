@@ -39,7 +39,7 @@ repeated_fields_get_exact_capacity :: () {
         expect_equal(decoded.numbers[3], -1);
         expect_equal(decoded.tail, 9);
     }
-} @test
+} @Test
 
 // Occurrences split by other fields all arrive, and merging more grows the list again.
 split_occurrences_all_arrive :: () {
@@ -60,7 +60,7 @@ split_occurrences_all_arrive :: () {
     require(more.kind == .NONE);
     expect_equal(decoded.items.count, 4);
     expect_equal(decoded.items[3].name, "b");
-} @test
+} @Test
 
 // Multi-byte tags and lengths are read whole when counting: field 300 with items of 300 bytes.
 long_tags_and_lengths_are_counted :: () {
@@ -95,4 +95,4 @@ long_tags_and_lengths_are_counted :: () {
     expect_equal(counted, 5);
     expect_equal(decoded.far.allocated, 5);
     expect_equal(decoded.far[4].name.count, 300);
-} @test
+} @Test

@@ -33,7 +33,7 @@ unpack_whole_accessors :: () {
 
     expect_equal(bad.kind, Gltf_Error_Kind.INVALID);
     gltf_error_free(*bad);
-} @test
+} @Test
 
 unpack_applies_sparse_replacement :: () {
     asset, error := gltf_load(SPARSE);
@@ -47,7 +47,7 @@ unpack_applies_sparse_replacement :: () {
     defer free(values.data);
     require_equal(values.count, 3);
     expect(values[0] == 0 && values[1] == 2.0078125 && values[2] == 0);
-} @test
+} @Test
 
 unpack_vectors_and_matrices :: () {
     asset, error := gltf_load("{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":40,\"uri\":\"data:application/octet-stream;base64,AACAPwAAAEAAAEBAAACAQAAAoEAAAMBAAADgQAAAAEEAABBBAAAgQQ==\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":40}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":0,\"componentType\":5126,\"count\":5,\"type\":\"VEC2\"},{\"bufferView\":0,\"componentType\":5126,\"count\":10,\"type\":\"SCALAR\"}]}");
@@ -89,7 +89,7 @@ unpack_vectors_and_matrices :: () {
 
     expect_equal(not_a_matrix.kind, Gltf_Error_Kind.INVALID);
     gltf_error_free(*not_a_matrix);
-} @test
+} @Test
 
 // A MAT2 of bytes has two padding bytes after each column; they are not part of the matrix.
 unpack_matrices_remove_column_padding :: () {
@@ -104,4 +104,4 @@ unpack_matrices_remove_column_padding :: () {
     defer free(matrices.data);
     require_equal(matrices.count, 1);
     expect(matrices[0].cols[0] == Vec2.{ 1, 2 } && matrices[0].cols[1] == Vec2.{ 4, 5 });
-} @test
+} @Test

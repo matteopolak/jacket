@@ -1,10 +1,10 @@
-// Tests with cases: `@cases(LIST)` runs a test once per entry of a list, each entry a subtest
+// Tests with cases: `@Cases(LIST)` runs a test once per entry of a list, each entry a subtest
 // named from its values.
 
 // Runs `body` once per entry of `cases`, each as the subtest `test/<values>`; returns whether
 // every case passed. An entry is the argument of `body`, or, when `body` takes several, a struct
 // whose members are its arguments in order. `body` may take a leading `*Test`. This is what a
-// `@test` procedure with a `@cases(LIST)` note runs; call it by hand to build the list at run
+// `@Test` procedure with a `@Cases(LIST)` note runs; call it by hand to build the list at run
 // time or to run a helper per case:
 //
 // ```jai
@@ -52,7 +52,7 @@ run_cases :: (t: *Test, cases: [] $T, $body: $B) -> bool {
     return passed;
 }
 
-// Every member of the enum `T`, in declaration order, as a list for `@cases`:
+// Every member of the enum `T`, in declaration order, as a list for `@Cases`:
 //
 // ```jai
 // Color :: enum {
@@ -67,7 +67,7 @@ run_cases :: (t: *Test, cases: [] $T, $body: $B) -> bool {
 // assert(values[0] == .RED && values[2] == .BLUE);
 // ```
 //
-// Pass it to a test as `@cases(all_values(Color))`. The array is in temporary storage, so it lasts for the test that asked for it.
+// Pass it to a test as `@Cases(all_values(Color))`. The array is in temporary storage, so it lasts for the test that asked for it.
 //
 // - $T: the enum type.
 all_values :: ($T: Type) -> [] T #modify {
@@ -141,7 +141,7 @@ label_source :: (T: Type, B: Type) -> string {
     if values == 1 return "return label_of(c.*);";
 
     members := argument_members(T, values);
-    if !members.count return "#assert false \"@cases: a test with several arguments takes entries that are structs with one member per argument\";";
+    if !members.count return "#assert false \"@Cases: a test with several arguments takes entries that are structs with one member per argument\";";
 
     builder: String_Builder;
     builder.allocator = temp;
@@ -170,12 +170,12 @@ call_source :: (T: Type, B: Type) -> string {
     if leading append(*builder, "t");
 
     if values == 0 {
-        return "#assert false \"@cases: the test takes no argument to pass an entry to\";";
+        return "#assert false \"@Cases: the test takes no argument to pass an entry to\";";
     } else if values == 1 {
         append(*builder, ifx leading then ", c.*" else "c.*");
     } else {
         members := argument_members(T, values);
-        if !members.count return "#assert false \"@cases: a test with several arguments takes entries that are structs with one member per argument\";";
+        if !members.count return "#assert false \"@Cases: a test with several arguments takes entries that are structs with one member per argument\";";
 
         for members {
             if it_index > 0 || leading append(*builder, ", ");

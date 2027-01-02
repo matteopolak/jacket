@@ -12,10 +12,10 @@ ascii_predicates_classify_every_byte :: () {
         expect(is_digit(byte) == digit, tprint("is_digit(%)", index));
         expect(is_alnum(byte) == identifier, tprint("is_alnum(%)", index));
     }
-} @test
+} @Test
 
 underscore_is_alphanumeric_but_not_alphabetic :: () {
     expect(!is_alpha(95) && is_alnum(95));
     expect(is_alpha(65) && is_alnum(65));
     expect(!is_alpha(48) && is_alnum(48));
-} @test
+} @Test

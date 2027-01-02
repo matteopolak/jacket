@@ -11,7 +11,7 @@ default_allocator_stack :: (b: *Bench) {
         for < 99..0 free(blocks[it]);
         black_box(blocks[0]);
     }
-} @bench
+} @Bench
 
 stack_allocator_stack :: (b: *Bench) {
     stack: Stack_Allocator;
@@ -25,7 +25,7 @@ stack_allocator_stack :: (b: *Bench) {
         for < 99..0 free(*stack, blocks[it]);
         black_box(blocks[0]);
     }
-} @bench
+} @Bench
 
 #scope_file
 

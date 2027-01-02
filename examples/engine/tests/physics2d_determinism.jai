@@ -64,7 +64,7 @@ physics2d_two_runs_give_identical_hashes :: (t: *Test) {
     }
 
     expect(p2d_run(10) != p2d_run(11), "the hash changes as the world moves");
-} @test
+} @Test
 
 physics2d_save_and_load_roll_back_exactly :: (t: *Test) {
     w := P2D.create_world();
@@ -117,7 +117,7 @@ physics2d_save_and_load_roll_back_exactly :: (t: *Test) {
     P2D.load_state(w, *saved);
     expect_equal(P2D.body_count(w), count);
     expect(!P2D.is_valid(w, extra) || P2D.body_count(w) == count);
-} @test
+} @Test
 
 physics2d_load_state_rebuilds_the_broadphase :: (t: *Test) {
     w := P2D.create_world();
@@ -151,7 +151,7 @@ physics2d_load_state_rebuilds_the_broadphase :: (t: *Test) {
     hit := P2D.raycast(w, .{ 0, 20 }, .{ 0, -40 });
 
     expect(hit.hit);
-} @test
+} @Test
 
 // The hash of `p2d_build` after 120 steps. If a change to the simulation is intended, run the
 // test, read the new value from the failure and update this constant. `jacket test physics2d --
@@ -163,4 +163,4 @@ physics2d_golden_hash :: (t: *Test) {
     h := p2d_run(120);
     log(t, "hash after 120 steps: %", h);
     expect_equal(h, cast(u64) P2D_GOLDEN_HASH);
-} @test
+} @Test

@@ -59,5 +59,5 @@
         }
 
         for i: 1..800 assert(seen[i]);
-    } @test
+    } @Test
 }

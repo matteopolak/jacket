@@ -79,7 +79,7 @@
         expect_equal(second.root.rect.w, 320.0);
         expect_equal(ui.root.rect.w, 400.0);
         expect_equal(ui.stats.nodes_arranged, before);
-    } @test
+    } @Test
 
     signals_reach_every_window :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -112,7 +112,7 @@
         frame_all(*ui);
         expect(find(*ui, .{ text = "Count 7" }) != null);
         expect(find(second, .{ text = "Tool sees 7" }) != null);
-    } @test
+    } @Test
 
     conditional_content_builds_in_the_window_it_belongs_to :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -151,7 +151,7 @@
 
         expect(find_label(second, "details") != null);
         expect(find_label(*ui, "details") == null);
-    } @test
+    } @Test
 
     input_goes_to_the_window_it_came_from :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -199,7 +199,7 @@
 
         expect_equal(shared.clicks_tool, 1);
         expect_equal(shared.clicks_main, 0);
-    } @test
+    } @Test
 
     closing_the_os_frame_asks_the_app :: () {
         ui := headless();
@@ -239,7 +239,7 @@
         quit.window = cast(Window_Type) 0;
         route_event(*ui, quit);
         expect(ui.quit);
-    } @test
+    } @Test
 
     the_first_window_asks_before_the_app_ends :: () {
         ui := headless();
@@ -267,7 +267,7 @@
         route_event(*ui, quit);
         expect_equal(asked, 2);
         expect(ui.quit);
-    } @test
+    } @Test
 
     // Ours: a menu left open would cover the question the handler asks.
     closing_a_window_closes_its_open_menu_first :: () {
@@ -298,7 +298,7 @@
         frame_all(*ui);
         expect(!is_open(menu));
         expect(!ui.quit);
-    } @test
+    } @Test
 
     closing_a_window_frees_its_widgets :: () {
         ui := headless();
@@ -335,7 +335,7 @@
         again := open_window(*ui, .{});
 
         expect(again != tool);
-    } @test
+    } @Test
 
     a_click_can_close_its_own_window :: () {
         ui := headless();
@@ -362,7 +362,7 @@
         frame_all(*ui);
 
         expect_equal(window_count(*ui), 1);
-    } @test
+    } @Test
 
     each_window_keeps_its_own_scale :: () {
         ui := headless(.{ width = 200, height = 100, scale = 1 });
@@ -399,7 +399,7 @@
         expect(frame_all(*ui));
         expect(second.stats.nodes_painted > second_before);
         expect_equal(ui.stats.nodes_painted, before);
-    } @test
+    } @Test
 
     screen_positions_find_the_window_under_a_point :: () {
         ui := headless(.{ width = 400, height = 300 });
@@ -423,7 +423,7 @@
 
         expect_equal(window_at(*ui, 550, 100), top);
         expect_equal(window_at(*ui, 510, 100), id);
-    } @test
+    } @Test
 
     freeing_the_ui_frees_every_window :: () {
         ui := headless();
@@ -438,7 +438,7 @@
         free(*ui);
 
         expect_equal(ui.windows.count, 0);
-    } @test
+    } @Test
 
     changing_the_theme_repaints_every_window :: () {
         ui := headless(.{ width = 300, height = 200 });
@@ -468,7 +468,7 @@
         expect(draws_color(*ui, recolored));
         expect(draws_color(second, recolored));
         expect_equal(second.theme_value.surface_raised, recolored);
-    } @test
+    } @Test
 
     draws_color :: (ui: *UI_State, color: Color) -> bool {
         for ui.draw.cmds if (it.kind == .RECT || it.kind == .GRADIENT) && it.color == color return true;
@@ -501,7 +501,7 @@
 
         focus(*ui, fake, .GAINED_FOCUS);
         expect(app_focused(*ui));
-    } @test
+    } @Test
 
     screen_positions_allow_for_the_zoom :: () {
         ui := headless(.{ width = 800, height = 600 });
@@ -519,7 +519,7 @@
 
         expect_equal(point.x, 920.0);
         expect_equal(point.y, 20.0);
-    } @test
+    } @Test
 
     closing_a_window_frees_the_popups_open_in_it :: () {
         freed := 0;
@@ -552,5 +552,5 @@
         close(*ui, side);
         frame_all(*ui);
         free(*ui);
-    } @test
+    } @Test
 }

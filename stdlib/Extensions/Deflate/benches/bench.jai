@@ -210,7 +210,7 @@ deflate_benches :: () -> string {
         size := ifx input == "repetitive" then 16000000 else 6000000;
 
         for operation: string.["inflate", "inflate_into", "stb_decode", "stb_compress", "crc32", "adler32", "deflate_1", "deflate_6", "deflate_9"] {
-            print(*out, "%_% :: (b: *Bench) { random_seed(7); input := make_%(%); defer free(input.data); %_case(b, input); } @bench\n", input, operation, input, size, operation);
+            print(*out, "%_% :: (b: *Bench) { random_seed(7); input := make_%(%); defer free(input.data); %_case(b, input); } @Bench\n", input, operation, input, size, operation);
         }
     }
 

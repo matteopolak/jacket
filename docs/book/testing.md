@@ -4,7 +4,7 @@ The calculator's module already has three `#assert` lines that run it during com
 
 ## A first test
 
-A test is a procedure with a `@test` note after its body. Test files go in a `tests` folder next to the code, and import the library the way any user of it would:
+A test is a procedure with a `@Test` note after its body. Test files go in a `tests` folder next to the code, and import the library the way any user of it would:
 
 ```jai fragment program=../examples/calc-library/calc/tests/evaluate.jai
 #import "Basic";
@@ -16,7 +16,7 @@ multiplies_before_adding :: () {
     value, error := calculate("2 + 3 * 4", .[], .[]);
     expect_equal(value, 14.0);
     expect_equal(error, "");
-} @test
+} @Test
 ```
 
 There's no list of tests to maintain and no `main`. The runner finds the notes, builds all the test files into one program and runs each test in a process of its own, so a crash takes down one result and not the rest:
@@ -44,7 +44,7 @@ says_what_it_expected :: (t: *Test) {
     _, error := calculate("2 * (3 +", .[], .[]);
     log(t, "%", error);
     assert_that(error, ends_with("expected a number"));
-} @test
+} @Test
 ```
 
 ## Failures and leaks
@@ -55,7 +55,7 @@ Those tests begin with `push_allocator(temp)` for a reason. Each test runs with 
 forgets_to_free :: () {
     value := calculate("1 + 2", .[], .[]);
     expect_equal(value, 3.0);
-} @test
+} @Test
 ```
 
 ```console cwd=../examples/testing/broken fails
@@ -87,7 +87,7 @@ The arithmetic in the second test is right. It fails because the tokens and node
 
 ## Many inputs
 
-A table of inputs and answers doesn't need a test per row. `@cases` runs one procedure once per entry, spreading a struct's members over the parameters:
+A table of inputs and answers doesn't need a test per row. `@Cases` runs one procedure once per entry, spreading a struct's members over the parameters:
 
 ```jai fragment program=../examples/calc-library/calc/tests/evaluate.jai
 LINES :: Line.[
@@ -99,21 +99,21 @@ LINES :: Line.[
 evaluates :: (source: string, value: float64) {
     push_allocator(temp);
     expect_equal(calculate(source, .[], .[]), value);
-} @test @cases(LINES)
+} @Test @Cases(LINES)
 ```
 
-With `@property` the runner makes up the arguments, a hundred sets by default. You write down something that ought to hold for any input, and a failing one is shrunk to the smallest it can find:
+With `@Property` the runner makes up the arguments, a hundred sets by default. You write down something that ought to hold for any input, and a failing one is shrunk to the smallest it can find:
 
 ```jai fragment program=../examples/calc-library/calc/tests/evaluate.jai
 adding_agrees_with_jai :: (a: u16, b: u16) {
     push_allocator(temp);
     expect_equal(calculate(tprint("% + %", a, b), .[], .[]), cast(float64) a + cast(float64) b);
-} @test @property
+} @Test @Property
 ```
 
 ## Options
 
-Other notes after a test change how it runs: `@timeout(5)`, `@only(.LINUX,.MACOS)`, `@should_fail`, `@xfail` for a bug you know about, and `@allow_leaks` when a leak is intended. The [reference](../tools/jacket-test.md#writing-tests) has the full list.
+Other notes after a test change how it runs: `@Timeout(5)`, `@Only(.LINUX,.MACOS)`, `@ShouldFail`, `@Xfail` for a bug you know about, and `@AllowLeaks` when a leak is intended. The [reference](../tools/jacket-test.md#writing-tests) has the full list.
 
 ## Running tests
 
@@ -163,7 +163,7 @@ points_at_the_mistake :: (t: *Test) {
     push_allocator(temp);
     _, error := calculate("depth + 1", .[], .[]);
     expect_snapshot(t, error);
-} @test
+} @Test
 ```
 
 On the first run there's nothing to compare with, so the test fails and leaves a `.snap.new` file. `jacket test --review` shows each difference, and `--accept` keeps them.

@@ -2,7 +2,7 @@
 
 checks :: (n: int) -> bool {
     return n * 37 > 8640;
-} @test
+} @Test
 
 plain :: (n: int) -> bool {
     return n * 41 > 8650;

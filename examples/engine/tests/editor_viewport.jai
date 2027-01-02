@@ -57,7 +57,7 @@ viewport_camera_orbits_pans_and_zooms :: (t: *Test) {
 
     expect(camera.distance < 10 && camera.distance > 0);
     expect(viewport_near(camera_pivot(camera), .{ 0, 0, 0 }, 0.001));
-} @test
+} @Test
 
 viewport_camera_glides_and_snaps :: (t: *Test) {
     camera := Fly_Camera.{ position = .{ 0, 0, 10 }, yaw = 0, pitch = 0, distance = 10 };
@@ -91,7 +91,7 @@ viewport_camera_glides_and_snaps :: (t: *Test) {
     closest := ray.origin + ray.direction * dot(p - ray.origin, ray.direction);
 
     expect(viewport_near(closest, p, 0.01));
-} @test
+} @Test
 
 viewport_gizmo_moves_along_axes_and_planes :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
@@ -161,7 +161,7 @@ viewport_gizmo_moves_along_axes_and_planes :: (t: *Test) {
     expect(viewport_near(get(world, box, Transform).position, .{}, 0.0001));
     expect_equal(ed.gizmo.active, Gizmo_Handle.NONE);
     _ = count;
-} @test
+} @Test
 
 viewport_gizmo_moves_a_selection_as_one :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
@@ -200,7 +200,7 @@ viewport_gizmo_moves_a_selection_as_one :: (t: *Test) {
     expect_equal(ed.undo.done.count, steps);
     expect(viewport_near(world_position(world, a), .{}, 0.001));
     expect(viewport_near(world_position(world, b), .{ 2, 1, 0 }, 0.001));
-} @test
+} @Test
 
 viewport_gizmo_rotates_and_scales :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
@@ -263,7 +263,7 @@ viewport_gizmo_rotates_and_scales :: (t: *Test) {
     scale := get(world, box, Transform).scale;
 
     expect(abs(scale.y - 2) < 0.01 && abs(scale.x - 1) < 0.0001);
-} @test
+} @Test
 
 viewport_marquee_and_orientation_widget :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
@@ -316,7 +316,7 @@ viewport_marquee_and_orientation_widget :: (t: *Test) {
 
     viewport_input(ed, .{ kind = .DOWN, button = .LEFT, x = label.x, y = label.y });
     expect(ed.camera.orthographic);
-} @test
+} @Test
 
 // Frames queued on a GPU slower than the editor's timer would make input wait for all of them, and each holds
 // its staging memory until the GPU gets to it.
@@ -359,4 +359,4 @@ viewport_draws_no_more_frames_than_may_be_in_flight :: (t: *Test) {
     wait_idle(*device);
     webgpu_frames_update(*ed.viewport_frames, gpu.instance);
     expect_equal(ed.viewport_frames.in_flight, 0);
-} @test @needs(.GPU)
+} @Test @Needs(.GPU)

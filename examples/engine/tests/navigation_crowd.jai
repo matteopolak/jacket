@@ -82,7 +82,7 @@ navigation_agent_walks_to_its_target_and_stops :: (t: *Test) {
 
     expect(approx_equal(a.position, before, 0.001));
     expect(a.status == .ARRIVED);
-} @test
+} @Test
 
 navigation_agent_slows_down_near_the_goal :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -112,7 +112,7 @@ navigation_agent_slows_down_near_the_goal :: (t: *Test) {
 
     expect(slowest_near < 2.4, tprint("speed %", slowest_near));
     expect(a.status == .ARRIVED);
-} @test
+} @Test
 
 navigation_agents_walk_around_walls_and_up_ramps :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -148,7 +148,7 @@ navigation_agents_walk_around_walls_and_up_ramps :: (t: *Test) {
     expect(furthest_z > 16.2, "went around the end of the wall");
     expect_near(a.position.y, 2, 0.12);
     expect(nav_test_flat(a.position, .{ 33, 2, 5 }) < 0.2);
-} @test
+} @Test
 
 navigation_moving_the_target_makes_a_new_path :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -196,7 +196,7 @@ navigation_moving_the_target_makes_a_new_path :: (t: *Test) {
     expect(!set_target(crowd, agent, .{ 100, 0, 100 }));
     clear_target(crowd, agent);
     expect(a.status == .IDLE);
-} @test
+} @Test
 
 navigation_agents_crossing_do_not_overlap :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -238,7 +238,7 @@ navigation_agents_crossing_do_not_overlap :: (t: *Test) {
         ag := get_agent(crowd, id);
         expect(ag.status == .ARRIVED, tprint("agent % is %", id.index, ag.status));
     }
-} @test
+} @Test
 
 navigation_a_ring_of_agents_swaps_places :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -275,7 +275,7 @@ navigation_a_ring_of_agents_swaps_places :: (t: *Test) {
 
     expect(arrived >= count - 1, tprint("% of % arrived", arrived, count));
     expect(nav_test_on_mesh(crowd));
-} @test
+} @Test
 
 navigation_agents_avoid_obstacles :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -330,7 +330,7 @@ navigation_agents_avoid_obstacles :: (t: *Test) {
     remove_obstacle(crowd, pillar);
     expect(get_obstacle(crowd, pillar) == null);
     expect(get_obstacle(crowd, crate) != null);
-} @test
+} @Test
 
 navigation_agents_cross_off_mesh_links :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -371,7 +371,7 @@ navigation_agents_cross_off_mesh_links :: (t: *Test) {
     expect(highest > 0.05, "the jump arcs");
     expect(nav_test_flat(a.position, .{ 20, 0, 5 }) < 0.2);
     expect(nav_test_on_mesh(crowd));
-} @test
+} @Test
 
 navigation_unreachable_targets_end_as_unreachable :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -399,7 +399,7 @@ navigation_unreachable_targets_end_as_unreachable :: (t: *Test) {
 
     expect(a.status == .UNREACHABLE);
     expect(a.position.x > 8.5, tprint("got as far as %", a.position.x));
-} @test
+} @Test
 
 navigation_a_new_mesh_makes_agents_find_their_way_again :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -433,7 +433,7 @@ navigation_a_new_mesh_makes_agents_find_their_way_again :: (t: *Test) {
 
     expect(a.status == .ARRIVED);
     expect(nav_test_flat(a.position, .{ 37, 0, 10 }) < 0.2);
-} @test
+} @Test
 
 navigation_path_requests_are_shared_out :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -466,7 +466,7 @@ navigation_path_requests_are_shared_out :: (t: *Test) {
     for *a: crowd.agents if a.status == .MOVING moving += 1;
 
     expect_equal(moving, 40);
-} @test
+} @Test
 
 navigation_agent_handles_go_stale_safely :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -498,7 +498,7 @@ navigation_agent_handles_go_stale_safely :: (t: *Test) {
     expect(add_agent(crowd, .{ 100, 0, 100 }, .{}).index < 0);
     expect(teleport_agent(crowd, second, .{ 30, 0, 30 }));
     expect(approx_equal(get_agent(crowd, second).position, .{ 30, 0, 30 }, 0.001));
-} @test
+} @Test
 
 navigation_crowd_updates_allocate_nothing_after_warming_up :: (t: *Test) {
     scene: Nav_Test_Scene;
@@ -538,7 +538,7 @@ navigation_crowd_updates_allocate_nothing_after_warming_up :: (t: *Test) {
 
     expect(points == crowd.points.data && items == crowd.grid_items.data && nodes == crowd.query.nodes.data);
     for *a, i: crowd.agents expect(corridors[i] == a.corridor.data);
-} @test
+} @Test
 
 nav_test_run_crowd :: (seed: u64, steps: s64) -> u64 {
     scene: Nav_Test_Scene;
@@ -599,4 +599,4 @@ navigation_crowd_is_deterministic_over_600_steps :: (t: *Test) {
 
     expect_equal(a, b);
     expect(a != c, "another seed makes another crowd");
-} @test
+} @Test

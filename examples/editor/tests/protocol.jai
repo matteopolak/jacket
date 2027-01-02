@@ -16,7 +16,7 @@ positions_use_utf16_and_utf8_boundaries :: (t: *Test) {
     expect(Lsp.position(text, 13).line == 1);
     expect(Lsp.position(text, 13).character == 1);
     expect(Lsp.byte_offset(text, .{ line = 50, character = 0 }) == text.count);
-} @test
+} @Test
 
 framing_waits_for_every_byte_and_preserves_the_next_message :: (t: *Test) {
     client: Lsp.Client;
@@ -44,7 +44,7 @@ framing_waits_for_every_byte_and_preserves_the_next_message :: (t: *Test) {
     defer free(second);
     expect(first == body && second == body);
     expect(client.input.count == 0 && !client.failed);
-} @test
+} @Test
 
 bad_frame_lengths_fail_closed :: (t: *Test) {
     packets := string.["Content-Length: -1\r\n\r\n", "Content-Length: 999999999\r\n\r\n", "Content-Length: 1\r\nContent-Length: 1\r\n\r\nx", "Other: x\r\n\r\nx"];
@@ -58,7 +58,7 @@ bad_frame_lengths_fail_closed :: (t: *Test) {
         expect(client.failed);
         Lsp.stop(*client);
     }
-} @test
+} @Test
 
 request_ids_are_consumed_once_and_out_of_order :: (t: *Test) {
     client: Lsp.Client;
@@ -76,7 +76,7 @@ request_ids_are_consumed_once_and_out_of_order :: (t: *Test) {
     expect(client.pending.count == 0);
     _, found = Lsp.finish(*client, 3);
     expect(!found);
-} @test
+} @Test
 
 file_uris_round_trip_unicode_spaces_and_percent :: (t: *Test) {
     path := "/tmp/a b/é😀%#.jai";
@@ -85,7 +85,7 @@ file_uris_round_trip_unicode_spaces_and_percent :: (t: *Test) {
     expect(contains(uri, "%20") && contains(uri, "%25") && contains(uri, "%23"));
     expect(Lsp.path_from_uri(uri) == path);
     expect(Lsp.path_from_uri("https://example/a") == "");
-} @test
+} @Test
 
 incremental_edits_round_trip_unicode_and_line_endings :: (t: *Test) {
     samples := string.["", "aé😀z\r\n日x\n", "aê😁z\r\n日x\n", "x\r\ny", "x\ry", "x\ny", "😀", "é", "終\n", "abc", "a\r\n", "a\r"];
@@ -103,7 +103,7 @@ incremental_edits_round_trip_unicode_and_line_endings :: (t: *Test) {
         expect(after == replacement);
         free_json(*change);
     }
-} @test
+} @Test
 
 positions_handle_lone_cr_and_the_middle_of_crlf :: (t: *Test) {
     expect(Lsp.position("a\r\nb", 2).line == 0);
@@ -111,7 +111,7 @@ positions_handle_lone_cr_and_the_middle_of_crlf :: (t: *Test) {
     expect(Lsp.position("a\r\nb", 3).line == 1);
     expect(Lsp.position("a\rb", 2).line == 1);
     expect(Lsp.byte_offset("a\rb", .{ line = 1, character = 1 }) == 3);
-} @test
+} @Test
 
 header_names_are_case_insensitive :: (t: *Test) {
     client: Lsp.Client;
@@ -123,4 +123,4 @@ header_names_are_case_insensitive :: (t: *Test) {
 
     defer free(body);
     expect(body == "{}" && !client.failed);
-} @test
+} @Test

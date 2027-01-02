@@ -23,4 +23,4 @@ box_textured :: (b: *Bench) {
         gltf_free(*asset);
         gltf_error_free(*error);
     }
-} @bench
+} @Bench

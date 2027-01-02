@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use jaic::parser::ide_facts::Procedure;
+use jaic::test_notes::{note_key, test_or_bench};
 use serde_json::json;
 
 use crate::analysis::Span;
@@ -58,16 +59,19 @@ impl TestProcedure {
                 .chain(procedure.notes)
                 .map(|note| note.text.trim())
         };
-        let kind_of = |text: &str| match text {
-            "property" => Some(TestKind::Property),
-            "compile_time" => Some(TestKind::CompileTime),
-            _ if text.starts_with("property(") => Some(TestKind::Property),
-            _ if text.starts_with("cases(") => Some(TestKind::Cases),
-            _ => None,
+        let kind_of = |text: &str| {
+            let name = text.split('(').next().unwrap_or_default();
+
+            match note_key(name).as_str() {
+                "property" => Some(TestKind::Property),
+                "compiletime" => Some(TestKind::CompileTime),
+                "cases" if text.contains('(') => Some(TestKind::Cases),
+                _ => None,
+            }
         };
 
-        // The first of `@test` and `@bench` decides, as Discovery reads them.
-        if notes().find(|text| matches!(*text, "test" | "bench")) != Some("test") {
+        // The first of `@Test` and `@Bench` decides, as Discovery reads them.
+        if notes().find_map(test_or_bench) != Some(false) {
             return None;
         }
 

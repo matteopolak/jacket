@@ -163,7 +163,7 @@ random_in :: (state: *u64, low: s64, high: s64) -> s64 {
 
 tpcb_simple :: (b: *Bench) {
     run_tpcb(b, false);
-} @bench
+} @Bench
 tpcb_prepared :: (b: *Bench) {
     run_tpcb(b, true);
-} @bench
+} @Bench

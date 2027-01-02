@@ -43,4 +43,4 @@ shared_names_resolve_with_every_game_module_last :: () {
     expect(in_quad(x) == 0.25 && pack_unorm8(1.0) == 255, "Ease and Pack");
     expect(gltf.ior == 1.5 && grid.items.count == 0 && noise.seed == 0, "Gltf, Spatial and Noise");
     expect(to_linear(Srgb8.{ 0, 0, 0 }).r == 0 && size_of(Aabb2) == 16, "Color and Geometry");
-} @test
+} @Test

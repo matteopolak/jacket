@@ -18,7 +18,7 @@
 
         expect(abs(idle_wait_seconds(*ui, ui.now) - 0.02) < 0.000001);
         expect(abs(idle_wait_seconds(*ui, ui.now + 10) - 0.001) < 0.000001, "a timer that is due does not wait");
-    } @test
+    } @Test
 
     input_is_timed_by_the_first_windows_clock :: () {
         ui := headless(.{ width = 100, height = 100 });
@@ -37,6 +37,6 @@
         ui.now = 8;
         frame(*ui);
         expect_equal(ui.last_input_time, 5, "a frame without input leaves it");
-    } @test
+    } @Test
 
 }

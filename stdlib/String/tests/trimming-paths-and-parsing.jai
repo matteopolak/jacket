@@ -13,7 +13,7 @@ nocase_comparisons_order_by_folded_bytes_then_length :: () {
     expect(Str.begins_with_nocase("x", ""));
     expect(!Str.begins_with_nocase("he", "hel"));
     expect(!Str.begins_with_nocase("", "a"));
-} @test
+} @Test
 
 non_ascii_bytes_are_not_folded :: () {
     expect(!Str.equal_nocase("É", "é"));
@@ -22,7 +22,7 @@ non_ascii_bytes_are_not_folded :: () {
 
     defer free(lower);
     expect_equal(lower, "Àb");
-} @test
+} @Test
 
 copies_and_in_place_case_changes_leave_the_source_alone :: () {
     source := "MiXed 123";
@@ -48,14 +48,14 @@ copies_and_in_place_case_changes_leave_the_source_alone :: () {
     expect_equal(text, "ABC");
     Str.to_upper_in_place(text);
     expect_equal(text, "ABC");
-} @test
+} @Test
 
 is_any_looks_for_a_byte_in_a_set :: () {
     expect(Str.is_any(#char "a", "xyza"));
     expect(!Str.is_any(#char "a", ""));
     expect(Str.is_any(0, "a\0b"));
     expect(!Str.is_any(200, "abc"));
-} @test
+} @Test
 
 trim_removes_only_the_given_bytes_at_the_edges :: () {
     expect_equal(Str.trim(""), "");
@@ -71,7 +71,7 @@ trim_removes_only_the_given_bytes_at_the_edges :: () {
     trimmed := Str.trim(text);
 
     expect(trimmed.data == text.data + 2);
-} @test
+} @Test
 
 eating_spaces_and_stopping_at_bytes :: () {
     expect_equal(Str.eat_trailing_spaces(""), "");
@@ -83,7 +83,7 @@ eating_spaces_and_stopping_at_bytes :: () {
     expect_equal(Str.stop_at_any("abc", "xyz"), "abc");
     expect_equal(Str.stop_at_any("", "xyz"), "");
     expect_equal(Str.stop_at_any("=a", "="), "");
-} @test
+} @Test
 
 contains_any_reports_the_text_after_the_first_hit :: () {
     found, rest := Str.contains_any_character("abc", "");
@@ -107,7 +107,7 @@ contains_any_reports_the_text_after_the_first_hit :: () {
     expect_equal(rest, "d");
     found, rest = Str.contains_any_string("ab", "abc");
     expect(!found);
-} @test
+} @Test
 
 splitting_at_the_first_or_last_of_several_bytes :: () {
     found, left, right := Str.split_from_left_by_any("abc", ",;");
@@ -130,7 +130,7 @@ splitting_at_the_first_or_last_of_several_bytes :: () {
     found, left, right = Str.split_from_right_by_any("", ",;");
     expect(!found);
     expect_equal(left, "");
-} @test
+} @Test
 
 replacing_bytes_in_place :: () {
     text := copy_string("a/b\\c/");
@@ -154,7 +154,7 @@ replacing_bytes_in_place :: () {
     separator := Str.PATH_SEPARATOR;
 
     expect(path[1] == separator && path[3] == separator);
-} @test
+} @Test
 
 path_pieces_of_unusual_names :: () {
     expect_equal(Str.path_filename(""), "");
@@ -184,7 +184,7 @@ path_pieces_of_unusual_names :: () {
     expect_equal(Str.basename("dir/a.b.c"), "a.b");
     expect_equal(Str.basename("dir/"), "");
     expect_equal(Str.basename("noext"), "noext");
-} @test
+} @Test
 
 decomposing_a_path_gives_every_part :: () {
     dir, base, ext, file := Str.path_decomp("a/b/c.tar.gz");
@@ -211,7 +211,7 @@ decomposing_a_path_gives_every_part :: () {
 
     dir, base, ext, file = Str.path_decomp("");
     expect_equal(file.count, 0);
-} @test
+} @Test
 
 token_matching_consumes_the_token_either_way :: () {
     line := "  other rest";
@@ -230,7 +230,7 @@ token_matching_consumes_the_token_either_way :: () {
     value, ok = Str.match_token_nocase(*line, "");
     expect(!ok);
     expect_equal(line, "   ");
-} @test
+} @Test
 
 parse_bool_accepts_either_case_and_rejects_the_rest :: () {
     line := "  FALSE ,";
@@ -251,7 +251,7 @@ parse_bool_accepts_either_case_and_rejects_the_rest :: () {
     line = "truee";
     value, ok = Str.parse_bool(*line);
     expect(!ok);
-} @test
+} @Test
 
 parse_float_needs_the_whole_token :: () {
     line := "-1.5e2 x";
@@ -276,7 +276,7 @@ parse_float_needs_the_whole_token :: () {
     line = ".5";
     value, ok = Str.parse_float(*line);
     expect(ok && value == 0.5);
-} @test
+} @Test
 
 #scope_file
 

@@ -44,7 +44,7 @@ physics_character_lands_on_the_ground :: (t: *Test) {
 
     expect(hero.on_ground);
     expect(approx_equal(hero.position, before, 0.002));
-} @test
+} @Test
 
 physics_character_walks_up_a_small_step :: (t: *Test) {
     world := create_world();
@@ -66,7 +66,7 @@ physics_character_walks_up_a_small_step :: (t: *Test) {
     expect(hero.position.x > 3.5, tprint("only got to x = %", hero.position.x));
     expect_near(hero.position.y - start_y, 0.2, 0.03);
     expect(hero.on_ground);
-} @test
+} @Test
 
 physics_character_is_stopped_by_a_tall_wall_and_a_steep_slope :: (t: *Test) {
     world := create_world();
@@ -110,7 +110,7 @@ physics_character_is_stopped_by_a_tall_wall_and_a_steep_slope :: (t: *Test) {
 
     expect(hero3.position.y > 1.3, tprint("did not climb the gentle slope: y = %", hero3.position.y));
     expect(hero3.on_ground);
-} @test
+} @Test
 
 physics_character_rides_a_kinematic_platform_and_pushes_boxes :: (t: *Test) {
     world := create_world();
@@ -148,4 +148,4 @@ physics_character_rides_a_kinematic_platform_and_pushes_boxes :: (t: *Test) {
     }
 
     expect(get_position(world, crate).x > -3.5, tprint("crate at x = %", get_position(world, crate).x));
-} @test
+} @Test

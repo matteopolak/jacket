@@ -11,13 +11,13 @@ resolving_paths_folds_dots :: () {
     expect_equal(resolve_relative("guide/", "../img/a.png"), "img/a.png");
     expect_equal(resolve_relative("guide/", "./a/./b.md"), "guide/a/b.md");
     expect_equal(resolve_relative("guide/", "../../escape.png"), "");
-} @test
+} @Test
 
 the_way_back_has_one_step_per_folder :: () {
     expect_equal(root_prefix("index.html"), "");
     expect_equal(root_prefix("guide/intro.html"), "../");
     expect_equal(root_prefix("a/b/c.html"), "../../");
-} @test
+} @Test
 
 external_links_are_recognised :: () {
     expect(is_external("https://example.com"));
@@ -26,7 +26,7 @@ external_links_are_recognised :: () {
     expect(is_external("/absolute"));
     expect(!is_external("page.md"));
     expect(!is_external("../page.md#part"));
-} @test
+} @Test
 
 fragments_are_split_off :: () {
     path, fragment := split_fragment("page.md#part");
@@ -38,28 +38,28 @@ fragments_are_split_off :: () {
 
     expect_equal(path, "page.md");
     expect_equal(fragment, "");
-} @test
+} @Test
 
 names_that_start_with_a_dot_or_underscore_are_private :: () {
     expect(is_private("_template.html"));
     expect(is_private(".git/config"));
     expect(is_private("drafts/_notes.md"));
     expect(!is_private("guide/intro.md"));
-} @test
+} @Test
 
 a_hashed_name_keeps_the_folder_and_extension :: () {
     // The first six digits of md5("abc").
     expect_equal(hashed_name("style.css", "abc"), "style.900150.css");
     expect_equal(hashed_name("css/site.min.css", "abc"), "css/site.min.900150.css");
     expect_equal(hashed_name("LICENSE", "abc"), "LICENSE.900150");
-} @test
+} @Test
 
 a_hashed_name_follows_the_content :: () {
     expect_equal(hashed_name("a.css", "same"), hashed_name("a.css", "same"));
     expect(hashed_name("a.css", "one") != hashed_name("a.css", "two"));
     // The name does not matter to the digest, only the bytes.
     expect_equal(slice(hashed_name("x.css", "same"), 2, 7), slice(hashed_name("y.css", "same"), 2, 7));
-} @test
+} @Test
 
 mime_types_follow_the_extension :: () {
     expect_equal(mime_type("a/b.css"), "text/css");
@@ -68,7 +68,7 @@ mime_types_follow_the_extension :: () {
     expect_equal(mime_type("icon.svg"), "image/svg+xml");
     expect_equal(mime_type("data.bin"), "application/octet-stream");
     expect_equal(mime_type("README"), "application/octet-stream");
-} @test
+} @Test
 
 small_images_can_be_inlined :: () {
     assets: Assets;
@@ -86,7 +86,7 @@ small_images_can_be_inlined :: () {
     expect(!is_inlinable(sheet, 100));
     expect_equal(data_uri(image), "data:image/png;base64,aGVsbG8=");
     expect_equal(find_asset(*assets, "missing.png"), null);
-} @test
+} @Test
 
 front_matter_sets_the_title_and_draft_flag :: () {
     matter := split_front_matter("---\ntitle: A: Tale\ndraft: true\nother: x\n---\n# Body\n\nText");
@@ -94,7 +94,7 @@ front_matter_sets_the_title_and_draft_flag :: () {
     expect_equal(matter.title, "A: Tale");
     expect(matter.draft);
     expect_equal(matter.body, "# Body\n\nText");
-} @test
+} @Test
 
 a_page_without_front_matter_is_all_body :: () {
     matter := split_front_matter("# Just a page\n");
@@ -102,7 +102,7 @@ a_page_without_front_matter_is_all_body :: () {
     expect_equal(matter.title, "");
     expect(!matter.draft);
     expect_equal(matter.body, "# Just a page\n");
-} @test
+} @Test
 
 empty_and_last_front_matter_blocks_work :: () {
     matter := split_front_matter("---\n---\nbody");
@@ -114,20 +114,20 @@ empty_and_last_front_matter_blocks_work :: () {
 
     expect_equal(matter.body, "");
     expect_equal(matter.title, "Only");
-} @test
+} @Test
 
 an_unclosed_front_matter_block_is_a_rule :: () {
     matter := split_front_matter("---\nnot closed\n");
 
     expect_equal(matter.body, "---\nnot closed\n");
-} @test
+} @Test
 
 pages_get_html_names_and_folders :: () {
     expect_equal(page_output("guide/intro.md"), "guide/intro.html");
     expect_equal(page_folder("guide/intro.md"), "guide/");
     expect_equal(page_folder("index.md"), "");
     expect_equal(title_from_name("guide/intro.md"), "intro");
-} @test
+} @Test
 
 the_index_comes_first_in_the_nav :: () {
     index := Page.{ source = "index.md", output = "index.html", title = "Home" };
@@ -142,7 +142,7 @@ the_index_comes_first_in_the_nav :: () {
     nav := render_nav(pages, *deep);
 
     expect_equal(nav, "<ul>\n<li><a href=\"../index.html\">Home</a></li>\n<li><a href=\"../about.html\">About &lt;us&gt;</a></li>\n<li><a href=\"../z/deep.html\" aria-current=\"page\">Deep</a></li>\n</ul>");
-} @test
+} @Test
 
 parse_and_expand :: (source: string, values: Page_Values, assets: *Assets, warnings: *[..] string) -> string {
     template, error := parse_template(source);
@@ -170,7 +170,7 @@ a_template_fills_in_its_placeholders :: () {
 
     expect(begins_with(html, "<t>Fish &amp; Chips</t><ul></ul><p>body</p>|../|a/b.html|../site.900150.css|data:image/png;base64,aGVsbG8=|../big."));
     expect_equal(warnings.count, 0);
-} @test
+} @Test
 
 a_missing_asset_is_a_warning_not_a_failure :: () {
     assets: Assets;
@@ -187,7 +187,7 @@ a_missing_asset_is_a_warning_not_a_failure :: () {
     expect_equal(html, "[]");
     expect_equal(warnings.count, 1);
     expect(contains(warnings[0], "nope.css"));
-} @test
+} @Test
 
 template_mistakes_name_the_line :: () {
     _, error := parse_template("fine\nfine\n{{ title");
@@ -206,7 +206,7 @@ template_mistakes_name_the_line :: () {
     _, error = parse_template("{{ title now }}");
     expect_equal(error, "line 1: `title` takes no argument");
     free(error);
-} @test
+} @Test
 
 the_built_in_template_parses :: () {
     template, error := parse_template(DEFAULT_TEMPLATE);
@@ -215,4 +215,4 @@ the_built_in_template_parses :: () {
 
     expect_equal(error, "");
     expect(template.parts.count > 0);
-} @test
+} @Test

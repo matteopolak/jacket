@@ -120,7 +120,7 @@ scripting_finds_scripts_in_the_project :: (t: *Test) {
     none := find_scripts(empty.dir.path);
 
     expect_equal(none.count, 0);
-} @test
+} @Test
 
 // --- The runtime ---
 
@@ -170,7 +170,7 @@ scripting_runs_start_and_update_while_playing :: (t: *Test) {
     tick(game, 1.0 / 60);
     expect_equal(get(world, a, Script_Counter).starts, 2);
     expect_equal(get(world, b, Script_Counter).starts, 2);
-} @test
+} @Test
 
 scripting_update_may_change_the_world :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
@@ -197,7 +197,7 @@ scripting_update_may_change_the_world :: (t: *Test) {
     }
 
     expect_equal(entity_count(world), 8);
-} @test
+} @Test
 
 scripting_runs_after_more_components_are_registered :: (t: *Test) {
     // The script is registered first; loading a scene registers the rest, growing the registry.
@@ -211,7 +211,7 @@ scripting_runs_after_more_components_are_registered :: (t: *Test) {
 
     tick(game, 1.0 / 60);
     expect_equal(get(*game.world, e, Script_Counter).updates, 1);
-} @test
+} @Test
 
 scripting_components_are_plain_components :: (t: *Test) {
     game := scripting_headless();
@@ -251,7 +251,7 @@ scripting_components_are_plain_components :: (t: *Test) {
     for category: items for category.submenu if it.label == pretty_name("Script_Data") found = it.enabled;
 
     expect(found);
-} @test
+} @Test
 
 scripting_components_round_trip_through_scene_files :: (t: *Test) {
     game := scripting_headless();
@@ -288,7 +288,7 @@ scripting_components_round_trip_through_scene_files :: (t: *Test) {
 
     defer free(again);
     expect_equal(again, text);
-} @test
+} @Test
 
 // --- New Script ---
 
@@ -335,7 +335,7 @@ scripting_new_script_names_and_template :: (t: *Test) {
     expect_equal(create_script(ed, "Spinner"), "");
     expect_equal(create_script(ed, "bad name"), "");
     expect_equal(create_script(ed, "Transform"), ""); // a component of that name exists
-} @test
+} @Test
 
 // --- Errors ---
 
@@ -363,7 +363,7 @@ END
     expect_equal(errors[0].message, "type mismatch: expected `float`, found `string`");
     expect_equal(errors[1].file, "/other/place.jai");
     expect_equal(script_error_text(errors[0]), "scripts/health.jai:12:9: type mismatch: expected `float`, found `string`");
-} @test
+} @Test
 
 // --- Building and reloading ---
 
@@ -512,7 +512,7 @@ scripting_reload_keeps_the_scene_selection_camera_and_history :: (t: *Test) {
     expect(contains(result.out, "camera yaw 1.25\n"));
     expect(contains(result.out, "undo 1\n"));
     expect(contains(result.out, "scene assets/main.scene.json\n"));
-} @test
+} @Test
 
 // An editor started by hand has neither `JAIC` nor `JAIC_STDLIB`: the script build runs the compiler that built the editor,
 // with the standard library that compiler used, given to it alone.
@@ -558,7 +558,7 @@ scripting_build_needs_no_compiler_environment :: (t: *Test) {
 
     // The variable went to the compiler only.
     expect_equal(Scripting_Sys.environment_variable("JAIC_STDLIB"), before);
-} @test
+} @Test
 
 scripting_reports_compile_errors_with_file_and_line :: (t: *Test) {
     project := make_script_project("scripts/broken.jai", #string END
@@ -616,7 +616,7 @@ END);
     expect_equal(ed.scripts.errors[0].file, "scripts/broken.jai");
     expect_equal(ed.scripts.errors[0].line, 3);
     expect(contains(ed.scripts.errors[0].message, "update for script Broken must be (self: *Broken, entity: Entity, game: *Game, dt: float)"));
-} @test
+} @Test
 
 // --- The scripted demo ---
 
@@ -692,7 +692,7 @@ scripting_demo_game_plays_headless :: (t: *Test) {
     expect(Scripting_Sys.succeeded(result), tprint("%: % %\n%", program, result.status, result.code, result.err));
 
     expect_equal(result.out, "score 1\nhurt true\nwalked true\nshapes 4\npickup moved true\n");
-} @test
+} @Test
 
 // The editor runs from the file its next build replaces. On Windows a running program stands in that place.
 scripting_installs_a_build_over_the_running_program :: (t: *Test) {
@@ -729,4 +729,4 @@ scripting_installs_a_build_over_the_running_program :: (t: *Test) {
 
     expect(!Scripting_Fs.failed(read));
     expect_equal(text, "new");
-} @test
+} @Test

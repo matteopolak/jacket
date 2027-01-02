@@ -55,48 +55,48 @@ byte_search_case :: (b: *Bench, operation: int) {
 
 find_scalar :: (b: *Bench) {
     byte_search_case(b, 0);
-} @bench
+} @Bench
 
 find_narrow :: (b: *Bench) {
     byte_search_case(b, 1);
-} @bench
+} @Bench
 
 find_wide :: (b: *Bench) {
     byte_search_case(b, 2);
-} @bench
+} @Bench
 
 find_picked :: (b: *Bench) {
     byte_search_case(b, 3);
-} @bench
+} @Bench
 
 three_narrow :: (b: *Bench) {
     byte_search_case(b, 4);
-} @bench
+} @Bench
 
 three_wide :: (b: *Bench) {
     byte_search_case(b, 5);
-} @bench
+} @Bench
 
 last_narrow :: (b: *Bench) {
     byte_search_case(b, 6);
-} @bench
+} @Bench
 
 last_wide :: (b: *Bench) {
     byte_search_case(b, 7);
-} @bench
+} @Bench
 
 count_narrow :: (b: *Bench) {
     byte_search_case(b, 8);
-} @bench
+} @Bench
 
 count_wide :: (b: *Bench) {
     byte_search_case(b, 9);
-} @bench
+} @Bench
 
 substring_narrow :: (b: *Bench) {
     byte_search_case(b, 10);
-} @bench
+} @Bench
 
 substring_wide :: (b: *Bench) {
     byte_search_case(b, 11);
-} @bench
+} @Bench

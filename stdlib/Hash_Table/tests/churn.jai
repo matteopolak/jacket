@@ -30,7 +30,7 @@ removing_and_adding_keeps_the_table_correct_and_bounded :: () {
     }
 
     expect(!H.table_contains(*kept, 5));
-} @test
+} @Test
 
 find_multiple_sees_duplicates_among_removed_entries :: () {
     // Duplicates mixed with removed entries and colliding keys.
@@ -53,7 +53,7 @@ find_multiple_sees_duplicates_among_removed_entries :: () {
     for value: H.table_find_multiple(*dupes, 5) total += value;
 
     expect_equal(total, 5 + 13 + 21 + 29 + 37);
-} @test
+} @Test
 
 #scope_file
 

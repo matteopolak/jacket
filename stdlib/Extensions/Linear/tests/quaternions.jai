@@ -76,7 +76,7 @@ rotations_agree_across_constructors :: ($Q: Type, $V3: Type, $M3: Type, $M4: Typ
 rotations_agree_across_constructors :: () {
     rotations_agree_across_constructors(Quat, Vec3, Mat3, Mat4);
     rotations_agree_across_constructors(DQuat, DVec3, DMat3, DMat4);
-} @test
+} @Test
 
 lengths_dots_and_normalizing :: ($Q: Type) {
     T :: Q.T;
@@ -98,7 +98,7 @@ lengths_dots_and_normalizing :: ($Q: Type) {
 lengths_dots_and_normalizing :: () {
     lengths_dots_and_normalizing(Quat);
     lengths_dots_and_normalizing(DQuat);
-} @test
+} @Test
 
 slerp_and_nlerp_hit_both_ends_and_the_middle :: ($Q: Type) {
     T :: Q.T;
@@ -136,7 +136,7 @@ slerp_and_nlerp_hit_both_ends_and_the_middle :: ($Q: Type) {
 slerp_and_nlerp_hit_both_ends_and_the_middle :: () {
     slerp_and_nlerp_hit_both_ends_and_the_middle(Quat);
     slerp_and_nlerp_hit_both_ends_and_the_middle(DQuat);
-} @test
+} @Test
 
 FLOAT_VECTORS3 :: Vec3.[
     .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, 0, 1 }, .{ -1, 0, 0 }, .{ 0, -1, 0 }, .{ 0, 0, -1 },
@@ -163,7 +163,7 @@ rotation_arcs_turn_one_direction_onto_another :: () {
             expect(is_normalized(q) && length(q * from - to) < eps, tprint("arc % to %: %", from, to, q * from));
         }
     }
-} @test
+} @Test
 
 angles_between_rotations :: () {
     TAU :: 2 * PI;
@@ -192,7 +192,7 @@ angles_between_rotations :: () {
     check(angle_between(q1, q6), TAU - TAU * 0.94, "q1 q6");
     check(angle_between(q5 * q1, q5 * q6), TAU - TAU * 0.94, "q5 q6 left");
     check(angle_between(q1 * q5, q6 * q5), TAU - TAU * 0.94, "q5 q6 right");
-} @test
+} @Test
 
 axis_angle_round_trips :: () {
     round_trips :: (q: Quat) -> bool {
@@ -209,7 +209,7 @@ axis_angle_round_trips :: () {
     axis, angle := to_axis_angle(q);
 
     expect(approx_equal(axis, Vec3.Z, QUAT_EPS) && approx_equal(angle, PI * 0.25, QUAT_EPS), tprint("% %", axis, angle));
-} @test
+} @Test
 
 rotating_vectors_matches_the_matrix :: () {
     qrz := rotation_z(Quat, deg(cast(float) 90.0));
@@ -241,7 +241,7 @@ rotating_vectors_matches_the_matrix :: () {
 
     // The aligned vector rotates the same way.
     expect(approx_equal(qrzx * Vec3A.{ 1, 0, 0 }, Vec3A.{ 0, 0, 1 }, QUAT_EPS), "Vec3A");
-} @test
+} @Test
 
 quaternion_operators :: () {
     q := Quat.{ 1, 2, 3, 4 };
@@ -254,7 +254,7 @@ quaternion_operators :: () {
     expect(convert(Vec4, q) == Vec4.{ 1, 2, 3, 4 } && convert(Quat, Vec4.{ 1, 2, 3, 4 }) == q, "as Vec4");
     expect(convert(DQuat, q) == DQuat.{ 1, 2, 3, 4 }, "to DQuat");
     expect(size_of(Quat) == 16 && size_of(DQuat) == 32, "sizes");
-} @test
+} @Test
 
 rotation_arcs_reach_nearly_equal_and_nearly_opposite_directions :: () {
     for angle: float64.[1.0e-9, 1.0e-6, 0.001, 0.5, 3.1, PI64 - 1.0e-7] {
@@ -272,7 +272,7 @@ rotation_arcs_reach_nearly_equal_and_nearly_opposite_directions :: () {
 
         expect(is_normalized(q) && length(q * from - to) < 2.0e-6, tprint("float32, %: off by %", angle, length(q * from - to)));
     }
-} @test
+} @Test
 
 rotation_axis_angle_for_test :: ($Q: Type, axis: Vec(3, Q.T), angle: Q.T) -> Q {
     return from_axis_angle(Q, normalize(axis), angle);

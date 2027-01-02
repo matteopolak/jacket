@@ -37,10 +37,10 @@ helper_for_benchmarks :: () {}
 
 private_check :: () {
     helper_for_tests();
-} @test
+} @Test
 private_speed :: () {
     helper_for_benchmarks();
-} @bench
+} @Bench
 
 #scope_export
 

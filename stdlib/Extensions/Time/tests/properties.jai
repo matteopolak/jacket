@@ -23,7 +23,7 @@ random_timestamp_text :: () #no_aoc {
         assert(ce.kind == .NONE && Prop.equal(t, copy));
         assert(Prop.hash(t) == Prop.hash(copy));
     }
-} @test
+} @Test
 
 bounded_malformed_text :: () #no_aoc {
     seed: u64 = 9;
@@ -49,7 +49,7 @@ bounded_malformed_text :: () #no_aoc {
     _, limit := Prop.parse(Prop.Date, "2024-01-01", .{ max_text = 3 });
 
     assert(limit.kind == .LIMIT);
-} @test
+} @Test
 
 span_api_overloads :: () {
     origin := Prop.Date.{ 2024, 1, 1 };
@@ -82,7 +82,7 @@ span_api_overloads :: () {
 
     assert(be.kind == .NONE && back.seconds == 2);
     assert(Prop.hash(zone) == Prop.hash(Prop.time_zone_utc()) && Prop.equal(z, Prop.with_zone(z, Prop.time_zone_fixed(.{ 3600 }))));
-} @test
+} @Test
 
 random_wall :: (seed: *u64) -> Prop.Date_Time #no_aoc {
     seed.* = seed.* * 6364136223846793005 + 1;
@@ -138,7 +138,7 @@ random_calendar_differences :: () #no_aoc {
             assert(sign == 0 || oe.kind != .NONE || Prop.compare(over, b) * sign > 0);
         }
     }
-} @test
+} @Test
 
 // The same bracketing in a zone with gaps and folds, where the end is only guaranteed not to be passed.
 random_zoned_differences :: () #no_aoc {
@@ -177,7 +177,7 @@ random_zoned_differences :: () #no_aoc {
             assert(sign == 0 || oe.kind != .NONE || Prop.compare(over, b) * sign > 0);
         }
     }
-} @test
+} @Test
 
 invalid_literals_remain_bounded :: () {
     Prop.to_civil(Prop.time_zone_utc(), .{ 9223372036854775807, 0 });
@@ -187,4 +187,4 @@ invalid_literals_remain_bounded :: () {
     _, bad := Prop.parse(Prop.Date, "2024-01-01", .{ max_transitions = -1 });
 
     assert(bad.kind == .LIMIT);
-} @test
+} @Test

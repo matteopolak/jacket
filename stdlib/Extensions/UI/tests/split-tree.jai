@@ -60,7 +60,7 @@ END
         for 6..40 expect(split_leaf(*tree, it - 1, ifx it % 2 then Drop_Zone.RIGHT else .BOTTOM, it));
 
         expect_equal(split_count(*tree), 41);
-    } @test
+    } @Test
 
     a_split_that_makes_no_sense_changes_nothing :: () {
         tree := split_tree(0);
@@ -73,7 +73,7 @@ END
         expect(!split_leaf(*tree, 0, .RIGHT, 1)); // 1 is in the tree
         expect(!split_leaf(*tree, 0, .RIGHT, -1));
         expect_equal(order_of(*tree), "0 1");
-    } @test
+    } @Test
 
     removing_a_leaf_collapses_its_split :: () {
         tree := split_tree(0);
@@ -98,7 +98,7 @@ END
         expect_equal(split_remove(*tree, 2), -1); // the last leaf stays
         expect_equal(split_remove(*tree, 9), -1);
         expect_equal(order_of(*tree), "2");
-    } @test
+    } @Test
 
     a_removed_leaf_gives_its_room_to_the_leaf_beside_it :: () {
         tree := split_tree(0);
@@ -110,7 +110,7 @@ END
 
         expect_equal(split_remove(*tree, 1), 2); // the last leaf of the split that was beside it
         expect_equal(split_remove(*tree, 2), 0);
-    } @test
+    } @Test
 
     shown_leaves_keep_their_shares_when_the_window_resizes :: () {
         shown: Shown;
@@ -137,7 +137,7 @@ END
             expect_near(first.w + second.w + third.w + 2 * bar, width, 1.5);
             expect(room > 0);
         }
-    } @test
+    } @Test
 
     stacked_leaves_keep_their_shares_when_the_window_gets_taller :: () {
         shown: Shown;
@@ -152,7 +152,7 @@ END
 
         expect_near(pane_of_leaf(*shown, 0).h, pane_of_leaf(*shown, 1).h, 1.5);
         expect(pane_of_leaf(*shown, 1).y > pane_of_leaf(*shown, 0).y);
-    } @test
+    } @Test
 
     dragging_a_divider_changes_the_share_and_a_resize_keeps_it :: () {
         shown: Shown;
@@ -184,7 +184,7 @@ END
         frame_all(*shown.ui);
 
         expect_near(pane_of_leaf(*shown, 0).w / (1200 - bar), share, 0.01);
-    } @test
+    } @Test
 
     a_divider_stops_at_the_smallest_pane :: () {
         shown: Shown;
@@ -206,7 +206,7 @@ END
         frame_all(*shown.ui);
 
         expect_near(pane_of_leaf(*shown, 1).w, SPLIT_MIN_PANE, 1.5);
-    } @test
+    } @Test
 
     splitting_and_removing_while_shown_builds_the_leaves_again :: () {
         shown: Shown;
@@ -232,7 +232,7 @@ END
 
         expect(find_label(*shown.ui, "leaf 1") == null);
         expect_near(pane_of_leaf(*shown, 2).w, pane_of_leaf(*shown, 0).w, 1.5); // 2 took the room of 1
-    } @test
+    } @Test
 
     the_shape_round_trips_through_json :: () {
         tree := split_tree(0);
@@ -257,7 +257,7 @@ END
         expect_equal(order_of(*other), "0 1 2");
         expect_near(split_share(*other, 0), 0.6666667, 0.0001);
         expect_near(split_share(*other, 2), 0.5, 0.0001);
-    } @test
+    } @Test
 
     a_bad_shape_is_refused_and_changes_nothing :: () {
         tree := split_tree(0);
@@ -273,7 +273,7 @@ END
         expect(split_tree_load(*tree, "{\"axis\":\"vertical\",\"first\":{\"leaf\":1}}", 4) != "");
         expect(split_tree_load(*tree, "not json", 4) != "");
         expect_equal(order_of(*tree), "0 1");
-    } @test
+    } @Test
 
     a_ratio_outside_the_range_is_brought_in :: () {
         tree := split_tree(0);
@@ -281,7 +281,7 @@ END
 
         expect_equal(split_tree_load(*tree, "{\"axis\":\"vertical\",\"ratio\":7,\"first\":{\"leaf\":0},\"second\":{\"leaf\":1}}", 2), "");
         expect_near(split_share(*tree, 0), 0.95, 0.0001);
-    } @test
+    } @Test
 
     a_drop_is_in_the_zone_it_is_nearest_to :: () {
         rect := UI_Rect.{ 100, 50, 400, 200 };
@@ -310,5 +310,5 @@ END
 
         zone, taken = drop_zone_in(rect, 101, 51); // the corner: left wins
         expect(zone == .LEFT);
-    } @test
+    } @Test
 }

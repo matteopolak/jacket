@@ -28,7 +28,7 @@ pad_buttons_are_keys :: (t: *Test) {
     reading.buttons = 0;
     pad_report(*input, reading);
     assert(key_released(*input, .PAD_A) && !key_down(*input, .PAD_A));
-} @test
+} @Test
 
 sticks_have_a_dead_zone_and_triggers_press :: (t: *Test) {
     input: Engine.Input_State;
@@ -50,7 +50,7 @@ sticks_have_a_dead_zone_and_triggers_press :: (t: *Test) {
     assert(wasd(*input).y == 1);
     key_event(*input, .W, true);
     assert(wasd(*input).y == 1);
-} @test
+} @Test
 
 an_unplugged_pad_lets_go :: (t: *Test) {
     input: Engine.Input_State;
@@ -67,11 +67,11 @@ an_unplugged_pad_lets_go :: (t: *Test) {
     assert(!input.pad.connected);
     assert(input.pad.left_stick.x == 0 && input.pad.left_trigger == 0);
     assert(key_released(*input, .PAD_X) && !key_down(*input, .PAD_X) && !key_down(*input, .PAD_LEFT_TRIGGER));
-} @test
+} @Test
 
 a_game_without_a_window_has_no_rumble :: (t: *Test) {
     game := create_game(.{ window = false, threads = 0 });
 
     defer destroy_game(game);
     assert(!rumble(game, 1, 1, 0.1));
-} @test
+} @Test

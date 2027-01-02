@@ -61,12 +61,12 @@ euler_round_trips :: () {
     // glam allows 1e-3 for float32, which loses precision near gimbal lock, and 1e-8 for float64.
     euler_round_trips(Quat, 1.0e-3);
     euler_round_trips(DQuat, 1.0e-8);
-} @test
+} @Test
 
 a_new_euler_is_the_identity :: () {
     expect(from_euler(Quat, .YXZ, 0, 0, 0) == Quat.IDENTITY, "zero angles");
     expect(from_euler(Mat4, .ZYX, 0, 0, 0) == Mat4.IDENTITY, "zero angles matrix");
-} @test
+} @Test
 
 // Close to gimbal lock the three angles still build the rotation they were read from, to the
 // accuracy of the element type, and within rounding of it the third angle is zero.
@@ -90,4 +90,4 @@ euler_angles_near_gimbal_lock :: ($T: Type, epsilon: T) {
 angles_near_gimbal_lock :: () {
     euler_angles_near_gimbal_lock(float32, 2.0e-6);
     euler_angles_near_gimbal_lock(float64, 1.0e-14);
-} @test
+} @Test

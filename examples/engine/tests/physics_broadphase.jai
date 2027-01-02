@@ -38,7 +38,7 @@ physics_pair_count_matches_brute_force :: (t: *Test) {
     // The tree found a fraction of the n * (n - 1) / 2 pairs a brute-force pass tests.
     expect(world.stats.pairs_tested >= expected);
     expect(world.stats.pairs_tested < 150 * 149 / 2, tprint("% candidate pairs", world.stats.pairs_tested));
-} @test
+} @Test
 
 // Moving, removing and adding bodies keeps the broadphase exact: after many edits the pairs it finds
 // are still the ones a brute-force pass finds.
@@ -78,7 +78,7 @@ physics_pairs_stay_exact_through_moves_and_removals :: (t: *Test) {
         step_once(world);
         expect_equal(world.stats.pairs_overlapping, expected);
     }
-} @test
+} @Test
 
 physics_pairs_are_sorted_and_layers_filter :: (t: *Test) {
     world := create_world(.{ gravity = .{ 0, 0, 0 } });
@@ -99,4 +99,4 @@ physics_pairs_are_sorted_and_layers_filter :: (t: *Test) {
         n := world.manifolds[it + 1];
         expect(m.a < n.a || (m.a == n.a && m.b <= n.b));
     }
-} @test
+} @Test

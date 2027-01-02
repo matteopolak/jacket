@@ -56,7 +56,7 @@
         expect(node.rect.x + node.rect.w <= 300);
         expect(node.rect.y + node.rect.h <= 195);
         expect(hello.rect.y < 195);
-    } @test
+    } @Test
 
     at_point_popups_open_at_the_point :: () {
         probe: Overlay_Probe;
@@ -69,7 +69,7 @@
 
         expect_equal(node.rect.x, 50.0);
         expect_equal(node.rect.y, 60.0);
-    } @test
+    } @Test
 
     popups_are_drawn_after_the_tree :: () {
         probe: Overlay_Probe;
@@ -84,7 +84,7 @@
 
         expect(hello.cmd_start > under.cmd_start);
         expect(hello.cmd_start == probe.ui.draw.cmds.count - hello.cmds.count || hello.cmd_start > 0);
-    } @test
+    } @Test
 
     a_click_outside_closes_and_is_not_delivered :: () {
         probe: Overlay_Probe;
@@ -109,7 +109,7 @@
         frame(*probe.ui);
         expect_equal(probe.clicks, 1);
         expect_equal(probe.closes, 1);
-    } @test
+    } @Test
 
     a_click_inside_keeps_it_open :: () {
         probe: Overlay_Probe;
@@ -122,7 +122,7 @@
         frame(*probe.ui);
 
         expect(is_open(probe.popup));
-    } @test
+    } @Test
 
     escape_closes_the_newest_popup_only :: () {
         probe: Overlay_Probe;
@@ -145,7 +145,7 @@
         frame(*probe.ui);
         expect(!is_open(first));
         expect_equal(open_popup_count(*probe.ui), 0);
-    } @test
+    } @Test
 
     keys_that_a_popup_captures_do_not_reach_the_focus :: () {
         probe: Overlay_Probe;
@@ -167,7 +167,7 @@
         send_key(*probe.ui, .ENTER);
         frame(*probe.ui);
         expect_equal(probe.clicks, 2);
-    } @test
+    } @Test
 
     closing_frees_what_the_popup_built :: () {
         probe: Overlay_Probe;
@@ -188,7 +188,7 @@
         close_popup(probe.popup);
         expect(!is_open(probe.popup));
         expect(popup_node(probe.popup) == null);
-    } @test
+    } @Test
 
     // Ours: a popup that another's `on_close` opens is new: what closed the old one does not reach it.
     a_popup_opened_on_close_stays_open :: () {
@@ -217,14 +217,14 @@
         close_all_popups(*probe.ui);
         frame(*probe.ui);
         expect_equal(open_popup_count(*probe.ui), 1);
-    } @test
+    } @Test
 
     a_popup_left_open_is_freed_with_the_ui :: () {
         probe: Overlay_Probe;
         overlay_start(*probe);
         open_hello(*probe, .{ 150, 100, 10, 10 });
         free(*probe.ui);
-    } @test
+    } @Test
 
     a_popup_can_close_itself_from_a_click :: () {
         probe: Overlay_Probe;
@@ -243,7 +243,7 @@
         frame(*probe.ui);
         expect(!is_open(probe.popup));
         expect(find_label(*probe.ui, "Done") == null);
-    } @test
+    } @Test
 
     // Input waiting in one frame follows the close: nothing reaches a popup an earlier event closed.
     a_closed_popup_gets_none_of_the_input_queued_after_it :: () {
@@ -272,5 +272,5 @@
 
         expect_equal(probe.closes, 1);
         expect(!is_open(probe.popup));
-    } @test
+    } @Test
 }

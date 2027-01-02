@@ -20,7 +20,7 @@ cursor_erase_and_attributes :: () {
     feed(*g, "\x1b[0m\x1b[38;5;196;48;2;1;2;3m!");
     expect_equal(g.cells[3].attr.fg, cast(u32) 0xff0000);
     expect_equal(g.cells[3].attr.bg, cast(u32) 0x010203);
-} @test
+} @Test
 
 // An erased or scrolled-in cell keeps the background colour and no text style.
 erased_cells_are_plain :: () {
@@ -39,7 +39,7 @@ erased_cells_are_plain :: () {
             expect_equal(attr.bg, cast(u32) 0x010203);
         }
     }
-} @test
+} @Test
 
 scroll_regions_and_history :: () {
     g := make_grid(4, 4);
@@ -54,7 +54,7 @@ scroll_regions_and_history :: () {
     feed(*g, "\x1b[r\x1b[4;1H\n");
     expect_equal(g.history.count, 4);
     expect_equal(g.history[0].code, cast(u32) #char "1");
-} @test
+} @Test
 
 alternate_title_and_split_utf8 :: () {
     g := make_grid(8, 2);
@@ -73,7 +73,7 @@ alternate_title_and_split_utf8 :: () {
 
     defer free(text);
     expect_equal(text, "abcZ    ");
-} @test
+} @Test
 
 insert_delete_and_wide_overwrite :: () {
     g := make_grid(8, 3);
@@ -92,7 +92,7 @@ insert_delete_and_wide_overwrite :: () {
     expect_equal(g.cells[16].code, cast(u32) #char "l");
     feed(*g, "\x1b[H\x1b[M");
     expect_equal(g.history.count, 0);
-} @test
+} @Test
 
 // ECMA-48: inserting or deleting lines leaves the cursor at the start of its line.
 insert_and_delete_line_return_the_cursor :: () {
@@ -107,7 +107,7 @@ insert_and_delete_line_return_the_cursor :: () {
     // Outside the scroll region both do nothing.
     feed(*g, "\x1b[1;2r\x1b[3;5H\x1b[L");
     expect_equal(g.x, 4);
-} @test
+} @Test
 
 // Widths come from the Unicode tables, not hand-written ranges: emoji and fullwidth signs outside
 // the old CJK ranges take two cells, combining marks and zero width characters take none.
@@ -127,7 +127,7 @@ widths_follow_the_unicode_tables :: () {
     expect_equal(g.cells[6].code, cast(u32) #char "a");
     expect_equal(g.cells[7].code, cast(u32) #char "b");
     expect_equal(g.x, 8);
-} @test
+} @Test
 
 malformed_and_bounded_sequences :: () {
     g := make_grid(4, 2);
@@ -141,7 +141,7 @@ malformed_and_bounded_sequences :: () {
     resize_grid(*g, 1, 1);
     feed(*g, "界");
     expect_equal(g.cells[0].width, 1);
-} @test
+} @Test
 
 stream_chunk_boundaries_do_not_change_the_snapshot :: () {
     bytes := "ab\x1b[2;3H\x1b[38;2;90;80;70m界é\x1b]0;title\x07\r\nlast";
@@ -167,7 +167,7 @@ stream_chunk_boundaries_do_not_change_the_snapshot :: () {
         expect_equal(chunked.x, whole.x);
         expect_equal(chunked.y, whole.y);
     }
-} @test
+} @Test
 
 history_is_bounded_and_alternate_resize_keeps_primary :: () {
     g := make_grid(4, 2);
@@ -188,7 +188,7 @@ history_is_bounded_and_alternate_resize_keeps_primary :: () {
     expect_equal(g.cells[0].code, cast(u32) #char "f");
     expect_equal(g.history.count, 0);
     expect(!g.alternate);
-} @test
+} @Test
 
 cursor_queries_and_delayed_wrap :: () {
     g := make_grid(4, 2);
@@ -198,7 +198,7 @@ cursor_queries_and_delayed_wrap :: () {
     expect_equal(g.cells[4].code, cast(u32) #char "e");
     expect_equal(string.{ g.replies.count, g.replies.data }, "\x1b[2;2R\x1b[0n");
     expect(g.application_cursor);
-} @test
+} @Test
 
 cursor_style_follows_decscusr :: () {
     g := make_grid(8, 2);
@@ -225,7 +225,7 @@ cursor_style_follows_decscusr :: () {
     expect(g.cursor_blink);
     feed(*g, "ab");
     expect_equal(g.x, 2);
-} @test
+} @Test
 
 line_starts :: (cell: Cell, code: u8, loc := #caller_location) {
     expect_equal(cell.code, cast(u32) code, loc = loc);
@@ -254,7 +254,7 @@ fewer_rows_keep_the_newest_lines_and_the_scrollback :: () {
     expect_equal(g.history.count, 4 * 4);
     resize_grid(*g, 4, 5);
     expect_equal(g.history.count, 4 * 4);
-} @test
+} @Test
 
 // Ours: the primary screen keeps its lines when the height changes under a full-screen program.
 fewer_rows_under_the_alternate_screen_keep_the_primary_lines :: () {
@@ -269,7 +269,7 @@ fewer_rows_under_the_alternate_screen_keep_the_primary_lines :: () {
     expect_equal(g.cells[0].code, cast(u32) #char "b");
     expect_equal(g.cells[4].code, cast(u32) #char "c");
     expect_equal(g.y, 1);
-} @test
+} @Test
 
 // The first two rows of a 4 by 3 screen after `bytes`, joined by a bar.
 two_rows :: (bytes: string) -> string {
@@ -291,7 +291,7 @@ controls_that_keep_the_cursor_keep_a_pending_wrap :: () {
     expect_equal(two_rows("abcd\x00\x0ee"), "abcd|e   ");
     expect_equal(two_rows("abcd\x1b[6ne"), "abcd|e   ");
     expect_equal(two_rows("abcd\x1b[ce"), "abcd|e   ");
-} @test
+} @Test
 
 moving_the_cursor_forgets_or_restores_a_pending_wrap :: () {
     // Restored to the top left after a full line: the next character is written there.
@@ -305,7 +305,7 @@ moving_the_cursor_forgets_or_restores_a_pending_wrap :: () {
     expect_equal(two_rows("abcd\x1bcX"), "X   |    ");
     expect_equal(two_rows("abcd\x1b[?1049hX"), "X   |    ");
     expect_equal(two_rows("abcd\x1b[?1049h\x1b[?1049le"), "abcd|e   ");
-} @test
+} @Test
 
 a_reset_clears_the_modes_a_program_left_behind :: () {
     g := make_grid(4, 2);
@@ -320,12 +320,12 @@ a_reset_clears_the_modes_a_program_left_behind :: () {
 
     defer free(text);
     expect_equal(text, "    ");
-} @test
+} @Test
 
 an_unknown_erase_parameter_erases_nothing :: () {
     expect_equal(two_rows("abcd\x1b[5J"), "abcd|    ");
     expect_equal(two_rows("abcd\r\x1b[5K"), "abcd|    ");
-} @test
+} @Test
 
 a_scroll_region_past_the_screen_ends_at_its_last_row :: () {
     g := make_grid(4, 4);
@@ -334,7 +334,7 @@ a_scroll_region_past_the_screen_ends_at_its_last_row :: () {
     feed(*g, "\x1b[1;2r\x1b[2;99r");
     expect_equal(g.top, 1);
     expect_equal(g.bottom, 3);
-} @test
+} @Test
 
 relative_cursor_moves_stop_at_the_scroll_region :: () {
     g := make_grid(4, 6);
@@ -353,7 +353,7 @@ relative_cursor_moves_stop_at_the_scroll_region :: () {
     expect_equal(g.y, 0);
     feed(*g, "\x1b[6;1H\x1b[9B");
     expect_equal(g.y, 5);
-} @test
+} @Test
 
 // The first character of each scrollback row, oldest first.
 history_rows :: (g: *Grid) -> string {
@@ -381,7 +381,7 @@ the_scrollback_stays_in_order_when_its_limit_changes :: () {
     g.history_limit = 2;
     feed(*g, "\r8\n");
     expect_equal(history_rows(*g), "78");
-} @test
+} @Test
 
 closing_a_session_twice_frees_its_queued_input_once :: () {
     session: Session;
@@ -391,7 +391,7 @@ closing_a_session_twice_frees_its_queued_input_once :: () {
     close_session(*session);
     close_session(*session);
     expect_equal(session.pending.count, 0);
-} @test
+} @Test
 
 // Whether row `row` of `g` reads `expected`.
 expect_row :: (g: *Grid, row: int, expected: string) {
@@ -422,7 +422,7 @@ repeat_writes_the_preceding_character_again :: () {
     feed(*g, "\x1bcz\x1b[999999999b");
     expect(g.history.count <= 8, tprint("% cells of history", g.history.count));
     expect_row(*g, 2, "z       ");
-} @test
+} @Test
 
 // Ours: CBT (ECMA-48 CSI Z) moves back by tab stops, every eight columns.
 back_tab_returns_to_earlier_stops :: () {
@@ -437,7 +437,7 @@ back_tab_returns_to_earlier_stops :: () {
     expect_equal(g.x, 16);
     feed(*g, "\x1b[99Z");
     expect_equal(g.x, 0);
-} @test
+} @Test
 
 // Ours: the DEC special graphics set, designated by ESC ( 0 or ESC ) 0 and shifted in by SO, draws lines.
 line_drawing_characters_are_drawn :: () {
@@ -454,7 +454,7 @@ line_drawing_characters_are_drawn :: () {
     expect_row(*g, 2, "─       ");
     feed(*g, "\x1bcq\x0eq");
     expect_row(*g, 0, "qq      ");
-} @test
+} @Test
 
 // Ours: HTS, TBC and CHT (ECMA-48 ESC H, CSI g and CSI I) set, clear and use tab stops.
 tab_stops_can_be_set_and_cleared :: () {
@@ -480,7 +480,7 @@ tab_stops_can_be_set_and_cleared :: () {
     expect_equal(g.x, 24);
     feed(*g, "\x1bc\t");
     expect_equal(g.x, 8);
-} @test
+} @Test
 
 // Ours: IRM (ECMA-48 CSI 4 h) makes a character move the rest of its line right, wide characters whole.
 insert_mode_moves_the_line :: () {
@@ -493,7 +493,7 @@ insert_mode_moves_the_line :: () {
     expect_row(*g, 0, "XYZbcd");
     feed(*g, "\x1b[1;1H\x1b[4h世");
     expect_row(*g, 0, "世XYZb");
-} @test
+} @Test
 
 // Ours: DECAWM (CSI ? 7 l) keeps writing in the last column.
 without_autowrap_the_last_column_is_overwritten :: () {
@@ -507,7 +507,7 @@ without_autowrap_the_last_column_is_overwritten :: () {
     expect_row(*g, 0, "ab世");
     feed(*g, "\x1b[?7h\rabcdef");
     expect_row(*g, 1, "ef  ");
-} @test
+} @Test
 
 // Ours: DECSC (ESC 7) keeps the colours and styles with the cursor.
 a_saved_cursor_keeps_its_style :: () {
@@ -517,4 +517,4 @@ a_saved_cursor_keeps_its_style :: () {
     feed(*g, "\x1b[1;31m\x1b7\x1b[0m\x1b8a\x1b[0mb");
     expect(g.cells[0].attr.bold && !g.cells[1].attr.bold);
     expect(g.cells[0].attr.fg != g.cells[1].attr.fg);
-} @test
+} @Test

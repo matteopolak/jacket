@@ -46,4 +46,4 @@ typed_materials :: (b: *Bench) {
             free_json(*coat);
         }
     }
-} @bench
+} @Bench

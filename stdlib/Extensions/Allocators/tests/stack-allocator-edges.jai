@@ -27,7 +27,7 @@ exact_fit_and_one_byte_too_many :: () {
     expect(allocate(*stack, 1, 1) == null, "full");
     reset(*stack);
     expect(allocate(*stack, largest + 1, 1) == null, "one byte too many");
-} @test
+} @Test
 
 empty_and_negative_sizes :: () {
     storage: [256] u8;
@@ -53,7 +53,7 @@ empty_and_negative_sizes :: () {
     expect(resize(*stack, block, -1) == null, "negative resize fails");
     expect(resize(*stack, block, 0) == block, "resize to nothing keeps the block");
     expect(free(*stack, block), "still the newest");
-} @test
+} @Test
 
 high_water_remembers_the_peak :: () {
     storage: [1024] u8;
@@ -85,7 +85,7 @@ high_water_remembers_the_peak :: () {
 
     reset(*stack);
     expect(statistics(*stack).high_water > peak, "reset keeps the mark");
-} @test
+} @Test
 
 alignments_from_one_to_a_page :: () {
     storage: [16384] u8;
@@ -101,7 +101,7 @@ alignments_from_one_to_a_page :: () {
         expect((cast(u64) block & cast(u64) (alignment - 1)) == 0, tprint("block aligned to %", alignment));
         expect(owns(*stack, block), "owned");
     }
-} @test
+} @Test
 
 failed_resize_keeps_the_block :: () {
     storage: [512] u8;
@@ -122,7 +122,7 @@ failed_resize_keeps_the_block :: () {
     expect(free(*stack, newer), "newest still pops");
     expect(free(*stack, older), "and so does the older one");
     expect_equal(statistics(*stack).used, 0);
-} @test
+} @Test
 
 shrinking_the_newest_block_returns_space :: () {
     storage: [512] u8;
@@ -138,7 +138,7 @@ shrinking_the_newest_block_returns_space :: () {
     next := cast(*u8) allocate(*stack, 10, 1);
 
     expect(next != null && next < cast(*u8) block + 200, "the freed tail is reused");
-} @test
+} @Test
 
 moved_block_frees_its_old_space_later :: () {
     storage: [1024] u8;
@@ -157,7 +157,7 @@ moved_block_frees_its_old_space_later :: () {
     expect(free(*stack, b), "b pops and takes the released a with it");
     expect_equal(statistics(*stack).blocks, 0);
     expect_equal(statistics(*stack).used, 0);
-} @test
+} @Test
 
 allocator_procedure_modes :: () {
     storage: [512] u8;
@@ -186,4 +186,4 @@ allocator_procedure_modes :: () {
     expect(grown == block, "newest block grows in place");
     stack_allocator_proc(.FREE, 0, 0, block, *stack);
     expect_equal(statistics(*stack).used, 0);
-} @test
+} @Test

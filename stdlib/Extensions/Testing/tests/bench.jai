@@ -17,7 +17,7 @@ black_box_gives_the_value_back :: () {
 
     point := black_box(Bench_Pair.{ 3, 4 });
     expect_equal(point.x + point.y, 7);
-} @test
+} @Test
 
 a_bench_sees_its_settings :: (t: *Test) {
     b: Bench;
@@ -27,7 +27,7 @@ a_bench_sees_its_settings :: (t: *Test) {
 
     expect_equal(b.bytes_per_iteration, 64);
     expect_equal(b.items_per_iteration, 2);
-} @test
+} @Test
 
 // Listed by `jacket test --list`; `jacket bench` measures it.
 sums_a_range :: (b: *Bench) {
@@ -38,7 +38,7 @@ sums_a_range :: (b: *Bench) {
         for 0..99 total += black_box(it);
         black_box(total);
     }
-} @bench @samples(5)
+} @Bench @Samples(5)
 
 for_b_runs_the_body_once_per_iteration :: () {
     b: Bench;
@@ -54,7 +54,7 @@ for_b_runs_the_body_once_per_iteration :: () {
 
     expect_equal(count, 7);
     expect_equal(last, 6);
-} @test
+} @Test
 
 for_b_supports_break_and_continue :: () {
     b: Bench;
@@ -69,7 +69,7 @@ for_b_supports_break_and_continue :: () {
     }
 
     expect_equal(seen, 4);
-} @test
+} @Test
 
 for_b_leaves_setup_out_of_the_time :: () {
     b: Bench;
@@ -89,7 +89,7 @@ for_b_leaves_setup_out_of_the_time :: () {
     expect(b.elapsed <= wall);
     expect(b.paused_nanoseconds == 0);
     expect(!b.paused_clock);
-} @test
+} @Test
 
 pausing_the_clock_leaves_setup_and_teardown_out :: () {
     b: Bench;
@@ -118,7 +118,7 @@ pausing_the_clock_leaves_setup_and_teardown_out :: () {
     expect(b.paused_nanoseconds >= 6 * 5_000_000);
     expect(b.elapsed + b.paused_nanoseconds <= wall);
     expect(b.paused_clock);
-} @test
+} @Test
 
 Bench_Pair :: struct {
     x: s64;

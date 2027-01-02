@@ -27,7 +27,7 @@ posix_rules :: () {
     assert(e2.kind == .NONE);
     defer Zone_Test.time_zone_free(*z2);
     assert(Zone_Test.offset_at(z2, winter).seconds == 10800);
-} @test
+} @Test
 
 malformed_tzif :: () {
     for n: 0..80 {
@@ -40,14 +40,14 @@ malformed_tzif :: () {
         _, error := Zone_Test.time_zone_get(name);
         assert(error.kind != .NONE);
     }
-} @test
+} @Test
 
 forged_zone_handle :: () {
     bad := Zone_Test.Time_Zone.{ .RULES, .{}, cast(*void) 1 };
     assert(Zone_Test.offset_at(bad, .{}).seconds == 0);
     Zone_Test.abbreviation_at(bad, .{});
     Zone_Test.time_zone_free(*bad);
-} @test
+} @Test
 
 stale_zone_handle :: () {
     zone, e := Zone_Test.time_zone_from_posix("AAA5");
@@ -64,7 +64,7 @@ stale_zone_handle :: () {
     // The handle was valid and recently used, but its rules are gone: it must read as unknown.
     assert(Zone_Test.offset_at(stale, .{}).seconds == 0);
     assert(Zone_Test.abbreviation_at(stale, .{}) == "");
-} @test
+} @Test
 
 Edge_Reading :: struct {
     text: string;
@@ -94,7 +94,7 @@ posix_events_across_year_edges :: () {
         assert(pe.kind == .NONE);
         assert(Zone_Test.offset_at(zone, instant).seconds == expected.offset);
     }
-} @test
+} @Test
 
 posix_julian_and_extended :: () {
     for rules, index: string.["AAA0BBB,J60/0,J300/0", "AAA0BBB,59/0,300/0"] {
@@ -117,7 +117,7 @@ posix_julian_and_extended :: () {
     fall, _ := Zone_Test.parse(Zone_Test.Timestamp, "2024-11-04T01:00:00Z");
 
     assert(Zone_Test.offset_at(zone, spring).seconds == 3600 && Zone_Test.offset_at(zone, fall).seconds == 0);
-} @test
+} @Test
 
 all_tzif_versions :: () {
     header: [54] u8;
@@ -161,7 +161,7 @@ all_tzif_versions :: () {
             assert(bad.kind != .NONE);
         }
     }
-} @test
+} @Test
 
 // Summer time all year: each year's ends at the instant the next one's starts, on either side of
 // Greenwich, and the start wins.
@@ -189,4 +189,4 @@ posix_summer_time_all_year :: () {
             assert(be.kind == .NONE && back.seconds == instant.seconds, "% %", text, step);
         }
     }
-} @test
+} @Test

@@ -41,7 +41,7 @@
 
         // The line is shaped to draw and to measure, a few times, and not once per character typed.
         expect(ui.text.runs_shaped - before < 10, tprint("% runs shaped for 50 characters", ui.text.runs_shaped - before));
-    } @test
+    } @Test
 
     typing_stays_quick_after_many_edits :: () {
         edit: Text_Edit;
@@ -85,5 +85,5 @@
         after := type_five(*ui);
 
         expect(after < fresh * 5 + 0.25, tprint("5 keys took % s after % s on a fresh file", after, fresh));
-    } @test
+    } @Test
 }

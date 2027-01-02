@@ -44,7 +44,7 @@ physics_hinge_limit_holds_under_load :: (t: *Test) {
     p, q := get_joint_anchors(world, hinge);
 
     expect(approx_equal(p, q, 0.02), tprint("anchors % and % drifted apart", p, q));
-} @test
+} @Test
 
 physics_hinge_motor_spins_at_the_target_speed :: (t: *Test) {
     world := create_world(.{ gravity = .{ 0, 0, 0 } });
@@ -65,7 +65,7 @@ physics_hinge_motor_spins_at_the_target_speed :: (t: *Test) {
 
     expect_near(w.z, 3, 0.1);
     expect(abs(w.x) < 0.01 && abs(w.y) < 0.01);
-} @test
+} @Test
 
 physics_slider_motor_reaches_target_speed_and_respects_limits :: (t: *Test) {
     world := create_world(.{ gravity = .{ 0, 0, 0 } });
@@ -105,7 +105,7 @@ physics_slider_motor_reaches_target_speed_and_respects_limits :: (t: *Test) {
 
     x = get_joint_value(world, slider);
     expect(x < -0.94 && x > -1.06, tprint("slider at %", x));
-} @test
+} @Test
 
 physics_distance_joint_keeps_its_length :: (t: *Test) {
     world := create_world();
@@ -128,7 +128,7 @@ physics_distance_joint_keeps_its_length :: (t: *Test) {
 
     // It swung: the bob is no longer at its start.
     expect(get_position(world, bob).y < 5.9 || get_position(world, bob).x < 2.9);
-} @test
+} @Test
 
 physics_rope_joint_stays_between_its_limits :: (t: *Test) {
     world := create_world();
@@ -159,7 +159,7 @@ physics_rope_joint_stays_between_its_limits :: (t: *Test) {
     for 1..10 step(world, 1.0 / 60);
 
     expect(get_joint_value(world, slack) < 0.95);
-} @test
+} @Test
 
 physics_ball_and_fixed_joints_keep_anchors_together :: (t: *Test) {
     world := create_world();
@@ -225,7 +225,7 @@ physics_ball_and_fixed_joints_keep_anchors_together :: (t: *Test) {
     expect_near(sqrt(dot(offset, offset)), start_distance, 0.05);
     expect(worst_rot < 0.08, tprint("fixed joint twisted by %", worst_rot));
     _ = weld;
-} @test
+} @Test
 
 physics_removing_a_body_removes_its_joints :: (t: *Test) {
     world := create_world();
@@ -251,7 +251,7 @@ physics_removing_a_body_removes_its_joints :: (t: *Test) {
 
     expect(d.index == b.index && d.generation != b.generation);
     expect(!is_valid(world, b) && is_valid(world, d));
-} @test
+} @Test
 
 physics_a_sleeping_body_falls_when_its_joint_goes :: (t: *Test) {
     for remove_anchor: bool.[true, false] {
@@ -274,4 +274,4 @@ physics_a_sleeping_body_falls_when_its_joint_goes :: (t: *Test) {
 
         expect(get_position(world, hanging).y < 0, tprint("the ball floats at y = %", get_position(world, hanging).y));
     }
-} @test
+} @Test

@@ -27,7 +27,7 @@ time_of_day_checks_every_field :: () {
         _, err := Tc.time_of_day(bad[it * 4], bad[it * 4 + 1], bad[it * 4 + 2], bad[it * 4 + 3]);
         expect(err.kind == .INVALID_VALUE, tprint("case % must be rejected", it));
     }
-} @test
+} @Test
 
 first_of_month_keeps_year_and_month :: () {
     for month: 1..12 {
@@ -38,7 +38,7 @@ first_of_month_keeps_year_and_month :: () {
     d := Tc.first_of_month(Tc.Date.{ -9999, 1, 1 });
 
     expect(d.year == -9999 && d.day == 1, "minimum year");
-} @test
+} @Test
 
 nth_weekday_finds_each_occurrence :: () {
     // March 2024 starts on a Friday and has 31 days: five Fridays (1, 8, 15, 22, 29), Saturdays and Sundays.
@@ -50,7 +50,7 @@ nth_weekday_finds_each_occurrence :: () {
     _, missing := Tc.nth_weekday_of_month(2024, 3, .MONDAY, 5);
 
     expect(missing.kind == .INVALID_VALUE, "March 2024 has only four Mondays (4, 11, 18, 25)");
-} @test
+} @Test
 
 nth_weekday_counts_from_the_end :: () {
     last, e := Tc.nth_weekday_of_month(2024, 3, .FRIDAY, -1);
@@ -68,7 +68,7 @@ nth_weekday_counts_from_the_end :: () {
     common, _ := Tc.nth_weekday_of_month(2023, 2, .TUESDAY, -1);
 
     expect(common.day == 28, "common February");
-} @test
+} @Test
 
 nth_weekday_rejects_what_does_not_exist :: () {
     // February 2023 has exactly four of each weekday.
@@ -94,7 +94,7 @@ nth_weekday_rejects_what_does_not_exist :: () {
     _, year := Tc.nth_weekday_of_month(10000, 1, .FRIDAY, 1);
 
     expect(year.kind != .NONE, "year out of range");
-} @test
+} @Test
 
 nth_weekday_agrees_with_the_weekday_of_the_result :: () {
     for year: 2023..2025 {
@@ -109,7 +109,7 @@ nth_weekday_agrees_with_the_weekday_of_the_result :: () {
             }
         }
     }
-} @test
+} @Test
 
 instants_from_micros_and_nanos :: () {
     t, e := Tc.timestamp_from_micros(1500000);
@@ -138,7 +138,7 @@ instants_from_micros_and_nanos :: () {
     expect(e.kind == .NONE && t.seconds == -9223372036 && t.nanoseconds == -854775808, "smallest nanosecond count");
     t, e = Tc.timestamp_from_micros(max_ns);
     expect(e.kind != .NONE, "that many microseconds is past year 9999");
-} @test
+} @Test
 
 units_agree_with_each_other :: () {
     for value: s64.[0, 1, -1, 999, -999, 1000, 123456789, -123456789, 86400000000] {
@@ -150,7 +150,7 @@ units_agree_with_each_other :: () {
 
         expect(e3.kind == .NONE && millis.seconds == value / 1000000, "millis");
     }
-} @test
+} @Test
 
 span_negate_and_abs :: () {
     s := Tc.Span.{ years = 1, months = -2, weeks = 3, days = -4, hours = 5, minutes = -6, seconds = 7, milliseconds = -8, microseconds = 9, nanoseconds = -10 };
@@ -179,7 +179,7 @@ span_negate_and_abs :: () {
     tail := Tc.span_abs(.{ nanoseconds = -1 });
 
     expect(tail.nanoseconds == 1, "only the last unit set");
-} @test
+} @Test
 
 durations_from_clock_spans :: () {
     d, e := Tc.duration_from_span(.{ hours = 1, minutes = 1, seconds = 1, milliseconds = 1, microseconds = 1, nanoseconds = 1 });
@@ -194,7 +194,7 @@ durations_from_clock_spans :: () {
         _, err := Tc.duration_from_span(span);
         expect(err.kind == .RELATIVE_REQUIRED, tprint("calendar span %", it_index));
     }
-} @test
+} @Test
 
 zoned_values_follow_their_zone :: () {
     o, _ := Tc.offset(-5 * 3600);
@@ -214,4 +214,4 @@ zoned_values_follow_their_zone :: () {
     wall := Tc.to_civil(now.zone, now.timestamp);
 
     expect(wall.date.year >= 2024, "civil year");
-} @test @skip_on(.WASM, reason = "the interpreter's wasm host has no wall clock")
+} @Test @SkipOn(.WASM, reason = "the interpreter's wasm host has no wall clock")

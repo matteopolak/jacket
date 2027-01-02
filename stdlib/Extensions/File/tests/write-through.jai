@@ -72,7 +72,7 @@ ThroughFs :: #import "Extensions/File";
         expect_through_names(far, 1);
         expect_through_names(near, 1);
         expect_through_names(folder.path, 3);
-    } @test
+    } @Test
 
     absolute_links :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");
@@ -92,7 +92,7 @@ ThroughFs :: #import "Extensions/File";
 
         through_ok(failure);
         assert(info.kind == .LINK);
-    } @test
+    } @Test
 
     links_through_a_linked_folder :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");
@@ -113,7 +113,7 @@ ThroughFs :: #import "Extensions/File";
         expect_through_file(ThroughFs.join(folder.path, "a/real.txt"), "new");
         expect_through_link(ThroughFs.join(deep, "up"), "../real.txt");
         assert(!ThroughFs.exists(ThroughFs.join(folder.path, "real.txt")));
-    } @test
+    } @Test
 
     dangling_links_create_their_target :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");
@@ -138,7 +138,7 @@ ThroughFs :: #import "Extensions/File";
         assert(failure.error == .NOT_FOUND && failure.path == lost, "%", ThroughFs.describe(failure));
         expect_through_link(lost, "nowhere/file");
         expect_through_names(folder.path, 3);
-    } @test
+    } @Test
 
     link_loops_fail :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");
@@ -159,7 +159,7 @@ ThroughFs :: #import "Extensions/File";
         expect_through_link(a, "b");
         expect_through_link(b, "a");
         expect_through_names(folder.path, 2);
-    } @test
+    } @Test
 
     links_to_folders_are_not_replaced :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");
@@ -174,7 +174,7 @@ ThroughFs :: #import "Extensions/File";
 
         assert(ThroughFs.write_text(path, "x").error == .IS_A_DIRECTORY);
         expect_through_link(path, "inner");
-    } @test
+    } @Test
 
     copies_over_a_link_write_its_target :: (t: *Test) {
         folder := ThroughFs.make_temp_dir("jai-through-");
@@ -194,7 +194,7 @@ ThroughFs :: #import "Extensions/File";
         expect_through_link(path, "real");
         expect_through_file(real, "copied");
         expect_through_names(folder.path, 3);
-    } @test
+    } @Test
 
     // Copying a tree stays inside the destination: a link in it is replaced, never written through.
     copying_a_tree_does_not_leave_it :: (t: *Test) {
@@ -221,7 +221,7 @@ ThroughFs :: #import "Extensions/File";
         assert(!ThroughFs.exists(ThroughFs.join(folder.path, "missing")));
         expect_through_file(ThroughFs.join(destination, "f"), "new");
         expect_through_file(ThroughFs.join(destination, "g"), "new");
-    } @test
+    } @Test
 
     #if OS != .WINDOWS {
         replacing_a_file_keeps_its_permissions :: (t: *Test) {
@@ -245,7 +245,7 @@ ThroughFs :: #import "Extensions/File";
                 through_ok(failure);
                 assert(info.permissions == it, "%: %", it, info.permissions);
             }
-        } @test
+        } @Test
     }
 
     // Moving is a rename: it takes the place of the link.
@@ -265,7 +265,7 @@ ThroughFs :: #import "Extensions/File";
         through_ok(ThroughFs.move(source, path, overwrite = true));
         expect_through_file(real, "old");
         expect_through_file(path, "moved");
-    } @test
+    } @Test
 
     // Needs a second volume: `/dev/shm` on Linux, else the drive the test runs on when the temporary folder is on another.
     links_across_volumes :: (t: *Test) {
@@ -304,5 +304,5 @@ ThroughFs :: #import "Extensions/File";
 
         through_ok(stat_failure);
         assert(info.kind == .LINK);
-    } @test
+    } @Test
 }

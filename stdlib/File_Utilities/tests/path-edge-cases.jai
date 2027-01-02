@@ -23,7 +23,7 @@ parsing_empty_and_separator_only_text :: () {
     expect_equal(double.words.count, 3);
     expect_equal(double.words[2], "c");
     expect(!double.trailing_slash);
-} @test
+} @Test
 
 reducing_dot_dot_in_relative_and_rooted_paths :: () {
     relative := FU.parse_path("../../a/b/../..");
@@ -54,7 +54,7 @@ reducing_dot_dot_in_relative_and_rooted_paths :: () {
     defer array_free(reduced.words);
     expect_equal(reduced.words.count, 2);
     expect_equal(kept.words.count, 5);
-} @test
+} @Test
 
 path_text_roundtrips_with_the_platform_separator :: () {
     path := FU.parse_path("/usr//local/bin/");
@@ -96,7 +96,7 @@ path_text_roundtrips_with_the_platform_separator :: () {
 
     defer free(root);
     expect_equal(root, SEPARATOR);
-} @test
+} @Test
 
 searching_for_words_in_a_path :: () {
     path := FU.parse_path("a/b/c/b/c");
@@ -120,7 +120,7 @@ searching_for_words_in_a_path :: () {
     found, position = FU.path_contains(path, string.[]);
     expect(found);
     expect_equal(position, 0);
-} @test
+} @Test
 
 permanent_copies_outlive_their_text :: () {
     text := copy_string("/x/yy/zzz/");
@@ -142,7 +142,7 @@ permanent_copies_outlive_their_text :: () {
 
     expect_equal(copy.words.count, 0);
     FU.free_permanent(copy);
-} @test
+} @Test
 
 missing_folders_are_counted_from_the_start :: () {
     empty := FU.parse_path("");
@@ -166,7 +166,7 @@ missing_folders_are_counted_from_the_start :: () {
     exists, count = FU.how_much_of_path_exists_on_the_local_filesystem(dot);
     expect(!exists);
     expect_equal(count, 1);
-} @test
+} @Test
 
 #scope_file
 

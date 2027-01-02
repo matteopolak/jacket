@@ -17,7 +17,7 @@ a_synthetic_run_has_one_cluster_per_character :: () {
     expect_equal(run.clusters[1].end, 2);
     expect_near(run.width, 1.8, 0.0001);
     expect_equal(run.glyphs.count, 0); // a synthetic font draws nothing
-} @test
+} @Test
 
 // As in point-sized text, a tab is as wide as four spaces and draws nothing.
 a_tab_is_four_spaces_wide :: () {
@@ -31,7 +31,7 @@ a_tab_is_four_spaces_wide :: () {
     require(run.clusters.count == 3);
     expect_near(run.clusters[1].width, 2.4, 0.0001);
     expect_near(run.clusters[2].x, 3.0, 0.0001);
-} @test
+} @Test
 
 the_same_string_and_fonts_give_the_cached_run :: () {
     text: Text_System;
@@ -45,7 +45,7 @@ the_same_string_and_fonts_give_the_cached_run :: () {
 
     expect(first == again);
     expect(first != other);
-} @test
+} @Test
 
 hebrew_letters_show_right_to_left_in_any_font :: () {
     text: Text_System;
@@ -65,7 +65,7 @@ hebrew_letters_show_right_to_left_in_any_font :: () {
 
     expect(shaped_sdf_run(*text, "\xd7\x90 ab", .[]).rtl);
     expect(shaped_sdf_run(*text, "ab", .[], .RIGHT_TO_LEFT).rtl);
-} @test
+} @Test
 
 #if OS != .WASM {
     #import "Extensions/System";
@@ -95,7 +95,7 @@ hebrew_letters_show_right_to_left_in_any_font :: () {
         require(run.glyphs.count == 1);
         expect(run.glyphs[0].glyph.visible);
         expect_near(run.width, run.clusters[0].width, 0.0001);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_span_switches_the_font :: () {
         text: Text_System;
@@ -111,7 +111,7 @@ hebrew_letters_show_right_to_left_in_any_font :: () {
         expect_equal(run.glyphs.count, 2);
         expect(run.glyphs[1].cluster == 1);
         expect_near(run.clusters[3].width, 0.6, 0.0001);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_glyph_by_character_and_by_shaping_is_one_atlas_entry :: () {
         text: Text_System;
@@ -125,7 +125,7 @@ hebrew_letters_show_right_to_left_in_any_font :: () {
         require(run.glyphs.count == 1);
         expect_equal(run.glyphs[0].glyph.u0, by_character.u0);
         expect_equal(run.glyphs[0].glyph.v0, by_character.v0);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     kerning_moves_a_shaped_pair_closer :: () {
         text: Text_System;
@@ -138,5 +138,5 @@ hebrew_letters_show_right_to_left_in_any_font :: () {
         v := shaped_sdf_run(*text, "V", .[.{ 0, font }]).width;
 
         expect(pair < a + v);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 }

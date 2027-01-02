@@ -76,7 +76,7 @@
         send_key(*ui, .ENTER);
         frame(*ui);
         expect_equal(string.{ session.pending.count, session.pending.data }, "\x03\x1b[A\r");
-    } @test
+    } @Test
 
     a_selection_stays_on_its_text_as_output_arrives :: () {
         session: Term.Session;
@@ -103,7 +103,7 @@
         expect_selected(*session, "one\ntwo");
         require(Term.scroll_view(*session, 2));
         expect_selected(*session, "one\ntwo");
-    } @test
+    } @Test
 
     // Whether the line under text an input method is composing is drawn.
     marked_underline :: (ui: *UI_State) -> bool {
@@ -147,7 +147,7 @@
         frame(*ui);
         expect_equal(string.{ session.pending.count, session.pending.data }, "仮名");
         expect(!marked_underline(*ui));
-    } @test
+    } @Test
 
     a_drag_ends_when_the_grid_shrinks_under_it :: () {
         session: Term.Session;
@@ -177,7 +177,7 @@
 
         defer free(text);
         expect_equal(text, "");
-    } @test
+    } @Test
 
     styled_cells_render_from_the_glyph_cache :: () {
         session: Term.Session;
@@ -214,7 +214,7 @@
 
         defer free(text.data);
         expect_equal(text, "");
-    } @test
+    } @Test
 
     colours_come_from_the_theme_and_cells_sit_inside_the_padding :: () {
         session: Term.Session;
@@ -256,7 +256,7 @@
         expect_equal(blue_cells, 1);
         expect(reds >= 1);
         expect(leftmost >= node.rect.x + theme.padding);
-    } @test
+    } @Test
 
     // Mounts a 12 by 3 terminal showing "hello world" and returns the point at the middle of cell `column` on the first row.
     selection_fixture :: (session: *Term.Session, ui: *UI_State) {
@@ -319,7 +319,7 @@
         defer free(none.data);
         expect_equal(none, "");
         expect_equal(session.selection_start, -1);
-    } @test
+    } @Test
 
     a_double_click_selects_a_word_and_a_triple_click_the_row :: () {
         session: Term.Session;
@@ -354,7 +354,7 @@
 
         defer free(row.data);
         expect_equal(row, "hello world"); // without the blank cell that ends the row
-    } @test
+    } @Test
 
     the_terminal_scrolls_rows_and_keeps_small_deltas :: () {
         session: Term.Session;
@@ -386,7 +386,7 @@
 
         frame(*ui);
         expect_equal(session.view_back, 2);
-    } @test
+    } @Test
 
     a_quiet_shell_is_polled_less_often_until_the_user_types :: () {
         session: Term.Session;
@@ -415,7 +415,7 @@
         send_text(*ui, "a");
         frame(*ui);
         expect(next_wake(*ui) - ui.now < 0.02, "typing is answered at once");
-    } @test
+    } @Test
 
     // Mounts a 12 by 2 terminal that shows "ab" and has the cursor after it.
     fixture_focus: bool;
@@ -494,7 +494,7 @@
         terminal_changed(find_label(*ui, "terminal"));
         frame(*ui);
         expect(cursor_block(*ui, false).w > 0, "output makes it solid");
-    } @test
+    } @Test
 
     the_block_inverts_the_glyph_under_it :: () {
         session: Term.Session;
@@ -523,7 +523,7 @@
         }
 
         expect(found, "the glyph under the cursor is still drawn");
-    } @test
+    } @Test
 
     an_unfocused_cursor_is_a_hollow_block_that_does_not_blink :: () {
         session: Term.Session;
@@ -549,7 +549,7 @@
         defer free(*focused);
         defer Term.close_session(*focused_session);
         expect(focused.timers.count == ui.timers.count + 1, "a focused blinking cursor arms one timer");
-    } @test
+    } @Test
 
     decscusr_changes_the_drawn_shape_and_a_steady_cursor_does_not_blink :: () {
         session: Term.Session;
@@ -588,7 +588,7 @@
         for ui.draw.cmds if it.kind == .RECT && it.color == caret && it.rect.h <= 3 && abs(it.rect.w - size.x) <= 1 underline = true;
 
         expect(underline, "an underline the width of a cell");
-    } @test
+    } @Test
 }
 
 #if OS != .WASM && OS != .MACOS {
@@ -608,5 +608,5 @@
         send_text(*ui, "@");
         frame(*ui);
         expect_equal(string.{ session.pending.count, session.pending.data }, "@");
-    } @test
+    } @Test
 }

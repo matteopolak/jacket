@@ -33,7 +33,7 @@ schema_parses_and_describes_the_type :: (t: *Test) {
     assert(has_text(text, "Vec3_q100 position = 5;"));
     assert(has_text(text, "fixed32 rotation = 7;"));
     assert(!has_text(text, "debug_counter = "));
-} @test
+} @Test
 
 net_bytes_decode_with_the_generated_type :: (t: *Test) {
     sample := Sample.{ hp = 42.5, armor = -7, name = "ada", slots = .[1, 2, 250], position = .{ 1.25, -3.5, 100 }, velocity = .{ 0.5, 0, 0 }, score = 1 << 40 };
@@ -64,7 +64,7 @@ net_bytes_decode_with_the_generated_type :: (t: *Test) {
 
     assert(decode_struct(bytes, codec_for(Sample), cast(*u8) *back));
     assert(back.hp == 3 && back.armor == 9 && back.name == "bob");
-} @test
+} @Test
 
 round_trip_with_quantization :: (t: *Test) {
     sample := Sample.{ position = .{ 12.345, -0.004, 7.0 }, rotation = normalize_or(quat_axis_angle(Vec3.{ 1, 1, 0 }, 2.0), Quat.IDENTITY) };
@@ -84,7 +84,7 @@ round_trip_with_quantization :: (t: *Test) {
 
     assert(abs(d.x * q.x + d.y * q.y + d.z * q.z + d.w * q.w) > 0.9999);
     assert(back.debug_counter == 0);
-} @test
+} @Test
 
 deltas_carry_only_what_changed :: (t: *Test) {
     codec := codec_for(Sample);
@@ -115,7 +115,7 @@ deltas_carry_only_what_changed :: (t: *Test) {
     assert(decode_struct(delta.data, codec, cast(*u8) *c));
     assert(struct_equal(codec, cast(*u8) *c, cast(*u8) *b));
     assert(c.hp == 10 && c.position.y == 5 && c.position.x == 1);
-} @test
+} @Test
 
 smallest_three_is_accurate :: (t: *Test) {
     rng := Prng.{ state = 99 };
@@ -126,7 +126,7 @@ smallest_three_is_accurate :: (t: *Test) {
         dot_product := q.x * u.x + q.y * u.y + q.z * u.z + q.w * u.w;
         assert(abs(dot_product) > 0.9998, "% vs % -> %", q, u, dot_product);
     }
-} @test
+} @Test
 
 varints_and_zigzag :: (t: *Test) {
     w: Byte_Writer;
@@ -146,7 +146,7 @@ varints_and_zigzag :: (t: *Test) {
 
     get_varint(*r);
     assert(r.failed);
-} @test
+} @Test
 
 has_text :: (text: string, part: string) -> bool {
     return find_index_from_left(text, part) >= 0;

@@ -30,7 +30,7 @@ formats_and_decoders :: (t: *Test) {
             if picture.format != "JPEG" expect(picture.image.pixels[0] == 255);
         }
     }
-} @test
+} @Test
 
 bad_data_and_signature :: (t: *Test) {
     expect_equal(format_name(cast([] u8) "GIF89a", "wrong.jpg"), "GIF");
@@ -46,7 +46,7 @@ bad_data_and_signature :: (t: *Test) {
 
     defer release_picture(*missing);
     expect(missing.error.count > 0);
-} @test
+} @Test
 
 thumbnails_keep_aspect_and_alpha :: (t: *Test) {
     w, h := thumbnail_size(400, 100, 112);
@@ -65,7 +65,7 @@ thumbnails_keep_aspect_and_alpha :: (t: *Test) {
     expect(small.width == 16 && small.height == 8);
     expect(small.pixels[3] == 255);
     expect(small.pixels[(small.width - 1) * 4 + 3] == 128);
-} @test
+} @Test
 
 cache_evicts_least_recent_and_replaces :: (t: *Test) {
     cache: Cache;
@@ -90,7 +90,7 @@ cache_evicts_least_recent_and_replaces :: (t: *Test) {
     defer Image.free(*oversized);
     expect(!admit(*cache, 1, oversized));
     expect(cache.used == 20);
-} @test
+} @Test
 
 zoom_anchors_and_clamps :: (t: *Test) {
     view := fit_view(400, 200, 800, 600);
@@ -106,7 +106,7 @@ zoom_anchors_and_clamps :: (t: *Test) {
     expect(view.zoom == 64);
     zoom_at(*view, 0.000001, 123, 234);
     expect(view.zoom == 0.01);
-} @test
+} @Test
 
 worker_batches_respect_cap :: (t: *Test) {
     root := temp_dir(t);
@@ -124,7 +124,7 @@ worker_batches_respect_cap :: (t: *Test) {
     expect_equal(failed, 1);
     load_thumbnails(*cache, 0, 24);
     expect(cache.used <= cache.cap);
-} @test
+} @Test
 
 exports_round_trip :: (t: *Test) {
     image := make_fixture_picture();
@@ -142,7 +142,7 @@ exports_round_trip :: (t: *Test) {
     }
 
     expect(!export_picture(image, "unsupported.gif"));
-} @test
+} @Test
 
 export_extensions_ignore_case :: (t: *Test) {
     image := make_fixture_picture();
@@ -158,7 +158,7 @@ export_extensions_ignore_case :: (t: *Test) {
         defer release_picture(*back);
         expect(back.image.width == 64 && back.image.height == 32, it);
     }
-} @test
+} @Test
 
 a_page_larger_than_the_cap_keeps_every_thumbnail :: (t: *Test) {
     root := temp_dir(t);
@@ -178,4 +178,4 @@ a_page_larger_than_the_cap_keeps_every_thumbnail :: (t: *Test) {
     expect(cache.used <= cache.cap);
 
     for cache.entries expect(it.thumb.pixels.count > 0, it.path);
-} @test
+} @Test

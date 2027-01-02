@@ -89,7 +89,7 @@
         // A coverage bitmap has every grey between none and full along the outline, not just black and white.
         expect(edge > full / 2, "the outline has partial coverage");
         expect(full > 0, "the stems are fully covered");
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     glyphs_are_rasterized_at_the_device_scale :: () {
         text: Text_System;
@@ -111,7 +111,7 @@
         device_height := font_metrics(*text, .SANS, 16).line_height * 2;
 
         expect(abs(device_height - cast(float) cast(int) (device_height + 0.5)) < 0.001, "line heights are whole device pixels");
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     shifted_glyphs_move_by_the_fraction :: () {
         text: Text_System;
@@ -134,7 +134,7 @@
         }
 
         expect_equal(glyph_at_phase(*text, glyph, 0).u0, glyph.u0);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 
     a_shifted_glyph_is_cached :: () {
         text: Text_System;
@@ -150,5 +150,5 @@
         expect_equal(again.u0, first.u0);
         expect_equal(again.v0, first.v0);
         expect_equal(text.atlas.version, version);
-    } @test @needs(.TEST_FONT)
+    } @Test @Needs(.TEST_FONT)
 }

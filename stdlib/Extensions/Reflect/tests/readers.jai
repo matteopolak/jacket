@@ -50,4 +50,4 @@ note_readers :: () {
     assert(volume.value.names.count == 2 && volume.value.names[1] == "b\n");
     assert(!SLIDERS[1].found && SLIDERS[1].value.step == 0.1);
     assert(SLIDERS[2].value.min == 1 && SLIDERS[2].value.scale == .LOGARITHMIC);
-} @test
+} @Test

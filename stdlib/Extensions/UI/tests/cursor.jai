@@ -70,7 +70,7 @@
         expect_equal(cast(int) state.ui.input.cursor, cast(int) Cursor_Kind.ARROW);
         expect_equal(state.calls, 2);
         expect_equal(cast(int) state.last, cast(int) Cursor_Kind.ARROW);
-    } @test
+    } @Test
 
     text_fields_and_split_bars_ask_for_their_cursor :: () {
         state := New(Cursor_Probe);
@@ -110,7 +110,7 @@
         hover_node(bar);
         expect_equal(cast(int) state.ui.input.cursor, cast(int) Cursor_Kind.RESIZE_HORIZONTAL);
         expect_equal(cast(int) state.last, cast(int) Cursor_Kind.RESIZE_HORIZONTAL);
-    } @test
+    } @Test
 
     regaining_focus_applies_the_shape_again :: () {
         state := New(Cursor_Probe);
@@ -147,6 +147,6 @@
         route_event(*state.ui, event);
         expect_equal(state.calls, 2);
         expect_equal(cast(int) state.last, cast(int) Cursor_Kind.TEXT);
-    } @test
+    } @Test
 
 }

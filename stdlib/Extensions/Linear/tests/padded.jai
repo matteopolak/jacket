@@ -14,14 +14,14 @@ layout_is_sixteen_byte_aligned :: () {
     expect(m == Mat3A.IDENTITY && a == Affine3A.IDENTITY, "a new value is the identity");
     expect(Mat3A.ZERO.cols[1] == Vec3A.ZERO && m.cols[1] == Vec3A.Y, "columns are Vec3A");
     expect(type_of(a.basis) == Mat3A && type_of(a.origin) == Vec3A, "an Affine3A holds a Mat3A and a Vec3A");
-} @test
+} @Test
 
 array_elements_are_spaced_sixteen_bytes_apart :: () {
     items: [3] Mat3A;
     first := cast(u64) *items[0];
     second := cast(u64) *items[1];
     expect(second - first == 48 && first % 16 == 0 && second % 16 == 0, "consecutive matrices keep their alignment");
-} @test
+} @Test
 
 constructors_match_the_packed_matrix :: () {
     q := from_axis_angle(Quat, normalize(Vec3.{ 1, 2, 3 }), 0.7);
@@ -46,7 +46,7 @@ constructors_match_the_packed_matrix :: () {
     expect(convert(Mat3, padded) == packed && type_of(padded) == Mat3A, "from_cols takes Vec3A columns");
     expect(convert(Mat3, from_rows(convert(Vec3A, c0), convert(Vec3A, c1), convert(Vec3A, c2))) == from_rows(c0, c1, c2), "from_rows");
     expect(row(padded, 1) == row(packed, 1) && padded[2] == convert(Vec3A, c2) && padded[2][1] == 8, "row and column access");
-} @test
+} @Test
 
 operations_match_the_packed_matrix :: () {
     a := from_axis_angle(Mat3A, normalize(Vec3.{ 1, 1, 0 }), 0.4) * scale(Mat3A, Vec3.{ 1, 2, 3 });
@@ -76,7 +76,7 @@ operations_match_the_packed_matrix :: () {
     expect(is_finite(a) && approx_equal(a, a, 0) && !approx_equal(a, b, 1.0e-3), "is_finite and approx_equal");
 
     for c: 0..2 for r : 0..2 expect(a[c][r] == pa.e[c * 3 + r], tprint("element % of column %", r, c));
-} @test
+} @Test
 
 euler_and_quaternion_round_trip :: () {
     m := from_euler(Mat3A, .YXZ, 0.3, 0.2, 0.1);
@@ -88,7 +88,7 @@ euler_and_quaternion_round_trip :: () {
     expect(approx_equal(q, from_euler(Quat, .YXZ, 0.3, 0.2, 0.1), 1.0e-6), "from_mat");
     expect(approx_equal(look_at_rh(Mat3A, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y), Mat3A.IDENTITY, 1.0e-6), "look_at_rh");
     expect(convert(Mat3, look_to_lh(Mat3A, Vec3.X, Vec3.Y)) == look_to_lh(Mat3, Vec3.X, Vec3.Y), "look_to_lh");
-} @test
+} @Test
 
 conversions_keep_every_element :: () {
     m3 := from_euler(Mat3, .ZYX, 0.4, 0.3, 0.2);
@@ -100,7 +100,7 @@ conversions_keep_every_element :: () {
     expect(convert(Mat3, convert(Mat3A, m4)) == convert(Mat3, m4), "Mat4 to Mat3A");
     expect(convert(Mat4, convert(Mat3A, m4)) == convert(Mat4, convert(Mat3, m4)), "Mat3A to Mat4");
     expect(convert(DMat3, m3a) == convert(DMat3, m3), "Mat3A to DMat3");
-} @test
+} @Test
 
 affine_matches_the_packed_transform :: () {
     q := from_axis_angle(Quat, normalize(Vec3.{ 1, -1, 2 }), 1.1);
@@ -134,7 +134,7 @@ affine_matches_the_packed_transform :: () {
 
     expect(approx_equal(s, scales, 1.0e-5) && approx_equal(t, shift, 1.0e-6) && approx_equal(r, q, 1.0e-5), "to_scale_rotation_translation");
     expect(is_finite(a) && approx_equal(a, a, 0), "is_finite and approx_equal");
-} @test
+} @Test
 
 affine_and_matrix_convert_both_ways :: () {
     a := from_scale_rotation_translation(Affine3A, Vec3.ONE, rotation_z(Quat, 0.6), Vec3.{ 1, 2, 3 });
@@ -151,7 +151,7 @@ affine_and_matrix_convert_both_ways :: () {
 
     expect(approx_equal(transform_point(view, Vec3.ZERO), Vec3.{ 0, 0, -5 }, 1.0e-6), "look_at_rh");
     expect(convert(Affine3, view) == look_at_rh(Affine3, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y), "look_at_rh matches Affine3");
-} @test
+} @Test
 
 // ---- Properties on random inputs ----
 
@@ -200,4 +200,4 @@ random_inputs_agree_with_the_packed_types :: () {
 
         expect(mok == pmok && convert(Mat3, minv) == pminv, tprint("matrix inverse at %", it));
     }
-} @test
+} @Test

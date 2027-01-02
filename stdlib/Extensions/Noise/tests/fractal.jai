@@ -29,7 +29,7 @@ a_single_octave_is_the_basic_noise :: (spot: Spot) {
     expect(fbm(*n, p, one, .SIMPLEX) == simplex_noise(*n, p), "simplex");
     expect(fbm(*n, p, one, .VALUE) == value_noise(*n, p), "value");
     expect(sample_noise(*n, p, .SIMPLEX) == simplex_noise(*n, p), "sample_noise");
-} @test @property(100) @generate(any_spot)
+} @Test @Property(100) @Generate(any_spot)
 
 fbm_adds_octaves_with_decreasing_weights :: (spot: Spot) {
     n := make_noise(spot.seed);
@@ -42,7 +42,7 @@ fbm_adds_octaves_with_decreasing_weights :: (spot: Spot) {
     expected := (a + 0.5 * b + 0.25 * c) / 1.75;
 
     expect(approx_equal(fbm(*n, p, f), expected, 1.0e-6), tprint("fbm % vs %", fbm(*n, p, f), expected));
-} @test @property(100) @generate(any_spot)
+} @Test @Property(100) @Generate(any_spot)
 
 fractals_stay_in_their_ranges :: (spot: Spot) {
     n := make_noise(spot.seed);
@@ -61,14 +61,14 @@ fractals_stay_in_their_ranges :: (spot: Spot) {
             expect(t >= 0 && t <= 1, tprint("turbulence % with % octaves: %", kind, octaves, t));
         }
     }
-} @test @property(60) @generate(any_spot)
+} @Test @Property(60) @Generate(any_spot)
 
 fewer_than_one_octave_counts_as_one :: () {
     n := make_noise(1);
     p := Vec2.{ 0.4, 0.7 };
 
     expect(fbm(*n, p, .{ octaves = 0 }) == fbm(*n, p, .{ octaves = 1 }) && fbm(*n, p, .{ octaves = -3 }) == gradient_noise(*n, p), "octaves below 1");
-} @test
+} @Test
 
 more_gain_makes_a_rougher_surface :: () {
     // The mean change between neighbouring samples grows with the weight of the high octaves.
@@ -85,7 +85,7 @@ more_gain_makes_a_rougher_surface :: () {
     }
 
     expect(rough > smooth * 1.5, tprint("gain 0.8 changed by %, gain 0.3 by %", rough, smooth));
-} @test
+} @Test
 
 ridged_peaks_where_the_noise_crosses_zero :: () {
     n := make_noise(4);
@@ -100,7 +100,7 @@ ridged_peaks_where_the_noise_crosses_zero :: () {
         expect(approx_equal(r, (1 - abs(v)) * (1 - abs(v)), 1.0e-6), tprint("ridged % for noise %", r, v));
         expect(approx_equal(turbulence(*n, p, one), abs(v), 1.0e-6), "turbulence of one octave");
     }
-} @test
+} @Test
 
 warp_moves_each_axis_by_at_most_the_strength :: (spot: Spot) {
     n := make_noise(spot.seed);
@@ -115,7 +115,7 @@ warp_moves_each_axis_by_at_most_the_strength :: (spot: Spot) {
     expect(max_element(abs(q2 - Vec2.{ p.x, p.y })) <= strength + 1.0e-5, tprint("2D moved by %", q2));
     expect(max_element(abs(q4 - Vec4.{ p.x, p.y, p.z, 1 })) <= strength + 1.0e-5, tprint("4D moved by %", q4));
     expect(warp(*n, p, 0) == p, "no strength, no change");
-} @test @property(100) @generate(any_spot)
+} @Test @Property(100) @Generate(any_spot)
 
 warp_shifts_the_axes_by_different_amounts :: () {
     n := make_noise(9);
@@ -129,7 +129,7 @@ warp_shifts_the_axes_by_different_amounts :: () {
     }
 
     expect(equal_shifts < 5, tprint("% of 200 samples moved x and y equally", equal_shifts));
-} @test
+} @Test
 
 a_warped_height_map_is_still_smooth :: () {
     // Terrain from fbm of warped coordinates: neighbouring samples stay close.
@@ -144,4 +144,4 @@ a_warped_height_map_is_still_smooth :: () {
     }
 
     expect(worst < 0.1, tprint("largest step %", worst));
-} @test
+} @Test

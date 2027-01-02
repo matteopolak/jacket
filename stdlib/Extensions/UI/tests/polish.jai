@@ -32,7 +32,7 @@
         short := find_label(*ui, "Hi");
 
         expect_equal(fit_text(*ui, short, short.text), "Hi");
-    } @test
+    } @Test
 
     vertical_separators_keep_their_height_in_a_centred_row :: () {
         ui := headless();
@@ -52,5 +52,5 @@
 
         expect_equal(bar.rect.w, 1.0);
         expect_equal(bar.rect.h, 16.0);
-    } @test
+    } @Test
 }

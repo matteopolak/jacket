@@ -48,7 +48,7 @@ cpu_counter_lies_between_two_reads_of_the_clock :: () {
             expect(bracketed > 0);
         }
     }
-} @test
+} @Test
 
 // The test runs only on Linux and macOS: elsewhere it is skipped and its body left out, since the
 // directory still compiles as one program there.

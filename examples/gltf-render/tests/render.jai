@@ -46,7 +46,7 @@ the_built_in_model_has_every_part :: (t: *Test) {
     // The floor reaches from -3 to 3.
     expect_equal(scene.low.x, -3);
     expect_equal(scene.high.z, 3);
-} @test
+} @Test
 
 a_surface_is_seen_from_the_front_only :: (t: *Test) {
     scene := one_triangle();
@@ -59,7 +59,7 @@ a_surface_is_seen_from_the_front_only :: (t: *Test) {
     defer free(*back);
     expect(red_at(front, 32, 36) > 150);
     expect(red_at(back, 32, 36) < 150);
-} @test
+} @Test
 
 the_nearer_surface_hides_the_farther_one :: (t: *Test) {
     scene := one_triangle();
@@ -80,7 +80,7 @@ the_nearer_surface_hides_the_farther_one :: (t: *Test) {
     at := (36 * 64 + 32) * 3;
 
     expect(picture.pixels[at + 1] > 150, "the white triangle is in front");
-} @test
+} @Test
 
 a_triangle_through_the_camera_is_cut_at_the_near_plane :: (t: *Test) {
     scene := one_triangle();
@@ -94,7 +94,7 @@ a_triangle_through_the_camera_is_cut_at_the_near_plane :: (t: *Test) {
     defer free(*picture);
     // The part in front of the eye fills the bottom of the picture.
     expect(red_at(picture, 32, 62) > 150);
-} @test
+} @Test
 
 threads_do_not_change_the_picture :: (t: *Test) {
     scene := demo_scene();
@@ -107,7 +107,7 @@ threads_do_not_change_the_picture :: (t: *Test) {
     defer free(*alone);
     defer free(*together);
     expect(cast(string) alone.pixels == cast(string) together.pixels);
-} @test
+} @Test
 
 a_broken_model_says_why :: (t: *Test) {
     _, problem := load_scene("glTF");
@@ -115,7 +115,7 @@ a_broken_model_says_why :: (t: *Test) {
     expect(problem != "");
     _, problem = load_scene("{\"asset\":{\"version\":\"2.0\"}}");
     expect_equal(problem, "there are no triangles to draw");
-} @test
+} @Test
 
 a_tiny_model_is_not_cut_away :: (t: *Test) {
     scene := one_triangle();
@@ -130,7 +130,7 @@ a_tiny_model_is_not_cut_away :: (t: *Test) {
 
     defer free(*picture);
     expect(red_at(picture, 32, 32) > 150);
-} @test
+} @Test
 
 a_corner_that_projects_far_off_the_picture_is_drawn :: (t: *Test) {
     scene := one_triangle();
@@ -142,7 +142,7 @@ a_corner_that_projects_far_off_the_picture_is_drawn :: (t: *Test) {
 
     defer free(*picture);
     expect(red_at(picture, 32, 36) > 150);
-} @test
+} @Test
 
 a_mirrored_node_is_not_drawn_inside_out :: (t: *Test) {
     scene, problem := load_scene("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"mesh\":0,\"scale\":[-1,1,1]}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"buffers\":[{\"byteLength\":36,\"uri\":\"data:application/octet-stream;base64,AACAvwAAgL8AAAAAAACAPwAAgL8AAAAAAAAAAAAAgD8AAAAA\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[-1,-1,0],\"max\":[1,1,0]}]}");
@@ -153,4 +153,4 @@ a_mirrored_node_is_not_drawn_inside_out :: (t: *Test) {
 
     defer free(*picture);
     expect(red_at(picture, 32, 36) > 150, "the face towards the camera is drawn");
-} @test
+} @Test

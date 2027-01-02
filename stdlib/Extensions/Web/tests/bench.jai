@@ -28,5 +28,5 @@
 
         render_parallel(jobs, render_large, *w);
         assert(w.errors.count == 0 && w.files.count == 30_000);
-    } @bench @samples(5)
+    } @Bench @Samples(5)
 }

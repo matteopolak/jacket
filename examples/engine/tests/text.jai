@@ -80,7 +80,7 @@ right_to_left_text_without_a_box_wraps_into_the_room_on_its_left :: () {
     // Centered text grows both ways and does not wrap.
     layout_text(*fonts, .{ text = "ab cd", size = 10, align = .CENTER }, room_right, *layout);
     expect_equal(layout.lines, 1);
-} @test
+} @Test
 
 lines_wrap_between_words_at_the_box_width :: () {
     fonts := synthetic_fonts();
@@ -110,7 +110,7 @@ lines_wrap_between_words_at_the_box_width :: () {
 
     expect_equal(wrapped.lines, 2);
     expect_equal(wrapped.width, 30.0);
-} @test
+} @Test
 
 newlines_break_lines_and_a_long_word_breaks_between_letters :: () {
     fonts := synthetic_fonts();
@@ -128,7 +128,7 @@ newlines_break_lines_and_a_long_word_breaks_between_letters :: () {
     defer array_free(long.quads);
 
     expect_equal(long.lines, 2); // six letters (36) fit a line of 40
-} @test
+} @Test
 
 letter_spacing_and_line_height_scale_with_the_size :: () {
     fonts := synthetic_fonts();
@@ -142,7 +142,7 @@ letter_spacing_and_line_height_scale_with_the_size :: () {
     // Two letters of 12 with 2 between them; no spacing after the last.
     expect(abs(layout.width - 26) < 0.001);
     expect(abs(layout.height - 80) < 0.001);
-} @test
+} @Test
 
 text_that_does_not_fit_is_cut_ended_or_shrunk :: () {
     fonts := synthetic_fonts();
@@ -185,7 +185,7 @@ text_that_does_not_fit_is_cut_ended_or_shrunk :: () {
 
     expect_equal(fits.size, 10.0);
     expect(!fits.overflowed);
-} @test
+} @Test
 
 rich_markup_is_not_measured_and_unknown_tags_stay :: () {
     fonts := synthetic_fonts();
@@ -209,7 +209,7 @@ rich_markup_is_not_measured_and_unknown_tags_stay :: () {
     defer array_free(kept.quads);
 
     expect_equal(kept.width, 42.0); // "[b] [x]"
-} @test
+} @Test
 
 the_anchor_is_on_the_side_align_and_vertical_name :: () {
     fonts := synthetic_fonts();
@@ -223,7 +223,7 @@ the_anchor_is_on_the_side_align_and_vertical_name :: () {
 
     expect_equal(centered.width, 100.0);
     expect_equal(centered.height, 50.0);
-} @test
+} @Test
 
 a_real_font_places_glyphs_by_alignment_and_draws_effects_under_them :: () {
     folder, family := test_font_folder();
@@ -267,7 +267,7 @@ a_real_font_places_glyphs_by_alignment_and_draws_effects_under_them :: () {
     expect(ring.edge < letter.edge && shadow.edge == ring.edge);
     expect(abs(shadow.x - (letter.x + 0.05 * 32)) < 0.001);
     expect_equal(ring.x, letter.x);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 rich_text_with_a_real_font_picks_the_bold_face_and_colors :: () {
     folder, family := test_font_folder();
@@ -291,7 +291,7 @@ rich_text_with_a_real_font_picks_the_bold_face_and_colors :: () {
 
     expect(layout.quads[2].color.r > 0.99 && layout.quads[2].color.g < 0.01);
     expect(layout.quads[0].color.g > 0.99);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 clipping_cuts_quads_and_their_texture_coordinates_together :: () {
     folder, family := test_font_folder();
@@ -317,7 +317,7 @@ clipping_cuts_quads_and_their_texture_coordinates_together :: () {
     expect(b.x + b.w <= 20.001);
     // The cut keeps the same texels per unit.
     expect(abs((b.uv.z - b.uv.x) / b.w - (a.uv.z - a.uv.x) / a.w) < 1.0e-5);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 hebrew_letters_are_drawn_right_to_left :: () {
     folder, family := test_font_folder();
@@ -341,7 +341,7 @@ hebrew_letters_are_drawn_right_to_left :: () {
     right := ifx word.quads[0].x > word.quads[1].x then word.quads[0] else word.quads[1];
 
     expect_equal(right.uv.x, alef.quads[0].uv.x);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 lam_and_alef_draw_as_one_joined_glyph :: () {
     folder, family := test_font_folder();
@@ -356,7 +356,7 @@ lam_and_alef_draw_as_one_joined_glyph :: () {
     defer array_free(layout.quads);
 
     expect_equal(layout.quads.count, 1);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 a_kerned_pair_is_narrower_than_its_letters_apart :: () {
     folder, family := test_font_folder();
@@ -377,7 +377,7 @@ a_kerned_pair_is_narrower_than_its_letters_apart :: () {
     expect(pair.width < a.width + v.width - 0.5);
     // The V is drawn where the measured width put it.
     expect(abs(pair.quads[1].x - v.quads[0].x - (pair.width - v.width)) < 0.01);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 // The leftmost and rightmost ink of a layout's letters.
 ink_span :: (layout: Text_Layout) -> left: float, right: float {
@@ -432,7 +432,7 @@ each_paragraph_starts_on_its_own_side :: () {
     left_edge, left_right := ink_span(left);
 
     expect(left_edge > -pad && left_right < 100);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 right_to_left_text_without_a_box_hangs_left_of_its_anchor :: () {
     folder, family := test_font_folder();
@@ -450,7 +450,7 @@ right_to_left_text_without_a_box_hangs_left_of_its_anchor :: () {
 
     // Quads reach past the letters by the distance field's padding.
     expect(left < -10 && right < 20.0 * 8 / 48);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 a_wrapped_hebrew_paragraph_reads_from_the_top_right :: () {
     folder, family := test_font_folder();
@@ -479,7 +479,7 @@ a_wrapped_hebrew_paragraph_reads_from_the_top_right :: () {
         expect_equal(it.y, top);
         expect(it.x > layout.quads[0].x || it.x > layout.quads[1].x);
     }
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 a_cut_right_to_left_line_ends_with_the_ellipsis_on_its_left :: () {
     folder, family := test_font_folder();
@@ -505,7 +505,7 @@ a_cut_right_to_left_line_ends_with_the_ellipsis_on_its_left :: () {
     for layout.quads if it.x < leftmost.x leftmost = it;
 
     expect_equal(leftmost.uv.x, dots.quads[0].uv.x);
-} @test @needs(.TEST_FONT)
+} @Test @Needs(.TEST_FONT)
 
 a_scene_with_text_labels_loads_them_as_text :: () {
     game := create_game(.{ window = false, threads = 0 });
@@ -543,4 +543,4 @@ JSON;
 
     expect(contains(saved, "\"Text\""));
     expect(!contains(saved, "Text_Label"));
-} @test
+} @Test

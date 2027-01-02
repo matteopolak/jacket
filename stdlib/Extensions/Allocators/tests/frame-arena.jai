@@ -24,7 +24,7 @@ allocates_in_order :: () {
         expect_equal(a[it], 1);
         expect_equal(b[it], 2);
     }
-} @test
+} @Test
 
 frame_alignment_is_honoured :: () {
     storage: [8192] u8;
@@ -38,7 +38,7 @@ frame_alignment_is_honoured :: () {
         require(block != null);
         expect_equal((cast(u64) block) % cast(u64) alignment, 0);
     }
-} @test
+} @Test
 
 full_arena_returns_null :: () {
     storage: [256] u8;
@@ -53,7 +53,7 @@ full_arena_returns_null :: () {
     expect(allocate(*arena, 56, 1) != null); // exactly the rest
     expect(allocate(*arena, 1, 1) == null);
     expect(allocate(*arena, 0, 1) != null); // zero bytes always fit
-} @test
+} @Test
 
 reset_reuses_the_memory :: () {
     storage: [512] u8;
@@ -80,7 +80,7 @@ reset_reuses_the_memory :: () {
     expect_equal(stats.frame, 5);
     expect_equal(stats.used, 0);
     expect(stats.high_water >= 400 && stats.high_water <= 512);
-} @test
+} @Test
 
 reset_can_poison :: () {
     storage: [128] u8;
@@ -94,7 +94,7 @@ reset_can_poison :: () {
     memset(block, 7, 32);
     reset(*arena);
     for 0..31 expect_equal(block[it], 0xcc);
-} @test
+} @Test
 
 frame_resizing :: () {
     storage: [1024] u8;
@@ -121,7 +121,7 @@ frame_resizing :: () {
     for 0..15 expect_equal(moved[it], cast(u8) it);
 
     expect(resize(*arena, null, 0, 8) != null);
-} @test
+} @Test
 
 frame_owned_block_comes_from_the_backing_allocator :: () {
     arena: Frame_Arena;
@@ -130,7 +130,7 @@ frame_owned_block_comes_from_the_backing_allocator :: () {
     expect_not_null(allocate(*arena, 100));
     free(*arena); // leak tracking checks the block went back
     expect(!init(*arena, 0));
-} @test
+} @Test
 
 frame_works_as_context_allocator :: () {
     storage: [1 << 14] u8;
@@ -157,7 +157,7 @@ frame_works_as_context_allocator :: () {
     expect(frame_arena_proc(.IS_THIS_YOURS, 0, 0, block, *arena) != null);
     expect(frame_arena_proc(.IS_THIS_YOURS, 0, 0, *other, *arena) == null);
     expect(frame_arena_proc(.IS_THIS_YOURS, 0, 0, null, *arena) == null);
-} @test
+} @Test
 
 double_frame_keeps_the_previous_frame :: () {
     frames: Double_Frame_Arena;
@@ -183,7 +183,7 @@ double_frame_keeps_the_previous_frame :: () {
     expect(three == one); // the first frame's memory came back
     expect_equal(two.*, 222);
     expect_equal(statistics(previous(*frames)).frame, 1);
-} @test
+} @Test
 
 double_frame_as_allocator :: () {
     frames: Double_Frame_Arena;
@@ -210,7 +210,7 @@ double_frame_as_allocator :: () {
     caps := cast(Allocator_Caps) cast(u64) double_frame_arena_proc(.CAPS, 0, 0, null, *frames);
 
     expect(caps & .HINT_I_AM_PER_FRAME_TEMPORARY_STORAGE != 0);
-} @test
+} @Test
 
 // Wasm has no threads.
 #if OS != .WASM {
@@ -263,5 +263,5 @@ double_frame_as_allocator :: () {
             expect_equal(it.wrong, 0);
             expect_equal(statistics(*it.arena).frame, 100);
         }
-    } @test
+    } @Test
 }

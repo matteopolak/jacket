@@ -130,7 +130,7 @@ physics2d_raycast_circle_matches_analytic :: (t: *Test) {
     inside := P2Q.raycast(w, .{ 0.5, 0.2 }, .{ 3, 0 });
 
     expect(inside.hit && inside.fraction == 0);
-} @test
+} @Test
 
 p2q_box_edges :: (angle: float) -> [4] Vec2 {
     q := P2Q.rot2(angle);
@@ -168,7 +168,7 @@ physics2d_raycast_box_matches_analytic :: (t: *Test) {
     }
 
     expect(hits > 20);
-} @test
+} @Test
 
 physics2d_raycast_polygon_capsule_and_edge :: (t: *Test) {
     // Polygon: a triangle from three points (the hull sorts them out).
@@ -286,7 +286,7 @@ physics2d_raycast_polygon_capsule_and_edge :: (t: *Test) {
         expect(P2Q.raycast(w, .{ 0, 2 }, .{ 0, -4 }).hit, "hit from above");
         expect(!P2Q.raycast(w, .{ 0, -2 }, .{ 0, 4 }).hit, "no hit from below");
     }
-} @test
+} @Test
 
 physics2d_raycast_all_and_filters :: (t: *Test) {
     w := P2Q.create_world();
@@ -314,7 +314,7 @@ physics2d_raycast_all_and_filters :: (t: *Test) {
     // Closest hit with a short ray stops at the first.
     expect(P2Q.raycast(w, .{ 0, 0 }, .{ 10, 0 }).body == a);
     expect(!P2Q.raycast(w, .{ 0, 0 }, .{ 1, 0 }).hit);
-} @test
+} @Test
 
 physics2d_shape_distance_and_casts :: (t: *Test) {
     // Distance between shapes against closed-form answers.
@@ -378,7 +378,7 @@ physics2d_shape_distance_and_casts :: (t: *Test) {
     found.count = 0;
     P2Q.overlap_aabb(w, Aabb2.{ .{ -10, -10 }, .{ 10, 10 } }, *found, 0);
     expect_equal(found.count, 0);
-} @test
+} @Test
 
 physics2d_hull_and_mass :: (t: *Test) {
     // Hull of scattered points drops interior and collinear points and winds counter-clockwise.
@@ -431,7 +431,7 @@ physics2d_hull_and_mass :: (t: *Test) {
     expect(length(P2Q.body_position(w, shifted) - Vec2.{ 1, 1 }) < 0.0001);
     expect(length(P2Q.body_center(w, shifted) - Vec2.{ 6, 6 }) < 0.0001);
     expect(length(P2Q.body_world_point(w, shifted, .{ 4, 4 }) - Vec2.{ 5, 5 }) < 0.0001);
-} @test
+} @Test
 
 physics2d_broadphase_pairs_match_brute_force :: (t: *Test) {
     w := P2Q.create_world();
@@ -492,4 +492,4 @@ physics2d_broadphase_pairs_match_brute_force :: (t: *Test) {
     n := w.proxies.count;
 
     expect(w.stats.pairs_tested < n * n / 2, "the tree found far fewer candidates than all pairs");
-} @test
+} @Test

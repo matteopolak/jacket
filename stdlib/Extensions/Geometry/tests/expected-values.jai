@@ -40,7 +40,7 @@ rays_meet_boxes_where_exact_slab_intervals_say :: () {
 
         expect(obb_ok == it.hit, tprint("case %: oriented box", it_index));
     }
-} @test
+} @Test
 
 rays_meet_spheres_where_the_exact_quadratic_says :: () {
     for RAY_SPHERE_CASES {
@@ -49,7 +49,7 @@ rays_meet_spheres_where_the_exact_quadratic_says :: () {
         expect(ok == it.hit, tprint("case %: hit % expected %", it_index, ok, it.hit));
         if ok expect(abs(hit.distance - cast(float) it.distance) < 1.0e-4, tprint("case %: distance % expected %", it_index, hit.distance, it.distance));
     }
-} @test
+} @Test
 
 rays_meet_triangles_where_exact_barycentrics_say :: () {
     for RAY_TRIANGLE_CASES {
@@ -58,7 +58,7 @@ rays_meet_triangles_where_exact_barycentrics_say :: () {
         expect(ok == it.hit, tprint("case %: hit % expected %", it_index, ok, it.hit));
         if ok expect(abs(hit.distance - cast(float) it.distance) < 1.0e-5, tprint("case %: distance % expected %", it_index, hit.distance, it.distance));
     }
-} @test
+} @Test
 
 boxes_overlap_where_the_intervals_do :: () {
     for BOX_BOX_CASES {
@@ -70,7 +70,7 @@ boxes_overlap_where_the_intervals_do :: () {
         expect(overlaps(to_obb(a), to_obb(b)) == it.overlap, tprint("case %: two oriented boxes", it_index));
         expect((!it.overlap) || !is_empty(intersection(a, b)), tprint("case %: intersection", it_index));
     }
-} @test
+} @Test
 
 spheres_overlap_boxes_where_the_exact_distance_says :: () {
     for SPHERE_BOX_CASES {
@@ -79,7 +79,7 @@ spheres_overlap_boxes_where_the_exact_distance_says :: () {
         expect(overlaps(s, box) == it.overlap && overlaps(box, s) == it.overlap, tprint("case %: expected %", it_index, it.overlap));
         expect(overlaps(s, to_obb(box)) == it.overlap, tprint("case %: oriented box", it_index));
     }
-} @test
+} @Test
 
 two_dimensional_segments_meet_where_the_orientation_signs_say :: () {
     for SEGMENT_CASES_2D {
@@ -87,4 +87,4 @@ two_dimensional_segments_meet_where_the_orientation_signs_say :: () {
         b := Segment2.{ v2(it.a2), v2(it.b2) };
         expect(overlaps(a, b) == it.meet && overlaps(b, a) == it.meet, tprint("case %: expected %", it_index, it.meet));
     }
-} @test
+} @Test

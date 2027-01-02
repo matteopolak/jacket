@@ -23,7 +23,7 @@ writing_a_hand_built_asset_leaves_nothing :: () {
     }
 
     expect_equal(asset.parents.count, 0);
-} @test
+} @Test
 
 error_text_names_the_place :: () {
     _, error := gltf_load("{\"asset\":{\"version\":\"1.0\"}}");
@@ -31,7 +31,7 @@ error_text_names_the_place :: () {
 
     expect_equal(error_text(error), tprint("% (/asset/version)", error.message));
     expect_equal(error_text(Gltf_Error.{}), "no error");
-} @test
+} @Test
 
 roundtrip_and_sparse :: () {
     asset, error := gltf_load(SPARSE);
@@ -64,7 +64,7 @@ roundtrip_and_sparse :: () {
         defer gltf_free(*again);
         expect_equal(again.document.accessors.count, 1);
     }
-} @test
+} @Test
 
 // A document using one value of each enum-typed field; the arguments replace the values under test.
 typed_document :: (mode: s64, wrap: s64, alpha: string, interpolation: string, path: string, camera: string, component: s64, kind: string) -> string {
@@ -121,7 +121,7 @@ typed_fields_and_roundtrip :: () {
         asset = again;
         d = asset.document;
     }
-} @test
+} @Test
 
 out_of_set_enum_values :: () {
     valid := typed_document(1, 33071, "MASK", "STEP", "translation", "orthographic", 5126, "VEC3");
@@ -145,7 +145,7 @@ out_of_set_enum_values :: () {
         expect(e.kind != .NONE, bad);
         expect(e.path.count > 0, "the error names a field");
     }
-} @test
+} @Test
 
 invalid_references_and_layout :: () {
     cases := string.[
@@ -167,7 +167,7 @@ invalid_references_and_layout :: () {
         defer gltf_error_free(*e);
         expect(e.kind != .NONE && e.path.count > 0);
     }
-} @test
+} @Test
 
 truncation_and_ownership :: () {
     tally: Tally;
@@ -199,7 +199,7 @@ truncation_and_ownership :: () {
     }
 
     expect(balanced && tally.outstanding == 0);
-} @test
+} @Test
 
 numeric_accessors_and_matrix_padding :: () {
     text :: "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,gH8A/wECAAMEBQAA\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":2},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":6}],\"accessors\":[{\"bufferView\":0,\"componentType\":5120,\"normalized\":true,\"count\":2,\"type\":\"SCALAR\"},{\"bufferView\":1,\"componentType\":5121,\"count\":1,\"type\":\"MAT2\"}]}";
@@ -226,4 +226,4 @@ numeric_accessors_and_matrix_padding :: () {
 
     require(ve.kind == .NONE);
     expect(v[0] == 1 && v[1] == 2 && v[2] == 4 && v[3] == 5);
-} @test
+} @Test

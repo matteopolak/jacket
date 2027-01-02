@@ -113,7 +113,7 @@ prefab_saves_and_instantiates :: (t: *Test) {
 
     assert(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
     assert(ids[1] == get(*game.world, prefab_child(game, lamp, "post"), Prefab_Instance).source_id, "the same entity has the same id in every instance");
-} @test
+} @Test
 
 many_instances_and_parents :: (t: *Test) {
     game := prefab_game();
@@ -139,7 +139,7 @@ many_instances_and_parents :: (t: *Test) {
 
     assert(prefab_root(*game.world, street) == NO_ENTITY);
     assert(!is_valid(instantiate_prefab(game, .{})), "no such prefab");
-} @test
+} @Test
 
 editing_the_prefab_updates_instances_except_overrides :: (t: *Test) {
     game := prefab_game();
@@ -183,7 +183,7 @@ editing_the_prefab_updates_instances_except_overrides :: (t: *Test) {
     // Placement is the instance's own.
     assert(get(*game.world, a, Transform).position == Vec3.{ 1, 0, 0 });
     assert(record_overrides(game, a) == 2 && record_overrides(game, b) == 1 && record_overrides(game, c) == 0);
-} @test
+} @Test
 
 revert_puts_an_instance_back :: (t: *Test) {
     game := prefab_game();
@@ -210,7 +210,7 @@ revert_puts_an_instance_back :: (t: *Test) {
     assert(has(*game.world, prefab_child(game, a, "post"), Name), "so is the removed component");
     assert(override_count(*game.world, a) == 0);
     assert(record_overrides(game, a) == 0);
-} @test
+} @Test
 
 apply_makes_the_instance_the_prefab :: (t: *Test) {
     game := prefab_game();
@@ -241,7 +241,7 @@ apply_makes_the_instance_the_prefab :: (t: *Test) {
 
     assert(prefab_intensity(game, c) == 7 && is_valid(prefab_child(game, c, "shade")));
     assert(prefab_count_named(game, "shade") == 4 && prefab_count_named(game, "bulb") == 0, "the lamp follows too");
-} @test
+} @Test
 
 things_the_instance_adds_are_left_alone :: (t: *Test) {
     game := prefab_game();
@@ -260,7 +260,7 @@ things_the_instance_adds_are_left_alone :: (t: *Test) {
     assert(!is_valid(prefab_child(game, a, "bulb")), "the prefab's entity is gone");
     assert(alive(*game.world, moth), "the moth is not the prefab's to remove");
     assert(parent_of(*game.world, moth) == a, "it moved up to the instance");
-} @test
+} @Test
 
 prefab_files_hot_reload :: (t: *Test) {
     folder := scratch_path(tprint("jacket-engine-prefab-%", Scratch_System.process_id()));
@@ -314,7 +314,7 @@ prefab_files_hot_reload :: (t: *Test) {
     assert(get(*game.world, a, Transform).position == Vec3.{ 1, 0, 0 });
     assert(sync_prefab_instances(game, prefab) == 0, "one sync is enough");
     assert(poll_hot_reload(game) == 0);
-} @test
+} @Test
 
 instances_catch_up_when_a_scene_loads :: (t: *Test) {
     game := prefab_game();
@@ -364,7 +364,7 @@ instances_catch_up_when_a_scene_loads :: (t: *Test) {
     }
 
     assert(values.count == 3 && nines == 1 && fours == 2, "intensities %", values);
-} @test
+} @Test
 
 nested_prefabs_stay_instances_of_their_own_prefab :: (t: *Test) {
     game := prefab_game();
@@ -395,7 +395,7 @@ nested_prefabs_stay_instances_of_their_own_prefab :: (t: *Test) {
     assert(apply_to_prefab(game, crate));
     assert(prefab_intensity(game, nested) == 6 && prefab_intensity(game, inside) == 6);
     assert(get(*game.world, nested, Transform).position == Vec3.{ 1, 0, 1 }, "where the crate stands in the room is the room's");
-} @test
+} @Test
 
 prefabs_sync_only_what_is_behind :: (t: *Test) {
     game := prefab_game();
@@ -422,7 +422,7 @@ prefabs_sync_only_what_is_behind :: (t: *Test) {
     touch(*game.assets.prefabs, prefab);
     tick(game, 1.0 / 60);
     assert(sync_prefab_instances(game, prefab) == 0);
-} @test
+} @Test
 
 // The instance of `name` in a loaded scene that stands at `x`.
 prefab_loaded_at :: (game: *Game, loaded: Scene_Load, x: float) -> Entity {
@@ -478,7 +478,7 @@ saving_a_scene_keeps_what_instances_changed :: (t: *Test) {
         expect(has(*other.world, b, Spin), "the added component is gone");
         if form != 2 expect(!has(*other.world, prefab_loaded_at(other, loaded, 0), Light), "the removed component came back");
     }
-} @test
+} @Test
 
 saving_a_scene_overrides_only_what_differs :: (t: *Test) {
     game := prefab_game();
@@ -505,7 +505,7 @@ saving_a_scene_overrides_only_what_differs :: (t: *Test) {
     light := get(*other.world, loaded.entities[0], Light);
 
     expect(light.intensity == 3 && light.range == 4, tprint("intensity % range %", light.intensity, light.range));
-} @test
+} @Test
 
 saving_a_prefab_keeps_what_nested_instances_changed :: (t: *Test) {
     game := prefab_game();
@@ -524,7 +524,7 @@ saving_a_prefab_keeps_what_nested_instances_changed :: (t: *Test) {
     for 1..3 tick(game, 1.0 / 60);
 
     expect_equal(prefab_intensity(game, prefab_child(game, copy, "crate")), 7);
-} @test
+} @Test
 
 saving_a_prefab_again_gives_copies_ids_of_their_own :: (t: *Test) {
     game := prefab_game();
@@ -567,4 +567,4 @@ saving_a_prefab_again_gives_copies_ids_of_their_own :: (t: *Test) {
         expect(parent_of(world, prefab_child(game, root, "bulb")) == post);
         expect(parent_of(world, prefab_child(game, root, "second bulb")) == copy);
     }
-} @test
+} @Test

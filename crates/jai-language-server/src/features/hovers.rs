@@ -9,15 +9,15 @@ use crate::analysis::TokenKind;
 use crate::hover::{Block, HoverText, Inline};
 use crate::session::Session;
 
-/// What the `@test` and `@bench` notes do, for a hover over one (`note` is its spelling).
+/// What the `@Test` and `@Bench` notes do, for a hover over one (`note` is its spelling).
 fn test_note_hover(note: &str) -> Option<HoverText> {
-    let (about, how) = match note {
-        "@test" => (
+    let (about, how) = if jaic::test_notes::test_or_bench(note.strip_prefix('@')?)? {
+        ("Run by `jacket bench`", "filter with `jacket bench <name>`")
+    } else {
+        (
             "Run by `jacket test`",
             "filter with `jacket test <name>`, or run just this one with `jacket test --exact <name>`",
-        ),
-        "@bench" => ("Run by `jacket bench`", "filter with `jacket bench <name>`"),
-        _ => return None,
+        )
     };
 
     Some(HoverText::new(vec![

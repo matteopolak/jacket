@@ -96,7 +96,7 @@ alert_names_follow_the_registry :: () {
 
         if !known && it != 121 expect_equal(Tls.alert_name(cast(u8) it), "", tprint("alert %", it));
     }
-} @test
+} @Test
 
 repeated :: (byte: u8, count: int) -> string {
     data := cast(*u8) alloc(count);
@@ -192,7 +192,7 @@ failed_handshakes_send_the_alert_the_rfc_names :: () {
     // RFC 8446 section 4.2.1: a server that cannot use the client's versions says protocol_version.
     expect_equal(probes[5].kind, Tls.Tls_Error_Kind.HANDSHAKE);
     expect_equal(probes[5].client_alert, 70);
-} @test
+} @Test
 
 // RFC 6066 section 3: the server name is a host name in ASCII "without a trailing dot", and literal
 // IPv4 and IPv6 addresses are not permitted in it. A client without a name sends no extension.
@@ -216,7 +216,7 @@ server_name_follows_rfc_6066 :: () {
 
     // One that cannot be sent is refused, not cut.
     expect_equal(probes[12].kind, Tls.Tls_Error_Kind.CONFIG);
-} @test
+} @Test
 
 // RFC 7301 section 3.1: a protocol name is 1 to 255 bytes of opaque data, the server picks one of
 // the client's, and names are compared byte by byte.
@@ -238,4 +238,4 @@ alpn_names_follow_rfc_7301 :: () {
     // The library takes protocol names as C strings, so a name with a zero byte in it cannot be
     // sent whole: the config is refused, rather than offering "a" for "a\0b".
     expect_equal(probes[16].kind, Tls.Tls_Error_Kind.CONFIG, "a name with a zero byte");
-} @test
+} @Test

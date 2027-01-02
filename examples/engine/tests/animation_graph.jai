@@ -51,7 +51,7 @@ blend_tree_1d_weights :: (t: *Test) {
     assert(lo == 2 && hi == 2);
     lo, hi, w = blend_weights_1d(motion, 2);
     assert((lo == 0 && hi == 1 && w == 1) || (lo == 1 && hi == 2 && w == 0));
-} @test
+} @Test
 
 blend_tree_1d_drives_the_pose :: (t: *Test) {
     game := graph_game();
@@ -84,7 +84,7 @@ blend_tree_1d_drives_the_pose :: (t: *Test) {
     set_float(game, e, "speed", 10);
     tick(game, 0.1);
     assert(approx_equal(x_of_root(game, e), 30, 0.0001));
-} @test
+} @Test
 
 blend_tree_2d_weights_sum_to_one :: (t: *Test) {
     graph: Animation_Graph;
@@ -118,7 +118,7 @@ blend_tree_2d_weights_sum_to_one :: (t: *Test) {
 
         assert(approx_equal(total, 1, 0.0001));
     }
-} @test
+} @Test
 
 blend_tree_2d_drives_the_pose :: (t: *Test) {
     game := graph_game();
@@ -143,7 +143,7 @@ blend_tree_2d_drives_the_pose :: (t: *Test) {
     set_float(game, e, "x", 1);
     tick(game, 0.1);
     assert(approx_equal(x_of_root(game, e), 8, 0.0001));
-} @test
+} @Test
 
 state_machine_condition_and_crossfade :: (t: *Test) {
     game := graph_game();
@@ -191,7 +191,7 @@ state_machine_condition_and_crossfade :: (t: *Test) {
     set_float(game, e, "speed", 0);
     tick(game, 0.1);
     assert(current_state(game, e) == "idle" && is_transitioning(game, e));
-} @test
+} @Test
 
 state_machine_exit_time :: (t: *Test) {
     game := graph_game();
@@ -215,7 +215,7 @@ state_machine_exit_time :: (t: *Test) {
     assert(current_state(game, e) == "main" && !is_transitioning(game, e));
     tick(game, 0.25);
     assert(x_of_root(game, e) == 2);
-} @test
+} @Test
 
 state_machine_triggers_and_bools :: (t: *Test) {
     game := graph_game();
@@ -253,7 +253,7 @@ state_machine_triggers_and_bools :: (t: *Test) {
     tick(game, 0.1);
     assert(current_state(game, e) == "ground");
     assert(!set_bool(game, e, "nope", true));
-} @test
+} @Test
 
 play_state_forces_a_crossfade :: (t: *Test) {
     game := graph_game();
@@ -274,7 +274,7 @@ play_state_forces_a_crossfade :: (t: *Test) {
     assert(is_transitioning(game, e) && approx_equal(x_of_root(game, e), 2, 0.01));
     tick(game, 0.2);
     assert(!is_transitioning(game, e) && approx_equal(x_of_root(game, e), 4, 0.0001));
-} @test
+} @Test
 
 additive_and_override_layers :: (t: *Test) {
     game := graph_game();
@@ -322,7 +322,7 @@ additive_and_override_layers :: (t: *Test) {
     assert(set_layer_weight(game, e, additive_layer, 0));
     tick(game, 0.1);
     assert(approx_equal(current_pose(game, e)[DEMO_HIPS].position.x, 1, 0.0001));
-} @test
+} @Test
 
 root_motion_moves_the_entity :: (t: *Test) {
     game := graph_game();
@@ -356,7 +356,7 @@ root_motion_moves_the_entity :: (t: *Test) {
     for 1..10 tick(game, 0.1);
 
     assert(approx_equal(transform(game, moving).position.z, -1.8, 0.001));
-} @test
+} @Test
 
 root_motion_through_a_crossfade :: (t: *Test) {
     game := graph_game();
@@ -383,7 +383,7 @@ root_motion_through_a_crossfade :: (t: *Test) {
     z := -transform(game, e).position.z;
 
     assert(z > 0.1 + 0.5 && z < 0.1 + 1.5);
-} @test
+} @Test
 
 parallel_update_equals_serial :: (t: *Test) {
     palettes: [3][..] Mat4;
@@ -441,7 +441,7 @@ parallel_update_equals_serial :: (t: *Test) {
         assert(memcmp(*it, *palettes[1][it_index], size_of(Mat4)) == 0);
         assert(memcmp(*it, *palettes[2][it_index], size_of(Mat4)) == 0);
     }
-} @test
+} @Test
 
 steady_state_animation_does_not_allocate :: (t: *Test) {
     game := graph_game();
@@ -498,7 +498,7 @@ steady_state_animation_does_not_allocate :: (t: *Test) {
     assert(frame.counters[Counter.ANIMATION_BONES] == 20 * 17);
     assert(lib.stats.instances_updated == 20 && lib.stats.ik_solves == 20);
     assert(lib.stats.palette_matrices == 20 * 17);
-} @test
+} @Test
 
 blend_tree_time_is_synchronized :: (t: *Test) {
     game := graph_game();
@@ -528,7 +528,7 @@ blend_tree_time_is_synchronized :: (t: *Test) {
     assert(approx_equal(x_of_root(game, e), 5, 0.001));
     tick(game, 1);
     assert(approx_equal(x_of_root(game, e), 10, 0.001));
-} @test
+} @Test
 
 compressed_clips_play_like_the_original :: (t: *Test) {
     game := graph_game();
@@ -555,4 +555,4 @@ compressed_clips_play_like_the_original :: (t: *Test) {
     }
 
     assert(approx_equal(transform(game, plain).position, transform(game, small).position, 0.01));
-} @test
+} @Test

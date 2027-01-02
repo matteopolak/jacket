@@ -39,5 +39,5 @@
 
         expect(find_role(*ui, .TEXT_FIELD).rect.w > 400);
         expect_near(find_role(*other, .TEXT_FIELD).rect.w, 120.0, 0.01);
-    } @test
+    } @Test
 }

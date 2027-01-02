@@ -5,7 +5,7 @@
 
 mimalloc_churn :: (b: *Bench) {
     churn(b, mimalloc_allocator);
-} @bench
+} @Bench
 
 #scope_file
 

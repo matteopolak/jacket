@@ -53,13 +53,13 @@ fixed_arrays :: () {
     round(People, "{}");
     round(People, "{\"people\":[{},{\"name\":\"k\"}]}");
     round(People, "{\"people\":[{\"name\":\"k\"},5]}", "invalid type: expected an object, found a number");
-} @test
+} @Test
 
 nested_structs :: () {
     round(Holder, "{\"inner\":{}}");
     round(Holder, "{\"inner\":{\"name\":\"k\"}}");
     round(Deep, "{\"holder\":{\"inner\":{\"name\":\"k\"}}}");
-} @test
+} @Test
 
 // The field that fails comes after one that kept its default.
 later_failures :: () {
@@ -69,9 +69,9 @@ later_failures :: () {
     round(People, "{\"people\":[{},{\"name\":\"k\"}], \"number\":\"x\"}", message);
     round(Deep, "{\"holder\":{\"inner\":{}}, \"number\":\"x\"}", message);
     round(Deep, "{\"holder\":{\"inner\":{\"name\":\"k\"}, \"number\":\"x\"}}", message);
-} @test
+} @Test
 
 repeated_keys :: () {
     round(Holder, "{\"inner\":{}, \"inner\":{\"name\":\"k\"}, \"inner\":{}}", options = .{ duplicate_keys = .LAST });
     round(People, "{\"people\":[{},{\"name\":\"k\"}], \"people\":[{\"name\":\"l\"},{}]}", options = .{ duplicate_keys = .LAST });
-} @test
+} @Test

@@ -107,11 +107,11 @@ COMPATIBILITY_FORMS :: Normalization_Form.[.NFKC, .NFKD];
 
 canonical_normalization_conformance :: () {
     check_normalization(CANONICAL_FORMS);
-} @test
+} @Test
 
 compatibility_normalization_conformance :: () {
     check_normalization(COMPATIBILITY_FORMS);
-} @test
+} @Test
 
 break_conformance :: (name: string, kind: Segmentation, expected_cases: int) {
     text := suite(name);
@@ -180,17 +180,17 @@ break_conformance :: (name: string, kind: Segmentation, expected_cases: int) {
 
 line_conformance :: () {
     break_conformance("LineBreakTest.txt", .LINE, 19338);
-} @test
+} @Test
 
 grapheme_conformance :: () {
     break_conformance("GraphemeBreakTest.txt", .GRAPHEME, 766);
-} @test
+} @Test
 word_conformance :: () {
     break_conformance("WordBreakTest.txt", .WORD, 1944);
-} @test
+} @Test
 sentence_conformance :: () {
     break_conformance("SentenceBreakTest.txt", .SENTENCE, 512);
-} @test
+} @Test
 
 // A scalar value that the file does not list normalizes to itself in each of `forms`.
 check_unlisted_scalars :: (forms: [] Normalization_Form) {
@@ -252,11 +252,11 @@ check_unlisted_scalars :: (forms: [] Normalization_Form) {
 
 canonical_normalization_unlisted_scalars :: () {
     check_unlisted_scalars(CANONICAL_FORMS);
-} @test
+} @Test
 
 compatibility_normalization_unlisted_scalars :: () {
     check_unlisted_scalars(COMPATIBILITY_FORMS);
-} @test
+} @Test
 
 // Marks every code point of the `XXXX` or `XXXX..YYYY` spans of the lines of `file` whose property
 // field (the second) is `wanted` with `value`. Fields after `;` are trimmed and `#` starts a comment.
@@ -338,7 +338,7 @@ width_conformance :: () {
     }
 
     require(wrong == 0);
-} @test
+} @Test
 
 // The code point that starts at byte `at` of valid UTF-8 text, and how many bytes it takes.
 code_point :: (text: string, at: int) -> u32, int {
@@ -501,11 +501,11 @@ check_bidi_characters :: (part: int, parts: int, expected_cases: int) {
 
 bidi_character_conformance_1 :: () {
     check_bidi_characters(0, 2, 45854);
-} @test
+} @Test
 
 bidi_character_conformance_2 :: () {
     check_bidi_characters(1, 2, 45853);
-} @test
+} @Test
 
 // A character of each bidi class, for BidiTest.txt, which lists classes.
 BIDI_SAMPLES :: u32.[
@@ -670,16 +670,16 @@ check_bidi_classes :: (part: int, parts: int, expected_cases: int) {
 
 bidi_conformance_1 :: () {
     check_bidi_classes(0, 4, 192642);
-} @test
+} @Test
 
 bidi_conformance_2 :: () {
     check_bidi_classes(1, 4, 192582);
-} @test
+} @Test
 
 bidi_conformance_3 :: () {
     check_bidi_classes(2, 4, 192481);
-} @test
+} @Test
 
 bidi_conformance_4 :: () {
     check_bidi_classes(3, 4, 192536);
-} @test
+} @Test

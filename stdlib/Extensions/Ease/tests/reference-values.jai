@@ -64,28 +64,28 @@ curves_match_reference_values :: () {
             generated_within(it.curve(t), it.values[k], 0.00002, tprint("% at %", it.name, t));
         }
     }
-} @test
+} @Test
 
 cubic_bezier_matches_reference_values :: () {
     for GENERATED_BEZIERS {
         label := tprint("cubic-bezier(%, %, %, %) at %", it.x1, it.y1, it.x2, it.y2, it.t);
         generated_within(cubic_bezier(it.x1, it.y1, it.x2, it.y2, it.t), it.want, 0.00002, label);
     }
-} @test
+} @Test
 
 steps_match_reference_values :: () {
     for GENERATED_STEPS {
         label := tprint("steps(%, %) at %", it.n, it.jump, it.t);
         generated_within(steps(it.n, it.t, it.jump), it.want, 0.0000005, label);
     }
-} @test
+} @Test
 
 damp_matches_the_closed_form :: () {
     for GENERATED_DAMPS {
         label := tprint("damp from % to % rate % dt %", it.start, it.target, it.rate, it.dt);
         generated_within(damp(it.start, it.target, it.rate, it.dt), it.want, 0.0001, label);
     }
-} @test
+} @Test
 
 spring_matches_the_closed_form :: () {
     for GENERATED_SPRINGS {
@@ -106,4 +106,4 @@ spring_matches_the_closed_form :: () {
         generated_within(value, it.value, 0.0005, label);
         generated_within(split.velocity, it.speed, 0.005, label);
     }
-} @test
+} @Test

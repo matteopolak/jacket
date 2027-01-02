@@ -16,7 +16,7 @@ plain_matches_print_path_line_column_and_text :: (t: *Test) {
     expect_equal(shown(report, root), "a.txt:2:5: Two needle\nb.md:1:1: needle first\nsub/c.txt:1:6: deep needle\n");
     expect(report.matched);
     expect_equal(exit_code(report), 0);
-} @test
+} @Test
 
 ignore_case_also_finds_other_spellings :: (t: *Test) {
     root := a_small_tree(t);
@@ -28,7 +28,7 @@ ignore_case_also_finds_other_spellings :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "a.txt:2:5: Two needle\nb.md:1:1: needle first\nb.md:2:1: Needle again\nsub/c.txt:1:6: deep needle\n");
-} @test
+} @Test
 
 without_ignore_case_the_case_matters :: (t: *Test) {
     root := a_small_tree(t);
@@ -37,7 +37,7 @@ without_ignore_case_the_case_matters :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "b.md:2:1: Needle again\n");
-} @test
+} @Test
 
 fixed_text_is_not_a_pattern :: (t: *Test) {
     root := tree(t);
@@ -64,7 +64,7 @@ fixed_text_is_not_a_pattern :: (t: *Test) {
     report = run_search(brackets);
     expect_equal(shown(report, root), "dots.txt:3:1: (a)\n");
     free_report(*report);
-} @test
+} @Test
 
 fixed_text_can_ignore_case :: (t: *Test) {
     root := a_small_tree(t);
@@ -77,7 +77,7 @@ fixed_text_can_ignore_case :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "b.md:2:8: Needle again\n");
-} @test
+} @Test
 
 patterns_use_the_regex_module :: (t: *Test) {
     root := tree(t);
@@ -89,7 +89,7 @@ patterns_use_the_regex_module :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "log.txt:1:1: error: disk 12 full\nlog.txt:3:1: error: net down\n");
-} @test
+} @Test
 
 the_column_counts_characters_not_bytes :: (t: *Test) {
     root := tree(t);
@@ -101,7 +101,7 @@ the_column_counts_characters_not_bytes :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "u.txt:1:13: héllo wörld needle\n");
-} @test
+} @Test
 
 files_only_names_each_file_once :: (t: *Test) {
     root := a_small_tree(t);
@@ -113,7 +113,7 @@ files_only_names_each_file_once :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "a.txt\nb.md\nsub/c.txt\n");
-} @test
+} @Test
 
 count_gives_a_number_for_every_text_file :: (t: *Test) {
     root := a_small_tree(t);
@@ -128,7 +128,7 @@ count_gives_a_number_for_every_text_file :: (t: *Test) {
     // The binary file and the hidden folder are not mentioned.
     expect_equal(shown(report, root), "a.txt:1\nb.md:2\nsub/c.txt:1\n");
     expect_equal(exit_code(report), 0);
-} @test
+} @Test
 
 count_reports_zero_and_the_status_is_one :: (t: *Test) {
     root := a_small_tree(t);
@@ -141,7 +141,7 @@ count_reports_zero_and_the_status_is_one :: (t: *Test) {
 
     expect_equal(shown(report, root), "a.txt:0\nb.md:0\nsub/c.txt:0\n");
     expect_equal(exit_code(report), 1);
-} @test
+} @Test
 
 no_line_number_leaves_out_line_and_column :: (t: *Test) {
     root := a_small_tree(t);
@@ -153,7 +153,7 @@ no_line_number_leaves_out_line_and_column :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "sub/c.txt: deep needle\n");
-} @test
+} @Test
 
 a_glob_picks_files_by_name :: (t: *Test) {
     root := a_small_tree(t);
@@ -165,7 +165,7 @@ a_glob_picks_files_by_name :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "b.md:1:1: needle first\nsub/c.txt:1:6: deep needle\n");
-} @test
+} @Test
 
 a_file_named_on_the_command_line_is_searched_even_in_a_hidden_folder :: (t: *Test) {
     root := a_small_tree(t);
@@ -175,7 +175,7 @@ a_file_named_on_the_command_line_is_searched_even_in_a_hidden_folder :: (t: *Tes
     defer free_report(*report);
 
     expect_equal(shown(report, root), ".hidden/e.txt:1:1: needle in hiding\n");
-} @test
+} @Test
 
 several_paths_are_searched_in_path_order_without_repeats :: (t: *Test) {
     root := a_small_tree(t);
@@ -185,7 +185,7 @@ several_paths_are_searched_in_path_order_without_repeats :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "b.md:1:1: needle first\nsub/c.txt:1:6: deep needle\n");
-} @test
+} @Test
 
 no_match_exits_with_one_and_prints_nothing :: (t: *Test) {
     root := a_small_tree(t);
@@ -197,7 +197,7 @@ no_match_exits_with_one_and_prints_nothing :: (t: *Test) {
     expect(!report.matched);
     expect_equal(report.errors.count, 0);
     expect_equal(exit_code(report), 1);
-} @test
+} @Test
 
 a_missing_path_exits_with_two_even_when_something_matched :: (t: *Test) {
     root := a_small_tree(t);
@@ -209,7 +209,7 @@ a_missing_path_exits_with_two_even_when_something_matched :: (t: *Test) {
     expect_equal(shown(report, root), "a.txt:2:5: Two needle\n");
     expect_equal(complaints(report, root), "nope: no such file or folder");
     expect_equal(exit_code(report), 2);
-} @test
+} @Test
 
 a_bad_pattern_exits_with_two_before_looking_at_any_file :: (t: *Test) {
     root := a_small_tree(t);
@@ -221,7 +221,7 @@ a_bad_pattern_exits_with_two_before_looking_at_any_file :: (t: *Test) {
     expect_equal(report.errors.count, 1);
     expect(begins_with(report.errors[0], "bad pattern: "));
     expect_equal(exit_code(report), 2);
-} @test
+} @Test
 
 windows_line_endings_are_not_part_of_the_text :: (t: *Test) {
     root := tree(t);
@@ -233,7 +233,7 @@ windows_line_endings_are_not_part_of_the_text :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "crlf.txt:2:8: needle two\n");
-} @test
+} @Test
 
 a_last_line_without_a_newline_is_searched :: (t: *Test) {
     root := tree(t);
@@ -245,4 +245,4 @@ a_last_line_without_a_newline_is_searched :: (t: *Test) {
     defer free_report(*report);
 
     expect_equal(shown(report, root), "tail.txt:2:1: needle\n");
-} @test
+} @Test

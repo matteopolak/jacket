@@ -108,4 +108,4 @@ kuhn_stress_test :: () {
     }
 
     expect(cases >= 70, "the suite has its cases");
-} @test
+} @Test

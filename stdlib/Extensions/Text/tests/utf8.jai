@@ -18,7 +18,7 @@ encode_and_decode_round_trip :: () {
         expect_equal(code, it, "code");
         expect_equal(decoded, size, "decoded size");
     }
-} @test
+} @Test
 
 // Decoding starts at an offset and stops at one character.
 decode_reads_from_an_offset :: () {
@@ -40,7 +40,7 @@ decode_reads_from_an_offset :: () {
     code, size = Text.decode(text, 10);
     expect_equal(code, #char "z");
     expect_equal(size, 1);
-} @test
+} @Test
 
 // Strict: an invalid sequence has size 0 at its first byte, with nothing consumed.
 decode_rejects_what_is_not_utf8 :: () {
@@ -69,7 +69,7 @@ decode_rejects_what_is_not_utf8 :: () {
         expect_equal(code, 0, tprint("code of case %", it_index));
         expect(!Text.is_valid(it), tprint("is_valid of case %", it_index));
     }
-} @test
+} @Test
 
 is_valid_checks_whole_strings :: () {
     expect(Text.is_valid(""));
@@ -87,7 +87,7 @@ is_valid_checks_whole_strings :: () {
     bytes := u8.[0x68, 0x69];
 
     expect(Text.is_valid(bytes));
-} @test
+} @Test
 
 // A bad byte, a good two-byte character or a cut-short lead at every position of every length up
 // to 40 is judged the same, wherever it falls among whole words and the tail.
@@ -112,7 +112,7 @@ is_valid_finds_a_byte_at_any_position :: () {
         memset(text.data, #char "a", count);
         expect(Text.is_valid(text), tprint("ascii of %", count));
     }
-} @test
+} @Test
 
 encode_leaves_the_bytes_past_the_character_alone :: () {
     buffer := u8.[0xaa, 0xaa, 0xaa, 0xaa];
@@ -120,4 +120,4 @@ encode_leaves_the_bytes_past_the_character_alone :: () {
     expect_equal(Text.encode(0xe9, buffer.data), 2);
     expect_equal(buffer[2], 0xaa);
     expect_equal(buffer[3], 0xaa);
-} @test
+} @Test

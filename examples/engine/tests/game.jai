@@ -28,7 +28,7 @@ fixed_steps_follow_time :: (t: *Test) {
     step_once(game);
     tick(game, 1.0 / 30);
     assert(fixed == 61);
-} @test
+} @Test
 
 hierarchy_composes :: (t: *Test) {
     game := headless_game();
@@ -48,7 +48,7 @@ hierarchy_composes :: (t: *Test) {
     assert(children_of(w, root).count == 1);
     despawn_tree(w, root);
     assert(entity_count(w) == 0);
-} @test
+} @Test
 
 steady_state_frames_do_not_allocate :: (t: *Test) {
     game := headless_game();
@@ -68,7 +68,7 @@ steady_state_frames_do_not_allocate :: (t: *Test) {
 
     assert(frame.counters[Counter.ENTITIES_UPDATED] >= 2000);
     assert(frame.counters[Counter.ALLOCATIONS] == 0);
-} @test
+} @Test
 
 input_actions :: (t: *Test) {
     input: Game_Engine.Input_State; // the engine's, not the UI's that the editor tests import
@@ -81,7 +81,7 @@ input_actions :: (t: *Test) {
     assert(!action_pressed(*input, "fire") && action_down(*input, "fire"));
     key_event(*input, .D, true);
     assert(wasd(*input) == Vec2.{ 1, 0 });
-} @test
+} @Test
 
 procedural_meshes_are_sane :: (t: *Test) {
     assets: Assets;
@@ -96,7 +96,7 @@ procedural_meshes_are_sane :: (t: *Test) {
         for m.indices assert(it < cast(u32) m.vertices.count);
         for m.vertices assert(approx_equal(length(it.normal), 1, 0.001) && approx_equal(length(truncate(it.tangent)), 1, 0.001));
     }
-} @test
+} @Test
 
 // Terrain and bump maps come from seeded noise: a seed rebuilds them exactly, another seed differs.
 noise_terrain_repeats_for_a_seed :: (t: *Test) {
@@ -134,7 +134,7 @@ noise_terrain_repeats_for_a_seed :: (t: *Test) {
     defer release_asset(*bump);
 
     for y: 0..31 for x : 0..31 assert(bump.pixels[(y * 32 + x) * 4 + 2] > 127); // every normal faces out
-} @test
+} @Test
 
 // The INSTRUCTIONS counter grows with the work a frame does; without a hardware counter the
 // profiler says why and counts 0.
@@ -161,7 +161,7 @@ frames_count_their_instructions :: (t: *Test) {
 
     assert(idle > 0);
     assert(busy > idle + 2000 * 10, "a frame with 2000 spinning entities counted % against % idle", busy, idle);
-} @test
+} @Test
 
 game_frames_slow_down_out_of_focus :: (t: *Test) {
     options: Game_Options;
@@ -180,4 +180,4 @@ game_frames_slow_down_out_of_focus :: (t: *Test) {
     options = .{ background_fps = 0 };
     expect_equal(frame_budget(options, false, true), 0.0);
     expect(frame_budget(options, true, false) > 0);
-} @test
+} @Test

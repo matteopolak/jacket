@@ -1,10 +1,10 @@
 // Running tests. The program `jacket test` builds starts in `run_registered_tests` with the table of every
-// `@test` the Discovery plugin found.
+// `@Test` the Discovery plugin found.
 //
 // Command line of a test program:
 //     (nothing)              run every test here, one after another, and print a summary
 //     --list                 print a `case` record (test, case) to standard output per case of
-//                            each `@cases` test, and run nothing
+//                            each `@Cases` test, and run nothing
 //     --run NAME...          run these tests (`test` or `test/subtest`; a test named with several
 //                            subtests runs once, with each) and report to jacket
 //     --temp DIR             with --run: the I-th test's directory is DIR/I
@@ -47,7 +47,7 @@ Registered_Test :: struct {
 // How a test is run.
 Test_Flags :: enum_flags u32 {
     ALLOW_LEAKS;
-    CASES; // a `@cases` test: its body is `run_cases`
+    CASES; // a `@Cases` test: its body is `run_cases`
 }
 
 // Runs a program's own tests one after another, prints a line for each and a summary, and exits
@@ -167,7 +167,7 @@ run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
     }
 
     if listing {
-        // The body of a `@cases` test is `run_cases`, which names its cases instead of running them.
+        // The body of a `@Cases` test is `run_cases`, which names its cases instead of running them.
         listing_cases = true;
 
         for cases {

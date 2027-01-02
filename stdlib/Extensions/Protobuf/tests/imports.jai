@@ -52,7 +52,7 @@ imports_and_tree :: () {
     search: Search.Local;
 
     expect(search.remote == null);
-} @test
+} @Test
 
 import_graph_errors :: () {
     cases := string.["a.proto", "missing.proto"];
@@ -79,7 +79,7 @@ import_graph_errors :: () {
             expect(error.line == 3 && error.column == 1);
         }
     }
-} @test
+} @Test
 
 private_import_is_not_reexported :: () {
     path := Proto.beside("fixtures/errors/root.proto");
@@ -89,7 +89,7 @@ private_import_is_not_reexported :: () {
 
     defer free(error.message);
     expect(contains(error.message, "unknown type"));
-} @test
+} @Test
 
 well_known_round_trip :: () {
     value: Known.Event;
@@ -136,7 +136,7 @@ well_known_round_trip :: () {
     require(be.kind == .NONE);
     defer Proto.free_protobuf(*back);
     expect(Proto.equal(dynamic, back));
-} @test
+} @Test
 
 file_on_import_path_beats_built_in :: () {
     root := Proto.beside("fixtures/disk-wins");
@@ -148,4 +148,4 @@ file_on_import_path_beats_built_in :: () {
     require(error.message.count == 0);
     defer free(output);
     expect(contains(output, "OnlyOnDisk :: struct"));
-} @test
+} @Test

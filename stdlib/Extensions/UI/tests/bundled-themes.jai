@@ -47,7 +47,7 @@
         _, found := bundled_theme("not-a-theme");
 
         expect(!found);
-    } @test
+    } @Test
 
     every_bundled_theme_sets_every_colour :: () {
         sentinel := editor_theme();
@@ -71,7 +71,7 @@
             expect_equal(theme.font_size, sentinel.font_size);
             expect_equal(theme.panel_radius, sentinel.panel_radius);
         }
-    } @test
+    } @Test
 
     every_bundled_theme_has_an_emphasis_ladder :: () {
         for bundled_themes() {
@@ -90,7 +90,7 @@
             expect_equal(t.accent_soft.r, t.accent.r);
             expect(t.caption_size < t.font_size && t.font_size < t.title_size, id);
         }
-    } @test
+    } @Test
 
     bundled_themes_say_whether_they_are_dark :: () {
         for bundled_themes() {
@@ -100,7 +100,7 @@
 
             expect((luminance(theme.editor_surface) < 0.2) == it.dark, it.id);
         }
-    } @test
+    } @Test
 
     bundled_themes_are_readable :: () {
         for bundled_themes() {
@@ -128,7 +128,7 @@
                 expect(ratio(color, bg) >= CODE_CONTRAST, tprint("% code role %: %", id, role, ratio(color, bg)));
             }
         }
-    } @test
+    } @Test
 
     choosing_a_theme_repaints_the_window :: () {
         ui := headless(.{ width = 200, height = 100 });
@@ -164,7 +164,7 @@
         frame(*ui);
         expect(painted(*ui, light.surface_raised));
         expect(!painted(*ui, mocha.surface_raised));
-    } @test
+    } @Test
 
     painted :: (ui: *UI_State, color: Color) -> bool {
         for ui.draw.cmds if (it.kind == .RECT || it.kind == .GRADIENT) && it.color == color return true;

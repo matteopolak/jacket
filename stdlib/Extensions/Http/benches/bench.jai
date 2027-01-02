@@ -118,7 +118,7 @@ browser_scalar :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 browser_vector :: (b: *Bench) {
     stream := make_stream(BROWSER, 200);
@@ -131,7 +131,7 @@ browser_vector :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 headers_scalar :: (b: *Bench) {
     stream := make_large_headers(20);
@@ -144,7 +144,7 @@ headers_scalar :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 headers_vector :: (b: *Bench) {
     stream := make_large_headers(20);
@@ -157,7 +157,7 @@ headers_vector :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 chunked_64k_scalar :: (b: *Bench) {
     stream := make_chunked(256, 65536);
@@ -170,7 +170,7 @@ chunked_64k_scalar :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 chunked_64k_vector :: (b: *Bench) {
     stream := make_chunked(256, 65536);
@@ -183,7 +183,7 @@ chunked_64k_vector :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 chunked_100_scalar :: (b: *Bench) {
     stream := make_chunked(40000, 100);
@@ -196,7 +196,7 @@ chunked_100_scalar :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench
 
 chunked_100_vector :: (b: *Bench) {
     stream := make_chunked(40000, 100);
@@ -209,4 +209,4 @@ chunked_100_vector :: (b: *Bench) {
         assert(ends >= 0);
         black_box(ends);
     }
-} @bench
+} @Bench

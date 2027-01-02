@@ -14,7 +14,7 @@ WinPaths :: #import "Extensions/File";
         expect_equal(WinPaths.normalize("\\\\.\\COM1"), "//./COM1");
         expect_equal(WinPaths.normalize("C:\\a\\..\\b"), "C:/b");
         expect_equal(WinPaths.normalize("\\a\\b"), "/a/b");
-    } @test
+    } @Test
 
     those_roots_are_absolute_and_hold_no_names :: (t: *Test) {
         for path: string.["\\\\?\\C:\\Users", "\\\\?\\UNC\\host\\share\\x", "\\\\host\\share", "\\\\host\\share\\x", "\\\\.\\COM1"] {
@@ -27,5 +27,5 @@ WinPaths :: #import "Extensions/File";
         expect_equal(WinPaths.join("a", "\\\\host\\share\\x"), "\\\\host\\share\\x");
         expect_equal(WinPaths.parent("\\\\host\\share\\x"), "\\\\host\\share\\");
         expect_equal(WinPaths.parent("\\\\host\\share"), "\\\\host\\share");
-    } @test
+    } @Test
 }

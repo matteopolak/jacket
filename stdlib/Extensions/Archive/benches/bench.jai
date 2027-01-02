@@ -54,24 +54,24 @@ archive_case :: (b: *Bench, name: string, format: Archive_Format, extracting: bo
 
 stored_index :: (b: *Bench) {
     archive_case(b, "stored.zip", .ZIP, false);
-} @bench
+} @Bench
 
 stored_extract :: (b: *Bench) {
     archive_case(b, "stored.zip", .ZIP, true);
-} @bench
+} @Bench
 
 deflate_index :: (b: *Bench) {
     archive_case(b, "deflate.zip", .ZIP, false);
-} @bench
+} @Bench
 
 deflate_extract :: (b: *Bench) {
     archive_case(b, "deflate.zip", .ZIP, true);
-} @bench
+} @Bench
 
 tar_index :: (b: *Bench) {
     archive_case(b, "plain.tar", .TAR, false);
-} @bench
+} @Bench
 
 tar_extract :: (b: *Bench) {
     archive_case(b, "plain.tar", .TAR, true);
-} @bench
+} @Bench

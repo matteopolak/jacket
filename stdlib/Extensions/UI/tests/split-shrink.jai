@@ -42,5 +42,5 @@
         resize(*ui, 500, 100);
         frame(*ui);
         expect_near(find(*ui, .{ text = "left" }).parent.rect.w, 300.0, 0.01);
-    } @test
+    } @Test
 }

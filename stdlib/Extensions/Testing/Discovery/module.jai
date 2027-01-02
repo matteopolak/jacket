@@ -1,10 +1,10 @@
 // The metaprogram plugin behind `jacket test`: `jaic tests.jai +Extensions/Testing/Discovery`.
-// It collects the program's procedures with a `@test` or `@bench` note, then adds a table of
+// It collects the program's procedures with a `@Test` or `@Bench` note, then adds a table of
 // the tests and an entry point, `__jacket_test_main`, that runs them (Testing's `run_registered_tests`).
 // The program's own `main`, if it has one, stays as it is and does not run.
 //
 // Its option `list` is for a program that is only listed (`jacket test --list`): the
-// `@compile_time` tests are named but not run, since nothing will replay what they report.
+// `@CompileTime` tests are named but not run, since nothing will replay what they report.
 // It prints what it found on standard output as records, the framing the
 // test program's own records use (`\x02`, the kind, each field after `\x1f`, then `\x03`):
 //     manifest    one per test and bench: kind, name, file, line, then its notes
@@ -33,9 +33,6 @@ get_plugin :: () -> *Metaprogram_Plugin {
 #scope_file
 
 ENTRY_POINT :: "__jacket_test_main";
-CASES_NOTE :: "cases(";
-PROPERTY_NOTE :: "property";
-GENERATE_NOTE :: "generate(";
 
 Discovery :: struct {
     #as using base: Metaprogram_Plugin;
@@ -52,11 +49,11 @@ Found :: struct {
     line: s64;
     notes: [] string;
     arguments: s64;
-    cases: string; // the list of a `@cases(LIST)` note
-    property: bool; // a `@property` test
-    trials: string; // the count of `@property(N)`, or nothing
-    generators: [] string; // the procedures of `@generate(NAME)` notes
-    compile_time: bool; // a `@compile_time` test
+    cases: string; // the list of a `@Cases(LIST)` note
+    property: bool; // a `@Property` test
+    trials: string; // the count of `@Property(N)`, or nothing
+    generators: [] string; // the procedures of `@Generate(NAME)` notes
+    compile_time: bool; // a `@CompileTime` test
 }
 
 init :: (plugin: *Metaprogram_Plugin, options: [] string) -> bool {
@@ -105,40 +102,56 @@ message :: (plugin: *Metaprogram_Plugin, m: *Message) {
     }
 }
 
+// A note's name is compared without case and `_`: `@Test` and `@Test` are one note.
+named :: (text: string, name: string) -> bool {
+    return Reflect.same_name(text, name);
+}
+
+// What is between the parentheses of `text` when it is `name(...)`.
+argument_of :: (text: string, name: string) -> string, bool {
+    open := 0;
+
+    while open < text.count && text[open] != #char "(" open += 1;
+
+    if open == text.count || text[text.count - 1] != #char ")" || !named(string.{ open, text.data }, name) return "", false;
+
+    return string.{ text.count - open - 2, text.data + open + 1 }, true;
+}
+
 kind_of :: (notes: [] *Code_Note) -> string {
     for notes {
-        if it.text == "test" return "test";
-        if it.text == "bench" return "bench";
+        if named(it.text, "test") return "test";
+        if named(it.text, "bench") return "bench";
     }
 
     return "";
 }
 
-// The list of a `@cases(LIST)` note, or nothing.
+// The list of a `@Cases(LIST)` note, or nothing.
 cases_of :: (notes: [] *Code_Note) -> string {
     for notes {
-        if begins_with(it.text, CASES_NOTE) && ends_with(it.text, ")") {
-            return string.{ it.text.count - CASES_NOTE.count - 1, it.text.data + CASES_NOTE.count };
-        }
+        list, ok := argument_of(it.text, "cases");
+
+        if ok return list;
     }
 
     return "";
 }
 
-has_note :: (notes: [] *Code_Note, text: string) -> bool {
-    for notes if it.text == text return true;
+has_note :: (notes: [] *Code_Note, name: string) -> bool {
+    for notes if named(it.text, name) return true;
 
     return false;
 }
 
-// Whether there is a `@property` note, and its count if it has one.
+// Whether there is a `@Property` note, and its count if it has one.
 property_of :: (notes: [] *Code_Note) -> (found: bool, trials: string) {
     for notes {
-        if it.text == PROPERTY_NOTE return true, "";
+        if named(it.text, "property") return true, "";
 
-        if begins_with(it.text, "property(") && ends_with(it.text, ")") {
-            return true, string.{ it.text.count - "property(".count - 1, it.text.data + "property(".count };
-        }
+        trials, ok := argument_of(it.text, "property");
+
+        if ok return true, trials;
     }
 
     return false, "";
@@ -148,26 +161,25 @@ generators_of :: (notes: [] *Code_Note) -> [] string {
     names: [..] string;
 
     for notes {
-        if begins_with(it.text, GENERATE_NOTE) && ends_with(it.text, ")") {
-            array_add(*names, copy_string(string.{ it.text.count - GENERATE_NOTE.count - 1, it.text.data + GENERATE_NOTE.count }));
-        }
+        name, ok := argument_of(it.text, "generate");
+
+        if ok array_add(*names, copy_string(name));
     }
 
     return names;
 }
 
-// What is wrong with the `@samples(N)` and `@min_time(MS)` notes of a bench, if anything.
+// What is wrong with the `@Samples(N)` and `@MinTime(MS)` notes of a bench, if anything.
 bench_note_problem :: (notes: [] *Code_Note) -> string {
     for notes {
-        for prefix: string.["samples(", "min_time("] {
-            if !begins_with(it.text, prefix) continue;
+        for name: string.["Samples", "MinTime"] {
+            digits, found := argument_of(it.text, name);
 
-            digits := string.{ it.text.count - prefix.count - 1, it.text.data + prefix.count };
+            if !found continue;
+
             count, ok := string_to_int(digits);
 
-            if !ends_with(it.text, ")") || !ok || count < 1 {
-                return tprint("@% takes a positive whole number, as in `@%%)`, not `%`", string.{ prefix.count - 1, prefix.data }, prefix, "100", digits);
-            }
+            if !ok || count < 1 return tprint("@% takes a positive whole number, as in `@%(100)`, not `%`", name, name, digits);
         }
     }
 
@@ -198,7 +210,7 @@ collect :: (discovery: *Discovery, typechecked: *Message_Typechecked) {
         line := cast(s64) declaration.l0;
 
         if declaration.flags & .SCOPE_FILE {
-            compiler_report(file, line, declaration.c0, tprint("`%` has a @% note but is under #scope_file, where the test table cannot reach it\nhelp: move it above #scope_file", declaration.name, kind));
+            compiler_report(file, line, declaration.c0, tprint("`%` has a @% note but is under #scope_file, where the test table cannot reach it\nhelp: move it above #scope_file", declaration.name, ifx kind == "test" then "Test" else "Bench"));
             continue;
         }
 
@@ -207,24 +219,24 @@ collect :: (discovery: *Discovery, typechecked: *Message_Typechecked) {
         cases := ifx kind == "test" then cases_of(header.notes) else "";
 
         property, trials := property_of(header.notes);
-        compile_time := kind == "test" && has_note(header.notes, "compile_time");
+        compile_time := kind == "test" && has_note(header.notes, "CompileTime");
 
         if kind != "test" property = false;
 
         if compile_time && (property || cases) {
-            compiler_report(file, line, declaration.c0, "a @compile_time test cannot have @property or @cases: it runs once, in the compiler");
+            compiler_report(file, line, declaration.c0, "a @CompileTime test cannot have @Property or @Cases: it runs once, in the compiler");
             continue;
         }
 
         if property && cases {
-            compiler_report(file, line, declaration.c0, "a @test cannot have both @property and @cases: a property generates its arguments");
+            compiler_report(file, line, declaration.c0, "a @Test cannot have both @Property and @Cases: a property generates its arguments");
             continue;
         }
 
         if property && trials {
             count, ok := string_to_int(trials);
             if !ok || count < 1 {
-                compiler_report(file, line, declaration.c0, tprint("@property takes a whole number of trials, as in `@property(500)`, not `%`", trials));
+                compiler_report(file, line, declaration.c0, tprint("@Property takes a whole number of trials, as in `@Property(500)`, not `%`", trials));
                 continue;
             }
         }
@@ -237,30 +249,32 @@ collect :: (discovery: *Discovery, typechecked: *Message_Typechecked) {
         }
 
         if header.arguments.count > 1 && !cases && !property {
-            compiler_report(file, line, declaration.c0, tprint("a @% procedure takes no arguments or one `*%` (a @test with `@cases(LIST)` takes the entry as its arguments)", kind, ifx kind == "test" then "Test" else "Bench"));
+            compiler_report(file, line, declaration.c0, tprint("a @% procedure takes no arguments or one `*%` (a @Test with `@Cases(LIST)` takes the entry as its arguments)", ifx kind == "test" then "Test" else "Bench", ifx kind == "test" then "Test" else "Bench"));
             continue;
         }
 
         notes: [..] string;
 
         for header.notes {
-            if it.text != kind array_add(*notes, copy_string(it.text));
+            if !named(it.text, kind) array_add(*notes, copy_string(it.text));
         }
 
         array_add(*discovery.found, .{ kind, copy_string(declaration.name), copy_string(file), line, notes, header.arguments.count, copy_string(cases), property, copy_string(trials), generators_of(header.notes), compile_time });
     }
 }
 
-// The number of a `@samples(N)`-style note, or 0 when there is none.
-note_number :: (notes: [] string, prefix: string) -> string {
+// The number of a `@Samples(N)`-style note, or 0 when there is none.
+note_number :: (notes: [] string, name: string) -> string {
     for notes {
-        if begins_with(it, prefix) && ends_with(it, ")") return string.{ it.count - prefix.count - 1, it.data + prefix.count };
+        number, ok := argument_of(it, name);
+
+        if ok return number;
     }
 
     return "0";
 }
 
-// The call that runs a `@property` test.
+// The call that runs a `@Property` test.
 property_call :: (found: Found) -> string {
     builder: String_Builder;
     builder.allocator = temp;
@@ -369,7 +383,7 @@ emit :: (output: *String_Builder, kind: string, fields: ..string) {
     append(output, "\x03");
 }
 
-// The code that is added to the program: the test table and the entry point. The `@compile_time`
+// The code that is added to the program: the test table and the entry point. The `@CompileTime`
 // tests run now, in the compiler (a `#run`), and the program replays what they reported.
 registry_source :: (discovery: *Discovery) -> string {
     registry: String_Builder;
@@ -416,7 +430,7 @@ registry_source :: (discovery: *Discovery) -> string {
 
         flags: [..] string;
         flags.allocator = temp;
-        for note: it.notes if note == "allow_leaks" array_add(*flags, ".ALLOW_LEAKS");
+        for note: it.notes if named(note, "AllowLeaks") array_add(*flags, ".ALLOW_LEAKS");
         if it.cases array_add(*flags, ".CASES");
 
         print_to_builder(*registry, "    .{ %, __jacket_test_%, .{ %, %, 0 }, % },\n", quote(it.name), it_index, quote(it.file), it.line, ifx flags.count then join(..flags, separator = " | ") else "0");
@@ -434,7 +448,7 @@ registry_source :: (discovery: *Discovery) -> string {
 
     for discovery.found {
         if it.kind != "bench" continue;
-        print_to_builder(*registry, "    .{ %, __jacket_bench_%, %, % },\n", quote(it.name), it_index, note_number(it.notes, "samples("), note_number(it.notes, "min_time("));
+        print_to_builder(*registry, "    .{ %, __jacket_bench_%, %, % },\n", quote(it.name), it_index, note_number(it.notes, "Samples"), note_number(it.notes, "MinTime"));
     }
 
     append(*registry, "];\n#scope_export\n");
@@ -447,3 +461,4 @@ registry_source :: (discovery: *Discovery) -> string {
 #import "Compiler";
 #import "String";
 #import "Sort";
+Reflect :: #import "Extensions/Reflect";

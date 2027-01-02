@@ -49,7 +49,7 @@ sampling_at_and_between_keys :: (t: *Test) {
     // Past the end a clip that does not loop holds its last key.
     sample_clip(*skeleton, *clip, 10, pose);
     assert(pose[0].position == Vec3.{ 2, 4, 0 });
-} @test
+} @Test
 
 looping_wraps_time :: (t: *Test) {
     skeleton := make_demo_arm();
@@ -73,7 +73,7 @@ looping_wraps_time :: (t: *Test) {
     assert(approx_equal(a[0].position, b[0].position, 0.0001));
     sample_clip(*skeleton, *clip, 0.5 - 2, b);
     assert(approx_equal(a[0].position, b[0].position, 0.0001));
-} @test
+} @Test
 
 cubic_channel_hits_keys :: (t: *Test) {
     clip: Animation_Clip;
@@ -87,7 +87,7 @@ cubic_channel_hits_keys :: (t: *Test) {
     assert(sample_channel(*clip, c, 1).x == 1);
     assert(approx_equal(sample_channel(*clip, c, 0.5).x, 0.5, 0.0001));
     assert(approx_equal(sample_channel(*clip, c, 0.25).x, 0.15625, 0.0001));
-} @test
+} @Test
 
 compression_is_smaller_and_close :: (t: *Test) {
     clip := make_demo_walk_clip();
@@ -164,7 +164,7 @@ compression_is_smaller_and_close :: (t: *Test) {
 
     defer release_asset(*back);
     assert(!back.compressed && back.channels.count == dense.channels.count);
-} @test
+} @Test
 
 compression_without_reduction_keeps_keys :: (t: *Test) {
     clip := make_demo_walk_clip();
@@ -175,7 +175,7 @@ compression_without_reduction_keeps_keys :: (t: *Test) {
     defer release_asset(*small);
     assert(report.keys_after == report.keys_before);
     assert(report.bytes_after < report.bytes_before);
-} @test
+} @Test
 
 blending_poses :: (t: *Test) {
     a := Transform.[.{ position = Vec3.{ 0, 0, 0 } }, .{ position = Vec3.{ 0, 0, 0 } }];
@@ -193,7 +193,7 @@ blending_poses :: (t: *Test) {
     array_add(*mask.weights, 0);
     blend_poses_masked(out, a, b, 1, *mask);
     assert(out[0].position.x == 2 && out[1].position.x == 0);
-} @test
+} @Test
 
 additive_poses :: (t: *Test) {
     reference := Transform.[.{ position = Vec3.{ 1, 0, 0 }, rotation = quat_axis_angle(Vec3.{ 0, 1, 0 }, 0.5) }];
@@ -219,7 +219,7 @@ additive_poses :: (t: *Test) {
     base = reference;
     apply_additive(base, delta, 0, null);
     assert(base[0].position.x == 1);
-} @test
+} @Test
 
 joint_masks_cover_subtrees :: (t: *Test) {
     skeleton := make_demo_humanoid();
@@ -232,7 +232,7 @@ joint_masks_cover_subtrees :: (t: *Test) {
     assert(mask.weights[DEMO_CHEST] == 1 && mask.weights[DEMO_HEAD] == 1 && mask.weights[DEMO_R_ARM + 2] == 1);
     assert(mask.weights[DEMO_HIPS] == 0 && mask.weights[DEMO_L_LEG] == 0);
     assert(!make_joint_mask(*mask, *skeleton, "tail"));
-} @test
+} @Test
 
 demo_content_is_valid :: (t: *Test) {
     skeleton := make_demo_humanoid();
@@ -248,4 +248,4 @@ demo_content_is_valid :: (t: *Test) {
     defer release_asset(*walk);
     sample_clip(*skeleton, *walk, 0.3, pose);
     for pose assert(abs(length(it.rotation) * length(it.rotation) - 1) < 0.001);
-} @test
+} @Test

@@ -25,4 +25,4 @@ empty_strings_and_keys_do_not_allocate :: () {
 
     // Nothing was left: no stray allocation for the empty strings and keys.
     expect_equal(tally.outstanding, 0);
-} @test
+} @Test

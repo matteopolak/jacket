@@ -88,7 +88,7 @@ a_registered_type_is_saved_loaded_copied_undone_and_listed :: (t: *Test) {
     // A copy made in the pane is an asset of its own.
     expect(browser_duplicate(ed, item.key));
     expect_equal(asset_entries(game, type).count, 2);
-} @test
+} @Test
 
 a_reference_that_cannot_be_read_is_reported_and_kept :: (t: *Test) {
     speech_register();
@@ -123,7 +123,7 @@ a_reference_that_cannot_be_read_is_reported_and_kept :: (t: *Test) {
     Fs.write_text(Fs.join(dir.path, "broken.speech"), "Back.");
     expect(load_asset_file(*game.assets, asset_type(Speech), "broken.speech"));
     expect_equal(spoken(game), "Back.");
-} @test
+} @Test
 
 // What `register_components` checks: a handle no registered type owns is named with its member.
 a_handle_of_an_unregistered_type_is_found :: (t: *Test) {
@@ -135,7 +135,7 @@ a_handle_of_an_unregistered_type_is_found :: (t: *Test) {
 
     path, handle = unregistered_asset_member(type_info(Careful));
     expect(handle == null);
-} @test
+} @Test
 
 #scope_file
 

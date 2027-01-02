@@ -106,4 +106,4 @@ the_same_seed_gives_the_same_bytes_and_the_same_state :: (t: *Test) {
     c := net_det_run(22);
 
     assert(c.wire_bytes != a.wire_bytes || c.state_hash != a.state_hash);
-} @test
+} @Test

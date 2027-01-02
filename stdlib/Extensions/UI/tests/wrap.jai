@@ -30,7 +30,7 @@
 
         expect(node.rect.w <= 200 + 0.01);
         expect(node.rect.h >= 3 * line - 0.01);
-    } @test
+    } @Test
 
     a_short_message_stays_one_line_and_shrink_wraps :: () {
         ui: UI_State;
@@ -45,7 +45,7 @@
         expect(node.rect.h <= line + 0.01);
         expect(node.rect.w < 100);
         expect(node.rect.w >= shaped_width(*ui.text, text, node.text_style) - 0.01);
-    } @test
+    } @Test
 
     a_popup_with_a_wrapped_label_stays_inside_the_window :: () {
         ui: UI_State;
@@ -71,5 +71,5 @@
         expect(rect.x >= 0 && rect.y >= 0);
         expect(rect.x + rect.w <= 300 + 0.01);
         expect(rect.y + rect.h <= 200 + 0.01);
-    } @test
+    } @Test
 }

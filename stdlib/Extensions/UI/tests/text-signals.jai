@@ -72,7 +72,7 @@
         frame(*ui);
         expect(find(*ui, .{ text = "selected 0-2" }) != null);
         expect_equal(app.has_runs, had);
-    } @test
+    } @Test
 
     a_change_that_moves_nothing_does_not_wake_the_readers :: () {
         app: Status_App;
@@ -96,7 +96,7 @@
 
         expect_equal(app.caret_runs, caret_before);
         expect_equal(app.selection_runs, selection_before);
-    } @test
+    } @Test
 
     Shared_App :: struct {
         edit: Text_Edit;
@@ -127,7 +127,7 @@
 
         expect_equal(contents(*app.edit), "shared");
         expect_equal(ui.stats.nodes_painted, 2); // both editors show the new text
-    } @test
+    } @Test
 
     an_edit_outlives_the_ui_that_read_its_signals :: () {
         app: Status_App;
@@ -153,5 +153,5 @@
         mount(*ui, *app, status_build);
         frame(*ui);
         expect(find(*ui, .{ text = "caret 1" }) != null);
-    } @test
+    } @Test
 }

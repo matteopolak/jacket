@@ -18,4 +18,4 @@ a_client_that_gets_no_answer_gives_up_and_can_be_freed :: (t: *Test) {
 
     assert(client.net.state == .DISCONNECTED, "client state %", client.net.state);
     assert(client.net.reject_reason == "no answer from the server", "reason %", client.net.reject_reason);
-} @test
+} @Test

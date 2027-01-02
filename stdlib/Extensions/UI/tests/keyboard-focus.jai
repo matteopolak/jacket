@@ -53,7 +53,7 @@
 
         frame(*ui);
         expect(row.clip.h >= row.rect.h && row.rect.h > 0);
-    } @test
+    } @Test
 
     tab_stays_in_a_text_editor :: () {
         edit: Text_Edit;
@@ -76,5 +76,5 @@
 
         expect(ui.focus == find_role(*ui, .TEXT_EDITOR));
         expect(contents(*edit).count > 0);
-    } @test
+    } @Test
 }

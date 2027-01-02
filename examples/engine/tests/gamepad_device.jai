@@ -97,7 +97,7 @@
         Engine.platform_frame(game);
         assert(!game.input.pad.connected && !Engine.key_down(*game.input, .PAD_A));
         assert(!Engine.rumble(game, 1, 1, 0.1));
-    } @test
+    } @Test
 
     #scope_file
 

@@ -78,7 +78,7 @@ note_values :: () {
         reading := Reflect.read_note(.["Allocator", "other(1)"], Everything,, temp);
         assert(!reading.found && !reading.problems.count);
     }
-} @test
+} @Test
 
 Rest :: struct {
     name: string; @Positional
@@ -101,4 +101,4 @@ note_positional_list :: () {
     numbers := Reflect.read_note(.["Defaulted(1, 2, 3)"], Defaulted,, temp);
 
     assert(numbers.value.words.count == 3 && numbers.value.words[0] == 1);
-} @test
+} @Test

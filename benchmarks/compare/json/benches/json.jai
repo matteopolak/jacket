@@ -245,7 +245,7 @@ decode_api__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_records__jacket :: (b: *Bench) {
     prepare();
@@ -254,7 +254,7 @@ decode_records__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_config__jacket :: (b: *Bench) {
     prepare();
@@ -263,7 +263,7 @@ decode_config__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_tree_api__jacket :: (b: *Bench) {
     prepare();
@@ -272,7 +272,7 @@ decode_tree_api__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_tree_records__jacket :: (b: *Bench) {
     prepare();
@@ -281,7 +281,7 @@ decode_tree_records__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 encode_api__jacket :: (b: *Bench) {
     prepare();
@@ -290,7 +290,7 @@ encode_api__jacket :: (b: *Bench) {
     over_value(b, to_json(api_value).count, () {
         black_box(to_json(black_box(api_value)));
     });
-} @bench
+} @Bench
 
 encode_records__jacket :: (b: *Bench) {
     prepare();
@@ -299,7 +299,7 @@ encode_records__jacket :: (b: *Bench) {
     over_value(b, to_json(records_value).count, () {
         black_box(to_json(black_box(records_value)));
     });
-} @bench
+} @Bench
 
 encode_config__jacket :: (b: *Bench) {
     prepare();
@@ -308,7 +308,7 @@ encode_config__jacket :: (b: *Bench) {
     over_value(b, to_json(config_value).count, () {
         black_box(to_json(black_box(config_value)));
     });
-} @bench
+} @Bench
 
 roundtrip_api__jacket :: (b: *Bench) {
     prepare();
@@ -317,7 +317,7 @@ roundtrip_api__jacket :: (b: *Bench) {
         require(error.kind == .NONE);
         black_box(to_json(value));
     });
-} @bench
+} @Bench
 
 // --------------------------------------------------------------------------- jacket, borrow
 // The same decodes with `borrow`: strings without escapes are slices of the input (the pool and
@@ -330,7 +330,7 @@ decode_api__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_records__borrow :: (b: *Bench) {
     prepare();
@@ -339,7 +339,7 @@ decode_records__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_config__borrow :: (b: *Bench) {
     prepare();
@@ -348,7 +348,7 @@ decode_config__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_tree_api__borrow :: (b: *Bench) {
     prepare();
@@ -357,7 +357,7 @@ decode_tree_api__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_tree_records__borrow :: (b: *Bench) {
     prepare();
@@ -366,7 +366,7 @@ decode_tree_records__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_tree_config__borrow :: (b: *Bench) {
     prepare();
@@ -375,7 +375,7 @@ decode_tree_config__borrow :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 roundtrip_api__borrow :: (b: *Bench) {
     prepare();
@@ -384,7 +384,7 @@ roundtrip_api__borrow :: (b: *Bench) {
         require(error.kind == .NONE);
         black_box(to_json(value));
     });
-} @bench
+} @Bench
 
 // ---------------------------------------------------------------------------------- jaison
 
@@ -395,7 +395,7 @@ decode_api__jaison :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_records__jaison :: (b: *Bench) {
     prepare();
@@ -404,7 +404,7 @@ decode_records__jaison :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_config__jaison :: (b: *Bench) {
     prepare();
@@ -413,7 +413,7 @@ decode_config__jaison :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_tree_api__jaison :: (b: *Bench) {
     prepare();
@@ -422,7 +422,7 @@ decode_tree_api__jaison :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_tree_records__jaison :: (b: *Bench) {
     prepare();
@@ -431,7 +431,7 @@ decode_tree_records__jaison :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 encode_api__jaison :: (b: *Bench) {
     prepare();
@@ -440,7 +440,7 @@ encode_api__jaison :: (b: *Bench) {
     over_value(b, jaison.json_write_string(api_value, indent_char = "").count, () {
         black_box(jaison.json_write_string(black_box(api_value), indent_char = ""));
     });
-} @bench
+} @Bench
 
 encode_records__jaison :: (b: *Bench) {
     prepare();
@@ -449,7 +449,7 @@ encode_records__jaison :: (b: *Bench) {
     over_value(b, jaison.json_write_string(records_value, indent_char = "").count, () {
         black_box(jaison.json_write_string(black_box(records_value), indent_char = ""));
     });
-} @bench
+} @Bench
 
 encode_config__jaison :: (b: *Bench) {
     prepare();
@@ -458,7 +458,7 @@ encode_config__jaison :: (b: *Bench) {
     over_value(b, jaison.json_write_string(config_value, indent_char = "").count, () {
         black_box(jaison.json_write_string(black_box(config_value), indent_char = ""));
     });
-} @bench
+} @Bench
 
 roundtrip_api__jaison :: (b: *Bench) {
     prepare();
@@ -467,7 +467,7 @@ roundtrip_api__jaison :: (b: *Bench) {
         require(ok);
         black_box(jaison.json_write_string(value, indent_char = ""));
     });
-} @bench
+} @Bench
 
 // ---------------------------------------------------------------------------------- ContiguousJsonJai
 
@@ -478,7 +478,7 @@ decode_api__contiguous :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_records__contiguous :: (b: *Bench) {
     prepare();
@@ -487,7 +487,7 @@ decode_records__contiguous :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_tree_api__contiguous :: (b: *Bench) {
     prepare();
@@ -496,7 +496,7 @@ decode_tree_api__contiguous :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_tree_records__contiguous :: (b: *Bench) {
     prepare();
@@ -505,7 +505,7 @@ decode_tree_records__contiguous :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 encode_api__contiguous :: (b: *Bench) {
     prepare();
@@ -515,7 +515,7 @@ encode_api__contiguous :: (b: *Bench) {
     over_value(b, contig.json_write(api_value).count, () {
         black_box(contig.json_write(black_box(api_value)));
     });
-} @bench
+} @Bench
 
 encode_records__contiguous :: (b: *Bench) {
     prepare();
@@ -525,7 +525,7 @@ encode_records__contiguous :: (b: *Bench) {
     over_value(b, contig.json_write(records_value).count, () {
         black_box(contig.json_write(black_box(records_value)));
     });
-} @bench
+} @Bench
 
 roundtrip_api__contiguous :: (b: *Bench) {
     prepare();
@@ -534,7 +534,7 @@ roundtrip_api__contiguous :: (b: *Bench) {
         require(ok);
         black_box(contig.json_write(value));
     });
-} @bench
+} @Bench
 
 // ---------------------------------------------------------------------------------- untyped configuration
 
@@ -545,7 +545,7 @@ decode_tree_config__jacket :: (b: *Bench) {
         black_box(value);
         require(error.kind == .NONE);
     });
-} @bench
+} @Bench
 
 decode_tree_config__jaison :: (b: *Bench) {
     prepare();
@@ -554,7 +554,7 @@ decode_tree_config__jaison :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench
 
 decode_tree_config__contiguous :: (b: *Bench) {
     prepare();
@@ -563,4 +563,4 @@ decode_tree_config__contiguous :: (b: *Bench) {
         black_box(value);
         require(ok);
     });
-} @bench
+} @Bench

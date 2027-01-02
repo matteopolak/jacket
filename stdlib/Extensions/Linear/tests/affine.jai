@@ -76,7 +76,7 @@ three_dimensional_affines :: ($A: Type) {
 three_dimensional_affines :: () {
     three_dimensional_affines(Affine3);
     three_dimensional_affines(DAffine3);
-} @test
+} @Test
 
 two_dimensional_affines :: () {
     a := translation(Affine2, Vec2.{ 1, 2 }) * rotation(Affine2, PI / 2) * scale(Affine2, Vec2.{ 2, 3 });
@@ -89,4 +89,4 @@ two_dimensional_affines :: () {
     expect(ok && approx_equal(inv * a, Affine2.IDENTITY, 1.0e-5), "inverse");
     expect(approx_equal(convert(Mat3, a), translation(Mat3, Vec2.{ 1, 2 }) * rotation(Mat3, PI / 2) * scale(Mat3, Vec2.{ 2, 3 }), 1.0e-5), "as a Mat3");
     expect(Affine2.{} == Affine2.IDENTITY && is_finite(a), "identity and finite");
-} @test
+} @Test

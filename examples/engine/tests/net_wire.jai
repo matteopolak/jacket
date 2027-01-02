@@ -164,4 +164,4 @@ what_net_puts_on_the_wire_is_protobuf_of_the_generated_schema :: (t: *Test) {
 
     assert(spawns >= 1 && snapshots >= 10);
     assert(updates_with_health >= 1);
-} @test
+} @Test

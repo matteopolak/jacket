@@ -78,7 +78,7 @@ physics2d_pyramid_stable_and_sleeps :: (t: *Test) {
     }
 
     expect(worst < 0.08, "pyramid held its shape");
-} @test
+} @Test
 
 physics2d_energy_never_increases_in_closed_box :: (t: *Test) {
     w := P2.create_world();
@@ -121,7 +121,7 @@ physics2d_energy_never_increases_in_closed_box :: (t: *Test) {
         p := w.pos[i];
         expect(p.x > -5.1 && p.x < 5.1 && p.y > -0.1 && p.y < 10.1, "nothing escaped the box");
     }
-} @test
+} @Test
 
 physics2d_revolute_limit_holds :: (t: *Test) {
     w := P2.create_world();
@@ -168,7 +168,7 @@ physics2d_revolute_limit_holds :: (t: *Test) {
 
     expect(highest < 0.3 + 0.03, "never swung past the upper limit");
     expect(abs(P2.joint_angle(w, joint) - 0.3) < 0.03, "rests on the upper limit");
-} @test
+} @Test
 
 physics2d_revolute_motor_reaches_speed :: (t: *Test) {
     w := P2.create_world();
@@ -203,7 +203,7 @@ physics2d_revolute_motor_reaches_speed :: (t: *Test) {
     for 0..59 P2.step(w2);
 
     expect(P2.body_angular_velocity(w2, wheel2) < 1, "weak motor is torque limited");
-} @test
+} @Test
 
 physics2d_prismatic_motor_and_limit :: (t: *Test) {
     w := P2.create_world();
@@ -238,7 +238,7 @@ physics2d_prismatic_motor_and_limit :: (t: *Test) {
     for 0..239 P2.step(w);
 
     expect(abs(P2.joint_translation(w, joint) - -1.0) < 0.03, "stopped at the lower limit");
-} @test
+} @Test
 
 physics2d_distance_weld_and_mouse_joints :: (t: *Test) {
     // A rigid rod keeps its length while swinging.
@@ -345,7 +345,7 @@ physics2d_distance_weld_and_mouse_joints :: (t: *Test) {
 
         expect(length(p - Vec2.{ 3, 2 }) < 0.1, "dragged to the target");
     }
-} @test
+} @Test
 
 physics2d_bullet_stops_at_thin_wall :: (t: *Test) {
     for continuous: 0..1 {
@@ -385,7 +385,7 @@ physics2d_bullet_stops_at_thin_wall :: (t: *Test) {
     }
 
     expect(tests > 0, "continuous queries ran");
-} @test
+} @Test
 
 physics2d_layers_sensors_and_events :: (t: *Test) {
     w := P2.create_world();
@@ -430,7 +430,7 @@ physics2d_layers_sensors_and_events :: (t: *Test) {
     expect(P2.body_position(w, solid).y < 0.6, "the sensor did not hold the ball up");
     expect(ends <= begins);
     expect(P2.is_valid(w, ghost_floor));
-} @test
+} @Test
 
 physics2d_sleeping_body_wakes_on_hit :: (t: *Test) {
     w := P2.create_world();
@@ -461,7 +461,7 @@ physics2d_sleeping_body_wakes_on_hit :: (t: *Test) {
     // Applying an impulse wakes it as well.
     P2.apply_impulse_to_center(w, sleeper, .{ 0, 1 });
     expect(P2.is_body_awake(w, sleeper));
-} @test
+} @Test
 
 physics2d_handles_are_generational :: (t: *Test) {
     w := P2.create_world();
@@ -490,7 +490,7 @@ physics2d_handles_are_generational :: (t: *Test) {
     bad := P2.add_body(w, .{}, P2.polygon_shape(.[.{ 0, 0 }, .{ 1, 1 }]));
 
     expect(!P2.is_valid(w, bad));
-} @test
+} @Test
 
 physics2d_steady_state_allocates_nothing :: (t: *Test) {
     w := P2.create_world();
@@ -527,7 +527,7 @@ physics2d_steady_state_allocates_nothing :: (t: *Test) {
     expect_equal(total, 0);
     expect(steps == 200);
     expect(w.stats.bodies == 18 && w.stats.contacts > 0, "the counters describe the world");
-} @test
+} @Test
 
 // Runs the work items in reverse order, to prove the results do not depend on order.
 p2w_reverse_for :: (count: int, data: *void, work: (index: int, data: *void)) {
@@ -574,7 +574,7 @@ physics2d_parallel_for_matches_serial :: (t: *Test) {
     }
 
     expect(islands > 1, "the scene had several islands");
-} @test
+} @Test
 
 physics2d_kinematic_platform_carries_box :: (t: *Test) {
     w := P2.create_world();
@@ -588,7 +588,7 @@ physics2d_kinematic_platform_carries_box :: (t: *Test) {
     expect(abs(P2.body_position(w, platform).x - 2) < 0.01, "platform moved 1 m/s for 2 s");
     expect(abs(P2.body_position(w, box).x - 2) < 0.25, "box rode the platform");
     expect(P2.is_body_awake(w, box), "a moving platform keeps the box awake");
-} @test
+} @Test
 
 physics2d_one_way_platform_body :: (t: *Test) {
     w := P2.create_world();
@@ -607,7 +607,7 @@ physics2d_one_way_platform_body :: (t: *Test) {
 
     expect(peak > 3, "the ball passed up through the platform");
     expect(abs(P2.body_position(w, ball).y - 2.35) < 0.05, "and came to rest on top of it");
-} @test
+} @Test
 
 physics2d_body_slot_retires_before_its_generation_wraps :: (t: *Test) {
     w := P2.create_world();
@@ -631,7 +631,7 @@ physics2d_body_slot_retires_before_its_generation_wraps :: (t: *Test) {
     expect(third.index != second.index, "a retired slot is not reused");
     expect(!P2.is_valid(w, first) && !P2.is_valid(w, second), "stale handles stay stale");
     expect(P2.is_valid(w, third));
-} @test
+} @Test
 
 physics2d_joint_slot_retires_before_its_generation_wraps :: (t: *Test) {
     w := P2.create_world();
@@ -656,4 +656,4 @@ physics2d_joint_slot_retires_before_its_generation_wraps :: (t: *Test) {
     expect(third.index != second.index, "a retired slot is not reused");
     expect(!P2.is_joint_valid(w, first) && !P2.is_joint_valid(w, second), "stale handles stay stale");
     expect(P2.is_joint_valid(w, third));
-} @test
+} @Test

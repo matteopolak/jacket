@@ -24,7 +24,7 @@ oversized_encode :: () {
     _, nested := Proto.encode(parent);
 
     expect(nested.kind == .TOO_LARGE);
-} @test
+} @Test
 
 constant_multibyte_tags :: () {
     value := Api.M.{ high = 1 };
@@ -40,7 +40,7 @@ constant_multibyte_tags :: () {
     require(de.kind == .NONE);
     defer Proto.free_protobuf(*decoded);
     expect(decoded.high == 1);
-} @test
+} @Test
 
 compact_generation :: () {
     source, error := Schema.protobuf_generate("syntax='proto3'; message M { map<string,int32> counts=1; repeated uint64 n=2; optional bool b=3; oneof x { int32 a=4; } }");
@@ -51,7 +51,7 @@ compact_generation :: () {
     expect(!contains(source, "// Schema field"));
     expect(!contains(source, "proto_map_1_ :: struct"));
     expect(!contains(source, "for *item: value.n"));
-} @test
+} @Test
 
 packed_fixed_bulk_bounds_and_append :: () {
     Fixed :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M { repeated fixed32 a=1; repeated sfixed64 b=2; repeated float c=3; repeated double d=4; }");
@@ -86,7 +86,7 @@ packed_fixed_bulk_bounds_and_append :: () {
             expect(de.kind == .TRUNCATED);
         }
     }
-} @test
+} @Test
 
 wrong_wire_oneof_does_not_switch :: () {
     Choice :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M { oneof x { string s=1; int32 n=2; } }");
@@ -96,7 +96,7 @@ wrong_wire_oneof_does_not_switch :: () {
     require(error.kind == .NONE);
     defer Proto.free_protobuf(*m);
     expect(m.x.which == .S && m.x.s == "x" && Proto.unknown_fields(*m).count == 3);
-} @test
+} @Test
 
 implicit_negative_zero_is_present :: () {
     Floating :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M { float f=1; double d=2; }");
@@ -113,4 +113,4 @@ implicit_negative_zero_is_present :: () {
     positive: Floating.M;
 
     expect(Proto.size(positive) == 0);
-} @test
+} @Test

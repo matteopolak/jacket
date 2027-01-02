@@ -34,7 +34,7 @@ free_overloads_resolve_to_the_json_ones :: () {
     text := to_json(Point.{ 3, 4, "b" });
 
     free(text);
-} @test
+} @Test
 
 an_error_owns_nothing :: () {
     _, error := from_json(Point, "{\"x\": }");
@@ -47,7 +47,7 @@ an_error_owns_nothing :: () {
 
     expect(missing.kind == .TYPE);
     expect_equal(missing.path, "y");
-} @test
+} @Test
 
 scan_paths_agree :: () {
     text := "{\"x\":1,\"y\":2,\"label\":\"a\\nb\"}";
@@ -59,4 +59,4 @@ scan_paths_agree :: () {
         expect_equal(point.label, "a\nb");
         free_json(*point);
     }
-} @test
+} @Test

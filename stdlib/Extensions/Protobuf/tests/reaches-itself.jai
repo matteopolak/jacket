@@ -48,7 +48,7 @@ a_message_that_points_back_is_refused :: () {
     defer free(bytes.data);
 
     expect_equal(error.kind, Proto.Protobuf_Error_Kind.NONE);
-} @test
+} @Test
 
 every_kind_of_field_is_followed :: () {
     node: Loops.Node;
@@ -67,7 +67,7 @@ every_kind_of_field_is_followed :: () {
     node.choice.which = .EITHER;
     node.choice.either = *node;
     expect_refused(node);
-} @test
+} @Test
 
 a_map_value_that_holds_the_map_is_refused :: () {
     node: Loops.Node;
@@ -75,7 +75,7 @@ a_map_value_that_holds_the_map_is_refused :: () {
     defer Maps.free(*node.named);
 
     expect_refused(node);
-} @test
+} @Test
 
 a_long_chain_and_a_shared_message_are_written :: () {
     chain := NewArray(1000, Loops.Node);
@@ -99,7 +99,7 @@ a_long_chain_and_a_shared_message_are_written :: () {
     defer free(text);
 
     expect_equal(text, "next { id: 1 } either { id: 1 }");
-} @test
+} @Test
 
 // The text format has no error to return: the field that closes the circle is left out.
 text_leaves_out_what_reaches_itself :: () {
@@ -113,4 +113,4 @@ text_leaves_out_what_reaches_itself :: () {
 
     expect(begins_with(text, "id: 7 next { id: 7 "), text);
     expect(text.count < 200, text);
-} @test
+} @Test

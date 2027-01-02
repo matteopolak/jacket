@@ -21,7 +21,7 @@ control_flow :: (t: *Test) {
     expect_equal(m.sp, 0);
     execute(*m, 0x00FD);
     expect(m.halted);
-} @test
+} @Test
 
 skip_opcodes :: (t: *Test) {
     m := fresh();
@@ -42,7 +42,7 @@ skip_opcodes :: (t: *Test) {
     execute(*m, 0x4109);
     execute(*m, 0x5120);
     expect_equal(m.pc, 0x208);
-} @test
+} @Test
 
 load_add_and_index :: (t: *Test) {
     m := fresh();
@@ -57,7 +57,7 @@ load_add_and_index :: (t: *Test) {
     m.i = 4095;
     execute(*m, 0xF11E);
     expect_equal(m.i, 1);
-} @test
+} @Test
 
 arithmetic_opcodes :: (t: *Test) {
     ops :: int.[0, 1, 2, 3, 4, 5, 6, 7, 14];
@@ -71,7 +71,7 @@ arithmetic_opcodes :: (t: *Test) {
         expect_equal(cast(int) m.v[1], results[it_index]);
         expect(!m.halted);
     }
-} @test
+} @Test
 
 carry_borrow_and_vf_alias :: (t: *Test) {
     m := fresh();
@@ -93,7 +93,7 @@ carry_borrow_and_vf_alias :: (t: *Test) {
     execute(*m, 0x810E);
     expect_equal(m.v[1], 0);
     expect_equal(m.v[15], 1);
-} @test
+} @Test
 
 quirk_presets :: (t: *Test) {
     expect(CHIP8.shift_vy && CHIP8.increment_i && CHIP8.display_wait && CHIP8.clear_vf);
@@ -119,7 +119,7 @@ quirk_presets :: (t: *Test) {
         execute(*m, 0x8121);
         expect_equal(m.v[15], ifx preset.clear_vf then 0 else 9);
     }
-} @test
+} @Test
 
 bcd_and_register_memory :: (t: *Test) {
     m := fresh();
@@ -141,7 +141,7 @@ bcd_and_register_memory :: (t: *Test) {
     m.i = 0x300;
     execute(*m, 0xF265);
     expect_equal(m.i, 0x303);
-} @test
+} @Test
 
 fonts_and_rpl :: (t: *Test) {
     m := fresh();
@@ -158,7 +158,7 @@ fonts_and_rpl :: (t: *Test) {
     expect_equal(m.v[0], 10);
     execute(*m, 0xF875);
     expect(m.halted);
-} @test
+} @Test
 
 timer_opcodes_and_sixty_hz :: (t: *Test) {
     m := fresh();
@@ -177,7 +177,7 @@ timer_opcodes_and_sixty_hz :: (t: *Test) {
     advance_time(*m, 10000000000);
     expect_equal(m.delay, 0);
     expect_equal(m.sound, 0);
-} @test
+} @Test
 
 timers_do_not_follow_cpu_rate :: (t: *Test) {
     for rate: int.[1, 12, 120] {
@@ -193,7 +193,7 @@ timers_do_not_follow_cpu_rate :: (t: *Test) {
 
         expect_equal(m.delay, 60);
     }
-} @test
+} @Test
 
 key_skip_and_wait_for_release :: (t: *Test) {
     m := fresh();
@@ -213,7 +213,7 @@ key_skip_and_wait_for_release :: (t: *Test) {
     set_key(*m, 9, false);
     expect_equal(m.waiting_key, -1);
     expect_equal(m.v[2], 9);
-} @test
+} @Test
 
 random_is_seeded_and_masked :: (t: *Test) {
     a := fresh();
@@ -232,7 +232,7 @@ random_is_seeded_and_masked :: (t: *Test) {
     }
 
     expect(different);
-} @test
+} @Test
 
 drawing_collision_clip_wrap_and_wait :: (t: *Test) {
     m := fresh();
@@ -257,7 +257,7 @@ drawing_collision_clip_wrap_and_wait :: (t: *Test) {
     expect(!m.draw_blocked);
     execute(*m, 0x00E0);
     for m.pixels expect_equal(it, 0);
-} @test
+} @Test
 
 super_chip_modes_scroll_and_wide_sprite :: (t: *Test) {
     m := fresh();
@@ -282,7 +282,7 @@ super_chip_modes_scroll_and_wide_sprite :: (t: *Test) {
     execute(*m, 0x00FE);
     expect(!m.high);
     for m.pixels expect_equal(it, 0);
-} @test
+} @Test
 
 bad_programs_halt_without_out_of_bounds :: (t: *Test) {
     for op: int.[0x0000, 0x5121, 0x9121, 0x8128, 0xE100, 0xF100, 0x00EE] {
@@ -308,7 +308,7 @@ bad_programs_halt_without_out_of_bounds :: (t: *Test) {
     execute(*m, 0x2200);
     expect(m.halted);
     expect(!reset(*m, ""));
-} @test
+} @Test
 
 step_fetches_big_endian_and_honours_budget :: (t: *Test) {
     m: Machine;
@@ -320,7 +320,7 @@ step_fetches_big_endian_and_honours_budget :: (t: *Test) {
     expect_equal(step(*m, 10), 1);
     expect(m.halted);
     expect_equal(m.error, "");
-} @test
+} @Test
 
 framebuffer_meow_changes_and_repeats :: (t: *Test) {
     {
@@ -335,4 +335,4 @@ framebuffer_meow_changes_and_repeats :: (t: *Test) {
 
         expect(low != changed || high != changed_hi);
     }
-} @test
+} @Test

@@ -18,7 +18,7 @@ json_name_notes :: () {
     expect(begins_with(empty, "{\"\":\"yes\""));
     // Json also sees the preserved unknown byte array. The rename must be one complete key.
     expect(begins_with(text, "{\"a,b) \\\"\\n\":\"ok\""));
-} @test
+} @Test
 
 #scope_file
 
@@ -32,4 +32,4 @@ proto_notes :: () {
 
     expect(info.members[0].notes[0] == "Proto(deprecated, name=\"cast\")");
     expect(info.members[1].notes[0] == "Proto(values(\"KIND_ZERO\", \"if\"))");
-} @test
+} @Test
