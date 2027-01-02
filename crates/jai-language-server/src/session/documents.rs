@@ -503,19 +503,10 @@ impl Session {
             .documents
             .iter()
             .filter_map(|(uri, doc)| {
-                let mut diagnostics = self
-                    .analysis_for(uri)
-                    .expect("opened document has analysis")
-                    .diagnostics
-                    .clone();
-
-                if self
-                    .add_semantic_diagnostics(uri, &mut diagnostics, stage)
-                    .is_err()
-                {
+                let Ok(diagnostics) = self.document_diagnostics(uri, stage) else {
                     complete = false;
                     return None;
-                }
+                };
 
                 Some((uri.as_str().into(), doc.version, diagnostics))
             })
@@ -690,6 +681,16 @@ impl Session {
         let _background = self.background();
 
         self.document(uri)?;
+        self.document_diagnostics(uri, stage)
+    }
+
+    /// The syntax, type and lint diagnostics of the open document `uri` in source order, for a
+    /// pull and for a publication alike.
+    fn document_diagnostics(
+        &self,
+        uri: &DocumentUri,
+        stage: Stage,
+    ) -> Result<Vec<Diagnostic>, Error> {
         let mut diagnostics = self
             .analysis_for(uri)
             .expect("opened document has analysis")

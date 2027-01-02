@@ -523,3 +523,27 @@ fn a_struct_that_compile_time_code_described_too_early_has_no_error() {
         "{found:?}"
     );
 }
+
+#[test]
+fn pushed_diagnostics_are_in_the_order_of_pulled_ones() {
+    let text = "main :: () {\n    first();\n    x := 1;\n}\nB :: #import \"Missing_Two\";\n";
+    let (mut pushing, pushed) = Setup::stdlib().open(text);
+    let (mut pulling, pulled) = Setup::stdlib()
+        .capabilities(serde_json::json!({ "textDocument": { "diagnostic": {} } }))
+        .open(text);
+    let published = pushing.diagnostics(&pushed);
+    let answered = pulling.pull_diagnostics(&pulled);
+    let places = |found: &[Diagnostic]| -> Vec<(u32, u32, String)> {
+        found
+            .iter()
+            .map(|d| {
+                let at = d.range.start;
+
+                (at.line, at.character, d.message.clone())
+            })
+            .collect()
+    };
+
+    assert!(answered.len() > 2, "{answered:#?}");
+    assert_eq!(places(&published), places(&answered));
+}
