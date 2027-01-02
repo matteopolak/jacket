@@ -279,6 +279,8 @@ swap_in_library :: (ed: *Editor, slot: s32, path: string, stamp: u64) {
 
     for component_registry if it.owner && !it.retired array_add(*before, .{ it.id, component_layout(*component_registry[it_index]) });
 
+    keep_editor_strings(ed);
+
     result := reload_library(game, HOT_SPECS[slot].name, path);
 
     if result.status == .FAILED {
@@ -328,6 +330,8 @@ unload_hot_slot :: (ed: *Editor, slot: s32) {
 
     for component_registry if it.owner && !it.retired array_add(*before, .{ it.id, component_layout(*component_registry[it_index]) });
 
+    keep_editor_strings(ed);
+
     result := unload_library(ed.game, HOT_SPECS[slot].name);
 
     if result.status == .FAILED return;
@@ -354,6 +358,29 @@ restart_play_session :: (ed: *Editor) {
     editor_play(ed);
 }
 
+// The component bytes the editor keeps outside the world, in the history and the clipboard, made safe to outlive a
+// library: see `keep_component_strings`.
+keep_editor_strings :: (ed: *Editor) {
+    keep :: (command: *Command) {
+        if !uses_component(command.kind) || command.raw return;
+
+        info := component_registry[command.component];
+
+        keep_component_strings(*info, command.offset, command.before);
+        keep_component_strings(*info, command.offset, command.after);
+    }
+
+    for *ed.undo.done keep(it);
+    for *ed.undo.undone keep(it);
+
+    clipboard := *inspector_state.clipboard;
+
+    if clipboard.component >= 0 {
+        info := component_registry[clipboard.component];
+        keep_component_strings(*info, 0, clipboard.bytes);
+    }
+}
+
 // Drops the undo steps that touch a component whose layout changed, and the steps before them: their saved bytes are
 // the old layout's.
 forget_undo_after_reload :: (ed: *Editor, before: [] Hot_Layout) {
@@ -366,6 +393,9 @@ forget_undo_after_reload :: (ed: *Editor, before: [] Hot_Layout) {
     }
 
     if !changed.count return;
+
+    // A copied component of the old layout cannot be pasted into the new one.
+    for changed if it == inspector_state.clipboard.component inspector_state.clipboard.component = -1;
 
     dropped := drop_steps_touching(*ed.undo.done, changed);
 

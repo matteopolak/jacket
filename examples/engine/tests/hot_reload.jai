@@ -743,6 +743,71 @@ editor_hot_reload_drops_undo_for_changed_layouts_and_keeps_the_rest :: (t: *Test
     expect_equal(hot_float(game, entity, "Health", "max_hp"), 150.0);
 } @Test
 
+// A default string is part of the library that declares the component: what components and undo steps hold of it
+// has to stay readable once that library is unloaded, so it is the program's own interned copy.
+editor_hot_reload_keeps_the_strings_of_the_library_it_unloads :: (t: *Test) {
+    project := make_hot_project();
+
+    defer Hot_Fs.remove_temp_dir(*project.dir);
+
+    write_hot_source(*project, "scripts", HOT_BADGE_V1);
+
+    game := hot_headless();
+
+    defer destroy_game(game);
+
+    ed := hot_editor(*project, game);
+
+    defer close_hot_editor(ed);
+
+    expect(enable_hot_reload(ed));
+    hot_editor_settle(ed);
+
+    untouched := spawn_with(*game.world, Transform.{});
+    edited := spawn_with(*game.world, Transform.{});
+
+    hot_add(game, untouched, "Badge");
+    hot_add(game, edited, "Badge");
+
+    title := find_field(struct_fields(hot_component("Badge").info,, temp), "title");
+
+    set_field_string(ed, component_target(edited, hot_component("Badge").id), title.*, "lord");
+
+    write_hot_source(*project, "scripts", HOT_BADGE_V2);
+    ed.scripts.hot.changed[0] = true;
+    hot_editor_settle(ed);
+
+    expect_equal(ed.scripts.hot.status, Hot_Reload_Status.RELOADED);
+
+    // Whether the value is the program's interned copy, not memory that went with the library.
+    expect_kept :: (game: *Game, entity: Entity, value: string) {
+        title := (cast(*string) hot_field(game, entity, "Badge", "title")).*;
+
+        expect_equal(title, value);
+        expect(title.data == intern(value).data);
+    }
+
+    expect_kept(game, untouched, "squire");
+    expect(undo(ed));
+    expect_kept(game, edited, "squire");
+} @Test
+
+HOT_BADGE_V1 :: #string END
+Badge :: struct @Script {
+    title: string = "squire";
+}
+END
+
+// The same layout in another library.
+HOT_BADGE_V2 :: #string END
+Badge :: struct @Script {
+    title: string = "squire";
+}
+
+update :: (badge: *Badge, entity: Entity, game: *Game, dt: float) {
+}
+END
+
 editor_hot_reload_restarts_the_play_session_when_data_cannot_carry_over :: (t: *Test) {
     project := make_hot_project();
 

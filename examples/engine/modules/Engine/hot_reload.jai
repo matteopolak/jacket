@@ -115,6 +115,8 @@ reload_library :: (game: *Game, slot_name: string, path: string) -> Hot_Reload_R
 
     if world.commands.list.count flush(world);
 
+    keep_world_strings(world);
+
     library, error := open_library(path);
 
     if error.kind != .NONE return finish(state, failed(*result, tprint("cannot load %: %", path, error.message)));
@@ -232,6 +234,8 @@ unload_library :: (game: *Game, slot_name: string) -> Hot_Reload_Result {
 
     if !slot || !slot.generation return finish(state, failed(*result, tprint("% holds no library", slot_name)));
 
+    keep_world_strings(*game.world);
+
     for *component_registry {
         if it.owner == slot.owner && !it.retired add_note(*result.notes, retire_component(*game.world, it));
     }
@@ -290,6 +294,19 @@ adopt_library_component :: (type: Type) -> *Component_Info {
 
 Basic :: #import "Basic";
 #import "Extensions/System";
+
+// `keep_component_strings` for every component of every entity, before a library goes.
+keep_world_strings :: (world: *World) {
+    for archetype: world.archetypes {
+        for column: archetype.columns {
+            info := *component_registry[column.component];
+
+            if !column.data continue;
+
+            for 0..archetype.count - 1 keep_strings(cast(*Type_Info) info.info, column.data + it * column.size);
+        }
+    }
+}
 
 // The library calls this to learn a component's id.
 host_component :: (link: *Hot_Link, type: Type) -> s32 {

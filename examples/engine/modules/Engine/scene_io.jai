@@ -289,6 +289,59 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
     return copies[0];
 }
 
+// A string or asset name that a component's bytes point at, `offset` bytes into the component.
+Component_Text :: struct {
+    offset: s64;
+    text: string;
+}
+
+// Makes `bytes`, which are the component's memory from `offset` on, mean the same to another run of the program.
+// Strings and asset handles point into this one, so their values are returned (in temporary storage) and the bytes
+// are cleared. So is everything a scene does not save, such as pointers and `@Hidden` members. False when the bytes
+// cannot be carried over: they hold a list that has items.
+//
+// ```jai
+// assets: Assets;
+// defer free(*assets);
+// name := Name.{ intern("hero") };
+// bytes: [size_of(Name)] u8;
+// memcpy(bytes.data, *name, bytes.count);
+// texts, ok := detach_component_bytes(*assets, component_info(Name), 0, bytes);
+// assert(ok && texts.count == 1 && texts[0].text == "hero");
+// restored: [size_of(Name)] u8 = bytes;
+// attach_component_bytes(*assets, component_info(Name), 0, restored, texts);
+// assert((cast(*Name) restored.data).text == "hero");
+// ```
+detach_component_bytes :: (assets: *Assets, info: *Component_Info, offset: s64, bytes: [] u8) -> [..] Component_Text, bool {
+    move: Byte_Move;
+    move.assets = assets;
+    move.start = offset;
+    move.bytes = bytes;
+    move.texts.allocator = temp;
+
+    ok := move_value(*move, cast(*Type_Info) info.info, 0);
+
+    return move.texts, ok;
+}
+
+// Completes bytes that `detach_component_bytes` made, possibly in an earlier run of the program: strings are interned
+// here, assets are found by name and what was not carried over takes the component's default.
+attach_component_bytes :: (assets: *Assets, info: *Component_Info, offset: s64, bytes: [] u8, texts: [] Component_Text) {
+    defaults := cast(*u8) alloc(max(info.size, 1),, temp);
+
+    default_component(info.id, defaults);
+
+    move: Byte_Move;
+    move.assets = assets;
+    move.start = offset;
+    move.bytes = bytes;
+    move.defaults = defaults;
+    move.texts.data = texts.data;
+    move.texts.count = texts.count;
+
+    move_value(*move, cast(*Type_Info) info.info, 0);
+}
+
 #scope_module
 
 // The scene ids of entities outside a prefab start here, above any `source_id`.
@@ -501,6 +554,127 @@ report_unsaved_members :: (component: string, info: *Type_Info_Struct, prefix: s
 
         report_unsaved_members(component, cast(*Type_Info_Struct) type, tprint("%.", path), depth + 1);
     }
+}
+
+// --- Component bytes carried to another run ---
+
+Byte_Move :: struct {
+    assets: *Assets;
+    start: s64; // where `bytes` begins in the component
+    bytes: [] u8;
+    defaults: *u8; // null when detaching; the component's default value when attaching
+    texts: [..] Component_Text; // filled when detaching, read when attaching
+}
+
+// Detaches or attaches the part of the value at `at` (an offset in the component) that lies within the bytes.
+move_value :: (move: *Byte_Move, info: *Type_Info, at: s64) -> bool {
+    end := move.start + move.bytes.count;
+    if at >= end || at + info.runtime_size <= move.start return true;
+
+    whole := at >= move.start && at + info.runtime_size <= end;
+    data := move.bytes.data + (at - move.start);
+
+    if info.type == {
+        case .INTEGER; #through;
+        case .FLOAT; #through;
+        case .BOOL; #through;
+        case .ENUM;
+            return true;
+
+        case .VARIANT;
+            return move_value(move, (cast(*Type_Info_Variant) info).variant_of, at);
+
+        case .STRING;
+            if !whole return false;
+
+            move_text(move, null, at, data);
+
+            return true;
+
+        case .ARRAY;
+            array_info := cast(*Type_Info_Array) info;
+
+            if array_info.array_type == .FIXED {
+                element := array_info.element_type;
+
+                for 0..array_info.array_count - 1 {
+                    if !move_value(move, element, at + it * element.runtime_size) return false;
+                }
+
+                return true;
+            }
+
+            // A list's items are memory of their own: only an empty one can be carried over.
+            if !move.defaults {
+                if !whole || (cast(*Raw_Array) data).count return false;
+                memset(data, 0, info.runtime_size);
+            }
+
+            return true;
+
+        case .STRUCT;
+            asset := asset_type_of(info);
+
+            if asset {
+                if !whole return false;
+
+                move_text(move, asset, at, data);
+
+                return true;
+            }
+
+            for *member: (cast(*Type_Info_Struct) info).members {
+                if member.flags & .CONSTANT || member.flags & .OVERLAY continue;
+
+                if is_saved_member(member) {
+                    if !move_value(move, member.type, at + member.offset_in_bytes) return false;
+                } else {
+                    move_unsaved(move, at + member.offset_in_bytes, member.type.runtime_size);
+                }
+            }
+
+            return true;
+
+        case;
+            move_unsaved(move, at, info.runtime_size);
+            return true;
+    }
+}
+
+// A string, or an asset handle of type `asset`: by value when detaching, from its value when attaching.
+move_text :: (move: *Byte_Move, asset: *Asset_Type, at: s64, data: *u8) {
+    if !move.defaults {
+        text := ifx asset then handle_name(move.assets, asset, data) else (cast(*string) data).*;
+
+        array_add(*move.texts, .{ at, text });
+        memset(data, 0, ifx asset then 2 * size_of(u32) else size_of(string));
+
+        return;
+    }
+
+    for move.texts {
+        if it.offset != at continue;
+
+        if !asset {
+            (cast(*string) data).* = intern(it.text);
+        } else if it.text.count {
+            raw := cast(*u32) data;
+            raw[0], raw[1], _ = asset_handle_by_name(move.assets, asset, it.text);
+        }
+
+        return;
+    }
+}
+
+// Memory that only this run understands: cleared when detaching, the default when attaching.
+move_unsaved :: (move: *Byte_Move, at: s64, size: s64) {
+    from := max(at, move.start);
+    to := min(at + size, move.start + move.bytes.count);
+
+    if from >= to return;
+
+    if move.defaults memcpy(move.bytes.data + (from - move.start), move.defaults + from, to - from);
+    else memset(move.bytes.data + (from - move.start), 0, to - from);
 }
 
 // --- Writing ---

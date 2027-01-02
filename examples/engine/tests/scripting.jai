@@ -383,6 +383,7 @@ END
 
 HOST_MAIN :: #string END
 #import "Basic";
+#import "String";
 #import,dir "ENGINE/modules/Engine_Math";
 #import,dir "ENGINE/modules/Engine";
 Editor_Program :: #import,dir "ENGINE/editor";
@@ -430,11 +431,40 @@ HEALTH_QUERY :: #string END
     }
 END
 
+// A script with a string, whose default the component holds as a pointer into the program that made it.
+Reload_Title :: struct @Script {
+    title: string = "squire";
+}
+
+RELOADED_TITLE :: #string END
+Reload_Title :: struct @Script {
+    title: string = "squire";
+}
+END
+
+// Prints the selected entity as a scene writes it, then after each undo, then after redoing everything.
+HISTORY_QUERY :: #string END
+    show :: (ed: *Editor_Program.Editor, step: string) {
+        text := serialize_entity(*ed.game.world, *ed.game.assets, ed.primary);
+        print("% %\n", step, replace(replace(text, "\n", "",, temp), " ", "",, temp));
+    }
+
+    show(ed, "loaded");
+
+    step := 0;
+    while Editor_Program.undo(ed) {
+        step += 1;
+        show(ed, tprint("undo%", step));
+    }
+
+    while Editor_Program.redo(ed) {}
+    show(ed, "redone");
+END
+
 // Writes the host's files into the project and points the editor's builds at them.
-// The host prints the `Reload_Health` components that came back, so a project without that script asks
-// for `prints_health = false`, which leaves the query out: the host then has no errors of its own.
-use_script_host :: (ed: *Editor, project: *Script_Project, prints_health := true) {
-    query := ifx prints_health then HEALTH_QUERY else "";
+// `query` is what the host prints after loading. The default names `Reload_Health`, so a project without that script
+// passes another: the host then has no errors of its own.
+use_script_host :: (ed: *Editor, project: *Script_Project, query := HEALTH_QUERY) {
     main_text := replace(HOST_MAIN, "HEALTH_QUERY", query,, temp);
 
     write_script_file(project, "host_build.jai", replace(HOST_BUILD, "ENGINE", SCRIPTING_ENGINE_DIR,, temp));
@@ -514,6 +544,82 @@ scripting_reload_keeps_the_scene_selection_camera_and_history :: (t: *Test) {
     expect(contains(result.out, "scene assets/main.scene.json\n"));
 } @Test
 
+// The history is run by another process: what its steps hold of text and assets has to come by value.
+scripting_reload_keeps_the_history_of_text_and_assets :: (t: *Test) {
+    project := make_script_project("scripts/title.jai", RELOADED_TITLE);
+
+    defer Scripting_Fs.remove_temp_dir(*project.dir);
+
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    add_script(game, Reload_Title);
+    ed := create_editor(game, null, null, .{ demo_scene = false });
+
+    defer {
+        Basic.free(ed.scripts.build_file.data);
+        close_editor(ed);
+    }
+
+    world := *game.world;
+    steel := add_material(*game.assets, .{}, "Steel");
+    wood := add_material(*game.assets, .{}, "Wood");
+    knight := spawn_with(world, Name.{ intern("knight") }, Transform.{}, Mesh_Renderer.{ material = steel });
+
+    select_only(ed, knight);
+
+    rename_entity(ed, knight, "sir");
+
+    material := find_field(struct_fields(type_info(Mesh_Renderer),, temp), "material");
+
+    set_field_bytes(ed, component_target(knight, component_id(Mesh_Renderer)), material.*, .{ size_of(type_of(wood)), cast(*u8) *wood });
+    add_component_cmd(ed, knight, component_info(Reload_Title));
+
+    title := find_field(struct_fields(type_info(Reload_Title),, temp), "title");
+
+    set_field_string(ed, component_target(knight, component_id(Reload_Title)), title.*, "lord");
+    remove_component_cmd(ed, knight, component_info(Reload_Title));
+    expect_equal(ed.undo.done.count, 5);
+
+    open_project(ed, project.dir.path);
+    use_script_host(ed, *project, HISTORY_QUERY);
+    expect(start_script_build(ed));
+    poll_script_build(ed, wait = true);
+
+    for ed.scripts.errors print("%\n", script_error_text(it));
+
+    expect(ed.scripts.restart);
+
+    result := Scripting_Sys.run(scripts_output(ed), reload_state_path(ed));
+
+    defer Scripting_Sys.free_run(*result);
+    expect(Scripting_Sys.succeeded(result), tprint("% %\n%\n%", result.status, result.code, result.out, result.err));
+
+    line :: (out: string, step: string) -> string {
+        for split(out, "\n",, temp) if begins_with(it, tprint("% ", step)) return it;
+        return "";
+    }
+
+    // The step, then the name, the material and the title ("" for no component).
+    expect_state :: (out: string, step: string, name: string, material: string, title: string) {
+        state := line(out, step);
+
+        expect(contains(state, tprint("\"text\":\"%\"", name)), state);
+        expect(contains(state, tprint("\"material\":\"%\"", material)), state);
+
+        if title.count expect(contains(state, tprint("\"title\":\"%\"", title)), state);
+        else expect(!contains(state, "Reload_Title"), state);
+    }
+
+    expect_state(result.out, "loaded", "sir", "Wood", "");
+    expect_state(result.out, "undo1", "sir", "Wood", "lord");
+    expect_state(result.out, "undo2", "sir", "Wood", "squire");
+    expect_state(result.out, "undo3", "sir", "Wood", "");
+    expect_state(result.out, "undo4", "sir", "Steel", "");
+    expect_state(result.out, "undo5", "knight", "Steel", "");
+    expect_state(result.out, "redone", "sir", "Wood", "");
+} @Test
+
 // An editor started by hand has neither `JAIC` nor `JAIC_STDLIB`: the script build runs the compiler that built the editor,
 // with the standard library that compiler used, given to it alone.
 scripting_build_needs_no_compiler_environment :: (t: *Test) {
@@ -582,7 +688,7 @@ END);
     }
 
     open_project(ed, project.dir.path);
-    use_script_host(ed, *project, prints_health = false);
+    use_script_host(ed, *project, query = "");
     expect(start_script_build(ed));
     poll_script_build(ed, wait = true);
 

@@ -15,7 +15,8 @@
 //
 // Component data survives through the scene text, field by field: fields that kept their name keep
 // their value, new fields take their defaults. Undo steps survive while the components they touch
-// keep their layout; older steps than one that cannot be kept are dropped.
+// keep their layout, carrying the strings and assets their bytes point at by value; a step that holds a
+// list with items cannot be carried, and it and the older ones are dropped.
 
 // Where the project's scripts stand.
 Script_State :: enum u8 {
@@ -597,8 +598,8 @@ save_reload_state :: (ed: *Editor, path: string) -> bool {
 
     state.done.allocator = temp;
     state.undone.allocator = temp;
-    for *ed.undo.done array_add(*state.done, save_command(it));
-    for *ed.undo.undone array_add(*state.undone, save_command(it));
+    for *ed.undo.done array_add(*state.done, save_command(*game.assets, it));
+    for *ed.undo.undone array_add(*state.undone, save_command(*game.assets, it));
 
     text := Json.to_json(state, pretty = true);
 
@@ -638,8 +639,8 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     if result.warnings log("Scripts: the scene came back with % warnings (renamed or removed fields and components)", result.warnings, level = .WARNING);
 
     // The history, newest last, as far back as it can be kept.
-    keep_commands(*ed.undo.done, state.done);
-    keep_commands(*ed.undo.undone, state.undone);
+    keep_commands(*game.assets, *ed.undo.done, state.done);
+    keep_commands(*game.assets, *ed.undo.undone, state.undone);
 
     for *ed.undo.undone it.id = new_step_id(*ed.undo);
 
@@ -801,6 +802,8 @@ Saved_Command :: struct {
     offset: s64;
     before: string;
     after: string;
+    before_texts: [..] Component_Text; // the strings and assets `before` points at
+    after_texts: [..] Component_Text;
     merge_token: u64;
     list: [..] Saved_Entity;
     text: string;
@@ -820,7 +823,7 @@ entity_of :: (e: Saved_Entity) -> Entity {
     return .{ e.index, e.generation };
 }
 
-save_command :: (command: *Command) -> Saved_Command {
+save_command :: (assets: *Assets, command: *Command) -> Saved_Command {
     result: Saved_Command;
     result.kind = cast(s32) command.kind;
     result.keepable = command.raw == null && !command.layout; // arrays do not survive the process
@@ -828,8 +831,6 @@ save_command :: (command: *Command) -> Saved_Command {
     result.group = command.group;
     result.entity = saved(command.entity);
     result.offset = command.offset;
-    result.before = hex(command.before);
-    result.after = hex(command.after);
     result.merge_token = command.merge_token;
     result.text = command.text;
     result.exists_after = command.exists_after;
@@ -844,8 +845,21 @@ save_command :: (command: *Command) -> Saved_Command {
 
     if uses_component(command.kind) && command.raw == null && command.component >= 0 && command.component < component_registry.count {
         info := *component_registry[command.component];
+
         result.component = info.name;
         result.layout = component_layout(info);
+
+        // The bytes hold pointers into this program: what they point at goes beside them, by value.
+        before := array_copy(command.before,, temp);
+        after := array_copy(command.after,, temp);
+        before_texts, before_ok := detach_component_bytes(assets, info, command.offset, before);
+        after_texts, after_ok := detach_component_bytes(assets, info, command.offset, after);
+
+        result.keepable = result.keepable && before_ok && after_ok;
+        result.before = hex(before);
+        result.after = hex(after);
+        result.before_texts = before_texts;
+        result.after_texts = after_texts;
     }
 
     return result;
@@ -853,23 +867,23 @@ save_command :: (command: *Command) -> Saved_Command {
 
 // Rebuilds `commands` from saved steps (oldest first), keeping only those after the newest one
 // that cannot be kept: a step depends on the ones before it.
-keep_commands :: (commands: *[..] Command, saved_list: [] Saved_Command) {
+keep_commands :: (assets: *Assets, commands: *[..] Command, saved_list: [] Saved_Command) {
     first := 0;
 
     for saved_list {
-        _, ok := restore_command(it, check_only = true);
+        _, ok := restore_command(assets, it, check_only = true);
         if !ok first = it_index + 1;
     }
 
     for index: first..saved_list.count - 1 {
-        command, ok := restore_command(saved_list[index], check_only = false);
+        command, ok := restore_command(assets, saved_list[index], check_only = false);
         if ok array_add(commands, command);
     }
 }
 
 // Rebuilds one command from a saved step; false when it no longer fits the components.
 // With `check_only`, nothing is allocated: only the answer matters.
-restore_command :: (s: Saved_Command, check_only: bool) -> Command, bool {
+restore_command :: (assets: *Assets, s: Saved_Command, check_only: bool) -> Command, bool {
     command: Command;
     kind := cast(Command_Kind) s.kind;
 
@@ -897,6 +911,12 @@ restore_command :: (s: Saved_Command, check_only: bool) -> Command, bool {
     command.offset = s.offset;
     command.before = unhex(s.before);
     command.after = unhex(s.after);
+
+    if info {
+        attach_component_bytes(assets, info, command.offset, command.before, s.before_texts);
+        attach_component_bytes(assets, info, command.offset, command.after, s.after_texts);
+    }
+
     command.merge_token = s.merge_token;
     for s.list array_add(*command.list, entity_of(it));
 

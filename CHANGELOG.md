@@ -183,6 +183,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - The editor reports every struct whose default values are wrong, also after an edit, not only the first.
 - The editor no longer reports that a struct contains itself when a member's size reads the type table.
 - Hovers and colors stay after an edit above a struct that only a variable's type needed.
+- The engine editor no longer crashes on Undo after scripts are rebuilt or hot reloaded.
 
 #### Standard library
 
