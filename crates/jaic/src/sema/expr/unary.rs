@@ -2,7 +2,7 @@
 use crate::ast::{ExprKind as E, UnOp};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
-use crate::ir::{CmpOp, Ty};
+use crate::ir::{Builder, CmpOp, Ty};
 use crate::sema::binary::high_bit;
 use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
@@ -502,7 +502,7 @@ impl Compiler {
         })
     }
 
-    /// The IR operation for `op` on the value `v` of type `ty`.
+    /// Apply `op` to the value `v` of type `ty`.
     fn lower_unary(
         &mut self,
         f: &mut FnCtx,
@@ -511,73 +511,49 @@ impl Compiler {
         v: ir::Val,
         span: Span,
     ) -> Result<Operand> {
+        if op == UnOp::Not {
+            let truth = self.truthy(f, ty, v, span)?;
+            let one = f.b.iconst(Ty::I8, 1);
+
+            return Ok(Operand::Value {
+                ty: TypeId::BOOL,
+                val: f.b.bin(ir::BinOp::Xor, Ty::I8, truth, one),
+            });
+        }
+
         // `-` and `~` are arithmetic: a `Type`, `bool`, pointer or other non-number has no meaning
         // under them, and a `Type` would otherwise become a garbage type id at run time.
-        if op != UnOp::Not
-            && !self.ty.types.is_integer(ty)
-            && !self.ty.types.is_float(ty)
-            && !self.ty.types.is_wide(ty)
-        {
-            let what = if op == UnOp::Neg {
-                "negate"
-            } else {
-                "bit-complement"
-            };
+        let (negate, what) = match op {
+            UnOp::Neg => (true, "negate"),
+            _ => (false, "bit-complement"),
+        };
+        let number =
+            self.ty.types.is_integer(ty) || self.ty.types.is_float(ty) || self.ty.types.is_wide(ty);
 
+        if number && let Some(wide) = self.ty.wide(ty) {
+            return self.wide_unary(f, wide, (ty, !negate), v, span);
+        }
+
+        let operation = self
+            .ir_ty(ty)
+            .filter(|t| number && (negate || !t.is_float()))
+            .map(|t| match (negate, t.is_float()) {
+                (true, true) => (ir::UnOp::FNeg, t),
+                (true, false) => (ir::UnOp::Neg, t),
+                (false, _) => (ir::UnOp::Not, t),
+            });
+        let Some((operation, t)) = operation else {
             return Err(Box::new(Diagnostic::new(
                 Code::UnsupportedOperation,
                 span,
                 format!("cannot {what} {}", self.ty.types.name(ty)),
             )));
-        }
+        };
 
-        match op {
-            UnOp::Not => {
-                let b = self.truthy(f, ty, v, span)?;
-                let one = f.b.iconst(Ty::I8, 1);
-
-                Ok(Operand::Value {
-                    ty: TypeId::BOOL,
-                    val: f.b.bin(ir::BinOp::Xor, Ty::I8, b, one),
-                })
-            }
-            UnOp::Neg | UnOp::BitNot if let Some(wide) = self.ty.wide(ty) => {
-                self.wide_unary(f, wide, (ty, op == UnOp::BitNot), v, span)
-            }
-            UnOp::Neg => {
-                let t = self.ir_ty(ty).ok_or_else(|| {
-                    Box::new(Diagnostic::new(
-                        Code::UnsupportedOperation,
-                        span,
-                        format!("cannot negate {}", self.ty.types.name(ty)),
-                    ))
-                })?;
-                let op = if t.is_float() {
-                    ir::UnOp::FNeg
-                } else {
-                    ir::UnOp::Neg
-                };
-
-                Ok(Operand::Value {
-                    ty,
-                    val: f.b.un(op, t, v),
-                })
-            }
-            _ => {
-                let t = self.ir_ty(ty).filter(|t| !t.is_float()).ok_or_else(|| {
-                    Box::new(Diagnostic::new(
-                        Code::UnsupportedOperation,
-                        span,
-                        format!("cannot bit-complement {}", self.ty.types.name(ty)),
-                    ))
-                })?;
-
-                Ok(Operand::Value {
-                    ty,
-                    val: f.b.un(ir::UnOp::Not, t, v),
-                })
-            }
-        }
+        Ok(Operand::Value {
+            ty,
+            val: f.b.un(operation, t, v),
+        })
     }
 
     /// Give an untyped constant a concrete type from context (or its default).
@@ -641,12 +617,19 @@ impl Compiler {
 
     /// Convert a scalar value to a 0/1 `I8` condition.
     pub fn truthy(&mut self, f: &mut FnCtx, ty: TypeId, v: ir::Val, span: Span) -> Result<ir::Val> {
-        if self.is_stand_in(ty) {
-            return Ok(f.b.iconst(Ty::I8, 1));
+        if !self.is_stand_in(ty)
+            && let Some(nonzero) = self.wide_truthy(f, ty, v, span)?
+        {
+            return Ok(nonzero);
         }
 
-        if let Some(nonzero) = self.wide_truthy(f, ty, v, span)? {
-            return Ok(nonzero);
+        Ok(self.decide_truth(ty, span)?.emit(&mut f.b, v))
+    }
+
+    /// How a value of type `ty`, not a wide number, is tested.
+    fn decide_truth(&mut self, ty: TypeId, span: Span) -> Result<Truth> {
+        if self.is_stand_in(ty) {
+            return Ok(Truth::Always(true));
         }
 
         let Some(t) = self.ir_ty(ty) else {
@@ -654,29 +637,18 @@ impl Compiler {
             let repr = self.ty.types.repr(ty);
 
             if repr == TypeId::STRING {
-                let count = f.b.load(Ty::I64, v);
-                let zero = f.b.iconst(Ty::I64, 0);
-
-                return Ok(f.b.cmp(CmpOp::Ne, Ty::I64, count, zero));
+                return Ok(Truth::Count);
             }
 
             if let TypeKind::Array {
-                kind: ArrayKind::Fixed(n),
-                ..
+                kind, ..
             } = self.ty.types.kind(repr)
             {
                 // A fixed array's count is part of its type.
-                return Ok(f.b.iconst(Ty::I8, (*n != 0) as u64));
-            }
-
-            if let TypeKind::Array {
-                ..
-            } = self.ty.types.kind(repr)
-            {
-                let count = f.b.load(Ty::I64, v);
-                let zero = f.b.iconst(Ty::I64, 0);
-
-                return Ok(f.b.cmp(CmpOp::Ne, Ty::I64, count, zero));
+                return Ok(match kind {
+                    ArrayKind::Fixed(n) => Truth::Always(*n != 0),
+                    _ => Truth::Count,
+                });
             }
 
             return Err(Box::new(
@@ -693,17 +665,11 @@ impl Compiler {
             ));
         };
 
-        if ty == TypeId::BOOL {
-            return Ok(v);
-        }
-
-        if t.is_float() {
-            let zero = f.b.fconst(t, 0.0);
-            return Ok(f.b.cmp(CmpOp::FNe, t, v, zero));
-        }
-
-        let zero = f.b.iconst(t, 0);
-        Ok(f.b.cmp(CmpOp::Ne, t, v, zero))
+        Ok(match t {
+            _ if ty == TypeId::BOOL => Truth::Itself,
+            t if t.is_float() => Truth::Float(t),
+            t => Truth::Int(t),
+        })
     }
 
     /// Check an expression used as a condition, producing an `I8`.
@@ -845,6 +811,44 @@ impl Compiler {
         self.emit_check_failed(f, reason, a, b, true, span)?;
         f.b.terminate(ir::Term::Unreachable);
         Ok(())
+    }
+}
+
+/// How a value is tested as a condition.
+#[derive(Clone, Copy)]
+enum Truth {
+    Always(bool),
+    /// A `bool`, which is the condition already.
+    Itself,
+    /// A number or a pointer, against zero.
+    Int(Ty),
+    Float(Ty),
+    /// A string or an array with a count, which is tested.
+    Count,
+}
+
+impl Truth {
+    fn emit(self, b: &mut Builder, v: ir::Val) -> ir::Val {
+        match self {
+            Self::Always(truth) => b.iconst(Ty::I8, u64::from(truth)),
+            Self::Itself => v,
+            Self::Int(t) => {
+                let zero = b.iconst(t, 0);
+
+                b.cmp(CmpOp::Ne, t, v, zero)
+            }
+            Self::Float(t) => {
+                let zero = b.fconst(t, 0.0);
+
+                b.cmp(CmpOp::FNe, t, v, zero)
+            }
+            Self::Count => {
+                let count = b.load(Ty::I64, v);
+                let zero = b.iconst(Ty::I64, 0);
+
+                b.cmp(CmpOp::Ne, Ty::I64, count, zero)
+            }
+        }
     }
 }
 
