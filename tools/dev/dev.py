@@ -1020,9 +1020,10 @@ def check_shell(hook: Hook, shell: list[str]) -> None:
         hook.missing("shellcheck", "install shellcheck (https://www.shellcheck.net)")
         return
     hook.say("shellcheck")
-    # The staged copies, so the findings are about what will be committed. A sourced file is often
-    # not staged, so SC1091 (cannot follow it) is left to CI, which checks every script together.
-    status, output = run_captured(["shellcheck", "-e", "SC1091", *shell], cwd=hook.tmp)
+    # The staged copies, so the findings are about what will be committed. A script they source is
+    # followed, as CI does, into the repository when it is not staged itself.
+    paths = [f"--source-path={path}" for path in ("SCRIPTDIR", hook.tmp, Path.cwd())]
+    status, output = run_captured(["shellcheck", "-x", *paths, *shell], cwd=hook.tmp)
     if status:
         hook.fail("shellcheck <files>", output)
 

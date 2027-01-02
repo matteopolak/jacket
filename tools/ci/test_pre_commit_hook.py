@@ -478,6 +478,19 @@ class PreCommitHookTests(unittest.TestCase):
         result = self.commit()
         self.assertEqual(result.returncode, 1, result.stderr)
 
+    @unittest.skipUnless(shutil.which("shellcheck"), "needs shellcheck")
+    def test_shellcheck_follows_a_sourced_file_that_is_not_staged(self):
+        self.write("lib/common.sh", '#!/bin/sh\n: "${name:?}"\n')
+        sh(["git", "add", "lib/common.sh"], self.repo)
+        self.assertEqual(self.commit().returncode, 0)
+        self.write(
+            "run.sh",
+            '#!/bin/sh\nname=x\n# shellcheck source=lib/common.sh\n. "$1/common.sh"\n',
+        )
+        sh(["git", "add", "run.sh"], self.repo)
+        result = self.commit()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_shellcheck_passes_clean_files_and_can_be_skipped(self):
         self.fake_shellcheck()
         self.write("run.sh", "#!/bin/sh\nBAD\n")
