@@ -105,7 +105,7 @@ Reading :: struct(Note_Type: Type) {
 //
 // - notes: note texts without their `@`.
 read_note :: (notes: [] string, $N: Type) -> Reading(N) {
-    SCHEMA :: #run schema_of(cast(*Type_Info_Struct) type_info(N));
+    SCHEMA :: #run constant_schema(cast(*Type_Info_Struct) type_info(N));
     RULES :: #run struct_rules(cast(*Type_Info_Struct) type_info(N));
 
     reading: Reading(N);
@@ -154,7 +154,7 @@ read_note :: (notes: [] string, $N: Type) -> Reading(N) {
 // assert(aliases.count == 2 && aliases[1].value.name == "b");
 // ```
 read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
-    SCHEMA :: #run schema_of(cast(*Type_Info_Struct) type_info(N));
+    SCHEMA :: #run constant_schema(cast(*Type_Info_Struct) type_info(N));
     RULES :: #run struct_rules(cast(*Type_Info_Struct) type_info(N));
 
     readings: [..] Reading(N);

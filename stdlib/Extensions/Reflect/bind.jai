@@ -37,6 +37,7 @@ Field :: struct {
     info: *Type_Info;
     offset: s64;
     rules: Field_Rules;
+    nested: Schema; // of a struct field, where `constant_schema` built it
     set: bool;
 }
 
@@ -145,8 +146,8 @@ Schema :: struct {
     problems: [] string;
 }
 
-// Reading the rules means reading the notes of every field, so a note type's are built once: as a
-// constant where the type is known (`read_note`), and per read for a nested struct.
+// Reading the rules means reading the notes of every field, so a note type's are built once, as a
+// constant: see `constant_schema`.
 schema_of :: (info: *Type_Info_Struct) -> Schema {
     problems: [..] string;
     problems.allocator = temp;
@@ -157,6 +158,16 @@ schema_of :: (info: *Type_Info_Struct) -> Schema {
     if !problems.count check_positionals(info, fields, *problems);
 
     return .{ fields, problems };
+}
+
+// `schema_of` with the schema of each struct field in it. One level only: reading a field's rules
+// takes a schema itself, and building every level would not end. Deeper ones are built per read.
+constant_schema :: (info: *Type_Info_Struct) -> Schema {
+    schema := schema_of(info);
+
+    for *schema.fields if is_nested(it.info) it.nested = schema_of(cast(*Type_Info_Struct) it.info);
+
+    return schema;
 }
 
 // Sets the fields of the struct at `target`, described by `info`, from `arguments`. Returns the
@@ -302,7 +313,11 @@ bind_named :: (fields: [] Field, argument: Argument, target: *u8, problems: *[..
         nested := cast(*Type_Info_Struct) field.info;
 
         // Which of the nested fields were given is not part of the reading.
-        nested_given := bind_arguments(nested, schema_of(nested), at, argument.arguments, *inner);
+        schema := field.nested;
+
+        if !schema.fields.count schema = schema_of(nested);
+
+        nested_given := bind_arguments(nested, schema, at, argument.arguments, *inner);
 
         array_free(nested_given);
 
