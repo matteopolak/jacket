@@ -1,6 +1,6 @@
 // A toy service for ../call.jai: upper-cases each request. Requests starting with "fail:" fail,
 // "gone:" says the service is unavailable, "slow:" answers after 300 ms, "hold:<file>" answers
-// "LATE" once <file> exists, "children" runs a program that writes into whatever it inherited, and
+// "LATE" once <file> exists, "gone-after:<file>" says the service is unavailable once <file> exists, "children" runs a program that writes into whatever it inherited, and
 // "crash" ends the process mid-request.
 
 #import "Basic";
@@ -49,15 +49,24 @@ answer :: (request: string) -> Service.Status, string {
     }
 
     if begins_with(request, "hold:") {
-        gate := advance(request, 5);
+        if opened(advance(request, 5)) return .OK, "LATE";
+        return .FAILED, "the gate never opened";
+    }
 
-        for 1..30000 {
-            if file_exists(gate) return .OK, "LATE";
-            sleep_milliseconds(10);
-        }
-
+    if begins_with(request, "gone-after:") {
+        if opened(advance(request, 11)) return .UNAVAILABLE, "no database";
         return .FAILED, "the gate never opened";
     }
 
     return .OK, to_upper_copy(request,, temp);
+}
+
+// Waits for the file `gate`, for up to five minutes.
+opened :: (gate: string) -> bool {
+    for 1..30000 {
+        if file_exists(gate) return true;
+        sleep_milliseconds(10);
+    }
+
+    return false;
 }

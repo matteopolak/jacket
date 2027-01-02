@@ -157,16 +157,18 @@ fn a_service_that_never_answers_fails_at_its_time_limit() {
 #[test]
 fn an_unavailable_service_reports_nothing_in_the_editor() {
     let jaic = test_support::toolchain::private_jaic();
-    let dir = test_support::lsp::project(
-        "services-gone",
-        &[("main.jai", &program("gone:no database"))],
-    );
+    let dir = test_support::lsp::project("services-gone", &[]);
+    let gate = dir.path().join("gate");
+    let request = format!("gone-after:{}", jacket_config::slashed(&gate));
+
+    dir.write_all(&[("main.jai", &program(&request))]);
     let mut s = session_with_services(jaic, &dir);
     let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
 
-    // The first check asks the service and does not wait for it.
+    // The answer is held back, so the first check cannot have it.
     assert_eq!(messages(&s, &uri), Vec::<String>::new());
     assert!(s.services_waiting());
+    std::fs::write(&gate, "").unwrap();
     let deadline = Instant::now() + Duration::from_secs(60);
 
     while !s.take_service_arrivals() {
