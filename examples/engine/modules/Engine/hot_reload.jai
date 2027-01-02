@@ -24,6 +24,7 @@ Hot_State :: struct {
     status: Hot_Reload_Status;
     message: string; // the last result's message, kept
     reloads: s64; // libraries loaded so far
+    kept: [..] *u8; // copies of slice items that components held in libraries that are gone
 }
 
 // One place a library lives: "scripts" for game code, "editor" for editor plugins.
@@ -81,6 +82,9 @@ hot_state_of :: (game: *Game) -> *Hot_State {
         }
 
         for state.slots Basic.free(it.name.data);
+        for state.kept Basic.free(it,, context.default_allocator);
+
+        array_free(state.kept);
 
         array_free(state.slots);
         Basic.free(state.message.data);
@@ -115,7 +119,7 @@ reload_library :: (game: *Game, slot_name: string, path: string) -> Hot_Reload_R
 
     if world.commands.list.count flush(world);
 
-    keep_world_strings(world);
+    keep_world_memory(state, slot.library, world);
 
     library, error := open_library(path);
 
@@ -234,7 +238,7 @@ unload_library :: (game: *Game, slot_name: string) -> Hot_Reload_Result {
 
     if !slot || !slot.generation return finish(state, failed(*result, tprint("% holds no library", slot_name)));
 
-    keep_world_strings(*game.world);
+    keep_world_memory(state, slot.library, *game.world);
 
     for *component_registry {
         if it.owner == slot.owner && !it.retired add_note(*result.notes, retire_component(*game.world, it));
@@ -248,6 +252,49 @@ unload_library :: (game: *Game, slot_name: string) -> Hot_Reload_Result {
     result.message = tprint("unloaded %", slot_name);
 
     return finish(state, result);
+}
+
+// Whether `address` is in the image of the slot's library: its code or data, not what it allocated. Such memory goes
+// when the library does.
+//
+// ```jai
+// game := create_game(.{ window = false, threads = 0 });
+// defer destroy_game(game);
+// value: float;
+// assert(!hot_library_holds(game, "scripts", *value));
+// ```
+hot_library_holds :: (game: *Game, slot_name: string, address: *void) -> bool {
+    slot := find_slot(hot_state_of(game), slot_name);
+    return slot != null && slot.generation != 0 && library_holds(slot.library, address);
+}
+
+// Makes a component's bytes, from `offset` into the component, outlive the slot's library: their strings are
+// replaced with the program's interned copies, and slices of items in the library with copies the game keeps.
+// `reload_library` and `unload_library` do this for the world; whatever else keeps component bytes across them calls
+// it first, while the library is still loaded.
+//
+// ```jai
+// game := create_game(.{ window = false, threads = 0 });
+// defer destroy_game(game);
+// name := Name.{ "hero" };
+// keep_component_memory(game, "scripts", component_info(Name), 0, .{ size_of(Name), cast(*u8) *name });
+// assert(name.text.data == intern("hero").data);
+// ```
+keep_component_memory :: (game: *Game, slot_name: string, info: *Component_Info, offset: s64, bytes: [] u8) {
+    state := hot_state_of(game);
+    slot := find_slot(state, slot_name);
+    library: Shared_Library;
+
+    if slot library = slot.library;
+
+    // A whole component around the bytes: what lies outside them is zero, which holds nothing.
+    size := max(info.size, offset + bytes.count);
+    whole := cast(*u8) alloc(max(size, 1),, temp);
+
+    memset(whole, 0, size);
+    memcpy(whole + offset, bytes.data, bytes.count);
+    keep_memory(state, library, cast(*Type_Info) info.info, whole);
+    memcpy(bytes.data, whole + offset, bytes.count);
 }
 
 // Whether the slot holds a library.
@@ -295,16 +342,90 @@ adopt_library_component :: (type: Type) -> *Component_Info {
 Basic :: #import "Basic";
 #import "Extensions/System";
 
-// `keep_component_strings` for every component of every entity, before a library goes.
-keep_world_strings :: (world: *World) {
+#if OS == .WINDOWS {
+    Windows :: #import "Windows";
+} else {
+    Posix :: #import "POSIX";
+}
+
+// `keep_component_memory` for every component in the world.
+keep_world_memory :: (state: *Hot_State, library: Shared_Library, world: *World) {
     for archetype: world.archetypes {
         for column: archetype.columns {
             info := *component_registry[column.component];
 
             if !column.data continue;
 
-            for 0..archetype.count - 1 keep_strings(cast(*Type_Info) info.info, column.data + it * column.size);
+            for 0..archetype.count - 1 keep_memory(state, library, cast(*Type_Info) info.info, column.data + it * column.size);
         }
+    }
+}
+
+// The same for the value of type `info` at `data`.
+keep_memory :: (state: *Hot_State, library: Shared_Library, info: *Type_Info, data: *u8) {
+    if info.type == {
+        case .STRING;
+            text := cast(*string) data;
+            if text.count text.* = intern(text.*);
+
+        case .VARIANT;
+            keep_memory(state, library, (cast(*Type_Info_Variant) info).variant_of, data);
+
+        case .ARRAY;
+            array_info := cast(*Type_Info_Array) info;
+            element := array_info.element_type;
+            count := array_info.array_count;
+            items := data;
+
+            if array_info.array_type != .FIXED {
+                raw := cast(*Raw_Array) data;
+
+                // A slice's items belong to whoever made them; those in the library go with it.
+                if array_info.array_type == .VIEW && raw.count && library_holds(library, raw.data) {
+                    size := raw.count * element.runtime_size;
+                    copy := cast(*u8) alloc(size,, context.default_allocator);
+
+                    memcpy(copy, raw.data, size);
+                    array_add(*state.kept, copy,, context.default_allocator);
+                    raw.data = copy;
+                }
+
+                count = raw.count;
+                items = raw.data;
+            }
+
+            for 0..count - 1 keep_memory(state, library, element, items + it * element.runtime_size);
+
+        case .STRUCT;
+            for *member: (cast(*Type_Info_Struct) info).members {
+                if member.flags & .CONSTANT || member.flags & .OVERLAY || !member.type continue;
+                keep_memory(state, library, member.type, data + member.offset_in_bytes);
+            }
+
+        case; // other types hold no memory of a library's
+    }
+}
+
+// Whether `address` is in the image `library` was loaded as.
+library_holds :: (library: Shared_Library, address: *void) -> bool {
+    if !library.handle || !address return false;
+
+    #if OS == .WINDOWS {
+        module: Windows.HMODULE;
+        flags: u32 = Windows.GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | Windows.GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+
+        if !Windows.GetModuleHandleExW(flags, cast(*u16) address, *module) return false;
+
+        return cast(*void) module == library.handle;
+    } else {
+        entry, found := find_symbol(library, HOT_ENTRY_NAME);
+        if found.kind != .NONE return false;
+
+        theirs, ours: Posix.Dl_info;
+
+        if !Posix.dladdr(entry, *theirs) || !Posix.dladdr(address, *ours) return false;
+
+        return theirs.dli_fbase == ours.dli_fbase;
     }
 }
 

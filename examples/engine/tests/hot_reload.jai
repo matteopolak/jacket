@@ -808,6 +808,109 @@ update :: (badge: *Badge, entity: Entity, game: *Game, dt: float) {
 }
 END
 
+// A slice's items are memory of their own: a default's are in the library, which takes them along when it goes.
+editor_hot_reload_keeps_the_slices_of_the_library_it_unloads :: (t: *Test) {
+    project := make_hot_project();
+
+    defer Hot_Fs.remove_temp_dir(*project.dir);
+
+    write_hot_source(*project, "scripts", HOT_KIT_V1);
+
+    game := hot_headless();
+
+    defer destroy_game(game);
+
+    ed := hot_editor(*project, game);
+
+    defer close_hot_editor(ed);
+
+    expect(enable_hot_reload(ed));
+    hot_editor_settle(ed);
+
+    entity := spawn_with(*game.world, Transform.{});
+
+    hot_add(game, entity, "Kit");
+
+    write_hot_source(*project, "scripts", HOT_KIT_V2);
+    ed.scripts.hot.changed[0] = true;
+    hot_editor_settle(ed);
+
+    expect_equal(ed.scripts.hot.status, Hot_Reload_Status.RELOADED);
+
+    tags := (cast(*[] string) hot_field(game, entity, "Kit", "tags")).*;
+    weights := (cast(*[] float) hot_field(game, entity, "Kit", "weights")).*;
+
+    expect_equal(tags.count, 2);
+    expect_equal(tags[0], "rope");
+    expect_equal(tags[1], "lamp");
+    expect_equal(weights.count, 1);
+    expect_equal(weights[0], 1.5);
+} @Test
+
+// A step on a struct inside a library, as a plugin's settings are, goes with the library.
+Hot_Knob :: struct {
+    value: float;
+}
+
+editor_hot_reload_drops_the_steps_on_structs_of_the_library_it_unloads :: (t: *Test) {
+    project := make_hot_project();
+
+    defer Hot_Fs.remove_temp_dir(*project.dir);
+
+    write_hot_source(*project, "scripts", HOT_KIT_V1);
+
+    game := hot_headless();
+
+    defer destroy_game(game);
+
+    ed := hot_editor(*project, game);
+
+    defer close_hot_editor(ed);
+
+    expect(enable_hot_reload(ed));
+    hot_editor_settle(ed);
+
+    entity := spawn_with(*game.world, Name.{ intern("box") }, Transform.{});
+
+    hot_add(game, entity, "Kit");
+    rename_entity(ed, entity, "crate");
+
+    // The default's item is data of the library, like a plugin's global.
+    knob := cast(*Hot_Knob) (cast(*[] float) hot_field(game, entity, "Kit", "weights")).data;
+    value := 2.0;
+    field := find_field(struct_fields(type_info(Hot_Knob),, temp), "value");
+
+    expect(set_field_bytes(ed, raw_target(knob, "Knob"), field.*, .{ size_of(type_of(value)), cast(*u8) *value }));
+    expect_equal(ed.undo.done.count, 2);
+
+    write_hot_source(*project, "scripts", HOT_KIT_V2);
+    ed.scripts.hot.changed[0] = true;
+    hot_editor_settle(ed);
+
+    expect_equal(ed.scripts.hot.status, Hot_Reload_Status.RELOADED);
+    expect_equal(ed.undo.done.count, 1);
+    expect(undo(ed));
+    expect_equal(name_of(*game.world, entity), "box");
+} @Test
+
+HOT_KIT_V1 :: #string END
+Kit :: struct @Script {
+    tags: [] string = .["rope", "lamp"];
+    weights: [] float = .[1.5];
+}
+END
+
+// The same layout in another library.
+HOT_KIT_V2 :: #string END
+Kit :: struct @Script {
+    tags: [] string = .["rope", "lamp"];
+    weights: [] float = .[1.5];
+}
+
+update :: (kit: *Kit, entity: Entity, game: *Game, dt: float) {
+}
+END
+
 editor_hot_reload_restarts_the_play_session_when_data_cannot_carry_over :: (t: *Test) {
     project := make_hot_project();
 

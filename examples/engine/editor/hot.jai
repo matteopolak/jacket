@@ -7,7 +7,8 @@
 // the ones its loaded library was built from, `jaic hot_build.jai` builds a library in the background; when it succeeds
 // `reload_library` (modules/Engine/hot.jai) swaps it in, between frames. The console says what happened and the Scripts
 // pane shows the status. Component data carries over by field name; if some field changed type incompatibly the play
-// session restarts. Undo steps that touch a component whose layout changed are dropped, with the steps before them.
+// session restarts. Undo steps that touch a component whose layout changed are dropped, with the steps before them; so are steps
+// that edit a struct inside the library that went.
 
 Hot_Watch :: #import "File_Watcher";
 
@@ -279,7 +280,7 @@ swap_in_library :: (ed: *Editor, slot: s32, path: string, stamp: u64) {
 
     for component_registry if it.owner && !it.retired array_add(*before, .{ it.id, component_layout(*component_registry[it_index]) });
 
-    keep_editor_strings(ed);
+    going := leave_library(ed, HOT_SPECS[slot].name);
 
     result := reload_library(game, HOT_SPECS[slot].name, path);
 
@@ -307,6 +308,7 @@ swap_in_library :: (ed: *Editor, slot: s32, path: string, stamp: u64) {
 
     for result.notes log("Hot reload: %", it, level = .INFO);
 
+    drop_steps(ed, going);
     forget_undo_after_reload(ed, before);
     sync_plugin_panes(ed);
 
@@ -330,7 +332,7 @@ unload_hot_slot :: (ed: *Editor, slot: s32) {
 
     for component_registry if it.owner && !it.retired array_add(*before, .{ it.id, component_layout(*component_registry[it_index]) });
 
-    keep_editor_strings(ed);
+    going := leave_library(ed, HOT_SPECS[slot].name);
 
     result := unload_library(ed.game, HOT_SPECS[slot].name);
 
@@ -343,6 +345,7 @@ unload_hot_slot :: (ed: *Editor, slot: s32) {
     }
 
     h.loaded[slot] = 0;
+    drop_steps(ed, going);
     forget_undo_after_reload(ed, before);
     sync_plugin_panes(ed);
     set_hot_status(ed, .RELOADED, result.message);
@@ -358,26 +361,74 @@ restart_play_session :: (ed: *Editor) {
     editor_play(ed);
 }
 
-// The component bytes the editor keeps outside the world, in the history and the clipboard, made safe to outlive a
-// library: see `keep_component_strings`.
-keep_editor_strings :: (ed: *Editor) {
-    keep :: (command: *Command) {
-        if !uses_component(command.kind) || command.raw return;
+// What the history and the clipboard hold of the slot's library: component bytes are made to outlive it, and the
+// steps on structs that are in it (a plugin's own settings) are returned, to be dropped once it is gone.
+leave_library :: (ed: *Editor, slot_name: string) -> [..] u64 {
+    keep :: (ed: *Editor, slot_name: string, command: *Command, going: *[..] u64) {
+        if command.raw {
+            if hot_library_holds(ed.game, slot_name, command.raw) array_add(going, command.id);
+            return;
+        }
+
+        if !uses_component(command.kind) return;
 
         info := component_registry[command.component];
 
-        keep_component_strings(*info, command.offset, command.before);
-        keep_component_strings(*info, command.offset, command.after);
+        keep_component_memory(ed.game, slot_name, *info, command.offset, command.before);
+        keep_component_memory(ed.game, slot_name, *info, command.offset, command.after);
     }
 
-    for *ed.undo.done keep(it);
-    for *ed.undo.undone keep(it);
+    going: [..] u64;
+    going.allocator = temp;
+
+    for *ed.undo.done keep(ed, slot_name, it, *going);
+    for *ed.undo.undone keep(ed, slot_name, it, *going);
 
     clipboard := *inspector_state.clipboard;
 
     if clipboard.component >= 0 {
         info := component_registry[clipboard.component];
-        keep_component_strings(*info, 0, clipboard.bytes);
+        keep_component_memory(ed.game, slot_name, *info, 0, clipboard.bytes);
+    }
+
+    return going;
+}
+
+// Removes the steps with these ids: they edit structs that no longer exist, and nothing else depends on them.
+drop_steps :: (ed: *Editor, ids: [] u64) {
+    if !ids.count return;
+
+    drop :: (steps: *[..] Command, ids: [] u64) -> s64 {
+        kept := 0;
+        dropped := 0;
+
+        for *command: steps.* {
+            gone := false;
+
+            for id: ids if id == command.id gone = true;
+
+            if gone {
+                free_command(command);
+                dropped += 1;
+                continue;
+            }
+
+            steps.*[kept] = command.*;
+            kept += 1;
+        }
+
+        steps.count = kept;
+
+        return dropped;
+    }
+
+    dropped := drop(*ed.undo.done, ids);
+
+    drop(*ed.undo.undone, ids);
+
+    if dropped {
+        ed.undo_mark = max(ed.undo_mark - dropped, 0);
+        ed.saved_step = new_step_id(*ed.undo); // no step has it: the scene is not as saved
     }
 }
 

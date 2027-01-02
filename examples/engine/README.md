@@ -612,7 +612,10 @@ cd examples/engine/editor && jaic main.jai -exe editor && ./editor --project ../
   with the same name and type keeps its value, a new field takes its default, a removed field is dropped. A component the
   new library no longer declares is removed from every entity. If a field kept its name but changed its type, its data
   cannot carry over: those fields take their defaults, the console says why, and the editor restarts the play session
-  from the scene as it was. Undo steps that touch a changed component are dropped, with the steps before them.
+  from the scene as it was. Undo steps that touch a changed component are dropped, with the steps before them, and so are steps
+  that edit a struct inside the library that went.
+- **What components hold.** Before a library goes, their strings are interned and slices of its items are copied into
+  memory the game keeps until it is destroyed.
 - **Limits.** Pointers into the old library that the program kept itself (a procedure stored in a component, a `Type`
   held outside the registry) are not rebound. A library's components must be `@Script` structs, so they are declared
   while it registers. One game per process is reloaded, because the registry is shared.

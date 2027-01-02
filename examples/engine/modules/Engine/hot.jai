@@ -17,64 +17,11 @@
 // entity. When a field kept its name but changed its type, its data cannot carry over: those fields take their
 // defaults and the result is `.RESTART_NEEDED`, which tells the caller to restart the play session.
 //
-// Strings in components are interned by the program before a library goes, so they stay readable.
+// Before a library goes, the program makes what components hold of it its own: strings are interned, and the items of
+// a slice that live in the library are copied into memory the game keeps until it is destroyed.
 //
 // What does not carry over: pointers into the old library's memory that the program itself kept (a procedure stored
 // in a component, a `Type` held outside the registry). A library must not keep global state that has to outlive it.
-
-// Replaces each string a component's bytes hold, from `offset` into the component, with the program's interned copy.
-// A string can point into the library that wrote it (a default, a literal in a script), and unloading the library
-// takes that memory with it. `reload_library` and `unload_library` do this for the world; whatever else keeps
-// component bytes across them calls it first, while the library is still loaded.
-//
-// ```jai
-// name := Name.{ "hero" };
-// keep_component_strings(component_info(Name), 0, .{ size_of(Name), cast(*u8) *name });
-// assert(name.text.data == intern("hero").data);
-// ```
-keep_component_strings :: (info: *Component_Info, offset: s64, bytes: [] u8) {
-    // A whole component around the bytes: what lies outside them is zero, which holds no string.
-    size := max(info.size, offset + bytes.count);
-    whole := cast(*u8) alloc(max(size, 1),, temp);
-
-    memset(whole, 0, size);
-    memcpy(whole + offset, bytes.data, bytes.count);
-    keep_strings(cast(*Type_Info) info.info, whole);
-    memcpy(bytes.data, whole + offset, bytes.count);
-}
-
-// `keep_component_strings` for the value of type `info` at `data`.
-keep_strings :: (info: *Type_Info, data: *u8) {
-    if info.type == {
-        case .STRING;
-            text := cast(*string) data;
-            if text.count text.* = intern(text.*);
-
-        case .VARIANT;
-            keep_strings((cast(*Type_Info_Variant) info).variant_of, data);
-
-        case .ARRAY;
-            array_info := cast(*Type_Info_Array) info;
-            count := array_info.array_count;
-            items := data;
-
-            if array_info.array_type != .FIXED {
-                raw := cast(*Raw_Array) data;
-                count = raw.count;
-                items = raw.data;
-            }
-
-            for 0..count - 1 keep_strings(array_info.element_type, items + it * array_info.element_type.runtime_size);
-
-        case .STRUCT;
-            for *member: (cast(*Type_Info_Struct) info).members {
-                if member.flags & .CONSTANT || member.flags & .OVERLAY || !member.type continue;
-                keep_strings(member.type, data + member.offset_in_bytes);
-            }
-
-        case; // other types hold no strings
-    }
-}
 
 #if OS == .LINUX || OS == .MACOS || OS == .WINDOWS {
     #load "hot_reload.jai";
