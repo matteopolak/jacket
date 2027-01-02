@@ -5,6 +5,28 @@ use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
 use crate::types::{ArrayKind, TypeKind};
 
+/// The element an index expression reaches.
+#[derive(Clone, Copy)]
+struct Element {
+    ty: TypeId,
+    size: u64,
+    base: Base,
+    /// The index is checked against the count at run time.
+    check: bool,
+}
+
+/// Where the elements of an indexed value are.
+#[derive(Clone, Copy)]
+enum Base {
+    /// In the value, a fixed array of this many.
+    Fixed(u64),
+    /// Behind the data pointer of a view or a resizable array.
+    Counted(ArrayKind),
+    String,
+    /// Where the pointer points.
+    Pointer,
+}
+
 impl Compiler {
     /// The common type of a binary operation.
     /// `x[i]` through `operator *[]`: the returned pointer is the element's place.
@@ -294,6 +316,134 @@ impl Compiler {
             .map(Some)
     }
 
+    /// Which element `base[index]` of a base of type `bty` is, and what reaching it takes. A
+    /// constant index out of a fixed array's bounds is an error here.
+    fn decide_element(
+        &mut self,
+        f: &FnCtx,
+        bty: TypeId,
+        (index, index_span): (Option<i128>, Span),
+        span: Span,
+    ) -> Result<Element> {
+        // Views, dynamic arrays and strings start with their count.
+        let check = !f.checks_off.no_abc() && !f.type_only;
+
+        if check {
+            self.note_check_handler(span)?;
+        }
+
+        let (ty, base) = match *self.ty.types.kind(self.ty.types.repr(bty)) {
+            TypeKind::Array {
+                elem,
+                kind: ArrayKind::Fixed(count),
+            } => {
+                // A constant index into a fixed-size array is checked at compile time.
+                if !f.type_only
+                    && let Some(i) = index
+                    && (i < 0 || i >= i128::from(count))
+                {
+                    return err(
+                        Code::ArrayIndex,
+                        index_span,
+                        format!(
+                            "Subscript is out of array bounds. (The attempted index is {i}, but the highest valid index is {}.)",
+                            i128::from(count) - 1
+                        ),
+                    );
+                }
+
+                (elem, Base::Fixed(count))
+            }
+            TypeKind::Array {
+                elem,
+                kind,
+            } => (elem, Base::Counted(kind)),
+            TypeKind::String => (TypeId::U8, Base::String),
+            TypeKind::Pointer(elem) => (elem, Base::Pointer),
+            _ => {
+                return Err(Box::new(
+                    Diagnostic::new(
+                        Code::CannotIndexValue,
+                        span,
+                        format!("cannot index a value of type {}", self.ty.types.name(bty)),
+                    )
+                    .with_help("only arrays, strings and pointers can be indexed"),
+                ));
+            }
+        };
+
+        Ok(Element {
+            ty,
+            size: self.size_of(ty, span)?,
+            base,
+            check,
+        })
+    }
+
+    /// Emit the address of element `idx` of `base`, and return it after the address of the
+    /// first element.
+    fn lower_element(
+        &mut self,
+        f: &mut FnCtx,
+        base: Operand,
+        idx: ir::Val,
+        element: Element,
+        span: Span,
+    ) -> Result<(ir::Val, ir::Val)> {
+        let mut checked_fixed_count = None;
+        let data = match element.base {
+            Base::Fixed(n) => {
+                let (_, addr) = self.storage_address(f, base, span)?;
+
+                if element.check {
+                    checked_fixed_count = Some(n);
+                    let count = f.b.iconst(Ty::I64, n);
+
+                    f.b.intrinsic(ir::Intrinsic::BoundsCheck, vec![idx, count], &[]);
+                }
+
+                addr
+            }
+            Base::Counted(kind) => {
+                let (_, addr) = self.storage_address(f, base, span)?;
+
+                if element.check {
+                    let count = f.b.load(Ty::I64, addr);
+
+                    f.b.intrinsic(ir::Intrinsic::BoundsCheck, vec![idx, count], &[]);
+                }
+
+                let p = self.array_data_at(f, addr, kind);
+
+                f.b.load(Ty::Ptr, p)
+            }
+            Base::String => {
+                let (_, addr) = self.storage_address(f, base, span)?;
+
+                if element.check {
+                    let count = f.b.load(Ty::I64, addr);
+
+                    f.b.intrinsic(ir::Intrinsic::BoundsCheck, vec![idx, count], &[]);
+                }
+
+                let p = self.view_data_at(f, addr);
+
+                f.b.load(Ty::Ptr, p)
+            }
+            Base::Pointer => self.rvalue(f, base, span)?.1,
+        };
+        let size = element.size;
+        let s = f.b.iconst(Ty::I64, size);
+        let off = f.b.bin(ir::BinOp::Mul, Ty::I64, idx, s);
+        let addr = if let Some(bytes) = checked_fixed_count.and_then(|n| n.checked_mul(size)) {
+            f.b.checked_array_addr(data, off, bytes, size)
+        } else {
+            f.b.ptr_add(data, off)
+        };
+
+        Ok((data, addr))
+    }
+
     /// `base[index]` on checked operands.
     pub(in crate::sema) fn index_operand(
         &mut self,
@@ -410,95 +560,9 @@ impl Compiler {
             span,
         )?;
         let (_, idx) = self.rvalue(f, index_op, span)?;
-        // Views, dynamic arrays and strings start with their count.
-        let check = !f.checks_off.no_abc() && !f.type_only;
-
-        if check {
-            self.note_check_handler(span)?;
-        }
-
-        let mut checked_fixed_count = None;
-        let (elem, data) = match self.ty.types.kind(self.ty.types.repr(bty)).clone() {
-            TypeKind::Array {
-                elem,
-                kind: ArrayKind::Fixed(n),
-            } => {
-                // A constant index into a fixed-size array is checked at compile time.
-                if !f.type_only
-                    && let Some(i) = lifetime_index
-                    && (i < 0 || i >= i128::from(n))
-                {
-                    return err(
-                        Code::ArrayIndex,
-                        index_span,
-                        format!(
-                            "Subscript is out of array bounds. (The attempted index is {i}, but the highest valid index is {}.)",
-                            i128::from(n) - 1
-                        ),
-                    );
-                }
-
-                let (_, addr) = self.storage_address(f, base_op, span)?;
-
-                if check {
-                    checked_fixed_count = Some(n);
-                    let count = f.b.iconst(Ty::I64, n);
-
-                    f.b.intrinsic(ir::Intrinsic::BoundsCheck, vec![idx, count], &[]);
-                }
-
-                (elem, addr)
-            }
-            TypeKind::Array {
-                elem,
-                kind,
-            } => {
-                let (_, addr) = self.storage_address(f, base_op, span)?;
-
-                if check {
-                    let count = f.b.load(Ty::I64, addr);
-
-                    f.b.intrinsic(ir::Intrinsic::BoundsCheck, vec![idx, count], &[]);
-                }
-
-                let p = self.array_data_at(f, addr, kind);
-                (elem, f.b.load(Ty::Ptr, p))
-            }
-            TypeKind::String => {
-                let (_, addr) = self.storage_address(f, base_op, span)?;
-
-                if check {
-                    let count = f.b.load(Ty::I64, addr);
-
-                    f.b.intrinsic(ir::Intrinsic::BoundsCheck, vec![idx, count], &[]);
-                }
-
-                let p = self.view_data_at(f, addr);
-                (TypeId::U8, f.b.load(Ty::Ptr, p))
-            }
-            TypeKind::Pointer(elem) => {
-                let (_, p) = self.rvalue(f, base_op, span)?;
-                (elem, p)
-            }
-            _ => {
-                return Err(Box::new(
-                    Diagnostic::new(
-                        Code::CannotIndexValue,
-                        span,
-                        format!("cannot index a value of type {}", self.ty.types.name(bty)),
-                    )
-                    .with_help("only arrays, strings and pointers can be indexed"),
-                ));
-            }
-        };
-        let size = self.size_of(elem, span)?;
-        let s = f.b.iconst(Ty::I64, size);
-        let off = f.b.bin(ir::BinOp::Mul, Ty::I64, idx, s);
-        let addr = if let Some(bytes) = checked_fixed_count.and_then(|n| n.checked_mul(size)) {
-            f.b.checked_array_addr(data, off, bytes, size)
-        } else {
-            f.b.ptr_add(data, off)
-        };
+        let element = self.decide_element(f, bty, (lifetime_index, index_span), span)?;
+        let (data, addr) = self.lower_element(f, base_op, idx, element, span)?;
+        let elem = element.ty;
 
         if let Some(record) = &mut f.lifetimes
             && let Some(region) = lifetime_region
