@@ -908,6 +908,8 @@ pub struct Compiler {
     pub diag: Diagnostics,
     /// The editor analysis this compile records for, if any (`crate::ide`).
     pub ed: crate::ide::Editor,
+    /// The typed-node buffers that no frame is using.
+    node_pool: nodes::Pool,
 }
 
 /// Names and default values of a procedure type's parameters (defaults evaluate in `scope`).
@@ -986,6 +988,7 @@ impl Compiler {
             code_call_types: HashMap::default(),
             unit_key_target: std::sync::OnceLock::new(),
             unit_gaps: Vec::new(),
+            node_pool: nodes::Pool::default(),
             ct: CompileTime::new(layout),
         };
 

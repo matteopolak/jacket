@@ -221,7 +221,7 @@ impl Compiler {
 
         self.ed.sketch_tried(expr.span);
         let target_reads = self.epochs.target_reads;
-        let mark = f.nodes.open();
+        let mark = f.nodes.open(&self.node_pool);
         let mut result = self.check_expr_kind(f, scope, expr, expected);
         let target_made = self.epochs.target_reads != target_reads;
 

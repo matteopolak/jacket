@@ -1,9 +1,9 @@
 //! The typed nodes of one frame: a node per expression and statement checked, in one vector, with
-//! the children of each by index. A frame's vectors go back to a pool when it ends, so a build
-//! allocates as many as the most frames it has open at once.
+//! the children of each by index. A frame's vectors go back to the compiler's pool when it ends,
+//! so a compile allocates as many as the most frames it has open at once.
 //!
 //! Nothing reads the nodes yet: they are recorded to measure what storing them costs.
-use std::cell::RefCell;
+use std::sync::{Arc, Mutex};
 
 use super::lower::Operand;
 use super::{Span, TypeId, Value};
@@ -45,33 +45,50 @@ pub(in crate::sema) struct Buffers {
 
 /// A frame's buffers between frames. Boxed, so that a frame context stays small to move and
 /// taking them again allocates nothing.
+#[derive(Debug)]
 struct Spare(Box<Buffers>);
 
-thread_local! {
-    static POOL: RefCell<Vec<Spare>> = const { RefCell::new(Vec::new()) };
+/// The compiler's buffers that no frame is using.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Pool(Arc<Mutex<Vec<Spare>>>);
+
+impl Pool {
+    fn spares(&self) -> std::sync::MutexGuard<'_, Vec<Spare>> {
+        // A vector of spares is as good after a panic as before it.
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 }
 
+/// A frame's buffers and the pool they go back to, from the first node it records.
 #[derive(Debug, Default)]
-pub(in crate::sema) struct Nodes(Option<Box<Buffers>>);
+pub(in crate::sema) struct Nodes(Option<(Box<Buffers>, Pool)>);
 
 impl Nodes {
-    fn buffers(&mut self) -> &mut Buffers {
-        self.0.get_or_insert_with(|| {
-            POOL.with_borrow_mut(Vec::pop)
-                .map_or_else(Box::default, |spare| spare.0)
-        })
+    fn buffers(&mut self, pool: &Pool) -> &mut Buffers {
+        let (buffers, _) = self.0.get_or_insert_with(|| {
+            let spare = pool.spares().pop();
+
+            (
+                spare.map_or_else(Box::default, |spare| spare.0),
+                pool.clone(),
+            )
+        });
+
+        buffers
     }
 
     /// Where the subtree of the node about to be checked starts.
-    pub(in crate::sema) fn open(&mut self) -> usize {
-        let buffers = self.buffers();
-
-        buffers.nodes.len()
+    pub(in crate::sema) fn open(&mut self, pool: &Pool) -> usize {
+        self.buffers(pool).nodes.len()
     }
 
     /// Finish the node opened at `mark`: the nodes made since are its subtree.
     pub(in crate::sema) fn close(&mut self, mark: usize, span: Span, result: Option<&Operand>) {
-        let buffers = self.buffers();
+        let Some((buffers, _)) = &mut self.0 else {
+            return;
+        };
         let (ty, result) = match result {
             Some(Operand::Value {
                 ty,
@@ -118,11 +135,10 @@ impl Buffers {
 
 impl Drop for Nodes {
     fn drop(&mut self) {
-        if let Some(mut buffers) = self.0.take() {
+        if let Some((mut buffers, pool)) = self.0.take() {
             buffers.nodes.clear();
             buffers.constants.clear();
-            // Dropped at the end of a thread, the pool may be gone already.
-            let _ = POOL.try_with(|pool| pool.borrow_mut().push(Spare(buffers)));
+            pool.spares().push(Spare(buffers));
         }
     }
 }
