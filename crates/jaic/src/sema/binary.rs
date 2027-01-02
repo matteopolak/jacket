@@ -6,6 +6,7 @@ pub(in crate::sema) use fold::division_by_zero;
 pub(in crate::sema) mod high_bit;
 mod logical;
 mod operands;
+pub(in crate::sema) mod operation;
 mod pointers;
 mod typing;
 
@@ -19,6 +20,8 @@ use crate::ir::CmpOp;
 /// The operator and operand expressions of a binary expression.
 #[derive(Clone, Copy)]
 pub(super) struct Binary<'a> {
+    /// The expression's identity in the typed tree.
+    pub(super) id: ast::AstId,
     pub(super) op: BinOp,
     pub(super) a: &'a ast::Expr,
     pub(super) b: &'a ast::Expr,
@@ -47,6 +50,7 @@ impl Compiler {
         span: Span,
     ) -> Result<Operand> {
         let Binary {
+            id,
             op,
             a,
             b,
@@ -67,6 +71,7 @@ impl Compiler {
             (None, None)
         };
         let node = Binary {
+            id,
             op,
             a: bare_a.as_ref().unwrap_or(a),
             b: bare_b.as_ref().unwrap_or(b),
@@ -142,6 +147,7 @@ impl Compiler {
         span: Span,
     ) -> Result<Operand> {
         let Binary {
+            id,
             op,
             b,
             ..
@@ -199,7 +205,7 @@ impl Compiler {
 
         let values = self.unify_binary_operands(f, node, (lhs, rhs), expected, span)?;
 
-        self.emit_binary(f, op, values, span)
+        self.emit_binary(f, scope, (op, id), values, span)
     }
 }
 

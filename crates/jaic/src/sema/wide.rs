@@ -627,7 +627,10 @@ impl Compiler {
             // The report shows the low 64 bits of each operand.
             let (left, right) = (low(self, f, x)?, low(self, f, y)?);
 
-            self.report_overflow(f, (operator, signed, 16), (left, right), span)?;
+            if let Some(report) = self.overflow_report((operator, signed, 16), span)? {
+                self.lower_report(f, &report, (left, right));
+            }
+
             f.b.jump(cont);
             f.b.switch_to(cont);
         }

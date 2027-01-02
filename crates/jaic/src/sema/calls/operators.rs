@@ -431,6 +431,7 @@ impl Compiler {
             op,
             a,
             b,
+            ..
         } = node;
         let (literal_first, literal, other) = if takes_context_type(a) && takes_sibling_type(a, b) {
             (true, a, b)
@@ -619,6 +620,7 @@ impl Compiler {
             op,
             a,
             b,
+            ..
         } = node;
         let sources = &self.src.sources;
         let (a_text, b_text) = (sources.snippet(a.span), sources.snippet(b.span));

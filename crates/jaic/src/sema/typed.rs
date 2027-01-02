@@ -24,6 +24,7 @@
 //! **Lifetime.** Nothing is built unless compile-time code can ask for typed code
 //! (`Compiler::typed_wanted`). A body's tree is dropped when the body fails and when it is
 //! checked again, so a modified body replaces its tree.
+use super::binary::operation::Operation;
 use super::lower::{FnCtx, Operand};
 use super::scope::{EntityId, ScopeId, ScopeKind};
 use super::{Compiler, HashMap, ProcId, Sym, TypeId};
@@ -143,6 +144,8 @@ pub(in crate::sema) struct Declared {
 #[derive(Default)]
 struct Frame {
     calls: HashMap<AstId, TypedCall>,
+    /// What each built-in binary operator does.
+    operations: HashMap<AstId, Operation>,
     /// What names and member accesses refer to. A call's callee has none: it is described by
     /// its [`TypedCall`].
     names: HashMap<AstId, Target>,
@@ -246,6 +249,23 @@ impl TypedTrees {
         } else {
             calls.insert(node, call);
         }
+    }
+
+    pub(in crate::sema) fn record_operation(
+        &mut self,
+        place: Place,
+        node: AstId,
+        operation: Operation,
+    ) {
+        self.frame_mut(place).operations.insert(node, operation);
+    }
+
+    /// The operation just recorded for `node`.
+    pub(in crate::sema) fn take_operation(&mut self, place: Place, node: AstId) -> Operation {
+        self.frame_mut(place)
+            .operations
+            .remove(&node)
+            .expect("checking recorded the operation")
     }
 
     /// What the `return` starting with the value `first` writes, in the order of the results.
@@ -542,6 +562,14 @@ impl Compiler {
         }
 
         self.unit_of_scope(scope).map(Place::root)
+    }
+
+    /// Where the facts lowering reads go: kept whether or not anything else reads the tree.
+    pub(in crate::sema) fn lowering_place(&self, f: &FnCtx, scope: ScopeId) -> Option<Place> {
+        f.typed
+            .or_else(|| f.expression_code.map(|code| Place::root(Unit::Code(code))))
+            .or_else(|| f.proc.map(|proc| Place::root(Unit::Body(proc))))
+            .or_else(|| self.unit_of_scope(scope).map(Place::root))
     }
 
     /// The unit `scope` is part of.

@@ -518,6 +518,7 @@ impl Compiler {
         match &expr.kind {
             E::Binary(op, a, b) => {
                 let node = Binary {
+                    id: expr.id,
                     op: *op,
                     a,
                     b,

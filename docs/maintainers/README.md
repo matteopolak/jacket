@@ -11,6 +11,7 @@ How to change the compiler, the standard library and the tools. Pages for people
 ## How it works
 
 - [Architecture and crates](compiler/architecture.md): where each part lives and how a compile flows through them.
+- [Splitting checking from lowering](compiler/typed-lowering-plan.md): a proposal, with a trial for binary operators.
 - The module docs of `crates/jaic`, `crates/jaic-syntax`, `crates/jai-language-server`, `crates/jaic-llvm`, `crates/jaic-direct` and `crates/jaic-native` describe the front end, the interpreter, the language server and the native back ends.
 - Each script under `tools/` describes itself in its docstring; `tools/README.md` lists them.
 

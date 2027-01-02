@@ -19,6 +19,7 @@ impl Compiler {
             op,
             a,
             b,
+            ..
         } = node;
         let lhs = self.check_expr(f, scope, a, Some(TypeId::BOOL))?;
         // The condition of an `#if` is made of these, and may decide which operators exist.
