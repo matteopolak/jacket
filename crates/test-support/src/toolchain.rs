@@ -529,8 +529,8 @@ fn built_by_the_run(profile_dir: &Path, file_name: &str, declared: bool) -> Opti
 /// profile of the running test, built now. Test processes that run at once take turns on a lock
 /// file in the target directory, and a build that is up to date leaves the file as it was.
 ///
-/// The path is the one cargo reports: with `CARGO_BUILD_TARGET` set, it is a folder per triple
-/// deeper than the target directory suggests.
+/// A run with `CARGO_BUILD_TARGET` set keeps its files in a folder per triple, and this build
+/// goes to the same one, so it uses what the run already built.
 ///
 /// ```no_run
 /// let library =
@@ -543,9 +543,7 @@ fn built_by_the_run(profile_dir: &Path, file_name: &str, declared: bool) -> Opti
 #[must_use]
 pub fn workspace_file(package: &str, args: &[&str], file_name: &str) -> PathBuf {
     let profile_dir = profile_dir();
-    let target = profile_dir
-        .parent()
-        .expect("the profile folder is in the target directory");
+    let target = target_directory(&profile_dir, jacket_config::env::CARGO_BUILD_TARGET.get());
     let folder = profile_dir
         .file_name()
         .and_then(|name| name.to_str())
@@ -558,12 +556,26 @@ pub fn workspace_file(package: &str, args: &[&str], file_name: &str) -> PathBuf 
 
     cargo_build(
         &crate::repo::root(),
-        target,
+        &target,
         profile,
         package,
         args,
         file_name,
     )
+}
+
+/// What to give `cargo build --target-dir` for its files to land in `profile_dir`. With
+/// `CARGO_BUILD_TARGET` set to `build_target`, cargo adds that folder to the directory itself.
+fn target_directory(profile_dir: &Path, build_target: Option<String>) -> PathBuf {
+    let parent = profile_dir
+        .parent()
+        .expect("the profile folder is in the target directory");
+    let added = build_target.is_some_and(|triple| parent.ends_with(triple));
+
+    match parent.parent() {
+        Some(above) if added => above.to_path_buf(),
+        _ => parent.to_path_buf(),
+    }
 }
 
 /// `cargo build` of `package` in the workspace at `workspace`, into `target`, and the file
@@ -970,6 +982,20 @@ mod tests {
             Some(profile.to_path_buf())
         );
         assert_eq!(profile_dir_of(Path::new("/elsewhere/x")), None);
+    }
+
+    #[test]
+    fn a_build_for_a_triple_goes_where_the_run_built() {
+        let triple = || Some("x86_64-pc-windows-msvc".to_string());
+        let target =
+            |profile: &str, build_target| super::target_directory(Path::new(profile), build_target);
+
+        assert_eq!(
+            target("/t/x86_64-pc-windows-msvc/debug", triple()),
+            Path::new("/t")
+        );
+        assert_eq!(target("/t/debug", triple()), Path::new("/t"));
+        assert_eq!(target("/t/debug", None), Path::new("/t"));
     }
 
     #[test]

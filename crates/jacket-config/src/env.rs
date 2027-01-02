@@ -472,6 +472,11 @@ vars! {
         default: "unset: a test that needs a binary of the workspace builds it",
         summary: "Set by `tools/dev/dev.py test` when it runs the whole workspace, so that tests use the binaries that run built instead of replacing them while other tests start them.",
     }
+    CARGO_BUILD_TARGET {
+        name: "CARGO_BUILD_TARGET", group: Testing, readers: [Tests],
+        default: "unset: cargo builds for the host",
+        summary: "Cargo's own. A test that builds a binary of the workspace reads it, to build it where the run that started the test built.",
+    }
     TEST_REQUIRE_TOOLS {
         name: "JACKET_TEST_REQUIRE_TOOLS", group: Testing, readers: [Tests],
         default: "unset: a test whose tool is missing skips",

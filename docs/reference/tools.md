@@ -731,6 +731,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
 | `BUNDLETOOL_JAR` | The bundletool jar the Android tests validate the app bundle with (`tools/ci/install_android_sdk.py` installs it). | `bundletool/bundletool.jar` in `ANDROID_HOME`, else the Android tests that need it skip (fail with `JACKET_TEST_REQUIRE_TOOLS`) | tests |
+| `CARGO_BUILD_TARGET` | Cargo's own. A test that builds a binary of the workspace reads it, to build it where the run that started the test built. | unset: cargo builds for the host | tests |
 | `EXPECTED_PRELUDE` | The prelude the child process of the prelude-selection tests must find, or `missing`. | unset | tests |
 | `JACKET_DATABASE_URL` | A PostgreSQL connection URL for the typed-query tests. | unset: the Postgres tests skip | tests |
 | `JACKET_FORGE_API` | A base URL (`http://127.0.0.1:8080`) that replaces the API host of every forge `jacket dep` asks for release times. | each forge's own API host | jacket, tests |
