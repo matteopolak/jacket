@@ -90,7 +90,8 @@ arg_note :: (member: *Type_Info_Struct_Member) -> Reflect.Reading(Arg) {
 }
 
 // Complains about a note written as one of `Arg`'s fields, such as `@short=c`, and shows how the
-// `@Arg` note says it.
+// `@Arg` note says it. Only the exact spellings that were once notes of their own: a flag alone,
+// `name=value`, or `range(...)`. Any other note is another module's.
 check_bare_note :: (analysis: *Analysis, field: string, note: string) {
     end := 0;
     while end < note.count && note[end] != #char "=" && note[end] != #char "(" end += 1;
@@ -99,16 +100,26 @@ check_bare_note :: (analysis: *Analysis, field: string, note: string) {
     info := cast(*Type_Info_Struct) type_info(Arg);
 
     for info.members {
-        if !Reflect.same_name(head, it.name) continue;
+        if head != it.name continue;
 
         written := it.name;
 
-        if end < note.count {
+        if it.type == type_info(bool) {
+            if end < note.count continue;
+        } else {
+            if end == note.count continue;
+
             rest := slice(note, end + 1, note.count - end - 1);
 
-            if note[end] == #char "(" written = tprint("%(%", it.name, rest);
-            else if it.type == type_info([] string) written = tprint("%(\"%\")", it.name, rest);
-            else written = tprint("%=\"%\"", it.name, rest);
+            if it.type == type_info(Arg_Range) {
+                if note[end] != #char "(" continue;
+                written = tprint("%(%", it.name, rest);
+            } else {
+                if note[end] != #char "=" continue;
+
+                if it.type == type_info([] string) written = tprint("%(\"%\")", it.name, rest);
+                else written = tprint("%=\"%\"", it.name, rest);
+            }
         }
 
         complain(analysis, field, tprint("`@%` is written `@Arg(%)`", note, written));
