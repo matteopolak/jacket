@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use jai_language_server::Limits;
-use test_support::lsp::server::Setup;
+use test_support::lsp::server::{Expect, Setup};
 
 /// Focus's unresolved parameterized import is exercised only through the bench sandbox.
 /// Missing optional corpus keeps the existing skip; enforced runs require the full fixture.
@@ -182,10 +182,9 @@ fn large_document_opens_and_answers() {
     assert_eq!(symbols.len(), 13_001);
     assert_ne!(server.semantic_tokens(&big), []);
     // Hover on the call in `main` has a type-checked answer.
-    assert!(
-        server.try_hover(&big, "x := pr|oc_12999").is_some(),
-        "hover on a call in a large document"
-    );
+    server
+        .hover(&big, "x := pr|oc_12999")
+        .check(&[Expect::Is("#scope_export proc_12999 :: (a: int) -> int")]);
 }
 
 /// Names followed by `(` that the check recorded nothing for (the `trunc` of `cast,trunc(u8)`)

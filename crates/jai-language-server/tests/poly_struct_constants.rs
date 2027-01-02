@@ -45,7 +45,7 @@ fn hover_on_a_constant_shows_it() {
 
     server
         .hover(&main, "b.|count")
-        .check(&[Expect::Has("count")]);
+        .check(&[Expect::Is("count : s64 : 4")]);
 }
 
 #[test]

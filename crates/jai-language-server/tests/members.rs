@@ -1,7 +1,7 @@
 //! References to and renames of struct fields and enum members.
 use jai_language_server::Position;
 use test_support::TempDir;
-use test_support::lsp::server::{Doc, Location, Server, Setup};
+use test_support::lsp::server::{Doc, Location, Server, Setup, applied};
 
 const PROGRAM: &str = r"Vec :: struct {
     x: float;
@@ -95,14 +95,18 @@ fn rename_a_field() {
     let (mut server, main) = Setup::stdlib().open(PROGRAM);
     let prepared = server.prepare_rename(&main, "x = 1");
 
-    assert!(prepared.is_some(), "no rename at `x = 1`");
+    assert_eq!(prepared, Some(main.range("|x| = 1")));
     let edits = server.rename(&main, "x = 1", "px");
 
     assert_eq!(edits.len(), 1, "{edits:?}");
-    let list = &edits[main.uri()];
-
-    assert_eq!(list.len(), 4, "{edits:?}");
-    assert!(list.iter().all(|e| e.text == "px"), "{edits:?}");
+    // `Vec`'s `x` only: `Other`'s keeps its name.
+    assert_eq!(
+        applied(PROGRAM, &edits[main.uri()]),
+        PROGRAM
+            .replace("x: float", "px: float")
+            .replace("x = 1", "px = 1")
+            .replace("p.pos.x = v.x", "p.pos.px = v.px")
+    );
 }
 
 #[test]
@@ -117,11 +121,19 @@ fn enum_member_references_and_rename() {
     );
     let edits = server.rename(&main, ".|TWO;", "SECOND");
 
-    assert_eq!(edits[main.uri()].len(), 2, "{edits:?}");
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    assert_eq!(
+        applied(PROGRAM, &edits[main.uri()]),
+        PROGRAM.replace("TWO", "SECOND")
+    );
     // The other enum's `ONE`.
     let pick = server.references(&main, "ONE; }");
 
-    assert_eq!(pick.len(), 2, "{pick:?}");
+    assert_eq!(
+        starts(&pick),
+        positions(&main, &["ONE; }", "= .|ONE;"]),
+        "{pick:?}"
+    );
 }
 
 #[test]

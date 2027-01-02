@@ -2,7 +2,7 @@
 //! definition, references, rename, highlights and call hierarchy land on the `half ::` line,
 //! and signature help, hover and inlay hints still read the procedure behind it.
 use jai_language_server::Range;
-use test_support::lsp::server::Setup;
+use test_support::lsp::server::{Location, Setup};
 
 const PROGRAM: &str = "half_fast :: (value: float) -> float {
     return value * 0.5;
@@ -64,7 +64,12 @@ fn references_and_highlights_of_an_alias_leave_out_its_target() {
     assert_eq!(lines(highlights), [line("half ::"), line("half(1.0)")]);
     let uses = server.uses(&main, "half ::");
 
-    assert_eq!(uses.len(), 1, "{uses:?}");
+    let call = Location {
+        uri: main.uri().to_owned(),
+        range: main.range("|half|(1.0)"),
+    };
+
+    assert_eq!(uses, [call]);
     let target = server.document_highlights(&main, "half_fast ::");
 
     assert_eq!(

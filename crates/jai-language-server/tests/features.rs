@@ -762,36 +762,95 @@ fn protocol_exposes_the_new_requests() {
 
     assert_eq!(source["result"], executed["result"]["text"]);
 
-    for (id, method) in [
-        (7, "textDocument/references"),
-        (8, "textDocument/signatureHelp"),
-        (9, "textDocument/typeDefinition"),
-        (10, "textDocument/documentHighlight"),
-    ] {
+    // The range of `length` characters from `column` of `line`.
+    let span = |line: u32, column: u32, length: u32| {
+        json!({"start": {"line": line, "character": column},
+            "end": {"line": line, "character": column + length}})
+    };
+    let mut at = |id: u32, method: &str, position: Position| {
         let reply = send(
             &mut json,
-            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": {
-                "textDocument": document, "position": at_nth(PROGRAM, "total := 1", 0, 1),
+            json!({"jsonrpc": "2.0", "id": id, "method": method, "params": {
+                "textDocument": document, "position": position,
                 "context": {"includeDeclaration": true}}}),
         );
 
-        assert!(reply.get("error").is_none(), "{method}: {reply}");
-    }
+        reply["result"].clone()
+    };
+    let total = at_nth(PROGRAM, "total := 1", 0, 1);
+    // `total` in the macro's body, its declaration, the macro's argument and the `print`.
+    let totals = [
+        span(2, 5, 5),
+        span(12, 4, 5),
+        span(13, 16, 5),
+        span(20, 30, 5),
+    ];
 
-    for (id, method) in [
-        (11, "textDocument/foldingRange"),
-        (12, "textDocument/codeLens"),
-    ] {
+    assert_eq!(
+        at(7, "textDocument/references", total),
+        json!(
+            totals
+                .clone()
+                .map(|range| json!({"uri": uri().as_str(), "range": range}))
+        )
+    );
+    assert_eq!(
+        at(
+            8,
+            "textDocument/signatureHelp",
+            at_nth(PROGRAM, "scale(5, ", 0, 9)
+        ),
+        json!({"activeSignature": 0, "activeParameter": 1, "signatures": [{
+            "label": "#scope_export scale :: (value: int, factor: int) -> int",
+            "parameters": [{"label": "value: int"}, {"label": "factor: int"}]}]})
+    );
+    assert_eq!(
+        at(
+            9,
+            "textDocument/typeDefinition",
+            at_nth(PROGRAM, "kind := ", 0, 1)
+        ),
+        json!([{"uri": uri().as_str(), "range": {
+            "start": {"line": 9, "character": 0}, "end": {"line": 9, "character": 4}}}])
+    );
+    assert_eq!(
+        at(10, "textDocument/documentHighlight", total),
+        json!(totals.map(|range| json!({"kind": 1, "range": range})))
+    );
+
+    let mut of_document = |id: u32, method: &str| {
         let reply = send(
             &mut json,
-            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": {"textDocument": document}}),
+            json!({"jsonrpc": "2.0", "id": id, "method": method, "params": {"textDocument": document}}),
         );
 
-        assert!(
-            reply["result"].as_array().is_some_and(|a| !a.is_empty()),
-            "{method}: {reply}"
-        );
-    }
+        reply["result"].clone()
+    };
+
+    // The body of the macro and of `main`.
+    assert_eq!(
+        of_document(11, "textDocument/foldingRange"),
+        json!([{"startLine": 1, "endLine": 3}, {"startLine": 11, "endLine": 21}])
+    );
+
+    let lenses = of_document(12, "textDocument/codeLens");
+    let titles: Vec<(&Value, &Value)> = lenses
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|lens| (&lens["range"]["start"]["line"], &lens["command"]["title"]))
+        .collect();
+
+    assert_eq!(
+        json!(titles),
+        json!([
+            [10, "2 polymorphs: T = s64; T = string"],
+            [11, "▶ Run"],
+            [11, "Debug"],
+            [14, "Show generated code (1 line)"],
+            [14, "Open to the side"]
+        ])
+    );
 
     let symbols = send(
         &mut json,
@@ -1034,7 +1093,9 @@ fn basic_temp_and_exit_resolve_after_incremental_member_edits() {
             assert!(!server.definition(main, cursor).is_empty(), "{cursor}");
         }
 
-        assert!(server.try_hover(main, "Basic.|exit").is_some());
+        server
+            .hover(main, "Basic.|exit")
+            .check(&[StartsWith("#scope_export exit :: (status: s32)\n")]);
     };
 
     // An editor's client is sent the diagnostics of each version.

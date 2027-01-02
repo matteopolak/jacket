@@ -965,7 +965,7 @@ fn locals_of_every_block_are_offered_without_an_import() {
         (
             "polymorph",
             "f :: (x: $T) {\n    optional_value: T;\n    opt\n}\nmain :: () { f(1); f(2.0); }\n",
-            "    opt|ional_value",
+            "    opt|\n",
             "optional_value",
         ),
     ];
