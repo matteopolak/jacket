@@ -92,6 +92,9 @@ user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
 user32.SendInput.restype = wintypes.UINT
 user32.EnumWindows.argtypes = [WNDENUMPROC, wintypes.LPARAM]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+user32.WindowFromPoint.argtypes = [wintypes.POINT]
+user32.WindowFromPoint.restype = wintypes.HWND
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.IsWindow.argtypes = [wintypes.HWND]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
@@ -319,8 +322,10 @@ class Win32Desktop(Desktop):
     name = "windows"
 
     def __init__(self):
+        super().__init__()
         self.helper = None
         self.main = {}
+        self.target = None  # the process of the window last brought to the front
 
     def windows_of(self, pid):
         found = []
@@ -419,6 +424,9 @@ class Win32Desktop(Desktop):
     def focus(self, window):
         if user32.IsIconic(window):
             user32.ShowWindow(window, SW_RESTORE)
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        self.target = owner.value
         if user32.GetForegroundWindow() == window:
             return
         # Windows lets a process take the foreground only after it received input: tap Alt first.
@@ -455,9 +463,21 @@ class Win32Desktop(Desktop):
         ny = round((y - vy) * 65535 / max(height - 1, 1))
         send(make_input(INPUT_MOUSE, dx=nx, dy=ny, dwFlags=MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK))
 
+    def pointer_owner(self):
+        """The process of the window the pointer is over."""
+        point, owner = wintypes.POINT(), wintypes.DWORD()
+        user32.GetCursorPos(ctypes.byref(point))
+        user32.GetWindowThreadProcessId(user32.WindowFromPoint(point), ctypes.byref(owner))
+        return owner.value
+
     def button(self, name, down):
+        # A press over something else (the taskbar, under a window larger than the screen) would take the keyboard
+        # from the program for the rest of the run.
+        if not self.let_through(name, down, down and self.pointer_owner() == self.target):
+            return False
         press, release = MOUSE_BUTTONS[name]
         send(make_input(INPUT_MOUSE, dwFlags=press if down else release))
+        return True
 
     def wheel(self, dx, dy):
         if dy:

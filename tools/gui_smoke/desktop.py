@@ -21,6 +21,22 @@ class Desktop:
 
     name = "?"
 
+    def __init__(self):
+        self.held = set()  # keys and buttons whose press was let through
+
+    def let_through(self, held, down, allowed):
+        """A press goes through when `allowed`; a release only when its press did."""
+        if down:
+            if allowed:
+                self.held.add(held)
+                return True
+            print(f"{self.name}: not sent, the program under test would not receive it: {held}")
+            return False
+        if held in self.held:
+            self.held.discard(held)
+            return True
+        return False
+
     def windows_of(self, pid):
         """The visible top-level windows owned by process `pid`, oldest first."""
         raise NotImplementedError

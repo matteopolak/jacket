@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import re
@@ -610,6 +611,28 @@ class MacDriverTests(unittest.TestCase):
         x, _ = title_point(desktop, None, 0.5)
         self.assertGreater(desktop.width, 73.0)
         self.assertGreaterEqual(x - 799, macos.TRAFFIC_LIGHTS)
+
+
+class Win32ClickTests(unittest.TestCase):
+    def test_a_press_the_taskbar_would_take_is_not_sent(self):
+        # A window larger than the screen's work area reaches under the taskbar, and a click there takes the
+        # keyboard from the program for the rest of the run.
+        with mock.patch.object(ctypes, "WinDLL", create=True), mock.patch.object(ctypes, "WINFUNCTYPE", create=True), \
+                mock.patch.dict(sys.modules):
+            import win32
+
+            desktop, sent = win32.Win32Desktop(), []
+            desktop.target = 7
+            with mock.patch.object(win32, "send", lambda *inputs: sent.extend(inputs)):
+                desktop.pointer_owner = lambda: 3  # the taskbar's process
+                self.assertFalse(desktop.button("left", True))
+                self.assertFalse(desktop.button("left", False))
+                self.assertEqual(sent, [])
+                desktop.pointer_owner = lambda: 7
+                self.assertTrue(desktop.button("left", True))
+                desktop.pointer_owner = lambda: 3  # a drag that ends outside still lets go
+                self.assertTrue(desktop.button("left", False))
+                self.assertEqual(len(sent), 2)
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "needs libX11")
