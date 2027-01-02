@@ -104,7 +104,7 @@ Like `insert` it leaves defaulted and generated columns to the database. `copy_i
     defer Pg.free(*copied);
 ```
 
-Binary COPY converts nothing, so a member's type has to be exactly the column's (`s32` for `int4`, `s64` for `int8`, `[] string` for `text[]` but not `varchar[]`), which the generated structs are. A column that can be null needs a `Nullable` member when reading. A `Sql_Json(T)` member is sent as `jsonb` unless it carries `@pg_json`, as generated `json` columns do, and arrays of enums are refused. A row that can't be encoded aborts the whole COPY, and the error names the row and the member. All of these also take a `*Pg.Pool`.
+Binary COPY converts nothing, so a member's type has to be exactly the column's (`s32` for `int4`, `s64` for `int8`, `[] string` for `text[]` but not `varchar[]`), which the generated structs are. A column that can be null needs a `Nullable` member when reading. A `Sql_Json(T)` member is sent as `jsonb` unless it carries `@PgJson`, as generated `json` columns do, and arrays of enums are refused. A row that can't be encoded aborts the whole COPY, and the error names the row and the member. All of these also take a `*Pg.Pool`.
 
 ## Running it
 

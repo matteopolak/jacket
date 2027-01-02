@@ -394,7 +394,7 @@ test_json_maybe :: (db: *Pg.Connection) {
 
 Copy_Row :: struct {
     n: Pg.Numeric;
-    j: Pg.Sql_Json(Settings); @pg_json
+    j: Pg.Sql_Json(Settings); @PgJson
     jb: Pg.Nullable(Pg.Sql_Json(Settings));
     b: [] u8;
     at: Pg.Timestamp;

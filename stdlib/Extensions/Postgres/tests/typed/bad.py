@@ -12,8 +12,8 @@ import sys
 PRELUDE = '''#import "Basic";
 Pg :: #import "Extensions/Postgres";
 User :: struct { id: s64; email: string; display_name: string; }
-Orm_User :: struct @pg_table(public.users) @pg_has_many(posts:Orm_Post:author_id:id) { id: s64; email: string; }
-Orm_Post :: struct @pg_table(public.posts) @pg_belongs_to(author:author_id:Orm_User:id) { id: s64; author_id: s64; title: string; }
+Orm_User :: struct @PgTable("public.users") @PgHasMany("posts", "Orm_Post", columns("author_id"), references("id")) { id: s64; email: string; }
+Orm_Post :: struct @PgTable("public.posts") @PgBelongsTo("author", "Orm_User", columns("author_id"), references("id")) { id: s64; author_id: s64; title: string; }
 main :: (db: *Pg.Connection) {
 '''
 
@@ -66,7 +66,7 @@ CASES = [
         "twice(it.id)", "cannot call twice", "",
     ),
     ("orm unknown selected field", 'rows, error := Pg.select(db, Orm_User, fields = "id, emial");', "Pg.select(", 'has no column "emial"', ""),
-    ("orm no table", 'rows, error := Pg.select(db, User, where = #code it.id == 1);', "it.id == 1", "no @pg_table note", ""),
+    ("orm no table", 'rows, error := Pg.select(db, User, where = #code it.id == 1);', "it.id == 1", "no @PgTable note", ""),
     ("orm set", 'n, error := Pg.update(db, Orm_User, set = #code it.nope = 1, where = #code it.id == 1);', "it.nope", "set assigns to a field", ""),
     ("orm json operator", 'rows, error := Pg.select(db, Orm_User, where = #code Pg.has_key(it.email, "a"));', "it.email", "is not a json column", ""),
     ("orm sql literal", 'clause := "true"; rows, error := Pg.select(db, Orm_User, where = #code Pg.sql(clause));', "clause));", "takes a string literal", ""),
@@ -75,7 +75,7 @@ CASES = [
     ("orm load kind", 'users: [] Orm_User; loaded, error := Pg.load_one(db, users, "posts");', "Pg.load_one", "load it with Pg.load_many", ""),
     (
         "orm json maybe state",
-        'Beta :: struct { beta: Pg.Json_Module.Json_Field(bool); } Row :: struct @pg_table(public.users) { id: s64; settings: Pg.Nullable(Pg.Sql_Json(Beta)); } '
+        'Beta :: struct { beta: Pg.Json_Module.Json_Field(bool); } Row :: struct @PgTable("public.users") { id: s64; settings: Pg.Nullable(Pg.Sql_Json(Beta)); } '
         'rows, error := Pg.select(db, Row, where = #code it.settings.beta.state < .SET);',
         "it.settings.beta.state", "compare a Json_Field's state", "",
     ),

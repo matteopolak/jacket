@@ -24,31 +24,31 @@ Mood :: enum {
 }
 
 /// Table audit.users.
-Audit_User :: struct @pg_table(audit.users) @pg_belongs_to(user:id:User:id) {
+Audit_User :: struct @PgTable("audit.users") @PgBelongsTo("user", "User", columns("id"), references("id")) {
     /// int8, not null
-    id: s64; @pg_primary_key @pg_default
+    id: s64; @PgPrimaryKey @PgDefault
     /// timestamptz, not null
     at: Pg.Timestamp;
 }
 
 /// View public.team_names.
-Team_Name :: struct @pg_table(public.team_names) {
+Team_Name :: struct @PgTable("public.team_names") {
     /// text, nullable
     name: Pg.Nullable(string);
 }
 
 /// Table public.teams.
-Team :: struct @pg_table(public.teams) @pg_has_many(users:User:team_id:id) {
+Team :: struct @PgTable("public.teams") @PgHasMany("users", "User", columns("team_id"), references("id")) {
     /// int8, not null
-    id: s64; @pg_primary_key @pg_default
+    id: s64; @PgPrimaryKey @PgDefault
     /// text, not null
     name: string;
 }
 
 /// Table public.users.
-User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) @pg_has_many(users:Audit_User:id:id) {
+User :: struct @PgTable("public.users") @PgBelongsTo("team", "Team", columns("team_id"), references("id")) @PgHasMany("users", "Audit_User", columns("id"), references("id")) {
     /// int8, not null
-    id: s64; @pg_primary_key @pg_default
+    id: s64; @PgPrimaryKey @PgDefault
     /// int8, not null
     team_id: s64;
     /// enum, nullable

@@ -77,6 +77,7 @@
 Text :: #import "Extensions/Text";
 Io :: #import "Extensions/Io";
 Json_Module :: #import "Extensions/Json";
+Reflect :: #import "Extensions/Reflect";
 
 #load "json_options.jai";
 
@@ -107,6 +108,7 @@ System :: #import "System";
 #load "schema_databases.jai";
 #load "resolve.jai";
 #load "dotenv.jai";
+#load "notes.jai";
 #load "orm.jai";
 #load "shape.jai";
 #load "typed.jai";

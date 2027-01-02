@@ -4,7 +4,7 @@
 // and returns how many rows the server stored. Each row sends the members named in `columns`, in
 // that order, or every member when `columns` is empty. The columns' types must match the members'
 // binary forms exactly (an `s32` for `int4`, an `s64` for `int8`): COPY casts nothing. A `Sql_Json(T)`
-// member goes as `jsonb` unless it has the `@pg_json` note, which sends it as `json`.
+// member goes as `jsonb` unless it has the `@PgJson` note, which sends it as `json`.
 //
 // - c: the connection to run on.
 // - sql: the `copy ... from stdin (format binary)` statement. Anything else is refused and not run.
@@ -129,7 +129,7 @@ free :: (copied: *Copy_Rows) {
 // structs: the inverse of `copy_in`. Each row has the members named in `columns`, in the
 // statement's column order, or every member when `columns` is empty. A member needs the type
 // `copy_in` would send for the column (an `s32` for `int4`, a `Nullable` for a column that can be
-// NULL, `@pg_json` for `json`). The whole result is read into memory.
+// NULL, `@PgJson` for `json`). The whole result is read into memory.
 //
 // - c: the connection to run on.
 // - sql: the `copy ... to stdout (format binary)` statement.
@@ -331,7 +331,7 @@ copy_read_fields :: (info: *Type_Info, columns: [] string) -> [] Copy_Read_Field
     if !columns.count {
         for *struct_info.members {
             if it.flags & .CONSTANT continue;
-            array_add(*fields, .{ it_index, copy_read_oid(it.type, has_note(it, "pg_json")) });
+            array_add(*fields, .{ it_index, copy_read_oid(it.type, has_note(it.notes, Pg_Json)) });
         }
 
         return fields, .{};
@@ -343,7 +343,7 @@ copy_read_fields :: (info: *Type_Info, columns: [] string) -> [] Copy_Read_Field
 
         if found < 0 return .[], make_error(.USAGE, "% has no member \"%\" to read a column into", type_to_string(info,, temp), name);
 
-        array_add(*fields, .{ found, copy_read_oid(struct_info.members[found].type, has_note(*struct_info.members[found], "pg_json")) });
+        array_add(*fields, .{ found, copy_read_oid(struct_info.members[found].type, has_note(struct_info.members[found].notes, Pg_Json)) });
     }
 
     return fields, .{};
@@ -483,7 +483,7 @@ Copy_State :: struct {
 Copy_Field :: struct {
     member: s64; // index in the struct's members
     name: string;
-    json_text: bool; // `@pg_json`: a json document goes as `json`, without jsonb's version byte
+    json_text: bool; // `@PgJson`: a json document goes as `json`, without jsonb's version byte
 }
 
 COPY_SIGNATURE :: "PGCOPY\n\xff\r\n\0";
@@ -499,7 +499,7 @@ copy_fields :: (state: *Copy_State, info: *Type_Info, columns: [] string) -> Pg_
     if !columns.count {
         for *struct_info.members {
             if it.flags & .CONSTANT continue;
-            array_add(*state.fields, .{ it_index, it.name, has_note(it, "pg_json") });
+            array_add(*state.fields, .{ it_index, it.name, has_note(it.notes, Pg_Json) });
         }
 
         return .{};
@@ -511,7 +511,7 @@ copy_fields :: (state: *Copy_State, info: *Type_Info, columns: [] string) -> Pg_
 
         if found < 0 return make_error(.USAGE, "% has no member \"%\" to copy", type_to_string(info,, temp), name);
 
-        array_add(*state.fields, .{ found, name, has_note(*struct_info.members[found], "pg_json") });
+        array_add(*state.fields, .{ found, name, has_note(struct_info.members[found].notes, Pg_Json) });
     }
 
     return .{};

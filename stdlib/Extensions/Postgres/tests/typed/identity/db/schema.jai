@@ -1,5 +1,5 @@
 // A hand-written stand-in for a generated db/schema.jai: the typed queries in ../main.jai find
-// their table structs here by `@pg_table`.
+// their table structs here by `@PgTable`.
 #scope_file
 
 Pg :: #import "Extensions/Postgres";
@@ -7,7 +7,7 @@ Pg :: #import "Extensions/Postgres";
 // Not visible to main.jai, so queries on posts keep their anonymous rows. Nothing names it: it is
 // here to be passed over.
 // jailint: allow(unused_private_declaration)
-Hidden_Post :: struct @pg_table(public.posts) {
+Hidden_Post :: struct @PgTable("public.posts") {
     id: s64;
     author_id: s64;
     title: string;
@@ -23,8 +23,8 @@ Mood :: enum {
     happy;
 }
 
-User :: struct @pg_table(public.users) {
-    id: s64; @pg_primary_key
+User :: struct @PgTable("public.users") {
+    id: s64; @PgPrimaryKey
     email: string;
     display_name: Pg.Nullable(string);
     created_at: Pg.Timestamp;

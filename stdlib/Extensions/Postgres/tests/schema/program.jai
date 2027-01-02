@@ -25,8 +25,8 @@ main :: () {
     assert(user.settings.value.value.theme == "dark");
     assert(type_of(active.id) == Pg.Nullable(s64) && type_of(post.roles) == [] Member_Role && event.id == 0 && team.id == 0);
 
-    assert(type_info(Team).notes.count == 2 && type_info(Team).notes[0] == "pg_table(public.teams)");
-    assert(type_info(User).members[0].notes[0] == "pg_primary_key");
+    assert(type_info(Team).notes.count == 2 && type_info(Team).notes[0] == "PgTable(\"public.teams\")");
+    assert(type_info(User).members[0].notes[0] == "PgPrimaryKey");
 
     print("ok\n");
 }

@@ -64,8 +64,8 @@ pg diff | grep -q 'nothing to propose' || fail "diff of a fresh schema"
 [ ! -f "$project/db/migrations/0003_schema_changes.sql" ] || fail "diff wrote a file with nothing to propose"
 cat >> "$project/db/schema.jai" <<'JAI'
 
-Note :: struct @pg_table(public.notes) {
-    id: s64; @pg_primary_key
+Note :: struct @PgTable("public.notes") {
+    id: s64; @PgPrimaryKey
     body: Pg.Nullable(string);
 }
 JAI

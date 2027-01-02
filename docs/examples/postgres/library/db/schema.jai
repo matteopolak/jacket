@@ -25,15 +25,15 @@ Format :: enum {
 }
 
 /// Table public.books.
-Book :: struct @pg_table(public.books) @pg_has_many(loans:Loan:book_id:id) {
+Book :: struct @PgTable("public.books") @PgHasMany("loans", "Loan", columns("book_id"), references("id")) {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default @pg_generated
+    id: s64; @PgPrimaryKey @PgDefault @PgGenerated
     /// text, not null
     title: string;
     /// text, not null
     author: string;
     /// format, not null
-    format: Format; @pg_default
+    format: Format; @PgDefault
     /// text, nullable
     subtitle: Pg.Nullable(string);
     /// jsonb, nullable
@@ -41,9 +41,9 @@ Book :: struct @pg_table(public.books) @pg_has_many(loans:Loan:book_id:id) {
 }
 
 /// Table public.loans.
-Loan :: struct @pg_table(public.loans) @pg_belongs_to(book:book_id:Book:id) @pg_belongs_to(member:member_id:Member:id) {
+Loan :: struct @PgTable("public.loans") @PgBelongsTo("book", "Book", columns("book_id"), references("id")) @PgBelongsTo("member", "Member", columns("member_id"), references("id")) {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default @pg_generated
+    id: s64; @PgPrimaryKey @PgDefault @PgGenerated
     /// bigint, not null
     book_id: s64;
     /// bigint, not null
@@ -55,11 +55,11 @@ Loan :: struct @pg_table(public.loans) @pg_belongs_to(book:book_id:Book:id) @pg_
 }
 
 /// Table public.members.
-Member :: struct @pg_table(public.members) @pg_has_many(loans:Loan:member_id:id) {
+Member :: struct @PgTable("public.members") @PgHasMany("loans", "Loan", columns("member_id"), references("id")) {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default @pg_generated
+    id: s64; @PgPrimaryKey @PgDefault @PgGenerated
     /// text, not null
     name: string;
     /// date, not null
-    joined: Pg.Sql_Date; @pg_default
+    joined: Pg.Sql_Date; @PgDefault
 }

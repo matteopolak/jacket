@@ -572,8 +572,14 @@ find_relation :: (catalog: Catalog, schema: string, table: string) -> s64 {
     return -1;
 }
 
-join_columns :: (columns: [] string) -> string {
-    return join(..columns, separator = ",",, temp);
+// The columns of a key as the values of a note's list.
+quoted_columns :: (columns: [] string) -> string {
+    quoted: [..] string;
+    quoted.allocator = temp;
+
+    for columns array_add(*quoted, jai_string(it,, temp));
+
+    return join(..quoted, separator = ", ",, temp);
 }
 
 // One struct: the relation notes (this table's foreign keys, and the foreign keys that point at
@@ -588,7 +594,7 @@ append_relation :: (builder: *String_Builder, catalog: Catalog, names: Names, in
         }
     }
 
-    print_to_builder(builder, "\n/// % %.%.\n% :: struct @pg_table(%.%)", ifx relation.view then "View" else "Table", relation.schema, relation.name, type_name, relation.schema, relation.name);
+    print_to_builder(builder, "\n/// % %.%.\n% :: struct @PgTable(\"%.%\")", ifx relation.view then "View" else "Table", relation.schema, relation.name, type_name, relation.schema, relation.name);
 
     taken: [..] string;
     taken.allocator = temp;
@@ -603,7 +609,7 @@ append_relation :: (builder: *String_Builder, catalog: Catalog, names: Names, in
 
         array_add(*taken, name);
 
-        print_to_builder(builder, " @pg_belongs_to(%:%:%:%)", name, join_columns(key.columns), names.relations[target], join_columns(key.target_columns));
+        print_to_builder(builder, " @PgBelongsTo(\"%\", \"%\", columns(%), references(%))", name, names.relations[target], quoted_columns(key.columns), quoted_columns(key.target_columns));
     }
 
     many: [..] string;
@@ -627,7 +633,7 @@ append_relation :: (builder: *String_Builder, catalog: Catalog, names: Names, in
 
         array_add(*many, name);
 
-        print_to_builder(builder, " @pg_has_many(%:%:%:%)", name, names.relations[source], join_columns(key.columns), join_columns(key.target_columns));
+        print_to_builder(builder, " @PgHasMany(\"%\", \"%\", columns(%), references(%))", name, names.relations[source], quoted_columns(key.columns), quoted_columns(key.target_columns));
     }
 
     append(builder, " {\n");
@@ -638,10 +644,10 @@ append_relation :: (builder: *String_Builder, catalog: Catalog, names: Names, in
 
         print_to_builder(builder, "    /// %, %\n    %: %;", column.sql_type, ifx column.nullable then "nullable" else "not null", column.name, field);
 
-        if column.primary_key append(builder, " @pg_primary_key");
-        if column.has_default append(builder, " @pg_default");
-        if column.generated append(builder, " @pg_generated");
-        if column.base == "json" append(builder, " @pg_json");
+        if column.primary_key append(builder, " @PgPrimaryKey");
+        if column.has_default append(builder, " @PgDefault");
+        if column.generated append(builder, " @PgGenerated");
+        if column.base == "json" append(builder, " @PgJson");
 
         append(builder, "\n");
     }

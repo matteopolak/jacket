@@ -32,7 +32,7 @@ diff_schema :: (config: Config, migrations_folder: string, schema_file: string) 
 
 // The structs and enums of `db/schema.jai`, which must have the shape `generate` writes: one
 // declaration per line of the form `Name :: struct @note(...) {`, then `name: Type; @note` per
-// field line, then a `}` in the first column. Structs without `@pg_table` are not tables and are
+// field line, then a `}` in the first column. Structs without `@PgTable` are not tables and are
 // skipped. Anything else in a table struct or an enum is a problem naming the line.
 //
 // - text: the contents of the schema file.
@@ -81,7 +81,7 @@ parse_schema_text :: (text: string) -> Schema_Description, problem: string {
             header = trim(slice(header, 0, header.count - 1));
         } else if ends_with(header, "}") {
             // A declaration on one line: fine unless it is a table.
-            if is_struct && contains(header, "@pg_table") return .{}, tprint("line %: put the fields of % on separate lines, as `generate` writes them", number, name);
+            if is_struct && Reflect.read_note(notes_of(header), Pg_Table,, temp).found return .{}, tprint("line %: put the fields of % on separate lines, as `generate` writes them", number, name);
             continue;
         } else {
             return .{}, tprint("line %: expected `{` at the end of the declaration of %", number, name);
@@ -107,8 +107,9 @@ parse_schema_text :: (text: string) -> Schema_Description, problem: string {
             continue;
         }
 
-        schema, table, ok := table_note(notes);
-        if !ok continue;
+        schema, table, found, note_problem := table_note(notes);
+        if note_problem return .{}, tprint("line %: %: %", number, name, note_problem);
+        if !found continue;
 
         declared, problem := parse_struct(name, schema, table, notes, body, start);
         if problem return .{}, problem;
@@ -263,47 +264,63 @@ diff_word :: (name: string) -> bool {
     return true;
 }
 
-// The `@notes` of a declaration header, without the `@`.
+// The `@notes` of a declaration header, without the `@`. A note's parentheses and the strings in
+// them stay whole.
 notes_of :: (text: string) -> [] string {
     notes: [..] string;
     notes.allocator = temp;
 
-    for token: split(text, " ") {
-        if begins_with(token, "@") && token.count > 1 array_add(*notes, advance(token, 1));
+    start := -1; // of the note being read
+    depth := 0;
+    quoted := false;
+    i := 0;
+
+    while i < text.count {
+        c := text[i];
+
+        if quoted {
+            if c == #char "\\" i += 1;
+            else if c == #char "\"" quoted = false;
+        } else if start < 0 {
+            if c == #char "@" start = i + 1;
+        } else if c == #char "(" {
+            depth += 1;
+        } else if c == #char ")" {
+            depth -= 1;
+        } else if c == #char "\"" {
+            quoted = true;
+        } else if c == #char " " && depth <= 0 {
+            array_add(*notes, slice(text, start, i - start));
+            start = -1;
+        }
+
+        i += 1;
     }
+
+    if start >= 0 && start < text.count array_add(*notes, slice(text, start, text.count - start));
 
     return notes;
 }
 
-// The text between the parentheses of `name(...)`, if `note` is that note.
-note_argument :: (note: string, name: string) -> string, bool {
-    if !begins_with(note, name) || note.count < name.count + 2 return "", false;
-    if note[name.count] != #char "(" || !ends_with(note, ")") return "", false;
+// The schema and name of the `@PgTable` note among `notes`; `found` is false when there is none.
+table_note :: (notes: [] string) -> schema: string, table: string, found: bool, problem: string {
+    reading := Reflect.read_note(notes, Pg_Table,, temp);
 
-    return slice(note, name.count + 1, note.count - name.count - 2), true;
-}
+    if !reading.found return "", "", false, "";
+    if reading.problems.count return "", "", true, tprint("`@PgTable`: %", reading.problems[0].message);
 
-// `@pg_table(schema.name)`, `@pg_table("name")` or `@pg_table(name)`.
-table_note :: (notes: [] string) -> schema: string, table: string, ok: bool {
-    for notes {
-        argument, found := note_argument(it, "pg_table");
-        if !found continue;
+    schema := "public";
+    table := reading.value.name;
+    dot := find_index_from_left(table, ".");
 
-        argument = trim(argument);
-
-        if begins_with(argument, "\"") && ends_with(argument, "\"") && argument.count >= 2 argument = slice(argument, 1, argument.count - 2);
-
-        dot := find_index_from_left(argument, ".");
-
-        if dot < 0 return "public", argument, diff_word(argument);
-
-        schema := slice(argument, 0, dot);
-        table := advance(argument, dot + 1);
-
-        return schema, table, diff_word(schema) && diff_word(table);
+    if dot >= 0 {
+        schema = slice(table, 0, dot);
+        table = advance(table, dot + 1);
     }
 
-    return "", "", false;
+    if !diff_word(schema) || !diff_word(table) return "", "", true, tprint("`@PgTable`: `%` is not a table name", reading.value.name);
+
+    return schema, table, true, "";
 }
 
 parse_enum :: (name: string, doc: string, body: [] string, first_line: s64) -> Schema_Enum, problem: string {
@@ -346,12 +363,13 @@ parse_struct :: (name: string, schema: string, table: string, notes: [] string, 
     declared.schema = schema;
     declared.table = table;
 
-    belongs: [..] string;
+    belongs: [..] Pg_Belongs_To;
     belongs.allocator = temp;
 
-    for notes {
-        argument, found := note_argument(it, "pg_belongs_to");
-        if found array_add(*belongs, argument);
+    for Reflect.read_notes(notes, Pg_Belongs_To,, temp) {
+        if it.problems.count return declared, tprint("line %: %: `@PgBelongsTo`: %", first_line, name, it.problems[0].message);
+
+        array_add(*belongs, it.value);
     }
 
     declared.belongs_to = belongs;
@@ -380,12 +398,15 @@ parse_struct :: (name: string, schema: string, table: string, notes: [] string, 
             return declared, tprint("line %: expected `name: Type;` in the struct %", number, name);
         }
 
-        for note: notes_of(advance(line, semicolon + 1)) {
-            if note == "pg_primary_key" field.primary_key = true;
-            else if note == "pg_default" field.has_default = true;
-            else if note == "pg_generated" field.generated = true;
-            else if note == "pg_json" field.json_text = true;
-        }
+        column_notes := notes_of(advance(line, semicolon + 1));
+        note_problem := column_note_problem(column_notes);
+
+        if note_problem return declared, tprint("line %: %.%: %", number, name, field.name, note_problem);
+
+        field.primary_key = has_note(column_notes, Pg_Primary_Key);
+        field.has_default = has_note(column_notes, Pg_Default);
+        field.generated = has_note(column_notes, Pg_Generated);
+        field.json_text = has_note(column_notes, Pg_Json);
 
         array_add(*fields, field);
     }
@@ -570,8 +591,8 @@ column_definition :: (p: *Proposal_Builder, owner: string, field: Schema_Field) 
         return "";
     }
 
-    if field.has_default line_todo(p, tprint("%.%: set the default (@pg_default says there is one)", owner, quote(field.name)));
-    if field.generated line_todo(p, tprint("%.%: make it a generated column (@pg_generated)", owner, quote(field.name)));
+    if field.has_default line_todo(p, tprint("%.%: set the default (@PgDefault says there is one)", owner, quote(field.name)));
+    if field.generated line_todo(p, tprint("%.%: make it a generated column (@PgGenerated)", owner, quote(field.name)));
 
     return tprint("% %%", quote(field.name), sql, ifx nullable then "" else " not null");
 }
@@ -597,18 +618,17 @@ propose_create :: (p: *Proposal_Builder, declared: Schema_Struct) {
     if keys.count array_add(*lines, tprint("primary key (%)", join(..keys, separator = ", ",, temp)));
 
     for declared.belongs_to {
-        parts := split(it, ":");
         target: *Schema_Struct;
 
-        if parts.count == 4 for candidate: p.description.structs if candidate.type_name == parts[2] target = *p.description.structs[it_index];
+        for candidate: p.description.structs if candidate.type_name == it.target target = *p.description.structs[it_index];
 
         if !target {
-            line_todo(p, tprint("%: add the foreign key for @pg_belongs_to(%) by hand", owner, it));
+            line_todo(p, tprint("%: add the foreign key `%` to % by hand", owner, it.name, it.target));
             continue;
         }
 
-        own := split(parts[1], ",");
-        theirs := split(parts[3], ",");
+        own := it.columns;
+        theirs := it.references;
 
         array_add(*lines, tprint("foreign key (%) references % (%)", quote_all(own), qualified(target.schema, target.table), quote_all(theirs)));
     }
@@ -748,14 +768,14 @@ Schema_Field :: struct {
     primary_key: bool;
     has_default: bool;
     generated: bool;
-    json_text: bool; // `@pg_json`: a `json` column rather than `jsonb`
+    json_text: bool; // `@PgJson`: a `json` column rather than `jsonb`
 }
 
-// A struct with an `@pg_table` note.
+// A struct with an `@PgTable` note.
 Schema_Struct :: struct {
     type_name: string;
     schema: string;
     table: string;
-    belongs_to: [] string; // the arguments of the `@pg_belongs_to` notes
+    belongs_to: [] Pg_Belongs_To;
     fields: [] Schema_Field;
 }

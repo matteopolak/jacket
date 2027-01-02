@@ -81,8 +81,8 @@ delete :: (db: $D, $T: Type, $where: Code, $call := #caller_code) -> s64, Pg_Err
 }
 
 // Inserts `value` and returns the row the table now holds (with its defaults and generated
-// columns). Fields with a database default (`@pg_default`) or a generated value
-// (`@pg_generated`) are left to the database.
+// columns). Fields with a database default (`@PgDefault`) or a generated value
+// (`@PgGenerated`) are left to the database.
 //
 // - db: a connection or pool.
 // - value: the row to insert.
@@ -153,8 +153,8 @@ for_expansion :: (q: *Orm_Each($D, $T, $where, $order_by, $desc, $limit, $offset
 }
 
 // Stores `values` with one binary COPY and returns how many rows the server stored. Much faster
-// than `insert_many` for many rows, but it reads nothing back: fields marked `@pg_default` or
-// `@pg_generated` are left to the database, as in `insert`, and their values are not returned.
+// than `insert_many` for many rows, but it reads nothing back: fields marked `@PgDefault` or
+// `@PgGenerated` are left to the database, as in `insert`, and their values are not returned.
 //
 // - db: a connection or pool.
 // - values: the rows to store.
@@ -166,7 +166,7 @@ copy_many :: (db: $D, values: [] $T) -> s64, Pg_Error {
 //
 // - db: a connection or pool.
 // - parents: the rows to load for.
-// - relation: the name of the `@pg_has_many` relation.
+// - relation: the name of the `@PgHasMany` relation.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_Many(#insert,scope(call) #run orm_relation_target(T, relation, .HAS_MANY, call)), Pg_Error #expand {
     #insert #run orm_load_code(T, relation, .HAS_MANY, "", orm_project_argument(call));
@@ -176,7 +176,7 @@ load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) 
 //
 // - db: a connection or pool.
 // - parents: the rows to load for.
-// - relation: the name of the `@pg_belongs_to` relation.
+// - relation: the name of the `@PgBelongsTo` relation.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_One(#insert,scope(call) #run orm_relation_target(T, relation, .BELONGS_TO, call)), Pg_Error #expand {
     #insert #run orm_load_code(T, relation, .BELONGS_TO, "", orm_project_argument(call));
@@ -313,18 +313,22 @@ orm_table :: (T: Type) -> string, problem: string {
 
     if info.type != .STRUCT return "", tprint("% is not a struct", T);
 
-    for info.notes {
-        name, found := note_arguments(it, "pg_table");
-        if !found continue;
+    table := Reflect.read_note(info.notes, Pg_Table,, temp);
 
-        dot := find_index_from_left(name, #char ".");
+    if !table.found return "", tprint("% has no @PgTable note: the ORM works on the structs of db/schema.jai", T);
+    if table.problems.count return "", tprint("%: `@PgTable`: %", T, table.problems[0].message);
 
-        if dot < 0 return quote_identifier(name), "";
-
-        return tprint("%.%", quote_identifier(slice(name, 0, dot)), quote_identifier(advance(name, dot + 1))), "";
+    for orm_columns(T) {
+        problem := column_note_problem(it.notes);
+        if problem return "", tprint("%.%: %", T, it.name, problem);
     }
 
-    return "", tprint("% has no @pg_table note: the ORM works on the structs of db/schema.jai", T);
+    name := table.value.name;
+    dot := find_index_from_left(name, #char ".");
+
+    if dot < 0 return quote_identifier(name), "";
+
+    return tprint("%.%", quote_identifier(slice(name, 0, dot)), quote_identifier(advance(name, dot + 1))), "";
 }
 
 orm_columns :: (T: Type) -> [] *Type_Info_Struct_Member {
@@ -339,18 +343,6 @@ orm_columns :: (T: Type) -> [] *Type_Info_Struct_Member {
     }
 
     return columns;
-}
-
-// What is inside the parentheses of a note `name(...)`.
-note_arguments :: (note: string, name: string) -> string, found: bool {
-    if note.count < name.count + 2 || !begins_with(note, name) || note[name.count] != #char "(" || !ends_with(note, ")") return "", false;
-
-    return slice(note, name.count + 1, note.count - name.count - 2), true;
-}
-
-has_note :: (member: *Type_Info_Struct_Member, note: string) -> bool {
-    for member.notes if it == note return true;
-    return false;
 }
 
 // A Jai string literal holding `text`.
@@ -943,7 +935,7 @@ orm_column_path :: (sql: *Orm_Sql, node: *Code_Node, path: [] string, as_documen
     orm_json_path(sql, node, member, path, as_document);
 }
 
-// `it.team.name`, through the to-one relation `team` (`@pg_belongs_to`): a subquery on the
+// `it.team.name`, through the to-one relation `team` (`@PgBelongsTo`): a subquery on the
 // related table, `(select "name" from "public"."teams" as orm_r0 where orm_r0."id" = <outer>."team_id")`,
 // which is null when there is no related row.
 orm_related_column :: (sql: *Orm_Sql, node: *Code_Node, path: [] string, as_document: bool) {
@@ -1033,44 +1025,33 @@ Orm_Relation :: struct {
     target_columns: [] string;
 }
 
-// `@pg_belongs_to(name:cols:Target:target cols)` or `@pg_has_many(name:Source:source cols:own cols)`
-// named `name` on `T`; `kind` is NONE when there is none.
+// The `@PgBelongsTo` or `@PgHasMany` note named `name` on `T`; `kind` is NONE when there is none.
 orm_relation :: (T: Type, name: string) -> Orm_Relation, problem: string {
     info := cast(*Type_Info_Struct) type_info(T);
     relation: Orm_Relation;
 
-    for info.notes {
-        kind := Orm_Relation_Kind.NONE;
-        arguments, found := note_arguments(it, "pg_belongs_to");
+    for Reflect.read_notes(info.notes, Pg_Belongs_To,, temp) {
+        if it.problems.count return relation, tprint("%: `@PgBelongsTo`: %", T, it.problems[0].message);
+        if it.value.name != name continue;
 
-        if found {
-            kind = .BELONGS_TO;
-        } else {
-            arguments, found = note_arguments(it, "pg_has_many");
-            if found kind = .HAS_MANY;
-        }
+        relation.kind = .BELONGS_TO;
+        relation.target = it.value.target;
+        relation.own_columns = it.value.columns;
+        relation.target_columns = it.value.references;
+    }
 
-        if kind == .NONE continue;
+    for Reflect.read_notes(info.notes, Pg_Has_Many,, temp) {
+        if it.problems.count return relation, tprint("%: `@PgHasMany`: %", T, it.problems[0].message);
+        if it.value.name != name || relation.kind != .NONE continue;
 
-        parts := split(arguments, ":",, temp);
-        if parts.count != 4 return relation, tprint("malformed relation note @%", it);
-        if parts[0] != name continue;
+        relation.kind = .HAS_MANY;
+        relation.target = it.value.target;
+        relation.own_columns = it.value.references;
+        relation.target_columns = it.value.columns;
+    }
 
-        relation.kind = kind;
-
-        if kind == .BELONGS_TO {
-            relation.own_columns = split(parts[1], ",",, temp);
-            relation.target = parts[2];
-            relation.target_columns = split(parts[3], ",",, temp);
-        } else {
-            relation.target = parts[1];
-            relation.target_columns = split(parts[2], ",",, temp);
-            relation.own_columns = split(parts[3], ",",, temp);
-        }
-
-        if relation.own_columns.count != relation.target_columns.count return relation, tprint("malformed relation note @%", it);
-
-        return relation, "";
+    if relation.own_columns.count != relation.target_columns.count {
+        return relation, tprint("%: the relation `%` needs as many `columns` as `references`", T, name);
     }
 
     return relation, "";
@@ -2358,7 +2339,7 @@ orm_read_columns :: (T: Type, body: Code) -> string {
         found: *Column_Read;
         for *reads if it.name == column.name found = it;
 
-        if !whole && !found && !has_note(column, "pg_primary_key") continue;
+        if !whole && !found && !has_note(column.notes, Pg_Primary_Key) continue;
 
         if count append(*builder, ",");
 
@@ -2486,7 +2467,7 @@ orm_copy_code :: (T: Type) -> string {
     count := 0;
 
     for orm_columns(T) {
-        if has_note(it, "pg_default") || has_note(it, "pg_generated") continue;
+        if has_note(it.notes, Pg_Default) || has_note(it.notes, Pg_Generated) continue;
 
         if count {
             append(*names, ", ");
@@ -2499,7 +2480,7 @@ orm_copy_code :: (T: Type) -> string {
     }
 
     if !count {
-        compiler_report(tprint("% has no field to copy: every one is @pg_default or @pg_generated", T));
+        compiler_report(tprint("% has no field to copy: every one is @PgDefault or @PgGenerated", T));
         return "";
     }
 
@@ -2533,7 +2514,7 @@ orm_insert_code :: (T: Type, call: Code) -> string {
 
         append(*all, quote_identifier(it.name));
 
-        if has_note(it, "pg_default") || has_note(it, "pg_generated") continue;
+        if has_note(it.notes, Pg_Default) || has_note(it.notes, Pg_Generated) continue;
 
         if inserted {
             append(*names, ", ");
@@ -2571,7 +2552,7 @@ orm_insert_code :: (T: Type, call: Code) -> string {
 // Defaults for `select`: no filter, no order.
 EVERY_ROW :: #code true;
 
-// The rows `parents` have through the has-many relation `relation` (a `@pg_has_many` note of
+// The rows `parents` have through the has-many relation `relation` (a `@PgHasMany` note of
 // `T`), in one query: `items[i]` belongs to `parents[i]`. Free it with `free`; the items
 // read from its result.
 //
@@ -2589,7 +2570,7 @@ Loaded_Many :: struct(Item: Type) {
 }
 
 // The row each of `parents` points to through the to-one relation `relation` (a
-// `@pg_belongs_to` note of `T`), in one query: `items[i]` is null when `parents[i]` points nowhere.
+// `@PgBelongsTo` note of `T`), in one query: `items[i]` is null when `parents[i]` points nowhere.
 Loaded_One :: struct(Item: Type) {
     items: [] Nullable(Item);
     rows: [] Item;
@@ -2614,7 +2595,7 @@ Orm_Strategy :: enum u8 {
 //
 // - db: a connection or pool.
 // - parents: the rows to load for.
-// - relation: the name of the `@pg_has_many` relation.
+// - relation: the name of the `@PgHasMany` relation.
 // - Target: the related struct.
 // - project_file: the file the loop is in.
 orm_load_many_as :: (db: $D, parents: [] $T, $relation: string, $Target: Type, $project_file: string) -> Loaded_Many(Target), Pg_Error {

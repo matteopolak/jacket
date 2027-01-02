@@ -139,7 +139,7 @@ test_problems :: () {
     source, problem = Pg.schema_source(c, "h");
 
     assert(problem == "", "%", problem);
-    assert(contains(source, "User :: struct @pg_table(public.user)") && contains(source, "Users :: struct @pg_table(public.users)"), "%", source);
+    assert(contains(source, "User :: struct @PgTable(\"public.user\")") && contains(source, "Users :: struct @PgTable(\"public.users\")"), "%", source);
 
     // A table that is not a Jai name at all.
     odd := Pg.Catalog_Relation.{ schema = "public", name = "my-table" };
@@ -232,16 +232,16 @@ Plan :: enum {
 }
 
 /// Table public.teams.
-Team :: struct @pg_table(public.teams) {
+Team :: struct @PgTable("public.teams") {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default
+    id: s64; @PgPrimaryKey @PgDefault
     /// text, not null
     name: string;
 }
 
 /// Table public.users.
-User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) {
-    id: s64; @pg_primary_key @pg_default
+User :: struct @PgTable("public.users") @PgBelongsTo("team", "Team", columns("team_id"), references("id")) {
+    id: s64; @PgPrimaryKey @PgDefault
     team_id: s32;
     mood: Pg.Nullable(Mood);
     past_moods: [] Mood;
@@ -249,12 +249,12 @@ User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) {
     born: Pg.Sql_Date;
     nickname: Pg.Nullable(string);
     age: s32;
-    created_at: Pg.Timestamp; @pg_default
+    created_at: Pg.Timestamp; @PgDefault
 }
 
 /// Table public.posts.
-Post :: struct @pg_table(public.posts) @pg_belongs_to(author:author_id:User:id) {
-    id: s64; @pg_primary_key @pg_default
+Post :: struct @PgTable("public.posts") @PgBelongsTo("author", "User", columns("author_id"), references("id")) {
+    id: s64; @PgPrimaryKey @PgDefault
     author_id: s64;
     title: string;
     plan: Plan;
@@ -264,8 +264,8 @@ Post :: struct @pg_table(public.posts) @pg_belongs_to(author:author_id:User:id) 
     strange: Settings;
 }
 
-Reports :: struct @pg_table(reporting.reports) {
-    id: s64; @pg_primary_key
+Reports :: struct @PgTable("reporting.reports") {
+    id: s64; @PgPrimaryKey
 }
 
 // Not a table: skipped.
@@ -301,13 +301,13 @@ test_diff :: () {
     assert(why == "" && proposal.sql == "" && proposal.changes == 0 && proposal.todos == 0, "%", proposal.sql);
 
     // Shapes it does not read are problems naming the line.
-    _, problem = Pg.parse_schema_text("A :: struct @pg_table(a.b) {\n    x: s64 = 3;\n}\n");
+    _, problem = Pg.parse_schema_text("A :: struct @PgTable(\"a.b\") {\n    x: s64 = 3;\n}\n");
     assert(contains(problem, "line 2") && contains(problem, "default"), "%", problem);
 
-    _, problem = Pg.parse_schema_text("A :: struct @pg_table(a.b) { x: s64; }\n");
+    _, problem = Pg.parse_schema_text("A :: struct @PgTable(\"a.b\") { x: s64; }\n");
     assert(contains(problem, "separate lines"), "%", problem);
 
-    _, problem = Pg.parse_schema_text("A :: struct @pg_table(a.b) {\n    x: s64;\n");
+    _, problem = Pg.parse_schema_text("A :: struct @PgTable(\"a.b\") {\n    x: s64;\n");
     assert(contains(problem, "closing"), "%", problem);
 
     _, problem = Pg.parse_schema_text("E :: enum {\n    a = 1;\n}\n");
@@ -373,7 +373,7 @@ test_diff_server :: (config: Pg.Config, generated: string) {
     assert(problem == "" && proposal.sql == "", "%: %", problem, proposal.sql);
 
     edited := replace(generated, "    __if;\n}", "    __if;\n    viewer;\n}");
-    edited = tprint("%\nLabel :: enum {\n    red;\n}\n\nNote :: struct @pg_table(public.notes) {\n    id: s64; @pg_primary_key\n    body: string;\n    label: Label;\n}\n", edited);
+    edited = tprint("%\nLabel :: enum {\n    red;\n}\n\nNote :: struct @PgTable(\"public.notes\") {\n    id: s64; @PgPrimaryKey\n    body: string;\n    label: Label;\n}\n", edited);
 
     assert(edited != generated && write_entire_file(file, edited));
 

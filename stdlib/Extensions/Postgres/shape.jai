@@ -542,7 +542,7 @@ row_table_struct :: (prepared: *Prepared) -> string {
 
     if !ok return "";
 
-    marker := tprint(" :: struct @pg_table(%)", table);
+    marker := tprint(" :: struct @PgTable(\"%\")", table);
 
     for line: split(text, "\n",, temp) {
         at := find_index_from_left(line, marker);

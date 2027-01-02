@@ -7,7 +7,7 @@ Settings :: struct {
     theme: string;
 }
 
-Account :: struct @pg_table(public.accounts) {
+Account :: struct @PgTable("public.accounts") {
     id: s64;
     email: string;
     ratio: float64;
@@ -19,6 +19,7 @@ main :: () {
     test_number_literals();
     test_order_by_pruned();
     test_json_keys();
+    test_note_problems();
     test_fragments();
     test_parameter_types();
     test_load_sql();
@@ -30,9 +31,37 @@ Profile :: struct @Json(rename_all="camelCase") {
     font_size: int;
 }
 
-Member :: struct @pg_table(public.members) {
+Member :: struct @PgTable("public.members") {
     id: s64;
     profile: Sql_Json(Profile);
+}
+
+Old_Table :: struct @pg_table(public.old) {
+    id: s64;
+}
+
+Old_Column :: struct @PgTable("public.old") {
+    id: s64; @pg_default(x)
+}
+
+// A note written wrongly is reported, never read as no note.
+test_note_problems :: () {
+    TABLE :: #run () -> string {
+        _, problem := orm_table(Old_Table);
+        return problem;
+    } ();
+
+    COLUMN :: #run () -> string {
+        _, problem := orm_table(Old_Column);
+        return problem;
+    } ();
+
+    assert(contains(TABLE, "write `\"public.old\"`"), "%", TABLE);
+    assert(contains(COLUMN, "Old_Column.id: `@PgDefault`"), "%", COLUMN);
+
+    _, schema_problem := parse_schema_text("A :: struct @pg_table(a.b) {\n    x: s64;\n}\n");
+
+    assert(contains(schema_problem, "line 1: A: `@PgTable`"), "%", schema_problem);
 }
 
 // A path into a json column names the keys `Json` writes, not the fields.

@@ -36,7 +36,7 @@ Copy_Shapes :: struct {
     spans: [] Pg.Sql_Interval;
     empty: [] s64;
     doc: Pg.Sql_Json(Theme);
-    plain: Pg.Json_Raw; @pg_json
+    plain: Pg.Json_Raw; @PgJson
     note: Pg.Nullable(Pg.Json_Raw);
     after: Pg.Nullable([] s32);
 }

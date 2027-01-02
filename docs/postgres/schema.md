@@ -28,15 +28,15 @@ It comes out as:
 
 ```jai program=../examples/postgres/library/db/schema.jai
 /// Table public.books.
-Book :: struct @pg_table(public.books) @pg_has_many(loans:Loan:book_id:id) {
+Book :: struct @PgTable("public.books") @PgHasMany("loans", "Loan", columns("book_id"), references("id")) {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default @pg_generated
+    id: s64; @PgPrimaryKey @PgDefault @PgGenerated
     /// text, not null
     title: string;
     /// text, not null
     author: string;
     /// format, not null
-    format: Format; @pg_default
+    format: Format; @PgDefault
     /// text, nullable
     subtitle: Pg.Nullable(string);
     /// jsonb, nullable
@@ -44,7 +44,7 @@ Book :: struct @pg_table(public.books) @pg_has_many(loans:Loan:book_id:id) {
 }
 ```
 
-The notes carry what the types can't, and the ORM reads them. `@pg_table` names the table. A foreign key puts `@pg_belongs_to(name:columns:Target:target columns)` on the table that has it and `@pg_has_many(name:Source:source columns:own columns)` on the table it points to. The first relation is named after the key column without its `_id`, the second after the referring table. On a column, `@pg_primary_key` marks the key, `@pg_default` means an insert may leave it out, `@pg_generated` means an insert may not set it, and `@pg_json` marks a `json` column as opposed to `jsonb`.
+The notes carry what the types can't, and the ORM reads them. `@PgTable` names the table. A foreign key puts `@PgBelongsTo("name", "Target", columns("author_id"), references("id"))` on the table that has it and `@PgHasMany("name", "Source", columns("author_id"), references("id"))` on the table it points to. In both, `columns` are on the referring table and `references` on the one referred to. The first relation is named after the key column without its `_id`, the second after the referring table. On a column, `@PgPrimaryKey` marks the key, `@PgDefault` means an insert may leave it out, `@PgGenerated` means an insert may not set it, and `@PgJson` marks a `json` column as opposed to `jsonb`.
 
 A struct is named after its table in `Pascal_Case` and the singular, so `blog_posts` becomes `Blog_Post`, and a table outside `public` has its schema in front, as in `Audit_Event` for `audit.events`. If two tables would get the same name, the later one keeps its plural or gets `_Table` or `_View` on the end. Views, materialized views, partitioned tables and foreign tables get structs too, with every column of a view `Nullable`, since Postgres doesn't say which of them can be null. A column whose name is a word Jai reserves, such as `using` or `context`, can't be a field, and `generate` says which one to rename in a migration.
 
@@ -76,8 +76,8 @@ Json_Columns :: Pg.Json_Column.[
 If you would rather design a change as structs, edit `db/schema.jai` and run `diff`, which compares your structs with what the migrations build and writes the next migration from the difference. Here `Book` was given an `isbn: Pg.Nullable(string)` field, `Member` an `email: string`, and the file a new struct:
 
 ```jai fragment
-Shelf :: struct @pg_table(public.shelves) {
-    id: s64; @pg_primary_key
+Shelf :: struct @PgTable("public.shelves") {
+    id: s64; @PgPrimaryKey
     label: string;
 }
 ```
@@ -106,7 +106,7 @@ alter table "public"."members" add column "email" text not null;
 
 Nothing is applied. You read the file, deal with its `TODO`s, run [`migrate`](migrations.md) and then `generate`, which replaces your edits with the file as the database now has it. Without `--name` the migration is called `schema_changes`, and when nothing differs no file is written.
 
-`diff` proposes new tables, columns, enums, enum values and schemas, and drops `not null` from a field that became `Nullable`. What it can't decide, or what could lose data, is left as a comment: a removed field or table (with the `drop` commented out), what may be a rename, a changed type, adding `not null`, a removed enum label, and `@pg_default` or `@pg_generated` on a new column, whose expression only you know. It doesn't compare primary keys, or relation notes on tables that already exist.
+`diff` proposes new tables, columns, enums, enum values and schemas, and drops `not null` from a field that became `Nullable`. What it can't decide, or what could lose data, is left as a comment: a removed field or table (with the `drop` commented out), what may be a rename, a changed type, adding `not null`, a removed enum label, and `@PgDefault` or `@PgGenerated` on a new column, whose expression only you know. It doesn't compare primary keys, or relation notes on tables that already exist.
 
 It reads the schema file as text, so it works while the file doesn't compile. That also means it expects the layout `generate` writes, with one field to a line and no default values, and it names the line that departs from it.
 

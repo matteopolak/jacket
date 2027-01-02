@@ -19,72 +19,72 @@ Settings :: struct @Json(rename_all="camelCase") {
     beta: Json_Field(bool);
 }
 
-User :: struct @pg_table(public.users) @pg_has_many(posts:Post:author_id:id) {
-    id: s64; @pg_primary_key @pg_default
+User :: struct @PgTable("public.users") @PgHasMany("posts", "Post", columns("author_id"), references("id")) {
+    id: s64; @PgPrimaryKey @PgDefault
     email: string;
     display_name: Pg.Nullable(string);
-    created_at: Pg.Timestamp; @pg_default
+    created_at: Pg.Timestamp; @PgDefault
     settings: Pg.Nullable(Pg.Sql_Json(Settings));
-    mood: Mood; @pg_default
-    score: s32; @pg_default
-    tags: [] string; @pg_default
+    mood: Mood; @PgDefault
+    score: s32; @PgDefault
+    tags: [] string; @PgDefault
 }
 
-Post :: struct @pg_table(public.posts) @pg_belongs_to(author:author_id:User:id) {
-    id: s64; @pg_primary_key @pg_default
+Post :: struct @PgTable("public.posts") @PgBelongsTo("author", "User", columns("author_id"), references("id")) {
+    id: s64; @PgPrimaryKey @PgDefault
     author_id: s64;
     title: string;
     body: Pg.Nullable(string);
-    created_at: Pg.Timestamp; @pg_default
+    created_at: Pg.Timestamp; @PgDefault
 }
 
-Team :: struct @pg_table(public.teams) @pg_has_many(members:Member:org,team_code:org,code) {
-    org: string; @pg_primary_key
-    code: s32; @pg_primary_key
+Team :: struct @PgTable("public.teams") @PgHasMany("members", "Member", columns("org", "team_code"), references("org", "code")) {
+    org: string; @PgPrimaryKey
+    code: s32; @PgPrimaryKey
     name: string;
 }
 
-Member :: struct @pg_table(public.members) @pg_belongs_to(team:org,team_code:Team:org,code) {
-    id: s64; @pg_primary_key @pg_default
+Member :: struct @PgTable("public.members") @PgBelongsTo("team", "Team", columns("org", "team_code"), references("org", "code")) {
+    id: s64; @PgPrimaryKey @PgDefault
     org: string;
     team_code: Pg.Nullable(s32);
     name: string;
 }
 
 /// Table public.channels.
-Channel :: struct @pg_table(public.channels) @pg_has_many(messages:Message:channel:name) {
+Channel :: struct @PgTable("public.channels") @PgHasMany("messages", "Message", columns("channel"), references("name")) {
     /// citext, not null
-    name: string; @pg_primary_key
+    name: string; @PgPrimaryKey
     /// citext, not null
-    topic: string; @pg_default
+    topic: string; @PgDefault
 }
 
 /// Table public.messages.
-Message :: struct @pg_table(public.messages) @pg_belongs_to(source:channel:Channel:name) {
+Message :: struct @PgTable("public.messages") @PgBelongsTo("source", "Channel", columns("channel"), references("name")) {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default
+    id: s64; @PgPrimaryKey @PgDefault
     /// citext, not null
     channel: string;
     /// citext[], not null
-    labels: [] string; @pg_default
+    labels: [] string; @PgDefault
     /// inet, nullable
     host: Pg.Nullable(string);
 }
 
 /// Table public.badges.
-Badge :: struct @pg_table(public.badges) @pg_has_many(awards:Award:channel,level:channel,level) {
+Badge :: struct @PgTable("public.badges") @PgHasMany("awards", "Award", columns("channel", "level"), references("channel", "level")) {
     /// citext, not null
-    channel: string; @pg_primary_key
+    channel: string; @PgPrimaryKey
     /// integer, not null
-    level: s32; @pg_primary_key
+    level: s32; @PgPrimaryKey
     /// text, not null
     title: string;
 }
 
 /// Table public.awards.
-Award :: struct @pg_table(public.awards) @pg_belongs_to(badge:channel,level:Badge:channel,level) {
+Award :: struct @PgTable("public.awards") @PgBelongsTo("badge", "Badge", columns("channel", "level"), references("channel", "level")) {
     /// bigint, not null
-    id: s64; @pg_primary_key @pg_default
+    id: s64; @PgPrimaryKey @PgDefault
     /// citext, not null
     channel: string;
     /// integer, not null
