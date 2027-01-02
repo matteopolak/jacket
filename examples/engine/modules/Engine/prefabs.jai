@@ -68,7 +68,7 @@ Prefab_Instance :: struct {
     source_id: s32; // the entity's id inside the prefab
     root: Entity;
     overrides: string; // what this entity changes, as JSON (see `record_overrides`); "" for nothing
-    applied: u32; @hidden // the prefab version the instance was last in sync with
+    applied: u32; @Hidden // the prefab version the instance was last in sync with
 }
 
 // The prefab asset with this name (its path), or an empty handle.

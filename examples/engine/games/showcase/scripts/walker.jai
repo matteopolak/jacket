@@ -1,7 +1,7 @@
 // Walks a character controller with WASD or the arrow keys. The controller is a capsule the
 // physics world moves for you: it slides along walls, steps up kerbs and pushes crates.
 Walker :: struct @Script {
-    speed: float = 4; @range(0,20)
+    speed: float = 4; @Range(0,20)
 }
 
 update :: (walker: *Walker, entity: Entity, game: *Game, dt: float) {

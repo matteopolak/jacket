@@ -1,8 +1,8 @@
 // Puts the camera over a named entity, easing toward it so quick jumps do not jerk the view.
 Follow_2D :: struct @Script {
     target: string = "Hero";
-    sharpness: float = 4; @range(0.1,30)
-    lift: float = 1.5; @range(-5,5) // looks a little above the target
+    sharpness: float = 4; @Range(0.1,30)
+    lift: float = 1.5; @Range(-5,5) // looks a little above the target
 }
 
 update :: (follow: *Follow_2D, entity: Entity, game: *Game, dt: float) {

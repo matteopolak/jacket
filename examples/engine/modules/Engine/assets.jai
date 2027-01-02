@@ -385,13 +385,13 @@ Alpha_Mode :: enum u8 {
 // emission, each with an optional texture.
 Material :: struct {
     base_color: Color = .{ 0.8, 0.8, 0.8, 1 };
-    metallic: float = 0; @range(0,1)
-    roughness: float = 0.5; @range(0.02,1)
+    metallic: float = 0; @Range(0,1)
+    roughness: float = 0.5; @Range(0.02,1)
     emissive: Color = .{ 0, 0, 0, 1 };
-    emissive_strength: float = 1; @range(0,50)
-    normal_scale: float = 1; @range(0,2)
-    occlusion_strength: float = 1; @range(0,1)
-    alpha_cutoff: float = 0.5; @range(0,1)
+    emissive_strength: float = 1; @Range(0,50)
+    normal_scale: float = 1; @Range(0,2)
+    occlusion_strength: float = 1; @Range(0,1)
+    alpha_cutoff: float = 0.5; @Range(0,1)
     alpha_mode: Alpha_Mode;
     double_sided: bool;
     unlit: bool;

@@ -70,10 +70,10 @@ Particle_Sort :: enum u8 {
 // A one-off emission: `count` particles at `time` seconds, `cycles` times (0: forever), `interval`
 // seconds apart.
 Particle_Burst :: struct {
-    time: float; @range(0,60)
-    count: s32; @range(0,10000) // 0: this slot is unused
-    cycles: s32 = 1; @range(0,100)
-    interval: float = 0.5; @range(0.001,60)
+    time: float; @Range(0,60)
+    count: s32; @Range(0,10000) // 0: this slot is unused
+    cycles: s32 = 1; @Range(0,100)
+    interval: float = 0.5; @Range(0.001,60)
 }
 
 // The most keys a curve or gradient has.
@@ -82,14 +82,14 @@ PARTICLE_KEYS :: 5;
 // A value over a particle's life (time 0 to 1) in up to five keys, linear in between. With no
 // keys it is not used.
 Particle_Curve :: struct {
-    count: s32; @range(0,5)
+    count: s32; @Range(0,5)
     times: [PARTICLE_KEYS] float;
     values: [PARTICLE_KEYS] float;
 }
 
 // A colour over a particle's life (time 0 to 1) in up to five keys, linear in between.
 Particle_Gradient :: struct {
-    count: s32 = 2; @range(0,5)
+    count: s32 = 2; @Range(0,5)
     times: [PARTICLE_KEYS] float = .[0, 1, 0, 0, 0];
     colors: [PARTICLE_KEYS] Color = .[.{ 1, 1, 1, 1 }, .{ 1, 1, 1, 0 }, .{}, .{}, .{}];
 }
@@ -104,47 +104,47 @@ Particle_Emitter :: struct {
     playing: bool = true; // false: stop emitting (living particles finish)
     looping: bool = true;
     prewarm: bool; // a looping emitter starts as if it had already run one `duration`
-    duration: float = 5; @range(0.1,60) // seconds per cycle
-    max_particles: s32 = 1000; @range(1,100000)
+    duration: float = 5; @Range(0.1,60) // seconds per cycle
+    max_particles: s32 = 1000; @Range(1,100000)
     seed: u32 = 1; // the same seed gives the same particles
 
     // Emission.
-    rate: float = 30; @range(0,5000) // particles per second
+    rate: float = 30; @Range(0,5000) // particles per second
     bursts: [4] Particle_Burst;
 
     // Shape.
     shape: Particle_Shape = .CONE;
-    shape_radius: float = 0.3; @range(0,20)
-    shape_angle: float = 20; @range(0,90) // cone: degrees from up at the rim
-    shape_size: Vec3 = .{ 1, 1, 1 }; @range(0,50) // box: full size
+    shape_radius: float = 0.3; @Range(0,20)
+    shape_angle: float = 20; @Range(0,90) // cone: degrees from up at the rim
+    shape_size: Vec3 = .{ 1, 1, 1 }; @Range(0,50) // box: full size
     shape_surface_only: bool; // emit from the surface, not the inside
-    direction_randomness: float; @range(0,1) // 1: every direction is random
+    direction_randomness: float; @Range(0,1) // 1: every direction is random
 
     // Start values: each is picked between its min and max.
-    lifetime_min: float = 1; @range(0.01,60)
-    lifetime_max: float = 1.5; @range(0.01,60)
-    speed_min: float = 1; @range(0,100)
-    speed_max: float = 2; @range(0,100)
-    size_min: float = 0.2; @range(0.001,20)
-    size_max: float = 0.3; @range(0.001,20)
-    rotation_min: float; @range(-360,360) // degrees
-    rotation_max: float; @range(-360,360)
-    spin_min: float; @range(-720,720) // degrees per second
-    spin_max: float; @range(-720,720)
+    lifetime_min: float = 1; @Range(0.01,60)
+    lifetime_max: float = 1.5; @Range(0.01,60)
+    speed_min: float = 1; @Range(0,100)
+    speed_max: float = 2; @Range(0,100)
+    size_min: float = 0.2; @Range(0.001,20)
+    size_max: float = 0.3; @Range(0.001,20)
+    rotation_min: float; @Range(-360,360) // degrees
+    rotation_max: float; @Range(-360,360)
+    spin_min: float; @Range(-720,720) // degrees per second
+    spin_max: float; @Range(-720,720)
     color_a: Color = .{ 1, 1, 1, 1 }; // each particle blends between the two
     color_b: Color = .{ 1, 1, 1, 1 };
-    intensity: float = 1; @range(0,50) // multiplies colour (above 1 glows)
+    intensity: float = 1; @Range(0,50) // multiplies colour (above 1 glows)
 
     // Motion.
     space: Particle_Space;
-    gravity_scale: float; @range(-5,5) // times 9.81 m/s² downwards
-    drag: float; @range(0,10)
-    noise_strength: float; @range(0,50) // turbulence: acceleration from value noise
-    noise_frequency: float = 0.5; @range(0.01,10)
-    noise_speed: float; @range(0,10) // how fast the noise field drifts
-    velocity_over_lifetime: Vec3; @range(-50,50) // a drift added to every particle
+    gravity_scale: float; @Range(-5,5) // times 9.81 m/s² downwards
+    drag: float; @Range(0,10)
+    noise_strength: float; @Range(0,50) // turbulence: acceleration from value noise
+    noise_frequency: float = 0.5; @Range(0.01,10)
+    noise_speed: float; @Range(0,10) // how fast the noise field drifts
+    velocity_over_lifetime: Vec3; @Range(-50,50) // a drift added to every particle
     speed_over_lifetime: Particle_Curve; // multiplies velocity
-    rotation_speed_scale: float = 1; @range(0,10)
+    rotation_speed_scale: float = 1; @Range(0,10)
 
     // Over a particle's life.
     size_over_lifetime: Particle_Curve; // multiplies size
@@ -152,24 +152,24 @@ Particle_Emitter :: struct {
 
     // Collision with the horizontal plane `collision_plane_y` (world space; needs `.WORLD` space).
     collide: bool;
-    collision_plane_y: float; @range(-1000,1000)
-    bounce: float = 0.4; @range(0,1)
-    dampen: float = 0.1; @range(0,1) // slide lost on each hit
-    lifetime_loss: float; @range(0,1) // share of its life a particle loses on each hit
+    collision_plane_y: float; @Range(-1000,1000)
+    bounce: float = 0.4; @Range(0,1)
+    dampen: float = 0.1; @Range(0,1) // slide lost on each hit
+    lifetime_loss: float; @Range(0,1) // share of its life a particle loses on each hit
 
     // When a particle dies, `sub_emitter` (another emitter) emits `sub_count` particles there.
     sub_emitter: Entity;
-    sub_count: s32 = 3; @range(0,100)
+    sub_count: s32 = 3; @Range(0,100)
 
     // Drawing.
     blend: Particle_Blend = .ADDITIVE;
     look: Particle_Look;
     render_mode: Particle_Render_Mode;
-    stretch: float = 0.06; @range(0,2) // streak length per m/s of speed
+    stretch: float = 0.06; @Range(0,2) // streak length per m/s of speed
     sorting: Particle_Sort;
-    soft_distance: float; @range(0,5) // fade out near surfaces (0: off)
+    soft_distance: float; @Range(0,5) // fade out near surfaces (0: off)
 
-    pool: s32 = -1; @hidden // the particle pool, set by the engine
+    pool: s32 = -1; @Hidden // the particle pool, set by the engine
 }
 
 // A ready-made look.

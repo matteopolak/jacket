@@ -2,9 +2,9 @@
 // name. This one pulses the light on its entity and swings its colour, looping forever. The same
 // tracks can be made in the editor's timeline.
 Light_Show :: struct @Script {
-    period: float = 4; @range(0.5,30) // seconds per loop
-    low: float = 0.5; @range(0,50)
-    high: float = 8; @range(0,50)
+    period: float = 4; @Range(0.5,30) // seconds per loop
+    low: float = 0.5; @Range(0,50)
+    high: float = 8; @Range(0,50)
 }
 
 start :: (show: *Light_Show, entity: Entity, game: *Game) {

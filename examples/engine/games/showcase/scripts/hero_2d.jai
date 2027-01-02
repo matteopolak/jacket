@@ -3,10 +3,10 @@
 // never rotates; a ray straight down says whether there is ground to push off from. Coins (coin.jai)
 // add to `score`.
 Hero_2D :: struct @Script {
-    run_speed: float = 6; @range(0,20)
-    jump_speed: float = 11; @range(0,30)
+    run_speed: float = 6; @Range(0,20)
+    jump_speed: float = 11; @Range(0,30)
     score: s32;
-    grounded: bool; @transient
+    grounded: bool; @Transient
 }
 
 update :: (hero: *Hero_2D, entity: Entity, game: *Game, dt: float) {

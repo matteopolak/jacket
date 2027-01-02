@@ -2,8 +2,8 @@
 // hit. The tone is made here (Extensions/Audio-free, just a sine with a decay) and played in 3D from
 // the bar, so it pans and fades with the camera's distance.
 Chime :: struct @Script {
-    note: float = 440; @range(80,2000) // Hz
-    clip: Audio_Handle; @transient
+    note: float = 440; @Range(80,2000) // Hz
+    clip: Audio_Handle; @Transient
 }
 
 start :: (chime: *Chime, entity: Entity, game: *Game) {

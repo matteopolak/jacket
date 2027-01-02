@@ -2,10 +2,10 @@
 // physics world carries whatever stands on it, and pushes whatever is in the way.
 Mover :: struct @Script {
     axis: Vec3 = .{ 0, 1, 0 };
-    distance: float = 2; @range(0,50) // each way from where it starts
-    seconds: float = 4; @range(0.1,60) // a full there-and-back
+    distance: float = 2; @Range(0,50) // each way from where it starts
+    seconds: float = 4; @Range(0.1,60) // a full there-and-back
     clock: float;
-    home: Vec3; @transient
+    home: Vec3; @Transient
 }
 
 start :: (mover: *Mover, entity: Entity, game: *Game) {

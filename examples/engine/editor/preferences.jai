@@ -4,11 +4,11 @@
 // How the editor paces its frames. The defaults draw no faster than the display and slow to a
 // trickle while another app has focus, so an idle editor costs little.
 Editor_Preferences :: struct {
-    ui_zoom: float = 1; @range(0.25,4) // how big the interface is on top of the theme's sizes
+    ui_zoom: float = 1; @Range(0.25,4) // how big the interface is on top of the theme's sizes
     vsync := true; // wait for the display before showing a frame
-    frame_rate_limit: s32 = 0; @range(0,360) // frames a second at most; 0: no limit beyond vsync
+    frame_rate_limit: s32 = 0; @Range(0,360) // frames a second at most; 0: no limit beyond vsync
     theme: string; // the id of the bundled theme chosen in the theme pane; empty for the default look
-    background_frame_rate: s32 = 10; @range(1,120) // frames a second while another app has focus
+    background_frame_rate: s32 = 10; @Range(1,120) // frames a second while another app has focus
 }
 
 // The shortcut texts menus and the palette show: Cmd on macOS, Ctrl elsewhere.

@@ -17,8 +17,8 @@ Reverb :: struct {
     memory: [] float32;
     combs: [2][REVERB_COMBS] Delay;
     allpass: [2][REVERB_ALLPASS] Delay;
-    feedback: float = 0.84; @range(0,0.98)
-    damping: float = 0.25; @range(0,1)
+    feedback: float = 0.84; @Range(0,0.98)
+    damping: float = 0.25; @Range(0,1)
     input_gain: float = 0.02;
 }
 

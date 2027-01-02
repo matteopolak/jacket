@@ -121,7 +121,7 @@ lamp_card :: (light: Light, ed: *Ed.Editor, entity: Entity) -> bool {
 
 selection_seen :: (ed: *Ed.Editor) {
     log("selection hook v1");
-} @On_Selection_Changed
+} @OnSelectionChanged
 END
 
 PLUGIN_V2 :: #string END
@@ -146,7 +146,7 @@ lamp_card :: (light: Light, ed: *Ed.Editor, entity: Entity) -> bool {
 
 selection_seen :: (ed: *Ed.Editor) {
     log("selection hook v2");
-} @On_Selection_Changed
+} @OnSelectionChanged
 END
 
 // What a library with a plugin of the wrong shape says.
@@ -359,7 +359,7 @@ odd_card :: (light: Light, ed: *Ed.Editor, entity: Entity) -> bool {
 
 odd_hook :: (ed: *Ed.Editor) {
     log("selection hook conflict");
-} @On_Selection_Changed
+} @OnSelectionChanged
 END
 
 // What the editor holds of its plugins, to compare before and after a load.

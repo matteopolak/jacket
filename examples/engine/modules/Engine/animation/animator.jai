@@ -16,11 +16,11 @@
 Animator :: struct {
     skeleton: Skeleton_Handle;
     graph: Graph_Handle;
-    speed: float = 1; @range(0,4)
+    speed: float = 1; @Range(0,4)
     playing: bool = true;
     root_motion: bool; // move the entity by the root joint's motion instead of animating the joint
     root_rotation: bool; // with root motion, also turn the entity by the root joint's rotation
-    instance: s32 = -1; @hidden // the library's runtime state for this animator
+    instance: s32 = -1; @Hidden // the library's runtime state for this animator
 }
 
 // Where each layer's state machine is.

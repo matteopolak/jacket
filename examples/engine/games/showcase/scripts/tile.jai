@@ -1,6 +1,6 @@
 // Gives a sprite a pixel-art picture painted in code: sixteen by sixteen pixels, kept sharp with
 // nearest-neighbour sampling. The textures are made once and shared. A Tile runs in the scene view
-// too (@Edit_Mode), so the level shows while editing.
+// too (@EditMode), so the level shows while editing.
 Tile_Kind :: enum u8 {
     GRASS;
     DIRT;
@@ -11,7 +11,7 @@ Tile_Kind :: enum u8 {
     BALL;
 }
 
-Tile :: struct @Script @Edit_Mode {
+Tile :: struct @Script @EditMode {
     kind: Tile_Kind;
 }
 

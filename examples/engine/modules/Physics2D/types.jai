@@ -47,52 +47,52 @@ Settings2D :: struct {
     gravity: Vec2 = .{ 0, -10 };
 
     // Seconds per `step` when no time is given, and per fixed step of `update`.
-    fixed_dt: float = 0.016666668; @range(0.001,0.1)
+    fixed_dt: float = 0.016666668; @Range(0.001,0.1)
 
     // Solver sub-steps per step: more is stiffer and more accurate, and costs linearly.
-    sub_steps: int = 4; @range(1,16)
+    sub_steps: int = 4; @Range(1,16)
 
     // Velocity solves per sub-step.
-    solver_iterations: int = 1; @range(1,8)
+    solver_iterations: int = 1; @Range(1,8)
 
     // Relaxation passes per sub-step, which remove the energy the soft constraints added.
-    relax_iterations: int = 1; @range(0,8)
+    relax_iterations: int = 1; @Range(0,8)
 
     // How stiff contacts are, as a spring frequency.
-    contact_hertz: float = 30; @range(1,120)
+    contact_hertz: float = 30; @Range(1,120)
 
     // How strongly contact springs are damped.
-    contact_damping_ratio: float = 10; @range(0,20)
+    contact_damping_ratio: float = 10; @Range(0,20)
 
     // Stiffness of joints' position constraints.
-    joint_hertz: float = 60; @range(1,240)
+    joint_hertz: float = 60; @Range(1,240)
 
     // Damping of joints' position constraints.
-    joint_damping_ratio: float = 2; @range(0,20)
+    joint_damping_ratio: float = 2; @Range(0,20)
 
     // The fastest speed contacts push overlapping bodies apart at.
-    contact_push_velocity: float = 3; @range(0.1,20)
+    contact_push_velocity: float = 3; @Range(0.1,20)
 
     // Approach speed below which bounces are ignored.
-    restitution_threshold: float = 1; @range(0,10)
+    restitution_threshold: float = 1; @Range(0,10)
 
     // Speed limits that keep the simulation from blowing up.
-    max_linear_speed: float = 400; @range(1,1000)
+    max_linear_speed: float = 400; @Range(1,1000)
 
     // Penetration the solver tolerates, so resting contacts stay touching.
-    linear_slop: float = 0.005; @range(0.0001,0.05)
+    linear_slop: float = 0.005; @Range(0.0001,0.05)
 
     // Contacts are created this far before touching so fast bodies do not tunnel into resting ones.
-    speculative_distance: float = 0.02; @range(0.001,0.2)
+    speculative_distance: float = 0.02; @Range(0.001,0.2)
 
     // How far shapes' boxes in the broadphase are grown; larger means fewer tree updates.
-    aabb_margin: float = 0.1; @range(0,1)
+    aabb_margin: float = 0.1; @Range(0,1)
 
     // Speed under which a body counts as resting.
-    sleep_threshold: float = 0.05; @range(0,1)
+    sleep_threshold: float = 0.05; @Range(0,1)
 
     // Seconds an island must rest before it goes to sleep.
-    time_to_sleep: float = 0.5; @range(0,5)
+    time_to_sleep: float = 0.5; @Range(0,5)
 
     enable_sleep: bool = true;
     enable_warm_starting: bool = true;
@@ -101,7 +101,7 @@ Settings2D :: struct {
     enable_continuous: bool = true;
 
     // Fixed steps `update` runs for one frame, at most, so a stalled frame cannot spiral.
-    max_steps_per_update: int = 8; @range(1,32)
+    max_steps_per_update: int = 8; @Range(1,32)
 
     parallel_for: Parallel_For2D;
 }

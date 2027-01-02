@@ -3,9 +3,9 @@
 // physics world, drawn as a debug line, so the shot goes where the line ends.
 Launcher :: struct @Script {
     target: Vec3 = .{ 0, 1, -8 };
-    speed: float = 14; @range(1,60)
-    interval: float = 2.5; @range(0,30) // seconds between automatic shots (0: only on Space)
-    radius: float = 0.3; @range(0.05,2)
+    speed: float = 14; @Range(1,60)
+    interval: float = 2.5; @Range(0,30) // seconds between automatic shots (0: only on Space)
+    radius: float = 0.3; @Range(0.05,2)
     colour: Color = .{ 0.95, 0.35, 0.2, 1 };
     clock: float;
 }

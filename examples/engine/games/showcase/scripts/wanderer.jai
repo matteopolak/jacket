@@ -1,7 +1,7 @@
 // Sends a navigation agent to a random walkable point, waits a moment after it arrives and picks
 // another. The agent walks the navigation mesh, steers around the others and around obstacles.
 Wanderer :: struct @Script {
-    pause: float = 1.5; @range(0,10) // seconds to rest after arriving
+    pause: float = 1.5; @Range(0,10) // seconds to rest after arriving
     rest: float;
 }
 

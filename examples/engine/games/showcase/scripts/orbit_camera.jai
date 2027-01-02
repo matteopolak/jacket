@@ -2,9 +2,9 @@
 // take over; scroll to move closer. A controller's right stick takes over the same way. It carries on from wherever you left it.
 Orbit_Camera :: struct @Script {
     target: Vec3 = .{ 0, 1, 0 };
-    radius: float = 14; @range(2,100)
-    height: float = 6; @range(-20,60)
-    speed: float = 8; @range(-90,90) // degrees per second
+    radius: float = 14; @Range(2,100)
+    height: float = 6; @Range(-20,60)
+    speed: float = 8; @Range(-90,90) // degrees per second
     angle: float = 0.6; // radians
 }
 

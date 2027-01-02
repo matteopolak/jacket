@@ -245,7 +245,7 @@ browser lists a "dialogues" folder, and the inspector's slot takes a dialogue dr
 - Optional: `label`, `icon`, `badge`, `describe`, `picture`, `waveform`, `preview`, `color`, `copy`, `reload_keeps`,
   and `import_file` for a file that holds several assets. `register_asset_type` documents each.
 - A component with a handle to an unregistered type stops the program when the component is first used, naming the
-  component, the member and the fix. Note a member `@transient` to keep it out of scenes.
+  component, the member and the fix. Note a member `@Transient` to keep it out of scenes.
 - A name that cannot be loaded is warned about and kept, so saving again does not lose the reference.
 - A script library under hot reload cannot register types. Register them in the program.
 
@@ -361,7 +361,7 @@ set_destination(game, agent, .{ 10, 0, 4 });   // it walks there and `status` be
   `Nav_Surface` with `area = 0` makes the thing solid but not walkable (use it for walls). Areas 1 to 5 are ground,
   grass, water, road and jump; set `navigation(game).costs[area]` to make agents prefer or avoid one.
 - **Settings:** `navigation_settings(game)` (cell size, agent radius and height, climb, slope, tiles) applies at the
-  next bake, `crowd_settings(game)` applies at once. Every member carries a `@range` note for sliders.
+  next bake, `crowd_settings(game)` applies at once. Every member carries a `@Range` note for sliders.
 - **Agents:** `Nav_Agent` entities are moved in FIXED_UPDATE. With a `Character_Controller` the crowd only sets its
   `desired` velocity, so physics decides where it goes.
 - **Obstacles and links:** `Nav_Obstacle` is steered around, and with `carve` it also cuts the mesh (baked again
@@ -499,9 +499,9 @@ glow :: (light: Light, ed: *Ed.Editor, entity: Entity) -> bool {
     return true;
 } @Inspector
 
-// A hook: `@On_Selection_Changed`, `@Before_Play`, `@After_Play` take `(ed)`; `@On_Scene_Opened` and `@On_Scene_Saved`
-// also take the scene's path; `@On_Entity_Created` and `@On_Entity_Destroyed` also take the entity.
-remember :: (ed: *Ed.Editor, path: string) { log("opened %", path); } @On_Scene_Opened
+// A hook: `@OnSelectionChanged`, `@BeforePlay`, `@AfterPlay` take `(ed)`; `@OnSceneOpened` and `@OnSceneSaved`
+// also take the scene's path; `@OnEntityCreated` and `@OnEntityDestroyed` also take the entity.
+remember :: (ed: *Ed.Editor, path: string) { log("opened %", path); } @OnSceneOpened
 ```
 
 - **The Editor API.** What plugins call is in `editor/plugin_api.jai`: the selection (`selected_entities`,
@@ -515,7 +515,7 @@ remember :: (ed: *Ed.Editor, path: string) { log("opened %", path); } @On_Scene_
   handler changes is one step per frame, and a slider drag is one edit. A plugin has no undo code. Writing through a
   pointer or calling the engine's `add` directly is not recorded.
 - **Hooks.** What a hook changes is part of the step that caused it (an entity made, deleted), and a hook does not
-  call hooks. `@On_Entity_Destroyed` runs while the entity is still alive. `@Before_Play` runs before the scene is saved
+  call hooks. `@OnEntityDestroyed` runs while the entity is still alive. `@BeforePlay` runs before the scene is saved
   for play, so its edits are part of the scene play starts from.
 - **Shapes are checked.** A procedure with the wrong arguments is reported at its own line when the editor builds, as
   `make is noted @Command, so must be (*Editor), returning nothing`.
@@ -545,7 +545,7 @@ one:
 
 ```jai,no_run
 Spinner :: struct @Script {
-    speed: float = 90; @range(-720,720) // degrees per second
+    speed: float = 90; @Range(-720,720) // degrees per second
 }
 
 start :: (spinner: *Spinner, entity: Entity, game: *Game) {
@@ -560,7 +560,7 @@ update :: (spinner: *Spinner, entity: Entity, game: *Game, dt: float) {
 - **Components.** Script components are ordinary components. The inspector, the Component menu and scene files see
   them like any other.
 - **When they run.** `start` runs once per entity before its first `update` of a play session. `update` runs every
-  frame while the game plays or steps. A struct noted `@Edit_Mode` also gets `update` in the editor's scene view.
+  frame while the game plays or steps. A struct noted `@EditMode` also gets `update` in the editor's scene view.
   Scripts see what the program's main file imports (Basic, Linear, Color, Engine_Math, Engine) and can import
   more, as `follow_camera.jai` imports `Extensions/Ease` for `damp`.
 - **Building.** `modules/Script_Build` compiles a program with a project's scripts. It finds the script structs and

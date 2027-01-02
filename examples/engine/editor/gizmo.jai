@@ -51,9 +51,9 @@ Gizmo :: struct {
     space: Gizmo_Space;
     pivot_mode: Gizmo_Pivot;
     snap: bool;
-    move_step: float = 0.5; @range(0.01,10)
-    angle_step: float = 15; @range(1,90) // degrees
-    scale_step: float = 0.1; @range(0.01,1)
+    move_step: float = 0.5; @Range(0.01,10)
+    angle_step: float = 15; @Range(1,90) // degrees
+    scale_step: float = 0.1; @Range(0.01,1)
     visible := true;
 
     hot: Gizmo_Handle; // under the pointer

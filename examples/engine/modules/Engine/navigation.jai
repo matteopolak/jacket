@@ -34,47 +34,47 @@
 // Entities with an agent or an obstacle should be roots (no `Parent`). Obstacles with `carve` also
 // cut the navmesh (the tiles around them are baked again, at most every `carve_interval` seconds);
 // the others are only steered around. Everything a slider in the editor needs is in
-// `navigation_settings(game)` and `crowd_settings(game)`, whose members carry `@range` notes.
+// `navigation_settings(game)` and `crowd_settings(game)`, whose members carry `@Range` notes.
 
 Nav :: #import,dir "../Navigation";
 
 // Marks what goes into the navmesh and how. Without it static colliders are baked as walkable
 // ground; with it on an entity that has a `Mesh_Renderer` (and no collider) the render mesh is baked.
 Nav_Surface :: struct {
-    area: u8 = 1; @range(0,31) // 0: solid, not walkable. 1: ground. 2: grass, 3: water, 4: road, 5+: yours
+    area: u8 = 1; @Range(0,31) // 0: solid, not walkable. 1: ground. 2: grass, 3: water, 4: road, 5+: yours
     ignore: bool; // leave this entity out of the navmesh
 }
 
 // A walker. Give the entity `Transform` and this; set `destination` and `has_destination` (or call
 // `set_destination`) and the entity walks there along the navmesh, avoiding other agents.
 Nav_Agent :: struct {
-    speed: float = 3.5; @range(0,30) // top speed, meters per second
-    acceleration: float = 12; @range(0.1,100)
-    radius: float = 0.4; @range(0.05,3)
-    height: float = 1.8; @range(0.2,10)
-    stopping_distance: float = 0.15; @range(0,10) // within this of the destination it has arrived
-    base_offset: float; @range(-5,5) // how far above the ground the entity's origin is
+    speed: float = 3.5; @Range(0,30) // top speed, meters per second
+    acceleration: float = 12; @Range(0.1,100)
+    radius: float = 0.4; @Range(0.05,3)
+    height: float = 1.8; @Range(0.2,10)
+    stopping_distance: float = 0.15; @Range(0,10) // within this of the destination it has arrived
+    base_offset: float; @Range(-5,5) // how far above the ground the entity's origin is
     avoidance: bool = true; // steer around other agents and obstacles
     face_velocity: bool = true; // turn toward where it goes
-    turn_speed: float = 540; @range(0,3600) // degrees per second
+    turn_speed: float = 540; @Range(0,3600) // degrees per second
     area_mask: u32 = 0xFFFF_FFFE; // bit n: may walk on area n
     destination: Vec3;
     has_destination: bool;
-    status: Nav.Nav_Status; @transient // read only: what it is doing
-    velocity: Vec3; @transient // read only: how it really moves
-    handle: u64; @hidden // the crowd's agent
-    applied: bool; @hidden // the destination was handed to the crowd
-    applied_destination: Vec3; @hidden
-    last_position: Vec3; @hidden // the transform last written
+    status: Nav.Nav_Status; @Transient // read only: what it is doing
+    velocity: Vec3; @Transient // read only: how it really moves
+    handle: u64; @Hidden // the crowd's agent
+    applied: bool; @Hidden // the destination was handed to the crowd
+    applied_destination: Vec3; @Hidden
+    last_position: Vec3; @Hidden // the transform last written
 }
 
 // Something agents steer around. The entity's position is the middle of its volume.
 Nav_Obstacle :: struct {
     shape: Nav.Nav_Obstacle_Shape;
-    radius: float = 0.5; @range(0.05,50) // cylinder
-    size: Vec3 = .{ 1, 2, 1 }; @range(0.05,100) // box: full size; the height of a cylinder is size.y
+    radius: float = 0.5; @Range(0.05,50) // cylinder
+    size: Vec3 = .{ 1, 2, 1 }; @Range(0.05,100) // box: full size; the height of a cylinder is size.y
     carve: bool; // also cut the navmesh while it stands there (a cylinder cuts a square)
-    handle: u64; @hidden
+    handle: u64; @Hidden
 }
 
 // An off-mesh link: from this entity's position to `end` (or to `target`'s position when it has
@@ -82,9 +82,9 @@ Nav_Obstacle :: struct {
 Nav_Link :: struct {
     end: Vec3;
     target: Entity;
-    radius: float = 0.6; @range(0.1,5) // how far from the ends the mesh may be
+    radius: float = 0.6; @Range(0.1,5) // how far from the ends the mesh may be
     bidirectional: bool = true;
-    area: u8 = 5; @range(1,31)
+    area: u8 = 5; @Range(1,31)
 }
 
 // The navigation world of a game. Find it with `navigation(game)`.
@@ -156,7 +156,7 @@ navigation :: (game: *Game) -> *Navigation_Service {
     return cast(*Navigation_Service) find_service(game, "navigation");
 }
 
-// The settings of the next bake; the editor shows a slider for each member (read their `@range`
+// The settings of the next bake; the editor shows a slider for each member (read their `@Range`
 // notes with `type_info(Nav.Nav_Build_Settings)` and `member_range`). Null before `enable_navigation`.
 navigation_settings :: (game: *Game) -> *Nav.Nav_Build_Settings {
     service := navigation(game);

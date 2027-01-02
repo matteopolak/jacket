@@ -175,7 +175,7 @@ note_declarations :: (seen: *Seen, message: *Message_Typechecked) {
         node := it.expression;
         if !from_main_program(node) || !node.defined_type continue;
 
-        for note: node.notes if note.text == "Script" {
+        for note: node.notes if note_is(note.text, "Script") {
             array_add(*seen.structs, .{ node.defined_type, copy_string(node.enclosing_load.fully_pathed_filename), node.l0 });
             break;
         }

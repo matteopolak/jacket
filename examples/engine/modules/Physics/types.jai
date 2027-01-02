@@ -46,35 +46,35 @@ Body_Kind :: enum u8 {
     STATIC; // never moves
 }
 
-// Every tunable of the simulation. The `@range` notes are the bounds the editor's sliders use.
+// Every tunable of the simulation. The `@Range` notes are the bounds the editor's sliders use.
 //
 // ```jai
 // settings := Physics_Settings.{ gravity = .{ 0, -3.7, 0 }, velocity_iterations = 12 };
 // world := create_world(settings);
 // ```
 Physics_Settings :: struct {
-    gravity: Vec3 = .{ 0, -9.81, 0 }; @range(-50,50)
-    fixed_dt: float = 1.0 / 60.0; @range(0.001,0.05)
-    max_substeps: s32 = 8; @range(1,32)
-    solver_substeps: s32 = 4; @range(1,16)
-    velocity_iterations: s32 = 1; @range(1,50)
-    relax_iterations: s32 = 1; @range(0,10)
-    contact_hertz: float = 30; @range(1,120)
-    contact_damping_ratio: float = 10; @range(0,30)
-    contact_push_speed: float = 3; @range(0.1,20)
-    joint_baumgarte: float = 0.2; @range(0,1)
-    linear_slop: float = 0.005; @range(0,0.1)
-    max_correction: float = 0.2; @range(0.01,1)
-    restitution_threshold: float = 1.0; @range(0,10)
-    contact_margin: float = 0.04; @range(0,0.5)
-    fat_aabb_margin: float = 0.1; @range(0,1)
-    sleep_linear_threshold: float = 0.05; @range(0,1)
-    sleep_angular_threshold: float = 0.05; @range(0,1)
-    sleep_time: float = 0.5; @range(0,5)
-    max_linear_speed: float = 500; @range(1,2000)
-    max_angular_speed: float = 60; @range(1,500)
-    ccd_min_travel: float = 0.5; @range(0.05,1)
-    warm_start_factor: float = 1.0; @range(0,1)
+    gravity: Vec3 = .{ 0, -9.81, 0 }; @Range(-50,50)
+    fixed_dt: float = 1.0 / 60.0; @Range(0.001,0.05)
+    max_substeps: s32 = 8; @Range(1,32)
+    solver_substeps: s32 = 4; @Range(1,16)
+    velocity_iterations: s32 = 1; @Range(1,50)
+    relax_iterations: s32 = 1; @Range(0,10)
+    contact_hertz: float = 30; @Range(1,120)
+    contact_damping_ratio: float = 10; @Range(0,30)
+    contact_push_speed: float = 3; @Range(0.1,20)
+    joint_baumgarte: float = 0.2; @Range(0,1)
+    linear_slop: float = 0.005; @Range(0,0.1)
+    max_correction: float = 0.2; @Range(0.01,1)
+    restitution_threshold: float = 1.0; @Range(0,10)
+    contact_margin: float = 0.04; @Range(0,0.5)
+    fat_aabb_margin: float = 0.1; @Range(0,1)
+    sleep_linear_threshold: float = 0.05; @Range(0,1)
+    sleep_angular_threshold: float = 0.05; @Range(0,1)
+    sleep_time: float = 0.5; @Range(0,5)
+    max_linear_speed: float = 500; @Range(1,2000)
+    max_angular_speed: float = 60; @Range(1,500)
+    ccd_min_travel: float = 0.5; @Range(0.05,1)
+    warm_start_factor: float = 1.0; @Range(0,1)
     sleeping_enabled: bool = true;
     ccd_enabled: bool = true;
     warm_start: bool = true;

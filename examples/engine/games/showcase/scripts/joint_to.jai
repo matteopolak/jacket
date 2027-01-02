@@ -14,8 +14,8 @@ Joint_To :: struct @Script {
     kind: Joint_Kind;
     anchor: Vec3;
     axis: Vec3 = .{ 0, 0, 1 }; // hinge and slider
-    limit: float; @range(0,180) // hinge: swing either side of where it starts, degrees (0: free)
-    joint: Phys.Joint_Id; @transient
+    limit: float; @Range(0,180) // hinge: swing either side of where it starts, degrees (0: free)
+    joint: Phys.Joint_Id; @Transient
 }
 
 update :: (link: *Joint_To, entity: Entity, game: *Game, dt: float) {

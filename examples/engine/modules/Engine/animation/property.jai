@@ -247,7 +247,7 @@ Property_Clip :: struct {
 Property_Animator :: struct {
     clip: Property_Clip_Handle;
     time: float;
-    speed: float = 1; @range(0,4)
+    speed: float = 1; @Range(0,4)
     playing: bool = true;
 }
 

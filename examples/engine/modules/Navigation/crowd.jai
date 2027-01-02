@@ -38,29 +38,29 @@ Nav_Status :: enum u8 {
 
 // How an agent looks and moves. Set when it is added; change later through `get_agent`.
 Nav_Agent_Params :: struct {
-    radius: float = 0.4; @range(0.05,3)
-    height: float = 1.8; @range(0.2,10)
-    max_speed: float = 3.5; @range(0,30)
-    max_acceleration: float = 12; @range(0.1,100)
-    stopping_distance: float = 0.15; @range(0,10) // within this of the destination counts as arrived
+    radius: float = 0.4; @Range(0.05,3)
+    height: float = 1.8; @Range(0.2,10)
+    max_speed: float = 3.5; @Range(0,30)
+    max_acceleration: float = 12; @Range(0.1,100)
+    stopping_distance: float = 0.15; @Range(0,10) // within this of the destination counts as arrived
     avoid: bool = true; // steer around other agents and obstacles
     filter: Nav_Filter; // what ground it may walk on and what it costs
 }
 
-// Every tunable of the crowd's steering. The `@range` notes are the bounds sliders use.
+// Every tunable of the crowd's steering. The `@Range` notes are the bounds sliders use.
 Nav_Crowd_Settings :: struct {
-    neighbor_range: float = 3; @range(0.5,20) // agents and obstacles this near are avoided
-    horizon_time: float = 2.5; @range(0.5,8) // how far ahead collisions are looked for, seconds
-    weight_desired: float = 2; @range(0,10) // how much to stay close to the velocity it wants
-    weight_current: float = 0.75; @range(0,10) // and to the velocity it has
-    weight_side: float = 0.75; @range(0,10) // how much to prefer passing on the right
-    weight_time: float = 2.5; @range(0,10) // how much to fear a collision
-    rings: s32 = 3; @range(1,6) // speeds sampled between zero and the top speed
-    separation: float = 0.8; @range(0,1) // how much of an overlap is undone each pass
-    separation_passes: s32 = 2; @range(0,8)
-    max_path_requests: s32 = 8; @range(1,256) // paths made per update; the rest wait
-    replan_distance: float = 0.75; @range(0,10) // a destination that moves less than this keeps its path
-    stuck_time: float = 1.5; @range(0.2,10) // seconds without progress before a new path
+    neighbor_range: float = 3; @Range(0.5,20) // agents and obstacles this near are avoided
+    horizon_time: float = 2.5; @Range(0.5,8) // how far ahead collisions are looked for, seconds
+    weight_desired: float = 2; @Range(0,10) // how much to stay close to the velocity it wants
+    weight_current: float = 0.75; @Range(0,10) // and to the velocity it has
+    weight_side: float = 0.75; @Range(0,10) // how much to prefer passing on the right
+    weight_time: float = 2.5; @Range(0,10) // how much to fear a collision
+    rings: s32 = 3; @Range(1,6) // speeds sampled between zero and the top speed
+    separation: float = 0.8; @Range(0,1) // how much of an overlap is undone each pass
+    separation_passes: s32 = 2; @Range(0,8)
+    max_path_requests: s32 = 8; @Range(1,256) // paths made per update; the rest wait
+    replan_distance: float = 0.75; @Range(0,10) // a destination that moves less than this keeps its path
+    stuck_time: float = 1.5; @Range(0.2,10) // seconds without progress before a new path
     query_extents: Vec3 = .{ 2, 4, 2 }; // how far from the mesh a position or destination may be
 }
 

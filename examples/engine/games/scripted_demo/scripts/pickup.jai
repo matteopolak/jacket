@@ -1,11 +1,11 @@
 // A spinning, bobbing pickup. When a player comes within `radius` it heals them, adds one to their
 // score and moves to the next spot on a ring around the middle.
 Pickup :: struct @Script {
-    spin: float = 2; @range(-10,10) // turns, radians per second
-    bob: float = 0.15; @range(0,2)
-    heal: float = 25; @range(0,100)
-    radius: float = 0.9; @range(0.1,5)
-    ring: float = 4; @range(1,20) // how far from the middle it reappears
+    spin: float = 2; @Range(-10,10) // turns, radians per second
+    bob: float = 0.15; @Range(0,2)
+    heal: float = 25; @Range(0,100)
+    radius: float = 0.9; @Range(0.1,5)
+    ring: float = 4; @Range(1,20) // how far from the middle it reappears
     height: float; // where it bobs around, from its position when play starts
     age: float;
     spot: s32;

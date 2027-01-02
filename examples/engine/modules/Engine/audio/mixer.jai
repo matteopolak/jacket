@@ -7,9 +7,9 @@ Mixer :: struct {
     voices: [] Voice;
     buses: [MAX_BUSES] Audio_Bus;
     listener: Listener;
-    doppler: float; @range(0,4) // 0: off
+    doppler: float; @Range(0,4) // 0: off
     speed_of_sound: float = 343;
-    reverb_level: float = 1; @range(0,2)
+    reverb_level: float = 1; @Range(0,2)
     paused: bool; // renders silence and does not advance voices
     stats: Mixer_Stats;
     serial: u64;

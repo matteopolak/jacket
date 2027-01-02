@@ -5,7 +5,7 @@
 // // Mark components that must reach clients. Entities with a `Networked` component are replicated.
 // Health :: struct @Replicated {
 //     hp: float = 100;
-//     stun: float; @quantize(0.01) // member notes shrink the wire format
+//     stun: float; @Quantize(0.01) // member notes shrink the wire format
 // }
 //
 // // The same movement code runs on the server and, as prediction, on the owning client.
@@ -30,7 +30,7 @@
 //
 // The pieces, each in its own file:
 // - wire, codec, codec_io: protobuf wire format driven by type info (field number = member index + 1), delta
-//   encoding against a baseline, quantization (`@quantize`) and smallest-three quaternions (`@smallest_three`).
+//   encoding against a baseline, quantization (`@Quantize`) and smallest-three quaternions (`@SmallestThree`).
 // - envelope, schema: the protocol messages as protobuf (`Extensions/Protobuf/Schema` generates their types) and the
 //   schema text of the game's replicated components, generated from type info at compile time and run time.
 // - transport, transport_udp, transport_websocket, transport_factory: one `Transport` interface over in-process
@@ -80,3 +80,4 @@ else #load "transport_websocket.jai";
 #scope_module
 
 Pack :: #import "Extensions/Pack";
+Reflect :: #import "Extensions/Reflect";

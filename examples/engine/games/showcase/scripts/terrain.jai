@@ -1,17 +1,17 @@
 // Builds hills from noise: a grid mesh whose heights come from fractal value noise, a collider
 // that matches it, and trees scattered where a second noise says the ground is good for them. The
 // same seed gives the same land every time; change `seed` or `height` and the land is rebuilt. It
-// runs in the scene view too (@Edit_Mode). The trees are `Editor_Only`, so they are made fresh
+// runs in the scene view too (@EditMode). The trees are `Editor_Only`, so they are made fresh
 // and never saved into the scene.
-Terrain :: struct @Script @Edit_Mode {
-    size: float = 80; @range(10,300) // metres across
-    cells: s32 = 64; @range(8,200) // grid squares per side
-    height: float = 7; @range(0,30)
+Terrain :: struct @Script @EditMode {
+    size: float = 80; @Range(10,300) // metres across
+    cells: s32 = 64; @Range(8,200) // grid squares per side
+    height: float = 7; @Range(0,30)
     seed: u32 = 11;
-    trees: s32 = 60; @range(0,400)
+    trees: s32 = 60; @Range(0,400)
     grass: Color = .{ 0.2, 0.42, 0.16, 1 };
-    built_with: Vec3; @transient // size, height and seed of the land that stands
-    trees_made: [..] Entity; @transient
+    built_with: Vec3; @Transient // size, height and seed of the land that stands
+    trees_made: [..] Entity; @Transient
 }
 
 update :: (terrain: *Terrain, entity: Entity, game: *Game, dt: float) {

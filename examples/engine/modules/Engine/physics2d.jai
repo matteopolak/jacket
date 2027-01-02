@@ -21,18 +21,18 @@ P2 :: #import,dir "../Physics2D";
 // A rigid body in the 2D world.
 Rigid_Body_2D :: struct {
     kind: Body_Kind = .DYNAMIC;
-    density: float = 1; @range(0.01,100)
-    friction: float = 0.6; @range(0,2)
-    restitution: float = 0.1; @range(0,1)
-    linear_damping: float = 0.0; @range(0,5)
-    angular_damping: float = 0.05; @range(0,5)
-    gravity_scale: float = 1; @range(-5,5)
+    density: float = 1; @Range(0.01,100)
+    friction: float = 0.6; @Range(0,2)
+    restitution: float = 0.1; @Range(0,1)
+    linear_damping: float = 0.0; @Range(0,5)
+    angular_damping: float = 0.05; @Range(0,5)
+    gravity_scale: float = 1; @Range(-5,5)
     layer: u32 = 1;
     mask: u32 = 0xFFFF_FFFF;
     bullet: bool; // continuous collision against static shapes
     sensor: bool;
     fixed_rotation: bool;
-    handle: u64; @hidden // the world's body id, set by the engine
+    handle: u64; @Hidden // the world's body id, set by the engine
 }
 
 // What a 2D collider is.
@@ -45,9 +45,9 @@ Collider_Shape_2D :: enum u8 {
 // The shape of a 2D body, in the entity's space.
 Collider_2D :: struct {
     shape: Collider_Shape_2D = .BOX;
-    size: Vec2 = .{ 1, 1 }; @range(0.01,100) // box: full size
-    radius: float = 0.5; @range(0.01,100) // circle, capsule
-    height: float = 1; @range(0.01,100) // capsule: between the circle centers, along y
+    size: Vec2 = .{ 1, 1 }; @Range(0.01,100) // box: full size
+    radius: float = 0.5; @Range(0.01,100) // circle, capsule
+    height: float = 1; @Range(0.01,100) // capsule: between the circle centers, along y
 }
 
 // What happened between two entities in 2D.
@@ -143,7 +143,7 @@ physics_2d :: (game: *Game) -> *Physics_2D_Service {
     return cast(*Physics_2D_Service) find_service(game, "physics2d");
 }
 
-// The 2D world's settings, for the editor's sliders (`@range` notes on `P2.Settings2D`).
+// The 2D world's settings, for the editor's sliders (`@Range` notes on `P2.Settings2D`).
 physics_2d_settings :: (game: *Game) -> *P2.Settings2D {
     service := physics_2d(game);
     if !service return null;

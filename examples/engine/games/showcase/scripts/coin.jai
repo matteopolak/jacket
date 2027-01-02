@@ -2,7 +2,7 @@
 // enters it, and the hero that did gets a point while the whole coin goes away. The picture is a
 // child so that squashing it does not change the collider.
 Coin :: struct @Script {
-    spin: float = 3; @range(0,10) // turns per second, seen edge-on as a squash
+    spin: float = 3; @Range(0,10) // turns per second, seen edge-on as a squash
     clock: float;
 }
 

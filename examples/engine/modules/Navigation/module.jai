@@ -33,7 +33,7 @@
 //
 // One mesh is baked for one agent size (`Nav_Build_Settings.agent_radius` and `agent_height`);
 // agents of other sizes need their own mesh. Every tunable of the bake is in `Nav_Build_Settings`
-// and of the crowd in `Nav_Crowd_Settings`; both carry `@range` notes for editor sliders.
+// and of the crowd in `Nav_Crowd_Settings`; both carry `@Range` notes for editor sliders.
 
 #import "Basic";
 #import "Extensions/Linear";

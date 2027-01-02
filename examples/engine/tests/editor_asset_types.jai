@@ -218,7 +218,7 @@ editor_copies_the_values_of_a_large_component :: (t: *Test) {
 #scope_file
 
 Large :: struct {
-    samples: [1000] float; @hidden
+    samples: [1000] float; @Hidden
     amount: int;
 }
 

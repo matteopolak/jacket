@@ -41,9 +41,9 @@ Play_State :: enum u8 {
 // Clocks of a game. `dt` is the frame's time, `fixed_dt` the simulation step; `alpha` says how far
 // the frame is between the last two fixed steps, for smoothing what is drawn.
 Game_Time :: struct {
-    fixed_dt: float = 1.0 / 60; @range(0.001,0.1)
-    max_steps_per_frame: s32 = 8; @range(1,32)
-    scale: float = 1; @range(0,4)
+    fixed_dt: float = 1.0 / 60; @Range(0.001,0.1)
+    max_steps_per_frame: s32 = 8; @Range(1,32)
+    scale: float = 1; @Range(0,4)
     dt: float;
     time: float64; // simulated seconds
     real_time: float64;

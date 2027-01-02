@@ -25,12 +25,12 @@ Script_Counter :: struct @Script {
     last_dt: float;
 }
 
-Script_Ticker :: struct @Script @Edit_Mode {
+Script_Ticker :: struct @Script @EditMode {
     updates: s32;
 }
 
 Script_Data :: struct @Script {
-    hp: float = 100; @range(0,500)
+    hp: float = 100; @Range(0,500)
     label: string;
     target: Entity;
 }
@@ -158,7 +158,7 @@ scripting_runs_start_and_update_while_playing :: (t: *Test) {
     expect_equal(get(world, a, Script_Counter).updates, 5);
     expect_equal(get(world, a, Script_Counter).last_dt, game.time.fixed_dt);
 
-    // The edit view runs only scripts noted @Edit_Mode.
+    // The edit view runs only scripts noted @EditMode.
     game.state = .EDITING;
     for 1..2 tick(game, 1.0 / 60);
 

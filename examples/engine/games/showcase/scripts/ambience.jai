@@ -2,12 +2,12 @@
 // click, played on the music bus. The bus has a reverb send and a low-pass filter that opens as the
 // camera rises. Each pad drifts around the listener, so the mix pans slowly in 3D.
 Ambience :: struct @Script {
-    root: float = 110; @range(40,440) // Hz
-    volume: float = 0.25; @range(0,1)
-    reverb: float = 0.5; @range(0,1)
-    radius: float = 6; @range(0.5,30)
-    pads: [3] Voice_Id; @transient
-    angle: float; @transient
+    root: float = 110; @Range(40,440) // Hz
+    volume: float = 0.25; @Range(0,1)
+    reverb: float = 0.5; @Range(0,1)
+    radius: float = 6; @Range(0.5,30)
+    pads: [3] Voice_Id; @Transient
+    angle: float; @Transient
 }
 
 start :: (ambience: *Ambience, entity: Entity, game: *Game) {

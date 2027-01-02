@@ -40,7 +40,7 @@ asset_total :: (game: *Game) -> s64 {
 }
 
 // Assigns an asset to the selected entity: to the component member that holds its type of handle (a
-// mesh goes to `Mesh_Renderer.mesh`). Where several members do, the one noted `@assign` takes it.
+// mesh goes to `Mesh_Renderer.mesh`). Where several members do, the one noted `@Assign` takes it.
 // Returns false when none, or no single one, can.
 assign_asset :: (ed: *Editor, entry: Asset_Entry) -> bool {
     e := selected_entity(ed);
@@ -54,7 +54,7 @@ assign_asset :: (ed: *Editor, entry: Asset_Entry) -> bool {
         for member: ref.info.info.members {
             if member.type != cast(*Type_Info) entry.type.handle || is_hidden_member(*member) continue;
 
-            preferred := member_has_note(*member, "assign");
+            preferred := member_has_note(*member, "Assign");
 
             matches += 1;
             if preferred noted += 1;

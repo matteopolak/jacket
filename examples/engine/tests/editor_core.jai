@@ -157,7 +157,7 @@ editor_settings_structs_edit_with_undo :: (t: *Test) {
 
     defer close_editor(ed);
 
-    // Render settings are plain data the editor owns; the sliders come from their @range notes.
+    // Render settings are plain data the editor owns; the sliders come from their @Range notes.
     fields := struct_fields(type_info(Render_Settings),, temp);
     shadow_size := find_field(fields, "shadow_size");
 
@@ -688,9 +688,9 @@ editor_assets_list_and_assign :: (t: *Test) {
 
 // Fields with and without a range, for the label tooltips.
 Tipped :: struct {
-    ambient: float = 1; @range(0,4)
+    ambient: float = 1; @Range(0,4)
     plain: int;
-    spread: float = 0.5; @range(0,2.5)
+    spread: float = 0.5; @Range(0,2.5)
     sky_color: Color;
 }
 

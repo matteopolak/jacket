@@ -247,3 +247,32 @@ ecs_world_owns_component_arrays :: (t: *Test) {
     free(*world);
     expect_equal(count.live, 0);
 } @test
+
+#scope_file
+
+Noted_Knob :: struct {
+    level: float; @Range(1, 9)
+    old_spelling: float; @range(2,3)
+    wrong: float; @Range(1)
+    secret: int; @hidden
+}
+
+#scope_export
+
+member_notes_are_read_by_name_in_any_style :: (t: *Test) {
+    info := cast(*Type_Info_Struct) type_info(Noted_Knob);
+    low, high, found := member_range(*info.members[0]);
+
+    expect(found && low == 1 && high == 9);
+
+    low, high, found = member_range(*info.members[1]);
+
+    expect(found && low == 2 && high == 3);
+
+    // Half a range is no range.
+    _, _, found = member_range(*info.members[2]);
+
+    expect(!found);
+    expect(member_has_note(*info.members[3], "Hidden"));
+    expect(member_has_note(*info.members[0], "range"));
+} @test

@@ -34,12 +34,12 @@ Projection :: enum u8 {
 // ```
 Camera :: struct {
     projection: Projection;
-    fov: float = 60; @range(10,150) // vertical, degrees
-    near: float = 0.1; @range(0.001,10)
-    ortho_size: float = 10; @range(0.1,1000) // half the visible height, orthographic only
+    fov: float = 60; @Range(10,150) // vertical, degrees
+    near: float = 0.1; @Range(0.001,10)
+    ortho_size: float = 10; @Range(0.1,1000) // half the visible height, orthographic only
     priority: s32;
     clear_color: Color = .{ 0.06, 0.07, 0.09, 1 };
-    exposure: float = 1; @range(0.01,16)
+    exposure: float = 1; @Range(0.01,16)
 }
 
 // What kind of light.
@@ -54,16 +54,16 @@ Light_Kind :: enum u8 {
 Light :: struct {
     kind: Light_Kind;
     color: Color = .{ 1, 0.96, 0.9, 1 };
-    intensity: float = 3; @range(0,100)
-    range: float = 10; @range(0.1,500)
-    inner_angle: float = 20; @range(0,90) // spot: full intensity inside, degrees
-    outer_angle: float = 30; @range(0,90)
+    intensity: float = 3; @Range(0,100)
+    range: float = 10; @Range(0.1,500)
+    inner_angle: float = 20; @Range(0,90) // spot: full intensity inside, degrees
+    outer_angle: float = 30; @Range(0,90)
     cast_shadows: bool = true;
 }
 
 // Draws a mesh with a material.
 Mesh_Renderer :: struct {
-    mesh: Mesh_Handle; @assign
+    mesh: Mesh_Handle; @Assign
     material: Material_Handle;
     cast_shadows: bool = true;
     visible: bool = true;
@@ -103,19 +103,19 @@ Sprite :: struct {
 // - billboard: `in_world` text turns to face the camera; off, it lies in the entity's XY plane.
 Text :: struct {
     text: string; // interned
-    font: string; @font // interned
-    weight: s32 = 400; @range(100,900)
+    font: string; @Font // interned
+    weight: s32 = 400; @Range(100,900)
     italic: bool;
-    size: float = 16; @range(1,256)
+    size: float = 16; @Range(1,256)
     color: Color = .{ 1, 1, 1, 1 };
-    opacity: float = 1; @range(0,1)
+    opacity: float = 1; @Range(0,1)
     align: Text_Align = .START;
     vertical: Text_Vertical;
     box: Vec2;
     overflow: Text_Overflow;
-    line_height: float = 1.25; @range(0.5,4)
-    letter_spacing: float; @range(-0.5,1)
-    outline_width: float; @range(0,0.3)
+    line_height: float = 1.25; @Range(0.5,4)
+    letter_spacing: float; @Range(-0.5,1)
+    outline_width: float; @Range(0,0.3)
     outline_color: Color = .{ 0, 0, 0, 1 };
     shadow_offset: Vec2;
     shadow_color: Color = .{ 0, 0, 0, 0.6 };
@@ -154,18 +154,18 @@ Text_Overflow :: enum u8 {
 // kinematic and drives it when dynamic.
 Rigid_Body :: struct {
     kind: Body_Kind = .DYNAMIC;
-    mass: float = 1; @range(0.01,1000)
-    friction: float = 0.6; @range(0,2)
-    restitution: float = 0.1; @range(0,1)
-    linear_damping: float = 0.02; @range(0,5)
-    angular_damping: float = 0.05; @range(0,5)
-    gravity_scale: float = 1; @range(-5,5)
+    mass: float = 1; @Range(0.01,1000)
+    friction: float = 0.6; @Range(0,2)
+    restitution: float = 0.1; @Range(0,1)
+    linear_damping: float = 0.02; @Range(0,5)
+    angular_damping: float = 0.05; @Range(0,5)
+    gravity_scale: float = 1; @Range(-5,5)
     layer: u32 = 1;
     mask: u32 = 0xFFFF_FFFF;
     continuous: bool;
     sensor: bool;
     lock_rotation: bool;
-    handle: u64; @hidden // the physics world's body id, set by the engine
+    handle: u64; @Hidden // the physics world's body id, set by the engine
 }
 
 // The kind of a rigid body (mirrors the physics module's).
@@ -178,9 +178,9 @@ Body_Kind :: enum u8 {
 // The shape a rigid body collides with, in the entity's space.
 Collider :: struct {
     shape: Collider_Shape = .BOX;
-    size: Vec3 = .{ 1, 1, 1 }; @range(0.01,100) // box: full size
-    radius: float = 0.5; @range(0.01,100) // sphere, capsule
-    height: float = 1; @range(0.01,100) // capsule: between the sphere centers
+    size: Vec3 = .{ 1, 1, 1 }; @Range(0.01,100) // box: full size
+    radius: float = 0.5; @Range(0.01,100) // sphere, capsule
+    height: float = 1; @Range(0.01,100) // capsule: between the sphere centers
     mesh: Mesh_Handle; // convex hull or triangle mesh
     offset: Vec3;
 }
@@ -197,19 +197,19 @@ Collider_Shape :: enum u8 {
 // Plays an audio clip, optionally in 3D from the entity's position.
 Audio_Source :: struct {
     clip: Audio_Handle;
-    volume: float = 1; @range(0,4)
-    pitch: float = 1; @range(0.1,4)
+    volume: float = 1; @Range(0,4)
+    pitch: float = 1; @Range(0.1,4)
     looping: bool;
     spatial: bool = true;
     play_on_start: bool = true;
-    min_distance: float = 1; @range(0.1,100)
-    max_distance: float = 50; @range(1,1000)
-    voice: s32 = -1; @hidden // the mixer's voice while playing
+    min_distance: float = 1; @Range(0.1,100)
+    max_distance: float = 50; @Range(1,1000)
+    voice: s32 = -1; @Hidden // the mixer's voice while playing
 }
 
 // Where the listener of 3D audio stands (usually on the camera).
 Audio_Listener :: struct {
-    gain: float = 1; @range(0,4)
+    gain: float = 1; @Range(0,4)
 }
 
 // Per-entity code without writing a system: `update` runs every frame for each entity that has
@@ -230,7 +230,7 @@ Behaviour :: struct @Transient {
 // Spins an entity about an axis; a tiny built-in behaviour for samples and tests.
 Spin :: struct {
     axis: Vec3 = .{ 0, 1, 0 };
-    speed: float = 1; @range(-20,20) // radians per second
+    speed: float = 1; @Range(-20,20) // radians per second
 }
 
 // Marks entities that are not part of the saved scene (editor gizmos, spawned effects).
@@ -249,7 +249,7 @@ intern :: (text: string) -> string {
     return copy;
 }
 
-// The value of a `@range(min,max)` note on a struct member, for editor sliders.
+// The value of a `@Range(low, high)` note on a struct member, for editor sliders.
 //
 // ```jai
 // member := find_member(type_info(Camera), "fov");
@@ -257,21 +257,11 @@ intern :: (text: string) -> string {
 // assert(ok && low == 10 && high == 150);
 // ```
 member_range :: (member: *Type_Info_Struct_Member) -> low: float, high: float, found: bool {
-    for note: member.notes {
-        if !begins_with(note, "range(") || note[note.count - 1] != #char ")" continue;
+    range := Reflect.read_note(member.notes, Range_Note,, temp);
 
-        body := slice(note, 6, note.count - 7);
-        comma := find_index_from_left(body, #char ",");
+    if !range.found || range.problems.count return 0, 0, false;
 
-        if comma < 0 continue;
-
-        low, ok1 := string_to_float(slice(body, 0, comma));
-        high, ok2 := string_to_float(slice(body, comma + 1, body.count - comma - 1));
-
-        if ok1 && ok2 return low, high, true;
-    }
-
-    return 0, 0, false;
+    return range.value.low, range.value.high, true;
 }
 
 // The member of a struct type with this name, or null.
@@ -280,16 +270,32 @@ find_member :: (info: *Type_Info_Struct, name: string) -> *Type_Info_Struct_Memb
     return null;
 }
 
-// Whether a struct member carries `@name`.
+// Whether a struct member carries `@name`, with or without arguments. Case and `_` are not
+// looked at.
 member_has_note :: (member: *Type_Info_Struct_Member, name: string) -> bool {
-    for member.notes if it == name return true;
-    return false;
+    return has_note(member.notes, name);
 }
 
 #scope_module
 
+// Whether one of `notes` is named `name`.
+has_note :: (notes: [] string, name: string) -> bool {
+    for notes {
+        note, problem := Reflect.parse_note(it,, temp);
+
+        if !problem && Reflect.same_name(note.name, name) return true;
+    }
+
+    return false;
+}
+
 interned: [..] string;
 
 #scope_file
+
+Range_Note :: struct {
+    low: float; @Positional @Required
+    high: float; @Positional @Required
+} @Note("Range")
 
 #import "String";

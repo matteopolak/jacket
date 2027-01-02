@@ -51,9 +51,9 @@ Attenuation :: enum u8 {
 // A mixing group: sounds on a bus are summed, filtered, and added to the master bus.
 Audio_Bus :: struct {
     name: string;
-    volume: float = 1; @range(0,4)
-    lowpass_hz: float; @range(0,20000) // 0: no filter
-    reverb_send: float; @range(0,1) // how much of the bus goes through the reverb
+    volume: float = 1; @Range(0,4)
+    lowpass_hz: float; @Range(0,20000) // 0: no filter
+    reverb_send: float; @Range(0,1) // how much of the bus goes through the reverb
     used: bool;
 }
 

@@ -20,7 +20,7 @@
 //    A name that cannot be found is warned about and kept, so saving again does not lose it.
 //
 // Left out: components marked `@Transient` (such as `World_Matrix`), entities with `Editor_Only`,
-// members noted `@hidden` or `@transient`, and members that cannot be saved (pointers, procedures).
+// members noted `@Hidden` or `@Transient`, and members that cannot be saved (pointers, procedures).
 // The first save of a component warns about each member of the last kind.
 //
 // Loading is forgiving: components and fields the program does not know are skipped with a
@@ -459,7 +459,6 @@ is_savable :: (info: *Type_Info) -> bool {
 // Whether a struct member is meant to be part of a saved value.
 is_persistent_member :: (member: *Type_Info_Struct_Member) -> bool {
     if member.flags & .CONSTANT || member.flags & .OVERLAY return false;
-    if member_has_note(member, "hidden") || member_has_note(member, "transient") return false;
     return !member_has_note(member, "Hidden") && !member_has_note(member, "Transient");
 }
 
@@ -485,7 +484,7 @@ report_unsaved_members :: (component: string, info: *Type_Info_Struct, prefix: s
         path := tprint("%1%2", prefix, member.name);
 
         if !is_savable(member.type) {
-            log("scene: component '%' member '%' (%) cannot be saved and is left out; note it @transient if that is meant",
+            log("scene: component '%' member '%' (%) cannot be saved and is left out; note it @Transient if that is meant",
                 component, path, cast(Type) member.type, level = .WARNING);
             continue;
         }

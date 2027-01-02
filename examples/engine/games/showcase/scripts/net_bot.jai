@@ -2,8 +2,8 @@
 // something to replicate even with nobody connected. It runs on the server only; clients get its
 // position from the snapshots (Net replicates `Transform` when it is told to).
 Net_Bot :: struct @Script {
-    radius: float = 5; @range(0,30)
-    speed: float = 1.4; @range(0,10) // radians per second
+    radius: float = 5; @Range(0,30)
+    speed: float = 1.4; @Range(0,10) // radians per second
     angle: float;
 }
 

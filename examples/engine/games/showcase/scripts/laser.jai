@@ -2,8 +2,8 @@
 // debug line shows the beam and a small box marks the hit point. Debug drawing lasts one frame
 // and never touches the scene, so it is the quickest way to see what a query returns.
 Laser :: struct @Script {
-    range: float = 12; @range(1,100)
-    speed: float = 40; @range(-360,360) // degrees per second
+    range: float = 12; @Range(1,100)
+    speed: float = 40; @Range(-360,360) // degrees per second
     angle: float;
 }
 

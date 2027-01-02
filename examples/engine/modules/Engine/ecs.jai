@@ -162,11 +162,9 @@ describe_component :: (type: Type) -> Component_Info {
     entry.holds_arrays = holds_arrays(info);
     entry.alignment = max(struct_info.alignment, 1);
 
-    for note: struct_info.notes {
-        if note == "Replicated" entry.flags |= .REPLICATED;
-        if note == "Transient" entry.flags |= .TRANSIENT;
-        if note == "Hidden" entry.flags |= .HIDDEN;
-    }
+    if has_note(struct_info.notes, "Replicated") entry.flags |= .REPLICATED;
+    if has_note(struct_info.notes, "Transient") entry.flags |= .TRANSIENT;
+    if has_note(struct_info.notes, "Hidden") entry.flags |= .HIDDEN;
 
     if entry.size == 0 entry.flags |= .TAG;
 

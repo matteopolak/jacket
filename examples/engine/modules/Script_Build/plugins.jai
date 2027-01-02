@@ -10,9 +10,9 @@
 //                                    (`(tool: *T, ed: *Ed.Editor, canvas: *Ed.Tool_Canvas)`): a viewport tool
 //   @Inspector                       `(value: C, ed: *Ed.Editor, entity: Entity) -> bool` for a component
 //                                    type `C`: its card in the inspector (true also shows the default fields)
-//   @On_Selection_Changed, @Before_Play, @After_Play                       `(ed: *Ed.Editor)`
-//   @On_Scene_Opened, @On_Scene_Saved                                      `(ed: *Ed.Editor, path: string)`
-//   @On_Entity_Created, @On_Entity_Destroyed                               `(ed: *Ed.Editor, entity: Entity)`
+//   @OnSelectionChanged, @BeforePlay, @AfterPlay                       `(ed: *Ed.Editor)`
+//   @OnSceneOpened, @OnSceneSaved                                      `(ed: *Ed.Editor, path: string)`
+//   @OnEntityCreated, @OnEntityDestroyed                               `(ed: *Ed.Editor, entity: Entity)`
 //
 // The program the files join names the editor `Ed` (`Ed :: #import,dir "<editor folder>";`) and imports the engine
 // without a name. The generated `register_editor_plugins :: (ed: *Ed.Editor)` registers everything the build found;
@@ -20,6 +20,15 @@
 // A procedure or struct of the wrong shape is reported at its own line, like a script's `start` and `update`.
 
 #scope_module
+
+Reflect :: #import "Extensions/Reflect";
+
+// Whether a note is `name`, with or without arguments. Case and `_` are not looked at.
+note_is :: (text: string, name: string) -> bool {
+    note, problem := Reflect.parse_note(text,, temp);
+
+    return !problem && Reflect.same_name(note.name, name);
+}
 
 // What the build saw in the editor files.
 Plugin_Seen :: struct {
@@ -43,7 +52,7 @@ Plugin_Procedure :: struct {
 }
 
 // Notes the build reads from a plugin file's procedures.
-PLUGIN_PROCEDURE_NOTES :: string.["Command", "Shortcut", "Inspector", "On_Selection_Changed", "On_Scene_Opened", "On_Scene_Saved", "Before_Play", "After_Play", "On_Entity_Created", "On_Entity_Destroyed"];
+PLUGIN_PROCEDURE_NOTES :: string.["Command", "Shortcut", "Inspector", "OnSelectionChanged", "OnSceneOpened", "OnSceneSaved", "BeforePlay", "AfterPlay", "OnEntityCreated", "OnEntityDestroyed"];
 
 // The procedures a pane or a tool pairs with its struct by their name and first argument.
 PLUGIN_MEMBER_NAMES :: string.["draw", "hover", "press", "drag", "release"];
@@ -60,7 +69,17 @@ note_plugins :: (seen: *Plugin_Seen, message: *Message_Typechecked, project: str
 
             if !is_pane && !is_tool continue;
 
-            _, title := note_argument(note.text);
+            title: string;
+
+            if is_tool {
+                read := Reflect.read_note(.[note.text], Tool_Note,, temp);
+                for problem: read.problems compiler_report(node.enclosing_load.fully_pathed_filename, node.l0, 1, tprint("`@Tool`: %", problem.message));
+                title = read.value.title;
+            } else {
+                read := Reflect.read_note(.[note.text], Pane_Note,, temp);
+                for problem: read.problems compiler_report(node.enclosing_load.fully_pathed_filename, node.l0, 1, tprint("`@Pane`: %", problem.message));
+                title = read.value.title;
+            }
 
             array_add(*seen.structs, .{ node.defined_type, is_tool, copy_string(title), copy_string(node.enclosing_load.fully_pathed_filename), node.l0 });
             break;
@@ -109,7 +128,7 @@ plugin_registration_code :: (seen: *Plugin_Seen, project: string) -> string {
             if note_is(note, "Command") {
                 if !has_plugin_shape(header, "Command", .[Ed_Editor], false) continue;
 
-                _, label := note_argument(note);
+                label := command_label(header, note);
                 if !label.count label = sentence_case(header.name);
 
                 print_to_builder(*builder, "    Ed.register_command(ed, .{ id = \"%\", label = \"%\", shortcut = \"%\", run = %, % });\n",
@@ -205,7 +224,24 @@ plugin_registration_code :: (seen: *Plugin_Seen, project: string) -> string {
 
 #scope_file
 
+Command_Note :: struct {
+    label: string; @Positional @Example("Scatter rocks")
+} @Note("Command")
+
+Shortcut_Note :: struct {
+    key: string; @Positional @Required @Example("Ctrl+Shift+S")
+} @Note("Shortcut")
+
+Pane_Note :: struct {
+    title: string; @Positional @Example("Stats")
+} @Note("Pane")
+
+Tool_Note :: struct {
+    title: string; @Positional @Example("Scatter")
+} @Note("Tool")
+
 Ed_Editor :: "*Editor";
+
 Pointer_Of_Struct :: "*"; // the first argument of a pane or tool procedure: checked by `is_member_of`
 
 // Whether a node is declared in a file under `<project>/editor/` of the main program.
@@ -213,26 +249,6 @@ in_editor_folder :: (node: *Code_Node, project: string) -> bool {
     if !from_main_program(node) return false;
 
     return begins_with(node.enclosing_load.fully_pathed_filename, tprint("%/editor/", project));
-}
-
-// Whether a note is `name`, with or without an argument in parentheses.
-note_is :: (text: string, name: string) -> bool {
-    if text == name return true;
-
-    return begins_with(text, name) && text.count > name.count + 1 && text[name.count] == #char "(" && text[text.count - 1] == #char ")";
-}
-
-// The text inside a note's parentheses, quotes removed: `Pane("Stats")` gives "Stats". The first result says whether
-// there were any.
-note_argument :: (text: string) -> bool, string {
-    open := find_index_from_left(text, #char "(");
-    if open < 0 || text[text.count - 1] != #char ")" return false, "";
-
-    inner := slice(text, open + 1, text.count - open - 2);
-
-    if inner.count >= 2 && inner[0] == #char "\"" && inner[inner.count - 1] == #char "\"" inner = slice(inner, 1, inner.count - 2);
-
-    return true, inner;
 }
 
 // "scatter_selected" is "Scatter selected"; "Stats_Pane" is "Stats pane".
@@ -253,14 +269,22 @@ lower_case :: (name: string) -> string {
     return to_lower_copy(name,, temp);
 }
 
+// The label a `@Command` note names, or "".
+command_label :: (header: *Code_Procedure_Header, note: string) -> string {
+    command := Reflect.read_note(.[note], Command_Note,, temp);
+
+    for problem: command.problems report_plugin(header, "Command", problem.message);
+
+    return command.value.label;
+}
+
 // The key a command's `@Shortcut` note names, or "".
 shortcut_of :: (entry: Plugin_Procedure) -> string {
-    for entry.notes if note_is(it, "Shortcut") {
-        _, key := note_argument(it);
-        return key;
-    }
+    shortcut := Reflect.read_note(entry.notes, Shortcut_Note,, temp);
 
-    return "";
+    for problem: shortcut.problems report_plugin(entry.header, "Shortcut", problem.message);
+
+    return shortcut.value.key;
 }
 
 Hook_Note :: struct {
@@ -281,9 +305,9 @@ hook_of :: (note: string) -> *Hook_Note {
         .{ "ENTITY_DESTROYED", true, false },
     ];
 
-    NOTES :: string.["On_Selection_Changed", "On_Scene_Opened", "On_Scene_Saved", "Before_Play", "After_Play", "On_Entity_Created", "On_Entity_Destroyed"];
+    NOTES :: string.["OnSelectionChanged", "OnSceneOpened", "OnSceneSaved", "BeforePlay", "AfterPlay", "OnEntityCreated", "OnEntityDestroyed"];
 
-    for NOTES if note == it return *HOOKS[it_index];
+    for NOTES if note_is(note, it) return *HOOKS[it_index];
 
     return null;
 }

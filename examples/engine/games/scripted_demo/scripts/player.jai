@@ -1,8 +1,8 @@
 // The player: WASD or the arrow keys walk, Space jumps. Pickups (pickup.jai) raise `score`.
 Player :: struct @Script {
-    speed: float = 4; @range(0,20)
-    jump_speed: float = 6; @range(0,20)
-    gravity: float = 15; @range(0,50)
+    speed: float = 4; @Range(0,20)
+    jump_speed: float = 6; @Range(0,20)
+    gravity: float = 15; @Range(0,50)
     ground: float = 0.5; // the height of the player's centre when standing
     score: s32;
     fall: float; // upward speed, negative while falling

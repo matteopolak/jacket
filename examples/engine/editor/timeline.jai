@@ -9,7 +9,7 @@ Timeline :: struct {
     entity: Entity; // what they drive
     time: float; // the playhead, seconds
     playing: bool;
-    speed: float = 1; @range(0,4)
+    speed: float = 1; @Range(0,4)
     looping := true;
     view_duration: float = 5; // seconds the pane shows across its width
     selected_track: s32 = -1;

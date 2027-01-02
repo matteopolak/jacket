@@ -7,14 +7,14 @@ Fly_Camera :: struct {
     position: Vec3 = .{ 6, 5, 9 };
     yaw: float = 0.55; // radians about +y; 0 looks down -z
     pitch: float = -0.35; // radians about x; negative looks down
-    distance: float = 10; @range(0.1,1000) // how far in front the orbit pivot is
+    distance: float = 10; @Range(0.1,1000) // how far in front the orbit pivot is
     orthographic: bool;
-    ortho_size: float = 6; @range(0.1,1000) // half the visible height when orthographic
-    fov: float = 60; @range(20,120)
+    ortho_size: float = 6; @Range(0.1,1000) // half the visible height when orthographic
+    fov: float = 60; @Range(20,120)
     near: float = 0.1;
-    speed: float = 6; @range(0.5,60) // metres per second
-    boost: float = 3; @range(1,10) // speed factor while shift is held
-    sensitivity: float = 0.0035; @range(0.0005,0.02) // radians per pixel
+    speed: float = 6; @Range(0.5,60) // metres per second
+    boost: float = 3; @Range(1,10) // speed factor while shift is held
+    sensitivity: float = 0.0035; @Range(0.0005,0.02) // radians per pixel
 
     // A glide in progress (`glide` > 0): from where the camera was to where it is going.
     glide: float; // the part left, 1 to 0

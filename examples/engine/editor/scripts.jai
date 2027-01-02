@@ -1040,12 +1040,12 @@ SCRIPT_TEMPLATE :: #string END
 // NAME: a script component. Add it to an entity from the Component menu or the Scripts pane.
 //
 // A script is ordinary Jai. A struct noted @Script is a component: its fields show in the
-// inspector (notes such as @range work as on any component) and are saved with the scene.
+// inspector (notes such as @Range work as on any component) and are saved with the scene.
 // `start` and `update` are found by their names; their first argument says which component they
 // belong to. The Engine, Engine_Math, Linear, Basic and Math modules are already in scope.
 
 NAME :: struct @Script {
-    speed: float = 90; @range(-720,720) // degrees per second
+    speed: float = 90; @Range(-720,720) // degrees per second
     axis: Vec3 = .{ 0, 1, 0 };
 }
 
@@ -1053,7 +1053,7 @@ NAME :: struct @Script {
 start :: (self: *NAME, entity: Entity, game: *Game) {
 }
 
-// Runs every frame in play mode. Note the struct @Edit_Mode as well to run it in the editor too.
+// Runs every frame in play mode. Note the struct @EditMode as well to run it in the editor too.
 update :: (self: *NAME, entity: Entity, game: *Game, dt: float) {
     t := transform(game, entity);
     if !t return;

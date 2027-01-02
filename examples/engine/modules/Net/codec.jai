@@ -6,11 +6,11 @@
 // repeated fields. An asset handle (`Handle(T)`) is the asset's name, so each side finds it in its
 // own pools. Notes on a member change how it is sent:
 //
-//   `@quantize(0.01)`  floats (also inside a nested Vec3) become zigzag varints of value / step;
+//   `@Quantize(0.01)`  floats (also inside a nested Vec3) become zigzag varints of value / step;
 //                      on a Quat it selects the 32-bit smallest-three form
-//   `@smallest_three`  a Quat in 32 bits
-//   `@local`           never sent
-//   `@full`            overrides a default so the member is sent at full precision
+//   `@SmallestThree`  a Quat in 32 bits
+//   `@Local`           never sent
+//   `@Full`            overrides a default so the member is sent at full precision
 //
 // A *delta* encoding writes only the fields that differ from a baseline; a field that is not
 // there keeps its baseline value, which is what protobuf's merge rule already means. A full
@@ -55,7 +55,7 @@ Field_Codec :: struct {
 Struct_Codec :: struct {
     info: *Type_Info_Struct;
     name: string; // schema message name
-    step: float; // inherited `@quantize` step (0: none)
+    step: float; // inherited `@Quantize` step (0: none)
     owns_name: bool; // `name` was allocated for this codec (quantized variants)
     fields: [..] Field_Codec;
     skipped: [..] string; // members that cannot be sent
@@ -83,7 +83,7 @@ Note_Override :: struct {
 }
 
 // Adds a note to `member` of struct `T` as if it were written in the struct, for example
-// `net_override_note(Transform, "position", "quantize(0.01)")`. Call before hosting or joining.
+// `net_override_note(Transform, "position", "Quantize(0.01)")`. Call before hosting or joining.
 net_override_note :: (T: Type, member: string, note: string) {
     info := cast(*Type_Info_Struct) T;
     array_add(*note_overrides, .{ info.name, member, note });
@@ -193,24 +193,17 @@ member_notes :: (info: *Type_Info_Struct, member: *Type_Info_Struct_Member) -> [
 
     // Engine types carry no notes; give the common ones sensible precision.
     if info.name == "Transform" {
-        if member.name == "position" array_add(*notes, "quantize(0.001)");
-        if member.name == "rotation" array_add(*notes, "smallest_three");
+        if member.name == "position" array_add(*notes, "Quantize(0.001)");
+        if member.name == "rotation" array_add(*notes, "SmallestThree");
     }
 
     return notes;
 }
 
-// The value of a note written `name(number)`, or false.
-note_number :: (note: string, name: string) -> float, bool {
-    if !begins_with(note, name) return 0, false;
-
-    rest := slice(note, name.count, note.count - name.count);
-    if rest.count < 3 || rest[0] != #char "(" || rest[rest.count - 1] != #char ")" return 0, false;
-
-    value, ok := string_to_float(slice(rest, 1, rest.count - 2));
-
-    return value, ok;
-}
+// `@Quantize(step)`: the precision a number is sent with.
+Quantize_Note :: struct {
+    step: float; @Positional @Required
+} @Note("Quantize")
 
 // The name a struct goes by in the schema. Linear's types are instances of one polymorphic struct
 // each (every vector's own name is `Vec`), so they are named by their alias.
@@ -274,17 +267,24 @@ build_field :: (field: *Field_Codec, info: *Type_Info_Struct, member: *Type_Info
     smallest := false;
 
     for note: member_notes(info, member) {
-        if note == "local" return false;
+        parsed, problem := Reflect.parse_note(note,, temp);
 
-        if note == "full" {
+        if problem continue;
+
+        if Reflect.same_name(parsed.name, "Local") return false;
+
+        if Reflect.same_name(parsed.name, "Full") {
             step = 0;
             smallest = false;
         }
 
-        if note == "smallest_three" smallest = true;
+        if Reflect.same_name(parsed.name, "SmallestThree") smallest = true;
 
-        value, ok := note_number(note, "quantize");
-        if ok && value > 0 step = value;
+        if Reflect.same_name(parsed.name, "Quantize") {
+            quantize := Reflect.read_note(string.[note], Quantize_Note,, temp);
+
+            if !quantize.problems.count && quantize.value.step > 0 step = quantize.value.step;
+        }
     }
 
     type := member.type;

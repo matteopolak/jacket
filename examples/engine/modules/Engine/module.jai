@@ -62,6 +62,7 @@ Instructions :: #import "Extensions/System";
 #scope_module
 
 Ease :: #import "Extensions/Ease";
+Reflect :: #import "Extensions/Reflect";
 Noise_Module :: #import "Extensions/Noise";
 Font_Module :: #import "Extensions/Font";
 Utf8 :: #import "Extensions/Text";

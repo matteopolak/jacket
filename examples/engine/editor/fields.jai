@@ -20,7 +20,7 @@ Field_Kind :: enum u8 {
     ENTITY; // an entity reference
     COMPONENT; // a `Component_Handle(T)`: an entity that has a `T`
     HANDLE; // an asset handle (shown by name)
-    FONT; // a `string` marked `@font`: a font family, chosen from a list
+    FONT; // a `string` marked `@Font`: a font family, chosen from a list
 }
 
 // One editable member of a component (or of any struct): where it sits and how to show it.
@@ -32,7 +32,7 @@ Field :: struct {
     size: s64;
     type: *Type_Info;
     depth: s32; // how deeply nested
-    has_range: bool; // `@range(low,high)`: a slider between them
+    has_range: bool; // `@Range(low,high)`: a slider between them
     low: float;
     high: float;
     signed: bool; // INT
@@ -70,10 +70,10 @@ is_inspectable :: (info: *Component_Info) -> bool {
     return !(info.flags & .HIDDEN);
 }
 
-// Whether a member is left out of the inspector (`@hidden`, `@transient`, constants).
+// Whether a member is left out of the inspector (`@Hidden`, `@Transient`, constants).
 is_hidden_member :: (member: *Type_Info_Struct_Member) -> bool {
     if member.flags & .CONSTANT || member.flags & .OVERLAY return true;
-    return member_has_note(member, "hidden") || member_has_note(member, "Hidden");
+    return member_has_note(member, "Hidden");
 }
 
 // The editable members of a struct, flattened: a nested struct gives a HEADER and then its own
@@ -119,7 +119,7 @@ field_kind_of :: (member: *Type_Info_Struct_Member) -> Field_Kind {
         case .INTEGER; return .INT;
         case .FLOAT; return .FLOAT;
         case .STRING;
-            if member_has_note(member, "font") return .FONT;
+            if member_has_note(member, "Font") return .FONT;
 
             return .STRING;
         case .ENUM;

@@ -1,9 +1,9 @@
 // Health that drains over time, so the player has to keep collecting pickups. At zero the player
 // starts over at `respawn` with a score of zero.
 Health :: struct @Script {
-    hp: float = 100; @range(0,100)
-    max_hp: float = 100; @range(1,1000)
-    drain: float = 4; @range(0,50) // lost per second
+    hp: float = 100; @Range(0,100)
+    max_hp: float = 100; @Range(1,1000)
+    drain: float = 4; @Range(0,50) // lost per second
     respawn: Vec3 = .{ 0, 0.5, 0 };
 }
 

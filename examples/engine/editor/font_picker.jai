@@ -1,4 +1,4 @@
-// The font picker. A FONT field (a `string` member marked `@font`, as `Text.font`) shows its family in
+// The font picker. A FONT field (a `string` member marked `@Font`, as `Text.font`) shows its family in
 // that family's own face and opens a searchable list of the families the game can use: the default,
 // then the project's font files, then the installed fonts, each drawn in its own face. A font whose
 // license does not let a game ship it is marked. Beside the family, a menu chooses among the faces the

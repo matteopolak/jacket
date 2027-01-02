@@ -5,7 +5,7 @@
 //
 // ```jai,no_run
 // Rotator :: struct @Script {
-//     speed: float = 90; @range(-720,720) // degrees per second
+//     speed: float = 90; @Range(-720,720) // degrees per second
 // }
 //
 // update :: (rotator: *Rotator, entity: Entity, game: *Game, dt: float) {
@@ -19,7 +19,7 @@
 // components, so the inspector, the Component menu and scene files see them with no special case.
 //
 // `start` runs once per entity, before its first `update` of a play session. `update` runs every
-// frame while the game plays (or steps). A struct noted `@Edit_Mode` also gets `update` while the
+// frame while the game plays (or steps). A struct noted `@EditMode` also gets `update` while the
 // editor is not playing, with the real frame time as `dt`.
 //
 // Scripts may change the world right away (spawn, despawn, add and remove components): each call
@@ -39,7 +39,7 @@ Script_Info :: struct {
     line: s32;
     start: Script_Start;
     update: Script_Update;
-    edit_mode: bool; // `@Edit_Mode`: `update` also runs while the editor is not playing
+    edit_mode: bool; // `@EditMode`: `update` also runs while the editor is not playing
     started: [..] u32; // per entity index, the generation `start` last ran for
     library: s32; // the hot-reloaded library that registered it (hot.jai); 0 for the program itself
 }
@@ -114,7 +114,7 @@ add_script :: (game: *Game, type: Type, file := "", line: s32 = 0, start: Script
     script.start = start;
     script.update = update;
     script.edit_mode = false;
-    for (cast(*Type_Info_Struct) type).notes if it == "Edit_Mode" script.edit_mode = true;
+    if has_note((cast(*Type_Info_Struct) type).notes, "EditMode") script.edit_mode = true;
 
     script.started.count = 0;
 

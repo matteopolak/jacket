@@ -42,8 +42,8 @@ Hero :: struct {
     weapon: Mesh_Handle;
     skin: Texture_Handle;
     history: [..] s32;
-    secret: s32 = 7; @hidden
-    cache: s32 = 9; @transient
+    secret: s32 = 7; @Hidden
+    cache: s32 = 9; @Transient
 }
 
 Marker :: struct {}
@@ -166,7 +166,7 @@ scene_round_trips_every_builtin_component :: (t: *Test) {
     rigid := get(b, body, Rigid_Body);
 
     assert(rigid.kind == .KINEMATIC && rigid.mass == 3 && rigid.layer == 4 && rigid.mask == 0xF0F0 && rigid.continuous);
-    assert(rigid.handle == 0); // @hidden: not saved
+    assert(rigid.handle == 0); // @Hidden: not saved
     collider := get(b, body, Collider);
 
     assert(collider.shape == .CAPSULE && collider.height == 2 && collider.mesh == renderer.mesh && collider.offset == Vec3.{ 0, 0.5, 0 });
@@ -681,7 +681,7 @@ Turret :: struct {
     target_cache: *s32;
     aim: Turret_Aim;
     watchers: [..] *s32;
-    scratch: *u8; @transient
+    scratch: *u8; @Transient
 }
 
 scene_warns_once_for_each_member_it_cannot_write :: (t: *Test) {

@@ -25,7 +25,7 @@
 //
 // Entities with a body should be roots (no `Parent`): the body's pose is the entity's `Transform`.
 // Everything a slider in the editor needs is in `physics_settings(game)`, a `Physics_Settings`
-// whose members carry `@range` notes.
+// whose members carry `@Range` notes.
 
 Phys :: #import,dir "../Physics";
 
@@ -69,19 +69,19 @@ Physics_Hit :: struct {
 // slides along walls, steps up small ledges and stays on the ground. It is not a body, so other
 // bodies do not see it, but it pushes dynamic ones.
 Character_Controller :: struct {
-    radius: float = 0.3; @range(0.05,5)
-    height: float = 1.8; @range(0.2,10) // in all, caps included
-    max_slope: float = 0.8; @range(0,1.5) // steepest walkable ground, radians
-    step_height: float = 0.35; @range(0,2)
-    push_strength: float = 1; @range(0,10)
-    gravity_scale: float = 1; @range(0,5)
+    radius: float = 0.3; @Range(0.05,5)
+    height: float = 1.8; @Range(0.2,10) // in all, caps included
+    max_slope: float = 0.8; @Range(0,1.5) // steepest walkable ground, radians
+    step_height: float = 0.35; @Range(0,2)
+    push_strength: float = 1; @Range(0,10)
+    gravity_scale: float = 1; @Range(0,5)
     mask: u32 = 0xFFFF_FFFF;
     desired: Vec3; // the velocity to walk at, set by gameplay
     velocity: Vec3; // how it really moved last step (read only)
     grounded: bool; // standing on walkable ground (read only)
-    vertical_speed: float; @hidden // falling speed, kept between steps
-    ready: bool; @hidden
-    state: Phys.Character; @hidden
+    vertical_speed: float; @Hidden // falling speed, kept between steps
+    ready: bool; @Hidden
+    state: Phys.Character; @Hidden
 }
 
 // Per-body bookkeeping, indexed by the body's slot.
@@ -170,7 +170,7 @@ physics :: (game: *Game) -> *Physics_Service {
     return cast(*Physics_Service) find_service(game, "physics");
 }
 
-// The world's settings; the editor shows a slider for each member (read their `@range` notes with
+// The world's settings; the editor shows a slider for each member (read their `@Range` notes with
 // `type_info(Phys.Physics_Settings)` and `member_range`). Null before `enable_physics`.
 physics_settings :: (game: *Game) -> *Phys.Physics_Settings {
     service := physics(game);

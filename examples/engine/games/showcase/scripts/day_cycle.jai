@@ -1,9 +1,9 @@
 // Turns a directional light through the day: the sun rises, climbs, sets and the light goes from
 // warm to white to red to a dim blue. `hour` is where it starts, so a scene can open at dusk.
 Day_Cycle :: struct @Script {
-    hour: float = 15; @range(0,24)
-    day_seconds: float = 90; @range(5,600) // a full day, in real seconds
-    noon: float = 3.2; @range(0,10) // brightness at midday
+    hour: float = 15; @Range(0,24)
+    day_seconds: float = 90; @Range(5,600) // a full day, in real seconds
+    noon: float = 3.2; @Range(0,10) // brightness at midday
 }
 
 update :: (cycle: *Day_Cycle, entity: Entity, game: *Game, dt: float) {

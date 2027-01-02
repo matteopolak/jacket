@@ -13,22 +13,22 @@ NAV_MAX_AREAS :: 32;
 // A polygon, link or agent that does not exist.
 NAV_INVALID :: cast(s32) -1;
 
-// What a bake makes of the input. The `@range` notes are the bounds the editor's sliders use.
+// What a bake makes of the input. The `@Range` notes are the bounds the editor's sliders use.
 //
 // ```jai
 // settings := Nav_Build_Settings.{ agent_radius = 0.3, cell_size = 0.2 };
 // ```
 Nav_Build_Settings :: struct {
-    cell_size: float = 0.25; @range(0.05,2) // meters, on the ground plane; smaller is finer and slower
-    cell_height: float = 0.1; @range(0.02,1) // meters, vertically
-    agent_radius: float = 0.4; @range(0,4)
-    agent_height: float = 1.8; @range(0.2,10)
-    max_climb: float = 0.4; @range(0,3) // the tallest step an agent walks up or down
-    max_slope: float = 45; @range(1,89) // degrees; steeper ground is not walkable
-    min_region_area: float = 1; @range(0,200) // square meters; smaller islands are dropped
-    flatness: float = 0.12; @range(0,1) // how far a polygon may stray from the ground it covers, meters
-    max_polygon_cells: s32 = 24; @range(1,128) // the longest side of a polygon, in cells
-    tile_size: s32 = 0; @range(0,512) // cells per tile side; 0 bakes one tile
+    cell_size: float = 0.25; @Range(0.05,2) // meters, on the ground plane; smaller is finer and slower
+    cell_height: float = 0.1; @Range(0.02,1) // meters, vertically
+    agent_radius: float = 0.4; @Range(0,4)
+    agent_height: float = 1.8; @Range(0.2,10)
+    max_climb: float = 0.4; @Range(0,3) // the tallest step an agent walks up or down
+    max_slope: float = 45; @Range(1,89) // degrees; steeper ground is not walkable
+    min_region_area: float = 1; @Range(0,200) // square meters; smaller islands are dropped
+    flatness: float = 0.12; @Range(0,1) // how far a polygon may stray from the ground it covers, meters
+    max_polygon_cells: s32 = 24; @Range(1,128) // the longest side of a polygon, in cells
+    tile_size: s32 = 0; @Range(0,512) // cells per tile side; 0 bakes one tile
 }
 
 // An oriented box that changes what is under it. With `area` 0 it blocks (nothing is walkable

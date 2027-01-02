@@ -7,8 +7,8 @@ Pickup_State :: struct @Script @Replicated {
 }
 
 Net_Pickup :: struct @Script {
-    reach: float = 0.9; @range(0.1,5)
-    ring: float = 5; @range(1,30)
+    reach: float = 0.9; @Range(0.1,5)
+    ring: float = 5; @Range(1,30)
 }
 
 update :: (pickup: *Net_Pickup, entity: Entity, game: *Game, dt: float) {

@@ -11,7 +11,7 @@
 // player := spawn_with(*game.world, Transform.{}, Health.{}, Networked.{ owner = client_id });
 // ```
 Networked :: struct {
-    id: u32; @transient // assigned by the server
+    id: u32; @Transient // assigned by the server
     owner: u32;
 }
 

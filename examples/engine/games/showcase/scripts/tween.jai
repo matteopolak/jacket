@@ -11,8 +11,8 @@ Tween_Kind :: enum u8 {
 
 Tween :: struct @Script {
     kind: Tween_Kind = .OUT_BOUNCE;
-    rise: float = 2; @range(0,10) // metres
-    seconds: float = 1.6; @range(0.1,10) // one way
+    rise: float = 2; @Range(0,10) // metres
+    seconds: float = 1.6; @Range(0.1,10) // one way
     clock: float; // seconds into the trip
     home: float; // where it rests, taken from the entity when play starts
 }

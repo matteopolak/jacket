@@ -42,7 +42,7 @@
 // - [save_state], [load_state] and [state_hash] for rollback and desync checks; [debug_draw]
 //   for line output; [Stats2D] counters (pairs tested, manifolds, solver work, allocations).
 //
-// Every tunable is a field of [Settings2D] (`world.settings`), annotated with `@range` for the
+// Every tunable is a field of [Settings2D] (`world.settings`), annotated with `@Range` for the
 // editor's sliders. Stepping allocates nothing once the world's buffers are big enough; call
 // [reserve_capacity] to size them up front.
 //

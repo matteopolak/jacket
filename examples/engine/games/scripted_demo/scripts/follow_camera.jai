@@ -1,8 +1,8 @@
 // Keeps the camera behind and above the player, catching up smoothly.
 Follow_Camera :: struct @Script {
-    distance: float = 7; @range(1,50)
-    height: float = 4; @range(0,50)
-    sharpness: float = 4; @range(0.1,30) // how quickly it catches up
+    distance: float = 7; @Range(1,50)
+    height: float = 4; @Range(0,50)
+    sharpness: float = 4; @Range(0.1,30) // how quickly it catches up
 }
 
 update :: (follow: *Follow_Camera, entity: Entity, game: *Game, dt: float) {

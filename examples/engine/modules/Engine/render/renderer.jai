@@ -16,48 +16,48 @@
 // render(renderer, game, target);
 // ```
 
-// Every knob of the renderer. The editor shows these as sliders (the `@range` notes).
+// Every knob of the renderer. The editor shows these as sliders (the `@Range` notes).
 Render_Settings :: struct {
     shadows := true;
-    shadow_size: s32 = 2048; @range(256,4096)
-    shadow_distance: float = 60; @range(5,500)
-    cascade_split: float = 0.75; @range(0,1) // 0: even splits, 1: logarithmic
-    shadow_bias: float = 0.0005; @range(0,0.01)
-    shadow_normal_bias: float = 0.02; @range(0,0.5)
-    shadow_softness: s32 = 1; @range(0,3) // PCF radius in texels
+    shadow_size: s32 = 2048; @Range(256,4096)
+    shadow_distance: float = 60; @Range(5,500)
+    cascade_split: float = 0.75; @Range(0,1) // 0: even splits, 1: logarithmic
+    shadow_bias: float = 0.0005; @Range(0,0.01)
+    shadow_normal_bias: float = 0.02; @Range(0,0.5)
+    shadow_softness: s32 = 1; @Range(0,3) // PCF radius in texels
 
     ssao := true;
-    ssao_radius: float = 0.5; @range(0.05,4)
-    ssao_intensity: float = 1.5; @range(0.1,4)
-    ssao_samples: s32 = 12; @range(4,64)
-    ssao_strength: float = 1; @range(0,1)
+    ssao_radius: float = 0.5; @Range(0.05,4)
+    ssao_intensity: float = 1.5; @Range(0.1,4)
+    ssao_samples: s32 = 12; @Range(4,64)
+    ssao_strength: float = 1; @Range(0,1)
 
     ssr := true;
-    ssr_steps: s32 = 32; @range(4,128)
-    ssr_thickness: float = 0.35; @range(0.01,4)
-    ssr_distance: float = 20; @range(1,200)
-    ssr_max_roughness: float = 0.5; @range(0,1)
-    ssr_strength: float = 1; @range(0,2)
+    ssr_steps: s32 = 32; @Range(4,128)
+    ssr_thickness: float = 0.35; @Range(0.01,4)
+    ssr_distance: float = 20; @Range(1,200)
+    ssr_max_roughness: float = 0.5; @Range(0,1)
+    ssr_strength: float = 1; @Range(0,2)
 
     gi := true;
-    gi_strength: float = 1; @range(0,2)
-    gi_spacing: float = 2; @range(0.25,16) // metres between probes
-    gi_max_probes: s32 = 4096; @range(64,32768)
-    gi_rays: s32 = 64; @range(16,256) // per probe per update
-    gi_probes_per_frame: s32 = 512; @range(16,32768)
-    gi_hysteresis: float = 0.95; @range(0,0.999)
+    gi_strength: float = 1; @Range(0,2)
+    gi_spacing: float = 2; @Range(0.25,16) // metres between probes
+    gi_max_probes: s32 = 4096; @Range(64,32768)
+    gi_rays: s32 = 64; @Range(16,256) // per probe per update
+    gi_probes_per_frame: s32 = 512; @Range(16,32768)
+    gi_hysteresis: float = 0.95; @Range(0,0.999)
 
     occlusion_culling := true;
     reuse_frames := true; // a frame, or shadow maps, that would match the last ones are not drawn again
     fxaa := true;
-    exposure: float = 0.8; @range(0.05,16)
-    ambient: float = 0.7; @range(0,4)
-    fog_density: float = 0; @range(0,0.2)
+    exposure: float = 0.8; @Range(0.05,16)
+    ambient: float = 0.7; @Range(0,4)
+    fog_density: float = 0; @Range(0,0.2)
     sky_top: Color = .{ 0.12, 0.3, 0.72, 1 };
     sky_horizon: Color = .{ 0.62, 0.72, 0.85, 1 };
     ground: Color = .{ 0.22, 0.2, 0.18, 1 };
-    cluster_far: float = 120; @range(10,1000)
-    resolution_scale: float = 1; @range(0.25,2)
+    cluster_far: float = 120; @Range(10,1000)
+    resolution_scale: float = 1; @Range(0.25,2)
     debug_view: Debug_View;
     debug_lines := true;
 }

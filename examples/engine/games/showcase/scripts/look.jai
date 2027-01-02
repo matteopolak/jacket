@@ -2,16 +2,16 @@
 
 // Gives the entity a built-in shape and a physically based material. Scene files can only name
 // meshes and materials that are already loaded, so a Look makes its own and this project needs no
-// asset files. It runs in the editor's scene view too (@Edit_Mode), so edits show while editing.
-Look :: struct @Script @Edit_Mode {
+// asset files. It runs in the editor's scene view too (@EditMode), so edits show while editing.
+Look :: struct @Script @EditMode {
     shape: Shape;
     color: Color = .{ 0.8, 0.8, 0.8, 1 }; // alpha below 1 makes it glass
-    roughness: float = 0.5; @range(0,1)
-    metallic: float; @range(0,1)
-    glow: float; @range(0,20) // the surface emits its own colour
-    applied: Color; @transient // what the material was last made from
-    applied_finish: Vec3; @transient
-    applied_shape: Shape; @transient
+    roughness: float = 0.5; @Range(0,1)
+    metallic: float; @Range(0,1)
+    glow: float; @Range(0,20) // the surface emits its own colour
+    applied: Color; @Transient // what the material was last made from
+    applied_finish: Vec3; @Transient
+    applied_shape: Shape; @Transient
 }
 
 update :: (look: *Look, entity: Entity, game: *Game, dt: float) {

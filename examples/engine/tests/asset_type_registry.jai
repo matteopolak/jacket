@@ -160,7 +160,7 @@ Forgetful :: struct {
 }
 
 Careful :: struct {
-    voice: Handle(Unregistered); @transient
+    voice: Handle(Unregistered); @Transient
 }
 
 speech_register :: () {

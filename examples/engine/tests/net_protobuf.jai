@@ -12,12 +12,12 @@ Sample :: struct @Replicated {
     armor: s32;
     name: string;
     slots: [3] u8;
-    position: Vec3; @quantize(0.01)
+    position: Vec3; @Quantize(0.01)
     velocity: Vec3;
-    rotation: Quat; @smallest_three
+    rotation: Quat; @SmallestThree
     alive: bool = true;
     score: u64;
-    debug_counter: s32; @local
+    debug_counter: s32; @Local
 }
 
 // The schema is generated at compile time from the type's reflection data.

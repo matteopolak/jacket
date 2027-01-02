@@ -1,8 +1,8 @@
 // Makes a light waver like a flame: gradient noise over time, so no two lights flicker alike.
 Flicker :: struct @Script {
-    base: float = 6; @range(0,50)
-    amount: float = 0.3; @range(0,1) // how far it swings, as a fraction of `base`
-    rate: float = 3; @range(0,30) // how fast
+    base: float = 6; @Range(0,50)
+    amount: float = 0.3; @Range(0,1) // how far it swings, as a fraction of `base`
+    rate: float = 3; @Range(0,30) // how fast
     seed: u32 = 1;
 }
 

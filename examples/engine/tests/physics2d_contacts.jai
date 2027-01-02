@@ -207,15 +207,12 @@ physics2d_settings_are_annotated_for_sliders :: (t: *Test) {
     annotated := 0;
 
     for *m: info.members {
-        ranged := false;
-
-        for note: m.notes {
-            if begins_with(note, "range(") ranged = true;
-        }
+        _, _, ranged := member_range(m);
 
         number := m.type.type == .FLOAT || m.type.type == .INTEGER;
+
         if number {
-            expect(ranged, tprint("setting `%` has a @range", m.name));
+            expect(ranged, tprint("setting `%` has a @Range", m.name));
             annotated += 1;
         }
     }

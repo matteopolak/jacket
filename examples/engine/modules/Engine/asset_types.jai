@@ -230,7 +230,6 @@ slot_name :: (pool: *Pool_Base, index: u32, generation: u32) -> string {
 unregistered_asset_member :: (info: *Type_Info_Struct, depth := 0) -> string, *Type_Info_Struct {
     for member: info.members {
         if member.flags & .CONSTANT || member.flags & .OVERLAY || !member.type continue;
-        if member_has_note(*member, "hidden") || member_has_note(*member, "transient") continue;
         if member_has_note(*member, "Hidden") || member_has_note(*member, "Transient") continue;
 
         type := member.type;
@@ -259,7 +258,7 @@ check_asset_members :: (component: *Type_Info_Struct) {
 
     asset := handle_target(handle).name;
 
-    assert(false, "component '%' member '%' is a handle to '%', which is not a registered asset type. Call register_asset_type(%, ...) before the component is first used, or note the member @transient.",
+    assert(false, "component '%' member '%' is a handle to '%', which is not a registered asset type. Call register_asset_type(%, ...) before the component is first used, or note the member @Transient.",
         component.name, path, asset, asset);
 }
 
