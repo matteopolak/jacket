@@ -5,8 +5,10 @@ use std::sync::Arc;
 use jai_language_server::{DocumentUri, Environment, Limits, Position, Session};
 #[cfg(unix)]
 use test_support::TempDir;
+#[cfg(unix)]
+use test_support::lsp::lean_session;
 use test_support::lsp::server::Setup;
-use test_support::lsp::{at_last, file_uri, lean_session};
+use test_support::lsp::{at_last, file_uri};
 
 #[test]
 fn definition_and_hierarchy_encode_reserved_native_filename_characters() {
