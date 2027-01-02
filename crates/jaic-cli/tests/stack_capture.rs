@@ -65,3 +65,23 @@ fn native_capture_keeps_frames_and_disabled_tracing_stays_empty() {
 
     assert!(run.status.success(), "{run:?}");
 }
+
+#[test]
+#[cfg(windows)]
+fn the_system_unwinder_walks_direct_frames() {
+    let dir = test_support::TempDir::new("windows-unwind");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/compiler/regressions/windows-unwind.jai");
+    let executable = dir.join("unwind.exe");
+    let build = test_support::jaic!()
+        .args(["-backend", "direct", "-exe"])
+        .arg(&executable)
+        .arg(&source)
+        .output()
+        .unwrap();
+
+    assert!(build.status.success(), "{build:?}");
+    let run = Command::new(executable).output().unwrap();
+
+    assert!(run.status.success(), "{run:?}");
+}

@@ -256,25 +256,14 @@ fn decoded(image: &Path) -> Vec<(u64, String, String, u64)> {
     out
 }
 
-/// The Microsoft x64 unwind code a prologue's instruction makes, as llvm-readobj names it
-/// (`Some(None)`: none, for the `sub rsp, 0` a frame of no bytes keeps), or `None` for an
-/// instruction a prologue must not have.
-fn unwind_code(mnemonic: &str, operands: &str) -> Option<Option<String>> {
+/// The Microsoft x64 unwind code a prologue's instruction makes, as llvm-readobj names it, or
+/// `None` for an instruction a prologue must not have. The allocation follows the prologue.
+fn unwind_code(mnemonic: &str, operands: &str) -> Option<String> {
     let register = |r: &str| r.trim_start_matches('%').to_ascii_uppercase();
 
     match (mnemonic, operands.split_once(", ")) {
-        ("pushq", None) => Some(Some(format!("PUSH_NONVOL reg={}", register(operands)))),
-        ("movq", Some(("%rsp", "%rbp"))) => Some(Some("SET_FPREG reg=RBP, offset=0x0".into())),
-        ("subq", Some((amount, "%rsp"))) => {
-            let size = u64::from_str_radix(amount.trim_start_matches("$0x"), 16).ok()?;
-            let kind = if size <= 128 {
-                "ALLOC_SMALL"
-            } else {
-                "ALLOC_LARGE"
-            };
-
-            Some((size > 0).then(|| format!("{kind} size={size}")))
-        }
+        ("pushq", None) => Some(format!("PUSH_NONVOL reg={}", register(operands))),
+        ("movq", Some(("%rsp", "%rbp"))) => Some("SET_FPREG reg=RBP, offset=0x0".into()),
         _ => None,
     }
 }
@@ -394,9 +383,7 @@ fn coff_links(dir: &Path, id: &str, object: &Path) {
                 panic!("{id}: `{mnemonic} {operands}` at {address:#x} in a prologue")
             });
 
-            if let Some(made) = made {
-                expected.push(format!("0x{:02X}: {made}", next - start));
-            }
+            expected.push(format!("0x{:02X}: {made}", next - start));
 
             i += 1;
         }
