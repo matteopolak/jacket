@@ -251,11 +251,17 @@ fn entries_are_completed_from_the_jai_files_of_the_project() {
 fn a_package_module_is_completed_from_the_folders_that_hold_module_jai() {
     let items = complete(
         "[package]\nmodule = \"|\"\n",
-        &[("Parser/module.jai", ""), ("docs/readme.md", "")], // repo-paths: fixture
+        &[
+            ("Parser/module.jai", ""),
+            ("docs/readme.md", ""), // repo-paths: fixture
+            ("notes/parser.jai", ""),
+        ],
     );
 
     assert!(items.labels().contains(&"Parser"));
-    assert!(!items.labels().contains(&"notes"));
+    // Folders without a `module.jai`, one of them with other Jai files.
+    assert!(!items.labels().contains(&"docs"), "{:?}", items.labels());
+    assert!(!items.labels().contains(&"notes"), "{:?}", items.labels());
 }
 
 #[test]

@@ -144,8 +144,8 @@ fn fresh_diagnostics(text: &str) -> Vec<String> {
     diagnostics_of(&mut server, &doc)
 }
 
-/// Every hover and definition of the edited server is the fresh one's.
-fn assert_same(source: &str) {
+/// Every hover and definition of the edited server is the fresh one's. Returns them.
+fn assert_same(source: &str) -> Vec<String> {
     let (edited, fresh) = edited_and_fresh(source);
     let differing: Vec<String> = edited
         .iter()
@@ -156,6 +156,21 @@ fn assert_same(source: &str) {
 
     assert_eq!(edited.len(), fresh.len());
     assert!(differing.is_empty(), "{}", differing.join("\n"));
+    fresh
+}
+
+/// Some answer hovers a text that starts with `start`.
+#[track_caller]
+fn assert_hovered(answers: &[String], start: &str) {
+    let hover = format!("Some({start:?}");
+    // Without the closing quote and parenthesis: the text goes on.
+    let hover = hover.trim_end_matches('"');
+
+    assert!(
+        answers.iter().any(|a| a.contains(hover)),
+        "no hover {start:?} in {}",
+        answers.join("\n")
+    );
 }
 
 /// A foreign procedure made again by an edit beside it has its parameters and library
@@ -217,7 +232,7 @@ main :: () {
 /// instance reads does not try to make it again from its text.
 #[test]
 fn editing_beside_a_baked_instance_does_not_remake_its_parameter() {
-    let (edited, fresh) = edited_and_fresh(
+    let answers = assert_same(
         "
 stub :: ($$x: int) -> bool {
     return is_constant(x);
@@ -234,7 +249,9 @@ sum :: ($$n: int, k: int) -> int {
 ",
     );
 
-    assert_eq!(edited.len(), fresh.len());
+    // The baked parameters, and the procedure the body asks about, are still described.
+    assert_hovered(&answers, "n: s64\n");
+    assert_hovered(&answers, "#scope_export sum :: ($$n: int, k: int) -> int");
 }
 
 /// The instances of a polymorphic procedure an edit made again leave one set of facts at the
@@ -366,16 +383,27 @@ fn a_hover_does_not_change_when_the_lints_have_run() {
 
 #add_context buffer: *Buffer(9);
 
-main :: () {}
+main :: () {
+    spare := 1;
+}
 ";
     let (mut server, doc) = open(source);
     // A hover makes the compile alone; publishing runs the lints too.
     let cursor = doc.position("v|alues");
     let before = server.try_hover(&doc, cursor).map(|h| h.text);
-    let _ = server.diagnostics(&doc);
+
+    server.settle();
+    let published = server.diagnostics(&doc);
+
+    // The lint about `spare` shows that the lints ran.
+    assert!(
+        published.iter().any(|d| d.code == "unused_variable"),
+        "{published:?}"
+    );
     let after = server.try_hover(&doc, cursor).map(|h| h.text);
 
-    assert_eq!(before, after, "{source}");
+    assert_eq!(before.as_deref(), Some("values: [N] int"), "{source}");
+    assert_eq!(after, before, "{source}");
 }
 
 /// A struct made again by an edit beside the structs it holds is found by the edits of those:
@@ -485,7 +513,7 @@ main :: () {
 /// the text it has now: the field's span is one of the file's though the struct is not.
 #[test]
 fn a_context_member_is_moved_with_its_file_after_an_edit() {
-    let (edited, fresh) = edited_and_fresh(
+    let answers = assert_same(
         "Backend_State :: struct {
     frames: int;
 }
@@ -494,7 +522,7 @@ fn a_context_member_is_moved_with_its_file_after_an_edit() {
 ",
     );
 
-    assert_eq!(edited.len(), fresh.len());
+    assert_hovered(&answers, "backend_state: *Backend_State\n");
 }
 
 /// An `#if` that compares an enum with an inferred member is checked once, before the module

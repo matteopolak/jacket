@@ -64,11 +64,14 @@ fn the_types_a_polymorphic_parameter_stands_for_are_listed_in_one_order_whicheve
     };
 
     for cursor in ["$|T", "x: $|T", "-> |T"] {
+        let expected = hovered(&mut fresh, &fresh_main, cursor);
+
         assert_eq!(
-            hovered(&mut s, &main, cursor),
-            hovered(&mut fresh, &fresh_main, cursor),
+            expected.as_ref().map(|h| &*h.0),
+            Some("T :: float32\nT :: s64"),
             "{cursor}"
         );
+        assert_eq!(hovered(&mut s, &main, cursor), expected, "{cursor}");
     }
 }
 

@@ -75,5 +75,7 @@ fn walks_per_pull(parts: usize) -> usize {
 fn a_pull_collects_the_loads_no_more_often_with_more_files_open() {
     let (few, many) = (walks_per_pull(3), walks_per_pull(12));
 
+    // The count moves, so that an equal one says something.
+    assert!(few > 0, "no pull collected the loads");
     assert_eq!(few, many);
 }

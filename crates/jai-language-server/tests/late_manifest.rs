@@ -6,8 +6,9 @@ use serde_json::{Value, json};
 use test_support::lsp::{environment, project, settle, uri_of};
 use test_support::tmp::TempDir;
 
-const MAIN: &str =
-    "#import \"Basic\";\n#import \"Shapes\";\nmain :: () { print(\"%\\n\", shape_sides()); }\n";
+/// `planted` is an error of its own, which a program checked with its modules reports alone.
+const MAIN: &str = "#import \"Basic\";\n#import \"Shapes\";\n\
+    main :: () { print(\"%\\n\", shape_sides()); planted: int = \"\"; print(\"%\\n\", planted); }\n";
 
 const MODULE: &str = "shape_sides :: () -> int { return 4; }\n";
 
@@ -123,17 +124,16 @@ fn errors_with(settle_before_manifest: bool, inside: bool) -> Vec<String> {
             "textDocument/diagnostic", "params": {"textDocument": {"uri": main.as_str()}}}));
         let report = out
             .iter()
-            .find(|m| m["id"] == 10 + round && m.get("method").is_none());
+            .find(|m| m["id"] == 10 + round && m.get("method").is_none())
+            .expect("the pull is answered");
 
-        messages = report.map_or_else(Vec::new, |r| {
-            r["result"]["items"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|d| d["severity"] == 1)
-                .map(|d| d["message"].as_str().unwrap_or_default().to_string())
-                .collect()
-        });
+        messages = report["result"]["items"]
+            .as_array()
+            .expect("a full report")
+            .iter()
+            .filter(|d| d["severity"] == 1)
+            .map(|d| d["message"].as_str().unwrap_or_default().to_string())
+            .collect();
         settle::editor_loop(&mut client);
     }
 
@@ -141,22 +141,25 @@ fn errors_with(settle_before_manifest: bool, inside: bool) -> Vec<String> {
     messages
 }
 
+/// The one error of [`MAIN`] once `Shapes` is found.
+const PLANTED: &str = "type mismatch: expected `s64`, found `string`";
+
 #[test]
 fn a_manifest_in_the_folder_sets_the_module_folders() {
-    assert_eq!(errors_with(false, true), Vec::<String>::new());
+    assert_eq!(errors_with(false, true), [PLANTED]);
 }
 
 #[test]
 fn a_manifest_above_the_folder_sets_the_module_folders() {
-    assert_eq!(errors_with(false, false), Vec::<String>::new());
+    assert_eq!(errors_with(false, false), [PLANTED]);
 }
 
 #[test]
 fn a_manifest_in_the_folder_sent_after_indexing_sets_the_module_folders() {
-    assert_eq!(errors_with(true, true), Vec::<String>::new());
+    assert_eq!(errors_with(true, true), [PLANTED]);
 }
 
 #[test]
 fn a_manifest_above_the_folder_sent_after_indexing_sets_the_module_folders() {
-    assert_eq!(errors_with(true, false), Vec::<String>::new());
+    assert_eq!(errors_with(true, false), [PLANTED]);
 }

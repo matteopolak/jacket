@@ -559,7 +559,7 @@ fn asm_session(statement: &str) -> (Server, Doc) {
 #[test]
 fn asm_mnemonic_completion_filters_the_compilers_instruction_table() {
     let (mut s, main) = asm_session("vpad");
-    let found = items(&mut s, &main, "vpad|dd.y");
+    let found = items(&mut s, &main, "vpad|\n");
 
     assert!(!found.is_empty());
     assert!(
@@ -627,7 +627,7 @@ fn asm_operand_completion_offers_registers_and_jai_variables() {
     assert!(has("print").is_none() && has("add").is_none(), "{found:?}");
     let (mut s, main) = asm_session("add acc, to");
 
-    assert_eq!(names(&mut s, &main, "mov acc, to|tal"), ["total"]);
+    assert_eq!(names(&mut s, &main, "add acc, to|"), ["total"]);
 }
 
 #[test]

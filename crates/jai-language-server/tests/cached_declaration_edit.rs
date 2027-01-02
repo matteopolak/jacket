@@ -108,9 +108,34 @@ fn edits_through_the_protocol_answer_as_fresh(
         // kept compile when it can be.
         edited.replace(&mut module_doc, &format!("{commented}// b\n"));
         edited.diagnostics(&module_doc);
+
+        // A compile took the modules from the unit cache, so the kept one holds stubs.
+        let logs = edited.take_logs();
+
+        assert!(logs.iter().any(|l| l.contains(" hit, 0 built")), "{logs:?}");
+        let work = |server: &mut Server| {
+            let stats = server
+                .try_query("jai/stats", &main_doc, at, serde_json::json!({}))
+                .unwrap();
+
+            (
+                stats["declarations"].as_u64(),
+                stats["declarationFallbacks"]["notADeclaration"]
+                    .as_u64()
+                    .unwrap_or(0),
+            )
+        };
+        let (replaced, refused) = work(&mut edited);
+
         edited.replace(&mut module_doc, &changed);
 
         let got = answers(&mut edited, &main_doc, &module_doc);
+        let (replaced_after, refused_after) = work(&mut edited);
+
+        // A `using` declares names beside its own, so its edit is not made in the kept
+        // compile: the program is checked again.
+        assert_eq!(replaced_after, replaced, "{changed:?}");
+        assert!(refused_after > refused, "{changed:?}");
 
         std::fs::write(&library.module, &changed).unwrap();
         std::fs::write(&library.main, &main_after).unwrap();

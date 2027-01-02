@@ -113,9 +113,19 @@ fn a_request_queued_ahead_of_its_cancellation_is_cancelled() {
 
 #[test]
 fn cancellations_that_never_match_do_not_fill_the_store() {
-    let mut session = started();
+    let mut session = JsonSession::new(
+        Limits {
+            cancelled_requests: 4,
+            ..Limits::default()
+        },
+        test_support::lsp::lean_environment(),
+    );
     let uri = "file:///workspace/main.jai";
 
+    send(
+        &mut session,
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+    );
     open(&mut session, uri, "a :: 1;\n");
 
     for id in 100..1000 {
@@ -124,17 +134,25 @@ fn cancellations_that_never_match_do_not_fill_the_store() {
             .unwrap();
     }
 
-    let batch = [
-        symbols_request(5000, uri),
-        cancel(5000),
-        symbols_request(5001, uri),
-    ];
-    // The cancellation for 5000 arrives after it ran; the one for 5001 is the latest.
-    let batch = [batch[0].clone(), batch[2].clone(), cancel(5001)];
-    let answers = session.handle_batch(&batch).unwrap();
-    let second: Value = serde_json::from_str(&answers[1][0]).unwrap();
+    let error = |session: &mut JsonSession, id: i64| {
+        let answers = session.handle_json(&symbols_request(id, uri)).unwrap();
+        let answer: Value = serde_json::from_str(&answers[0]).unwrap();
 
-    assert_eq!(second["error"]["code"], -32800);
+        answer["error"]["code"].as_i64()
+    };
+
+    // The store holds the latest four: the oldest went, and the newest stay.
+    assert_eq!(error(&mut session, 100), None);
+    assert_eq!(error(&mut session, 995), None);
+    assert_eq!(error(&mut session, 996), Some(-32800));
+    assert_eq!(error(&mut session, 999), Some(-32800));
+
+    // A full store still takes the next one.
+    let batch = [symbols_request(5001, uri), cancel(5001)];
+    let answers = session.handle_batch(&batch).unwrap();
+    let cancelled: Value = serde_json::from_str(&answers[0][0]).unwrap();
+
+    assert_eq!(cancelled["error"]["code"], -32800);
 }
 
 

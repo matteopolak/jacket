@@ -1,9 +1,9 @@
 //! Call hierarchy and selection ranges.
 
-use jai_language_server::{DocumentUri, JsonSession, Limits};
+use jai_language_server::{DocumentUri, JsonSession, Limits, Position, Range};
 use serde_json::{Value, json};
 use test_support::lsp::server::{Call, Setup};
-use test_support::lsp::{at_offset, environment, text_in_range, uri};
+use test_support::lsp::{at_offset, environment, position, text_in_range, uri};
 
 pub(crate) const PROGRAM: &str = "leaf :: (n: int) -> int {
     return n + 1;
@@ -407,9 +407,47 @@ fn selection_works_without_a_parse() {
 #[test]
 fn selection_answers_every_position() {
     let (mut server, doc) = Setup::stdlib().open(NESTED);
-    let positions = [doc.position("|compute"), doc.position("return |total")];
+    let positions: Vec<Position> = (0..=NESTED.len())
+        .map(|byte| position(NESTED, byte))
+        .collect();
     let chains = server.selection_chains(&doc, &positions);
+    let whole = Range {
+        start: position(NESTED, 0),
+        end: position(NESTED, NESTED.len()),
+    };
+    let at = |p: Position| (p.line, p.character);
+    let holds = |outer: Range, inner: Range| {
+        at(outer.start) <= at(inner.start) && at(inner.end) <= at(outer.end)
+    };
 
-    assert_eq!(chains.len(), 2);
-    assert!(chains[0].len() > 1, "{chains:?}");
+    assert_eq!(chains.len(), positions.len());
+
+    for (&asked, chain) in positions.iter().zip(&chains) {
+        let cursor = Range {
+            start: asked,
+            end: asked,
+        };
+
+        assert!(holds(chain[0], cursor), "{asked:?}: {chain:?}");
+        assert!(
+            chain.windows(2).all(|w| holds(w[1], w[0]) && w[0] != w[1]),
+            "{asked:?}: {chain:?}"
+        );
+        assert_eq!(chain.last(), Some(&whole), "{asked:?}: {chain:?}");
+    }
+
+    let innermost = |cursor: &str| {
+        let chain = &chains[positions
+            .iter()
+            .position(|&p| p == doc.position(cursor))
+            .unwrap()];
+
+        [chain[0], chain[1]].map(|range| text_in_range(NESTED, range))
+    };
+
+    assert_eq!(
+        innermost("|compute"),
+        ["compute", NESTED.trim_end()].map(String::from)
+    );
+    assert_eq!(innermost("return |total"), ["total", "return total;"]);
 }

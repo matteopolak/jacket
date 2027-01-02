@@ -149,8 +149,13 @@ fn a_value_still_ranks_by_the_expected_type() {
     let l = items(&format!(
         "{FOO}main :: () {{ a_text := \"\"; z_n: s32 = 1; x := Foo.{{ a1 = | }}; }}"
     ));
-    let key = |n: &str| l.iter().find(|i| i.label == n).unwrap().sort_text.clone();
+    let key = |n: &str| {
+        let item = l.iter().find(|i| i.label == n).unwrap();
 
+        item.sort_text.clone().expect("a sort key")
+    };
+
+    // `z_n` is the `s32` the field takes, so it goes ahead of the name before it.
     assert!(key("z_n") < key("a_text"));
 }
 

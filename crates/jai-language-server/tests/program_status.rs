@@ -577,8 +577,7 @@ fn the_status_is_made_while_an_opened_file_is_still_parsing() {
     // The programs are found from the documents, which wait for their parse.
     let status = parse(json.program_status().unwrap());
 
-    assert!(
-        statuses(&status).iter().all(|s| s["checking"] == true),
-        "{status:?}"
-    );
+    let checking: Vec<&Value> = statuses(&status).iter().map(|s| &s["checking"]).collect();
+
+    assert_eq!(checking, [true], "{status:?}");
 }

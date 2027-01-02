@@ -210,16 +210,21 @@ fn long_work_begins_reports_and_ends() {
 
 #[test]
 fn every_begin_has_an_end() {
-    for delay in [
-        Duration::ZERO,
-        Duration::from_millis(1),
-        Duration::from_secs(60),
+    // Whether the work outlasts a millisecond is the machine's to say.
+    for (delay, expected) in [
+        (Duration::ZERO, Some(1)),
+        (Duration::from_millis(1), None),
+        (Duration::from_secs(60), Some(0)),
     ] {
         let values = progress_values_after(&THREE_ENTRIES, delay);
         let begins = values.iter().filter(|v| v["kind"] == "begin").count();
         let ends = values.iter().filter(|v| v["kind"] == "end").count();
 
         assert_eq!(begins, ends, "delay {delay:?}: {values:?}");
+
+        if let Some(expected) = expected {
+            assert_eq!(begins, expected, "delay {delay:?}: {values:?}");
+        }
     }
 }
 

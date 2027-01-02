@@ -28,6 +28,7 @@ fn project_with_an_unresolvable_import_still_answers() {
             !enforce,
             "JAILSP_ENFORCE_SCALE_BUDGET=1 needs corpus/upstream/focus-editor--focus (python3 tools/fetch_upstreams.py --only focus-editor/focus)"
         );
+        own_program_with_an_unresolvable_import_still_answers();
         test_support::toolchain::skip("corpus/upstream/focus-editor--focus is not fetched");
 
         return;
@@ -51,6 +52,34 @@ fn project_with_an_unresolvable_import_still_answers() {
     assert!(
         status.success(),
         "sandboxed upstream scale case failed: {status}"
+    );
+}
+
+/// The same, without the corpus and on a program of the test's own: the import that cannot be
+/// resolved is reported, and the rest of the file is still answered about.
+fn own_program_with_an_unresolvable_import_still_answers() {
+    let text = "#import \"Absent_Module\"(FLAG = true);\n\
+        answer :: () -> int { return 42; }\n\
+        main :: () { x := answer(); }\n";
+    let (mut server, main) = Setup::stdlib().open(text);
+    let diagnostics = server.diagnostics(&main);
+
+    assert!(
+        diagnostics
+            .iter()
+            .any(|d| d.severity == 1 && d.message.contains("Absent_Module")),
+        "{diagnostics:?}"
+    );
+    let symbols: Vec<String> = server
+        .document_symbols(&main)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+
+    assert_eq!(symbols, ["answer", "main"]);
+    assert_eq!(
+        server.definition(&main, "x := |answer")[0].range,
+        main.range("|answer| ::")
     );
 }
 

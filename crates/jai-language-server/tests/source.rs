@@ -1,4 +1,4 @@
-use jai_language_server::Position;
+use jai_language_server::{Position, Range};
 use test_support::lsp::server::{Expect::Has, Setup};
 
 
@@ -12,19 +12,34 @@ pub(crate) fn position(line: u32, character: u32) -> Position {
 
 #[test]
 fn requests_clamp_positions_instead_of_failing() {
-    let text = "value :: 1;\nmain :: () -> int {return value;}";
+    // The text ends in a name, so the end of the last line and of the document is on it.
+    let text = "value :: 1;\nalias :: value";
     let (mut server, main) = Setup::lean().open(text);
-
+    let declared = Range {
+        start: position(0, 0),
+        end: position(0, 5),
+    };
     // An error answer fails the test.
-    for at in [position(0, 4000), position(99, 0), position(99, 99)] {
-        server.definition(&main, at);
-    }
+    let mut found = |at| {
+        server
+            .definition(&main, at)
+            .into_iter()
+            .map(|l| l.range)
+            .collect::<Vec<_>>()
+    };
 
-    // The same position, named by line and by a column past the end, finds the same thing.
-    assert_eq!(
-        server.definition(&main, position(1, 4000)),
-        server.definition(&main, position(1, text.len() as u32))
-    );
+    // The end of the first line is after its `;`.
+    assert_eq!(found(position(0, 4000)), []);
+
+    // A line or a column past the end is the end: the use of `value`.
+    for at in [
+        position(1, 14),
+        position(1, 4000),
+        position(99, 0),
+        position(99, 99),
+    ] {
+        assert_eq!(found(at), [declared], "{at:?}");
+    }
 }
 
 #[test]
