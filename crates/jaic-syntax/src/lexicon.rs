@@ -575,6 +575,11 @@ pub const DIRECTIVES: &[Directive] = &[
         about: Some("Print the procedure's compiled code"),
     },
     Directive {
+        name: "dynamic_specialize",
+        role: Some(DirectiveRole::Run),
+        about: Some("A polymorphic struct made with arguments known while compile-time code runs"),
+    },
+    Directive {
         name: "else",
         role: Some(DirectiveRole::Conditional),
         about: Some("The other branch of a static if"),

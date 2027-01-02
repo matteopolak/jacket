@@ -792,3 +792,20 @@ fn is_name_chain(e: &Expr) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parsed_directives_are_in_the_table() {
+        for directive in Directive::ALL {
+            let name = directive.name();
+
+            assert!(
+                crate::lexicon::DIRECTIVES.iter().any(|d| d.name == name),
+                "{name}"
+            );
+        }
+    }
+}
