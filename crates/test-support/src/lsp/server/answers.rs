@@ -480,7 +480,7 @@ pub(super) fn diagnostic(value: &Value) -> Diagnostic {
             .as_array()
             .into_iter()
             .flatten()
-            .map(from)
+            .map(from::<u8>)
             .collect(),
     }
 }
