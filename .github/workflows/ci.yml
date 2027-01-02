@@ -2076,6 +2076,8 @@ jobs:
   # The Scoop manifest (packaging/scoop/jacket.json.tmpl) for the latest release, installed with a
   # fresh Scoop and run outside the checkout (docs/maintainers/tools/releases.md).
   scoop:
+    # In the full tier this job also builds jacket from source, as a person would (machines are limited).
+    name: scoop${{ needs.changes.outputs.full == 'true' && ' and build from source' || '' }}
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'scoop')
     runs-on: windows-2025
@@ -2106,6 +2108,50 @@ jobs:
         if: steps.released.outputs.published == 'true'
         shell: pwsh
         run: tools/ci/check_scoop_manifest.ps1 -Manifest "$env:RUNNER_TEMP/packages/scoop/jacket.json"
+      # The steps of docs/building.md, in the shell it names, with what a person would not have taken off
+      # PATH: the runner's LLVM, and the Unix tools Git ships.
+      - name: Install just
+        if: needs.changes.outputs.full == 'true'
+        shell: powershell
+        run: |
+          cargo install --locked "just@$((Get-Content -Raw .github/pins.json | ConvertFrom-Json).just)"
+      - name: Hide the preinstalled LLVM and Git's Unix tools
+        if: needs.changes.outputs.full == 'true'
+        shell: powershell
+        run: |
+          $hidden = '\\LLVM\\|\\Git\\usr\\|\\Git\\bin|\\Git\\mingw|msys|mingw|Strawberry'
+          $path = ($env:PATH -split ';' | Where-Object { $_ -and $_ -notmatch $hidden }) -join ';'
+          "PATH=$path" >> $env:GITHUB_ENV
+          Get-ChildItem env: | Where-Object Name -like 'LLVM*' | ForEach-Object { "$($_.Name)=" >> $env:GITHUB_ENV }
+      - name: Build from source, a plain cargo build says what to run
+        if: needs.changes.outputs.full == 'true'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $out = cargo build --locked -p jaic-cli 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -eq 0 -or $out -notmatch 'just setup') { throw 'the error does not say what to run' }
+          exit 0
+      - name: Build from source, setup and build
+        if: needs.changes.outputs.full == 'true'
+        shell: powershell
+        run: |
+          just setup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          just build
+      - name: Build from source, compile and run a program
+        if: needs.changes.outputs.full == 'true'
+        shell: powershell
+        run: |
+          Set-Content -Encoding ascii hello.jai '#import "Basic"; main :: () { print("Hello, world\n"); }'
+          just jaic hello.jai -exe hello
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\hello.exe
+      - name: Build from source, test one crate
+        if: needs.changes.outputs.full == 'true'
+        shell: powershell
+        run: |
+          just test --crate jaic-syntax
   # Native Windows executables from `jaic` for x64 and arm64: built on Windows with the MSVC
   # toolchain, and cross-built from Linux with MinGW-w64 (llvm-mingw for arm64) then run on
   # Windows (docs/targets/windows.md). Runs on manual runs, on the Windows work branches, and on
