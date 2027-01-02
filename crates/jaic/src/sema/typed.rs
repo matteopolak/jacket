@@ -29,6 +29,7 @@ use super::scope::{EntityId, ScopeId, ScopeKind};
 use super::{Compiler, HashMap, ProcId, Sym, TypeId};
 use crate::ast::AstId;
 use crate::ide::Recorder;
+use crate::source::Span;
 use crate::types::TypeKind;
 
 /// Something checked as itself.
@@ -171,7 +172,11 @@ impl Default for Tree {
 /// The trees of one compiler.
 #[derive(Default)]
 pub(in crate::sema) struct TypedTrees {
-    trees: HashMap<Unit, Tree>,
+    /// Where each unit's tree is in `trees`.
+    units: HashMap<Unit, usize>,
+    trees: Vec<Tree>,
+    /// The unit recorded into last: checking records many facts of one unit in a row.
+    last: Option<(Unit, usize)>,
     /// The frames each macro's body was checked in, which is all that is known of the body as
     /// written in the macro.
     expansions: HashMap<ProcId, Vec<Place>>,
@@ -180,7 +185,7 @@ pub(in crate::sema) struct TypedTrees {
 impl TypedTrees {
     /// A new frame of `unit`, for one expansion.
     pub(in crate::sema) fn new_frame(&mut self, unit: Unit) -> Place {
-        let frames = &mut self.trees.entry(unit).or_default().frames;
+        let frames = &mut self.tree_mut(unit).frames;
         let frame = FrameId(u32::try_from(frames.len()).expect("fewer frames than ids"));
 
         frames.push(Frame::default());
@@ -199,7 +204,30 @@ impl TypedTrees {
     }
 
     fn frame_mut(&mut self, place: Place) -> &mut Frame {
-        &mut self.trees.entry(place.unit).or_default().frames[place.frame.0 as usize]
+        &mut self.tree_mut(place.unit).frames[place.frame.0 as usize]
+    }
+
+    /// The tree of `unit`, made if it has none.
+    fn tree_mut(&mut self, unit: Unit) -> &mut Tree {
+        let at = match self.last {
+            Some((last, at)) if last == unit => at,
+            _ => {
+                let at = *self.units.entry(unit).or_insert_with(|| {
+                    self.trees.push(Tree::default());
+                    self.trees.len() - 1
+                });
+
+                self.last = Some((unit, at));
+                at
+            }
+        };
+
+        &mut self.trees[at]
+    }
+
+    /// The tree of `unit`, if checking left one.
+    fn tree(&self, unit: Unit) -> Option<&Tree> {
+        self.units.get(&unit).map(|&at| &self.trees[at])
     }
 
     /// Records the call `node` checked at `place`. A check that only asks for a type (`probe`)
@@ -253,19 +281,18 @@ impl TypedTrees {
     }
 
     pub(in crate::sema) fn add_nested(&mut self, unit: Unit, proc: ProcId) {
-        self.trees.entry(unit).or_default().nested.push(proc);
+        self.tree_mut(unit).nested.push(proc);
     }
 
     /// The procedures written inside `unit`.
     pub(in crate::sema) fn nested(&self, unit: Unit) -> &[ProcId] {
-        self.trees.get(&unit).map_or(&[], |tree| &tree.nested)
+        self.tree(unit).map_or(&[], |tree| &tree.nested)
     }
 
     /// The types recorded in `unit`.
     #[cfg(test)]
     pub(in crate::sema) fn types(&self, unit: Unit) -> impl Iterator<Item = Recorded> + '_ {
-        self.trees
-            .get(&unit)
+        self.tree(unit)
             .into_iter()
             .flat_map(|tree| &tree.frames)
             .flat_map(|frame| frame.types.values().copied())
@@ -273,12 +300,16 @@ impl TypedTrees {
 
     /// Whether checking left a tree for `unit`.
     pub(in crate::sema) fn has(&self, unit: Unit) -> bool {
-        self.trees.contains_key(&unit)
+        self.units.contains_key(&unit)
     }
 
     /// Forgets `unit`'s tree.
     pub(in crate::sema) fn remove(&mut self, unit: Unit) {
-        self.trees.remove(&unit);
+        // The slot stays, empty; only a body checked again leaves one behind.
+        if let Some(at) = self.units.remove(&unit) {
+            self.trees[at] = Tree::default();
+            self.last = None;
+        }
     }
 
     /// The call `node` as seen from `place`, and the place it was recorded at.
@@ -305,8 +336,7 @@ impl TypedTrees {
 
     /// Whether `node` was checked in the frame of `place` itself.
     pub(in crate::sema) fn checked_here(&self, place: Place, node: AstId) -> bool {
-        self.trees
-            .get(&place.unit)
+        self.tree(place.unit)
             .and_then(|tree| tree.frames.get(place.frame.0 as usize))
             .is_some_and(|frame| frame.types.contains_key(&node))
     }
@@ -345,12 +375,7 @@ impl TypedTrees {
         get: impl Fn(&'a Frame) -> Option<&'a T>,
         same: impl Fn(&T, &T) -> bool,
     ) -> Found<'a, T> {
-        let frame = |place: Place| {
-            self.trees
-                .get(&place.unit)?
-                .frames
-                .get(place.frame.0 as usize)
-        };
+        let frame = |place: Place| self.tree(place.unit)?.frames.get(place.frame.0 as usize);
 
         if let Some(found) = frame(place).and_then(&get) {
             return Found::One(place, found);
@@ -376,7 +401,7 @@ impl TypedTrees {
         }
 
         let places = units.iter().flat_map(|&unit| {
-            let frames = self.trees.get(&unit).map_or(0, |tree| tree.frames.len());
+            let frames = self.tree(unit).map_or(0, |tree| tree.frames.len());
 
             (0..frames).map(move |at| Place {
                 unit,
@@ -682,18 +707,22 @@ impl Compiler {
     pub(in crate::sema) fn type_member_target(&mut self, ty: TypeId, name: Sym) -> Option<Target> {
         let ty = self.ty.types.pointee(ty).unwrap_or(ty);
 
-        if self
-            .ty
-            .types
-            .as_struct(self.ty.types.repr_struct(ty))
-            .is_some()
-        {
+        if let Some(record) = self.ty.types.as_struct(self.ty.types.repr_struct(ty)) {
+            let field = Target::Field {
+                owner: ty,
+                name,
+            };
+            // A field of the struct itself, which no constant may share its name with. Looking
+            // for it first leaves the walk through `using` members to the other names.
+            let fields = &self.ty.types.struct_info(record).fields;
+
+            if fields.iter().any(|field| field.name == Some(name)) {
+                return Some(field);
+            }
+
             return match self.struct_constant(ty, name).ok()? {
                 Some(ids) => ids.first().copied().map(Target::Entity),
-                None => self.names_field(ty, name).ok()?.then_some(Target::Field {
-                    owner: ty,
-                    name,
-                }),
+                None => self.find_member(ty, name, Span::NONE).ok()?.map(|_| field),
             };
         }
 
