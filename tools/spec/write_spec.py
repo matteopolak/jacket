@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Write the language spec (docs/spec) from the extracted, cited claims.
+"""Draft pages of the language spec from the extracted, cited claims.
+
+The pages of docs/spec are edited by hand. The drafts go to target/spec-drafts, to take new rules from.
 
     python3 tools/spec/write_spec.py [--claims DIR] [--sources DIR] [--only ID,ID] [--force] [--dry-run]
 
@@ -19,7 +21,7 @@ Steps, each on what the previous one left:
    goes, rules are ordered from form to errors. The merged page goes through the same checks and must keep a quarter
    of the rules. A merge that fails keeps the draft and is tried again next run. A merged section is not merged
    again until `merge_prompt.md` changes, so a changed prompt re-merges the existing pages without rewriting them.
-7. Write one page per section into the folder of its group in `index.toml` (`docs/spec/<group>/<section>.md`), with
+7. Write one draft per section into the folder of its group in `index.toml` (`<out>/<group>/<section>.md`), with
    its citations as numbered references (`rule.[1]` and `[1]: @key h:mm:ss` at the end), and save the state. The model
    writes and reads `[@key, h:mm:ss]` after each sentence; only the stored page is numbered.
 
@@ -39,6 +41,7 @@ from pathlib import Path
 from typing import Callable
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from repo_output import output_dir
 from sources import claims as claim_files
 from sources import media
 from spec import check, model, sections
@@ -50,7 +53,7 @@ HERE = Path(__file__).parent
 STATE_PATH = HERE / "state.json"
 PROMPT_PATH = HERE / "prompt.md"
 MERGE_PROMPT_PATH = HERE / "merge_prompt.md"
-OUT = ROOT / "docs/spec"
+OUT = output_dir("spec-drafts")
 INDEX_PATH = HERE / "index.toml"
 MAX_CLAIMS = 200
 
