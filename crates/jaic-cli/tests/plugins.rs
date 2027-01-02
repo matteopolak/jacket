@@ -166,7 +166,7 @@ fn test_discovery_names_the_example_of_a_bad_bench_note() {
 
     std::fs::write(
         &source,
-        "#import \"Extensions/Testing\";\nslow :: (b: *Bench) {} @bench @samples(lots)\n",
+        "#import \"Extensions/Testing\";\nslow :: (b: *Bench) {} @Bench @Samples(lots)\n",
     )
     .unwrap();
     let output = test_support::jaic!()
@@ -179,7 +179,7 @@ fn test_discovery_names_the_example_of_a_bad_bench_note() {
     assert!(!output.status.success(), "{stderr}");
     assert!(
         stderr
-            .contains("@samples takes a positive whole number, as in `@samples(100)`, not `lots`"),
+            .contains("@Samples takes a positive whole number, as in `@Samples(100)`, not `lots`"),
         "{stderr}"
     );
 }

@@ -2,7 +2,7 @@
 #import "Basic";
 
 S :: struct {
-    a: s64; @SkipOn(.MACOS, reason = "two words") @range(1,64)
+    a: s64; @skip_on(.MACOS, reason = "two words") @range(1,64)
 }
 
 main :: () {
