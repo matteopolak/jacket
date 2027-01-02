@@ -44,7 +44,32 @@ const WATCH_DIR: &str = "../../stdlib/internal/watching/native";
 
 include!("../apple_rpath.rs");
 
+/// Stops a plain `cargo build` on Windows before llvm-sys does, whose error does not say what to run.
+///
+/// A Windows build with LLVM needs the prepared LLVM, the static C runtime and `--target`, which
+/// `just build` and `just cargo` set (`tools/toolkit/devenv.py`). `crates/jaic-llvm/build.rs` has the
+/// same guard for other dependents, but it runs only after llvm-sys's build script.
+fn require_windows_build_setup() {
+    let var = |name: &str| env::var(name).unwrap_or_default();
+    let llvm = ["CARGO_FEATURE_DYNAMIC_LLVM", "CARGO_FEATURE_STATIC_LLVM"]
+        .iter()
+        .any(|feature| env::var_os(feature).is_some());
+
+    if llvm
+        && var("CARGO_CFG_TARGET_ENV") == "msvc"
+        && !var("CARGO_CFG_TARGET_FEATURE")
+            .split(',')
+            .any(|f| f == "crt-static")
+    {
+        panic!(
+            "this is a plain cargo build on Windows: run `just setup` once, then `just build` \
+             (or `just cargo <command>` for any cargo command), which set what LLVM needs."
+        );
+    }
+}
+
 fn main() {
+    require_windows_build_setup();
     apple_rpath();
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../apple_rpath.rs");
