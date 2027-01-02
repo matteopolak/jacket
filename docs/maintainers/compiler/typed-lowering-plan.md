@@ -13,14 +13,18 @@ Typed nodes in one vector per frame, children by index. Checking returns the nod
 its `Operand`, which no longer holds an IR value. Lowering walks the nodes, so it looks nothing up
 by `AstId`; a reader that starts from syntax builds that index when it first asks.
 
-- **Conversions:** a `Convert` node over its child, with the kind of conversion decided. Checking
-  already classifies a conversion apart from emitting it (`convert/classify.rs` and
-  `convert/coerce.rs`, `wrap.rs`).
+- **Conversions:** held by the parent, one entry per converted operand, in a list of the frame
+  keyed by the child's node. Binary operators, calls, assignments, returns and literals all use
+  it, and an operand with no conversion costs nothing. One accessor answers an operand's type
+  before and after. A node over the child would not fit: a parent converts after checking all of
+  its operands, and a finished child has its next sibling behind it.
 - **Constants:** a node with the value. A folded expression keeps its operands as children and
   the value on top: export sees what was written, lowering emits the constant.
-- **`defer`:** one node where it is written, checked once with the names visible there. Lowering
+- **`defer`:** one node, checked once with the names visible where it is written, at its first
+  exit so that errors keep their order; one with no reachable exit is still checked. Lowering
   keeps the stack and emits the body at every exit. Today the body is checked again at each exit
-  (`emit_defers`), so this changes how often a `#run` inside one runs.
+  (`emit_defers`), so a `#run` inside one runs once per exit; checked once, it runs once per
+  `#run` written.
 - **Dead branches:** the node holds both branches and which one runs. Lowering skips the other.
 - **Polymorphic procedures:** one tree per instance, as now.
 - **Macros and `#insert`:** an expansion is a child block of the caller's tree. Backticked names
@@ -43,7 +47,10 @@ body's tree at a time.
    unary operators and condition tests, implicit conversions, the range check of a checked cast,
    and indexing. Each is a decision followed by its emission, with nothing stored.
 2. Make checking build nodes and run lowering after the body. This lands as one change; on the
-   branch it is commits that each compile and pass the tests.
+   branch it is commits that each compile and pass the tests. While any construct still emits as
+   it is checked, a converted one is lowered at once, or its code would come after its later
+   sibling's. One function does that, and it is gone when the step lands. A construct with code
+   between its children is lowered around a "lower child" step, which for now checks the child.
 3. Type dead branches, delete `type_only`, land the fuzzer.
 4. Move `meaning`, the editor and the lints onto the tree.
 
