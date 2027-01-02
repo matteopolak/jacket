@@ -251,7 +251,7 @@ pub struct Lint {
     /// Whole numbers smaller than this in magnitude are not magic (`magic_number`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magic_number_min: Option<f64>,
-    /// `magic_number` also checks the bodies of `@test` and `@bench` procedures.
+    /// `magic_number` also checks the bodies of `@Test` and `@Bench` procedures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magic_number_in_tests: Option<bool>,
     /// Rule name and level text (`allow`, `warn`, `deny`).
@@ -865,7 +865,7 @@ fn skip_unset<T: Layered>(value: &T) -> bool {
 test_settings! {
     /// Tests run at once (`-j`). Default: the machine's threads.
     jobs: Option<usize>,
-    /// Seconds before a test is killed, unless it has its own `@timeout`; 0 for no limit.
+    /// Seconds before a test is killed, unless it has its own `@Timeout`; 0 for no limit.
     timeout: Option<u64>,
     /// Seconds after which a running test is reported as slow; 0 for never.
     slow: Option<u64>,
@@ -877,7 +877,7 @@ test_settings! {
     flaky_fails: Option<bool>,
     /// The command that runs a test program built for another target (`--runner`).
     runner: Option<String>,
-    /// Capabilities this machine has, for tests with `@needs` (`--needs`).
+    /// Capabilities this machine has, for tests with `@Needs` (`--needs`).
     needs: Vec<String>,
 }
 

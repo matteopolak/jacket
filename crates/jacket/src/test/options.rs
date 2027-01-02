@@ -1,4 +1,4 @@
-//! Per-test options: the notes on a `@test` procedure (`@Timeout(5)`, `@Only(.LINUX)`), and the
+//! Per-test options: the notes on a `@Test` procedure (`@Timeout(5)`, `@Only(.LINUX)`), and the
 //! same options in a `// test: timeout(5) only(.LINUX)` comment at the top of a file, which sets
 //! them for every test the file holds.
 

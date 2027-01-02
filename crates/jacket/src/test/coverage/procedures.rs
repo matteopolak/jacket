@@ -21,7 +21,7 @@ pub(super) struct Procedure {
     pub lines: Vec<u32>,
 }
 
-/// The lines of one `@test` or `@bench` procedure, which are not code under test.
+/// The lines of one `@Test` or `@Bench` procedure, which are not code under test.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct TestRange {
     pub file: PathBuf,

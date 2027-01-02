@@ -28,7 +28,7 @@
 //! `#char "a"` or `#char "\\"`. In `<`, `<=`, `>` and `>=` only digits, `a z A Z f F`, space and
 //! `~` are rewritten: the usual ends of a character range.
 //!
-//! The body of a `@test` or `@bench` procedure is skipped unless `magic-number-in-tests` is set:
+//! The body of a `@Test` or `@Bench` procedure is skipped unless `magic-number-in-tests` is set:
 //! test data is full of expected values. Generated files are skipped. Off by default.
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S, UnOp};
@@ -380,7 +380,7 @@ fn char_literal(value: f64) -> Option<String> {
     Some(format!("{} \"{text}\"", jaic::lexicon::spelled::CHAR))
 }
 
-/// The spans of the procedures with a `@test` or `@bench` note, headers and bodies.
+/// The spans of the procedures with a `@Test` or `@Bench` note, headers and bodies.
 fn test_spans(cx: &Cx) -> Vec<jaic::source::Span> {
     cx.procs
         .iter()

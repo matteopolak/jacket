@@ -403,7 +403,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "lint",
         "magic-number-in-tests",
-        "`magic_number` also checks the bodies of `@test` and `@bench` procedures.",
+        "`magic_number` also checks the bodies of `@Test` and `@Bench` procedures.",
     ),
     (
         "lint",

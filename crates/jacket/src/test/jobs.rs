@@ -488,7 +488,7 @@ fn resolve(case: &Case, index: usize, raw: &exec::Raw, ending: Option<&Ending>) 
         (Some("fail"), _) => Status::Fail,
         (Some(_), _) if want_exit.is_some() => {
             outcome.problems.push(format!(
-                "the test returned; @exit wants the program to exit with status {}",
+                "the test returned; @Exit wants the program to exit with status {}",
                 want_exit.unwrap_or(0)
             ));
             Status::Fail
@@ -496,7 +496,7 @@ fn resolve(case: &Case, index: usize, raw: &exec::Raw, ending: Option<&Ending>) 
         (Some(_), _) => Status::Pass,
         (None, Some(Ending::TimedOut)) => {
             outcome.problems.push(match case.options.timeout {
-                Some(seconds) => format!("it ran past its @timeout({seconds})"),
+                Some(seconds) => format!("it ran past its @Timeout({seconds})"),
                 None => "it ran past the timeout (`--timeout`, `[test] timeout`)".into(),
             });
             Status::Timeout

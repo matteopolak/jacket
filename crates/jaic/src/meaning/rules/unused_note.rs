@@ -10,7 +10,7 @@
 //! workspace) loaded or copied its text, or compared it equal to something (see
 //! `crates/jaic/src/ide/note_readers.rs`). Notes the compiler reads itself (`@PrintLike`, `@Cold`,
 //! `@Section(...)` and the like), the declaration notes the rules read (`LINT_NOTES`), the
-//! notes other tools read (`TOOL_NOTES`: `@test`, `@native`) and `@jailint_allow` are not
+//! notes other tools read (`TOOL_NOTES`: `@Test`, `@native`) and `@jailint_allow` are not
 //! reported. Neither are notes in a file whose check did not finish, or in an untrusted
 //! workspace, where compile-time code did not all run.
 //!

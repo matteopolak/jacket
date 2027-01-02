@@ -1,4 +1,4 @@
-//! `jacket bench`: measuring the `@bench` procedures. See docs/tools/jacket-bench.md.
+//! `jacket bench`: measuring the `@Bench` procedures. See docs/tools/jacket-bench.md.
 //!
 //! Discovery, the build, the filters and `--format` are `jacket test`'s. What differs is the
 //! run: benchmarks run one after another (a parallel run would measure the machine's load), each
@@ -472,7 +472,7 @@ fn measure(run: &Run, case: &Case) -> Result<Measure, String> {
         .map_err(|e| format!("could not run `{}`: {e}", invocation.program.display()))?;
     let Some(status) = ran.status else {
         return Err(format!(
-            "timed out after {limit}s (`@timeout(SECONDS)` or `--timeout` raises the limit)"
+            "timed out after {limit}s (`@Timeout(SECONDS)` or `--timeout` raises the limit)"
         ));
     };
     let (stdout, stderr) = (ran.stdout, ran.stderr);

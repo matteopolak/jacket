@@ -5,7 +5,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// A note's name as names are compared: without case and `_`, so `@SkipOn`, `@skip_on` and
+/// A note's name as names are compared: without case and `_`, so `@SkipOn`, `@Skip_On` and
 /// `@skipOn` are one note.
 ///
 /// ```
@@ -121,7 +121,7 @@ pub fn test_program_root(file: &Path, has_expectations: impl Fn(&Path) -> bool) 
 /// use jaic::test_notes::is_golden;
 /// assert!(is_golden("main :: () {}\n//= exit 0\n"));
 /// assert!(is_golden("// test: compile_fail(\"x\")\n"));
-/// assert!(!is_golden("t :: () {} @test\n"));
+/// assert!(!is_golden("t :: () {} @Test\n"));
 /// ```
 pub fn is_golden(source: &str) -> bool {
     crate::test_expectations::Expectations::is_present(source)
@@ -142,7 +142,7 @@ pub fn is_golden(source: &str) -> bool {
 ///     cpu: "x64".into(),
 ///     mode: RunMode::Native,
 /// };
-/// let source = "// test: only(.LINUX)\nt :: () {} @test\n";
+/// let source = "// test: only(.LINUX)\nt :: () {} @Test\n";
 /// assert_eq!(
 ///     file_skip_reason(source, &windows).as_deref(),
 ///     Some("only on linux")

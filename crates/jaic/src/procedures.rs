@@ -27,7 +27,7 @@ pub struct Procedure {
     /// The lines of the statements in the body (the declaration's too), without those of
     /// the procedures declared inside it. They are what a call of the procedure would run.
     pub lines: Vec<u32>,
-    /// Whether it carries the note `@test` or `@bench`.
+    /// Whether it carries the note `@Test` or `@Bench`.
     pub test: bool,
 }
 
@@ -220,7 +220,7 @@ fn is_test_note(note: &ast::Note) -> bool {
     crate::test_notes::test_or_bench(&note.text).is_some()
 }
 
-/// The `@test` and `@bench` procedures written beside the code in the files below `dirs` (the
+/// The `@Test` and `@Bench` procedures written beside the code in the files below `dirs` (the
 /// files of folders named `tests` are test files as a whole), for the target. Coverage leaves their
 /// lines out of the code it reports.
 pub fn test_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec<Procedure> {
@@ -502,7 +502,7 @@ pub fn records(procedures: &[Procedure]) -> String {
     text
 }
 
-/// The `@test` and `@bench` procedures as records, one per line: `test`, file, name, first line and
+/// The `@Test` and `@Bench` procedures as records, one per line: `test`, file, name, first line and
 /// last line, separated by tabs.
 pub fn test_records(procedures: &[Procedure]) -> String {
     let mut text = String::new();

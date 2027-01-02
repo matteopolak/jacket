@@ -98,7 +98,7 @@ pub(crate) struct Analysis {
     pub bases: Vec<(usize, Sym)>,
     /// Calls with a literal format string (candidates; see `Session::format_calls`).
     pub format_calls: Vec<crate::format::FormatCall>,
-    /// The procedures this document declares with a `@test` note.
+    /// The procedures this document declares with a `@Test` note.
     pub test_procedures: Vec<crate::test_lenses::TestProcedure>,
     /// The name of the procedure `main` this document declares at its top level.
     pub main_procedure: Option<Span>,
@@ -391,7 +391,7 @@ impl Analysis {
         Some(id)
     }
 
-    /// The `@test` procedures and `$` parameters of the document's procedures.
+    /// The `@Test` procedures and `$` parameters of the document's procedures.
     fn procedure_facts(&mut self, tree: &jaic::parser::Tree) {
         for item in tree.top_level() {
             if let ide_facts::TopLevelKind::Decl(decl) = item.kind

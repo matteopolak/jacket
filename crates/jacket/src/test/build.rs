@@ -175,7 +175,7 @@ impl Toolchain {
     }
 }
 
-/// One `@test` or `@bench` the plugin found.
+/// One `@Test` or `@Bench` the plugin found.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Entry {
     pub kind: String,

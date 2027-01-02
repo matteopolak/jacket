@@ -314,7 +314,7 @@ pub struct SemanticToken {
     pub deprecated: bool,
     /// Code in a Jai code block of a comment.
     pub documentation: bool,
-    /// A `@test` or `@bench` note.
+    /// A `@Test` or `@Bench` note.
     pub test: bool,
 }
 

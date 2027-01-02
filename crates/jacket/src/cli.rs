@@ -114,7 +114,7 @@ pub(crate) enum Command {
     /// Build the tests once, then run each in its own process (`-os`/`-cpu` as in jaic; flags
     /// after `--` go to jaic)
     Test(TestArgs),
-    /// Build and measure the `@bench` procedures (optimized by default; the options of `test`
+    /// Build and measure the `@Bench` procedures (optimized by default; the options of `test`
     /// select and build them)
     Bench(BenchArgs),
     /// Build API documentation as a static website
@@ -324,7 +324,7 @@ pub(crate) struct TestArgs {
     /// Tests run at once, as jaic's -j [default: the machine's threads]
     #[arg(short = 'j', long, value_name = "N")]
     pub jobs: Option<usize>,
-    /// Seconds before a test without `@timeout` is killed; 0 for no limit [default: 120]
+    /// Seconds before a test without `@Timeout` is killed; 0 for no limit [default: 120]
     #[arg(long, value_name = "SECONDS")]
     pub timeout: Option<u64>,
     /// Run a failed test again up to N times; one that then passes is FLAKY
@@ -382,7 +382,7 @@ pub(crate) struct TestArgs {
     /// with its runner unless `--runner` is given
     #[arg(long, value_name = "NAME")]
     pub target: Option<String>,
-    /// Capabilities this machine has, for tests with `@needs` (`network,gpu`); `JACKET_NEEDS` adds to it
+    /// Capabilities this machine has, for tests with `@Needs` (`network,gpu`); `JACKET_NEEDS` adds to it
     #[arg(long, value_delimiter = ',', value_name = "LIST")]
     pub needs: Vec<String>,
     /// Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay
@@ -526,14 +526,14 @@ pub(crate) struct DocArgs {
 pub(crate) struct BenchArgs {
     #[command(flatten)]
     pub test: TestArgs,
-    /// Samples per benchmark, over `@samples` [default: 50]
+    /// Samples per benchmark, over `@Samples` [default: 50]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(2..))]
     pub samples: Option<u32>,
     /// Warm-up per benchmark in milliseconds, at least; it goes on until the time per iteration
     /// is steady [default: 100]
     #[arg(long, value_name = "MS", value_parser = clap::value_parser!(u32).range(1..))]
     pub warmup: Option<u32>,
-    /// Time to spend sampling each benchmark in milliseconds, over `@min_time` [default: 1000]
+    /// Time to spend sampling each benchmark in milliseconds, over `@MinTime` [default: 1000]
     #[arg(long, value_name = "MS", value_parser = clap::value_parser!(u32).range(1..))]
     pub measure_ms: Option<u32>,
     /// Bootstrap resamples for the confidence intervals and the comparison

@@ -1,7 +1,7 @@
-//! Code lenses that run a test: "Run test" and "Debug test" over each `@test` procedure.
+//! Code lenses that run a test: "Run test" and "Debug test" over each `@Test` procedure.
 //!
 //! The procedures come from the parse the analysis already made, with the same note rules as
-//! the Testing module's Discovery plugin: a `@test` note makes a test, in any file (beside the code
+//! the Testing module's Discovery plugin: a `@Test` note makes a test, in any file (beside the code
 //! it tests as much as in `tests/`), and `@property`,
 //! `@compile_time` and `@cases` say what kind. The lens commands are the client's
 //! (`jai.runTest`, `jai.debugTest`); their argument names the test and the `jacket test`
@@ -40,7 +40,7 @@ impl TestKind {
     }
 }
 
-/// A procedure with a `@test` note.
+/// A procedure with a `@Test` note.
 #[derive(Clone, Debug)]
 pub(crate) struct TestProcedure {
     pub name: String,
@@ -49,7 +49,7 @@ pub(crate) struct TestProcedure {
 }
 
 impl TestProcedure {
-    /// `procedure` as a test, when it has the `@test` note (a `@bench` is not run by `jacket test`).
+    /// `procedure` as a test, when it has the `@Test` note (a `@Bench` is not run by `jacket test`).
     pub(crate) fn of(procedure: &Procedure<'_>) -> Option<Self> {
         let notes = || {
             procedure

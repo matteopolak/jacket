@@ -9,6 +9,7 @@ A benchmark is a procedure with a `@Bench` note that takes a `*Bench` and puts t
 ```jai fragment program=../examples/calc-library/calc/benches/calculate.jai
 one_line :: (b: *Bench) {
     line := "max(width, height) * 2 - width ^ 2";
+
     set_bytes(b, line.count);
 
     for b {

@@ -6,9 +6,9 @@
 //!   `//= stderr` section;
 //! - `tests/compile_fail/*.jai` must fail to compile, with the diagnostics in its `//= stderr`
 //!   section;
-//! - every other `tests/*.jai` goes into one build, whose `@test` procedures are the unit tests;
+//! - every other `tests/*.jai` goes into one build, whose `@Test` procedures are the unit tests;
 //! - the rest of the files below `tests/` are what those files `#load` or `#import`;
-//! - a `.jai` file elsewhere in the root that has a `@test` or `@bench` procedure is a test file
+//! - a `.jai` file elsewhere in the root that has a `@Test` or `@Bench` procedure is a test file
 //!   too. One inside a library (the nearest folder above it with a `module.jai`) is tested in that
 //!   module, which the test program imports by name; any other is loaded by the test program
 //!   like the files of `tests/`. Folders that hold their own `jacket.toml`, hidden folders, the
@@ -32,12 +32,12 @@ pub(super) struct Root {
     /// `#import` it by name.
     pub library: bool,
     pub unit: Vec<PathBuf>,
-    /// Libraries (a folder with a `module.jai`) whose own files hold `@test` or `@bench`
+    /// Libraries (a folder with a `module.jai`) whose own files hold `@Test` or `@Bench`
     /// procedures: the test program imports each by name.
     pub modules: Vec<Module>,
     pub golden: Vec<PathBuf>,
     pub compile_fail: Vec<PathBuf>,
-    /// What `jacket bench` builds: `benches/*.jai`, and the `tests/*.jai` that hold a `@bench`.
+    /// What `jacket bench` builds: `benches/*.jai`, and the `tests/*.jai` that hold a `@Bench`.
     pub bench: Vec<PathBuf>,
     /// The name a program imports the library by: its path in the standard library
     /// (`Extensions/Testing`), else its folder's name, found through `-import_dir`.
@@ -64,17 +64,17 @@ pub(super) struct Module {
     pub name: String,
     /// The folder that holds the library, for `-import_dir`; none inside the standard library.
     pub import_dir: Option<PathBuf>,
-    /// The files of the library with a `@test` or `@bench`, sorted.
+    /// The files of the library with a `@Test` or `@Bench`, sorted.
     pub files: Vec<PathBuf>,
-    /// Whether one of them has a `@bench`.
+    /// Whether one of them has a `@Bench`.
     pub bench: bool,
 }
 
-/// Whether `text` has a `@test` (first) or a `@bench` (second) note, not counting comments and
+/// Whether `text` has a `@Test` (first) or a `@Bench` (second) note, not counting comments and
 /// strings. Text that names neither anywhere is answered without scanning.
 ///
 /// ```ignore
-/// assert_eq!(notes_in("t :: () @test {}\n// @bench"), (true, false));
+/// assert_eq!(notes_in("t :: () @Test {}\n// @Bench"), (true, false));
 /// ```
 pub(super) fn notes_in(text: &str) -> (bool, bool) {
     if !jaic::test_notes::mentions_test_notes(text) {
@@ -237,13 +237,13 @@ fn is_private(module: &str) -> bool {
     module.split('/').next() == Some("internal")
 }
 
-/// Whether the file has a procedure with a `@bench` note.
+/// Whether the file has a procedure with a `@Bench` note.
 fn holds_bench(source: &Path) -> bool {
     std::fs::read(source).is_ok_and(|bytes| notes_in(&String::from_utf8_lossy(&bytes)).1)
 }
 
-/// The files below `dir` that hold a `@test` or `@bench` outside `tests/` and `benches/`, each
-/// with whether it has a `@bench`: every `.jai` file that git does not ignore (all of them
+/// The files below `dir` that hold a `@Test` or `@Bench` outside `tests/` and `benches/`, each
+/// with whether it has a `@Bench`: every `.jai` file that git does not ignore (all of them
 /// outside a git work tree) except those of hidden folders, folders with a `jacket.toml` of their
 /// own, and the paths `ignore` matches (relative to `project`).
 fn files_with_notes(dir: &Path, project: &Path, ignore: &[PathPattern]) -> Vec<(PathBuf, bool)> {
