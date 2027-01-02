@@ -303,7 +303,10 @@ bind_named :: (fields: [] Field, argument: Argument, target: *u8, problems: *[..
         inner.allocator = temp;
         nested := cast(*Type_Info_Struct) field.info;
 
-        bind_arguments(nested, schema_of(nested), at, argument.arguments, *inner);
+        // Which of the nested fields were given is not part of the reading.
+        nested_given := bind_arguments(nested, schema_of(nested), at, argument.arguments, *inner);
+
+        array_free(nested_given);
 
         for inner {
             add_problem(problems, name, "in `%(...)`: %", name, it.message);

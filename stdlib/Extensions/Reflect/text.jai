@@ -92,6 +92,8 @@ unquote :: (text: string) -> value: string, problem: string {
     if !escaped return inside, "";
 
     builder: String_Builder;
+
+    defer free_buffers(*builder); // `builder_to_string` keeps them
     at := 0;
 
     while at < inside.count {
