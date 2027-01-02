@@ -606,6 +606,7 @@ dependencies = [
  "jaic-asm",
  "jaic-isa",
  "jaic-native",
+ "jaic-windows-check",
  "llvm-sys",
  "mimalloc",
  "sha2",
@@ -657,6 +658,10 @@ dependencies = [
  "jaic",
  "windows-sys",
 ]
+
+[[package]]
+name = "jaic-windows-check"
+version = "0.48.1"
 
 [[package]]
 name = "jailint"

@@ -12,6 +12,8 @@ jaic = { path = "../jaic" }
 jaic-asm = { path = "../jaic-asm" }
 jaic-isa = { path = "../jaic-isa" }
 jaic-native = { path = "../jaic-native" }
+# Runs no code: its build script stops a Windows build that cannot work.
+jaic-windows-check = { path = "../jaic-windows-check" }
 inkwell.workspace = true
 sha2 = "=0.11.3"
 # Linked through inkwell; a direct dependency so build.rs sees `DEP_LLVM_23_CONFIG_PATH`.

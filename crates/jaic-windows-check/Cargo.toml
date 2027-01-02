@@ -1,0 +1,14 @@
+[package]
+name = "jaic-windows-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Stops a Windows build of jaic's LLVM backend that lacks the static C runtime, and says what to run."
+
+# No dependencies, so that cargo runs its build script before it compiles llvm-sys.
+[dependencies]
+
+[lints]
+workspace = true

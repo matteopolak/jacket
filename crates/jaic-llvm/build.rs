@@ -16,32 +16,6 @@ const OPTIONAL: [(&str, &str); 3] = [
     ("SystemZ", "systemz"),
 ];
 
-/// Stops a Windows MSVC build that uses the dynamic C runtime.
-///
-/// Windows has no shared LLVM to link: llvm-sys links the static libraries whichever feature is chosen, and
-/// they use the static runtime. Mixed with the dynamic one the build links, then crashes in `free` the first
-/// time native code is written: a string LLVM allocated is freed by the other runtime. The target features
-/// come from `CARGO_CFG_TARGET_FEATURE`, which includes what RUSTFLAGS sets.
-fn require_static_crt_on_msvc() {
-    let var = |name: &str| std::env::var(name).unwrap_or_default();
-
-    if var("CARGO_CFG_TARGET_ENV") != "msvc" {
-        return;
-    }
-
-    if var("CARGO_CFG_TARGET_FEATURE")
-        .split(',')
-        .any(|f| f == "crt-static")
-    {
-        return;
-    }
-
-    panic!(
-        "a Windows build needs the static C runtime, which `just build` sets: run `just setup` once, then \
-         `just build` (or `just cargo <command>` for any cargo command)."
-    );
-}
-
 /// The file a program name stands for: `program` when it names a file (or has a folder), else
 /// the first match on `PATH`, else `program` as given.
 fn on_path(program: &str) -> std::path::PathBuf {
@@ -60,8 +34,6 @@ fn on_path(program: &str) -> std::path::PathBuf {
 }
 
 fn main() {
-    require_static_crt_on_msvc();
-
     let values: Vec<String> = OPTIONAL.iter().map(|(_, v)| format!("\"{v}\"")).collect();
 
     println!(

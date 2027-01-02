@@ -99,6 +99,9 @@
 //! ## Building and testing
 //!
 //! `inkwell`, the system `cc` for linking, `jaic` for the IR and `jaic::abi::Arch`. SIMD tests: `cargo nextest run -p jaic-llvm simd`.
+// A dependency for its build script alone, which has to run before llvm-sys compiles.
+use jaic_windows_check as _;
+
 mod debuginfo;
 mod emit;
 mod llvm_c;
