@@ -161,6 +161,15 @@ edit_distance :: (a: string, b: string) -> int {
     return cells[a.count * width + b.count];
 }
 
+// How many bytes of `name` count in comparing it: all but `_`.
+letters :: (name: string) -> int {
+    count := 0;
+
+    for name if it != #char "_" count += 1;
+
+    return count;
+}
+
 #scope_file
 
 folded :: (name: string) -> string {

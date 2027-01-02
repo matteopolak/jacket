@@ -214,7 +214,13 @@ struct_rules :: (info: *Type_Info_Struct) -> Checked_Rules {
 
 // Whether `head` is one letter away from `name`, long enough for that to mean a slip.
 misspells :: (head: string, name: string) -> bool {
-    return name.count >= 4 && head.count && lowered(head[0]) == lowered(name[0]) && edit_distance(head, name) == 1;
+    if name.count < 4 || !head.count || lowered(head[0]) != lowered(name[0]) return false;
+
+    // One slip changes the length by at most one, and most notes of a program differ by more:
+    // the distance takes a table the size of both names, which compile-time code feels.
+    difference := letters(head) - letters(name);
+
+    return difference >= -1 && difference <= 1 && edit_distance(head, name) == 1;
 }
 
 // Reads one note whose name has matched into the note struct at `target`.
