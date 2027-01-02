@@ -115,7 +115,18 @@ fn a_project_cannot_raise_the_budget() {
         problems[0].message.contains("unknown setting `check`"),
         "{problems:#?}"
     );
-    assert_eq!(errors(server.diagnostics(&main)), []);
+    // The first publications of an opened file can be empty; wait for the check to finish.
+    server.settle();
+
+    let found = errors(server.diagnostics(&main));
+
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(
+        found[0]
+            .message
+            .contains("execution budget exhausted (20000 steps)"),
+        "{found:#?}"
+    );
 }
 
 #[test]
