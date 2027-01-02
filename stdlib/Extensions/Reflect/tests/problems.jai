@@ -4,6 +4,7 @@
 
 Reflect :: #import "Extensions/Reflect";
 #import "Basic";
+#import "String";
 
 Scale :: enum {
     LINEAR;
@@ -92,4 +93,27 @@ note_misspelled :: () {
 
     fine := Reflect.read_note(.["Allocator"], Slider,, temp);
     assert(!fine.similar);
+} @test
+
+#scope_file
+
+Tag :: struct {
+    name: string; @Positional
+} @Repeatable @On(NUMBERZ)
+
+#scope_export
+
+// What is wrong with the note struct is on every reading, as `read_note` has it.
+note_struct_problems :: () {
+    readings := Reflect.read_notes(.["Tag(\"a\")", "Tag(\"b\")"], Tag,, temp);
+
+    assert(readings.count == 2);
+
+    for readings {
+        assert(it.problems.count > 0 && contains(it.problems[0].message, "NUMBERZ"));
+    }
+
+    single := Reflect.read_note(.["Tag(\"a\")"], Tag,, temp);
+
+    assert(single.problems[0].message == readings[0].problems[0].message);
 } @test

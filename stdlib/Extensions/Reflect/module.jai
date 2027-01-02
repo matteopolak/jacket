@@ -138,7 +138,8 @@ read_note :: (notes: [] string, $N: Type) -> Reading(N) {
     return reading;
 }
 
-// Every note described by `N` in `notes`, in order, for a `@Repeatable` note struct.
+// Every note described by `N` in `notes`, in order, for a `@Repeatable` note struct. What is
+// wrong with `N` itself is in the `problems` of each.
 //
 // ```jai
 // Reflect :: #import "Extensions/Reflect";
@@ -157,7 +158,7 @@ read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
     info := cast(*Type_Info_Struct) type_info(N);
     schema_problems: [..] Problem;
     schema_problems.allocator = temp;
-    schema := struct_rules(info, *schema_problems);
+    schema := struct_rules(info, *schema_problems,, temp);
 
     for notes {
         if !same_name(note_head(it), schema.note.name) continue;
@@ -165,6 +166,9 @@ read_notes :: (notes: [] string, $N: Type) -> [] Reading(N) {
         reading: Reading(N);
         reading.found = true;
         problems: [..] Problem;
+        // Each reading owns its problems, so each gets its own copy.
+        for schema_problems add_problem(*problems, it.field, "%", it.message);
+
         given := read_into(it, info, SCHEMA, cast(*u8) *reading.value, *problems);
 
         reading.given = given;
