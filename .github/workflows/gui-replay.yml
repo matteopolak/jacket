@@ -1,0 +1,92 @@
+name: gui replay
+on:
+  push:
+    branches: [tmp/gui-replay]
+permissions:
+  contents: read
+
+env:
+  # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
+  CARGO_BUILD_WARNINGS: deny
+  # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
+  JACKET_TEST_REQUIRE_TOOLS: '1'
+  # What the tests of the `direct` backend and the cross-target tests run programs and debug them with
+  # (Ubuntu packages): the debuggers, and on x86-64 the arm64 and i386 runners with their C libraries.
+  # Every job that runs those tests installs them.
+  DEBUGGER_PACKAGES: gdb gdb-multiarch lldb
+  X64_RUNNER_PACKAGES: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev
+  # GitHub refuses anonymous downloads from shared runners at times (a 403 on an archive URL), so
+  # tools/toolkit/download.py authenticates to GitHub with the job's
+  # read-only token. The corpus sandbox (tools/bench/sandbox.py) leaves it out.
+  GITHUB_TOKEN: ${{ github.token }}
+  # No wall-clock limit on jailint and jailsp checks: shared runners are too slow and uneven for
+  # one; the block budget still stops runaway compile-time code.
+  JACKET_CHECK_TIME_LIMIT: '0'
+  # llvm-mingw (https://github.com/mstorsjo/llvm-mingw): the MinGW-w64 toolchain for Windows arm64.
+  LLVM_MINGW_VERSION: '20261202'
+  # Mesa's llvmpipe software OpenGL for the Windows window tests (the runners only have GDI's
+  # OpenGL 1.1): the prebuilt https://github.com/mmozeiko/build-mesa release, one opengl32.dll per
+  # CPU. It goes next to the programs, which Windows searches before System32.
+  MESA_VERSION: 26.3.1
+  MESA_SHA256_X64: 08145a3717e0c1be0d97b74b53070f14eb39cb2f7de22f84fe20d1a581299c12
+  MESA_SHA256_ARM64: c74c960c0416f3fa7f55dd877c34bbb1408f097cdf20a5638cd10ac1c90ae3c5
+  GALLIUM_DRIVER: llvmpipe
+# A newer push to a pull request or branch cancels the older run there. On main a started run
+# finishes and only the newest waiting push is kept, so each run covers every commit since the last.
+# Nightly and manual runs each get their own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  windows-gui:
+    # Every windowed example built and driven with real input on the runner's interactive desktop:
+    # SendInput moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close, from a
+    # seeded plan (tools/gui_smoke/, tools/gui_smoke/gui_smoke.py). It fails on a crash, a hang,
+    # an error on standard error or a window that will not close; the seed in the log replays a failure.
+    name: windowed examples under real input (Windows x64)
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      JACKET_NEEDS: gpu # D3D12's WARP adapter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-windows
+        with:
+          leg: 0
+          cpu: x64
+          triple: x86_64-pc-windows-msvc
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build jaic with the LLVM backend, and jacket
+        run: cargo build --release --locked -p jaic-cli -p jacket --no-default-features --features static-llvm
+      - uses: ./.github/actions/windows-provider
+        with:
+          cpu: x64
+          triple: x86_64-pc-windows-msvc
+      - name: Install Mesa's software OpenGL
+        run: bash tools/ci/install_ci_mesa_windows.sh x64 "$RUNNER_TEMP/mesa"
+      - name: Build the native libraries
+        run: python3 tools/native_libs/build_native_libs.py --missing
+      - name: Drive the windowed examples
+        # A short run per example: a visit to each part of the window frame and the window operations, then each
+        # reported widget (ui-gallery and the editors), or a grid of clicks and 40 random steps. The seed is the
+        # run number; replay a failure with the same `--seed` and `--app`.
+        env:
+          SEED: 4063
+          # A short run on each push, whose seed picks other widgets every time; the app's own budget once a day.
+          ACTIONS: 200
+        run: |
+          PATH="$PATH:$(cygpath -u "$LLVM_PREFIX")/bin"
+          libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
+          export JAIC_NATIVE_LIBS="$libs"
+          python -u tools/gui_smoke/gui_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --seed "$SEED" --app engine-editor --budget 40 --actions "$ACTIONS" \
+            --dlls "$RUNNER_TEMP/mesa" --dlls "$libs" --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: gui-replay
+          path: ${{ runner.temp }}/gui-smoke

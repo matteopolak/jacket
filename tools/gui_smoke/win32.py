@@ -389,6 +389,22 @@ class Win32Desktop(Desktop):
         fx, fy = FRAME_SPOTS[spot]
         return round(cx + fx * cw), round(cy + fy * ch)
 
+    def where(self, window):
+        point, work = wintypes.POINT(), wintypes.RECT()
+        user32.GetCursorPos(ctypes.byref(point))
+        user32.SystemParametersInfoW(0x30, 0, ctypes.byref(work), 0)
+        parts = []
+        for name, handle in (("front", user32.GetForegroundWindow()), ("under", user32.WindowFromPoint(point))):
+            text = ctypes.create_unicode_buffer(64)
+            kind = ctypes.create_unicode_buffer(64)
+            user32.GetWindowTextW(handle, text, 64)
+            user32.GetClassNameW(handle, kind, 64)
+            parts.append(f"{name}={'ours' if handle == window else kind.value + ':' + text.value}")
+        rect = wintypes.RECT()
+        user32.GetWindowRect(window, ctypes.byref(rect))
+        return (f"{' '.join(parts)} cursor={point.x},{point.y} client={self.client_rect(window)} "
+                f"window={rect.left},{rect.top},{rect.right},{rect.bottom} work={work.left},{work.top},{work.right},{work.bottom} screen={self.screen_size()}")
+
     def responsive(self, window, timeout):
         result = ULONG_PTR()
         # No SMTO_ABORTIFHUNG: a program drawing on a software GPU can go seconds between two messages and is

@@ -244,6 +244,8 @@ class Run:
 
     def check_healthy(self, step):
         self.check_alive(f"during {step}")
+        if hasattr(self.desktop, "where"):
+            self.note("where: " + self.desktop.where(self.window))
         windows = self.wait_for_windows(step)
         if self.window not in windows:
             self.window = windows[0]
