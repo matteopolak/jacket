@@ -1,5 +1,5 @@
 //! Where the LLVM install lives, for the tools that run LLVM's programs (`clang`, `wasm-ld`,
-//! `llvm-dwarfdump`). See `docs/maintainers/tools/llvm-setup.md`.
+//! `llvm-dwarfdump`).
 //!
 //! The install is looked for in this order: the `llvm-sys` variable ([`SYS_PREFIX_VAR`]),
 //! `LLVM_PREFIX` (which CI sets too), the prefix baked in when jaic was built, `llvm-config
@@ -90,7 +90,8 @@ pub fn tool(name: &str) -> Result<PathBuf, String> {
     find(name, None).ok_or_else(|| {
         format!(
             "`{name}` is needed from LLVM {MAJOR} and no install has it\n\
-             note: install LLVM {MAJOR} (Debian: `apt install llvm-{MAJOR} clang-{MAJOR} lld-{MAJOR}`) \
+             note: install LLVM {MAJOR} (macOS: `brew install llvm@{MAJOR} lld`; Debian and Ubuntu: \
+             apt.llvm.org's `llvm-{MAJOR} clang-{MAJOR} lld-{MAJOR}`; a Windows checkout: `just setup`) \
              or point `LLVM_PREFIX` at one"
         )
     })
