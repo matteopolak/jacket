@@ -592,3 +592,18 @@ fn compile_time_code_of_a_foreign_memory_target_starts_programs() {
         );
     }
 }
+
+/// A note read at compile time for a big-endian target has the values written in it.
+#[test]
+fn a_big_endian_program_reads_a_notes_integers() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/compiler/targets/reflect-byte-order.jai");
+
+    for target in [
+        "x86_64-unknown-linux-gnu",
+        "s390x-unknown-linux-gnu",
+        "powerpc64-unknown-linux-gnu",
+    ] {
+        assert_eq!(run(target, &source), "1 -2 300 70000 BLUE 2\n", "{target}");
+    }
+}

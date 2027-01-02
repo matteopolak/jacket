@@ -321,7 +321,7 @@ list_element :: (info: *Type_Info) -> *Type_Info {
 supported :: (info: *Type_Info) -> bool {
     if info.type == {
         case .BOOL; return true;
-        case .INTEGER; return true;
+        case .INTEGER; return info.runtime_size <= 8; // wider than a value is read
         case .FLOAT; return true;
         case .STRING; return true;
         case .ENUM; return true;
@@ -545,8 +545,14 @@ write_bool :: (at: *u8, value: bool) {
     (cast(*bool) at).* = value;
 }
 
+// A store of the field's own width, so the bytes are in the target's order.
 write_integer :: (at: *u8, size: s64, value: s64) {
-    memcpy(at, *value, size); // every target is little-endian
+    if size == {
+        case 1; at.* = cast,no_check(u8) value;
+        case 2; (cast(*u16) at).* = cast,no_check(u16) value;
+        case 4; (cast(*u32) at).* = cast,no_check(u32) value;
+        case 8; (cast(*s64) at).* = value;
+    }
 }
 
 // Reads `text`, as written, into the value of type `info` at `at`.
