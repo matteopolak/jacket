@@ -11,6 +11,7 @@ How to change the compiler, the standard library and the tools. Pages for people
 ## Compiler and native back ends
 
 - [Architecture](compiler/architecture.md), [the `direct` backend](compiler/direct-backend.md): how a compile works and where each crate fits
+- [Typed lowering plan](compiler/typed-lowering-plan.md): the working plan for splitting checking from lowering
 - The module docs of `crates/jaic`, `crates/jaic-llvm`, `crates/jaic-direct` and `crates/jaic-native` describe the details.
 - Each script under `tools/` describes itself in its docstring, and `tools/README.md` lists them.
 
