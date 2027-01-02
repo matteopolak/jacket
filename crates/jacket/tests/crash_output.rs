@@ -5,6 +5,7 @@ use std::process::Command;
 
 use test_support::{TempDir, toolchain};
 
+#[cfg(unix)]
 const PROGRAM: &str = r#"#import "Basic";
 libc :: #system_library "libc";
 raise :: (signal: s32) -> s32 #foreign libc;

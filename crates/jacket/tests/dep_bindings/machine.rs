@@ -1,5 +1,7 @@
 //! What a sync needs of the machine, libclang, `CMake` and a download, and what it says when one is missing.
-use super::{World, ok};
+use super::World;
+#[cfg(unix)]
+use super::ok;
 
 /// An installation that holds a library at its default version builds a program that imports it with no libclang,
 /// generator or download.
