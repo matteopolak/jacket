@@ -2,7 +2,7 @@
 
 use jai_language_server::Position;
 use test_support::lsp::server::Setup;
-use test_support::lsp::{repo_path, stdlib};
+use test_support::lsp::{repo_path, stdlib, text_in_range};
 
 use crate::typing_files;
 
@@ -39,5 +39,31 @@ fn a_replacement_that_loads_files_first_is_mapped_to_the_source_it_made() {
     let edited = broken.replacen("b: int) -> int {", "b: int) - int {", 1);
 
     server.replace(main, &edited);
-    assert_ne!(server.diagnostics(main), [], "{edited}");
+    let diagnostics = server.diagnostics(main);
+    let parse: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "parser")
+        .map(|d| {
+            let text = text_in_range(&edited, d.range);
+
+            (d.range.start.line, text, d.message.as_str())
+        })
+        .collect();
+
+    assert_eq!(
+        parse,
+        [
+            (
+                2,
+                "#import".to_owned(),
+                "expected `;` after `#import`, found `Basic`"
+            ),
+            (
+                58,
+                "unused_example".to_owned(),
+                "expected `;` after statement, found `{`"
+            ),
+        ],
+        "{edited}"
+    );
 }

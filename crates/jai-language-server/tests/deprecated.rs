@@ -29,6 +29,8 @@ fn a_use_of_a_deprecated_declaration_is_a_tagged_warning() {
 
     assert_eq!(found.len(), 2, "{found:?}");
     assert!(found.iter().all(|d| d.severity == WARNING), "{found:?}");
+    // 2 is the protocol's `Deprecated` tag, which strikes the use through.
+    assert!(found.iter().all(|d| d.tags == [2]), "{found:?}");
 
     for message in ["`old_name` is deprecated", "`stale` is deprecated"] {
         assert!(

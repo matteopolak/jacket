@@ -1,7 +1,7 @@
 //! Ours: a file of a module no entry sits beside is answered in the program that imports the
 //! module, and one no program reaches still knows the builtin types and its own module.
 use jai_language_server::SemanticTokenKind;
-use test_support::lsp::server::{Doc, Server, Setup};
+use test_support::lsp::server::{Doc, Expect::Is, Server, Setup};
 
 const SHAPES: &str = "#load \"types.jai\";\n#load \"area.jai\";\n";
 const TYPES: &str = "Shape :: struct {\n    width: float;\n    solid: bool;\n}\n";
@@ -15,14 +15,17 @@ fn opened(files: &[(&str, &str)], name: &str) -> (Server, Doc) {
     (server, doc)
 }
 
-/// Each of `names` has a hover and is colored as a type.
-fn check_types(server: &mut Server, doc: &Doc, names: &[&str]) {
+const SHAPE_HOVER: &str = "#scope_export Shape :: struct { width: float32; solid: bool; }\n\
+    size 8, align 4 (3 bytes of padding)";
+const FLOAT_HOVER: &str = "float :: float32\nsize 4, align 4";
+const BOOL_HOVER: &str = "bool :: Type\nsize 1, align 1";
+
+/// Each of `names` has the hover given with it and is colored as a type.
+fn check_types(server: &mut Server, doc: &Doc, names: &[(&str, &str)]) {
     let tokens = server.semantic_tokens(doc);
 
-    for &name in names {
-        let hover = server.hover(doc, name);
-
-        assert!(!hover.text.is_empty(), "{name}\n{}", doc.text());
+    for &(name, hover) in names {
+        server.hover(doc, name).check(&[Is(hover)]);
 
         let want = doc.position(name);
 
@@ -45,7 +48,11 @@ fn check_area(server: &mut Server, area: &Doc) {
         .collect();
 
     assert_eq!(unknown, Vec::<String>::new(), "{}", area.text());
-    check_types(server, area, &["Shape)", "float {"]);
+    check_types(
+        server,
+        area,
+        &[("Shape)", SHAPE_HOVER), ("float {", FLOAT_HOVER)],
+    );
 }
 
 #[test]
@@ -108,7 +115,11 @@ fn a_file_no_program_reaches_still_knows_the_builtin_types() {
     ];
     let (mut server, orphan) = opened(&files, "orphan.jai");
 
-    check_types(&mut server, &orphan, &["float;", "bool;"]);
+    check_types(
+        &mut server,
+        &orphan,
+        &[("float;", FLOAT_HOVER), ("bool;", BOOL_HOVER)],
+    );
 }
 
 #[test]
@@ -121,7 +132,11 @@ fn a_module_file_no_program_reaches_is_checked_as_its_module() {
     ];
     let (mut server, area) = opened(&files, "modules/Shapes/area.jai");
 
-    check_types(&mut server, &area, &["Shape)", "float {"]);
+    check_types(
+        &mut server,
+        &area,
+        &[("Shape)", SHAPE_HOVER), ("float {", FLOAT_HOVER)],
+    );
 }
 
 #[test]

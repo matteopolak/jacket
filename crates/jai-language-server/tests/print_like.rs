@@ -85,11 +85,13 @@ fn hovering_a_directive_names_its_argument() {
     let hover = server.try_hover(&main, "plain(\"p |% q %\"");
 
     assert!(
-        hover.as_ref().is_none_or(
-            |h| !h.text.contains("No format arguments") && !h.text.contains("missing argument")
-        ),
+        hover.is_none(),
         "plain callee must not get a format hover: {hover:?}"
     );
+    // The line itself is answered: the callee has its hover.
+    server.hover(&main, "c := |plain").check(&[Is(
+        "#scope_export plain :: (what: string, parts: ..Any) -> int",
+    )]);
 }
 
 #[test]

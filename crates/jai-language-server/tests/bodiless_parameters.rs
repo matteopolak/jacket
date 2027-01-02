@@ -36,8 +36,8 @@ fn a_completion_keeps_the_types_of_an_intrinsics_parameters() {
 
     // Each completion checks a trial text of `main`, which replaces the instance: in the
     // second, one without the call.
-    for cursor in ["poi|nter:", "*|value"] {
-        let _ = server.completion(&main, cursor);
+    for (cursor, offered) in [("value: i|nt", "int"), ("*|value", "value")] {
+        server.completion(&main, cursor).check(&[offered], &[]);
 
         server.hover(&main, "old:").check(&[Is("old: s64")]);
         assert_eq!(server.definition(&main, "success:"), defined, "{cursor}");

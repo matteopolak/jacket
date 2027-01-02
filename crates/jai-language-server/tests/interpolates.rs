@@ -108,7 +108,8 @@ fn completion_after_a_percent_offers_the_callers_names() {
 
     server
         .completion(&main, "= %|user_id")
-        .check(&["user_id", "user"], &["run_query_missing"]);
+        // Not the callee's parameters, nor the members of `User`.
+        .check(&["user_id", "user"], &["db", "sql", "args", "id", "name"]);
 }
 
 #[test]

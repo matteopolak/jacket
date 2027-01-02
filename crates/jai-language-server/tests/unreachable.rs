@@ -1,4 +1,5 @@
 //! Code that can never run is reported as an `unreachable_statements` warning, which editors fade.
+use jai_language_server::SemanticTokenKind::{Number, Operator, Variable};
 use test_support::lsp::server::{Doc, Expect::Has, Server, Setup};
 use test_support::lsp::text_in_range;
 
@@ -598,12 +599,23 @@ fn the_editor_does_not_warn_of_a_missing_return_the_walk_rules_out() {
 main :: () { f(1); }
 ";
     let (mut server, main) = Setup::lean().open(source);
-    let warned = server
-        .diagnostics(&main)
-        .iter()
-        .any(|d| d.message.contains("not all control paths"));
+    let found = server.diagnostics(&main);
+    let codes: Vec<&str> = found.iter().map(|d| d.code.as_str()).collect();
 
-    assert!(!warned, "{source}");
+    // The lint shows that the file was checked; a missing return would stand beside it.
+    assert_eq!(codes, ["absurd_comparison"], "{source}\n{found:?}");
+
+    // A condition the walk cannot rule out is warned of.
+    let source = source.replace("u >= 0", "u > 0");
+    let (mut server, main) = Setup::lean().open(&source);
+    let found = server.diagnostics(&main);
+
+    assert!(
+        found
+            .iter()
+            .any(|d| d.message.contains("not all control paths")),
+        "{source}\n{found:?}"
+    );
 }
 
 #[test]
@@ -612,8 +624,23 @@ fn an_inactive_static_if_branch_still_has_syntax_tokens() {
     let (mut server, main) = Setup::lean().open(source);
     let tokens = server.semantic_tokens(&main);
 
-    assert!(
-        tokens.iter().any(|t| t.position.line == 2),
+    let inactive: Vec<_> = tokens
+        .iter()
+        .filter(|t| t.position.line == 2)
+        .map(|t| (t.position.character, t.length, t.kind))
+        .collect();
+
+    // `value := 1 + other;`
+    assert_eq!(
+        inactive,
+        [
+            (8, 5, Variable),
+            (14, 2, Operator),
+            (17, 1, Number),
+            (19, 1, Operator),
+            (21, 5, Variable),
+            (26, 1, Operator),
+        ],
         "{source}\n{tokens:?}"
     );
 }

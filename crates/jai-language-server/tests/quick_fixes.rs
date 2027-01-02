@@ -246,6 +246,7 @@ main :: () {
 #scope_file
 "
     );
+    assert_fixed(&fixed, "unused_private_declaration");
 }
 
 #[test]

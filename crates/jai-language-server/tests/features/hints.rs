@@ -1,5 +1,6 @@
 //! Inlay hints over text that no longer parses.
-use test_support::lsp::server::Setup;
+use jai_language_server::{Position, Range};
+use test_support::lsp::server::{Edit, Setup};
 
 #[test]
 fn a_hint_kept_over_a_syntax_error_inserts_where_it_is_shown() {
@@ -12,14 +13,23 @@ fn a_hint_kept_over_a_syntax_error_inserts_where_it_is_shown() {
 
     let hints = server.inlay_hint_edits(&main);
 
-    assert!(
-        hints.iter().any(|(_, edit)| edit.is_some()),
-        "{broken}\n{hints:?}"
-    );
+    // The type of `N`, two lines further down than it was and inserted there; the hint of `x`
+    // has no edit.
+    let shown = Position {
+        line: 2,
+        character: 3,
+    };
+    let insert = Edit {
+        range: Range {
+            start: shown,
+            end: shown,
+        },
+        text: " s64 ".to_owned(),
+    };
+    let x = Position {
+        line: 4,
+        character: 5,
+    };
 
-    for (position, edit) in &hints {
-        if let Some(edit) = edit {
-            assert_eq!(edit.range.start, *position, "{broken}\n{hints:?}");
-        }
-    }
+    assert_eq!(hints, [(shown, Some(insert)), (x, None)], "{broken}");
 }

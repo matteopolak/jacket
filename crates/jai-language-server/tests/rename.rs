@@ -3,7 +3,7 @@
 //! Cases that differ only in the program, the name under the cursor and the number of edits are
 //! rows of [`EDIT_COUNTS`]; those that check where the edits land are rows of [`EDIT_LINES`].
 //! The rest need more than one step and stay as tests of their own.
-use test_support::lsp::server::{Edit, Expect::Has, Setup, applied};
+use test_support::lsp::server::{Edit, Expect::Is, Setup, applied};
 
 /// The text edits of renaming what is at `cursor` to `to`, all of them in `program`.
 fn rename(program: &str, cursor: &str, to: &str) -> Vec<Edit> {
@@ -346,7 +346,9 @@ fn edits_land_on_the_right_lines() {
 fn a_constant_of_an_anonymous_using_struct_has_hover_on_its_uses() {
     let (mut server, main) = Setup::stdlib().open(ANONYMOUS);
 
-    server.hover(&main, "LIMIT;").check(&[Has("LIMIT")]);
+    for cursor in ["LIMIT;", "LIMIT +"] {
+        server.hover(&main, cursor).check(&[Is("LIMIT : s64 : 70")]);
+    }
 }
 
 #[test]
