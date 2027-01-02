@@ -605,6 +605,16 @@ impl Recipe {
             .iter()
             .map(|name| beside(name))
             .collect::<Result<_, _>>()?;
+        let mut sources = sources;
+
+        for extra in &mut sources {
+            extra.patch_texts = extra
+                .patches
+                .iter()
+                .map(|name| beside(name))
+                .collect::<Result<_, _>>()?;
+        }
+
         let system_headers = match &bindings.system_headers {
             Some(headers) => {
                 let (file, text) = beside(&headers.file)?;
@@ -776,6 +786,7 @@ impl Recipe {
             .helpers
             .iter()
             .chain(&source.patches)
+            .chain(sources.iter().flat_map(|extra| &extra.patches))
             .map(String::as_str)
             .chain(build.beside())
             .chain(build.cmake.iter().flat_map(CMake::beside))

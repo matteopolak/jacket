@@ -17,6 +17,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Bindings
 
 - `Bindings_Generator` runs with the libclang of LLVM 18 and newer, such as Ubuntu 24.04's.
+- A recipe can patch its extra sources, not only its main one.
 - Recipes can write the headers a project's configure step makes, with `source.configured`.
 - An ozz-animation recipe samples and blends skeletal animation.
 - A Steam Audio recipe adds HRTF, occlusion, reflections and reverb.

@@ -84,6 +84,11 @@ pub struct Extra {
     pub license: Vec<String>,
     /// As `source.notices`.
     pub notices: Vec<String>,
+    /// As `source.patches`, for this source.
+    pub patches: Vec<String>,
+    /// The files `patches` names, as (name, text). Set by jacket.
+    #[serde(skip_deserializing)]
+    pub patch_texts: Vec<(String, String)>,
 }
 
 /// `[build]`: how the C and C++ sources become a library.

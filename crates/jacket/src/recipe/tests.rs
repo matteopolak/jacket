@@ -10,7 +10,7 @@ use super::*;
 mod groups;
 mod no_build;
 
-const SMALL: &str = r#"
+pub(super) const SMALL: &str = r#"
 module = "Small"
 
 [source]

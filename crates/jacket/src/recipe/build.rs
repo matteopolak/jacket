@@ -290,6 +290,7 @@ impl Cache {
         }
 
         source.tree = self.patched(&resolved, &source)?;
+        self.patch_others(&resolved, &mut source)?;
         let staging = Staging::new(&parent, &key)?;
         let module = staging
             .path()
@@ -529,17 +530,43 @@ impl Cache {
     /// The source with the recipe's patches and configured headers: a copy of the fetched one beside it,
     /// made once for them, or the fetched one itself when there are none.
     fn patched(&self, resolved: &Resolved, source: &Fetched) -> Result<PathBuf, String> {
-        if resolved.patches.is_empty() && resolved.source.configured.is_empty() {
-            return Ok(source.tree.clone());
+        self.copy_with_changes(
+            resolved,
+            &source.tree,
+            &source.sha256,
+            &resolved.patches,
+            &resolved.source.configured,
+        )
+    }
+
+    /// [`Self::patched`] for the recipe's `[sources]` that have patches of their own.
+    fn patch_others(&self, resolved: &Resolved, source: &mut Fetched) -> Result<(), String> {
+        for (name, tree) in &mut source.others {
+            if let Some(extra) = resolved.sources.iter().find(|extra| extra.name == *name) {
+                *tree =
+                    self.copy_with_changes(resolved, tree, &extra.sha256, &extra.patch_texts, &[])?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn copy_with_changes(
+        &self,
+        resolved: &Resolved,
+        source: &Path,
+        sha256: &str,
+        patches: &[(String, String)],
+        configured: &[String],
+    ) -> Result<PathBuf, String> {
+        if patches.is_empty() && configured.is_empty() {
+            return Ok(source.to_path_buf());
         }
 
         // Strings and pairs of them always serialize.
-        let text = serde_json::to_string(&(&resolved.patches, &resolved.source.configured))
-            .unwrap_or_default();
+        let text = serde_json::to_string(&(patches, configured)).unwrap_or_default();
         let key = &crate::sha256::hex_of(text.as_bytes())[..24];
-        let tree = source
-            .tree
-            .with_file_name(format!("{}-{key}", short(&source.sha256)));
+        let tree = source.with_file_name(format!("{}-{key}", short(sha256)));
 
         if tree.is_dir() {
             return Ok(tree);
@@ -549,9 +576,9 @@ impl Cache {
         let staging = Staging::new(&folder, &resolved.version)?;
         let copy = staging.path().join("patched");
 
-        copy_tree(&source.tree, &copy)?;
+        copy_tree(source, &copy)?;
 
-        for (name, text) in &resolved.patches {
+        for (name, text) in patches {
             patch::apply(text, &copy).map_err(|e| {
                 format!(
                     "the {} recipe's `{name}` does not apply to {}: {e}",
@@ -560,7 +587,7 @@ impl Cache {
             })?;
         }
 
-        for name in &resolved.source.configured {
+        for name in configured {
             configured::write(name, &resolved.version, &copy).map_err(|e| {
                 format!(
                     "the {} recipe cannot configure {}: {e}",
@@ -1237,6 +1264,39 @@ mod tests {
     use test_support::TempDir;
 
     use super::*;
+
+    #[test]
+    fn an_extra_source_is_patched_in_a_copy() {
+        let dir = TempDir::new("recipe-extra-patched");
+
+        dir.write("more/more.h", "int old;\n");
+        let cache = Cache::new(dir.path().join("cache"));
+        let text = crate::recipe::tests::SMALL.replace(
+            "[build]",
+            &format!(
+                "[sources.more]\nversion = \"1\"\nurl = \"https://example.com/more.tar.gz\"\nroot = \"more\"\n\
+                 sha256 = \"{}\"\nlicense = [\"LICENSE\"]\npatches = [\"more.patch\"]\n\n[build]",
+                "a".repeat(64)
+            ),
+        );
+        let patch = "Why.\n--- a/more.h\n+++ b/more.h\n@@ -1 +1 @@\n-int old;\n+int new;\n";
+        let recipe = Recipe::parse("small", &text, &[("more.patch", patch)]).unwrap();
+        let resolved = recipe.resolve("1.0", System::Linux).unwrap();
+        let fetched = dir.path().join("more");
+        let mut source = Fetched {
+            tree: dir.path().to_path_buf(),
+            sha256: "b".repeat(64),
+            others: vec![("more".into(), fetched.clone())],
+            crates: None,
+        };
+
+        cache.patch_others(&resolved, &mut source).unwrap();
+
+        let read = |tree: &Path| std::fs::read_to_string(tree.join("more.h")).unwrap();
+
+        assert_eq!(read(&source.others[0].1), "int new;\n");
+        assert_eq!(read(&fetched), "int old;\n");
+    }
 
     #[test]
     fn a_copy_leaves_out_a_link_that_leads_nowhere() {
