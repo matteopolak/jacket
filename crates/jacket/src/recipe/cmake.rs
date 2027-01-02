@@ -161,12 +161,17 @@ fn project(
     text
 }
 
-/// The end of what a failed step printed, which is where `CMake` and compilers say why.
+/// The end of what a failed step printed, which is where `CMake` and compilers say why, after
+/// the first errors from before it: a parallel build goes on printing past the file that failed.
 fn tail(error: String) -> String {
     let lines: Vec<&str> = error.lines().collect();
-    let start = lines.len().saturating_sub(60);
+    let (before, end) = lines.split_at(lines.len().saturating_sub(60));
+    let errors = before
+        .iter()
+        .filter(|l| l.contains(": error") || l.contains(": fatal error"))
+        .take(10);
 
-    lines[start..].join("\n")
+    errors.chain(end).copied().collect::<Vec<_>>().join("\n")
 }
 
 /// The configure arguments that build for `target`, another machine's than this one, with
@@ -373,6 +378,17 @@ fn build_in(job: &Job, work: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_build_keeps_the_errors_that_its_end_leaves_out() {
+        let warnings = "a.h:1:1: warning: macro redefined\n".repeat(70);
+        let error = "parser.cpp:2:3: error: no such name";
+        let shown = tail(format!("{error}\n{warnings}make: *** Error 2"));
+
+        assert!(shown.starts_with(error), "{shown}");
+        assert!(shown.ends_with("make: *** Error 2"), "{shown}");
+        assert_eq!(shown.lines().count(), 61);
+    }
 
     #[test]
     fn the_project_in_a_folder_of_the_source_is_the_one_added() {
