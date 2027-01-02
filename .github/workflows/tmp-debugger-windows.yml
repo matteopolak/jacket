@@ -1,0 +1,63 @@
+name: tmp debugger on Windows
+on:
+  push:
+    branches: ['tmp/debugger-windows']
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: windows x64
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-windows
+        with: {leg: '0', cpu: x64, triple: x86_64-pc-windows-msvc}
+      - run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - uses: ./.github/actions/windows-provider
+        with: {cpu: x64, triple: x86_64-pc-windows-msvc}
+      - name: lldb from the installer
+        run: |
+          set +e +o pipefail
+          version=$(python -c 'import json;print(json.load(open(".github/pins.json"))["llvm"])')
+          curl -fsSL -o "$RUNNER_TEMP/llvm.msi" "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.msi"
+          full="$(cygpath -u "$RUNNER_TEMP")/llvm-full"
+          powershell -Command "Start-Process msiexec -Wait -ArgumentList '/a', '$(cygpath -w "$RUNNER_TEMP/llvm.msi")', '/qn', 'TARGETDIR=$(cygpath -w "$full")'"
+          find "$full" -iname '*lldb*.exe' -o -iname '*lldb*.dll' || true
+          bin=$(dirname "$(find "$full" -name clang.exe | head -1)")
+          full="${bin%/bin}"
+          ls "$full/bin" | grep -iE 'lldb|python' || echo "no lldb in the installer"
+          dll=$(ls "$full"/bin/liblldb.dll) || exit 0
+          "$RUNNER_TEMP/llvm/bin/llvm-readobj" --coff-imports "$(cygpath -w "$dll")" | grep -iE 'Name:|dll' | sort -u
+          ls "$full/bin" | grep -i '\.dll$'
+          minor=$("$RUNNER_TEMP/llvm/bin/llvm-readobj" --coff-imports "$(cygpath -w "$dll")" | grep -oiE 'python3[0-9]+\.dll' | head -1 | grep -oE '3[0-9]+' | cut -c2-)
+          cache="$(cygpath -u "${RUNNER_TOOL_CACHE:?}")/Python"
+          ls "$cache"
+          if [ -n "$minor" ]; then
+            py=$(ls -d "$cache/3.$minor".*/x64 | tail -1)
+            cygpath -w "$py" >> "$GITHUB_PATH"
+            echo "PYTHONHOME=$(cygpath -w "$py")" >> "$GITHUB_ENV"
+          fi
+          echo "LLDB_BIN=$full/bin" >> "$GITHUB_ENV"
+          echo "JACKET_LLDB_DAP=$(cygpath -w "$full/bin/lldb-dap.exe")" >> "$GITHUB_ENV"
+      - name: Whether it starts
+        continue-on-error: true
+        run: |
+          "$LLDB_BIN/lldb.exe" --version || echo "lldb exit $?"
+          "$LLDB_BIN/lldb-dap.exe" --version || echo "lldb-dap exit $?"
+      - name: the system unwinder
+        run: cargo test --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm --test stack_capture -- the_system_unwinder
+      - name: adapter tests
+        timeout-minutes: 45
+        run: cargo test --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm --test debug_adapter -- --test-threads=4
+      - name: jacket debug with lldb-dap
+        if: always()
+        timeout-minutes: 30
+        run: python tools/tmp/probe/probe.py "$(cygpath -w "$PWD/target/x86_64-pc-windows-msvc/debug/jacket.exe")" "$(cygpath -w "$RUNNER_TEMP")"
