@@ -1148,7 +1148,7 @@ orm_json_keys :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Mem
             return .[], null, false;
         }
 
-        array_add(*keys, json_key_of(field));
+        array_add(*keys, Json_Module.json_member_key(cast(*Type_Info_Struct) info, name));
         info = field.type;
     }
 
@@ -1242,22 +1242,6 @@ enum_literal_name :: (node: *Code_Node) -> string {
     if binary.operator_type != #char "." || binary.left || !binary.right || binary.right.kind != .IDENT return "";
 
     return (cast(*Code_Ident) binary.right).name;
-}
-
-// The key a field has in its json document: its `@json(name=...)` rename, else its name.
-json_key_of :: (member: *Type_Info_Struct_Member) -> string {
-    for member.notes {
-        arguments, found := note_arguments(it, "json");
-        if !found continue;
-
-        for split(arguments, ",",, temp) {
-            part := trim(it);
-            if begins_with(part, "name=") return trim(advance(part, 5), "\"");
-            if begins_with(part, "name =") return trim(advance(part, 6), " \"");
-        }
-    }
-
-    return member.name;
 }
 
 orm_binary :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) {
@@ -1765,7 +1749,7 @@ orm_read_column :: (sql: *Orm_Sql, entry: Orm_Read_Entry) {
     for field: entry.fields {
         if it_index append(*sql.builder, ", ");
 
-        for *document.members if it.name == field append(*sql.builder, orm_sql_string(json_key_of(it)));
+        append(*sql.builder, orm_sql_string(Json_Module.json_member_key(document, field)));
     }
 
     append(*sql.builder, ")), '{}'::jsonb)");

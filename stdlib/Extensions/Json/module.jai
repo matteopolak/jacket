@@ -525,6 +525,29 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
 
 #scope_export
 
+// The key the field `member` of the struct `info` has in a document, after its `@Json(rename=...)`
+// and the struct's `rename_all`. For code that names keys in other text, such as a query. Compile
+// time only. The result is the field's name where the struct has no such field, and lives as long
+// as `context.allocator`'s memory does.
+//
+// ```jai
+// Json :: #import "Extensions/Json";
+//
+// Profile :: struct @Json(rename_all="camelCase") {
+//     font_size: int;
+// }
+//
+// KEY :: #run Json.json_member_key(cast(*Type_Info_Struct) type_info(Profile), "font_size");
+// assert(KEY == "fontSize");
+// ```
+json_member_key :: (info: *Type_Info_Struct, member: string) -> string {
+    plan := analyze_info(info, Json_Leaf, Json_Plan, HOOKS);
+
+    for plan.leaves if !it.owner && it.member == member return it.key;
+
+    return member;
+}
+
 // Releases what `from_json` allocated for a value of any type of yours: its strings, arrays,
 // pointers (and what they point to), tables and nested values, all with `free`. The fields are
 // reset, so a second call does nothing. A field that still holds its declared default (a

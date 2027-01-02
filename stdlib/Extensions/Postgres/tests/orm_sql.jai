@@ -18,10 +18,28 @@ main :: () {
     test_filter_functions();
     test_number_literals();
     test_order_by_pruned();
+    test_json_keys();
     test_fragments();
     test_parameter_types();
     test_load_sql();
     print("ok\n");
+}
+
+Profile :: struct @Json(rename_all="camelCase") {
+    nick_name: string; @Json(rename="nick")
+    font_size: int;
+}
+
+Member :: struct @pg_table(public.members) {
+    id: s64;
+    profile: Sql_Json(Profile);
+}
+
+// A path into a json column names the keys `Json` writes, not the fields.
+test_json_keys :: () {
+    SQL :: #run orm_sql_text(Member, .DELETE, #code it.profile.nick_name == "a" && it.profile.font_size > 1, NO_ORDER, NO_ORDER, false, -1, 0, "", .[], .[]);
+
+    expect_sql(SQL, "delete from \"public\".\"members\" where (((\"profile\"->>'nick') = 'a') and ((\"profile\"->>'fontSize')::int8 > 1))");
 }
 
 // What follows `where` for a filter whose parameters have `types`.

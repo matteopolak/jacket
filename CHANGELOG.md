@@ -169,6 +169,10 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 - The editor no longer reports that a struct contains itself when a member's size reads the type table.
 - Hovers and colors stay after an edit above a struct that only a variable's type needed.
 
+#### Standard library
+
+- Postgres filters on json columns use the keys `@Json` renames and `rename_all` give.
+
 ## [0.48.1] - 2026-12-29
 
 Homebrew installs on macOS again, and five more of the shipped libraries link on every Linux.
