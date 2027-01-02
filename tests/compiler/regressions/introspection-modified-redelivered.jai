@@ -51,3 +51,4 @@ check :: () {
 #run check();
 
 main :: () {}
+// test.interpreter_only: true
