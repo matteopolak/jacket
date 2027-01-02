@@ -989,6 +989,12 @@ impl JsonSession {
         &mut self,
         messages: impl IntoIterator<Item = impl Into<Message>>,
     ) -> Result<Vec<String>, ProtocolError> {
+        let mut messages: Vec<Message> = messages.into_iter().map(Into::into).collect();
+
+        // A step that compiled sends the limits it ran into with what it found: the client
+        // may not send anything for a long while.
+        messages.extend(json_messages(self.session.take_limit_notices()));
+
         match self.encode(messages, None) {
             Err(ProtocolError::OutputLimit) => self.encode(vec![log_error(OUTPUT_LIMIT)], None),
             other => other,

@@ -407,3 +407,46 @@ fn a_build_that_runs_out_of_steps_leaves_the_built_file_without_missing_names() 
 
     assert_eq!(errors(found.clone()), [], "{found:#?}");
 }
+
+#[test]
+fn the_limit_notice_comes_with_the_diagnostics_that_report_it() {
+    let mut s = JsonSession::new(Limits::default(), test_support::lsp::environment());
+
+    s.defer_publications(true);
+    send(
+        &mut s,
+        Some(1),
+        "initialize",
+        json!({
+            "capabilities": {},
+            "initializationOptions": {
+                "compileTime": { "evaluationBudget": 50_000, "limitNotices": true },
+            },
+        }),
+    );
+    send(&mut s, None, "initialized", json!({}));
+    send(
+        &mut s,
+        None,
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": "file:///limit-flush/main.jai", "languageId": "jai", "version": 1, "text": RUNAWAY } }),
+    );
+    // The step the transport takes once input is quiet: nothing else comes from the client.
+    let messages: Vec<Value> = s
+        .flush_publications_unless_interrupted()
+        .unwrap()
+        .iter()
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect();
+    let reported = messages.iter().any(|m| {
+        m["method"] == "textDocument/publishDiagnostics"
+            && m["params"]["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| d["message"].as_str().unwrap().contains("budget exhausted"))
+    });
+
+    assert!(reported, "{messages:#?}");
+    assert_eq!(limit_notices(&messages).len(), 1, "{messages:#?}");
+}
