@@ -12,9 +12,10 @@ Mood :: enum {
     happy;
 }
 
-Settings :: struct {
+Settings :: struct @Json(rename_all="camelCase") {
     theme: string;
-    font_size := 14; @Json(default)
+    font_size := 14; @Json(default, rename="font_size")
+    line_height: int; @Json(default, skip_serializing_if="zero")
     beta: Json_Field(bool);
 }
 

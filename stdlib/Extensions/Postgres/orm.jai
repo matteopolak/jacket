@@ -1960,7 +1960,10 @@ orm_each_code :: (T: Type, where: Code, order_by: Code, desc: bool, limit: s64, 
             array_add_if_unique(*relations, entry.relation);
         } else if entry.pruned {
             print_to_builder(*builder, "Orm_D% :: #run orm_json_document_type(T, %);\n", index, jai_string(entry.name,, temp));
-            print_to_builder(*builder, "Orm_Doc% :: struct {\n", index);
+            print_to_builder(*builder, "Orm_Doc% :: struct", index);
+            for (cast(*Type_Info_Struct) type_info(orm_json_document_type(T, entry.name))).notes print_to_builder(*builder, " @%", it);
+
+            append(*builder, " {\n");
 
             for entry.fields {
                 print_to_builder(*builder, "    %1: type_of(Orm_D%2.%1) = #run orm_initial_value(Orm_D%2, %3, type_of(Orm_D%2.%1));", it, index, jai_string(it,, temp));
@@ -2446,7 +2449,8 @@ orm_json_document_type :: (T: Type, column: string) -> Type {
     return get_type(nullable_value_type(info));
 }
 
-// The notes of a document field, so the pruned struct decodes it the same way.
+// The notes of a document field, so the pruned struct decodes it the same way, as it does with the
+// struct's own.
 orm_json_document_notes :: (T: Type, column: string, field: string) -> [] string {
     document := cast(*Type_Info_Struct) type_info(orm_json_document_type(T, column));
 

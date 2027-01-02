@@ -600,6 +600,19 @@ test_each :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && users.count == 1 && users[0].mood == .happy, Pg.error_text(error));
 
+    // A pruned document decodes by the keys of the whole one, the struct's `rename_all` included.
+    error = Pg.execute_script(db, "update users set settings = settings || '{\"lineHeight\": 3}' where id = 1");
+
+    heights := 0;
+
+    for Pg.each(db, User, *error, where = #code it.settings.line_height == 3) {
+        if !it.settings.null heights += it.settings.value.value.line_height;
+    }
+
+    check(error.kind == .NONE && heights == 3, tprint("a renamed key in a pruned document: %, %", heights, Pg.error_text(error)));
+
+    error = Pg.execute_script(db, "update users set settings = settings - 'lineHeight' where id = 1");
+
     // Only `theme` of the settings document is fetched; a null document stays null.
     themes: [..] string;
     themes.allocator = temp;

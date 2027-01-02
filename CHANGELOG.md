@@ -172,6 +172,7 @@ Compiler errors explain a missing `struct`, and more of the C and C++ libraries 
 #### Standard library
 
 - Postgres filters on json columns use the keys `@Json` renames and `rename_all` give.
+- A `Postgres` partial `select` decodes a json document by its struct's `@Json` note.
 
 ## [0.48.1] - 2026-12-29
 
