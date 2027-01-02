@@ -505,6 +505,15 @@ class Tiers(unittest.TestCase):
         for command in ("-p jaic --test '*'", "-p jaic-llvm", "--test integration windows_exports"):
             self.assertIn(command, job)
 
+    def test_the_language_server_tests_run_on_windows_x64_in_the_full_tier(self):
+        def legs(full):
+            return {leg["cpu"] for leg in ci_changes.windows_native_matrix(full) if leg["part"] == "language-server"}
+
+        self.assertEqual((legs(False), legs(True)), (set(), {"x64"}))
+        text = workflow()
+        job = text[text.index("\n  windows-native:\n") : text.index("\n  windows-stdlib-build:\n")]
+        self.assertIn("-p jai-language-server -p test-support --features test-support/lsp", job)
+
     def test_compiler_legs_are_named_by_platform_like_the_other_jobs(self):
         names = {
             "ubuntu-24.04": "linux-x64",

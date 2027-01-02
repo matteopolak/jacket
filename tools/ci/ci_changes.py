@@ -25,6 +25,7 @@ Every job in FULL_ONLY (packaging, the windowed programs, the bindings of the ma
 engine, the upstream projects, the suite on every platform with `-backend direct`), and of the others:
 
 - Linux arm64, Intel macOS and Windows arm64.
+- The language server's tests on Windows.
 - The stdlib's tests at `-O2`, and on Windows interpreted; the stdlib under ASan, and every sanitizer on macOS.
 - The stdlib's tests and doc examples type-checked for each other OS, the Jai lint for another OS, and the stdlib run
   on wasm32, i686, s390x, armv7 and powerpc64.
@@ -372,16 +373,19 @@ def windows_cpus(full):
 
 
 def windows_native_matrix(full):
-    """The legs of `windows-native`: `programs`, and in the full tier `graphics` per CPU and `suites` on
-    x64, jaic's integration tests and jaic-llvm's tests."""
+    """The legs of `windows-native`: `programs`, and in the full tier `graphics` per CPU and, on x64,
+    `suites` (jaic's integration tests and jaic-llvm's tests) and `language-server` (the language server's
+    tests and test-support's)."""
     timeouts = {"x64": 30, "arm64": 60}
-    parts = {"x64": ("programs", "graphics", "suites"), "arm64": ("programs", "graphics")} if full else {"x64": ("programs",)}
+    # The language server's tests take about 25 minutes on Windows, after the builds.
+    longer = {"language-server": 60}
+    parts = {"x64": ("programs", "graphics", "suites", "language-server"), "arm64": ("programs", "graphics")} if full else {"x64": ("programs",)}
     return [
         dict(
             cpu=cpu,
             part=part,
             mesa_dir="target/mesa-driver",
-            timeout=timeouts[cpu],
+            timeout=longer.get(part, timeouts[cpu]),
             **WINDOWS[cpu],
         )
         for cpu, names in parts.items()

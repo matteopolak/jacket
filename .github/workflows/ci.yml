@@ -2253,7 +2253,7 @@ jobs:
         # `programs`: the C++ vtables, platform I/O, the test programs and the native backend
         # tests; `graphics`: everything that links the third-party libraries or draws (Mesa, WGL,
         # WebGPU, the data resource suite and File_Watcher). `suites` (full tier, x64): jaic's
-        # integration tests and jaic-llvm's tests.
+        # integration tests and jaic-llvm's tests. `language-server` (full tier, x64): the language server's tests.
         include: ${{ fromJSON(needs.changes.outputs.windows_native_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -2276,9 +2276,18 @@ jobs:
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
       - uses: ./.github/actions/native-libs-cache
-      - name: Build jaic with the LLVM backend
+      # With the LLVM backend, but for `language-server`: its tests start `jaic` as it is built by default, and
+      # a test that finds none builds it while the others wait.
+      - name: Build jaic
         id: build
-        run: cargo build --locked -p jaic-cli -p jailint --no-default-features --features static-llvm,jailint/cli
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [[ $PART == language-server ]]; then
+            cargo build --locked -p jaic-cli
+          else
+            cargo build --locked -p jaic-cli -p jailint --no-default-features --features static-llvm,jailint/cli
+          fi
       # The provider comes first: it puts the crash runtime's DLL on PATH for every later step, so a failing
       # check below cannot leave the programs those steps build unable to load.
       - uses: ./.github/actions/windows-provider
@@ -2288,6 +2297,11 @@ jobs:
       # jaic's unit tests on a Windows host: the thread slots, kernel thread handles, the
       # sandbox's mappings and the Microsoft x64 foreign calls run nowhere else. It reuses the
       # dependencies the build step above compiled.
+      - name: Language server tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'language-server' }}
+        run: |
+          python tools/ci/install_pinned.py nextest
+          cargo nextest run --profile ci --no-fail-fast --locked -p jai-language-server -p test-support --features test-support/lsp
       - name: Interpreter unit tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: |
@@ -2321,6 +2335,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: python -u tools/stdlib/check_platform_io.py --jaic "$JAIC" --stdlib stdlib --native --windows-crash
       - name: Build the caller-owned Windows resource fixture
+        if: ${{ matrix.part != 'language-server' }}
         run: |
           python tools/native_libs/build_windows_resource_fixture.py --cpu "$CPU" --out "$RUNNER_TEMP/windows-resources"
           printf 'JAIC_TEST_WINDOWS_RESOURCE_DIR=%s\n' "$(cygpath -m "$RUNNER_TEMP/windows-resources")" >> "$GITHUB_ENV"
