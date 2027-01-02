@@ -1,0 +1,13 @@
+Current Clang refuses a target attribute on a pointer to a member: it applies only to functions, and the
+functions the pointer takes declare it themselves.
+--- a/core/src/core/iir.h
++++ b/core/src/core/iir.h
+@@ -272,7 +272,7 @@
+     float (IIRFilterer::* m_applyFloat)(float);
+     float4_t (IIRFilterer::* m_applyFloat4)(float4_t);
+ #if defined(IPL_ENABLE_FLOAT8)
+-    float8_t (IPL_FLOAT8_ATTR IIRFilterer::* m_applyFloat8)(float8_t);
++    float8_t (IIRFilterer::* m_applyFloat8)(float8_t);
+ #endif
+     void (IIRFilterer::* m_applyFloatArray)(int, const float*, float*);
+ 

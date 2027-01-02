@@ -1,0 +1,17 @@
+Clang 19 and later refuse TableKeyComparator's assignment operator: it assigns through a reference to
+vector_downward, whose own assignment is deleted. Nothing calls it, and a reference member already deletes it.
+--- a/include/flatbuffers/flatbuffers.h
++++ b/include/flatbuffers/flatbuffers.h
+@@ -1869,12 +1869,6 @@
+       return table_a->KeyCompareLessThan(table_b);
+     }
+     vector_downward &buf_;
+-
+-   private:
+-    TableKeyComparator &operator=(const TableKeyComparator &other) {
+-      buf_ = other.buf_;
+-      return *this;
+-    }
+   };
+   /// @endcond
+ 

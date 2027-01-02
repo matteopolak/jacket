@@ -13,6 +13,7 @@ url = "https://github.com/ValveSoftware/steam-audio/archive/refs/tags/{tag}.tar.
 root = "steam-audio-{version}"
 configured = ["core/src/core/phonon_version.h"]
 license = ["LICENSE.md", "core/THIRDPARTY.md"]
+patches = ["clang.patch"]
 
 [sources.flatbuffers]
 version = "6df40a2471737b27271bdd9b900ab5f3aec746c7"
@@ -20,6 +21,7 @@ url = "https://github.com/google/flatbuffers/archive/{version}.tar.gz"
 root = "flatbuffers-{version}"
 sha256 = "4aa372a30703e1801514c95281966bbd7c8fb4029ab73af0d911d43ef1d3ab11"
 license = ["LICENSE.txt"]
+patches = ["flatbuffers.patch"]
 
 [sources.pffft]
 version = "e0bf595c98ded55cc457a371c1b29c8cab552628"

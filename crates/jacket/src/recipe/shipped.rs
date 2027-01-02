@@ -451,6 +451,14 @@ pub(super) const SHIPPED: &[Shipped] = &[
                 "link.cmake",
                 include_str!("../../../../tools/bindings/recipes/steam-audio/link.cmake"),
             ),
+            (
+                "clang.patch",
+                include_str!("../../../../tools/bindings/recipes/steam-audio/clang.patch"),
+            ),
+            (
+                "flatbuffers.patch",
+                include_str!("../../../../tools/bindings/recipes/steam-audio/flatbuffers.patch"),
+            ),
         ],
     ),
     (
