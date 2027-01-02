@@ -487,7 +487,8 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dir);
 
             std::fs::create_dir_all(&dir).unwrap();
-            Scratch(std::fs::canonicalize(dir).unwrap())
+            // Without the `\\?\` of a Windows path, as the server spells the paths it compares.
+            Scratch(jaic::paths::canonicalize(&dir).unwrap())
         }
 
         fn write(&self, relative: &str, text: &str) {
